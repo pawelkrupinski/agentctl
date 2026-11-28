@@ -31,7 +31,8 @@ mypy-errors	checkround	6
 mypy-errors	checkrun	42
 mypy-errors	checkrunjobs	28
 mypy-errors	checkslot	22
-mypy-errors	cireport	33
+mypy-errors	cirefresh	7
+mypy-errors	cireport	2
 mypy-errors	cistate	1
 mypy-errors	ciwhy	33
 mypy-errors	ciwhycmd	2
@@ -58,7 +59,9 @@ mypy-errors	fixersession	17
 mypy-errors	fixersessionrun	7
 mypy-errors	forge	29
 mypy-errors	forgeapi	13
+mypy-errors	gateexplain	1
 mypy-errors	gatepublish	8
+mypy-errors	gaterows	8
 mypy-errors	gatesummary	1
 mypy-errors	gating	29
 mypy-errors	generated	21
@@ -122,6 +125,7 @@ mypy-errors	leases	1
 mypy-errors	live	29
 mypy-errors	livestream	38
 mypy-errors	localrecheck	29
+mypy-errors	localreport	5
 mypy-errors	logrotate	5
 mypy-errors	maint	20
 mypy-errors	maintain	7
@@ -133,6 +137,7 @@ mypy-errors	orphanpass	5
 mypy-errors	orphanreap	25
 mypy-errors	orphans	15
 mypy-errors	outsideflows	11
+mypy-errors	outsidereport	3
 mypy-errors	overlapcheck	18
 mypy-errors	owned	34
 mypy-errors	owner	22
@@ -204,6 +209,7 @@ mypy-errors	redverify	27
 mypy-errors	redview	25
 mypy-errors	redwaits	6
 mypy-errors	remotestore	22
+mypy-errors	reportholders	7
 mypy-errors	repos	26
 mypy-errors	reverts	45
 mypy-errors	runexplain	14

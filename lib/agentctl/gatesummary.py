@@ -9,6 +9,13 @@ from agentctl.cistate import state_update
 SUMMARY_MAX_REDS = 3
 
 
+def capped(reds: list[str]) -> list[str]:
+    """The first SUMMARY_MAX_REDS, and how many more."""
+    if len(reds) > SUMMARY_MAX_REDS:
+        return reds[:SUMMARY_MAX_REDS] + [f"+{len(reds) - SUMMARY_MAX_REDS} more"]
+    return reds
+
+
 GATE_SUMMARY_MAX_AGE = 180  # s: a published gate line older than this is never shown as the gate
 
 

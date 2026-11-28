@@ -257,7 +257,7 @@ def paged_to_number(o_r: Any, wfile: str, n: Any, *, runs: Any) -> list[Run]:
     return runs.main_runs(o_r, wfile, limit=min(1000, gap + 50)) if 0 <= gap < 1000 else []
 
 
-def runs_of_number(o_r, n, *, ctx):
+def runs_of_number(o_r, n, *, runs):
     """The runs on main whose run NUMBER is n, newest list first: the newest 200 on main, else each gate workflow's
     run list paged to where #n sits (a workflow's numbers count down its list)."""
     n = str(n)
@@ -269,22 +269,22 @@ def runs_of_number(o_r, n, *, ctx):
                 seen.add(r.get("databaseId"))
                 hits.append(r)
     # listing: a run number's hits in the newest 200; each gate workflow not hit is asked on its own below
-    attempt(lambda: take(ctx.runs.recent_main(o_r, 200)),
+    attempt(lambda: take(runs.recent_main(o_r, 200)),
             None, catch=(Exception, SystemExit), what="ci-why: could not list main's runs")
     for name, wfile in red_gate_flows(o_r):
         if not any(r.get("workflowName") == name for r in hits):
-            attempt(lambda: take(paged_to_number(o_r, wfile, n, runs=ctx.runs)), None,
+            attempt(lambda: take(paged_to_number(o_r, wfile, n, runs=runs)), None,
                     catch=(Exception, SystemExit, ValueError, KeyError))
     gate = {g for g, _ in red_gate_flows(o_r)}
     return sorted(hits, key=lambda r: (r.get("workflowName") not in gate, r.get("conclusion") not in RED_CONCLUSIONS))
 
 
-def run_target(o_r, target, *, ctx):
+def run_target(o_r, target, *, runs):
     """(run id, [lines saying how it was read]) of ci-why's target: a run id, or a run NUMBER (above)."""
     t = str(target).lstrip("#")
     if int(t) >= RUN_ID_MIN:
         return t, []
-    hits = runs_of_number(o_r, t, ctx=ctx)
+    hits = runs_of_number(o_r, t, runs=runs)
     if not hits:  # no run carries that number: an id, as ever (a short id is a test's, or another forge's)
         return t, [f"no run on main numbered #{t} among the newest: read as a run id"]
     r, others = hits[0], hits[1:]

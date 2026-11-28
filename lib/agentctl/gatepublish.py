@@ -14,8 +14,9 @@ from agentctl.gatesummary import _last_gate_publish, publish_gate_summary
 from agentctl.context import Context
 from agentctl.recordingpins import refresh_pinned_recording
 from agentctl.branches import route_branch_reds, settle_branch_reds
-from agentctl.cireport import ci_state_refresh, ci_why
+from agentctl.cireport import ci_why
 from agentctl.redtickrun import red_tick_repo
+from agentctl.cirefresh import ci_state_refresh
 
 
 def gate_publish_cycle(repo: str, store: Any, registry: ConditionRegistry, *, ctx: Context) -> None:

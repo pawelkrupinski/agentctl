@@ -21,7 +21,7 @@ from agentctl.paths import dispatches_dir
 from agentctl.forge import RED_CONCLUSIONS, RUN_FIELDS, forge_argv, gh_json
 from agentctl.inboxentry import inbox_write
 from agentctl.inbox import INBOX_TAIL
-from agentctl.gatesummary import SUMMARY_MAX_REDS
+from agentctl.gatesummary import capped
 from agentctl.owned import default_repo
 from agentctl.worktrees import merged_reason
 from agentctl.fixerblockers import short_flow
@@ -330,9 +330,7 @@ def branch_summary(snap):
         return ""
     parts = [f"{owner_text(e.get('owner'), short=True)} ({short_flow(e['workflow'])} #{e['run'].get('number')}"
              + (" PREDICTS MAIN RED" if entry_predicts(e) else "") + ")" for e in reds]
-    if len(parts) > SUMMARY_MAX_REDS:
-        parts = parts[:SUMMARY_MAX_REDS] + [f"+{len(parts) - SUMMARY_MAX_REDS} more"]
-    return f"branch reds: {len(reds)} → " + "; ".join(parts)
+    return f"branch reds: {len(reds)} → " + "; ".join(capped(parts))
 
 
 DISPATCH_HELP = """Every CI run dispatched by hand has an owner record (~/.cache/agentctl/dispatches/): its failures are

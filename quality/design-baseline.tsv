@@ -816,7 +816,6 @@ fanout	lib/agentctl/changesubmit.py	11
 fanout	lib/agentctl/checkround.py	15
 fanout	lib/agentctl/checkrun.py	16
 fanout	lib/agentctl/checkslot.py	10
-fanout	lib/agentctl/cireport.py	23
 fanout	lib/agentctl/ciwhy.py	10
 fanout	lib/agentctl/cleanup.py	17
 fanout	lib/agentctl/cleanuppass.py	10
@@ -827,7 +826,7 @@ fanout	lib/agentctl/eventprojection.py	12
 fanout	lib/agentctl/fixerland.py	21
 fanout	lib/agentctl/fixerprompt.py	12
 fanout	lib/agentctl/fixersession.py	11
-fanout	lib/agentctl/gatepublish.py	12
+fanout	lib/agentctl/gatepublish.py	13
 fanout	lib/agentctl/gov.py	20
 fanout	lib/agentctl/govcmd.py	11
 fanout	lib/agentctl/inboxentry.py	11
