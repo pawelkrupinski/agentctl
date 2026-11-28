@@ -4,9 +4,9 @@
 from typing import Any
 from agentctl.machine import MachineProbe
 from agentctl.pressure import pressure_report
-from agentctl.fixerblockers import cached_dispatch_blocker, dispatch_off
 from agentctl.reddispatch import red_cap, red_fixers_alive, repo_dispatch_off_all
 from agentctl.inboxcli import escalated_now
+from agentctl.fixerdispatchblock import cached_dispatch_blocker, dispatch_off
 
 
 def status_pressure(machine: MachineProbe) -> str:

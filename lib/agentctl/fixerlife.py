@@ -6,29 +6,29 @@ from agentctl.clock import wall_epoch
 from agentctl.timefmt import ts
 from agentctl.redknobs import RED_RENEW_EVERY, RED_STALL, knob_red_fixer_wall, knob_red_renew, knob_red_stall
 from agentctl.fixerknobs import knob_bg_poll, knob_fixer_claim_within
-from agentctl.repos import red_repo_of
 from agentctl.claudefiles import bg_transcript, fixer_verdict
 from agentctl.procs import process_start, socket_host
+from agentctl.agewords import fmt_age
+from agentctl.repos import red_repo_of
 from agentctl.inboxentry import inbox_write
-from agentctl.fixersession import (
-    SESSION_DENIED_TOOLS, bg_failure, bg_final_text, bg_row_brief, bg_session, bg_start, bg_stop, bg_turn,
-    bg_turn_over, bg_wait_mark, fixer_label, store_reauth)
 from agentctl.inbox import INBOX_TAIL
 from agentctl.redrepos import red_owner_only
 from agentctl.store import StoreAuthFailed, StoreUnavailable
+from agentctl.worktreelife import end_fixer_tree
+from agentctl.fixersession import (
+    SESSION_DENIED_TOOLS, bg_failure, bg_final_text, bg_row_brief, bg_session, bg_start, bg_stop, bg_turn,
+    bg_turn_over, bg_wait_mark, fixer_label, store_reauth)
 from agentctl.redrecord import lease_is_live, red_lease
 from agentctl.leases import lease_meta
 from agentctl.hostsleep import keep_awake
 from agentctl.red import RED_FIXER_MAX, RED_FIXER_TTL, RED_RELEASE_ASKS
-from agentctl.worktreelife import end_fixer_tree
-from agentctl.fixerblockers import claude_cli, interactive_mode
 from agentctl.fixerland import fixer_mark, fixer_meta_sent
 from agentctl.sessionroll import fixer_rollover
 from agentctl.redland import sync_brief
 from agentctl.fixerprompt import FIXER_IDENTITY_ENV, OWNER_ONLY_DENIED, fixer_prompt
 from agentctl.redclaim import bind_fixer_session
 from agentctl.redcrash import verdict_cut
-from agentctl.agewords import fmt_age
+from agentctl.fixerdispatchblock import claude_cli, interactive_mode
 import json
 import os
 import re

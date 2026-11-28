@@ -76,7 +76,7 @@ effect	lib/agentctl/eventprojection.py:files	1
 effect	lib/agentctl/explorer.py:files	2
 effect	lib/agentctl/filelock.py:files	4
 effect	lib/agentctl/filelog.py:files	7
-effect	lib/agentctl/fixerblockers.py:files	2
+effect	lib/agentctl/fixerdispatchblock.py:files	2
 effect	lib/agentctl/fixerenv.py	1
 effect	lib/agentctl/fixerland.py	1
 effect	lib/agentctl/fixerland.py:files	18
@@ -387,8 +387,8 @@ mixed	lib/agentctl/filelog.py:drain_event_log	8
 mixed	lib/agentctl/filelog.py:file_event	6
 mixed	lib/agentctl/filelog.py:note_events	3
 mixed	lib/agentctl/filelog.py:undrained_rows	4
-mixed	lib/agentctl/fixerblockers.py:cached_dispatch_blocker	3
-mixed	lib/agentctl/fixerblockers.py:dispatch_blocker	8
+mixed	lib/agentctl/fixerdispatchblock.py:cached_dispatch_blocker	3
+mixed	lib/agentctl/fixerdispatchblock.py:dispatch_blocker	8
 mixed	lib/agentctl/fixerenv.py:fixer_env	10
 mixed	lib/agentctl/fixerland.py:FixerLandWatch._landed	4
 mixed	lib/agentctl/fixerland.py:FixerLandWatch._watched	4
@@ -829,7 +829,6 @@ fanout	lib/agentctl/conditions.py	10
 fanout	lib/agentctl/culpritfix.py	16
 fanout	lib/agentctl/entrychecks.py	14
 fanout	lib/agentctl/eventprojection.py	12
-fanout	lib/agentctl/fixerblockers.py	10
 fanout	lib/agentctl/fixerland.py	21
 fanout	lib/agentctl/fixerlife.py	25
 fanout	lib/agentctl/fixerprompt.py	12

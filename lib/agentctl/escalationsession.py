@@ -9,10 +9,10 @@ from agentctl.procs import socket_host
 from agentctl.repos import escalation_repo_path
 from agentctl.escalations import escalation_pass
 from agentctl.worktreelife import fresh_worktree, retire_worktree
-from agentctl.fixerblockers import cached_dispatch_blocker, claude_cli, interactive_mode
 from agentctl.fixersession import SESSION_DENIED_TOOLS, bg_ended, bg_session, bg_start, bg_stop, claude_trust_gap
 from agentctl.fixerenv import fixer_env
 from agentctl.fixerprompt import FIXER_IDENTITY_ENV
+from agentctl.fixerdispatchblock import cached_dispatch_blocker, claude_cli, interactive_mode
 
 ESCALATION_LABEL = "escalation · "  # `claude agents` lists each session as `escalation · <kind>`
 

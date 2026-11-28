@@ -2,15 +2,15 @@
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
 from typing import Any, Callable
-from agentctl.core import print_error, print_errors, run_bounded
 from agentctl.tickknobs import knob_step_bound
+from agentctl.core import print_error, print_errors, run_bounded
 from agentctl.recordingpins import refresh_pinned_recording
 from agentctl.explorer import explorer_tick
-from agentctl.reddispatch import red_renew_holders
 from agentctl.orphanreap import red_reap_orphans
-from agentctl.offerdispatch import red_dispatcher
 from agentctl.escalationsession import escalation_step
-from agentctl.fixerblockers import dispatch_off
+from agentctl.reddispatch import red_renew_holders
+from agentctl.offerdispatch import red_dispatcher
+from agentctl.fixerdispatchblock import dispatch_off
 
 
 class DispatchSteps:

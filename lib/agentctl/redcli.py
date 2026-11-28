@@ -8,9 +8,9 @@ from typing import Any
 from agentctl.timefmt import ts
 from agentctl.paths import reds_dir
 from agentctl.worktrees import claimant
-from agentctl.fixerblockers import dispatch_blocker
 from agentctl.reddispatch import repo_dispatch_off_all
 from agentctl.redview import repo_dispatch_set
+from agentctl.fixerdispatchblock import dispatch_blocker
 
 
 def red_cmd_auto(a: Any, st: Any, o_r: Any) -> Any:

@@ -3,9 +3,9 @@
 
 from typing import Any
 from agentctl.escalationtable import crash_loop_hold
-from agentctl.repos import red_repo_clone, red_repo_of
 from agentctl.procs import socket_host
-from agentctl.fixerblockers import cached_dispatch_blocker
+from agentctl.repos import red_repo_clone, red_repo_of
+from agentctl.paths import tilde
 from agentctl.fixersession import claude_trust_gap
 from agentctl.leases import LeaseKinds, lease_meta
 from agentctl.owners import OWNER_TTL, owner_alive, owner_lease
@@ -18,7 +18,7 @@ from agentctl.redcrash import red_queue_family
 from agentctl.reddispatch import (
     red_backoff_why, red_capacity, red_dispatch_meta, red_family_holder, red_spawn, repo_dispatch_off)
 from agentctl.owner import OWNER_MAX, owner_spawn, owner_still_ending
-from agentctl.paths import tilde
+from agentctl.fixerdispatchblock import cached_dispatch_blocker
 
 
 def red_dispatcher(store: Any, o_r: str, repo: str, t: float, blocker_memo: dict[Any, Any]) -> list[str]:
