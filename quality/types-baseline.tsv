@@ -7,6 +7,7 @@ mypy-errors	alertroute	29
 mypy-errors	alerts	51
 mypy-errors	ask	23
 mypy-errors	askreddecide	4
+mypy-errors	authorliveness	5
 mypy-errors	backlogbatchable	4
 mypy-errors	batch	28
 mypy-errors	batchcheck	29
@@ -153,7 +154,7 @@ mypy-errors	recordingpins	30
 mypy-errors	recovery	25
 mypy-errors	red	29
 mypy-errors	redask	18
-mypy-errors	redauthors	9
+mypy-errors	redauthors	4
 mypy-errors	redblock	15
 mypy-errors	redclaim	17
 mypy-errors	redcli	2

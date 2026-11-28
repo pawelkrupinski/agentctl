@@ -2,18 +2,13 @@
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
 import os
-import re
 from typing import Any
 from agentctl.clock import wall_epoch
-from agentctl.blameknobs import knob_author_active_min
-from agentctl.core import attempt, print_error, git
+from agentctl.core import print_error, git
 from agentctl.allowedpaths import allowed_path
-from agentctl.procs import lsof_cwds, process_alive, ps
-from agentctl.jvmreap import AGENT_WORK
-from agentctl.inboxentry import inbox_entries
-from agentctl.worktrees import gitdir_activity
 from agentctl.runowners import worktree_holding
-from agentctl.gitrepo import commit_known, commit_time
+from agentctl.gitrepo import commit_known
+from agentctl.authorliveness import _author_liveness
 
 
 def _green_older_than(runs: Any, rid: Any) -> Any:
@@ -56,37 +51,6 @@ def landed_heads(store: Any) -> dict[str, dict[str, Any]]:
     return out
 
 
-def _agent_pids() -> Any:
-    """The pids of agent processes (claude, agentctl land/watch/wait, the hook) other than this one."""
-    return [pid for pid, _pp, _e, cmd in ps() if pid != os.getpid()
-            and (AGENT_WORK.search(cmd or "") or re.search(r"agentctl (watch|wait)\b", cmd or ""))]
-
-
-def agent_pids_in(wts):
-    """{worktree: [pid]} of the agent processes (claude, agentctl land/watch, the hook) whose cwd is in one of wts."""
-    want = [os.path.realpath(w) for w in wts if w]
-    if not want:
-        return {}
-    pids = _agent_pids()
-    out = {}
-    for pid, cwd in lsof_cwds(pids).items() if pids else ():
-        c = os.path.realpath(cwd)
-        for w in want:
-            if c == w or c.startswith(w + "/"):
-                out.setdefault(w, []).append(pid)
-    return out
-
-
-def worktree_activity(repo, wt, entries=()):
-    """The worktree's last sign of work: git (index, HEAD log, last commit) or an inbox entry from it."""
-    beats = [gitdir_activity(repo, wt) or 0.0]
-    tip = commit_time(wt)
-    if tip is not None:
-        beats.append(tip)
-    beats += [float(e.get("at") or 0) for e in entries if os.path.realpath(e.get("cwd") or "/") == os.path.realpath(wt)]
-    return max(beats)
-
-
 def _landed_head(heads: Any, c: Any) -> Any:
     """The landed head (by exact or abbreviated sha) of commit c, or None."""
     return heads.get(c) or next((v for k, v in heads.items() if c.startswith(k) or k.startswith(c)), None)
@@ -124,22 +88,6 @@ def _by_worktree(commits: Any, owner: Any) -> Any:
                                                                "session": h.get("session")})
         a["shas"].append(c)
     return by_wt
-
-
-def _author_liveness(repo: Any, by_wt: Any, t: Any) -> Any:
-    """by_wt's authors with their pids, activity and liveness (an agent process alive and active lately) filled in."""
-    entries = attempt(inbox_entries, [], catch=(OSError,))
-    running = agent_pids_in(list(by_wt))
-    active = knob_author_active_min() * 60
-    out: list[Any] = []
-    for k, a in by_wt.items():
-        a["pids"] = sorted(set(a["pids"]) | set(running.get(k, [])))
-        a["activity"] = worktree_activity(repo, a["worktree"], entries)
-        alive = [p for p in a["pids"] if process_alive(p)]
-        a["live_pid"] = alive[0] if alive else None
-        a["live"] = bool(alive) and t - a["activity"] <= active
-        out.append(a)
-    return out
 
 
 def red_authors(repo, store, u, now_=None):

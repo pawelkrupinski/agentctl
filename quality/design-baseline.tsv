@@ -859,7 +859,6 @@ fanout	lib/agentctl/queuefailure.py	10
 fanout	lib/agentctl/queuepush.py	19
 fanout	lib/agentctl/queuesubmit.py	12
 fanout	lib/agentctl/recovery.py	14
-fanout	lib/agentctl/redauthors.py	10
 fanout	lib/agentctl/redblock.py	15
 fanout	lib/agentctl/redclaim.py	19
 fanout	lib/agentctl/redcrash.py	20
