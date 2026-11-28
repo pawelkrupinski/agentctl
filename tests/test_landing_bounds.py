@@ -148,7 +148,7 @@ class PushHookTest(unittest.TestCase):
         try:
             rc, out = A.run_watched([self.hook_push(d, 0, hook_body=wait_for(gate))], d, dict(os.environ),
                                     os.path.join(d, "log"), "push", stall=3, wall=120, hook_stall=60, clock=clock.now,
-                                    sampler=clock.poll)
+                                    sampler=clock.poll, hooks=lambda pgid: True)  # ps is no part of this: a loaded machine's ps read raced the hook's exec (test_ps_rows holds group_runs_hook)
             self.assertEqual(rc, 0, f"a quiet hook within its own bound ended the push: {out}")
             self.assertIn("pushed", out)
             self.assertEqual(h.renew("after"), "ok", "the landing lease is still this lander's")
