@@ -1,0 +1,26 @@
+# agentctl, part `landsynced`: `agentctl land`'s synced step
+# A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
+
+from typing import Any
+from agentctl.core import remote
+from agentctl.repos import waiting_supported
+from agentctl.context import Context
+from agentctl.leases import lock_note
+from agentctl.waiting import must_wait, waiting_commits
+from agentctl.redseen import gate_reds
+from agentctl.landsync import sync
+from agentctl.landjoin import join
+
+
+def land_synced(repo: str, main_ref: Any, sh: Any, a: Any, clock: Any, store: Any, log_path: Any, *, ctx: Context) -> tuple[Any, str | None, set[str]]:
+    """(land's exit code or None, the head synced onto main, the gate's reds): the sync's NOT LANDED, or the change joined
+    to `waiting` while main is red, decide here; else the push goes on."""
+    lock_note("fetch and rebase")
+    rc, head = sync(repo, main_ref, sh, clock, store, a, ctx.caches.fix_replay_proofs)
+    if rc is not None:
+        return rc, head, set()
+    reds = gate_reds(repo, ctx=ctx) if waiting_supported(repo) else set()
+    if reds and must_wait(repo, waiting_commits(repo, f"{remote()}/main", head), reds, store, ctx=ctx):
+        # checked already (before the lock, without the gate): only the cherry-pick onto `waiting` here
+        return join(store, repo, log_path, a, head, ctx=ctx), head, reds
+    return None, head, reds

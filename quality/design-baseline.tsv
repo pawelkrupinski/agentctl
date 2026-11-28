@@ -124,6 +124,10 @@ effect	lib/agentctl/lander.py	1
 effect	lib/agentctl/lander.py:files	4
 effect	lib/agentctl/landhold.py	2
 effect	lib/agentctl/landholdcmd.py	1
+effect	lib/agentctl/landjoin.py:files	1
+effect	lib/agentctl/landpushstep.py:files	1
+effect	lib/agentctl/landrefusals.py	1
+effect	lib/agentctl/landrefusals.py:files	1
 effect	lib/agentctl/landsync.py:files	1
 effect	lib/agentctl/landwatch.py:files	1
 effect	lib/agentctl/laptoprole.py	1
@@ -207,8 +211,6 @@ effect	lib/agentctl/serverclone.py	2
 effect	lib/agentctl/serverclone.py:files	29
 effect	lib/agentctl/sessionpaths.py:files	6
 effect	lib/agentctl/sessionroll.py:files	2
-effect	lib/agentctl/slots.py	1
-effect	lib/agentctl/slots.py:files	3
 effect	lib/agentctl/statefile.py:files	8
 effect	lib/agentctl/stats.py:files	1
 effect	lib/agentctl/stats.py:network	4
@@ -503,6 +505,7 @@ mixed	lib/agentctl/landhold.py:hold_by	3
 mixed	lib/agentctl/landhold.py:hold_text	5
 mixed	lib/agentctl/landhold.py:land_hold	7
 mixed	lib/agentctl/landhold.py:land_hold_set	4
+mixed	lib/agentctl/landrefusals.py:land_start_refusal	7
 mixed	lib/agentctl/landstatusline.py:batch_status_line	3
 mixed	lib/agentctl/landsteps.py:land_before_queue	8
 mixed	lib/agentctl/landsync.py:rebase_in_progress	4
@@ -709,7 +712,6 @@ mixed	lib/agentctl/sessionpaths.py:session_transcripts	9
 mixed	lib/agentctl/sessionpaths.py:session_worktrees	7
 mixed	lib/agentctl/sessionroll.py:tail_entries	8
 mixed	lib/agentctl/sessionroll.py:worktree_lines	8
-mixed	lib/agentctl/slots.py:land_start_refusal	7
 mixed	lib/agentctl/statefile.py:unlink_file	3
 mixed	lib/agentctl/statefile.py:write_json	3
 mixed	lib/agentctl/stats.py:change_paths	8
@@ -887,7 +889,6 @@ fanout	lib/agentctl/reverts.py	11
 fanout	lib/agentctl/runowners.py	12
 fanout	lib/agentctl/runsigs.py	10
 fanout	lib/agentctl/serverclone.py	11
-fanout	lib/agentctl/slots.py	30
 fanout	lib/agentctl/statusagents.py	13
 fanout	lib/agentctl/statuspage.py	18
 fanout	lib/agentctl/storeapi.py	10

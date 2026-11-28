@@ -53,5 +53,7 @@ MODULES = ("caches", "procrunner", "conditionregistry", "escalationtable", "pspa
            "landsubmit", "landdryrun", "redprobechecks", "redprobe", "redcommands", "tickstate", "processorloop",
            "servergatesteps", "serverreportsteps", "serverchangesteps", "serverbatchsteps", "serverhousesteps",
            "serversteps", "processorsetup", "landcancel", "landholdcmd", "landstatusentry", "landstatusline",
-           "landstatus", "queuerepo", "landawait", "landqueue", "landprecheck", "queueenter", "landuntil", "slots",
-           "cliparser", "clihandlerslanding", "tickloop", "tickcmd", "clihandlersloop", "clihandlers", "cli")
+           "landstatus", "queuerepo", "landawait", "landqueue", "landprecheck", "queueenter", "landuntil",
+           "tickloop", "tickcmd", "clihandlersloop", "landstash", "landrefusals", "landqueued", "landfollow",
+           "landjoin", "landverdict", "landchecks", "landsynced", "landpushstep", "landloop", "landworktree",
+           "slots", "cliparser", "clihandlerslanding", "clihandlers", "cli")

@@ -1,0 +1,46 @@
+# agentctl, part `landchecks`: `agentctl land`'s pre-push checks and claims
+# A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
+
+from typing import Any
+from agentctl.core import git, remote
+from agentctl.repos import precheck_hook
+from agentctl.context import Context
+from agentctl.lander import commit_keys
+from agentctl.redfixes import fixes_of
+from agentctl.waiting import waiting_commits
+from agentctl.gov import gov_class_of
+from agentctl.landdryrun import dry_run
+
+
+MAIN_MOVED = "main moved"  # land_loop: the check outside the lock no longer covers origin/main
+
+
+def land_check_first(repo: str, main_ref: Any, log_path: Any, a: Any, clock: Any, store: Any, attempt: Any, head: str, reds: Any, *, ctx: Context) -> Any:
+    """None when the hook's check of what the push will carry passed (or none is needed); else land's exit code, MAIN_MOVED
+    when main moved since the check outside the lock."""
+    hook = precheck_hook(repo)
+    prechecked = getattr(a, "prechecked", None)
+    if hook and prechecked and prechecked != (head, git(repo, "rev-parse", main_ref).strip()):
+        # main moved since the check outside the lock: give the lock back and check again outside it
+        a.prechecked = None
+        return MAIN_MOVED
+    if hook and not prechecked:
+        # CHECK FIRST: the hook's dry run over exactly what the push will carry (its pass is stored, so the push's own
+        # hook run reuses it in seconds). A long hook inside `git push` holds the push's ssh connection idle, and a
+        # tunnel drop kills it after "all clear" (2026-10-23); the area tests make long hooks the norm.
+        return dry_run(repo, hook, head, log_path, attempt + 1, clock, store,
+                       cls=gov_class_of(repo, waiting_commits(repo, f"{remote()}/main", head), reds, ctx=ctx), a=a, ctx=ctx)
+    return None
+
+
+def land_claims(repo: str, a: Any, head: str, store: Any, *, ctx: Context) -> None:
+    """What the push carries, noted on the args: the runs its commits claim to fix (the watch verifies them) and the
+    lander's keys (lander.py), so the commits are found on main again."""
+    try:
+        a.fixes = sorted(fixes_of(repo, waiting_commits(repo, f"{remote()}/main", head), store, ctx=ctx))
+    except Exception:
+        a.fixes = []
+    try:  # THE LANDER (lander.py): what this push carries, keyed so the commits are found on main again
+        a.lander_keys = commit_keys(repo, f"{remote()}/main", head)
+    except Exception:
+        a.lander_keys = []
