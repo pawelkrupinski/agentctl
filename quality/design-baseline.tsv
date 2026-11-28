@@ -107,7 +107,7 @@ effect	lib/agentctl/govtickets.py:files	9
 effect	lib/agentctl/govusage.py:files	2
 effect	lib/agentctl/hostsleep.py	1
 effect	lib/agentctl/hostsleep.py:files	1
-effect	lib/agentctl/inboxcli.py:files	3
+effect	lib/agentctl/inboxacknowledge.py:files	3
 effect	lib/agentctl/inboxentry.py	1
 effect	lib/agentctl/inboxentry.py:files	3
 effect	lib/agentctl/inboxwait.py	1
@@ -474,9 +474,9 @@ mixed	lib/agentctl/govusage.py:gov_usage	7
 mixed	lib/agentctl/hostsleep.py:_sleep_log_text	3
 mixed	lib/agentctl/hostsleep.py:keep_awake	6
 mixed	lib/agentctl/hostsleep.py:sleep_intervals	8
-mixed	lib/agentctl/inboxcli.py:caller_identity	6
+mixed	lib/agentctl/inboxacknowledge.py:caller_identity	6
+mixed	lib/agentctl/inboxacknowledge.py:inbox_acknowledge	5
 mixed	lib/agentctl/inboxcli.py:escalated_now	8
-mixed	lib/agentctl/inboxcli.py:inbox_acknowledge	5
 mixed	lib/agentctl/inboxentry.py:caller_owner	3
 mixed	lib/agentctl/inboxentry.py:claude_pid_env	3
 mixed	lib/agentctl/inboxentry.py:inbox_entries	6
@@ -836,7 +836,6 @@ fanout	lib/agentctl/fixersession.py	11
 fanout	lib/agentctl/gatepublish.py	12
 fanout	lib/agentctl/gov.py	20
 fanout	lib/agentctl/govcmd.py	11
-fanout	lib/agentctl/inboxcli.py	12
 fanout	lib/agentctl/inboxentry.py	11
 fanout	lib/agentctl/invariants.py	23
 fanout	lib/agentctl/land.py	13

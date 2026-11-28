@@ -70,7 +70,8 @@ mypy-errors	govusage	6
 mypy-errors	hostsleep	6
 mypy-errors	identitychange	7
 mypy-errors	inbox	13
-mypy-errors	inboxcli	17
+mypy-errors	inboxacknowledge	5
+mypy-errors	inboxcli	12
 mypy-errors	inboxwait	6
 mypy-errors	invariants	19
 mypy-errors	issues	12
