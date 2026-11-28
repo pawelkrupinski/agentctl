@@ -11,18 +11,18 @@ from agentctl.watchknobs import (
     knob_watch_stall_min, knob_watch_timeout)
 from agentctl.core import print_error
 from agentctl.tokenerrors import NoToken
-from agentctl.repos import slug
 from agentctl.procs import safe_cwd
+from agentctl.repos import slug
 from agentctl.clones import main_clone
+from agentctl.paths import claude_session_id
 from agentctl.owned import Owned, backoff, restart_if_changed
 from agentctl.context import Context
-from agentctl.landwatch import (
-    WATCH, start_watch, watch_clone, watch_eval, watch_event, watch_look, watch_outcome, watch_verdict)
+from agentctl.landwatch import WATCH, start_watch, watch_clone, watch_eval, watch_event, watch_outcome, watch_verdict
 from agentctl.cleanup import close_worktree
 from agentctl.redfixes import fixes_of
 from agentctl.redopen import red_attach
 from agentctl.cireport import ci_why
-from agentctl.paths import claude_session_id
+from agentctl.landwatchlook import watch_look
 
 
 def landed_fixes(repo: str, sha: str, fixes: Sequence[str], store: Any, *, ctx: Context) -> list[str]:

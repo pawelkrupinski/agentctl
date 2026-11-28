@@ -841,7 +841,6 @@ fanout	lib/agentctl/invariants.py	23
 fanout	lib/agentctl/land.py	13
 fanout	lib/agentctl/landedchange.py	13
 fanout	lib/agentctl/lander.py	13
-fanout	lib/agentctl/landwatch.py	10
 fanout	lib/agentctl/localrecheck.py	18
 fanout	lib/agentctl/maint.py	10
 fanout	lib/agentctl/maintain.py	18
@@ -894,6 +893,6 @@ fanout	lib/agentctl/tools.py	15
 fanout	lib/agentctl/upkeep.py	14
 fanout	lib/agentctl/waiting.py	14
 fanout	lib/agentctl/watchdog.py	16
-fanout	lib/agentctl/watchtick.py	15
+fanout	lib/agentctl/watchtick.py	16
 fanout	lib/agentctl/workflowdispatch.py	11
 distance	lib/agentctl	0.99
