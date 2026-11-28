@@ -119,3 +119,12 @@ def api(o_r, method, path, params=None, body=None):
 
 
 API_TIMEOUT = 60
+
+
+def forge_release_asset(o_r: str, tag: str, name: str) -> bytes:
+    """A release asset's bytes."""
+    r = process_runner().run([GH_CLI, "release", "download", tag, "-p", name, "-O", "-", "-R", o_r], capture_output=True,
+                       env=forge_env(o_r), timeout=60)
+    if r.returncode != 0:
+        raise ForgeHTTPError(f"gh release download {tag} {name}: {r.stderr.decode(errors='replace').strip()[:200]}")
+    return bytes(r.stdout)

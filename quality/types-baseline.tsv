@@ -53,7 +53,7 @@ mypy-errors	fixerland	25
 mypy-errors	fixerlife	56
 mypy-errors	fixerprompt	15
 mypy-errors	fixersession	17
-mypy-errors	forge	30
+mypy-errors	forge	29
 mypy-errors	forgeapi	13
 mypy-errors	gatepublish	8
 mypy-errors	gatesummary	1
@@ -151,7 +151,7 @@ mypy-errors	queuerepo	3
 mypy-errors	queueslots	14
 mypy-errors	queuesubmit	27
 mypy-errors	queueuntil	9
-mypy-errors	recordingpins	30
+mypy-errors	recordingpins	29
 mypy-errors	recovery	25
 mypy-errors	red	29
 mypy-errors	redask	18

@@ -9,7 +9,6 @@ import time
 import urllib.parse
 import urllib.request
 from typing import Any
-from agentctl.procrunner import process_runner
 from agentctl.statefile import read_record
 from agentctl.clock import epoch_now
 from agentctl.timefmt import parse_time
@@ -260,15 +259,6 @@ def forge_branch_sha(o_r: str, name: str) -> str:
 def forge_delete_branch(o_r: str, name: str) -> None:
     """Delete a branch through the API (its ref)."""
     api(o_r, "DELETE", f"git/refs/heads/{urllib.parse.quote(name, safe='/')}")
-
-
-def forge_release_asset(o_r, tag, name):
-    """A release asset's bytes."""
-    r = process_runner().run([GH_CLI, "release", "download", tag, "-p", name, "-O", "-", "-R", o_r], capture_output=True,
-                       env=forge_env(o_r), timeout=60)
-    if r.returncode != 0:
-        raise ForgeHTTPError(f"gh release download {tag} {name}: {r.stderr.decode(errors='replace').strip()[:200]}")
-    return r.stdout
 
 
 def gh_json(o_r: str, *args: str) -> Any:
