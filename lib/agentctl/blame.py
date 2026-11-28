@@ -7,15 +7,15 @@ from agentctl.clock import epoch_now
 from agentctl.blameknobs import knob_blame_max, knob_blame_probe_wall, knob_blame_probes
 from agentctl.core import git, spawn_detached
 from agentctl.procs import process_start, record_alive
+from agentctl.agewords import fmt_age
+from agentctl.paths import reds_dir
 from agentctl.inboxentry import inbox_write
 from agentctl.redrepos import red_repo_tag
-from agentctl.agewords import fmt_age
 from agentctl.lander import blame_change_name, blame_decision
 from agentctl.blameopen import CONVERGENCE_FLOWS, PATHISH, TEST_TOKEN
 from agentctl.redrecord import red_what
 from agentctl.fixerland import red_dispatch_log
-from agentctl.redopen import red_offer
-from agentctl.paths import reds_dir
+from agentctl.redoffer import red_offer
 import os
 import re
 import signal

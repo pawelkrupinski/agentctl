@@ -193,7 +193,7 @@ effect	lib/agentctl/redfixcheck.py:files	2
 effect	lib/agentctl/redfixread.py:files	1
 effect	lib/agentctl/redland.py:files	4
 effect	lib/agentctl/redlease.py:files	1
-effect	lib/agentctl/redopen.py:files	2
+effect	lib/agentctl/redoffer.py:files	2
 effect	lib/agentctl/redprobe.py	1
 effect	lib/agentctl/redprobe.py:files	2
 effect	lib/agentctl/redrepos.py:files	1
@@ -652,7 +652,7 @@ mixed	lib/agentctl/redfixread.py:fix_show_many	9
 mixed	lib/agentctl/redfixread.py:red_main_current	8
 mixed	lib/agentctl/redland.py:fix_replay_once	3
 mixed	lib/agentctl/redlease.py:LeaseEnd.prior_work	6
-mixed	lib/agentctl/redopen.py:red_family_tell	4
+mixed	lib/agentctl/redoffer.py:red_family_tell	4
 mixed	lib/agentctl/redprobe.py:drift_overlay	8
 mixed	lib/agentctl/redprobe.py:probe_drift	7
 mixed	lib/agentctl/redrepos.py:red_families	5
@@ -860,14 +860,13 @@ fanout	lib/agentctl/redfixes.py	11
 fanout	lib/agentctl/redfixread.py	11
 fanout	lib/agentctl/redhold.py	21
 fanout	lib/agentctl/redland.py	14
-fanout	lib/agentctl/redlease.py	18
-fanout	lib/agentctl/redopen.py	22
+fanout	lib/agentctl/redlease.py	19
 fanout	lib/agentctl/redpending.py	19
 fanout	lib/agentctl/redrecord.py	12
 fanout	lib/agentctl/redseen.py	18
-fanout	lib/agentctl/redstep.py	21
+fanout	lib/agentctl/redstep.py	23
 fanout	lib/agentctl/redvault.py	19
-fanout	lib/agentctl/redverify.py	17
+fanout	lib/agentctl/redverify.py	18
 fanout	lib/agentctl/redview.py	19
 fanout	lib/agentctl/reverts.py	11
 fanout	lib/agentctl/runowners.py	12

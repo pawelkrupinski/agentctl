@@ -176,6 +176,7 @@ mypy-errors	redclaim	17
 mypy-errors	redcli	2
 mypy-errors	redcommands	2
 mypy-errors	redcrash	39
+mypy-errors	reddiagnosis	2
 mypy-errors	reddispatch	30
 mypy-errors	reddispatchcmd	3
 mypy-errors	redearly	8
@@ -183,11 +184,13 @@ mypy-errors	redfixcheck	18
 mypy-errors	redfixes	24
 mypy-errors	redfixread	7
 mypy-errors	redgate	12
+mypy-errors	redhistory	5
 mypy-errors	redhold	27
 mypy-errors	redland	14
 mypy-errors	redlease	24
 mypy-errors	redleasecmds	8
-mypy-errors	redopen	33
+mypy-errors	redoffer	6
+mypy-errors	redopen	20
 mypy-errors	redpending	34
 mypy-errors	redprobe	17
 mypy-errors	redprobechecks	4

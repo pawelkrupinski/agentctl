@@ -6,21 +6,21 @@ import re
 from typing import Any
 from agentctl.statemachines import is_terminal, machine_state
 from agentctl.timefmt import ts
-from agentctl.core import HOME, PROTECTED_BRANCHES, _tokens, print_error, git, remote
-from agentctl.repos import movies_repo_path
-from agentctl.trailers import fixes_red_in_message
+from agentctl.core import HOME, PROTECTED_BRANCHES, _tokens, git, print_error, remote
 from agentctl.procs import process_cwds
+from agentctl.trailers import fixes_red_in_message
+from agentctl.repos import movies_repo_path
 from agentctl.inboxentry import inbox_write
 from agentctl.deletions import log_deletion
+from agentctl.worktrees import worktrees
 from agentctl.lander import blame_change_key, blame_change_name
 from agentctl.redrecord import red_what
 from agentctl.red import red_stop_holder
-from agentctl.worktrees import worktrees
+from agentctl.waiting import cancel_submitted
 from agentctl.fixerland import red_dispatch_log
 from agentctl.culpritfix import blame_culprit
-from agentctl.waiting import cancel_submitted
 from agentctl.cleanup import own_ancestry
-from agentctl.redopen import red_offer
+from agentctl.redoffer import red_offer
 
 
 # -- a withdrawn or refuted revert never lands again (2026-11-01: blame's wrong revert of ...-retained-input for #629 was

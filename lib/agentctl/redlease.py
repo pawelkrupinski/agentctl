@@ -4,27 +4,28 @@
 import os
 import re
 from typing import Any
-from agentctl.context import Context
+from agentctl.escalationtable import OWNER_SIGNALS
+from agentctl.redknobs import knob_red_crash_loop
 from agentctl.core import remote
-from agentctl.onmain import landed_state
-from agentctl.repos import RED_PRIMARY, red_repo_of
 from agentctl.claudefiles import claude_limit, claude_limit_reset
 from agentctl.allowedpaths import allowed_path
+from agentctl.repos import RED_PRIMARY, red_repo_of
+from agentctl.context import Context
+from agentctl.onmain import landed_state
 from agentctl.redrecord import red_closed_of, red_what
 from agentctl.leases import lease_meta
-from agentctl.redfixes import RED_LANDED_VERDICT, red_fix_of
 from agentctl.redask import red_decision
 from agentctl.red import red_close, red_move
-from agentctl.redopen import red_history, red_offer
+from agentctl.redfixes import RED_LANDED_VERDICT, red_fix_of
 from agentctl.redcrash import (
-    AGENTCTL_DEFECT_CAUSE, crash_cause, probe_red_newer_verdict, red_ask_route, red_blamed_issue, red_crash_loop,
-    red_crash_streak, RED_DECIDE, red_decision_block, red_decision_needed, red_harness_block, red_newer_probe)
-from agentctl.escalationtable import OWNER_SIGNALS
-from agentctl.fixeroutcome import GAVE_UP_DECIDE, GAVE_UP_FIXED
+    AGENTCTL_DEFECT_CAUSE, RED_DECIDE, crash_cause, probe_red_newer_verdict, red_ask_route, red_blamed_issue,
+    red_crash_loop, red_crash_streak, red_decision_block, red_decision_needed, red_harness_block, red_newer_probe)
 from agentctl.redvault import red_vault_block, vault_ask_ns, vault_ask_unfounded
+from agentctl.fixeroutcome import GAVE_UP_DECIDE, GAVE_UP_FIXED
 from agentctl.ask import DECISION_FAILED, red_decision_failed
 from agentctl.redwaits import RED_WAITS_ON, red_wait_cycle
-from agentctl.redknobs import knob_red_crash_loop
+from agentctl.redoffer import red_offer
+from agentctl.redhistory import red_history
 
 
 def red_lift_block(store, it, block, why):
