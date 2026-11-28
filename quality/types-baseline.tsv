@@ -5,7 +5,8 @@ limit	mypy-errors	0
 mypy-errors	alertclear	20
 mypy-errors	alertroute	29
 mypy-errors	alerts	51
-mypy-errors	ask	27
+mypy-errors	ask	23
+mypy-errors	askreddecide	4
 mypy-errors	backlogbatchable	4
 mypy-errors	batch	28
 mypy-errors	batchcheck	29

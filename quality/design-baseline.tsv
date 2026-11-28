@@ -35,7 +35,7 @@ effect	lib/agentctl/alertclear.py:files	2
 effect	lib/agentctl/alerts.py:files	4
 effect	lib/agentctl/allowedpaths.py	1
 effect	lib/agentctl/allowedpaths.py:files	1
-effect	lib/agentctl/ask.py	1
+effect	lib/agentctl/askreddecide.py	1
 effect	lib/agentctl/batch.py:files	1
 effect	lib/agentctl/batchcheck.py:files	3
 effect	lib/agentctl/batchpush.py:files	3
@@ -311,7 +311,7 @@ mixed	lib/agentctl/alerts.py:alert_write	10
 mixed	lib/agentctl/alerts.py:reconcile_alerts	6
 mixed	lib/agentctl/allowedpaths.py:allowed_dir	3
 mixed	lib/agentctl/allowedpaths.py:allowed_roots	4
-mixed	lib/agentctl/ask.py:resolved_red_reply	5
+mixed	lib/agentctl/askreddecide.py:resolved_red_reply	5
 mixed	lib/agentctl/batchcheck.py:batch_drift_check	10
 mixed	lib/agentctl/batchcheck.py:drift_env	9
 mixed	lib/agentctl/batchpush.py:BatchPush.land_members	5
@@ -807,7 +807,6 @@ mixed	quality/tools.py:relock	6
 mixed	quality/typecheck.py:concatenate	3
 mixed	quality/typecheck.py:mypy_errors	4
 fanout	lib/agentctl/alertclear.py	12
-fanout	lib/agentctl/ask.py	11
 fanout	lib/agentctl/batch.py	18
 fanout	lib/agentctl/batchcheck.py	20
 fanout	lib/agentctl/batchpush.py	16
