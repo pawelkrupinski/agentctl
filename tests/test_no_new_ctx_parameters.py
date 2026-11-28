@@ -16,6 +16,7 @@ LIB = os.path.join(os.path.dirname(HERE), "lib", "agentctl")
 CEILINGS = {
     "alertclear": 4,
     "ask": 2,
+    "backlogbatchable": 2,
     "batch": 3,
     "batchcheck": 3,
     "batchselect": 7,
@@ -59,7 +60,7 @@ CEILINGS = {
     "landworktree": 1,
     "notifyurl": 4,
     "outsideflows": 2,
-    "overlapcheck": 4,
+    "overlapcheck": 2,
     "processorsetup": 1,
     "queuecheck": 1,
     "queuediff": 3,

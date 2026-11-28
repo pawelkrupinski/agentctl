@@ -2,18 +2,16 @@
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
 from typing import Any, Optional
-from agentctl.context import Context
 from agentctl.statemachines import StaleVersion, machine_state
 from agentctl.holdgraph import HOLDER_IN_FLIGHT, as_own, dependency_between
 from agentctl.core import git, remote
 from agentctl.generated import generated_entry, order_sensitive, without_derived, without_generated
 from agentctl.waitingdir import ChangeRecords, wlog
+from agentctl.context import Context
 from agentctl.conflicts import conflict_hunks, hunks_resolve, own_commits_conflict, union_safe
-from agentctl.queueslots import checker_alive
 from agentctl.queuerecheck import same_change_source
 from agentctl.identitychange import shared_paths
-from agentctl.changekind import classify_change, facts_for
-from agentctl.redseen import gate_reds
+from agentctl.backlogbatchable import backlog_batchable
 
 
 # OVERLAPPING CHANGES ARE CHECKED AS ONE (the coordinator, 2026-11-18: B1 against the CI-workflows change, the scraper
@@ -41,8 +39,6 @@ from agentctl.redseen import gate_reds
 # fix never does. overlapcheck.py overlap_hold, pair_conflict; tests: tests/test_queue_sim.py CollisionTest (the three
 # collisions of 2026-11-17 replayed), tests/test_backlog_batch.py OverlapTest.
 OVERLAP_OLDER = ("queued", "checking", "checked", "pushing", "waiting")
-
-
 
 
 def pair_conflict(repo, older, younger):
@@ -277,25 +273,5 @@ def hold_for_overlap(st, d, e, o, shared, conflict, said, waits=True, repo=None)
         did.append(f"{e['id']}: its check waits for {o['id']} ({o.get('status')}): both change {shared[0]}"
                    + (f" (+{len(shared) - 1} more)" if len(shared) > 1 else ""))
     return did
-
-
-def backlog_batchable(st: Any, repo: str, d: str, e: dict[str, Any], t: float, facts: dict[str, Any] | None = None, *, ctx: Context) -> bool:
-    """Whether queued entry e may join a backlog batch now (THE BACKLOG BATCH, above): its KIND lets it (no red fix,
-    no --no-batch, no batch_alone, no identity change it cannot tell: changekind.py) and its state does (queued, no verify round, no
-    retry due, no own run or live checker)."""
-    rem = e.get("remote") or {}
-    if e.get("status") != "queued" or e.get("backlog_batch") or e.get("verify") or float(e.get("retry_after") or 0) > t:
-        return False
-    if rem.get("run") is not None and not rem.get("collected_at"):  # its own run: a checker adopts it
-        return False
-    if checker_alive(st, e["id"]):
-        return False
-    return kind_of(st, repo, e, facts, t, ctx=ctx)["backlog_batch"] is None
-
-
-def kind_of(st, repo, e, facts, t, *, ctx):
-    """Entry e's kind (changekind.py classify_change) under facts (queue_facts of the gate's reds when None), read as
-    it is now: a flag set since the tick began (push_alone, batch_alone, known_red) counts."""
-    return classify_change(e, facts if facts is not None else facts_for(gate_reds(repo, ctx=ctx), st, ctx.caches.tick_facts), t, repo, ctx=ctx)
 
 

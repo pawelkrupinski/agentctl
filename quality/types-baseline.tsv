@@ -6,6 +6,7 @@ mypy-errors	alertclear	20
 mypy-errors	alertroute	29
 mypy-errors	alerts	51
 mypy-errors	ask	27
+mypy-errors	backlogbatchable	4
 mypy-errors	batch	28
 mypy-errors	batchcheck	29
 mypy-errors	batchitem	11
@@ -123,7 +124,7 @@ mypy-errors	orphanpass	5
 mypy-errors	orphanreap	25
 mypy-errors	orphans	15
 mypy-errors	outsideflows	11
-mypy-errors	overlapcheck	22
+mypy-errors	overlapcheck	18
 mypy-errors	owned	34
 mypy-errors	owner	24
 mypy-errors	ownerleases	23

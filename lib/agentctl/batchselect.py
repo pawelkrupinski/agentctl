@@ -2,18 +2,19 @@
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
 from typing import Any
-from agentctl.context import Context
 from agentctl.clock import epoch_now
-from agentctl.waitingdir import ChangeRecords
-from agentctl.changekind import classify_change, facts_for
-from agentctl.overlapcheck import backlog_batchable, kind_of, overlap_hold
 from agentctl.holdgraph import push_due
 from agentctl.queueknobs import knob_backlog_batch_max, knob_backlog_batch_min, knob_push_batch_min
 from agentctl.core import git, remote
+from agentctl.waitingdir import ChangeRecords
+from agentctl.context import Context
 from agentctl.batchitem import current_batch
 from agentctl.queueslots import checker_alive
 from agentctl.queuerecheck import verdict_kept
 from agentctl.identitychange import identity_model_commits
+from agentctl.changekind import classify_change, facts_for
+from agentctl.overlapcheck import overlap_hold
+from agentctl.backlogbatchable import backlog_batchable, kind_of
 
 
 def batch_queued(st: Any, repo: str, d: str, entries: list[dict[str, Any]], facts: dict[str, Any] | None,
