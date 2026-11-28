@@ -50,10 +50,12 @@ MODULES = ("caches", "procrunner", "conditionregistry", "escalationtable", "pspa
            "syncwatches", "syncmaintenance", "redgate", "redtickstage", "redtickobserve", "redtickprelude",
            "redtickopen", "redtickstep", "redtick", "redtickothers", "redtickrun", "gatepublish", "redstatus",
            "syncloop", "redleasecmds", "reddispatchcmd", "landsteps", "landrefusal", "landsync", "changefields",
-           "landsubmit", "landdryrun", "redprobechecks", "redprobe", "redcommands", "tickstate", "processorloop",
+           "landsubmit", "redprobechecks", "redprobe", "redcommands", "tickstate", "processorloop",
            "servergatesteps", "serverreportsteps", "serverchangesteps", "serverbatchsteps", "serverhousesteps",
            "serversteps", "processorsetup", "landcancel", "landholdcmd", "landstatusentry", "landstatusline",
            "landstatus", "queuerepo", "landawait", "landqueue", "landprecheck", "queueenter", "landuntil",
            "tickloop", "tickcmd", "clihandlersloop", "landstash", "landrefusals", "landqueued", "landfollow",
-           "landjoin", "landverdict", "landchecks", "landsynced", "landpushstep", "landloop", "landworktree",
-           "slots", "cliparser", "clihandlerslanding", "clihandlers", "cli")
+           "landjoin", "landsynced", "cliparser", "landnotlanded", "landverdict", "landpushstep",
+           "landbaselinecache", "landbaselinerun", "landbaseline", "landinfra", "landnetwork", "landcleared",
+           "landchecksrun", "landdryrun", "landdryprecheck", "landchecks", "landloop", "landworktree", "slots",
+           "clihandlerslanding", "clihandlers", "cli")

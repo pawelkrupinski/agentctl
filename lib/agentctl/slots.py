@@ -7,11 +7,11 @@ from agentctl.core import git
 from agentctl.repos import slug
 from agentctl.context import Context
 from agentctl.worktreelife import WorktreeGuard
-from agentctl.landdryrun import refused
 from agentctl.landstash import Interrupted, exit_guard
 from agentctl.landrefusals import land_owner_only, land_start_refusal
 from agentctl.landqueued import land_queue_subcommand
 from agentctl.landworktree import land_in_worktree
+from agentctl.landnotlanded import refused
 
 
 def cmd_land(a: Any, clock: Any, store: Any, *, ctx: Context) -> Any:

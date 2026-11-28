@@ -1,0 +1,25 @@
+# agentctl, part `landnetwork`: a dry run that failed on the network, requeued as infra
+# A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
+
+from agentctl.timefmt import ts
+from agentctl.core import remote
+from agentctl.networksignatures import network_failure
+from agentctl.repos import batching
+from agentctl.queuecheck import NETWORK_REASON
+from agentctl.changefields import change_fields
+from agentctl.landnotlanded import refused
+from agentctl.landinfra import requeue_as_infra
+
+
+def network_requeue(repo, head, out, log_path, clock, store, a=None, *, ctx):
+    """A dry run that failed on the network, on the change and on plain main: the change goes to the land queue as an
+    infra re-queue (bounded by requeue_infra's STALLED condition). A repo without a queue: NOT LANDED, nothing recorded."""
+    sig = network_failure(out)
+    why = f"{NETWORK_REASON} ({sig}), on the change and on plain {remote()}/main"
+    with open(log_path, "a") as f:
+        f.write(f"=== infra {ts()} {head}: {why}\n")
+    if not batching(repo):
+        return refused(store, repo, out, log_path, f"the pre-push checks failed on the network, not on the change ({why}); "
+                       "land again once the remote answers", ctx=ctx)
+    fields = change_fields(repo, f"{remote()}/main", head, a, store, ctx=ctx)
+    return requeue_as_infra(repo, head, out, why, NETWORK_REASON, fields, clock, store)

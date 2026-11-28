@@ -1,0 +1,23 @@
+# agentctl, part `landcleared`: passing checks clear main's known red
+# A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
+
+import os
+from agentctl.core import git, print_error, remote
+from agentctl.paths import reds_dir
+from agentctl.hookoutput import check_passes
+from agentctl.redseen import local_red
+from agentctl.localrecheck import local_cleared, note_local_red
+
+
+def clear_local_red(repo: str, out: str) -> None:
+    """Passing checks clear main's known red (and release it)."""
+    if not os.path.exists(reds_dir("local.json")):
+        return
+    main_ = git(repo, "rev-parse", f"{remote()}/main").strip()
+    had = bool(local_red().get("checks"))
+    note_local_red(main_, {}, check_passes(out))
+    if had and not os.path.exists(reds_dir("local.json")):
+        try:
+            local_cleared(repo, main_)
+        except (Exception, SystemExit) as e:
+            print_error(f"local red cleared, but releasing it failed ({str(e)[:120]})")

@@ -9,7 +9,7 @@ from agentctl.context import Context
 from agentctl.onmain import landed_state
 from agentctl.lander import lander_note_direct
 from agentctl.land import LAND_RETRIES, RACE, REDGATE, tool_env
-from agentctl.landdryrun import refused, stalled
+from agentctl.landnotlanded import refused, stalled
 
 
 LAND_FETCH_TIMEOUT = 120  # s: one fetch of main proving a push (net_run tries it again through a blip)

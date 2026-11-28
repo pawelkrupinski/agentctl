@@ -1,0 +1,33 @@
+# agentctl, part `landdryprecheck`: before the landing lock, sync and the hook's dry run
+# A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
+
+from agentctl.core import git, remote
+from agentctl.repos import precheck_hook, waiting_supported
+from agentctl.waiting import must_wait, waiting_commits
+from agentctl.gov import gov_class_of
+from agentctl.redseen import gate_reds
+from agentctl.landsync import sync
+from agentctl.landdryrun import dry_run
+
+
+def precheck(repo, main_ref, sh, log_path, a, clock, store, *, ctx):
+    """Before the lock: sync and the hook's dry run (the long part). None when land goes on to the lock (with
+    a.prechecked = (head, base) when the dry run passed there), else land's rc."""
+    rc, head = sync(repo, main_ref, sh, clock, store, a, ctx.caches.fix_replay_proofs)
+    if rc is not None:
+        return rc
+    hook = precheck_hook(repo)
+    if not hook:
+        return None
+    # The change's OWN checks first, red main or green (the owner, 2026-10-27: "once the checks are done but build is
+    # red, merge to waiting"): main red and the change one that must wait, without the gate (--checks-only), since it
+    # will join `waiting` and land with the batch at green.
+    reds = gate_reds(repo, ctx=ctx) if waiting_supported(repo) else set()
+    commits = waiting_commits(repo, f"{remote()}/main", head)
+    joining = bool(reds) and must_wait(repo, commits, reds, store, ctx=ctx)
+    rc = dry_run(repo, hook, head, log_path, "before the lock", clock, store, mode="--checks-only" if joining else "--range",
+                 cls=gov_class_of(repo, commits, reds, ctx=ctx), a=a, ctx=ctx)
+    if rc is not None:
+        return rc
+    a.prechecked = (head, git(repo, "rev-parse", main_ref).strip())
+    return None
