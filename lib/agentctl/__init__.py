@@ -45,6 +45,7 @@ MODULES = ("caches", "procrunner", "conditionregistry", "escalationtable", "pspa
            "queueuntil", "cleanuppass", "upkeep", "localrecheck", "cliselftest", "syncworktrees", "synclanding",
            "landbaselinecache", "landbaseline", "landcleared", "authorliveness", "redauthors", "redopen", "redearly",
            "redverify", "redcrash", "crashloop", "serverhousesteps", "redclaim", "redvault", "blame", "reddispatch",
+           "heldlease", "fixerrecord", "fixerleases", "fixerkeep", "fixerlaunch", "fixersessionrun", "fixeroutcome",
            "fixerlife", "owner", "ownerwrapper", "offerdispatch", "statusfamilies", "syncdispatch", "reddispatchcmd",
            "askreddecide", "ask", "tickstate", "blamerecords", "recovery", "netwatch", "tools", "changesubmit",
            "orphans", "orphanpass", "maintain", "cliprobesstore", "clihandlersmachine", "clihandlerstools",

@@ -1781,8 +1781,11 @@ class BackgroundSessionTest(RedsBase):
             def set_meta(spy, name, epoch, secret, meta):
                 seen.append((A.read_record(path).get("session"), meta.get("session")))
 
-        w = A.RedFixerWrapper(types.SimpleNamespace(record=path), Spy())
-        w.held, w.meta, w.bid = [types.SimpleNamespace(triple=lambda: ("n", 1, "s"))], {}, "b"
+        record = A.FixerRecord(path)
+        leases = A.FixerLeases(Spy(), record, 0.0, {}, lambda s: None)
+        leases.held = [types.SimpleNamespace(triple=lambda: ("n", 1, "s"))]
+        w = A.FixerSessionRun(record, leases, None, types.SimpleNamespace(cli="claude"), 0.0, lambda s: None)
+        w.bid = "b"
         saved = A.bg_transcript
         A.bg_transcript = lambda sid: "/t.jsonl"
         try:
@@ -1790,7 +1793,7 @@ class BackgroundSessionTest(RedsBase):
         finally:
             A.bg_transcript = saved
         self.assertEqual(seen, [(None, "sess-1")])  # the lease took it while the record still named nothing
-        self.assertEqual((A.read_record(path)["session"], w.meta_due), ("sess-1", False))
+        self.assertEqual((A.read_record(path)["session"], leases.meta_due), ("sess-1", False))
 
     def test_the_verdict_is_the_sessions_final_answer_and_the_session_is_left_listed(self):
         os.environ["FAKE_CLAUDE_RESULT"] = "GAVE UP: cannot reproduce"

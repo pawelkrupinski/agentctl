@@ -30,12 +30,11 @@ class PidReuseTest(unittest.TestCase):
 
     def test_the_lease_meta_names_the_wrapper_start(self):
         import types
-        w = object.__new__(A.RedFixerWrapper)
+        w = object.__new__(A.FixerLeases)
         w.rec = {"log": "/x/y.log", "why": "w"}
         w.own = types.SimpleNamespace(name="n", epoch=1, secret="s", holder=None, triple=lambda: ("n", 1, "s"))
-        w.held, w.wt, w.a = [], "/wt", types.SimpleNamespace(record="/x/record.json")
+        w.held, w.wt, w.record = [], "/wt", types.SimpleNamespace(path="/x/record.json", save=lambda: None)
         w.st = types.SimpleNamespace(get=lambda n: (_ for _ in ()).throw(A.StoreUnavailable("down")))
-        w.save = lambda: None
         w.register()
         self.assertEqual(w.meta["process_start"], A.process_start(os.getpid()))
 

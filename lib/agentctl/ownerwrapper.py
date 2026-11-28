@@ -22,7 +22,7 @@ from agentctl.fixerprompt import FIXER_IDENTITY_ENV
 from agentctl.redclaim import bind_fixer_session
 from agentctl.redcrash import verdict_cut
 from agentctl.fixerdispatchblock import claude_cli, interactive_mode
-from agentctl.fixerlife import HeldLease, TurnProgress, store_failure_stop
+from agentctl.heldlease import HeldLease, TurnProgress, store_failure_stop
 from agentctl.owner import owner_meta, owner_resume_target, owner_take_heartbeat, owner_turn_prompt
 from agentctl.laptoproleholder import laptop_role_standby
 import os

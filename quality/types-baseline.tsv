@@ -50,9 +50,12 @@ mypy-errors	explorer	14
 mypy-errors	fixerblockers	3
 mypy-errors	fixerenv	3
 mypy-errors	fixerland	25
-mypy-errors	fixerlife	56
+mypy-errors	fixerlaunch	3
+mypy-errors	fixerleases	5
+mypy-errors	fixeroutcome	1
 mypy-errors	fixerprompt	15
 mypy-errors	fixersession	17
+mypy-errors	fixersessionrun	7
 mypy-errors	forge	29
 mypy-errors	forgeapi	13
 mypy-errors	gatepublish	8
@@ -67,6 +70,7 @@ mypy-errors	govcmd	20
 mypy-errors	govfits	7
 mypy-errors	govroute	8
 mypy-errors	govusage	6
+mypy-errors	heldlease	3
 mypy-errors	hostsleep	6
 mypy-errors	identitychange	7
 mypy-errors	inbox	13
@@ -131,10 +135,10 @@ mypy-errors	orphans	15
 mypy-errors	outsideflows	11
 mypy-errors	overlapcheck	18
 mypy-errors	owned	34
-mypy-errors	owner	24
+mypy-errors	owner	22
 mypy-errors	ownerleases	23
 mypy-errors	owners	3
-mypy-errors	ownerwrapper	46
+mypy-errors	ownerwrapper	38
 mypy-errors	park	32
 mypy-errors	policy	19
 mypy-errors	pressure	6
@@ -159,7 +163,7 @@ mypy-errors	redauthors	4
 mypy-errors	redblock	15
 mypy-errors	redclaim	17
 mypy-errors	redcli	2
-mypy-errors	redcommands	3
+mypy-errors	redcommands	2
 mypy-errors	redcrash	39
 mypy-errors	reddispatch	30
 mypy-errors	reddispatchcmd	3

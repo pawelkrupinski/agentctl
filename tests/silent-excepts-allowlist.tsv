@@ -3,8 +3,6 @@ lib/agentctl/claudefiles.py	_stream_result	ValueError	a torn or foreign line / f
 lib/agentctl/config.py	config_constants	ValueError, TypeError, ArithmeticError	a malformed line, field or entry is skipped; the rest still count
 lib/agentctl/config.py	config_default	ValueError, SyntaxError	a malformed line, field or entry is skipped; the rest still count
 lib/agentctl/core.py	reap_children	ChildProcessError	no child is left to reap: the loop's end
-lib/agentctl/fixerlife.py	RedFixerWrapper.cancelled	StoreUnavailable	the store cannot be reached: the release / cancel is retried by the next tick, and the lease expires on its own
-lib/agentctl/fixerlife.py	RedFixerWrapper.unclaimed_stop	StoreUnavailable	the store cannot be reached: the release / cancel is retried by the next tick, and the lease expires on its own
 lib/agentctl/fixersession.py	_scan_bg_turn	ValueError	a torn or foreign line / field of a log or state text is skipped; the rest still count
 lib/agentctl/fixersession.py	bg_resumable	ValueError	a torn or foreign line / field of a log or state text is skipped; the rest still count
 lib/agentctl/forge.py	stuck_durations	ValueError, TypeError	a malformed line, field or entry is skipped; the rest still count
@@ -34,3 +32,5 @@ lib/agentctl/statuspage.py	StatusPageEndpoint.stream	ConnectionError, TimeoutErr
 lib/agentctl/storeauth.py	store_secret	FileExistsError	another process made the secret first: the one made is read next
 lib/agentctl/testtmp.py	_suite_root_in_use	FileNotFoundError, ProcessLookupError, ValueError	no owner file, a dead runner or a torn pid: the root's newest mtime decides
 devtools/stats.py	part_lists	ValueError, KeyError, TypeError	a malformed line, field or entry is skipped; the rest still count
+lib/agentctl/fixerleases.py	FixerLeases.note	StoreUnavailable	the store cannot be reached: the release / cancel is retried by the next tick, and the lease expires on its own
+lib/agentctl/fixerleases.py	FixerLeases.release_cancelled	StoreUnavailable	the store cannot be reached: the release / cancel is retried by the next tick, and the lease expires on its own

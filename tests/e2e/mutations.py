@@ -71,12 +71,12 @@ MUTATIONS = {
         '                return json.loads(r.read() or b"null")',
         "a store call bounded per socket read, not in all"),
     "RedFixerLandedTest": (
-        "lib/agentctl/fixerlife.py",
+        "lib/agentctl/fixeroutcome.py",
         'rc = 0 if verdict.startswith("LANDED") else 1',
         "rc = 1",
         "a fixer that landed is judged a give-up: its worktree is archived and retired"),
     "RedFixerGaveUpTest": (
-        "lib/agentctl/fixerlife.py",
+        "lib/agentctl/fixeroutcome.py",
         "end_fixer_tree(self.wt, bool(rc), verdict[:200])",
         "end_fixer_tree(self.wt, False, verdict[:200])",
         "a fixer that gave up leaves its worktree behind, not archived and retired"),

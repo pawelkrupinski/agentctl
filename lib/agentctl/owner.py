@@ -27,7 +27,7 @@ from agentctl.redask import red_decision
 from agentctl.ownerleases import owner_hand, owner_holder
 from agentctl.redland import sync_brief
 from agentctl.fixerprompt import fixer_prompt
-from agentctl.fixerlife import HeldLease
+from agentctl.heldlease import HeldLease
 
 
 OWNER_MAX = 7 * 86400        # ...and is held at most this long in one spell (a restart takes it again)
