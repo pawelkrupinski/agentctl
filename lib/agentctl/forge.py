@@ -2,50 +2,25 @@
 # (`gh api`). Forgejo was switched off on 2026-10-31; GitHub is the only forge.
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
-import contextlib
 import json
 import os
 import re
-import subprocess
 import time
 import urllib.parse
 import urllib.request
 from typing import Any
 from agentctl.procrunner import process_runner
-from agentctl.statefile import read_record, write_json
+from agentctl.statefile import read_record
 from agentctl.clock import epoch_now
 from agentctl.timefmt import parse_time
-from agentctl.storeknobs import knob_gh_cli, knob_runners_page_cache
+from agentctl.storeknobs import knob_runners_page_cache
 from agentctl.core import HOME, print_error, process_cache
-from agentctl.ghapp import ghapp_enabled, ghapp_token
-from agentctl.ghtally import gh_tally, gh_tally_shape
+from agentctl.ghtally import gh_tally_shape
 from agentctl.netretry import net_run
-from agentctl.paths import state_root
+from agentctl.forgeapi import ForgeHTTPError, GH_CLI, _commit_time, _gh_api_once, api, forge_env
 
 
-# ---------------------------------------------------------------- forge: the read side
-# Every run list, run view, failed log, artifact, dispatch, cancel and actions-API read goes through the functions below:
-#   gh_json / forge_argv / forge_env    the CLI: GH_CLI (gh's own auth: $GH_TOKEN or `gh auth login`; on ci-runner the
-#                                       repo's App installation token, ghapp.py)
-#   api                                 `gh api` under repos/<o_r>/
-#   forge_branches / forge_branch_sha / forge_delete_branch / forge_actions_runs / forge_actions_run /
-#   forge_release_asset / forge_run_url
-#                                       the calls whose answers are folded into agentctl's run record (run_record)
-# The push remote is core's remote(); the landing identity on ci-runner is ghapp.py's (github-app).
-GH_CLI = knob_gh_cli()  # the GitHub CLI
 GITHUB_WEB = "https://github.com"
-
-
-def forge_env(o_r: Any, env: Any = None, kind: str | None = None) -> dict[str, str]:
-    """The CLI's environment: gh's own auth ($GH_TOKEN as set, else `gh auth login`'s; on ci-runner the repo's App
-    installation token), and never a prompt or an update check. Every call is one gh process (or, with `env`, a token
-    handed to a child process: kind "token handoff"), tallied against its caller (gh_tally) as `kind` (what it runs)."""
-    gh_tally(kind, o_r=o_r)
-    env = dict(os.environ if env is None else env)
-    env.update(GH_PROMPT_DISABLED="1", GH_NO_UPDATE_NOTIFIER="1", NO_COLOR="1")
-    if ghapp_enabled():  # ci-runner: the repo's App installation token (ghapp.py), never a person's
-        env["GH_TOKEN"] = ghapp_token(o_r)
-    return env
 
 
 def forge_argv(o_r: Any, *args: Any) -> list[str]:
@@ -62,75 +37,6 @@ def forge_run_url(o_r, number=None, run=None):
         return run.get("url") or run.get("html_url")
     rid = run.get("databaseId") or run.get("id")
     return f"{GITHUB_WEB}/{o_r}/actions/runs/{rid}" if rid not in (None, "") else None
-
-
-# -- `gh api` as api()'s GitHub side
-class ForgeHTTPError(RuntimeError):
-    """`gh api` refused: its stderr (gh names the status there: `HTTP 404`)."""
-
-
-# CONDITIONAL GETS (simplification-2026-10-31 item 4): every agent and the runners page share one 5,000-an-hour budget,
-# and a GET GitHub answers 304 Not Modified to (If-None-Match: the ETag it sent last) costs none of it. Every GET keeps
-# its last answer and ETag under <cache>/etag/; an unchanged resource is read from there.
-def etag_path(url):
-    import hashlib
-    return state_root("etag", hashlib.sha1(url.encode()).hexdigest() + ".json")
-
-
-def _split_response(text):
-    """(status code, {header lower: value}, body) of `gh api -i` output."""
-    head, _, body = text.replace("\r\n", "\n").partition("\n\n")
-    lines = head.splitlines()
-    m = re.match(r"HTTP/\S+ (\d+)", lines[0]) if lines else None
-    hdrs = {k.strip().lower(): v.strip() for k, _, v in (l.partition(":") for l in lines[1:]) if k}
-    return (int(m.group(1)) if m else None), hdrs, body
-
-
-def _gh_api_run(method: str, path: str, argv: list[str], env: dict[str, str],
-                body: object) -> "subprocess.CompletedProcess[Any]":
-    """One `gh api` run: a GET tried again through a blip (net_run); a mutation never is -- it may have been done
-    before the line broke."""
-    kw: dict[str, Any] = dict(capture_output=True, text=True, env=env, timeout=API_TIMEOUT,
-                              input=json.dumps(body) if body is not None else None)
-    return net_run(f"gh api GET {gh_tally_shape(path)}", argv, **kw) if method == "GET" else process_runner().run(argv, **kw)
-
-
-def _gh_api_argv(method: str, url: str, cached: Any, body: object) -> list[str]:
-    """`gh api`'s argv: a GET asks with its cached ETag (and wants the headers), a body is read from stdin."""
-    argv = [GH_CLI, "api", "-X", method, "-H", "Accept: application/vnd.github+json", url]
-    if method == "GET":
-        argv[2:2] = ["-i"] + (["-H", f"If-None-Match: {cached['etag']}"] if cached and cached.get("etag") else [])
-    if body is not None:
-        argv += ["--input", "-"]
-    return argv
-
-
-def _gh_api_read(url: str, r: "subprocess.CompletedProcess[Any]", cached: Any) -> Any:
-    """A GET's answer: the cache's on a 304, else the body, kept with its ETag."""
-    status, hdrs, text = _split_response(r.stdout)
-    if status == 304 and cached is not None:
-        gh_tally(free=True)
-        return cached.get("body")
-    if r.returncode != 0:
-        raise ForgeHTTPError(f"gh api GET {url}: {(r.stderr or text or r.stdout).strip()[:300]}")
-    out = json.loads(text) if text.strip() else None
-    if hdrs.get("etag"):
-        with contextlib.suppress(OSError):
-            write_json(etag_path(url), {"etag": hdrs["etag"], "body": out})
-    return out
-
-
-def _gh_api_once(o_r, method, path, params=None, body=None):
-    url = f"repos/{o_r}/{path}" + ("?" + urllib.parse.urlencode(params) if params else "")
-    cached = read_record(etag_path(url)) if method == "GET" else None
-    argv = _gh_api_argv(method, url, cached, body)
-    env = forge_env(o_r, kind=f"api {method} {gh_tally_shape(path)}")
-    r = _gh_api_run(method, path, argv, env, body)
-    if method == "GET":
-        return _gh_api_read(url, r, cached)
-    if r.returncode != 0:
-        raise ForgeHTTPError(f"gh api {method} {url}: {(r.stderr or r.stdout).strip()[:300]}")
-    return json.loads(r.stdout) if r.stdout.strip() else None
 
 
 # -- `gh run list` as conditional REST reads (2026-11-10)
@@ -331,11 +237,6 @@ def forge_actions_run(o_r, rid):
     return run_record(r) if r else {}
 
 
-def _commit_time(o_r: Any, sha: Any) -> Any:
-    c = api(o_r, "GET", f"commits/{sha}") or {}
-    return parse_time(((c.get("commit") or {}).get("committer") or {}).get("date"))
-
-
 def forge_branches(o_r, prefix=""):
     """[(name, sha, commit time)] of the repo's branches starting with prefix (the time costs one commit read per
     matching branch, so only matching ones are read)."""
@@ -389,14 +290,6 @@ def gh_json(o_r: str, *args: str) -> Any:
 
 
 GH_JSON_TIMEOUT = 90  # a read must fail, not hang a step
-
-
-def api(o_r, method, path, params=None, body=None):
-    """GitHub's REST API under repos/<o_r>/, through `gh api` (forge.py)."""
-    return _gh_api_once(o_r, method, path, params, body)
-
-
-API_TIMEOUT = 60
 
 
 RUN_FIELDS = "databaseId,number,status,conclusion,headSha,url,displayTitle,workflowName,createdAt,updatedAt,event"

@@ -8,9 +8,10 @@ import datetime as dt
 from agentctl.procrunner import process_runner
 from agentctl.workflows import job_inner
 from agentctl.procs import ps
-from agentctl.forge import forge_argv, forge_env, gh_json
-from agentctl.joblog import failure_detail
 from agentctl.paths import scratch
+from agentctl.forge import forge_argv, gh_json
+from agentctl.joblog import failure_detail
+from agentctl.forgeapi import forge_env
 
 
 MEASURE_WORKFLOWS = {"Identity takes", "Identity model convergence"}  # takes rows: Identity takes (2026-11-08); a --full measure starts it from convergence

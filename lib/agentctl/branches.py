@@ -15,8 +15,10 @@ from agentctl.clock import epoch_now
 from agentctl.timefmt import ts
 from agentctl.tickknobs import knob_dispatch_find, knob_dispatch_find_poll
 from agentctl.core import print_error, remote
+from agentctl.gitrepo import commit_known
 from agentctl.repos import slug
-from agentctl.forge import RED_CONCLUSIONS, RUN_FIELDS, api, forge_argv, forge_env, gh_json
+from agentctl.paths import dispatches_dir
+from agentctl.forge import RED_CONCLUSIONS, RUN_FIELDS, forge_argv, gh_json
 from agentctl.inboxentry import inbox_write
 from agentctl.inbox import INBOX_TAIL
 from agentctl.gatesummary import SUMMARY_MAX_REDS
@@ -30,8 +32,7 @@ from agentctl.runowners import (
 from agentctl.recordingpins import pinned_recording, pinned_runs
 from agentctl.runexplain import explain_run_jobs
 from agentctl.runsigs import save_run_sigs
-from agentctl.gitrepo import commit_known
-from agentctl.paths import dispatches_dir
+from agentctl.forgeapi import api, forge_env
 
 
 # inputs that change where or how a run runs, or how much of it, never what main's run of the same workflow would decide

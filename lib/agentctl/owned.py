@@ -18,13 +18,14 @@ from agentctl.filelock import FileLock, lock_held
 from agentctl.timefmt import ts
 from agentctl.tickknobs import knob_attach_poll, knob_min_interval, knob_restart_check
 from agentctl.fixerknobs import knob_owners_dir
-from agentctl.core import SHORT, print_error, git, run_cmd
-from agentctl.repos import slug
+from agentctl.core import SHORT, git, print_error, run_cmd
 from agentctl.procs import Terminated, process_start, safe_cwd
-from agentctl.forge import forge_argv, forge_env
+from agentctl.repos import slug
+from agentctl.paths import state_root
+from agentctl.forge import forge_argv
 from agentctl.inboxentry import caller_owner, inbox_write
 from agentctl.runverdict import file_verdict, foreign_loops_on, run_verdict
-from agentctl.paths import state_root
+from agentctl.forgeapi import forge_env
 
 
 def owners_dir():

@@ -1,26 +1,25 @@
 # agentctl, part `redblock`: an unreadable gate, blocks on the owner's causes, owner blocks as leases.
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
-from agentctl.clock import epoch_now
 import re
 from typing import Any
+from agentctl.conditionregistry import ConditionRegistry, PROBE_EVERY
+from agentctl.clock import epoch_now
 from agentctl.core import attempt
-from agentctl.classify import QUOTA_LOG
-from agentctl.forge import GH_CLI, RED_CONCLUSIONS
-from agentctl.repos import scan_repo_for
 from agentctl.workflows import LOCAL_FLOW
+from agentctl.classify import QUOTA_LOG
+from agentctl.repos import scan_repo_for
+from agentctl.forge import RED_CONCLUSIONS
+from agentctl.inboxentry import inbox_write
+from agentctl.redrepos import red_gate_flows
+from agentctl.ciwhy import resolve_run
+from agentctl.conditions import condition_item_of, open_condition, probe_gate_read, run_probe
+from agentctl.runsigs import run_sigs
 from agentctl.redrecord import lease_is_live, red_active, red_item_of_run, red_lease, red_what
 from agentctl.leases import lease_meta
-from agentctl.inboxentry import inbox_write
-from agentctl.conditions import condition_item_of, open_condition, run_probe
-from agentctl.conditionregistry import PROBE_EVERY, ConditionRegistry
-from agentctl.redrepos import red_gate_flows
 from agentctl.redask import OWNER_CAUSES, ask_category, ask_refusal
-from agentctl.ciwhy import resolve_run
-
 from agentctl.redseen import local_units, red_units
-from agentctl.runsigs import run_sigs
-from agentctl.conditions import probe_gate_read
+from agentctl.forgeapi import GH_CLI
 
 
 # -- an unreadable gate: no dispatch, one UNKNOWN per spell, an infra check

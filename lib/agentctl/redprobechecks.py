@@ -4,10 +4,11 @@
 import subprocess
 from typing import Any
 from agentctl.core import attempt, git, print_error, remote
-from agentctl.forge import GH_JSON_TIMEOUT, forge_argv, forge_env
+from agentctl.forge import GH_JSON_TIMEOUT, forge_argv
 from agentctl.owned import backoff
 from agentctl.checkrunjobs import REMOTE_WORKFLOW
 from agentctl.checkrun import delete_check_branch, remote_poll
+from agentctl.forgeapi import forge_env
 
 
 def _poll_probe_run(o_r: Any, rem: Any, branch: Any, wall: Any, clock: Any) -> Any:

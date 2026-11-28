@@ -52,7 +52,8 @@ mypy-errors	fixerland	25
 mypy-errors	fixerlife	56
 mypy-errors	fixerprompt	15
 mypy-errors	fixersession	17
-mypy-errors	forge	43
+mypy-errors	forge	30
+mypy-errors	forgeapi	13
 mypy-errors	gatepublish	8
 mypy-errors	gatesummary	1
 mypy-errors	gating	29

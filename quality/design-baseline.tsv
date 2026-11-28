@@ -87,7 +87,7 @@ effect	lib/agentctl/fixerrecords.py	1
 effect	lib/agentctl/fixerrecords.py:files	1
 effect	lib/agentctl/fixersession.py	1
 effect	lib/agentctl/fixersession.py:files	7
-effect	lib/agentctl/forge.py	1
+effect	lib/agentctl/forgeapi.py	1
 effect	lib/agentctl/gatepublish.py:files	1
 effect	lib/agentctl/gating.py:files	4
 effect	lib/agentctl/generated.py:files	2
@@ -425,10 +425,10 @@ mixed	lib/agentctl/fixersession.py:bg_turn_over	10
 mixed	lib/agentctl/fixersession.py:claude_trust_gap	8
 mixed	lib/agentctl/fixersession.py:store_reauth	5
 mixed	lib/agentctl/fixersession.py:trust_asks	7
-mixed	lib/agentctl/forge.py:_gh_api_run	3
-mixed	lib/agentctl/forge.py:forge_env	3
 mixed	lib/agentctl/forge.py:forge_workflow_names	7
 mixed	lib/agentctl/forge.py:runner_queue	5
+mixed	lib/agentctl/forgeapi.py:_gh_api_run	3
+mixed	lib/agentctl/forgeapi.py:forge_env	3
 mixed	lib/agentctl/gatepublish.py:maybe_publish_gate	4
 mixed	lib/agentctl/gatesummary.py:publish_gate_summary	3
 mixed	lib/agentctl/gating.py:api_workflow_names	9
@@ -815,10 +815,10 @@ fanout	lib/agentctl/batchselect.py	12
 fanout	lib/agentctl/batchtick.py	17
 fanout	lib/agentctl/blame.py	14
 fanout	lib/agentctl/blamerecords.py	16
-fanout	lib/agentctl/branches.py	21
+fanout	lib/agentctl/branches.py	22
 fanout	lib/agentctl/changesubmit.py	11
 fanout	lib/agentctl/checkround.py	15
-fanout	lib/agentctl/checkrun.py	15
+fanout	lib/agentctl/checkrun.py	16
 fanout	lib/agentctl/checkslot.py	10
 fanout	lib/agentctl/cireport.py	23
 fanout	lib/agentctl/ciwhy.py	11
@@ -832,7 +832,6 @@ fanout	lib/agentctl/fixerland.py	21
 fanout	lib/agentctl/fixerlife.py	25
 fanout	lib/agentctl/fixerprompt.py	12
 fanout	lib/agentctl/fixersession.py	11
-fanout	lib/agentctl/forge.py	10
 fanout	lib/agentctl/gatepublish.py	12
 fanout	lib/agentctl/gov.py	20
 fanout	lib/agentctl/govcmd.py	11
@@ -851,7 +850,7 @@ fanout	lib/agentctl/offerdispatch.py	15
 fanout	lib/agentctl/orphanpass.py	17
 fanout	lib/agentctl/orphanreap.py	15
 fanout	lib/agentctl/orphans.py	19
-fanout	lib/agentctl/owned.py	15
+fanout	lib/agentctl/owned.py	16
 fanout	lib/agentctl/owner.py	20
 fanout	lib/agentctl/ownerwrapper.py	22
 fanout	lib/agentctl/processorlink.py	10
@@ -862,11 +861,11 @@ fanout	lib/agentctl/queuepush.py	19
 fanout	lib/agentctl/queuesubmit.py	12
 fanout	lib/agentctl/recovery.py	14
 fanout	lib/agentctl/redauthors.py	10
-fanout	lib/agentctl/redblock.py	14
+fanout	lib/agentctl/redblock.py	15
 fanout	lib/agentctl/redclaim.py	19
 fanout	lib/agentctl/redcrash.py	20
 fanout	lib/agentctl/reddispatch.py	21
-fanout	lib/agentctl/redearly.py	14
+fanout	lib/agentctl/redearly.py	15
 fanout	lib/agentctl/redfixes.py	11
 fanout	lib/agentctl/redfixread.py	11
 fanout	lib/agentctl/redhold.py	21
@@ -896,5 +895,5 @@ fanout	lib/agentctl/upkeep.py	14
 fanout	lib/agentctl/waiting.py	14
 fanout	lib/agentctl/watchdog.py	16
 fanout	lib/agentctl/watchtick.py	15
-fanout	lib/agentctl/workflowdispatch.py	10
+fanout	lib/agentctl/workflowdispatch.py	11
 distance	lib/agentctl	0.99

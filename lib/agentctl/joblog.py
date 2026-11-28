@@ -5,10 +5,10 @@ import re
 from typing import Any, Iterator
 from agentctl.procrunner import process_runner
 from agentctl.timefmt import iso_epoch
-from agentctl.forge import forge_argv, forge_env
-from agentctl.classify import NOISE, NOT_A_FAILURE, STRONG, WEAK
 from agentctl.workflows import STEP_TIMED_OUT
-from agentctl.classify import ANSI, LOG_TS
+from agentctl.classify import ANSI, LOG_TS, NOISE, NOT_A_FAILURE, STRONG, WEAK
+from agentctl.forge import forge_argv
+from agentctl.forgeapi import forge_env
 
 
 # A STEP'S SCRIPT IS NO OUTPUT (2026-11-04): the runner echoes each `run:` step's script (cyan bold, `36;1m`) inside a

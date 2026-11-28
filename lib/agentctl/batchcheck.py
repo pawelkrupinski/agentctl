@@ -10,11 +10,10 @@ from agentctl.clock import Clock
 from agentctl.timefmt import ts
 from agentctl.queueknobs import knob_drift_stall
 from agentctl.govknobs import knob_check_lease_ttl
-from agentctl.core import print_error, git, git_ok
+from agentctl.core import git, git_ok, print_error
 from agentctl.classify import INFRA_LOG, names_failing_test
 from agentctl.repos import slug
 from agentctl.paths import state_root
-from agentctl.forge import forge_env
 from agentctl.waitingdir import ChangeRecords, waiting_state, wlog
 from agentctl.context import Context
 from agentctl.queuefailure import CHECK_TIMEOUT, judge_failure
@@ -27,6 +26,7 @@ from agentctl.waiting import tail_of, waiting_commits
 from agentctl.batchrun import batch_check, bisect
 from agentctl.queueinfra import INFRA_CHECK_FAILURE
 from agentctl.queuepush import DEEP_BATCHES
+from agentctl.forgeapi import forge_env
 
 
 BATCH_LEASE_MAX = 6 * 3600  # the batch executor's leases: its check (2 h) and its bisect (4 h), its machine's bounds
