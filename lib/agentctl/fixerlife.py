@@ -22,9 +22,9 @@ def red_fixer(a: Any, st: Any) -> int:
     (heldlease.py)."""
     record = FixerRecord(a.record)
     poll = knob_bg_poll()
-    leases = FixerLeases(st, record, poll, os.environ, time.sleep)
+    leases = FixerLeases(st, record, poll, os.environ, time.sleep)  # wall: the wrappers wait on and time real processes
     launch = FixerLaunch(record, st, os.environ)
-    session = FixerSessionRun(record, leases, LeaseKeeper(leases, knob_red_renew()), launch, poll, time.sleep)
+    session = FixerSessionRun(record, leases, LeaseKeeper(leases, knob_red_renew()), launch, poll, time.sleep)  # wall: as above
     keep_awake()  # the laptop must not idle-sleep past the lease's TTL while the fixer holds it (host_slept)
     if not leases.take():
         return 0
