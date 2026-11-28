@@ -348,4 +348,4 @@ def latest_decided(o_r: str, *, ctx: Context) -> dict[str, Any]:
 
 
 def decided_on_main(o_r: str, name: str, r: dict[str, Any], *, ctx: Context) -> bool:
-    return r.get("status") == "completed" and not is_cancelled(r) and not (name in NO_VERDICT_FLOWS and run_no_verdict(o_r, r, ctx=ctx))
+    return r.get("status") == "completed" and not is_cancelled(r) and not (name in NO_VERDICT_FLOWS and run_no_verdict(o_r, r, runs=ctx.runs))

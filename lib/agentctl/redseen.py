@@ -363,7 +363,7 @@ def gate_reds(repo: str, *, ctx: Context) -> set[str]:
         reds = set()
         for name, decided, _newer, _streak in gate_runs(o_r, ctx=ctx):
             if decided and decided.get("conclusion") != "success" and not gate_report_only(o_r, name, decided, ctx=ctx)[0]:
-                reds |= {str(decided.get("number")), str(decided.get("databaseId"))} | episode_names(o_r, name, decided, ctx=ctx)
+                reds |= {str(decided.get("number")), str(decided.get("databaseId"))} | episode_names(o_r, name, decided, runs=ctx.runs)
         return reds
     except (Exception, SystemExit) as e:  # SystemExit: NoToken
         why = str(e).replace("agentctl: ", "")[:200]
@@ -379,10 +379,10 @@ def gate_reds(repo: str, *, ctx: Context) -> set[str]:
 # streak) that share a failure signature with its newest red run -- the names red_units links a red item by. A run of
 # an older episode (main went green since) never counts. movies' pre-push judges the same rule from gh's run list and
 # failed job names (episode_reds there).
-def episode_names(o_r, name, decided, *, ctx):
+def episode_names(o_r, name, decided, *, runs):
     """The names (numbers and ids) of workflow `name`'s red streak runs on main that fail the way its newest decided red
     run does: RedEpisode.of_run (its signatures unread: only that run, and `episode_unread` says why)."""
-    return set(RedEpisode(o_r, name, ctx.runs.main_runs_of(o_r).gate.get(name) or [], streak_budget()).of_run(decided).names)
+    return set(RedEpisode(o_r, name, runs.main_runs_of(o_r).gate.get(name) or [], streak_budget()).of_run(decided).names)
 
 
 def predict_units(o_r, snap):

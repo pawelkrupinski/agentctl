@@ -23,7 +23,6 @@ from agentctl.inboxentry import inbox_write
 from agentctl.inbox import INBOX_TAIL
 from agentctl.gatesummary import SUMMARY_MAX_REDS
 from agentctl.owned import default_repo
-from agentctl.context import Context
 from agentctl.worktrees import merged_reason
 from agentctl.fixerblockers import short_flow
 from agentctl.runowners import (
@@ -120,7 +119,7 @@ def branch_state(o_r, repo, store, prev=None, *, ctx):
     """[entry] per tracked (branch, workflow): the newest completed run, its owner, whether its branch is alive, and for
     a red one whether it PREDICTS MAIN RED (why not). A red no longer listed carries over from prev until its branch
     is gone."""
-    latest, newest_main = newest_branch_runs(o_r, ctx=ctx)
+    latest, newest_main = newest_branch_runs(o_r, runs=ctx.runs)
     carry_over_reds(latest, prev)
     reds = {k: r for k, r in latest.items() if r.get("conclusion") in RED_CONCLUSIONS}
     recs = {r["databaseId"]: owner_of(repo, store, b, r) for (b, _wf), r in reds.items()}
@@ -145,7 +144,7 @@ def carry_over_reds(latest: Any, prev: Any) -> Any:
             latest[k] = dict(e["run"], headBranch=e["branch"], workflowName=e["workflow"])
 
 
-def newest_branch_runs(o_r: Any, *, ctx: Context) -> Any:
+def newest_branch_runs(o_r: Any, *, runs: Any) -> Any:
     """({(branch, workflow): its newest completed run}, {workflow: main's newest completed run}) from the newest
     BRANCH_RUNS_LIMIT runs listed and the gate and outside workflows' lists."""
     # listing: the newest BRANCH_RUNS_LIMIT; a red no longer listed carries over from prev until its branch is gone
@@ -160,7 +159,7 @@ def newest_branch_runs(o_r: Any, *, ctx: Context) -> Any:
             newest_main.setdefault(wf, r)
         elif tracked_branch(b, recorded):
             latest.setdefault((b, wf), r)
-    newer_gate_mains(o_r, newest_main, ctx.runs)
+    newer_gate_mains(o_r, newest_main, runs)
     return latest, newest_main
 
 

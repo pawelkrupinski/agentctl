@@ -45,10 +45,10 @@ def first_failed_step(job: Any) -> Any:
 # the reader keeps them (CiRuns.run_jobs).
 
 
-def _red_run_jobs(o_r: Any, run_id: Any, read_jobs: Any, *, ctx: Context) -> Any:
+def _red_run_jobs(o_r: Any, run_id: Any, read_jobs: Any, *, runs: Any) -> Any:
     """The jobs of a red's run: read_jobs' when given, else the reader's (CiRuns.run_jobs; None: unread)."""
     try:
-        return read_jobs() if read_jobs else ctx.runs.run_jobs(o_r, run_id)
+        return read_jobs() if read_jobs else runs.run_jobs(o_r, run_id)
     except (Exception, SystemExit):
         return None
 
@@ -59,7 +59,7 @@ def red_url(d, read_jobs=None, *, ctx):
     if not run_id:
         return None
     o_r = red_repo_of(d)
-    jobs = _red_run_jobs(o_r, run_id, read_jobs, ctx=ctx)
+    jobs = _red_run_jobs(o_r, run_id, read_jobs, runs=ctx.runs)
     job_id, step = failing_job_step(jobs, set(str(j) for j in d.get("jobs") or [d.get("job")] if j))
     return job_step_url(o_r, run_id, job_id, step) if job_id else run_page_url(o_r, run_id)
 

@@ -84,8 +84,8 @@ def retire_run(o_r, rid, memo):
                        memo)
 
 
-def retire_jobs(o_r, rid, *, ctx):
-    return ctx.runs.run_jobs(o_r, rid)
+def retire_jobs(o_r, rid, *, runs):
+    return runs.run_jobs(o_r, rid)
 
 
 def retire_newest(runs: CiRuns, o_r: str, path: str) -> dict[str, Any] | None:
@@ -332,7 +332,7 @@ class RetiredRun:
         head = self.r.get("head_sha") or (self.run or {}).get("headSha")
         otext = retire_file(self.o_r, head, path, self.ctx.caches.retired) if head else None
         ojobs = retire_jobs_of(otext) if otext else None
-        api_jobs = retire_jobs(self.o_r, self.rid, ctx=self.ctx)
+        api_jobs = retire_jobs(self.o_r, self.rid, runs=self.ctx.runs)
         names = self.failing_names(api_jobs)
         whys = self.whys(names, cjobs, ojobs, api_jobs) if names else None
         return f"check retired at {self.sha[:10]}: " + "; ".join(whys) if whys else None

@@ -240,13 +240,13 @@ def _run_step_failures(d: dict[str, Any], rid: Any, runs: Any) -> dict[str, list
     return {str(j.get("name")): _failed_step_names(j) for j in jobs if j.get("conclusion") in FIX_STEP_FAILED}
 
 
-def _run_step_record(d: dict[str, Any], rid: Any, *, ctx: Context) -> dict[str, list[str]] | None:
+def _run_step_record(d: dict[str, Any], rid: Any, *, runs: Any) -> dict[str, list[str]] | None:
     """The failed steps of run rid by job: kept (reds/runsteps/<run id>.json: a finished run's steps never change), else
     read once through gh and kept; None when they cannot be read."""
     path = reds_dir("runsteps", f"{rid}.json")
     rec: Any = read_record(path)
     if rec is None:
-        rec = _run_step_failures(d, rid, ctx.runs)
+        rec = _run_step_failures(d, rid, runs)
         if rec is not None:
             with suppress(OSError):
                 os.makedirs(os.path.dirname(path), exist_ok=True)
@@ -260,7 +260,7 @@ def red_failed_steps(d: dict[str, Any], *, ctx: Context) -> list[str]:
     if d.get("steps"):
         return sorted(map(str, d["steps"]))
     rid = (d.get("last_run") or {}).get("databaseId")
-    rec = _run_step_record(d, rid, ctx=ctx) if rid else None
+    rec = _run_step_record(d, rid, runs=ctx.runs) if rid else None
     if rec is None:
         return []
     names = set(red_job_names(d))

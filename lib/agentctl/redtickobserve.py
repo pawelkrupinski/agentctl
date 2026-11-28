@@ -17,7 +17,7 @@ def tick_observation(store: Any, o_r: Any, repo: Any, snap: Any, t: Any, primary
     obs = None
     if snap:
         obs = tick_stage("could not observe", lambda: red_obs_for(
-            o_r, red_observe(o_r, repo, snap, ctx=ctx) if primary else red_observe_gate(o_r, snap, ctx=ctx)),
+            o_r, red_observe(o_r, repo, snap, ctx=ctx) if primary else red_observe_gate(o_r, snap, runs=ctx.runs)),
             after=": nothing opens or clears this tick")
     obs = early_observed(store, o_r, snap, t, obs, early)  # EARLY REDS (redearly.py): failed jobs of running runs
     untracked = {}

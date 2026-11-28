@@ -7,7 +7,6 @@ from agentctl.clock import epoch_now
 from agentctl.core import print_error
 from agentctl.repos import movies_repo_path, red_repo_clone, slug
 from agentctl.clones import main_clone
-from agentctl.context import Context
 from agentctl.onmain import contains
 from agentctl.landwatchlook import watch_look
 
@@ -71,11 +70,11 @@ def watch_outcome(it):
     return (it.get("data") or {}).get("outcome") or it["state"]
 
 
-def _watch_red_lines(o_r: Any, sha: Any, flows: Any, reds: Any, *, ctx: Context) -> Any:
+def _watch_red_lines(o_r: Any, sha: Any, flows: Any, reds: Any, *, runs: Any) -> Any:
     lines = []
     for kind, r in reds:
         try:
-            failed = failed_jobs(o_r, r["databaseId"], ctx.runs)
+            failed = failed_jobs(o_r, r["databaseId"], runs)
         except (Exception, SystemExit) as e:  # the verdict stands without the job names
             print_error(f"could not read the jobs of run {r['databaseId']} ({str(e)[:120]})")
             failed = []
@@ -90,7 +89,7 @@ def watch_verdict(o_r, sha, flows, done, *, ctx):
     green (or the convergence never started), else None."""
     reds = [(k, r) for k, (r, ok) in done.items() if ok is False]
     if reds:
-        return "red", _watch_red_lines(o_r, sha, flows, reds, ctx=ctx), [(flows[k][0], r.get("number")) for k, r in reds]
+        return "red", _watch_red_lines(o_r, sha, flows, reds, runs=ctx.runs), [(flows[k][0], r.get("number")) for k, r in reds]
     if len(done) == len(flows):
         parts = [f"{flows[k][0].split()[0] if k == 'main' else k} " +
                  (f"#{r.get('number')} green" if r else "none started") for k, (r, ok) in done.items()]

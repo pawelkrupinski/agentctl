@@ -99,19 +99,19 @@ def _own_runs(o_r: Any, wfile: str, runs: Any) -> Any:
         return runs.last_listed(o_r, wfile, 30) or []
 
 
-def _outside_runs(o_r: Any, gated: set[str], *, ctx: Context) -> dict[str, list[Any]]:
+def _outside_runs(o_r: Any, gated: set[str], *, runs: Any) -> dict[str, list[Any]]:
     """{workflow: its runs on main, newest first} of every workflow file on main: the newest 200 runs grouped, the files
     missing from them (and not gated) listed on their own."""
     # listing: the newest 200 across workflows; a workflow absent from it is listed on its own below
-    runs = ctx.runs.recent_main(o_r, 200)
+    newest = runs.recent_main(o_r, 200)
     lists: dict[str, list[Any]] = {}
-    for r in runs:
+    for r in newest:
         if r.get("workflowName"):
             lists.setdefault(r["workflowName"], []).append(r)
     for name, wfile in main_workflow_files(o_r).items():
         if name in lists or name in gated:
             continue
-        mine = _own_runs(o_r, wfile, ctx.runs)
+        mine = _own_runs(o_r, wfile, runs)
         if mine:
             lists[name] = mine
     return lists
@@ -124,7 +124,7 @@ def outside_gate(o_r: Any, *, ctx: Context) -> Any:
     the others listed on their own (at most every OUTSIDE_FLOW_RECHECK)."""
     gated = {n for n, _ in red_gate_flows(o_r)}
     out = []
-    for name, mine in _outside_runs(o_r, gated, ctx=ctx).items():
+    for name, mine in _outside_runs(o_r, gated, runs=ctx.runs).items():
         if name in gated:
             continue
         ctx.runs.main_runs_of(o_r).outside[name] = mine

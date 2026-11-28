@@ -32,7 +32,7 @@ def pick_convergence_run(repo, sha, runs, pushed_at, o_r=None, *, ctx):
     it) passes to the next, and so does an incomplete one (run_no_verdict: only `verdict complete` failed; o_r given)."""
     after = [r for r in runs if r.get("createdAt") and parse_time(r["createdAt"]).timestamp() >= pushed_at - WATCH_SLACK]
     ok = [r for r in sorted(after, key=lambda r: r["databaseId"]) if not is_cancelled(r) and contains(repo, sha, r.get("headSha"), WATCH_MAIN_REFETCH)
-          and not (o_r and run_no_verdict(o_r, r, ctx=ctx))]
+          and not (o_r and run_no_verdict(o_r, r, runs=ctx.runs))]
     return ok[0] if ok else None
 
 

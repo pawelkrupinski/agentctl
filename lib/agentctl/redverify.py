@@ -31,7 +31,7 @@ def red_verify_scheduled(store, it, f, sha, o_r, repo, t, *, ctx):
     still undecided that will decide it holds it again, quietly; else the slot passed without verifying it --
     escalated (the scheduler never dispatched it, or its run ended without deciding it)."""
     d, wf = it["data"], it["data"].get("workflow")
-    r = red_verify_run_on_way(o_r, repo, f, ctx=ctx)
+    r = red_verify_run_on_way(o_r, repo, f, runs=ctx.runs)
     if r:
         line = (f"{red_what(d)}: fix {sha[:10]} awaits {wf} #{r.get('number')} ({r.get('status')}), the run that "
                 f"decides it")
@@ -248,7 +248,7 @@ def workflow_main_runs(o_r, wfile, runs):
         return runs.last_listed(o_r, wfile, 30) or []
 
 
-def red_verify_plan(o_r, repo, workflow, after, *, ctx):
+def red_verify_plan(o_r, repo, workflow, after, *, runs):
     """{slot, by, file} for a fix of a red of `workflow` landed at `after`: the first scheduled slot after the landing,
     and when its run should have decided (slot + the p90 of its finished runs + RED_VERIFY_SLACK). None when the
     workflow has no schedule or its file cannot be read."""
@@ -256,16 +256,16 @@ def red_verify_plan(o_r, repo, workflow, after, *, ctx):
     slot = cron_next(workflow_crons(txt), after) if path else None
     if slot is None:
         return None
-    runs = [r for r in workflow_main_runs(o_r, os.path.basename(path), ctx.runs) if not is_cancelled(r)]
+    runs = [r for r in workflow_main_runs(o_r, os.path.basename(path), runs) if not is_cancelled(r)]
     duration = pct(stuck_durations(runs), 0.9) or RED_VERIFY_DURATION
     return {"slot": slot, "by": slot + duration + knob_red_verify_slack(),
             "file": os.path.basename(path)}
 
 
-def red_verify_run_on_way(o_r, repo, f, *, ctx):
+def red_verify_run_on_way(o_r, repo, f, *, runs):
     """The undecided run on main of a scheduled fix's workflow that will decide it -- created since its slot, or one
     containing the fix -- or None."""
-    for r in workflow_main_runs(o_r, f["verify_file"], ctx.runs) if f.get("verify_file") else []:
+    for r in workflow_main_runs(o_r, f["verify_file"], runs) if f.get("verify_file") else []:
         if r.get("status") != "completed" and (
                 run_since_slot(r, f) or (repo and r.get("headSha") and contains_local(repo, f.get("sha"), r["headSha"]))):
             return r

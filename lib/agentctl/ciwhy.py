@@ -16,7 +16,6 @@ from agentctl.forge import RED_CONCLUSIONS, RUN_FIELDS, gh_json, run_id_of_numbe
 from agentctl.gating import GATING_CHECKS_FILE, gate_flows, gating_checks
 from agentctl.redrepos import red_gate_flows
 from agentctl.ciruns import CiRuns, Run
-from agentctl.context import Context
 from agentctl.gitrepo import commit_known
 from agentctl.paths import state_root
 
@@ -148,14 +147,14 @@ def jobs_no_verdict(jobs):
 # whatever else failed: the run's verdict and its reds are the other jobs' alone.
 
 
-def run_no_verdict(o_r, r, *, ctx):
+def run_no_verdict(o_r, r, *, runs):
     """A completed failed run that is incomplete (jobs_no_verdict): its jobs as the reader keeps them, else the verdict
     another process wrote (no-verdict-runs.json), else read once (and written there); an unreadable run is a verdict
     as listed (never written)."""
     if r.get("status") != "completed" or r.get("conclusion") != "failure" or not r.get("databaseId"):
         return False
     rid = str(r["databaseId"])
-    kept = ctx.runs.kept_jobs(o_r, rid)
+    kept = runs.kept_jobs(o_r, rid)
     if kept is not None:
         return jobs_no_verdict(kept)
     path = state_root("no-verdict-runs.json")
@@ -163,7 +162,7 @@ def run_no_verdict(o_r, r, *, ctx):
     if rid in known:
         return bool(known[rid])
     try:
-        jobs = ctx.runs.run_jobs(o_r, rid)
+        jobs = runs.run_jobs(o_r, rid)
     except (Exception, SystemExit):
         return False
     nv = jobs_no_verdict(jobs)
@@ -189,13 +188,13 @@ def newest_decided(runs: list[Run], no_verdict: Callable[[Run], bool]) -> tuple[
     return None, nov
 
 
-def flows_to_read(o_r: Any, flows: Any, *, ctx: Context) -> Any:
+def flows_to_read(o_r: Any, flows: Any, *, runs: Any) -> Any:
     """[(name, file)] gate_runs reads: `flows`, else a gated repo's registry, else every workflow with a recent run on main."""
     flows = flows or (gate_flows(o_r) if gated_repo(o_r) else None)
     if flows:
         return flows
     # listing: only names the workflows to read; each is then read on its own (main_runs)
-    recent = ctx.runs.recent_main(o_r, 40)
+    recent = runs.recent_main(o_r, 40)
     return [(n, n) for n in dict.fromkeys(r["workflowName"] for r in recent)]
 
 
@@ -204,10 +203,10 @@ def gate_runs(o_r, flows=None, *, ctx):
     workflows to read ([(name, file)]); default a gated repo's registry (gate_flows), else every workflow with a recent
     run on main."""
     out = []
-    for name, wfile in flows_to_read(o_r, flows, ctx=ctx):
+    for name, wfile in flows_to_read(o_r, flows, runs=ctx.runs):
         # listing: the newest 30 of a gate workflow on main; its newest decided run is read, never an absence
         runs = ctx.runs.main_runs(o_r, wfile)
-        nv = (lambda r: run_no_verdict(o_r, r, ctx=ctx)) if name in NO_VERDICT_FLOWS else (lambda r: False)
+        nv = (lambda r: run_no_verdict(o_r, r, runs=ctx.runs)) if name in NO_VERDICT_FLOWS else (lambda r: False)
         decided, nov = newest_decided(runs, nv)
         newer = next((r for r in runs if r.get("status") != "completed"), None)
         if newer and decided and newer["databaseId"] < decided["databaseId"]:
@@ -250,12 +249,12 @@ def red_streak(runs: list[Run] | None, skip: Callable[[Run], bool] | None = None
 RUN_ID_MIN = 10 ** 8
 
 
-def paged_to_number(o_r: Any, wfile: str, n: Any, *, ctx: Context) -> list[Run]:
+def paged_to_number(o_r: Any, wfile: str, n: Any, *, runs: Any) -> list[Run]:
     """The runs of workflow file wfile on main paged to where run number n sits ([] when it is 1000+ back or newer)."""
     # listing: the newest one, then paged to where #n sits; a number further back is none of these
-    newest = ctx.runs.main_runs(o_r, wfile, limit=1)
+    newest = runs.main_runs(o_r, wfile, limit=1)
     gap = int(newest[0]["number"]) - int(n) if newest else -1
-    return ctx.runs.main_runs(o_r, wfile, limit=min(1000, gap + 50)) if 0 <= gap < 1000 else []
+    return runs.main_runs(o_r, wfile, limit=min(1000, gap + 50)) if 0 <= gap < 1000 else []
 
 
 def runs_of_number(o_r, n, *, ctx):
@@ -274,7 +273,7 @@ def runs_of_number(o_r, n, *, ctx):
             None, catch=(Exception, SystemExit), what="ci-why: could not list main's runs")
     for name, wfile in red_gate_flows(o_r):
         if not any(r.get("workflowName") == name for r in hits):
-            attempt(lambda: take(paged_to_number(o_r, wfile, n, ctx=ctx)), None,
+            attempt(lambda: take(paged_to_number(o_r, wfile, n, runs=ctx.runs)), None,
                     catch=(Exception, SystemExit, ValueError, KeyError))
     gate = {g for g, _ in red_gate_flows(o_r)}
     return sorted(hits, key=lambda r: (r.get("workflowName") not in gate, r.get("conclusion") not in RED_CONCLUSIONS))
@@ -331,14 +330,14 @@ def run_in_lists(o_r: str, n: Any, *, runs: CiRuns) -> Any:
     return None
 
 
-def run_listed_or_viewed(o_r: Any, n: Any, *, ctx: Context) -> Any:
+def run_listed_or_viewed(o_r: Any, n: Any, *, runs: Any) -> Any:
     """The run on main a number or id names: from the newest 200, else by its id, else viewed."""
     # listing: a number not in the newest 200 falls back to its run id (run_id_of_number), then says unknown
-    runs = ctx.runs.recent_main(o_r, 200)
-    r = next((r for r in runs if str(r.get("number")) == n), None)
+    listed = runs.recent_main(o_r, 200)
+    r = next((r for r in listed if str(r.get("number")) == n), None)
     if r is None:
         rid = run_id_of_number(o_r, n) if n.isdigit() else None
-        r = next((r for r in runs if str(r.get("databaseId")) == str(rid or n)), None)
+        r = next((r for r in listed if str(r.get("databaseId")) == str(rid or n)), None)
         if r is None:
             r = gh_json(o_r, "run", "view", str(rid or n), "--json", RUN_FIELDS)
     return r
@@ -351,7 +350,7 @@ def resolve_run(o_r, n, *, ctx):
     if known:
         return known
     try:
-        r = run_listed_or_viewed(o_r, n, ctx=ctx)
+        r = run_listed_or_viewed(o_r, n, runs=ctx.runs)
         return r.get("workflowName"), r
     except (Exception, SystemExit) as e:
         print_error(f"red: could not look up run {n} ({str(e)[:120]}): claimed by its number only")

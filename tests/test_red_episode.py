@@ -76,7 +76,7 @@ def decisions(test, cell):
     """(the gate's episode -- gate_reds' names of the newest red run: its own and its episode's --, the queue facts'
     episode) of one cell, as run numbers."""
     w = World(test, *cell)
-    gate = A.run_names(w.runs[0]) | A.episode_names("o/r", "Main", w.runs[0], ctx=case_context())
+    gate = A.run_names(w.runs[0]) | A.episode_names("o/r", "Main", w.runs[0], runs=case_context().runs)
     return (numbers(gate), numbers(A.red_episode_names(w.item(), w.snap())))
 
 

@@ -33,10 +33,10 @@ WA_SSH_EVERY = 1800        # s the ssh fallback's reading is kept at least (each
 PIN_LINK = "/var/lib/agentctl-src/current"  # the export the auto-pin runs: a link to the directory named by the full rev
 
 
-def read_runs(*, ctx: Context) -> list[dict[str, Any]]:
+def read_runs(*, runs: Any) -> list[dict[str, Any]]:
     """agentctl's tests.yml runs on main, newest first."""
     # listing: the newest 30 on main; red_since reads from the newest decided run down, never an absence
-    return list(ctx.runs.main_runs(SELF_REPO, "tests.yml", 30))
+    return list(runs.main_runs(SELF_REPO, "tests.yml", 30))
 
 
 def pin_from_state() -> str | None:
@@ -167,7 +167,7 @@ def readings(now_: float, runs: Callable[[], Any] | None, pin: Callable[[], str 
     pin_rev = pin_from_state() if pin is None else None
     if pin_rev is None:
         pin_rev = cached(state_root("selfci-pin.json"), now_, pin or read_pin_over_ssh, max(every, WA_SSH_EVERY))
-    return cached(state_root("selfci-runs.json"), now_, runs or partial(read_runs, ctx=ctx), every), pin_rev
+    return cached(state_root("selfci-runs.json"), now_, runs or partial(read_runs, runs=ctx.runs), every), pin_rev
 
 
 def holding_words(red_age: float | None, pin_rev: str | None, lag: int | None) -> str:

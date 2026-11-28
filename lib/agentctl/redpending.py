@@ -427,7 +427,7 @@ class FixPending:
         d, f = self.d, self.f
         if not (not self.holds and red_waits_for_its_run(d) and "next_run_at" not in f and d.get("workflow") != LOCAL_FLOW):
             return None
-        plan = red_verify_plan(self.o_r, self.repo, d.get("workflow"), float(f.get("verify_since") or f.get("at") or self.t), ctx=self.ctx)
+        plan = red_verify_plan(self.o_r, self.repo, d.get("workflow"), float(f.get("verify_since") or f.get("at") or self.t), runs=self.ctx.runs)
         said = None
         if plan:
             said = red_verify_await(self.store, self.it, f, plan, self.t)
@@ -474,7 +474,7 @@ class FixPending:
         """A MISSED DEADLINE IS NEVER SILENT: its dispatched run never came."""
         f, t = self.f, self.t
         if not (t >= self.it["deadline"] and not self.holds and str(f.get("verify") or "").startswith("dispatched")
-                and not red_verify_run_on_way(self.o_r, self.repo, f, ctx=self.ctx)):
+                and not red_verify_run_on_way(self.o_r, self.repo, f, runs=self.ctx.runs)):
             return None
         return self.unverifiable(f"fix {self.sha[:10]} unverified {fmt_age(t - red_fix_since(self.it))} after "
                                  f"its verifying dispatch ({str(f.get('verify'))[:100]})")
