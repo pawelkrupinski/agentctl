@@ -2,8 +2,7 @@
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
 from agentctl.hostsleep import keep_awake
-from agentctl.redknobs import knob_red_renew
-from agentctl.fixerknobs import knob_bg_poll
+from agentctl.inboxentry import inbox_write
 from agentctl.fixerrecord import FixerRecord
 from agentctl.fixerleases import FixerLeases
 from agentctl.fixerkeep import LeaseKeeper
@@ -21,13 +20,12 @@ def red_fixer(a: Any, st: Any) -> int:
     lease with the verdict from the session's final answer. ONE FIXER LIFECYCLE: its leases are kept as an owner's are
     (heldlease.py)."""
     record = FixerRecord(a.record)
-    poll = knob_bg_poll()
-    leases = FixerLeases(st, record, poll, os.environ, time.sleep)  # wall: the wrappers wait on and time real processes
+    leases = FixerLeases(st, record, os.environ, time.sleep)  # wall: the wrappers wait on and time real processes
     launch = FixerLaunch(record, st, os.environ)
-    session = FixerSessionRun(record, leases, LeaseKeeper(leases, knob_red_renew()), launch, poll, time.sleep)  # wall: as above
+    session = FixerSessionRun(record, leases, LeaseKeeper(leases), launch, time.sleep, inbox_write)  # wall: as above
     keep_awake()  # the laptop must not idle-sleep past the lease's TTL while the fixer holds it (host_slept)
     if not leases.take():
         return 0
     leases.register()
     session.start()
-    return FixerOutcome(record, leases).finish(session.verdict)
+    return FixerOutcome(record, leases, inbox_write).finish(session.verdict)

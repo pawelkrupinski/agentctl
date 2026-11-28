@@ -3,7 +3,6 @@
 
 from agentctl.clock import wall_epoch
 from agentctl.agewords import fmt_age
-from agentctl.inboxentry import inbox_write
 from agentctl.claudefiles import bg_transcript
 from agentctl.fixerknobs import knob_fixer_claim_within
 from agentctl.redknobs import knob_red_fixer_wall
@@ -18,9 +17,9 @@ class FixerSessionRun:
     """One fixer run's session: `start()` launches it and watches it; `verdict` says why it did not start or was stopped
     (None: it ended its turn). The leases (FixerLeases) are read for the meta and stopped by the keeper (LeaseKeeper)."""
 
-    def __init__(self, record: Any, leases: Any, keeper: Any, launch: Any, poll: float, sleep: Any) -> None:
-        self.record, self.leases, self.keeper, self.launch, self.poll = record, leases, keeper, launch, poll
-        self.sleep = sleep  # the wall sleep, from the composer
+    def __init__(self, record: Any, leases: Any, keeper: Any, launch: Any, sleep: Any, inbox: Any) -> None:
+        self.record, self.leases, self.keeper, self.launch, self.poll = record, leases, keeper, launch, leases.poll
+        self.sleep, self.inbox = sleep, inbox  # the wall sleep and the inbox writer, from the composer
         self.rec, self.wt, self.num = record.rec, leases.wt, leases.num
         self.cli = launch.cli
         self.verdict: Any = None
@@ -44,7 +43,7 @@ class FixerSessionRun:
             if rec.get("lander"):  # said, never looped: the red's next dispatch is a fresh fixer (red_lease_ended)
                 line = (f"LAUNCH FAILED: {why[:400]} (reviving the lander of {rec['lander'].get('change')}, "
                         f"{rec['workflow']} #{self.num})")
-                inbox_write("red fixer", line, [line], [], 1, cwd=self.wt)
+                self.inbox("red fixer", line, [line], [], 1, cwd=self.wt)
             return
         self.bid = bid
         rec.update(bg_id=bid, label=self.launch.label)
@@ -107,7 +106,7 @@ class FixerSessionRun:
             tail = " | ".join(l.strip() for l in bg_final_text(rec.get("transcript")).splitlines()[-3:] if l.strip())
             line = (f"RED FIXER {rec['workflow']} #{self.num}: session {self.bid} has not claimed in "
                     f"{fmt_age(claim_within)} (`claude agents`: {bg_row_brief(ent)}); its last words: {tail[:300]}")
-            inbox_write("red fixer", line, [line], [], 1, cwd=self.wt)
+            self.inbox("red fixer", line, [line], [], 1, cwd=self.wt)
             self.leases.note(line[:300])
         return None
 

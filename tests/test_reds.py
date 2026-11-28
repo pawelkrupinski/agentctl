@@ -1782,9 +1782,9 @@ class BackgroundSessionTest(RedsBase):
                 seen.append((A.read_record(path).get("session"), meta.get("session")))
 
         record = A.FixerRecord(path)
-        leases = A.FixerLeases(Spy(), record, 0.0, {}, lambda s: None)
+        leases = A.FixerLeases(Spy(), record, {}, lambda s: None)
         leases.held = [types.SimpleNamespace(triple=lambda: ("n", 1, "s"))]
-        w = A.FixerSessionRun(record, leases, None, types.SimpleNamespace(cli="claude"), 0.0, lambda s: None)
+        w = A.FixerSessionRun(record, leases, None, types.SimpleNamespace(cli="claude"), lambda s: None, None)
         w.bid = "b"
         saved = A.bg_transcript
         A.bg_transcript = lambda sid: "/t.jsonl"

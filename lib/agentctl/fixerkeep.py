@@ -5,7 +5,7 @@ from agentctl.clock import wall_epoch
 from agentctl.agewords import fmt_age
 from agentctl.store import StoreAuthFailed, StoreUnavailable
 from agentctl.heldlease import TurnProgress, lease_stop_line, store_failure_stop
-from agentctl.redknobs import knob_red_stall
+from agentctl.redknobs import knob_red_renew, knob_red_stall
 from typing import Any
 
 
@@ -13,8 +13,8 @@ class LeaseKeeper:
     """Keeps a fixer run's leases (FixerLeases) at each poll: checks the red's own, renews every one by the session's
     progress (PROOF OF WORK: a living wrapper is not one), and answers why the wrapper must stop, else None."""
 
-    def __init__(self, leases: Any, every: float) -> None:
-        self.leases, self.record, self.every = leases, leases.record, every
+    def __init__(self, leases: Any) -> None:
+        self.leases, self.record, self.every = leases, leases.record, knob_red_renew()
         self.last_renew = wall_epoch()
         self.progress_starts()
 

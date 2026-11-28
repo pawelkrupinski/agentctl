@@ -9,6 +9,7 @@ from agentctl.heldlease import HeldLease
 from agentctl.redrecord import red_lease
 from agentctl.red import RED_FIXER_MAX, RED_FIXER_TTL, RED_RELEASE_ASKS
 from agentctl.fixerland import fixer_meta_sent
+from agentctl.fixerknobs import knob_bg_poll
 import json
 import os
 from typing import Any
@@ -18,8 +19,8 @@ class FixerLeases:
     """The leases of one fixer run (ONE FIXER LIFECYCLE: HeldLease keeps each as an owner's are): taken from the dispatcher's
     secrets, their meta (who runs the session) sent at the polls until the store answers, released with the verdict."""
 
-    def __init__(self, st: Any, record: Any, poll: float, environ: Any, sleep: Any) -> None:
-        self.st, self.record, self.poll = st, record, poll
+    def __init__(self, st: Any, record: Any, environ: Any, sleep: Any) -> None:
+        self.st, self.record, self.poll = st, record, knob_bg_poll()
         self.environ, self.sleep = environ, sleep  # the process's environment and its wall sleep, from the composer
         self.rec = record.rec
         self.num, self.wt = self.rec["run"], self.rec["worktree"]
