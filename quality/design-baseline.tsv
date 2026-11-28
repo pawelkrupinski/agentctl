@@ -142,7 +142,7 @@ effect	lib/agentctl/localrecheck.py:files	10
 effect	lib/agentctl/logrotate.py:files	10
 effect	lib/agentctl/machine.py:files	1
 effect	lib/agentctl/maint.py	1
-effect	lib/agentctl/maint.py:files	13
+effect	lib/agentctl/maint.py:files	10
 effect	lib/agentctl/maintain.py:files	17
 effect	lib/agentctl/netretry.py	1
 effect	lib/agentctl/notifier.py:files	2
@@ -207,6 +207,7 @@ effect	lib/agentctl/runowners.py	1
 effect	lib/agentctl/runowners.py:files	6
 effect	lib/agentctl/runsigs.py:files	2
 effect	lib/agentctl/runverdict.py:files	6
+effect	lib/agentctl/sbtorphans.py:files	3
 effect	lib/agentctl/sdnotify.py	1
 effect	lib/agentctl/sdnotify.py:network	1
 effect	lib/agentctl/selfcode.py:files	3
@@ -541,8 +542,6 @@ mixed	lib/agentctl/maint.py:_owner_orphan	6
 mixed	lib/agentctl/maint.py:_repo_worktrees	5
 mixed	lib/agentctl/maint.py:_stale_owner_reasons	6
 mixed	lib/agentctl/maint.py:kill_orphan	8
-mixed	lib/agentctl/maint.py:missing_tree_paths	3
-mixed	lib/agentctl/maint.py:sbt_directory_reasons	7
 mixed	lib/agentctl/maint.py:spotlight_info_exclude	7
 mixed	lib/agentctl/maint.py:spotlight_unmarked	4
 mixed	lib/agentctl/maintain.py:CacheExpiry.drop	6
@@ -692,6 +691,8 @@ mixed	lib/agentctl/runsigs.py:known_run_causes	6
 mixed	lib/agentctl/runsigs.py:run_sigs	8
 mixed	lib/agentctl/runverdict.py:fetch_takes_verdicts	4
 mixed	lib/agentctl/runverdict.py:file_verdict	5
+mixed	lib/agentctl/sbtorphans.py:missing_tree_paths	3
+mixed	lib/agentctl/sbtorphans.py:sbt_directory_reasons	7
 mixed	lib/agentctl/sdnotify.py:sd_notify	4
 mixed	lib/agentctl/selfcode.py:code_files	5
 mixed	lib/agentctl/selfcode.py:code_version	3
@@ -842,7 +843,6 @@ fanout	lib/agentctl/land.py	13
 fanout	lib/agentctl/landedchange.py	13
 fanout	lib/agentctl/lander.py	13
 fanout	lib/agentctl/localrecheck.py	18
-fanout	lib/agentctl/maint.py	10
 fanout	lib/agentctl/maintain.py	18
 fanout	lib/agentctl/netwatch.py	12
 fanout	lib/agentctl/offerdispatch.py	15

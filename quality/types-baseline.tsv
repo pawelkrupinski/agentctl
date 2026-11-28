@@ -117,7 +117,7 @@ mypy-errors	live	29
 mypy-errors	livestream	38
 mypy-errors	localrecheck	29
 mypy-errors	logrotate	5
-mypy-errors	maint	26
+mypy-errors	maint	20
 mypy-errors	maintain	7
 mypy-errors	netwatch	13
 mypy-errors	notifier	24
@@ -200,6 +200,7 @@ mypy-errors	runexplain	14
 mypy-errors	runowners	42
 mypy-errors	runqueue	2
 mypy-errors	runsigs	9
+mypy-errors	sbtorphans	6
 mypy-errors	serverbatchsteps	5
 mypy-errors	serverchangesteps	3
 mypy-errors	serverclone	34
