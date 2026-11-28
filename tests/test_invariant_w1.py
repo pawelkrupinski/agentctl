@@ -1,4 +1,4 @@
-"""INVARIANT W1 (invariants.inv_w1: no unlanded change older than its state's table allows), characterised with the
+"""INVARIANT W1 (invariantw1.inv_w1: no unlanded change older than its state's table allows), characterised with the
 change rows, the gate's red rows, the conditions, the change progress and the batches faked: no open change, a young one,
 a batch that carries a waiting one, each reason an old one is off (stranded, no item, its progress, the red gate, a
 hold that recovers itself) and the hard bound. `run` takes the module so a copy of the code can be driven the same way."""
@@ -57,8 +57,10 @@ def run(module, script):
         "change_hold_visible": rec("change_hold_visible", "HOLD"),
     }
     with contextlib.ExitStack() as stack:
-        for name, fake in patches.items():
-            stack.enter_context(mock.patch.object(module, name, fake))
+        for name, fake in patches.items():  # each name where W1's modules read it (the judge is its own part)
+            for part in (module, __import__("agentctl.w1judge", fromlist=["x"])):
+                if hasattr(part, name):
+                    stack.enter_context(mock.patch.object(part, name, fake))
         stack.enter_context(mock.patch.object(module.os.path, "isdir", lambda p: script.get("repo", True)))
         return module.inv_w1(Clock(), Store(), {}), log
 
@@ -120,7 +122,7 @@ def generate(rng, n):
 
 class InvariantW1Test(unittest.TestCase):
     def test_every_verdict_is_what_it_was(self):
-        module = __import__("agentctl.invariants", fromlist=["x"])
+        module = __import__("agentctl.invariantw1", fromlist=["x"])
         for name, script in SCENARIOS.items():
             with self.subTest(name):
                 self.assertEqual(run(module, script), EXPECTED[name], name)
@@ -129,7 +131,7 @@ class InvariantW1Test(unittest.TestCase):
     def test_a_requeued_change_is_aged_from_its_own_entry_not_the_place_it_kept(self):
         # 2026-11-25: an entry queued minutes before, in the place of a predecessor rejected 19 h earlier (queue age
         # `since` carried over), was reported "19 h old"; the age is the entry's own creation
-        module = __import__("agentctl.invariants", fromlist=["x"])
+        module = __import__("agentctl.invariantw1", fromlist=["x"])
         kept = dict(rows=[("c1", "checked", 19, 0.1)])
         self.assertEqual(run(module, kept)[0][0], True, run(module, kept)[0])
         self.assertEqual(run(module, dict(rows=[("c1", "checked", 19)]))[0][0], False)  # no creation read: the queue age
@@ -144,7 +146,7 @@ class InvariantW1Test(unittest.TestCase):
 
 
 def results():
-    module = __import__("agentctl.invariants", fromlist=["x"])
+    module = __import__("agentctl.invariantw1", fromlist=["x"])
     return {n: run(module, s) for n, s in SCENARIOS.items()}
 
 

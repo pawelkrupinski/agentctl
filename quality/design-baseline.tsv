@@ -112,7 +112,9 @@ effect	lib/agentctl/inboxentry.py	1
 effect	lib/agentctl/inboxentry.py:files	3
 effect	lib/agentctl/inboxwait.py	1
 effect	lib/agentctl/inboxwait.py:files	4
-effect	lib/agentctl/invariants.py:files	5
+effect	lib/agentctl/invariantduties.py:files	2
+effect	lib/agentctl/invariantmachine.py:files	2
+effect	lib/agentctl/invariantw1.py:files	1
 effect	lib/agentctl/jvmreap.py	3
 effect	lib/agentctl/jvmreap.py:files	7
 effect	lib/agentctl/land.py	2
@@ -477,10 +479,10 @@ mixed	lib/agentctl/inboxentry.py:claude_pid_env	3
 mixed	lib/agentctl/inboxentry.py:inbox_entries	6
 mixed	lib/agentctl/inboxwait.py:inbox_stamp	3
 mixed	lib/agentctl/inboxwait.py:inbox_wait	8
-mixed	lib/agentctl/invariants.py:inv_w1	8
-mixed	lib/agentctl/invariants.py:inv_w5	3
-mixed	lib/agentctl/invariants.py:inv_wb	10
-mixed	lib/agentctl/invariants.py:inv_wm	4
+mixed	lib/agentctl/invariantduties.py:inv_w5	3
+mixed	lib/agentctl/invariantduties.py:inv_wm	4
+mixed	lib/agentctl/invariantmachine.py:inv_wb	10
+mixed	lib/agentctl/invariantw1.py:inv_w1	8
 mixed	lib/agentctl/issues.py:issue_open	3
 mixed	lib/agentctl/joblog.py:fetch_job_log_api	8
 mixed	lib/agentctl/joblog.py:read_log	4
@@ -830,7 +832,6 @@ fanout	lib/agentctl/gatepublish.py	13
 fanout	lib/agentctl/gov.py	20
 fanout	lib/agentctl/govcmd.py	11
 fanout	lib/agentctl/inboxentry.py	11
-fanout	lib/agentctl/invariants.py	23
 fanout	lib/agentctl/land.py	13
 fanout	lib/agentctl/landedchange.py	13
 fanout	lib/agentctl/lander.py	13
@@ -881,7 +882,7 @@ fanout	lib/agentctl/superseded.py	11
 fanout	lib/agentctl/tools.py	15
 fanout	lib/agentctl/upkeep.py	14
 fanout	lib/agentctl/waiting.py	14
-fanout	lib/agentctl/watchdog.py	16
+fanout	lib/agentctl/watchdog.py	17
 fanout	lib/agentctl/watchtick.py	16
 fanout	lib/agentctl/workflowdispatch.py	11
 distance	lib/agentctl	0.99

@@ -80,7 +80,10 @@ mypy-errors	inbox	13
 mypy-errors	inboxacknowledge	5
 mypy-errors	inboxcli	12
 mypy-errors	inboxwait	6
-mypy-errors	invariants	19
+mypy-errors	invariantduties	7
+mypy-errors	invariantmachine	3
+mypy-errors	invariantreds	4
+mypy-errors	invariantw1	2
 mypy-errors	issues	12
 mypy-errors	joblog	41
 mypy-errors	jvmreap	7
@@ -253,6 +256,7 @@ mypy-errors	tools	54
 mypy-errors	trailers	2
 mypy-errors	tunnel	3
 mypy-errors	upkeep	5
+mypy-errors	w1judge	3
 mypy-errors	waiting	23
 mypy-errors	watchdog	15
 mypy-errors	watchtick	48
