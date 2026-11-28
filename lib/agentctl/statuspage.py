@@ -24,13 +24,13 @@ from agentctl.livestream import (
     LIVE_SEND_TIMEOUT, LIVE_STREAMS, _live_streams, live_mask_text, live_peer_closed, live_stream)
 from agentctl.context import Context
 from agentctl.statusagents import STATUS_LOG_MAX, STATUS_LOG_SUFFIXES, status_log_body
-from agentctl.laptoprole import LAPTOP_ROLE_LEASE, standby_of
 from agentctl.remotestore import store_unreachable_text
 from agentctl.storestate import port_open
-from agentctl.redhold import red_fix_liveness
-from agentctl.status import status_cached
 from agentctl.statusheader import status_header
 from agentctl.statusrender import render_status
+from agentctl.redhold import red_fix_liveness
+from agentctl.status import status_cached
+from agentctl.laptoproleholder import LAPTOP_ROLE_LEASE, standby_of
 
 
 # ---------------------------------------------------------------- the status page (2026-10-29)

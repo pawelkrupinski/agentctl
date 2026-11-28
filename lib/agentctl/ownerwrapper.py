@@ -16,15 +16,15 @@ from agentctl.fixersession import (
     SESSION_DENIED_TOOLS, bg_failure, bg_session, bg_start, bg_stop, bg_turn, bg_turn_over)
 from agentctl.owners import OWNER_TTL, owner_lease, owner_record_path
 from agentctl.hostsleep import keep_awake
-from agentctl.laptoprole import laptop_role_standby
 from agentctl.ownerleases import owner_drop, owner_hand, owner_holder, owner_leases, owner_tell_leases
 from agentctl.sessionroll import owner_rollover, owner_turn_line, session_seen
 from agentctl.fixerprompt import FIXER_IDENTITY_ENV
 from agentctl.redclaim import bind_fixer_session
 from agentctl.redcrash import verdict_cut
+from agentctl.fixerdispatchblock import claude_cli, interactive_mode
 from agentctl.fixerlife import HeldLease, TurnProgress, store_failure_stop
 from agentctl.owner import owner_meta, owner_resume_target, owner_take_heartbeat, owner_turn_prompt
-from agentctl.fixerdispatchblock import claude_cli, interactive_mode
+from agentctl.laptoproleholder import laptop_role_standby
 import os
 import signal
 import time

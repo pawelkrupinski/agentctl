@@ -31,7 +31,7 @@ from agentctl.onmain import landed_state
 from agentctl.worktreelife import fresh_worktree
 from agentctl.fixersession import fixer_label
 from agentctl.fixerenv import fixer_env
-from agentctl.laptoprole import laptop_role_standby
+from agentctl.laptoproleholder import laptop_role_standby
 
 
 # HOW A FIXER LANDS (2026-11-16, Main #2515: the fixer wrapped `agentctl land` in `timeout -s KILL` twice, then ran

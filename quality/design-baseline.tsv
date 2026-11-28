@@ -133,7 +133,7 @@ effect	lib/agentctl/landrefusals.py	1
 effect	lib/agentctl/landrefusals.py:files	1
 effect	lib/agentctl/landsync.py:files	1
 effect	lib/agentctl/landwatch.py:files	1
-effect	lib/agentctl/laptoprole.py	1
+effect	lib/agentctl/laptoproleholder.py	1
 effect	lib/agentctl/launchd.py	1
 effect	lib/agentctl/live.py:files	6
 effect	lib/agentctl/livestream.py	1
@@ -274,7 +274,7 @@ state	lib/agentctl/generated.py	1
 state	lib/agentctl/gov.py	1
 state	lib/agentctl/hostsleep.py	1
 state	lib/agentctl/inboxentry.py	1
-state	lib/agentctl/laptoprole.py	1
+state	lib/agentctl/laptoproleholder.py	1
 state	lib/agentctl/leases.py	1
 state	lib/agentctl/onmain.py	3
 state	lib/agentctl/procrunner.py	1
@@ -513,7 +513,7 @@ mixed	lib/agentctl/landsteps.py:land_before_queue	8
 mixed	lib/agentctl/landsync.py:rebase_in_progress	4
 mixed	lib/agentctl/landwatch.py:start_watch	6
 mixed	lib/agentctl/landwatch.py:watch_clone	6
-mixed	lib/agentctl/laptoprole.py:machine_id	6
+mixed	lib/agentctl/laptoproleholder.py:machine_id	6
 mixed	lib/agentctl/leases.py:cmd_lease	8
 mixed	lib/agentctl/live.py:RegistryRead._dispatch_records	5
 mixed	lib/agentctl/live.py:RegistryRead.fixers	7
@@ -844,7 +844,6 @@ fanout	lib/agentctl/land.py	13
 fanout	lib/agentctl/landedchange.py	13
 fanout	lib/agentctl/lander.py	13
 fanout	lib/agentctl/landwatch.py	10
-fanout	lib/agentctl/laptoprole.py	10
 fanout	lib/agentctl/localrecheck.py	18
 fanout	lib/agentctl/maint.py	10
 fanout	lib/agentctl/maintain.py	18

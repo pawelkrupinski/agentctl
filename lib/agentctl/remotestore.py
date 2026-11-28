@@ -15,10 +15,10 @@ from agentctl.storecalls import STORE_CALLS, StoreCall
 from agentctl.clock import epoch_now
 from agentctl.storeknobs import knob_store_retries, knob_store_retry_base, knob_store_url
 from agentctl.core import SHORT, attempt, host_role
+from agentctl.paths import state_root
 from agentctl.store import StoreAuthFailed, StoreLacksCall, StoreUnavailable, store_errors
 from agentctl.storetoken import token
-from agentctl.laptoprole import laptop_role_holder
-from agentctl.paths import state_root
+from agentctl.laptoproleholder import laptop_role_holder
 
 
 def contact_machine() -> str | None:
