@@ -169,9 +169,10 @@ effect	lib/agentctl/procs.py:network	1
 effect	lib/agentctl/procwatch.py	1
 effect	lib/agentctl/procwatch.py:files	4
 effect	lib/agentctl/queue.py:files	3
-effect	lib/agentctl/queuediff.py:files	2
 effect	lib/agentctl/queuefailure.py:files	1
 effect	lib/agentctl/queuepush.py:files	1
+effect	lib/agentctl/queuepushrun.py:files	1
+effect	lib/agentctl/queuepushtree.py:files	1
 effect	lib/agentctl/queuerecheck.py:files	1
 effect	lib/agentctl/queueslots.py:files	1
 effect	lib/agentctl/queuesubmit.py:files	1
@@ -607,11 +608,11 @@ mixed	lib/agentctl/queue.py:hook_query	4
 mixed	lib/agentctl/queue.py:local_test_lines	6
 mixed	lib/agentctl/queue.py:share_selection	5
 mixed	lib/agentctl/queuecheck.py:regen_hold	6
-mixed	lib/agentctl/queuediff.py:ChangePush._landed	4
-mixed	lib/agentctl/queuediff.py:check_tree_for_push	3
 mixed	lib/agentctl/queuefailure.py:run_failure_keys	3
 mixed	lib/agentctl/queueinfra.py:push_credential_condition	3
 mixed	lib/agentctl/queuepush.py:retry_hold	10
+mixed	lib/agentctl/queuepushrun.py:ChangePush._landed	4
+mixed	lib/agentctl/queuepushtree.py:check_tree_for_push	3
 mixed	lib/agentctl/queuerecheck.py:hook_text_modes	5
 mixed	lib/agentctl/queuerecheck.py:own_diff_changed.pid	5
 mixed	lib/agentctl/queueslots.py:check_tree	4
@@ -846,7 +847,6 @@ fanout	lib/agentctl/owner.py	20
 fanout	lib/agentctl/ownerwrapper.py	22
 fanout	lib/agentctl/processorlink.py	10
 fanout	lib/agentctl/queuecheck.py	20
-fanout	lib/agentctl/queuediff.py	23
 fanout	lib/agentctl/queuefailure.py	10
 fanout	lib/agentctl/queuepush.py	19
 fanout	lib/agentctl/queuesubmit.py	12

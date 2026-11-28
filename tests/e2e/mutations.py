@@ -20,7 +20,7 @@ MUTATIONS = {
         "found(*a, event=event, **k)",
         "the process's actor is no longer stamped on the moves it writes"),
     "RedGateTest": (
-        "lib/agentctl/queuediff.py",
+        "lib/agentctl/queuegatewait.py",
         "kr = None if landing.gate_fix or landing.tools_only_known_red else known",
         "kr = None if landing.gate_fix else known",
         "known-red-tools off: a tools-only change failing as main fails waits behind the red"),

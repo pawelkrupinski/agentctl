@@ -146,10 +146,13 @@ mypy-errors	processorlink	16
 mypy-errors	processorloop	4
 mypy-errors	queue	21
 mypy-errors	queuecheck	21
-mypy-errors	queuediff	29
 mypy-errors	queueenter	12
 mypy-errors	queuefailure	4
+mypy-errors	queuegatewait	4
 mypy-errors	queuepush	41
+mypy-errors	queuepushrun	3
+mypy-errors	queuepushtree	2
+mypy-errors	queuerebase	20
 mypy-errors	queuerecheck	42
 mypy-errors	queuerepo	3
 mypy-errors	queueslots	14

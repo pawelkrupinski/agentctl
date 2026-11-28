@@ -1,0 +1,168 @@
+# agentctl, part `queuerebase`: a checked change brought onto main as it is now under the landing lock: its commits rebased, its verdict kept, or a new round asked
+# A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
+
+from typing import Any, List, Optional, Tuple
+from agentctl.core import git, remote
+from agentctl.repos import precheck_hook
+from agentctl.generated import regen_owed, without_generated
+from agentctl.waitingdir import wlog
+from agentctl.queueslots import queue_verdict, set_change
+from agentctl.queue import VERIFY_MODE, hook_query, module_overlap, range_paths, verify_areas_supported, verify_supported
+from agentctl.queuerecheck import own_diff_changed, read_overlap, recheck_logged, recheck_reason
+from agentctl.conflicts import conflict_cause, conflict_paths, union_safe
+from agentctl.waiting import already_landed, apply_entry
+
+
+class ChangeRebase:
+    """One checked change's way onto main as it is now (under the landing lock): what it is pushed as (base, head, where it
+    was checked, the checks its hook may skip), after `onto` rebased it, kept its verdict or asked for a new round."""
+
+    def __init__(self, repo: str, d: str, e: dict[str, Any], tree: str, clock: Any, st: Any) -> None:
+        self.repo, self.d, self.e, self.tree, self.clock, self.st = repo, d, e, tree, clock, st
+        self.hook = precheck_hook(repo)
+        self.base, self.head, self.where = e["checked_base"], e["tip"], e.get("checked_where") or ""
+        self.skip: Any = None
+        self.full_base = e.get("full_base") or self.base
+
+    def onto(self, moved: str) -> Optional[str]:
+        """The change brought onto main at `moved`: None to push it, else the outcome (landed, queued, rejected)."""
+        if moved != self.base:
+            return self._rebased(moved)
+        if self.e.get("checked_mode") == VERIFY_MODE:
+            return self._combined_tree_verified()
+        return None
+
+    def _rebased(self, moved: str) -> Optional[str]:
+        conflicts: list[str] = []  # no regen command under the landing lock: a generated file's conflict is a new round's
+        new_head, via = rebase_in_tree(self.st, self.d, self.tree, self.e, moved, regen=False, conflicts=conflicts)
+        if via:
+            already_landed(self.st, self.d, self.e, via if via != "an equivalent commit" else None)
+            return "landed"
+        owed = generated_round(self.tree, conflicts, self.base, moved, new_head)
+        if owed:
+            return self._regenerating_round(owed)
+        if not new_head:
+            # policy: no-longer-applies
+            queue_verdict(self.st, self.d, self.e, "rejected", f"NOT LANDED: the change no longer applies on "
+                          f"{remote()}/main {moved[:10]} (main moved during its checks"
+                          f"{conflict_cause(self.tree, self.base, moved, conflicts)}): rebase onto {remote()}/main and "
+                          "land again (it keeps its place in the queue)",
+                          conflict_files=conflict_paths(conflicts), decided_on=moved)
+            return "rejected"
+        return self._recheck(moved, new_head)
+
+    def _regenerating_round(self, owed: tuple[str, list[str]]) -> str:
+        e = self.e
+        what = f"main moved {owed[0]} ({', '.join(owed[1][:3])}): a new round, which regenerates them"
+        set_change(self.st, self.d, e, "queued", cause="main-moved", data={"rounds": e.get("rounds", 0) + 1},
+                   event={"text": f"{e['id']}: {what}"}, rounds=e.get("rounds", 0) + 1, retry_after=0, verify=True)
+        wlog(self.d, f"{e['id']}: {what}: queued for a new round")
+        return "queued"
+
+    def _recheck(self, moved: str, new_head: str) -> Optional[str]:
+        """What main's move asks of the rebased change: its verdict kept, a new round, or (no hook) nothing."""
+        tree_hook = precheck_hook(self.tree) if self.hook else None
+        moved_by, why = self._recheck_reason(tree_hook, moved, new_head)
+        kept, verify_why = self._minimal_recheck(tree_hook, moved, new_head) if why is None and tree_hook else (None, None)
+        if kept is not None:
+            self._verdict_kept(moved, new_head, moved_by, kept)
+            return None
+        if why is not None or tree_hook:  # a new round, not an attempt: the full checks, or the combined tree's
+            return self._new_round(moved, new_head, moved_by, why, verify_why)
+        note = f"{moved_by}, no file overlap: pushed without re-check"  # no hook: nothing to check it with
+        wlog(self.d, f"{self.e['id']}: {note}")
+        self.where = f"{self.where}; {note}"
+        self._moved_to(moved, new_head)
+        return None
+
+    def _recheck_reason(self, tree_hook: Any, moved: str, new_head: str) -> tuple[str, Optional[str]]:
+        """(how far main moved, why the change needs its full checks again or None)."""
+        n, why = recheck_reason(self.tree, self.full_base, moved, new_head, range_paths(self.tree, moved, new_head),
+                                full_tip=self.e.get("full_tip"))
+        if why is None and tree_hook and not verify_supported(tree_hook):
+            why = f"no file overlap, but the hook has no {VERIFY_MODE} for the combined tree"
+        return f"main moved by {n} commit{'' if n == 1 else 's'}", why
+
+    def _minimal_recheck(self, tree_hook: Any, moved: str, new_head: str) -> tuple[Any, Optional[str]]:
+        """MINIMAL RECHECKS: a round only when its checks read what main changed. (the hook's plan, kept; or why a
+        round)."""
+        tree = self.tree
+        verify_why = read_overlap(tree, range_paths(tree, self.base, moved), range_paths(tree, moved, new_head)) \
+            or ("the rebase changed its own diff" if own_diff_changed(tree, self.base, self.head, moved, new_head)
+                else None)
+        kept = None if verify_why else hook_query(tree_hook, tree, "--plan", range_paths(tree, moved, new_head))
+        if not verify_why and kept is None:
+            verify_why = "the hook's plan could not be read"
+        return kept, verify_why
+
+    def _verdict_kept(self, moved: str, new_head: str, moved_by: str, kept: Any) -> None:
+        note = f"{moved_by} since its checks on {self.base[:10]}, no check of it reading what changed: its verdict kept"
+        wlog(self.d, f"{self.e['id']}: {note}")
+        self.e["rechecks"] = recheck_logged(self.e, "kept", note, moved, self.clock.time())
+        self.where, self.skip = f"{self.where}; {note}", kept
+        self._moved_to(moved, new_head)
+
+    def _moved_to(self, moved: str, new_head: str) -> None:
+        self.e.pop("remote_run", None)
+        self.base, self.head, self.e["tip"] = moved, new_head, new_head
+
+    def _new_round(self, moved: str, new_head: str, moved_by: str, why: Optional[str], verify_why: Optional[str]) -> str:
+        e, verify = self.e, why is None
+        what = self._combined_tree_words(moved, new_head, verify_why) if verify else f"{why}: checked again"
+        log = recheck_logged(e, "verify" if verify else "full", f"{moved_by}: {verify_why or why}", moved, self.clock.time())
+        set_change(self.st, self.d, e, "queued", cause="main-moved", data={"rounds": e.get("rounds", 0) + 1, "rechecks": log},
+                   event={"text": f"{e['id']}: {moved_by} since its checks, {what}"},
+                   rounds=e.get("rounds", 0) + 1, retry_after=0, verify=verify, rechecks=log)
+        wlog(self.d, f"{e['id']}: {moved_by} during its checks, {what}: queued for a new round")
+        return "queued"
+
+    def _combined_tree_words(self, moved: str, new_head: str, verify_why: Optional[str]) -> str:
+        tree = self.tree
+        areas = module_overlap(range_paths(tree, self.full_base, moved), range_paths(tree, moved, new_head)) \
+            if verify_areas_supported(tree) else []
+        return ("no file overlap: its combined tree verified (every test config compiled, the touched modules' unit "
+                "tests" + (f", the area tests: sbt modules both sides touch, {', '.join(areas)}" if areas else "") + ")"
+                + (f", as {verify_why}" if verify_why else ""))
+
+    def _combined_tree_verified(self) -> Optional[str]:
+        """The combined tree passed: the change's own checks stand (the hook skips them), unless its plan is unread."""
+        e = self.e
+        self.skip = hook_query(precheck_hook(self.tree), self.tree, "--plan", range_paths(self.tree, self.base, self.head))
+        if self.skip is None:
+            set_change(self.st, self.d, e, "queued", cause="main-moved",
+                       event={"text": f"{e['id']}: the hook's plan could not be read: checked again"},
+                       retry_after=0, verify=False)
+            return "queued"
+        areas = e.get("verified_areas")
+        self.where = (f"{self.where}; main moved since its full check on {self.full_base[:10]}: no file overlap, the "
+                      "combined tree verified"
+                      + (f" with the area tests (sbt modules both sides touch: {', '.join(areas)})" if areas else ""))
+        e.pop("remote_run", None)
+        return None
+
+
+def generated_round(tree: str, conflicts: List[str], base: str, moved: str,
+                    new_head: Optional[str]) -> Optional[Tuple[str, List[str]]]:
+    """(how, files) when a push's rebase (no regen command under the landing lock) leaves generated files only a new
+    round's regeneration decides -- it conflicts only in generated files (or prose), or git merged a snapshot or
+    derived file both sides changed (generated.py regen_owed: A DERIVED FILE HOLDS NOTHING) --, else None."""
+    if not new_head and conflicts and not [f for f in without_generated(tree, conflicts) if not union_safe(f)]:
+        return "by what conflicts with it only in generated files", conflicts
+    owed = regen_owed(tree, base, moved, new_head)
+    return ("under regenerated files it changes too", owed) if owed else None
+
+
+def rebase_in_tree(st: Any, d: str, tree: str, e: dict[str, Any], base: str, regen: bool = True,
+                   conflicts: Optional[list[str]] = None) -> tuple[Optional[str], Optional[str]]:
+    """The entry's commits on base, in the tree: (head, None); (None, None) on a conflict (aborted; its files appended
+    to `conflicts`); (None, via) when every commit is on base already (dropped: LANDED via that commit, never an empty
+    push). regen False: a conflict in a generated file is left a conflict (waiting.py conflict_resolve)."""
+    git(tree, "checkout", "-q", "--force", "--detach", base)
+    how, x = apply_entry(st, d, tree, e, base, regen=regen)
+    if how == "conflict":
+        if conflicts is not None:
+            conflicts.extend(x or [])
+        return None, None
+    if how in ("landed", "duplicate"):
+        return None, x or "an equivalent commit"
+    return git(tree, "rev-parse", "HEAD").strip(), None

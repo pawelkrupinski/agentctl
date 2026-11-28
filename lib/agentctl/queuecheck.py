@@ -23,7 +23,7 @@ from agentctl.queuerecheck import recheck_reason
 from agentctl.redland import fix_replay_refusal
 from agentctl.waiting import already_landed, cancel_entry_remote
 from agentctl.blamerecords import blame_land_refusal
-from agentctl.queuediff import rebase_in_tree
+from agentctl.queuerebase import rebase_in_tree
 from agentctl.queueinfra import (
     FETCH_MAIN_FAILED, INFRA_CHECK_FAILURE, STALLED_REASON, STALL_KEEP_PLACE, requeue_infra)
 from agentctl.gitrepo import commit_known, is_ancestor
