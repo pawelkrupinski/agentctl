@@ -4,8 +4,8 @@
 from typing import Any
 from agentctl.core import print_error
 from agentctl.redblock import red_renew_blocks
-from agentctl.redwaits import red_quota_waits
 from agentctl.offerdispatch import red_dispatcher
+from agentctl.redquotawaits import red_quota_waits
 
 
 def tick_stage(what: Any, stage: Any, default: Any = None, after: Any = "") -> Any:
