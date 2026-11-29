@@ -104,6 +104,90 @@ class NeverGreenTest(RedsBase):
         self.assertEqual(len(self.backtest_reds()), 1, "an unknown never hides a red")
 
 
+class RecordedHistory(A.CiRuns):
+    """gh's recorded answers for one workflow: its green runs on main (newest first) and each run's jobs; counts reads."""
+
+    def __init__(self, green_runs, jobs, listing_fails=False):
+        super().__init__()
+        self.green_runs, self.jobs_of, self.listing_fails, self.job_reads = green_runs, jobs, listing_fails, []
+
+    def main_runs(self, o_r, wfile, limit=30, status=None, fresh_for=0):
+        if self.listing_fails:
+            raise RuntimeError("HTTP 502")
+        return self.green_runs[:limit]
+
+    def run_jobs(self, o_r, rid):
+        self.job_reads.append(rid)
+        return self.jobs_of[rid]
+
+
+def green(rid):
+    return {"databaseId": rid, "status": "completed", "conclusion": "success"}
+
+
+class JobGreenLookBackTest(unittest.TestCase):
+    """Alert backtest, 2026-11-29: green in runs 46153362921 (a workflow_dispatch) and 46002776015, yet "never green":
+    the newest green run skipped `report (scheduled run)` and the window held no other green run."""
+    DISPATCH, SCHEDULED = 46153362921, 46002776015
+    WINDOW = [{"databaseId": 46153362921, "status": "completed", "conclusion": "success"}]
+
+    def setUp(self):
+        self.store = _MetaStore()
+        self.never = {}
+
+    def job_ever_green(self, history, workflow="Alert backtest", job="report (scheduled run)", runs=None):
+        ctx = case_context()
+        return A.job_ever_green(self.store, MOVIES, workflow, job, self.WINDOW if runs is None else runs, 1000.0,
+                                ci_runs=history, clock=ctx.clock, never_green_at=self.never)
+
+    def jobs(self, **conclusions):
+        return [{"name": n.replace("_", " "), "status": "completed", "conclusion": c} for n, c in conclusions.items()]
+
+    def test_a_job_skipped_in_the_newest_green_run_is_green_by_an_older_green_run(self):
+        hist = RecordedHistory([green(self.DISPATCH), green(self.SCHEDULED)], {
+            self.DISPATCH: [{"name": "backtest", "status": "completed", "conclusion": "success"},
+                            {"name": "report (scheduled run)", "status": "completed", "conclusion": "skipped"}],
+            self.SCHEDULED: [{"name": "backtest", "status": "completed", "conclusion": "success"},
+                             {"name": "report (scheduled run)", "status": "completed", "conclusion": "success"}]})
+        self.assertIs(self.job_ever_green(hist), True)
+        self.assertEqual(hist.job_reads, [self.DISPATCH, self.SCHEDULED], "the window's run once, then the older one")
+        self.assertEqual(self.never, {}, "no never-green answer kept")
+
+    def test_a_job_that_passed_in_no_green_run_is_still_never_green(self):
+        skipped = [{"name": "report (scheduled run)", "status": "completed", "conclusion": "skipped"}]
+        older = [90 + n for n in range(60)]
+        hist = RecordedHistory([green(self.DISPATCH)] + [green(r) for r in older],
+                               {r: skipped for r in [self.DISPATCH, *older]})
+        self.assertIs(self.job_ever_green(hist), False)
+        self.assertLessEqual(len(hist.job_reads), 1 + A.EVER_GREEN_LOOKBACK_READS, "the look back is bounded")
+        self.assertIn((MOVIES, "Alert backtest", "report (scheduled run)"), self.never)
+        reads = len(hist.job_reads)
+        self.assertIs(self.job_ever_green(hist), False)
+        self.assertEqual(len(hist.job_reads), reads, "asked again only after the recheck interval")
+
+    def test_a_green_found_far_back_is_kept_and_an_unread_history_stays_unknown(self):
+        hist = RecordedHistory([green(self.DISPATCH), green(7)], {
+            self.DISPATCH: self.jobs(backtest="success"), 7: [{"name": "report (scheduled run)", "status": "completed",
+                                                              "conclusion": "success"}]}, listing_fails=True)
+        self.assertIsNone(self.job_ever_green(hist), "the listing failed: unknown, tracked")
+        hist.listing_fails = False
+        self.assertIs(self.job_ever_green(hist), True)
+        again = RecordedHistory([], {}, listing_fails=True)
+        self.assertIs(self.job_ever_green(again), True, "kept in the store: no read at all")
+        self.assertEqual(again.job_reads, [])
+
+
+class _MetaStore:
+    def __init__(self):
+        self.meta = {}
+
+    def meta_get(self, k):
+        return self.meta.get(k)
+
+    def meta_set(self, k, v):
+        self.meta[k] = v
+
+
 class RegistryGateTest(RedsBase):
     def registry(self, deps):
         self.r.write(A.GATING_CHECKS_FILE, GATING_CHECKS_TEMPLATE + f"job\tmain.yml\tdeps\t{deps}\tborn 2026-11-19\n"

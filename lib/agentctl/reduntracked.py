@@ -25,13 +25,25 @@ from agentctl.redunits import red_obs_of_units
 # ask, inbox line, status-line mention or watchdog invariant), an open one is closed quietly, and ci-why and the status
 # line leave it out; `agentctl red status -v` lists it under "untracked (never green)", for information. The first green
 # run makes its next red an ordinary one. "Ever green" is GitHub's run history on main: a green run among the snapshot's
-# runs, else `run list --status success`; a job, its success in the newest green run or any run of the snapshot's list.
+# runs, else `run list --status success`; a job, its success in any run of the snapshot's list, else in the workflow's
+# green runs further back (EVER_GREEN_LOOKBACK_*, below).
 # A green once seen is kept in the store (meta EVER_GREEN_META) for good; a never-green answer is asked again after
 # EVER_GREEN_RECHECK. Anything unread keeps the red tracked: the rule never hides a red on an unknown. It applies to the
 # reds of runs on main (gate, outside, stuck, a branch's prediction); main's local checks and flakes are tracked as ever.
 EVER_GREEN_META = "ever_green"        # store meta: {repo: {"flows": {workflow: run id}, "jobs": {workflow: {job: run id}}}}
 UNTRACKED_META = "red_untracked"      # store meta: {repo: [{key, workflow, jobs, run, why}]}: red status -v's list
 EVER_GREEN_JOB_RUNS = 10              # runs of the snapshot's list read for a job's success, at most
+# A JOB IS GREEN IF ANY GREEN RUN ON MAIN SHOWS IT SUCCEEDED (the owner, 2026-11-29: Alert backtest, green in runs
+# 46002776015 and 46153362921, was listed "untracked (never green)": the newest green run was a workflow_dispatch that
+# SKIPPED the `report (scheduled run)` job, and the snapshot's window held no other green run, so that job looked never
+# passed). A skipped job is no evidence either way, so when the snapshot's runs do not show the job green the look goes
+# back through the workflow's green runs on main (one listing of EVER_GREEN_LOOKBACK_LISTED, kept for the recheck
+# interval and shared by the workflow's jobs) and reads the jobs of at most EVER_GREEN_LOOKBACK_READS of them beyond the
+# window's. The bound keeps `ci-why` / `red status` fast: a run's jobs are one gh call each (kept once decided), a
+# never-green answer is asked again only after EVER_GREEN_RECHECK, and a job found green is kept in the store for good.
+# A history longer than the bound without the job is "never green": by then it has not passed in 25 green runs.
+EVER_GREEN_LOOKBACK_LISTED = 50       # green runs of the workflow listed for the look back, at most
+EVER_GREEN_LOOKBACK_READS = 25        # of them, runs whose jobs are read (those of the window aside), at most
 UNTRACKED_KINDS = ("gate", "outside", "stuck-run", "predicts")
 _UNREAD = object()  # newest_green_main raised: the answer is unknown, not 'never green'
 
@@ -71,9 +83,14 @@ def decided_run_jobs(o_r, rid, *, runs):
     return runs.run_jobs(o_r, rid)
 
 
+def _main_wfile(o_r, workflow):
+    """The file main names workflow by (the name itself when it names none)."""
+    return main_workflow_files(o_r).get(workflow, workflow) if not red_is_other(o_r) else workflow
+
+
 def newest_green_main(o_r, workflow, *, runs):
     """The newest green run of workflow on main from GitHub (its file when main names it), or None."""
-    wfile = main_workflow_files(o_r).get(workflow, workflow) if not red_is_other(o_r) else workflow
+    wfile = _main_wfile(o_r, workflow)
     # listing: GitHub's own success filter; [] is 'never green' only from this complete filtered answer
     listed = runs.main_runs(o_r, wfile, 1, status="success")
     return next((r for r in listed or [] if r.get("conclusion") == "success"), None)
@@ -143,9 +160,23 @@ def _job_green_in_runs(store: Any, o_r: Any, workflow: Any, job: Any, cands: lis
     return False
 
 
+def _job_green_in_history(store: Any, o_r: Any, workflow: Any, job: Any, read: list[Any], *, ci_runs: CiRuns) -> bool | None:
+    """The look back: True when a green run of workflow on main beyond `read` (the runs already read) has job green,
+    None when the listing or a green run's jobs could not be read, False when none of the bounded history has it."""
+    try:
+        listed = ci_runs.main_runs(o_r, _main_wfile(o_r, workflow), EVER_GREEN_LOOKBACK_LISTED, status="success",
+                                   fresh_for=knob_ever_green_recheck())
+    except (Exception, SystemExit):
+        return None
+    done = {r.get("databaseId") for r in read}
+    older = [r for r in listed if r.get("conclusion") == "success" and r.get("databaseId") not in done]
+    return _job_green_in_runs(store, o_r, workflow, job, older[:EVER_GREEN_LOOKBACK_READS], ci_runs=ci_runs)
+
+
 def job_ever_green(store, o_r, workflow, job, runs=(), now_=None, *, ci_runs, clock, never_green_at):
     """True when job of (ever green) workflow concluded success in a run on main; False when it did in none of the runs
-    read -- at least one green run among them, every green one read; None (unknown, tracked) otherwise."""
+    read -- the snapshot's window, then the bounded look back through the workflow's green runs (a skipped job there is
+    no evidence) --, every green one read; None (unknown, tracked) otherwise."""
     t = now_ if now_ is not None else clock.time()
     known = ((ever_green_record(store).get(o_r) or {}).get("jobs") or {}).get(workflow) or {}
     if any(job_matches(k, job) for k in known):
@@ -156,6 +187,8 @@ def job_ever_green(store, o_r, workflow, job, runs=(), now_=None, *, ci_runs, cl
     if not _has_success(cands):
         return None  # no green run to read its jobs from: unknown, tracked
     seen = _job_green_in_runs(store, o_r, workflow, job, cands, ci_runs=ci_runs)
+    if seen is False:
+        seen = _job_green_in_history(store, o_r, workflow, job, cands, ci_runs=ci_runs)
     if seen is False:
         never_green_at[(o_r, workflow, job)] = t
     return seen
