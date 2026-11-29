@@ -856,7 +856,6 @@ fanout	lib/agentctl/queuesubmit.py	12
 fanout	lib/agentctl/recovery.py	14
 fanout	lib/agentctl/redblock.py	15
 fanout	lib/agentctl/redcommands.py	10
-fanout	lib/agentctl/redearly.py	15
 fanout	lib/agentctl/redfixes.py	11
 fanout	lib/agentctl/redfixread.py	11
 fanout	lib/agentctl/redland.py	14

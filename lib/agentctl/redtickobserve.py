@@ -4,11 +4,11 @@
 from typing import Any
 from agentctl.context import Context
 from agentctl.redrecord import red_obs_for
-from agentctl.redseen import red_observe
 from agentctl.reduntracked import red_note_untracked, red_split_untracked
-from agentctl.redearly import early_observed
 from agentctl.redgate import red_observe_gate
+from agentctl.redseen import red_observe
 from agentctl.redtickstage import tick_stage
+from agentctl.redearlyread import early_observed
 
 
 def tick_observation(store: Any, o_r: Any, repo: Any, snap: Any, t: Any, primary: Any, early: Any, *, ctx: Context) -> Any:

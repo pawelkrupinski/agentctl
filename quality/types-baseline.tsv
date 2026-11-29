@@ -292,7 +292,8 @@ mypy-errors	reddecisionlook	2
 mypy-errors	reddiagnosis	2
 mypy-errors	reddispatch	12
 mypy-errors	reddispatchcmd	3
-mypy-errors	redearly	8
+mypy-errors	redearly	2
+mypy-errors	redearlyread	6
 mypy-errors	redenforce	7
 mypy-errors	redfixbetween	3
 mypy-errors	redfixcheck	18
