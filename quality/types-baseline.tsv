@@ -168,10 +168,12 @@ mypy-errors	landdryprecheck	6
 mypy-errors	landdryrun	4
 mypy-errors	landedchange	5
 mypy-errors	landedmigrate	2
-mypy-errors	lander	30
+mypy-errors	lander	12
 mypy-errors	landerbrief	2
 mypy-errors	landerfallback	2
+mypy-errors	landerindex	8
 mypy-errors	landerrevival	4
+mypy-errors	landertranscript	10
 mypy-errors	landfollow	1
 mypy-errors	landhold	4
 mypy-errors	landinfra	5
