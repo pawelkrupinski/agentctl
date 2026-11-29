@@ -3,12 +3,12 @@
 
 import os
 import subprocess
-from agentctl.procrunner import process_runner
 import re
+from agentctl.procrunner import process_runner
 from agentctl.timefmt import ts
 from agentctl.core import git, print_error
 from agentctl.waitingdir import wlog
-from agentctl.land import run_watched, tool_env
+from agentctl.landrun import run_watched, tool_env
 from agentctl.checkslot import check_slot
 
 

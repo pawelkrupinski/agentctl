@@ -8,7 +8,7 @@ from agentctl.core import print_error
 from agentctl.repos import slug
 from agentctl.paths import state_root
 from agentctl.forgeapi import forge_env
-from agentctl.land import tool_env
+from agentctl.landrun import tool_env
 
 
 # THE DRIFT CHECK'S TOOLS (2026-10-30, batch #4: "could not push measure/ci-lander/f3b716998-drift-aed681"). It was no

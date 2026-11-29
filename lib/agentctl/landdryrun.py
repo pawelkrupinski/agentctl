@@ -5,12 +5,12 @@ from typing import Any
 from agentctl.queueknobs import knob_baseline
 from agentctl.core import git, remote
 from agentctl.machine import MachineProbe
-from agentctl.land import REDGATE
-from agentctl.landnotlanded import refused
-from agentctl.landbaseline import NETWORK_SHAPED, judge_against_baseline
-from agentctl.landnetwork import network_requeue
-from agentctl.landchecksrun import check_hook
 from agentctl.ports import RunsReader
+from agentctl.landbaseline import NETWORK_SHAPED, judge_against_baseline
+from agentctl.landnotlanded import refused
+from agentctl.landchecksrun import check_hook
+from agentctl.landnetwork import network_requeue
+from agentctl.landpatterns import REDGATE
 
 
 def dry_run(repo: Any, hook: Any, head: Any, log_path: Any, attempt: Any, clock: Any, store: Any, mode: Any = "--range",

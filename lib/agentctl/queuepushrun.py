@@ -7,7 +7,8 @@ from agentctl.core import git, remote
 from agentctl.gating import mark_gate_dirty
 from agentctl.onmain import landed_state
 from agentctl.landwatch import start_watch
-from agentctl.land import RACE, REDGATE, push_argv, push_bounds, run_watched, tool_env
+from agentctl.landpatterns import RACE, REDGATE
+from agentctl.landrun import push_argv, push_bounds, run_watched, tool_env
 from agentctl.queueslots import queue_verdict, set_change
 from agentctl.queuepushfailed import PushFailure
 

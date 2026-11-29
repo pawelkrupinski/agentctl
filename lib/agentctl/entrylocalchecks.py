@@ -7,7 +7,7 @@ from agentctl.timefmt import ts
 from agentctl.core import git, remote
 from agentctl.machine import MachineProbe
 from agentctl.waitingdir import ChangeRecords
-from agentctl.land import run_watched, tool_env
+from agentctl.landrun import run_watched, tool_env
 from agentctl.queue import VERIFY_MODE
 from agentctl.govwait import GovTimeout
 from agentctl.checkslot import check_slot

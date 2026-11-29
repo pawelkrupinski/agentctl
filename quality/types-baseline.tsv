@@ -158,9 +158,9 @@ mypy-errors	invariantw2	3
 mypy-errors	issues	12
 mypy-errors	joblog	41
 mypy-errors	jvmreap	7
-mypy-errors	land	23
 mypy-errors	landbaseline	3
 mypy-errors	landbaselinerun	1
+mypy-errors	landbeat	2
 mypy-errors	landchecks	6
 mypy-errors	landchecksrun	2
 mypy-errors	landcleared	2
@@ -184,6 +184,8 @@ mypy-errors	landpushstep	2
 mypy-errors	landqueued	4
 mypy-errors	landrefusal	7
 mypy-errors	landrefusals	3
+mypy-errors	landrun	20
+mypy-errors	landspawn	1
 mypy-errors	landstash	5
 mypy-errors	landstatusentry	2
 mypy-errors	landstatusline	1

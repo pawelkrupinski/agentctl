@@ -2,11 +2,11 @@
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
 import os
-from agentctl.machine import MachineProbe
 from agentctl.core import git, print_error, remote
+from agentctl.machine import MachineProbe
 from agentctl.waitingdir import waiting_state
 from agentctl.worktrees import mark_internal
-from agentctl.land import run_watched, tool_env
+from agentctl.landrun import run_watched, tool_env
 from agentctl.checkslot import check_slot
 
 

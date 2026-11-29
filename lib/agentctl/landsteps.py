@@ -8,7 +8,7 @@ from agentctl.queueknobs import knob_land_before_queue_seconds
 from agentctl.core import git, print_error, remote
 from agentctl.policy import policy_blocks
 from agentctl.gitrepo import is_ancestor
-from agentctl.land import tool_env
+from agentctl.landrun import tool_env
 from agentctl.waiting import waiting_commits
 from agentctl.fixreplay import run_fix_replays
 from agentctl.fixreplayrefusal import fix_replay_refusal

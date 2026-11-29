@@ -6,13 +6,13 @@ import re
 import sys
 from contextlib import suppress
 from typing import Any
-from agentctl.core import HOME
 from agentctl.selfcode import TOOL_PATH
-from agentctl.waitingdir import waiting_state
-from agentctl.land import SDKMAN_BINS
-from agentctl.launchd import SERVICE_LABEL, launch_agents_dir, launchctl
-from agentctl.processorlink import waiting_processor_alive
 from agentctl.storeknobs import knob_store_url
+from agentctl.core import HOME
+from agentctl.launchd import SERVICE_LABEL, launch_agents_dir, launchctl
+from agentctl.waitingdir import waiting_state
+from agentctl.processorlink import waiting_processor_alive
+from agentctl.landrun import SDKMAN_BINS
 
 
 def service_plist(repo, log):

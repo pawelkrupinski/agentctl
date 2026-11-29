@@ -8,8 +8,8 @@ from agentctl.waitingdir import waiting_state
 from agentctl.fixerenv import fixer_env
 from agentctl.redrepos import red_owner_only
 from agentctl.worktreelife import WorktreeGuard
-from agentctl.land import spawn_land
 from agentctl.fixreplay import agentctl_revert_fix_replay
+from agentctl.landspawn import spawn_land
 
 
 def red_revert(o_r, repo, u, culprit):

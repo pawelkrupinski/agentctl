@@ -7,12 +7,12 @@ import subprocess
 import sys
 from typing import Any, Callable, Dict, List, Optional
 from agentctl.procrunner import process_runner
+from agentctl.queueknobs import knob_generated_regen_timeout
 from agentctl.core import git
-from agentctl.land import tool_env
 from agentctl.generated import (
     block_merge, conflict_stages, explained, generated_entry, generated_registry, regen_only, regen_runs,
     rows_merge, tracked, unmerged)
-from agentctl.queueknobs import knob_generated_regen_timeout
+from agentctl.landrun import tool_env
 
 
 # SNAPSHOTS ARE REGENERATED, NEVER MERGED (2026-11-21 ~07:40Z: split-shared-js `held: its check waits for scrapers-2`,

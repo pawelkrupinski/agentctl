@@ -6,8 +6,8 @@ import re
 from agentctl.core import git, print_error, remote
 from agentctl.gitrepo import commit_known
 from agentctl.paths import reds_dir
-from agentctl.land import run_watched, tool_env
 from agentctl.redunits import local_red
+from agentctl.landrun import run_watched, tool_env
 from agentctl.checkslot import check_slot
 
 

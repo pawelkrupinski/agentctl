@@ -6,12 +6,12 @@ from typing import Any, Callable, Optional
 from agentctl.core import git, remote
 from agentctl.gitrepo import commit_known
 from agentctl.repos import precheck_hook
+from agentctl.batchitem import batch_fail
 from agentctl.leases import lock_note
-from agentctl.land import tool_env
+from agentctl.landrun import tool_env
 from agentctl.queueslots import set_change
 from agentctl.queue import hook_query, range_paths
 from agentctl.queuebatchfirst import DEEP_BATCHES
-from agentctl.batchitem import batch_fail
 
 
 def batch_stale(repo: str, tree: str, it: dict[str, Any], members: list[dict[str, Any]], tip: str, base: str,

@@ -132,8 +132,6 @@ effect	lib/agentctl/invariantmachine.py:files	2
 effect	lib/agentctl/invariantw1.py:files	1
 effect	lib/agentctl/jvmreap.py	3
 effect	lib/agentctl/jvmreap.py:files	7
-effect	lib/agentctl/land.py	2
-effect	lib/agentctl/land.py:files	6
 effect	lib/agentctl/landawait.py:files	1
 effect	lib/agentctl/landbaselinecache.py:files	2
 effect	lib/agentctl/landchecksrun.py:files	1
@@ -150,6 +148,9 @@ effect	lib/agentctl/landnetwork.py:files	1
 effect	lib/agentctl/landpushstep.py:files	1
 effect	lib/agentctl/landrefusals.py	1
 effect	lib/agentctl/landrefusals.py:files	1
+effect	lib/agentctl/landrun.py	2
+effect	lib/agentctl/landrun.py:files	5
+effect	lib/agentctl/landspawn.py:files	1
 effect	lib/agentctl/landsync.py:files	1
 effect	lib/agentctl/landwatch.py:files	1
 effect	lib/agentctl/laptoproleholder.py	1
@@ -520,8 +521,6 @@ mixed	lib/agentctl/joblog.py:fetch_job_log_api	8
 mixed	lib/agentctl/joblog.py:read_log	4
 mixed	lib/agentctl/jvmreap.py:end_process	5
 mixed	lib/agentctl/jvmreap.py:sbt_serving	4
-mixed	lib/agentctl/land.py:run_watched	10
-mixed	lib/agentctl/land.py:tool_env	8
 mixed	lib/agentctl/landawait.py:land_await	4
 mixed	lib/agentctl/landbaselinecache.py:baseline_cached	5
 mixed	lib/agentctl/landchecksrun.py:check_hook	4
@@ -542,6 +541,8 @@ mixed	lib/agentctl/landhold.py:hold_text	5
 mixed	lib/agentctl/landhold.py:land_hold	7
 mixed	lib/agentctl/landhold.py:land_hold_set	4
 mixed	lib/agentctl/landrefusals.py:land_start_refusal	7
+mixed	lib/agentctl/landrun.py:run_watched	10
+mixed	lib/agentctl/landrun.py:tool_env	8
 mixed	lib/agentctl/landstatusline.py:batch_status_line	3
 mixed	lib/agentctl/landsteps.py:land_before_queue	8
 mixed	lib/agentctl/landsync.py:rebase_in_progress	4
@@ -847,7 +848,6 @@ fanout	lib/agentctl/eventprojection.py	12
 fanout	lib/agentctl/fixerprompt.py	12
 fanout	lib/agentctl/fixersession.py	11
 fanout	lib/agentctl/inboxentry.py	11
-fanout	lib/agentctl/land.py	13
 fanout	lib/agentctl/lander.py	13
 fanout	lib/agentctl/netwatch.py	13
 fanout	lib/agentctl/processorlink.py	11

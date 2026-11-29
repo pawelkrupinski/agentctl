@@ -11,7 +11,7 @@ from agentctl.gitrepo import commit_message
 from agentctl.trailers import commit_trailers, trailer_values
 from agentctl.paths import state_root
 from agentctl.redrepos import red_workflow_policy
-from agentctl.land import tool_env
+from agentctl.landrun import tool_env
 
 
 # FIX REPLAY (2026-11-19, Alert backtest #1-#5, 5254bffda9d2): seven fixes landed and were refuted, one per run of the

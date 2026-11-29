@@ -10,9 +10,9 @@ from agentctl.statefile import write_json
 from agentctl.selfcode import TOOL_PATH
 from agentctl.core import spawn_detached
 from agentctl.tokenerrors import NoToken
-from agentctl.store import StoreUnavailable
-from agentctl.land import tool_env
 from agentctl.paths import state_root
+from agentctl.store import StoreUnavailable
+from agentctl.landrun import tool_env
 
 
 # ---- the laptop's sync (role "sync")

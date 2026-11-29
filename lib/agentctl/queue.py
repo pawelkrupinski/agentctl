@@ -8,10 +8,10 @@ import time
 from typing import Any, Iterable
 from agentctl.procrunner import process_runner
 from agentctl.statefile import read_text_or
-from agentctl.core import print_error, git, git_ok
+from agentctl.core import git, git_ok, print_error
 from agentctl.gitrepo import commit_known
 from agentctl.repos import precheck_hook
-from agentctl.land import tool_env
+from agentctl.landrun import tool_env
 
 
 # A PUSH, FETCH OR TUNNEL BLIP IS NO VERDICT ON THE CHANGE (audit #6, 2026-10-28: entry 67 "the push failed (pre-push

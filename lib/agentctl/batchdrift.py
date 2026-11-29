@@ -6,10 +6,10 @@ from agentctl.timefmt import ts
 from agentctl.queueknobs import knob_drift_stall
 from agentctl.core import git, git_ok
 from agentctl.waitingdir import wlog
-from agentctl.land import run_watched
 from agentctl.identitychange import identity_model_commits
 from agentctl.waiting import waiting_commits
 from agentctl.batchdriftenv import drift_env
+from agentctl.landrun import run_watched
 
 
 DRIFT_CI = "scripts/identity-drift-ci"

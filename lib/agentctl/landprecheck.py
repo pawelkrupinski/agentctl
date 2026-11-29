@@ -4,15 +4,15 @@
 import argparse
 import os
 from typing import Any
+from agentctl.clock import Clock
 from agentctl.core import git, print_error
 from agentctl.paths import scratch
 from agentctl.inboxentry import inbox_write
 from agentctl.hookoutput import precheck_reason
-from agentctl.land import run_watched
+from agentctl.ciruns import CiRuns
 from agentctl.queuesubmit import FAST_PRECHECK, FAST_PRECHECK_BOUND, note_precheck
 from agentctl.landqueue import queue_command
-from agentctl.clock import Clock
-from agentctl.ciruns import CiRuns
+from agentctl.landrun import run_watched
 
 
 def _refusal_told(a: Any, verdict: Any, lines: Any) -> Any:

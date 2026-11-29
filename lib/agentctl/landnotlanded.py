@@ -3,9 +3,10 @@
 
 from agentctl.queueknobs import knob_land_stall_min
 from agentctl.repos import slug
-from agentctl.land import REDGATE, TUNNEL_TROUBLE, stall_reason
 from agentctl.waiting import tail_of
 from agentctl.cireport import ci_why
+from agentctl.landpatterns import REDGATE, TUNNEL_TROUBLE
+from agentctl.landrun import stall_reason
 
 
 def stalled(step, output, log_path):

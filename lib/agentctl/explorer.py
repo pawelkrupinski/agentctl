@@ -10,7 +10,7 @@ from agentctl.paths import reds_dir
 from agentctl.fixerenv import fixer_env
 from agentctl.forgeapi import forge_release_asset
 from agentctl.worktreelife import fresh_worktree
-from agentctl.land import spawn_land
+from agentctl.landspawn import spawn_land
 
 
 """The movies flip explorer's filing (2026-11-04): the nightly explorer workflow publishes `new-flips.tsv` on the release

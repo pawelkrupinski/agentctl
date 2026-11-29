@@ -13,8 +13,8 @@ from agentctl.redknobs import knob_red_fixer
 from agentctl.core import HOME, print_error
 from agentctl.paths import scratch
 from agentctl.storetoken import secrets_bin
-from agentctl.land import SDKMAN_BINS, tool_env
 from agentctl.envcheck import check_github, check_sbt, check_tunnels, check_vault, print_env_checks, which_in
+from agentctl.landrun import SDKMAN_BINS, tool_env
 
 
 # ---------------------------------------------------------------- queue (retired)

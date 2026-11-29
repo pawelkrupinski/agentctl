@@ -8,10 +8,11 @@ from agentctl.core import git, remote
 from agentctl.owned import Owned
 from agentctl.onmain import landed_state
 from agentctl.batchitem import batch_fail
-from agentctl.land import RACE, REDGATE, push_argv, push_bounds, run_watched
+from agentctl.landwatch import start_watch
+from agentctl.landpatterns import RACE, REDGATE
+from agentctl.landrun import push_argv, push_bounds, run_watched
 from agentctl.queueslots import queue_verdict
 from agentctl.waiting import tail_of
-from agentctl.landwatch import start_watch
 
 
 def push_tip(st: Any, repo: str, d: str, it: dict[str, Any], tree: str, tip: str, env: Any, n: int,

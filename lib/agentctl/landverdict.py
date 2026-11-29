@@ -5,11 +5,12 @@ from typing import Any
 from agentctl.core import print_error, remote
 from agentctl.networksignatures import TRANSIENT_PUSH, is_transient_network
 from agentctl.netretry import net_run
+from agentctl.ciruns import CiRuns
 from agentctl.onmain import landed_state
 from agentctl.lander import lander_note_direct
-from agentctl.land import LAND_RETRIES, RACE, REDGATE, tool_env
+from agentctl.landpatterns import LAND_RETRIES, RACE, REDGATE
+from agentctl.landrun import tool_env
 from agentctl.landnotlanded import refused, stalled
-from agentctl.ciruns import CiRuns
 
 
 LAND_FETCH_TIMEOUT = 120  # s: one fetch of main proving a push (net_run tries it again through a blip)
