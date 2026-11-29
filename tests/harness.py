@@ -287,6 +287,8 @@ def reads(*names):
 QUEUE_MEMOS = ("identity_known", "kept_known", "missing_row_said", "overlap_known", "production", "runs", "tick_facts")
 BACKLOG_READS = ("clock", "identity_known", "missing_row_said", "overlap_known", "production", "runs", "tick_facts")
 PUSH_READS = ("clock",) + QUEUE_MEMOS
+CHANGE_TICK_READS = ("behind_said", "identity_known", "kept_known", "missing_row_said", "overlap_known", "policy_said", "production", "runs", "tick_facts")
+PUSH_CHANGE_READS = ("missing_row_said", "production", "runs", "tick_facts")
 
 
 def overlap_reads(backlog_batchable, st, repo, d, t, facts):
@@ -294,6 +296,16 @@ def overlap_reads(backlog_batchable, st, repo, d, t, facts):
     function, or a case's fake) over its reads."""
     return {**reads("overlap_known"), "batchable": lambda entry: backlog_batchable(
         st, repo, d, entry, t, facts, **reads("clock", "identity_known", "missing_row_said", "production", "runs", "tick_facts"))}
+
+
+def change_pass_reads(A):
+    """What a pass over the change entries (queuechangepass.ChangePass) takes: its three bound steps (the push of a checked
+    change, the hold of a queued one, the kind of a change) over the running test's reads, and its two memos."""
+    return {"push_checked": functools.partial(A._push_checked, **reads("behind_said", "missing_row_said", "production", "runs", "tick_facts")),
+            "queued_waiting": functools.partial(A.queued_waiting_on_changes, **reads(
+                "behind_said", "clock", "identity_known", "missing_row_said", "overlap_known", "production", "runs", "tick_facts")),
+            "classify": functools.partial(A.classify_change, **reads("clock", "identity_known", "production", "runs")),
+            **reads("behind_said", "overlap_known", "policy_said")}
 
 
 def batch_tick_reads():

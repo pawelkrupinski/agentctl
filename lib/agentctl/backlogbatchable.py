@@ -1,7 +1,7 @@
 # agentctl, part `backlogbatchable`: the backlog's batchable changes
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
-from typing import Any
+from typing import Any, Callable
 from agentctl.queueslots import checker_alive
 from agentctl.changekind import classify_change, facts_for
 from agentctl.redgatereds import gate_reds
@@ -20,6 +20,14 @@ def backlog_batchable(st: Any, repo: str, d: str, e: dict[str, Any], t: float, f
     if checker_alive(st, e["id"]):
         return False
     return kind_of(st, repo, e, facts, t, clock=clock, identity_known=identity_known, missing_row_said=missing_row_said, production=production, runs=runs, tick_facts=tick_facts)["backlog_batch"] is None
+
+
+def batchable_reader(st: Any, repo: str, d: str, t: float, facts: dict[str, Any] | None, *, clock: TimeSource,
+                     identity_known: dict[Any, Any], missing_row_said: set[str], production: dict[str, bool], runs: RunsReader,
+                     tick_facts: dict[str, Any]) -> Callable[[dict[str, Any]], bool]:
+    """Whether an entry may join a backlog batch now (backlog_batchable), read at time t under facts."""
+    return lambda e: backlog_batchable(st, repo, d, e, t, facts, clock=clock, identity_known=identity_known,
+                                       missing_row_said=missing_row_said, production=production, runs=runs, tick_facts=tick_facts)
 
 
 def kind_of(st, repo, e, facts, t, *, clock, identity_known, missing_row_said, production, runs, tick_facts):

@@ -20,5 +20,9 @@ def change_steps(repo: str, d: str, clock: Clock, store: Any, registry: Conditio
             ("landed changes", shared(lambda: [wlog(d, f"tick: {x}") for x in close_landed_changes(
                 repo, clock, store, d, looked=ctx.caches.landed_looked)])),
             ("stranded changes", lambda: stranded_changes(repo, d, store)),
-            ("change tick", shared(lambda: [wlog(d, f"tick: {x}") for x in tick_changes(repo, d, clock, store, ctx=ctx)])),
+            ("change tick", shared(lambda: [wlog(d, f"tick: {x}") for x in tick_changes(
+                repo, d, clock, store, behind_said=ctx.caches.behind_said, identity_known=ctx.caches.identity_known,
+                kept_known=ctx.caches.kept_known, missing_row_said=ctx.caches.missing_row_said, overlap_known=ctx.caches.overlap_known,
+                policy_said=ctx.caches.policy_said, production=ctx.caches.production, runs=ctx.runs,
+                tick_facts=ctx.caches.tick_facts)])),
             ("land hold", lambda: tick_land_hold(store)))

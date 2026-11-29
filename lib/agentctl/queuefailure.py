@@ -3,7 +3,7 @@
 
 import re
 from typing import Any, Optional
-from agentctl.core import print_error
+from agentctl.core import print_error, remote
 from agentctl.repos import gated_repo, slug
 from agentctl.waitingdir import ChangeRecords
 from agentctl.joblog import fetch_failed_log
@@ -152,3 +152,12 @@ def judge_failure(st: Any, repo: str, d: str, e: Entry, base: str, out: Optional
 def keys_text(keys: Any, n: int = 4) -> str:
     keys = list(keys)
     return ", ".join(keys[:n]) + (f" (+{len(keys) - n} more)" if len(keys) > n else "")
+
+
+def known_red_words(kr: Any) -> Optional[str]:
+    """Why a change failing only where main fails waits (not held against it), or None."""
+    if not kr:
+        return None
+    return (f"its checks failed only where {remote()}/main fails too ({keys_text(kr['keys'])}: "
+            f"{'; '.join(kr['where'])}): not held against it; it lands with the batch once main is green "
+            "or the red's fix lands")

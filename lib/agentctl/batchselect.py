@@ -11,7 +11,7 @@ from agentctl.identitychange import identity_model_commits
 from agentctl.changekind import red_fix_in_flight
 from agentctl.backlogbatchable import kind_of
 from agentctl.backlogselect import batch_max
-from agentctl.backlogselect import batch_queued
+from agentctl.backlogselect import backlog_held, batch_queued
 from agentctl.backlogselect import batch_round
 
 
@@ -70,7 +70,7 @@ def push_held(repo, d, reds, st, t=None, facts=None, *, clock, identity_known, k
         missing_row_said=missing_row_said, overlap_known=overlap_known, production=production, runs=runs, tick_facts=tick_facts)}
 
 
-def drift_serialize(repo, batch):
+def drift_serialize(repo: str, batch: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """After a drift-red batch (an entry marked drift_split waits): at most ONE identity-model change per batch, the
     first in batch order; the rest of the identity changes wait for the next batch, every other change goes now."""
     if not any(e.get("drift_split") for e in batch):
@@ -83,3 +83,15 @@ def drift_serialize(repo, batch):
             ident = True
         out.append(e)
     return out
+
+
+def batch_holds(repo: str, d: str, reds: Any, st: Any, t: float, facts: Any, *, clock: Any, runs: Any,
+                identity_known: dict[Any, Any], kept_known: dict[Any, Any], missing_row_said: set[str],
+                overlap_known: dict[Any, Any], production: dict[str, bool], tick_facts: dict[str, Any]) -> tuple[set[str], set[str]]:
+    """The ids of the queued changes held back for the next backlog batch and for the next push batch."""
+    return (backlog_held(repo, d, reds, st, t, facts, clock=clock, identity_known=identity_known,
+                         missing_row_said=missing_row_said, overlap_known=overlap_known, production=production, runs=runs,
+                         tick_facts=tick_facts),
+            push_held(repo, d, reds, st, t, facts, clock=clock, identity_known=identity_known, kept_known=kept_known,
+                      missing_row_said=missing_row_said, overlap_known=overlap_known, production=production, runs=runs,
+                      tick_facts=tick_facts))

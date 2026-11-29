@@ -8,7 +8,7 @@ from functools import partial
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from test_agentctl import A  # noqa: E402
-from harness import case_context, context_with  # noqa: E402
+from harness import case_context, context_with, change_pass_reads  # noqa: E402
 from golden_cases import Probe, check  # noqa: E402
 
 
@@ -60,7 +60,10 @@ class TickChangesPassTest(unittest.TestCase):
                 pick(), pick(), r.choice([None, 3, 8]), {})
 
     def test_tick_changes_pass(self):
-        check(self, A, "_tick_changes_pass", self.build, lambda A: partial(A._tick_changes_pass, ctx=case_context()))
+        def tick_pass(repo, d, st, clock, t, facts, kinds, phase, mine, todo, held, pheld, batch_seq, stacks):
+            return A.ChangePass(repo, d, st, clock, t, facts, kinds, phase, todo, held, pheld, batch_seq, stacks,
+                                **change_pass_reads(A)).entries(mine)
+        check(self, A, "_tick_changes_pass", self.build, lambda A: tick_pass)
 
 
 def item(rng, i, states):

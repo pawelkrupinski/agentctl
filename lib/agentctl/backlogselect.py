@@ -9,7 +9,7 @@ from agentctl.waitingdir import ChangeRecords
 from agentctl.ports import RunsReader, TimeSource
 from agentctl.batchitem import current_batch
 from agentctl.changekind import facts_for
-from agentctl.backlogbatchable import backlog_batchable
+from agentctl.backlogbatchable import batchable_reader
 from agentctl.overlapcheck import overlap_hold
 
 
@@ -60,8 +60,7 @@ def batch_queued(st: Any, repo: str, d: str, entries: list[dict[str, Any]], fact
                  tick_facts: dict[str, Any]) -> list[dict[str, Any]]:
     """The queued, not-yet-checked entries a batch may take now (backlog_batchable, held behind no change outside it),
     oldest first."""
-    def batchable(e: dict[str, Any]) -> Any:
-        return backlog_batchable(st, repo, d, e, t, facts, clock=clock, identity_known=identity_known,
+    batchable = batchable_reader(st, repo, d, t, facts, clock=clock, identity_known=identity_known,
                                  missing_row_said=missing_row_said, production=production, runs=runs, tick_facts=tick_facts)
     return sorted((e for e in entries if batchable(e)
                    and not overlap_hold(st, repo, d, e, entries, facts, t, overlap_known=overlap_known, batchable=batchable)), key=lambda e: e["seq"])

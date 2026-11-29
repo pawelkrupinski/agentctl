@@ -25,13 +25,6 @@ CEILINGS = {
     "gatepublish": 1,
     "gatesnapshot": 1,
     "processorsetup": 1,
-    "queuechangepass": 1,
-    "queuechangewaits": 2,
-    "queuediff": 2,
-    "queuegatewait": 1,
-    "queuekinds": 1,
-    "queuepush": 3,
-    "queuepushstep": 1,
     "redenforce": 2,
     "redlease": 1,
     "redleaseattempt": 1,
@@ -53,7 +46,7 @@ CEILINGS = {
 
 # the SUM of the ceilings (270 before the runs-only readers took `runs`), 276 before 3eecdc3a split `cli` (its 2 became 6 module rows): a split moves ctx parameters
 # between modules, it never adds one, so the sum only falls (lower it with the ceilings it follows)
-TOTAL_CEILING = 47
+TOTAL_CEILING = 36
 
 
 def takes_ctx(fn):

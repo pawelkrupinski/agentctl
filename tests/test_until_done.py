@@ -8,7 +8,7 @@ import contextlib, fcntl, os, subprocess, sys, unittest
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from test_agentctl import A, sh  # noqa: E402
-from harness import case_context  # noqa: E402
+from harness import case_context, reads, PUSH_CHANGE_READS  # noqa: E402
 from fake_clock import on_clock  # noqa: E402
 import test_queue  # noqa: E402 (a module, so the loader runs QueueTest's own tests there only)
 
@@ -38,7 +38,7 @@ class UntilDoneTest(test_queue.QueueTest):
             if e["status"] in ("queued", "checking"):
                 A.check_entry(self.r.path, e["id"], *on_clock(self.clock), machine=case_context().machine, missing_row_said=case_context().caches.missing_row_said, policy_said=case_context().caches.policy_said, production=case_context().caches.production, runs=case_context().runs, tick_facts=case_context().caches.tick_facts)
             elif e["status"] == "checked":
-                A.push_change(self.r.path, self.d, e, *on_clock(A.Clock()), ctx=case_context())
+                A.push_change(self.r.path, self.d, e, *on_clock(A.Clock()), **reads(*PUSH_CHANGE_READS))
 
     def until_done(self, wt, *extra):
         return self.land(wt, "--until-done", *extra)

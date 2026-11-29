@@ -2,15 +2,14 @@
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
 import os
-from typing import Any
+from typing import Any, Callable
 import re
 from agentctl.timefmt import day_hhmmz, hhmmz
 from agentctl.holdgraph import OPEN_PARENT_STATES
 from agentctl.core import host_role
 from agentctl.queuehold import expire_idle_hold, idle_hold_expired, note_hold
-from agentctl.context import Context
 from agentctl.overlapcheck import OverlapHold, hold_for_overlap, overlap_hold
-from agentctl.backlogbatchable import backlog_batchable
+from agentctl.backlogbatchable import batchable_reader
 
 
 def stacked_wait(st, t, e, parent, said_to):
@@ -23,20 +22,24 @@ def stacked_wait(st, t, e, parent, said_to):
     return [] if said else [f"{e['id']}: {why}"]
 
 
-def queued_waiting_on_changes(repo, d, st, t, e, fix, todo, facts, stacks, *, ctx):
+def queued_waiting_on_changes(repo, d, st, t, e, fix, todo, facts, stacks, *, behind_said, clock, identity_known, missing_row_said,
+                              overlap_known, production, runs, tick_facts):
     """(the tick's lines, whether queued change e waits for its stack parent or an older change it overlaps), its hold
     recorded; a red fix waits for neither (told of a conflict all the same)."""
     parent = None if fix else stacks.get(e["id"])
     if parent is not None and parent.get("status") in OPEN_PARENT_STATES \
             and parent["id"] not in (e.get("cycle_ignore") or []):
-        return stacked_wait(st, t, e, parent, ctx.caches.behind_said), True
-    hold, did = live_overlap_hold(repo, d, st, t, e, fix, todo, facts, stacks, ctx=ctx)
+        return stacked_wait(st, t, e, parent, behind_said), True
+    hold, did = live_overlap_hold(
+        repo, d, st, t, e, fix, todo, facts, stacks, overlap_known=overlap_known,
+        batchable=batchable_reader(st, repo, d, t, facts, clock=clock, identity_known=identity_known,
+                                   missing_row_said=missing_row_said, production=production, runs=runs, tick_facts=tick_facts))
     if hold and fix:  # a red fix never waits: its author is told of a conflict, and it goes on
-        return hold_for_overlap(st, d, e, *hold, ctx.caches.behind_said, waits=False, repo=repo), False
+        return hold_for_overlap(st, d, e, *hold, behind_said, waits=False, repo=repo), False
     if not hold:
         return did, False
     o, shared = hold[0], hold[1]
-    did += hold_for_overlap(st, d, e, *hold, ctx.caches.behind_said, repo=repo)
+    did += hold_for_overlap(st, d, e, *hold, behind_said, repo=repo)
     note_hold(st, e, "overlap", f"its check waits for {o['id']} ({o.get('status')}): both change "
               f"{', '.join(shared[:3])}" + (f" (+{len(shared) - 3} more)" if len(shared) > 3 else ""), t,
               blocker=o["id"], files=shared[:10])
@@ -44,15 +47,12 @@ def queued_waiting_on_changes(repo, d, st, t, e, fix, todo, facts, stacks, *, ct
 
 
 def live_overlap_hold(repo: str, d: str, st: Any, t: float, e: dict[str, Any], fix: object, todo: list[dict[str, Any]],
-                      facts: Any, stacks: dict[str, dict[str, Any]], *, ctx: Context) -> tuple[OverlapHold | None, list[str]]:
+                      facts: Any, stacks: dict[str, dict[str, Any]], *, overlap_known: dict[Any, Any],
+                      batchable: Callable[[dict[str, Any]], Any]) -> tuple[OverlapHold | None, list[str]]:
     """(the overlap hold queued change e waits under, the lines said): every blocker whose hold on it expired (AN IDLE
     HOLDER'S HOLD EXPIRES, queuehold.py) let go of first -- one at a time, each for good, so the walk ends."""
     def held() -> OverlapHold | None:
-        return overlap_hold(st, repo, d, e, todo, facts, t, stacks, overlap_known=ctx.caches.overlap_known,
-                            batchable=lambda o: backlog_batchable(
-                                st, repo, d, o, t, facts, clock=ctx.clock, identity_known=ctx.caches.identity_known,
-                                missing_row_said=ctx.caches.missing_row_said, production=ctx.caches.production, runs=ctx.runs,
-                                tick_facts=ctx.caches.tick_facts))
+        return overlap_hold(st, repo, d, e, todo, facts, t, stacks, overlap_known=overlap_known, batchable=batchable)
     hold, did = held(), []
     while hold and not fix and idle_hold_expired(st, e, hold[0], t):
         did.append(expire_idle_hold(st, d, e, hold[0], t))

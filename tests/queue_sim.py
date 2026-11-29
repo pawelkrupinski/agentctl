@@ -24,7 +24,7 @@ import functools, hashlib, json, os, random, re, shutil, subprocess, sys, tempfi
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from test_agentctl import A  # noqa: E402
-from harness import case_context, must_wait_reads, reads, batch_tick_reads  # noqa: E402
+from harness import case_context, must_wait_reads, reads, batch_tick_reads, CHANGE_TICK_READS  # noqa: E402
 from fake_probes import probe, registry  # noqa: E402
 from fake_clock import FakeClock, on_clock  # noqa: E402
 
@@ -1479,7 +1479,7 @@ class Sim:
         self.open_before = set(self.reds) | set(self.outside)
         reds = set(self.reds)
         A.close_landed_changes(self.repo, self.sim_clock, self.store, self.d, looked=case_context().caches.landed_looked)
-        for x in A.tick_changes(self.repo, self.d, *on_clock(self.sim_clock), ctx=case_context()):
+        for x in A.tick_changes(self.repo, self.d, *on_clock(self.sim_clock), **reads(*CHANGE_TICK_READS)):
             A.wlog(self.d, f"tick {self.tick}: {x}")
         for x in A.tick_batch(self.repo, self.d, *on_clock(self.sim_clock), **batch_tick_reads()):
             A.wlog(self.d, f"tick {self.tick}: {x}")
