@@ -13,6 +13,7 @@ from agentctl.alerts import alert_close_naming
 from agentctl.redvault import red_vault_decide
 from agentctl.redvaultask import VAULT_TARGET
 from agentctl.redtargets import red_targets
+from agentctl.ports import RunsReader
 
 
 def resolved_red_reply(closed: Any, target: Any, answer: str) -> tuple[int, list[str]]:
@@ -73,7 +74,7 @@ def decide_one(store: Any, it: Any, answer: str, t: float) -> tuple[bool, str]:
                   "briefed with your answer; if the action fails you are told")
 
 
-def red_decide(store, o_r, target, answer, *, ctx):
+def red_decide(store: Any, o_r: Any, target: Any, answer: Any, *, runs: RunsReader) -> Any:
     """`agentctl decide <red> "<answer>"`: the owner's answer to a red waiting on them. Stored on the red, its block
     lifted (only this red leaves a block that holds others): the next tick offers it again, its fixer briefed with it."""
     answer = " ".join(str(answer or "").split())
@@ -82,7 +83,7 @@ def red_decide(store, o_r, target, answer, *, ctx):
     vault = VAULT_TARGET.fullmatch(str(target))
     if vault:  # `decide vault-<ns>`: the owner at the machine for every red on that vault's one lease
         return red_vault_decide(store, vault.group(1), answer)
-    items = red_targets(store, o_r, target, create=False, ctx=ctx)
+    items = red_targets(store, o_r, target, create=False, runs=runs)
     if not items:
         closed = red_closed_of(store, str(target).lstrip("#"))
         if closed:

@@ -7,7 +7,8 @@ from agentctl.redknobs import knob_red_liveness_max
 from agentctl.core import SHORT
 from agentctl.agewords import fmt_age
 from agentctl.cistate import ci_state_load, snapshot_gate_reds
-from agentctl.context import Context
+from agentctl.clock import Clock
+from agentctl.ciruns import CiRuns
 from agentctl.changekind import facts_for
 from agentctl.redfixstall import red_fix_stalls
 
@@ -53,7 +54,8 @@ def inv_wr(clock, st, reds = None, *, runs, tick_facts, production, identity_kno
     return False, "a red fix waits: " + "; ".join(bad[:3]) + " -- `agentctl land status`, `agentctl ci-why`"
 
 
-def red_fix_liveness(st: Any, t: float, snap: Any = None, *, ctx: Context) -> str | None:
+def red_fix_liveness(st: Any, t: float, snap: Any = None, *, clock: Clock, runs: CiRuns, tick_facts: dict[str, Any],
+                      production: dict[str, bool], identity_known: dict[Any, Any]) -> str | None:
     """THE LIVENESS LINE (the owner, 2026-11-25: the gate sat red for hours with its fix waiting and nothing said): ONE line
     when the gate has been red for over RED_LIVENESS_MAX while a red-fix change is not progressing -- the change and the
     exact rule blocking it (red_fix_stalls) -- else None. `agentctl status` and `red status` print it."""
@@ -64,8 +66,8 @@ def red_fix_liveness(st: Any, t: float, snap: Any = None, *, ctx: Context) -> st
     age_since = t - min(parse_time(g["since"]).timestamp() for g in rows)
     if age_since <= knob_red_liveness_max():
         return None
-    stalls = red_fix_stalls(st, t, facts_for(snap_reds(snap), st, ctx.caches.tick_facts), clock=ctx.clock, runs=ctx.runs,
-                            production=ctx.caches.production, identity_known=ctx.caches.identity_known)
+    stalls = red_fix_stalls(st, t, facts_for(snap_reds(snap), st, tick_facts), clock=clock, runs=runs,
+                            production=production, identity_known=identity_known)
     if not stalls:
         return None
     return (f"RED FIX STALLED: the gate has been red {fmt_age(age_since)}; {stalls[0]}"

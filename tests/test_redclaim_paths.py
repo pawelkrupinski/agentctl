@@ -32,7 +32,8 @@ def _harness(module, script, log, tmp, stack):
 
     def rec(name, ret=None):
         def fake(*a, **k):
-            k.pop("ctx", None)  # the Context is no call data (tests/golden_cases.py)
+            k.pop("ctx", None)  # the Context is no call data (tests/golden_cases.py), nor the CI reader it once was
+            k.pop("runs", None)
             log.append(shown(f"{name} {a} {sorted(k.items())}"))
             return ret(*a, **k) if callable(ret) else ret
         return fake
@@ -95,7 +96,7 @@ def run_claim(module, script):
         os.makedirs(os.path.join(tmp, "wt"))
         store, shown = _harness(module, script, log, tmp, stack)
         wt = {"tmp": os.path.join(tmp, "wt"), "gone": os.path.join(tmp, "gone"), None: None}[script.get("wt")]
-        got = module.red_claim(store, "R", script.get("target", "#7"), script.get("note", ""), wt, ctx=case_context())
+        got = module.red_claim(store, "R", script.get("target", "#7"), script.get("note", ""), wt, runs=case_context().runs)
         return shown(got), log
 
 
@@ -104,7 +105,7 @@ def run_release(module, script):
     with tempfile.TemporaryDirectory() as tmp0, contextlib.ExitStack() as stack:
         tmp = os.path.realpath(tmp0)
         store, shown = _harness(module, script, log, tmp, stack)
-        return shown(importlib.import_module("agentctl.redrelease").red_release(store, "R", script.get("target", "7"), script.get("any", False), ctx=case_context())), log
+        return shown(importlib.import_module("agentctl.redrelease").red_release(store, "R", script.get("target", "7"), script.get("any", False), runs=case_context().runs)), log
 
 
 def item(key, ident=None, gate=False):

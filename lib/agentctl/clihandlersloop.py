@@ -18,7 +18,7 @@ from agentctl.watchcmd import cmd_watch
 def loop_handlers(clock: Clock, store: Any, registry: ConditionRegistry, ctx: Context,
                   inputs: InvariantInputs) -> dict[str, Handler]:
     """The commands of the loop family, by name, with the clock, store, registry, context and invariant inputs they read."""
-    return {"red": lambda a: cmd_red(a, clock, store, registry, ctx=ctx), "recover": lambda a: cmd_recover(a, store, registry),
+    return {"red": lambda a: cmd_red(a, clock, store, registry, runner=ctx.runner, runs=ctx.runs, inbox=ctx.inbox, machine=ctx.machine, status_memos=ctx.caches.status, tick_facts=ctx.caches.tick_facts, production=ctx.caches.production, identity_known=ctx.caches.identity_known), "recover": lambda a: cmd_recover(a, store, registry),
             "watchdog": lambda a: cmd_watchdog(a, registry, inputs),
             "tick": lambda a: cmd_tick(a, clock, store, registry, ctx=ctx),
             "waiting": lambda a: cmd_waiting(a, clock, store, registry, ctx=ctx),

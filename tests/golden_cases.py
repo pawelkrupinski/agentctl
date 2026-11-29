@@ -37,6 +37,8 @@ CONTEXT_MEMO_KWARGS = frozenset({"code_restart", "fix_replay_proofs", "missing_r
 
 # the functions that took the process's clock from `ctx` and take it by name since: their fakes never saw a clock
 NEW_CLOCK_KWARG = frozenset({"refused", "backlog_batchable", "classify_change"})
+# the functions that took what they read from `ctx` as the time and a text reader of its readers, by name since: their fakes never saw them
+NEW_READER_KWARGS = {"write_red_status_snapshot": ("now", "text_of")}
 
 DIGESTS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fixtures", "restructure4-digests.json")
 
@@ -89,6 +91,8 @@ class Case:
             if k.get("runs") is case_context().runs:  # the CI reader a function takes as `runs` once took as `ctx`
                 del k["runs"]
             k.pop("ci_runs", None)  # the same reader, where `runs` is a listing (landwatchlook.pick_convergence_run)
+            for reader in NEW_READER_KWARGS.get(name, ()):
+                k.pop(reader, None)
             if name in NEW_CLOCK_KWARG:  # the clock these took from `ctx` and now take by name
                 k.pop("clock", None)
             for memo in CONTEXT_MEMO_KWARGS:  # the context's memos a function takes by name once read from `ctx`

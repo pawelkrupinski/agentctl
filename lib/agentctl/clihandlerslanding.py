@@ -21,5 +21,5 @@ def landing_handlers(clock: Clock, store: Any, ctx: Context) -> dict[str, Handle
             "land-precheck": with_store(partial(cmd_land_precheck, clock=ctx.clock, missing_row_said=ctx.caches.missing_row_said, runs=ctx.runs), store),
             "ci-why": with_store(partial(cmd_ci_why, runs=ctx.runs, clock=ctx.clock, retired=ctx.caches.retired,
                                            missing_row_said=ctx.caches.missing_row_said, never_green_at=ctx.caches.never_green_at), store), "wait": lambda a: cmd_wait(a, ctx.caches.code_restart),
-            "status": with_store(partial(cmd_status, ctx=ctx), store), "store": lambda a: cmd_store(a, runs=ctx.runs, link_reads=ctx.caches.link_reads),
-            "decide": with_store(partial(cmd_decide, ctx=ctx), store)}
+            "status": with_store(partial(cmd_status, clock=ctx.clock, runs=ctx.runs, tick_facts=ctx.caches.tick_facts, production=ctx.caches.production, identity_known=ctx.caches.identity_known), store), "store": lambda a: cmd_store(a, runs=ctx.runs, link_reads=ctx.caches.link_reads),
+            "decide": with_store(partial(cmd_decide, runs=ctx.runs), store)}

@@ -7,7 +7,7 @@ mypy-errors	alertprobe	6
 mypy-errors	alertroute	29
 mypy-errors	alerts	51
 mypy-errors	ask	23
-mypy-errors	askreddecide	4
+mypy-errors	askreddecide	3
 mypy-errors	authorliveness	5
 mypy-errors	backlogbatchable	3
 mypy-errors	backlogselect	6
@@ -303,7 +303,6 @@ mypy-errors	recoveryprobes	8
 mypy-errors	red	25
 mypy-errors	redask	18
 mypy-errors	redauthors	4
-mypy-errors	redbeat	1
 mypy-errors	redblock	4
 mypy-errors	redblockcmd	2
 mypy-errors	redblockedview	2
@@ -311,7 +310,7 @@ mypy-errors	redblockhanded	1
 mypy-errors	redblocktarget	4
 mypy-errors	redblockvalid	3
 mypy-errors	redclaim	2
-mypy-errors	redclaimcmds	2
+mypy-errors	redclaimcmds	1
 mypy-errors	redclaimone	1
 mypy-errors	redclaimprogress	2
 mypy-errors	redcli	4
@@ -346,7 +345,7 @@ mypy-errors	redhold	8
 mypy-errors	redholdoff	4
 mypy-errors	redland	1
 mypy-errors	redleaseattempt	1
-mypy-errors	redleasecmds	5
+mypy-errors	redleasecmds	4
 mypy-errors	redleasedefect	5
 mypy-errors	redleasedview	1
 mypy-errors	redleasefixed	8
@@ -372,14 +371,14 @@ mypy-errors	redrepos	17
 mypy-errors	redretired	42
 mypy-errors	redrevert	4
 mypy-errors	redrootcheckout	2
-mypy-errors	redrununits	6
+mypy-errors	redrununits	5
 mypy-errors	redrunview	5
 mypy-errors	redseen	12
 mypy-errors	redspawn	5
 mypy-errors	redstatus	4
 mypy-errors	redstep	2
 mypy-errors	redstepitem	6
-mypy-errors	redtargets	7
+mypy-errors	redtargets	6
 mypy-errors	redtick	5
 mypy-errors	redtickobserve	5
 mypy-errors	redtickopen	4
@@ -389,7 +388,7 @@ mypy-errors	redtickrun	8
 mypy-errors	redtickstage	1
 mypy-errors	redtickstep	3
 mypy-errors	redtierrevert	1
-mypy-errors	redunblock	5
+mypy-errors	redunblock	4
 mypy-errors	redunits	25
 mypy-errors	redunkicked	8
 mypy-errors	reduntracked	39
@@ -435,7 +434,7 @@ mypy-errors	statusline	4
 mypy-errors	statuslogs	8
 mypy-errors	statusmachine	4
 mypy-errors	statusopen	8
-mypy-errors	statuspage	2
+mypy-errors	statuspage	1
 mypy-errors	statusreds	4
 mypy-errors	statusrender	2
 mypy-errors	statussections	3

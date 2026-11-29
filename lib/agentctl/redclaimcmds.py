@@ -4,7 +4,7 @@
 import os
 from typing import Any
 from agentctl.paths import claude_session_id
-from agentctl.context import Context
+from agentctl.ports import InboxSink, RunsReader
 from agentctl.redfixerclaim import bind_fixer_session
 from agentctl.redrelease import red_release
 from agentctl.redclaim import red_claim
@@ -12,22 +12,22 @@ from agentctl.redbeat import red_beat
 from agentctl.redownerpush import red_owner_push
 
 
-def red_cmd_owner_push(a: Any, st: Any, o_r: Any, *, ctx: Context) -> Any:
-    rc, lines = red_owner_push(st, o_r, a.run, a.note or "", getattr(a, "worktree", None), ctx=ctx)
+def red_cmd_owner_push(a: Any, st: Any, o_r: Any, *, runs: RunsReader, inbox: InboxSink) -> Any:
+    rc, lines = red_owner_push(st, o_r, a.run, a.note or "", getattr(a, "worktree", None), runs=runs, inbox=inbox)
     print("\n".join(lines))
     return rc
 
 
-def red_cmd_lease(a: Any, st: Any, o_r: Any, *, ctx: Context) -> Any:
+def red_cmd_lease(a: Any, st: Any, o_r: Any, *, runs: RunsReader) -> Any:
     """`red claim|beat|release`: the lease's line(s) and exit code."""
     if a.rcmd == "claim":
         if not claimed_by_its_fixer(a):
             return 2
-        rc, lines = red_claim(st, o_r, a.run, a.note or "", getattr(a, "worktree", None), ctx=ctx)
+        rc, lines = red_claim(st, o_r, a.run, a.note or "", getattr(a, "worktree", None), runs=runs)
     elif a.rcmd == "beat":
-        rc, lines = red_beat(st, o_r, a.run, a.note or "", ctx=ctx)
+        rc, lines = red_beat(st, o_r, a.run, a.note or "", runs=runs)
     else:
-        rc, lines = red_release(st, o_r, a.run, a.any, ctx=ctx)
+        rc, lines = red_release(st, o_r, a.run, a.any, runs=runs)
     print("\n".join(lines))
     return rc
 

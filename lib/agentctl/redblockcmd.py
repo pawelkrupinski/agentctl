@@ -3,7 +3,7 @@
 
 from typing import Any
 from agentctl.conditionregistry import ConditionRegistry
-from agentctl.context import Context
+from agentctl.ports import RunsReader
 from agentctl.redvault import red_vault_block
 from agentctl.redvaultask import vault_ask_ns
 from agentctl.redtargets import red_targets
@@ -25,17 +25,17 @@ def block_on_vault(st: Any, items: list[Any], handed: list[str], ns: str, a: Any
     return 0
 
 
-def block_reds(st: Any, o_r: str, a: Any, n: str, registry: ConditionRegistry, *, ctx: Context) -> int:
+def block_reds(st: Any, o_r: str, a: Any, n: str, registry: ConditionRegistry, *, runs: RunsReader) -> int:
     """The stages of `red block`: the target's units, what may be blocked, the reds and the fixers holding them, the
     probe that clears the block, then the block lease the reds join. NotBlocked refuses at any stage."""
-    name, units, known = block_target_units(st, o_r, n, ctx=ctx)
+    name, units, known = block_target_units(st, o_r, n, runs=runs)
     cause = getattr(a, "cause", None)
     lname, old, om = existing_block(st, cause)
     owner_cause = getattr(a, "owner_cause", None) or om.get("owner_cause")
     owner_cmd = a.owner_cmd or om.get("cmd")
     vault = vault_ask_ns(a.owner_cmd)  # a locked vault: no owner cause, any red kind (block_on_vault)
     check_blockable(n, units, vault, owner_cmd, owner_cause)
-    items = known or (red_targets(st, o_r, n, ctx=ctx) if units else [])
+    items = known or (red_targets(st, o_r, n, runs=runs) if units else [])
     handed = handed_leases(st, items)
     refuse_live_fixer(st, items, handed, n)
     if vault and items:
@@ -56,13 +56,13 @@ def block_reds(st: Any, o_r: str, a: Any, n: str, registry: ConditionRegistry, *
     return 0
 
 
-def red_block(st: Any, o_r: str, a: Any, registry: ConditionRegistry, *, ctx: Context) -> int:
+def red_block(st: Any, o_r: str, a: Any, registry: ConditionRegistry, *, runs: RunsReader) -> int:
     """`red block`: the red waits on the OWNER, for an owner cause only, as a block lease the tick renews while its
     probe -- named (--until-green / --until-http / --until-tcp), an open cause's, or the red's own workflow going green
     -- still fails and its justification holds. --cause NAME: ONE lease for that outage, every red it explains attached.
     registry: the process's ConditionRegistry (an open outage's probe run again by its kind)."""
     try:
-        return block_reds(st, o_r, a, str(a.run).lstrip("#"), registry, ctx=ctx)
+        return block_reds(st, o_r, a, str(a.run).lstrip("#"), registry, runs=runs)
     except NotBlocked as e:
         print(f"NOT BLOCKED: {e}")
         return e.rc

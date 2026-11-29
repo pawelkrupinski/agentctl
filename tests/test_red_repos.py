@@ -371,7 +371,7 @@ class OwnerPushTest(RedReposBase):
     def test_the_fix_is_filed_with_the_owner_and_a_green_gate_run_verifies_it(self):
         self.others()
         wt = self.fixer_tree()
-        rc, lines = A.red_owner_push(self.st, INFRA, "3455", "the store read-only; restarts nothing", wt, ctx=case_context())
+        rc, lines = A.red_owner_push(self.st, INFRA, "3455", "the store read-only; restarts nothing", wt, runs=case_context().runs, inbox=case_context().inbox)
         self.assertEqual(rc, 0, lines)
         cmd = f"git -C {wt} pull --rebase origin main && git -C {wt} push origin HEAD:main"
         self.assertEqual(lines[-1], f"BLOCKED ON OWNER: {cmd}")
@@ -390,7 +390,7 @@ class OwnerPushTest(RedReposBase):
 
     def test_an_unproven_owner_push_is_offered_again_after_the_giveup(self):
         self.others()
-        rc, _lines = A.red_owner_push(self.st, INFRA, "3455", "", self.fixer_tree(), ctx=case_context())
+        rc, _lines = A.red_owner_push(self.st, INFRA, "3455", "", self.fixer_tree(), runs=case_context().runs, inbox=case_context().inbox)
         self.assertEqual(rc, 0)
         self.others(advance=A.RED_FIX_GIVEUP + 60)
         it = self.infra_item()
@@ -399,13 +399,13 @@ class OwnerPushTest(RedReposBase):
 
     def test_it_is_refused_for_a_repo_that_lands_and_without_commits(self):
         self.others()
-        rc, lines = A.red_owner_push(self.st, CORE, "3455", "", self.r.path, ctx=case_context())
+        rc, lines = A.red_owner_push(self.st, CORE, "3455", "", self.r.path, runs=case_context().runs, inbox=case_context().inbox)
         self.assertEqual(rc, 2)
         self.assertIn("not owner-only", lines[0])
         wt = os.path.join(os.path.realpath(self.tmp.name), "infra-wt-empty")
         sh(self.infra, "git", "fetch", "-q", "origin")
         sh(self.infra, "git", "worktree", "add", "-q", "-b", "empty", wt, "origin/main")
-        rc, lines = A.red_owner_push(self.st, INFRA, "3455", "", wt, ctx=case_context())
+        rc, lines = A.red_owner_push(self.st, INFRA, "3455", "", wt, runs=case_context().runs, inbox=case_context().inbox)
         self.assertEqual(rc, 1)
         self.assertIn("nothing in", lines[0])
 

@@ -218,7 +218,7 @@ class StaleVaultAskTest(OwnerOnlyBase):
                 A.red_enforce(self.st, None, self.t[0], ctx=case_context())
             return r
         self.st.revoke = revoke_then_tick
-        rc, out = A.red_decide(self.st, "pawelkrupinski/movies", "vault-bitcashier", "here", ctx=case_context())
+        rc, out = A.red_decide(self.st, "pawelkrupinski/movies", "vault-bitcashier", "here", runs=case_context().runs)
         self.assertEqual(rc, 0, out)
         it = self.st.item("red", it["id"])
         self.assertEqual(it["state"], "offered")
@@ -227,7 +227,7 @@ class StaleVaultAskTest(OwnerOnlyBase):
     def test_decide_vault_after_the_invariant_re_offered_it_resumes_it_too(self):
         it = self.vault_blocked()
         A.red_offer(self.st, self.st.item("red", it["id"]), "INVARIANT: re-offered")  # the lease still live
-        rc, out = A.red_decide(self.st, "pawelkrupinski/movies", "vault-bitcashier", "here", ctx=case_context())
+        rc, out = A.red_decide(self.st, "pawelkrupinski/movies", "vault-bitcashier", "here", runs=case_context().runs)
         self.assertEqual(rc, 0, out)
         self.assertEqual(self.st.item("red", it["id"])["data"]["decision"]["category"], "vault")
 

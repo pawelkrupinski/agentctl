@@ -14,6 +14,7 @@ from agentctl.red import red_move
 from agentctl.reddecision import RED_DECIDE
 from agentctl.redownerblock import red_ask_route, red_decision_block
 from agentctl.askreddecide import red_decide
+from agentctl.ports import RunsReader
 
 
 DECISION_FAILED = re.compile(r"\W*(NOT LANDED|GAVE UP|DIAGNOSED)\b")
@@ -196,8 +197,8 @@ def red_decision_failed(store, it, upd, why, t):
     return red_decision_block(store, it, upd, decide, t, category=category)
 
 
-def cmd_decide(a, store, *, ctx):
+def cmd_decide(a, store, *, runs: RunsReader):
     o_r = slug(a.repo) if getattr(a, "repo", None) else default_repo()
-    rc, lines = red_decide(store, o_r, a.red, a.answer, ctx=ctx)
+    rc, lines = red_decide(store, o_r, a.red, a.answer, runs=runs)
     print("\n".join(lines))
     return rc

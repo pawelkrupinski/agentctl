@@ -3,7 +3,7 @@
 
 from functools import partial
 from typing import Any, Callable
-from agentctl.context import Context
+from agentctl.ports import InboxSink, RunsReader
 from agentctl.redcli import red_cmd_auto
 from agentctl.reddispatchcmd import red_cmd_dispatch
 from agentctl.redstatus import red_status
@@ -14,13 +14,14 @@ from agentctl.redleasecmds import red_cmd_unblame, red_cmd_unblock
 from agentctl.redclaimcmds import red_cmd_lease, red_cmd_owner_push
 
 
-def red_subcommands(registry: Any, *, ctx: Context) -> dict[str, Callable[..., Any]]:
+def red_subcommands(registry: Any, *, now: Callable[[], float], runs: RunsReader, inbox: InboxSink, blocker: dict[Any, Any],
+                    status_text: Callable[[Any, bool], str]) -> dict[str, Callable[..., Any]]:
     """{subcommand: handler(a, st, o_r)} of the red subcommands that act on one watched repo."""
-    return {"block": lambda a, st, o_r: red_block(st, o_r, a, registry, ctx=ctx),
-            "unblock": partial(red_cmd_unblock, ctx=ctx), "owner-push": partial(red_cmd_owner_push, ctx=ctx),
-            "claim": partial(red_cmd_lease, ctx=ctx), "beat": partial(red_cmd_lease, ctx=ctx),
-            "release": partial(red_cmd_lease, ctx=ctx),
-            "status": lambda a, st, o_r: red_status(st, getattr(a, "verbose", False), getattr(a, "live", False), ctx=ctx),
+    return {"block": lambda a, st, o_r: red_block(st, o_r, a, registry, runs=runs),
+            "unblock": partial(red_cmd_unblock, runs=runs), "owner-push": partial(red_cmd_owner_push, runs=runs, inbox=inbox),
+            "claim": partial(red_cmd_lease, runs=runs), "beat": partial(red_cmd_lease, runs=runs),
+            "release": partial(red_cmd_lease, runs=runs),
+            "status": lambda a, st, o_r: red_status(st, getattr(a, "verbose", False), getattr(a, "live", False), now=now, text_of=status_text),
             "auto": red_cmd_auto, "owner": lambda a, st, o_r: red_owner(a, st),
-            "fixer": lambda a, st, o_r: red_fixer(a, st), "unblame": partial(red_cmd_unblame, ctx=ctx),
-            "dispatch": partial(red_cmd_dispatch, ctx=ctx)}
+            "fixer": lambda a, st, o_r: red_fixer(a, st), "unblame": partial(red_cmd_unblame, runs=runs),
+            "dispatch": partial(red_cmd_dispatch, runs=runs, blocker=blocker)}

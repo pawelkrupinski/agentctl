@@ -16,8 +16,6 @@ LIB = os.path.join(os.path.dirname(HERE), "lib", "agentctl")
 CEILINGS = {
     "alertclear": 3,
     "alertprobe": 1,
-    "ask": 1,
-    "askreddecide": 1,
     "backlogselect": 3,
     "batch": 1,
     "batchcheck": 1,
@@ -49,38 +47,20 @@ CEILINGS = {
     "queuekinds": 1,
     "queuepush": 3,
     "queuepushstep": 1,
-    "redbeat": 1,
-    "redblockcmd": 2,
-    "redblocktarget": 1,
-    "redclaim": 1,
-    "redclaimcmds": 2,
-    "redcommands": 1,
-    "reddispatchcmd": 1,
     "redenforce": 2,
-    "redfixerclaim": 1,
-    "redfixinvariant": 1,
     "redlease": 1,
     "redleaseattempt": 1,
-    "redleasecmds": 2,
-    "redownerpush": 1,
     "redpendingcase": 1,
-    "redrelease": 1,
-    "redrununits": 1,
-    "redstatus": 3,
     "redstep": 1,
     "redstepitem": 1,
-    "redsubcommands": 1,
-    "redtargets": 1,
     "redtick": 1,
     "redtickothers": 2,
     "redtickrun": 2,
     "redtickstep": 1,
-    "redunblock": 1,
     "serverbatchsteps": 1,
     "serverchangesteps": 1,
     "servergatesteps": 1,
     "serversteps": 1,
-    "statuspage": 2,
     "stuckruns": 1,
     "syncloop": 1,
     "tickcmd": 1,
@@ -89,7 +69,7 @@ CEILINGS = {
 
 # the SUM of the ceilings (270 before the runs-only readers took `runs`), 276 before 3eecdc3a split `cli` (its 2 became 6 module rows): a split moves ctx parameters
 # between modules, it never adds one, so the sum only falls (lower it with the ceilings it follows)
-TOTAL_CEILING = 98
+TOTAL_CEILING = 72
 
 
 def takes_ctx(fn):

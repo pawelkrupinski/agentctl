@@ -5,7 +5,7 @@ from typing import Any
 from agentctl.timefmt import iso_at, iso_epoch
 from agentctl.procs import safe_cwd
 from agentctl.agewords import fmt_age
-from agentctl.context import Context
+from agentctl.ports import RunsReader
 from agentctl.worktrees import claimant
 from agentctl.redrecord import red_what
 from agentctl.leases import lease_meta, red_block_of
@@ -58,13 +58,13 @@ def _unblock_one(store: Any, it: Any, who: Any, why: Any, t: Any) -> Any:
                                                          ": its BLOCKED ON OWNER verdict struck") + f" -- {why}")
 
 
-def red_unblock(store, o_r, target, why, who=None, *, ctx):
+def red_unblock(store: Any, o_r: Any, target: Any, why: Any, who: Any = None, *, runs: RunsReader) -> tuple[int, list[str]]:
     """(rc, lines) of `red unblock`: the reds a target names are no longer the owner's -- a live block lease holding
     them is ended (RELEASED: the tick offers them again, never escalated) and an UNBLOCKED entry ends their history, so a
     stale BLOCKED ON OWNER verdict is no longer their last word."""
     if not str(why or "").strip():
         return 2, ["NOT UNBLOCKED: --why \"<what changed>\" (the owner did it, it is superseded by ...)"]
-    items = red_targets(store, o_r, target, create=False, ctx=ctx)
+    items = red_targets(store, o_r, target, create=False, runs=runs)
     if not items:
         return 1, [f"NOT UNBLOCKED: #{target} names no open red"]
     who = who or claimant(safe_cwd())

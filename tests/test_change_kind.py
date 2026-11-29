@@ -7,7 +7,7 @@ import os, sys, tempfile, time, unittest
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from test_agentctl import A  # noqa: E402
-from harness import case_context, classify_reads, wr_reads, must_wait_reads  # noqa: E402
+from harness import case_context, liveness_reads, classify_reads, wr_reads, must_wait_reads  # noqa: E402
 
 
 class ChangeKindTest(unittest.TestCase):
@@ -236,17 +236,17 @@ class WatchdogKindTest(unittest.TestCase):
         self.st.put_item("red", "k8", "leased", {"key": "k8", "workflow": "Main", "gate": True, "runs": ["8"]})
         self.st.put_item("change", "c-fix", "waiting", {"fixes": ["8"], "submitted_at": t - 100,
                                                         "wait_rule": "abc1234567 names 9, no run of the open gate red"})
-        self.assertIsNone(A.red_fix_liveness(self.st, t, snap(50 * 60), ctx=case_context()), "red for 50 min: not yet")
-        line = A.red_fix_liveness(self.st, t, snap(80 * 60), ctx=case_context())
+        self.assertIsNone(A.red_fix_liveness(self.st, t, snap(50 * 60), **liveness_reads()), "red for 50 min: not yet")
+        line = A.red_fix_liveness(self.st, t, snap(80 * 60), **liveness_reads())
         self.assertEqual(line.count("\n"), 0)
         self.assertIn("the gate has been red 1 h", line)
         self.assertIn("c-fix (red fix of 8 (gate)) is waiting for main to turn green: abc1234567 names 9, no run of the "
                       "open gate red", line)
-        self.assertEqual(A.with_liveness("the status line\nchanges: 1", self.st, t, ctx=case_context()), "the status line\nchanges: 1",
+        self.assertEqual(A.with_liveness("the status line\nchanges: 1", self.st, t, **liveness_reads()), "the status line\nchanges: 1",
                          "no snapshot read: no line")
         it = self.st.item("change", "c-fix")
         self.st.transition("change", "c-fix", "queued", it["version"], event={"cause": "agent"})
-        self.assertIsNone(A.red_fix_liveness(self.st, t, snap(80 * 60), ctx=case_context()), "its fix is queued, not stalled")
+        self.assertIsNone(A.red_fix_liveness(self.st, t, snap(80 * 60), **liveness_reads()), "its fix is queued, not stalled")
 
     def test_a_stale_hold_is_re_derived_by_the_tick_never_paged(self):
         """THE HOLD TABLE's recovery (policy.py HOLDS, 2026-11-20): a hold whose blocker ended, or past its kind's own

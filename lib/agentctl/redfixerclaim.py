@@ -5,7 +5,7 @@ from typing import Any, Callable
 from agentctl.statefile import read_record, write_json
 from agentctl.timefmt import ts
 from agentctl.fixerrecords import fixer_session_path, record_session_is
-from agentctl.context import Context
+from agentctl.ports import RunsReader
 from agentctl.redrecord import lease_is_live, red_lease
 from agentctl.leases import LeaseKinds, lease_meta
 from agentctl.redtargets import red_targets
@@ -49,7 +49,7 @@ def _held_by_fixer(store: Any, rec: dict[str, Any]) -> Callable[[dict[str, Any]]
     return held_by_me
 
 
-def fixer_claim(store: Any, o_r: Any, target: Any, note: str, own: str, *, ctx: Context) -> tuple[tuple[int, list[str]] | None, list[Any], Any]:
+def fixer_claim(store: Any, o_r: Any, target: Any, note: str, own: str, *, runs: RunsReader) -> tuple[tuple[int, list[str]] | None, list[Any], Any]:
     """A claim made inside a dispatched fixer: (the note it wrote when the reds are its own, else None; the reds that are
     not held by it, to claim; the worktree its record names). `red claim N` there used to write the note on its own
     lease and ignore N (2026-10-29)."""
@@ -57,7 +57,7 @@ def fixer_claim(store: Any, o_r: Any, target: Any, note: str, own: str, *, ctx: 
     t = str(target).lstrip("#")
     if t in (str(rec.get("run")), str(rec.get("lease") or "").split("/", 1)[-1]):  # its own red, by run or key
         return _noted_on_lease(own, rec, note), [], None
-    items = red_targets(store, o_r, target, ctx=ctx)
+    items = red_targets(store, o_r, target, runs=runs)
     held_by_me = _held_by_fixer(store, rec)
     if not items or all(held_by_me(it) for it in items):
         done = _noted_on_lease(own, rec, note)

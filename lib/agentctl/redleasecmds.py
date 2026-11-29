@@ -4,7 +4,7 @@
 from typing import Any
 from agentctl.repos import default_repo, scan_repo_for, slug
 from agentctl.fixerrecords import agent_name, own_fixer_record_path
-from agentctl.context import Context
+from agentctl.ports import RunsReader
 from agentctl.fixerblockers import in_fixer
 from agentctl.redtargets import red_targets
 from agentctl.redunblock import red_unblock
@@ -25,14 +25,14 @@ def red_am_fixer() -> Any:
     return 1
 
 
-def red_cmd_unblock(a: Any, st: Any, o_r: Any, *, ctx: Context) -> Any:
-    rc, lines = red_unblock(st, o_r, a.run, a.why, ctx=ctx)
+def red_cmd_unblock(a: Any, st: Any, o_r: Any, *, runs: RunsReader) -> Any:
+    rc, lines = red_unblock(st, o_r, a.run, a.why, runs=runs)
     print("\n".join(lines))
     return rc
 
 
-def red_cmd_unblame(a: Any, st: Any, o_r: Any, *, ctx: Context) -> Any:
-    items = red_targets(st, o_r, a.run, create=False, ctx=ctx)
+def red_cmd_unblame(a: Any, st: Any, o_r: Any, *, runs: RunsReader) -> Any:
+    items = red_targets(st, o_r, a.run, create=False, runs=runs)
     if not items:
         print(f"NOT WITHDRAWN: #{a.run} names no red")
         return 1

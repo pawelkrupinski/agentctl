@@ -459,7 +459,7 @@ class SyncStepsTest(unittest.TestCase):
         case.fake("red_dispatcher", lambda rng, *a: rng.choice([[], ["d"]]))
         case.fake("laptop_role_step", lambda rng, store: rng.choice([True, False, True]))
         case.fake("refresh_pinned_recording", lambda rng, *a, **k: None)
-        case.fake("write_red_status_snapshot", lambda rng, store: None)
+        case.fake("write_red_status_snapshot", lambda rng, store, **reads: None)
 
         def run_bounded(name, fn, bound, threads):
             case.log.append(["run_bounded", name, bound])
@@ -723,7 +723,7 @@ class RedClaimTest(unittest.TestCase):
                                                             {"run": 6, "lease": "red/k2"}, None]))
         case.fake("write_json", lambda rng, p, d: None)
         items = [{"id": f"r{i}", "data": {"key": f"k{i}", "gate": r.random() < 0.5}} for i in range(r.randint(0, 2))]
-        case.fake("red_targets", lambda rng, store, o_r, target, create=True: items)
+        case.fake("red_targets", lambda rng, store, o_r, target, create=True, runs=None: items)
         case.fake("red_noted", lambda rng, store, its, note: None)
         case.fake("worktree_of", lambda rng, here: rng.choice([None, "/wt-of-here"]))
         case.fake("root_checkout", lambda rng, wt, o_r: rng.random() < 0.2)
@@ -748,7 +748,7 @@ class RedClaimTest(unittest.TestCase):
         return (st, "o/r", r.choice(["#5", "5", "k1"]), r.choice(["", "note"]), r.choice([None, "/given-wt"]))
 
     def test_red_claim(self):
-        check(self, "red_claim", self.build, lambda A: partial(A.red_claim, ctx=case_context()), 4000)
+        check(self, "red_claim", self.build, lambda A: partial(A.red_claim, runs=case_context().runs), 4000)
 
 
 class PinnedZoneTest(unittest.TestCase):

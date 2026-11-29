@@ -21,7 +21,7 @@ No test depends on the machine it runs on (docs/simplification-2026-10.md, Agent
 - NO THREAD OUTLIVES ITS TEST: a test that leaves a thread it started running (past THREAD_GRACE s after it ends)
   fails, naming it. 2026-11-26 (tests #289 / #285): status reads left sleeping by test_real_elapsed called epoch_now()
   seconds later inside the next test in the worker, a golden faking it, and its digest moved."""
-import json, os, shutil, signal, subprocess, sys, tempfile, threading, time, types, unittest
+import functools, json, os, shutil, signal, subprocess, sys, tempfile, threading, time, types, unittest
 
 REAL_HOME = os.path.expanduser("~")
 # python3 is the interpreter running the tests (agentctl's `#!/usr/bin/env python3` children run on it too); node: the
@@ -279,6 +279,24 @@ def case_inputs(clock, store):
 def landing_reads():
     """The reads the red-landing rule takes (redland.may_land_on_red): the running test's CI reader and production memo."""
     return {"runs": case_context().runs, "production": case_context().caches.production}
+
+
+def liveness_reads():
+    """The reads the red-fix liveness line takes (redfixinvariant.red_fix_liveness): the running test's clock, CI reader and three memos."""
+    ctx = case_context()
+    return {"clock": ctx.clock, "runs": ctx.runs, "tick_facts": ctx.caches.tick_facts, "production": ctx.caches.production,
+            "identity_known": ctx.caches.identity_known}
+
+
+def status_text_reads():
+    """The reads the red status's text takes (redstatus.red_status_text): the running test's clock, CI reader, machine and four memos."""
+    ctx = case_context()
+    return {**liveness_reads(), "machine": ctx.machine, "status_memos": ctx.caches.status}
+
+
+def red_status_reads():
+    """The reads `red status` takes (redstatus.red_status): the running test's time and its red status text reader."""
+    return {"now": case_context().clock.time, "text_of": functools.partial(sys.modules["agentctl.redstatus"].red_status_text, **status_text_reads())}
 
 
 def classify_reads():

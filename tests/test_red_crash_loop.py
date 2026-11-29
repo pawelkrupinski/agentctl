@@ -320,7 +320,7 @@ class DecisionTest(CrashLoopBase):
             for _ in range(n):
                 it, _ = self.launch(it, outcome=outcome)
             self.assertEqual(it["state"], "blocked-external")
-            rc, out = A.red_release(self.st, "pawelkrupinski/movies", it["data"]["key"], any_=True, ctx=case_context())
+            rc, out = A.red_release(self.st, "pawelkrupinski/movies", it["data"]["key"], any_=True, runs=case_context().runs)
             self.assertEqual(rc, 0, out)
             self.assertIn("lifted the owner block", out[0])
             self.assertIsNone(A.red_block_of(it, self.st))

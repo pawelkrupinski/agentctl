@@ -1,11 +1,14 @@
 # agentctl, part `redstatus`: `agentctl red status`: the status model's red sections rendered as text, and the snapshot the sync writes of it
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
-from typing import Any
+from typing import Any, Callable
 from agentctl.statefile import read_record, write_json
 from agentctl.repos import RED_PRIMARY, red_repo_short
 from agentctl.paths import state_root, tilde
-from agentctl.context import Context
+from agentctl.caches import StatusMemos
+from agentctl.machine import MachineProbe
+from agentctl.ciruns import CiRuns
+from agentctl.clock import Clock
 from agentctl.redfixinvariant import red_fix_liveness
 from agentctl.status import status_data
 from agentctl.revertnotes import revert_line
@@ -107,30 +110,32 @@ def owner_context_lines(o: dict[str, Any]) -> list[str]:
                f"({r.get('tokens')} tokens)" for r in (o.get("rollovers") or [])[-3:]])
 
 
-def red_status_text(store: Any, verbose: bool = False, *, ctx: Context) -> str:
+def red_status_text(store: Any, verbose: bool = False, *, clock: Clock, runs: CiRuns, machine: MachineProbe, status_memos: StatusMemos,
+                    tick_facts: dict[str, Any], production: dict[str, bool], identity_known: dict[Any, Any]) -> str:
     """`agentctl red status`'s text, from the status model (its reds, families and dispatcher sections)."""
-    t = store.clock() if hasattr(store, "clock") else ctx.clock.time()
+    t = store.clock() if hasattr(store, "clock") else clock.time()
     try:
-        stalled = red_fix_liveness(store, t, ctx=ctx)
+        stalled = red_fix_liveness(store, t, clock=clock, runs=runs, tick_facts=tick_facts, production=production,
+                                   identity_known=identity_known)
     except (Exception, SystemExit):
         stalled = None
     return (f"{stalled}\n" if stalled else "") + render_red_status(status_data(store=store, now_=t, only=("reds", "families", "owners", "dispatcher",
-                                                                    "untracked", "reverts"), machine=ctx.machine, memos=ctx.caches.status), verbose)
+                                                                    "untracked", "reverts"), machine=machine, memos=status_memos), verbose)
 
 
-def write_red_status_snapshot(store: Any, *, ctx: Context) -> None:
+def write_red_status_snapshot(store: Any, *, now: Callable[[], float], text_of: Callable[[Any], str]) -> None:
     """The sync's step: the rendered red status, for `red status` to print at once."""
-    write_json(red_status_snapshot_path(), {"at": ctx.clock.time(), "text": red_status_text(store, ctx=ctx)})
+    write_json(red_status_snapshot_path(), {"at": now(), "text": text_of(store)})
 
 
-def red_status(store: Any, verbose: bool = False, live: bool = False, *, ctx: Context) -> int:
+def red_status(store: Any, verbose: bool = False, live: bool = False, *, now: Callable[[], float], text_of: Callable[[Any, bool], str]) -> int:
     """`agentctl red status`: the sync's fresh snapshot, else read now."""
     snap = {} if verbose or live else (read_record(red_status_snapshot_path()) or {})
-    age = ctx.clock.time() - float(snap.get("at") or 0)
+    age = now() - float(snap.get("at") or 0)
     if snap.get("text") and 0 <= age <= RED_STATUS_FRESH:
         print(f"{snap['text']}\n(as of {age:.0f} s ago: the sync's snapshot; `agentctl red status --live` reads the store)")
         return 0
-    print(red_status_text(store, verbose, ctx=ctx))
+    print(text_of(store, verbose))
     return 0
 
 

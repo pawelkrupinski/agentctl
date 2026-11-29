@@ -2,7 +2,7 @@
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
 from typing import Any
-from agentctl.context import Context
+from agentctl.ports import RunsReader
 from agentctl.worktrees import claimant
 from agentctl.redrecord import lease_is_live, red_lease, red_what
 from agentctl.leases import lease_meta, red_block_of
@@ -35,11 +35,11 @@ def _release_one(store: Any, it: dict[str, Any], me: str, any_: bool) -> tuple[s
     return f"released {red_what(it['data'])} ({row['holder']})", True
 
 
-def red_release(store: Any, o_r: Any, target: Any, any_: bool = False, *, ctx: Context) -> tuple[int, list[str]]:
+def red_release(store: Any, o_r: Any, target: Any, any_: bool = False, *, runs: RunsReader) -> tuple[int, list[str]]:
     me = claimant()
     out: list[str] = []
     freed = False
-    for it in red_targets(store, o_r, target, create=False, ctx=ctx):
+    for it in red_targets(store, o_r, target, create=False, runs=runs):
         line, ok = _release_one(store, it, me, any_)
         out.extend([line] if line else [])
         freed = freed or ok

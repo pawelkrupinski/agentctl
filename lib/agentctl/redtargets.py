@@ -4,7 +4,7 @@
 from typing import Any
 from agentctl.repos import RED_PRIMARY, red_repo_of
 from agentctl.redrepos import red_is_other
-from agentctl.context import Context
+from agentctl.ports import RunsReader
 from agentctl.redrecord import red_active, red_item_of_run, red_obs_for
 from agentctl.redunits import red_obs_of_units
 from agentctl.redopen import red_attach_obs, red_open
@@ -12,7 +12,7 @@ from agentctl.redrununits import red_run_units
 
 
 # -- interactive: claim, beat, release
-def red_targets(store: Any, o_r: Any, target: Any, create: Any = True, *, ctx: Context) -> Any:
+def red_targets(store: Any, o_r: Any, target: Any, create: Any = True, *, runs: RunsReader) -> Any:
     """The non-terminal red items a target names: a red key, or a run (number, id, or `local`); a run not yet seen by
     the tick is opened here (its observation), so a claim always has its item."""
     t = str(target).lstrip("#")
@@ -24,7 +24,7 @@ def red_targets(store: Any, o_r: Any, target: Any, create: Any = True, *, ctx: C
     hits = [h for h in red_item_of_run(store, t) if red_repo_of(h["data"]) == mine]
     if hits or not create:
         return hits
-    name, r, units = red_run_units(o_r, t, ctx=ctx)
+    name, r, units = red_run_units(o_r, t, runs=runs)
     out = []
     for key, ob in red_obs_for(o_r, red_obs_of_units(units)).items():
         it = active.get(key) or red_open(store, ob, None, store.clock(), o_r)
