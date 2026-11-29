@@ -58,7 +58,7 @@ class CrashLoopConditionBase(unittest.TestCase):
         it = self.st.item("red", it["id"])
         if it["state"] != "leased":
             it = A.red_move(self.st, it, "leased", "taken again")
-        A.red_lease_ended(self.st, it, self.st.get(A.red_lease(key)), None, self.t[0], ctx=case_context())
+        A.red_lease_ended(self.st, it, self.st.get(A.red_lease(key)), None, self.t[0], link_reads=case_context().caches.link_reads, runs=case_context().runs)
         self.t[0] += 60
         return self.st.item("red", it["id"])
 

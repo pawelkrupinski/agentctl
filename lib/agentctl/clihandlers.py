@@ -1,33 +1,34 @@
 # agentctl, part `clihandlers`: the handler table (the four families' commands by name) and running a command with its inbox
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
-import argparse
 from typing import Any
 from agentctl.conditionregistry import ConditionRegistry
-from agentctl.inbox import inbox_command, with_inbox
 from agentctl.clihandler import Handler
 from agentctl.context import Context
-from agentctl.clihandlersmachine import machine_handlers
-from agentctl.clihandlerstools import tools_handlers
-from agentctl.clihandlersrecords import records_handlers
+from agentctl.cliprocessor import host_processor
+from agentctl.clihandlersplain import plain_handlers
+from agentctl.clihandlersred import red_handlers
+from agentctl.clihandlersstatus import status_handlers
 from agentctl.clihandlerslanding import landing_handlers
 from agentctl.invariantinputs import InvariantInputs
 from agentctl.clihandlersloop import loop_handlers
-from agentctl.tokenrecovery import note_missing_tokens
 
 
 def command_handlers(store: Any, registry: ConditionRegistry, ctx: Context, inputs: InvariantInputs) -> dict[str, Handler]:
-    """Every command's handler by name: the machine, records, loop and landing families'."""
-    return {**tools_handlers(), **machine_handlers(store, ctx.machine, inputs.clock, ctx.runner),
-            **records_handlers(store, inputs.clock), **loop_handlers(inputs.clock, store, registry, ctx, inputs),
-            **landing_handlers(inputs.clock, store, ctx)}
-
-
-def run_command(a: argparse.Namespace, handler: Handler, store: Any) -> Any:
-    """Runs the command's handler, inside its inbox entry when it has one; what a missing token left to note is a
-    condition, noted in the command's store."""
-    command = inbox_command(a)
-    try:
-        return with_inbox(command, handler, a) if command else handler(a)
-    finally:
-        note_missing_tokens(store)
+    """Every command's handler by name: the families', each over the lookups it reads -- the one place the process's
+    context is unpacked for them."""
+    clock, caches = inputs.clock, ctx.caches
+    return {**plain_handlers(store, clock, ctx.machine, ctx.runner),
+            **red_handlers(clock, store, registry, identity_known=caches.identity_known, inbox=ctx.inbox, machine=ctx.machine,
+                           production=caches.production, runner=ctx.runner, runs=ctx.runs, status_memos=caches.status,
+                           tick_facts=caches.tick_facts),
+            **loop_handlers(clock, store, registry, inputs, host_processor(clock, store, registry, ctx), runs=ctx.runs,
+                            machine=ctx.machine, tick_facts=caches.tick_facts, production=caches.production,
+                            ran_at=caches.ran_at, code_restart=caches.code_restart, missing_row_said=caches.missing_row_said,
+                            never_green_at=caches.never_green_at, policy_said=caches.policy_said, retired=caches.retired),
+            **landing_handlers(clock, store, code_restart=caches.code_restart, fix_replay_proofs=caches.fix_replay_proofs,
+                               machine=ctx.machine, missing_row_said=caches.missing_row_said, never_green_at=caches.never_green_at,
+                               production=caches.production, retired=caches.retired, runner=ctx.runner, runs=ctx.runs,
+                               tick_facts=caches.tick_facts),
+            **status_handlers(clock, store, identity_known=caches.identity_known, link_reads=caches.link_reads,
+                              production=caches.production, runs=ctx.runs, tick_facts=caches.tick_facts)}

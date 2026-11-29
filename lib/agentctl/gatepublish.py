@@ -10,7 +10,8 @@ from agentctl.gatesummary import _last_gate_publish
 from agentctl.gatecycle import gate_publish_cycle
 
 
-def maybe_publish_gate(repo, store, registry, *, ctx):
+def maybe_publish_gate(repo, store, registry, *, blocker, bounded, clock, flow_bounds, inbox, lander_landed_at, link_reads, machine,
+                       main_fetched, missing_row_said, never_green_at, ran_at, retired, runs, trailer_fixes):
     """The processor's loop, at most every GATE_PUBLISH_INTERVAL s: read the gate (it holds the token) and publish the
     summary line for the status line. Never fatal; a failed read leaves the old file to age out (fail-closed)."""
     # a push to main since the last publish (mark_gate_dirty): publish now, not at the 45 s mark
@@ -19,7 +20,10 @@ def maybe_publish_gate(repo, store, registry, *, ctx):
         return
     _last_gate_publish[0] = wall_epoch()  # the wall's: it is compared with a file's mtime above
 
-    if not run_bounded("gate-publish", lambda: gate_publish_cycle(repo, store, registry, ctx=ctx), knob_step_bound(),
-                       ctx.caches.bounded):
+    if not run_bounded("gate-publish", lambda: gate_publish_cycle(
+            repo, store, registry, clock=clock, runs=runs, ran_at=ran_at, flow_bounds=flow_bounds, retired=retired,
+            missing_row_said=missing_row_said, never_green_at=never_green_at, bounded=bounded, machine=machine, inbox=inbox,
+            blocker=blocker, link_reads=link_reads, lander_landed_at=lander_landed_at, main_fetched=main_fetched,
+            trailer_fixes=trailer_fixes), knob_step_bound(), bounded):
 
         print_error("gate summary: still reading from an earlier cycle (the loop goes on)")

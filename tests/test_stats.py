@@ -308,7 +308,20 @@ class StatsPassTest(unittest.TestCase):
             self.assertEqual(A.maybe_stats_pass("/r", "/d", *on_clock(A.Clock())), 0)
         with mock.patch.dict(os.environ, {"AGENTCTL_HOST": "ci-runner", "AGENTCTL_STATS_URL": ""}):
             self.assertEqual(A.stats_url(), A.STATS_URL_SERVER)
-        names = [n for n, _f in A.server_steps("/r", "/d", lambda f: f, *on_clock(A.Clock()), registry(A), ctx=case_context())]
+        names = [n for n, _f in A.server_steps("/r", "/d", lambda f: f, *on_clock(A.Clock()), registry(A), batch_said=case_context().caches.batch_said, behind_said=case_context().caches.behind_said,
+                blocker=case_context().caches.status.blocker, bounded=case_context().caches.bounded,
+                detached=case_context().runner.detached, flow_bounds=case_context().caches.flow_bounds,
+                identity_known=case_context().caches.identity_known, inbox=case_context().inbox,
+                kept_known=case_context().caches.kept_known, lander_landed_at=case_context().caches.lander_landed_at,
+                landed_looked=case_context().caches.landed_looked, link_reads=case_context().caches.link_reads,
+                machine=case_context().machine, main_fetched=case_context().caches.main_fetched,
+                missing_row_said=case_context().caches.missing_row_said,
+                never_green_at=case_context().caches.never_green_at, others_said=case_context().caches.others_said,
+                overlap_known=case_context().caches.overlap_known, policy_said=case_context().caches.policy_said,
+                production=case_context().caches.production, ran_at=case_context().caches.ran_at,
+                retired=case_context().caches.retired, runs=case_context().runs,
+                tick_facts=case_context().caches.tick_facts, trailer_fixes=case_context().caches.trailer_fixes,
+                zombies_seen=case_context().caches.zombies_seen)]
         self.assertIn("stats", names)
 
 

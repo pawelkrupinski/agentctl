@@ -482,7 +482,13 @@ class SyncStepsTest(unittest.TestCase):
         def run(A):
             def go(repo, d, o_r, clock, store, picks):
                 steps = list(A.sync_steps(repo, d, o_r, clock, store, registry(A, vendor_drift=lambda a: (True, "")),
-                                          ctx=case_context()))  # not the real movies checkout's drift (the step ran the real probe)
+                                          bounded=case_context().caches.bounded, detached=case_context().runner.detached,
+                                                  identity_known=case_context().caches.identity_known, landed_looked=case_context().caches.landed_looked,
+                                                  machine=case_context().machine, production=case_context().caches.production,
+                                                  ran_at=case_context().caches.ran_at, regen_answered=case_context().caches.regen_answered,
+                                                  route_seen=case_context().caches.route_seen, runs=case_context().runs,
+                                                  status=case_context().caches.status, tick_facts=case_context().caches.tick_facts,
+                                                  zombies_seen=case_context().caches.zombies_seen))  # not the real movies checkout's drift (the step ran the real probe)
                 out = [name for name, _fn in steps]
                 for k in picks:
                     name, fn = steps[k % len(steps)]

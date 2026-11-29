@@ -1,8 +1,7 @@
-"""THE PROCESSOR'S LOOP (processor.waiting_run), characterised with the ownership lock, the token drop, the steps, the
+"""THE PROCESSOR'S LOOP (syncprocessor.sync_processor and serverprocessor.server_processor), characterised with the ownership lock, the token drop, the steps, the
 bounded step threads, the stall condition and the snapshot faked: a loop that does not start, the setup of each role and
 mode, what each round does after its steps (the beats, the round file, the stall note once the failures run on, the
-snapshot) and when the loop ends (a stop, a drained --once). `run` takes the module so a copy of the code can be driven
-the same way."""
+snapshot) and when the loop ends (a stop, a drained --once). `run` drives the role's processor named by the script."""
 import contextlib
 import importlib
 import os
@@ -30,10 +29,11 @@ def probe_by_kind(recorded):
     return lambda check, args=None: recorded(probe_kind(check), args)
 
 
-def run(module, script):
-    """waiting_run("REPO", clock, "ST", once, service) with the script's answers: (its return, the calls it made)."""
+def run(script):
+    """The role's processor ("REPO", clock, "ST", registry, once, service) with the script's answers: (its return, the calls it made)."""
     log = []
-    parts = [module] + [importlib.import_module(f"agentctl.{n}") for n in ("processorsetup", "processorloop", "tickstate")]
+    sync, server, session = (importlib.import_module(f"agentctl.{n}") for n in ("syncprocessor", "serverprocessor", "processorsession"))
+    parts = [sync, server, session] + [importlib.import_module(f"agentctl.{n}") for n in ("processorloop", "tickstate")]
     naps = [0]
     stopped = [bool(script.get("stopped"))]
     rounds = iter(script.get("fails", []))
@@ -82,7 +82,7 @@ def run(module, script):
         yield
 
     def steps(*names):
-        def make(*a, ctx=None):
+        def make(*a, **_):
             shared = a[2] if len(a) == 6 and callable(a[2]) else None
             if shared:
                 log.append(f"shared step {shared(lambda: 'ran')()}")
@@ -119,12 +119,39 @@ def run(module, script):
         for part in parts:
             if hasattr(part, "TICK_STOP"):
                 stack.enter_context(mock.patch.object(part, "TICK_STOP", stopped))
-        before = list(module._IN_PROCESSOR)
+        before = list(session._IN_PROCESSOR)
         try:
-            got = module.waiting_run("REPO", Clock(), "ST", "REGISTRY", once=script.get("once", False), service=script.get("service", False), ctx=case_context())
+            once, service = script.get("once", False), script.get("service", False)
+            if script.get("role", "sync") == "sync":
+                got = sync.sync_processor("REPO", Clock(), "ST", "REGISTRY", once, service,
+                                            bounded=case_context().caches.bounded, code_restart=case_context().caches.code_restart,
+                                            detached=case_context().runner.detached, identity_known=case_context().caches.identity_known,
+                                            landed_looked=case_context().caches.landed_looked, machine=case_context().machine,
+                                            production=case_context().caches.production, ran_at=case_context().caches.ran_at,
+                                            regen_answered=case_context().caches.regen_answered, route_seen=case_context().caches.route_seen,
+                                            runs=case_context().runs, status=case_context().caches.status,
+                                            status_page=case_context().caches.status_page, step_errors=case_context().caches.step_errors,
+                                            tick_facts=case_context().caches.tick_facts, zombies_seen=case_context().caches.zombies_seen)
+            else:
+                got = server.server_processor("REPO", Clock(), "ST", "REGISTRY", once, service,
+                                              batch_said=case_context().caches.batch_said, behind_said=case_context().caches.behind_said,
+                                              blocker=case_context().caches.status.blocker, bounded=case_context().caches.bounded,
+                                              code_restart=case_context().caches.code_restart, detached=case_context().runner.detached,
+                                              flow_bounds=case_context().caches.flow_bounds, identity_known=case_context().caches.identity_known,
+                                              inbox=case_context().inbox, kept_known=case_context().caches.kept_known,
+                                              lander_landed_at=case_context().caches.lander_landed_at,
+                                              landed_looked=case_context().caches.landed_looked, link_reads=case_context().caches.link_reads,
+                                              machine=case_context().machine, main_fetched=case_context().caches.main_fetched,
+                                              missing_row_said=case_context().caches.missing_row_said,
+                                              never_green_at=case_context().caches.never_green_at, others_said=case_context().caches.others_said,
+                                              overlap_known=case_context().caches.overlap_known, policy_said=case_context().caches.policy_said,
+                                              production=case_context().caches.production, ran_at=case_context().caches.ran_at,
+                                              retired=case_context().caches.retired, runs=case_context().runs,
+                                              step_errors=case_context().caches.step_errors, tick_facts=case_context().caches.tick_facts,
+                                              trailer_fixes=case_context().caches.trailer_fixes, zombies_seen=case_context().caches.zombies_seen)
         finally:
-            flag = module._IN_PROCESSOR[0]
-            module._IN_PROCESSOR[:] = before
+            flag = session._IN_PROCESSOR[0]
+            session._IN_PROCESSOR[:] = before
         return got, flag, log
 
 
@@ -163,15 +190,13 @@ def generate(rng, n):
 
 class ProcessorLoopTest(unittest.TestCase):
     def test_every_loop_does_what_it_did(self):
-        module = __import__("agentctl.tickloop", fromlist=["x"])
         for name, script in SCENARIOS.items():
             with self.subTest(name):
-                self.assertEqual(run(module, script), EXPECTED[name], name)
+                self.assertEqual(run(script), EXPECTED[name], name)
 
 
 def results():
-    module = __import__("agentctl.tickloop", fromlist=["x"])
-    return {n: run(module, s) for n, s in SCENARIOS.items()}
+    return {n: run(s) for n, s in SCENARIOS.items()}
 
 
 EXPECTED = {'not the owner': (0, False, ['own acquire']),

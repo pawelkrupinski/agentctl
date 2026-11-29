@@ -58,7 +58,7 @@ class BranchBase(RedBase):
 
     def snap(self):
         case_context().runs.clear()
-        return A.ci_state_refresh(MOVIES, ctx=case_context())
+        return A.ci_state_refresh(MOVIES, clock=case_context().clock, flow_bounds=case_context().caches.flow_bounds, runs=case_context().runs)
 
 
 class OwnerTest(BranchBase):
@@ -111,7 +111,12 @@ class BranchRedTest(BranchBase):
         units = A.predict_units(MOVIES, snap)
         self.assertTrue(units and all(u["gate"] and u["predicts"] == self.branch for u in units))
         st = A.Store(path=os.path.join(self.tmp.name, "store.db"))
-        A.red_tick(st, MOVIES, self.r.path, snap, dispatch=False, registry=registry(A), ctx=case_context())  # a red item before main fails: offered like a gate red
+        A.red_tick(st, MOVIES, self.r.path, snap, dispatch=False, registry=registry(A), blocker=case_context().caches.status.blocker, clock=case_context().clock, inbox=case_context().inbox,
+                lander_landed_at=case_context().caches.lander_landed_at, link_reads=case_context().caches.link_reads,
+                main_fetched=case_context().caches.main_fetched,
+                missing_row_said=case_context().caches.missing_row_said,
+                never_green_at=case_context().caches.never_green_at, retired=case_context().caches.retired,
+                runs=case_context().runs, trailer_fixes=case_context().caches.trailer_fixes)  # a red item before main fails: offered like a gate red
         its = [i for i in st.items("red") if i["data"]["red_kind"] == "predicts"]
         self.assertTrue(its and all(i["state"] == "offered" and i["data"]["predicts"] == self.branch for i in its), its)
         self.assertIn("main will fail the same way next", A.fixer_prompt(units[0], "/wt", "/brief"))

@@ -12,9 +12,9 @@ from agentctl.batchtick import tick_batch
 
 
 def batch_steps(repo: str, d: str, shared: Callable[[Callable[[], Any]], Callable[[], Any]], clock: Clock, store: Any,
-                *, batch_said: dict[str, Any], identity_known: dict[Any, Any], kept_known: dict[Any, Any],
-                missing_row_said: set[str], overlap_known: dict[Any, Any], production: dict[str, bool], ran_at: dict[str, float],
-                runs: RunsReader, tick_facts: dict[str, Any]) -> Sequence[tuple[str, Callable[[], Any]]]:
+                *, runs: RunsReader, tick_facts: dict[str, Any], production: dict[str, bool], missing_row_said: set[str],
+                identity_known: dict[Any, Any], kept_known: dict[Any, Any], overlap_known: dict[Any, Any], batch_said: dict[str, Any],
+                ran_at: dict[str, float]) -> Sequence[tuple[str, Callable[[], Any]]]:
     """The tick's steps over the batch and what follows a push: the batch tick, the watches, the land refs."""
     return (("batch tick", shared(lambda: say_batch(d, tick_batch(
         repo, d, clock, store, identity_known=identity_known, kept_known=kept_known, missing_row_said=missing_row_said,

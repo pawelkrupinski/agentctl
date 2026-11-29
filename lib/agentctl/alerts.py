@@ -331,11 +331,11 @@ def _reconciled_at(d: str) -> float:
 
 class AlertReconcile:
     """ONE PASS over the alert index: each live alert's item probed, then closed, re-stamped or left; what it did, a line
-    each. ctx: one read per pass of what several probes ask."""
+    each. pass_memo: one read per pass of what several probes ask."""
 
     def __init__(self, d: str, store: Any, t: float, idx: dict[str, Any]) -> None:
         self.d, self.store, self.t, self.idx = d, store, t, idx
-        self.ctx = {"probed": idx.get("probed") or {}}
+        self.pass_memo = {"probed": idx.get("probed") or {}}
 
     def run(self) -> list[str]:
         lines = [self.reconcile(item, eid) for item, eid in list((self.idx.get("items") or {}).items())]
@@ -353,7 +353,7 @@ class AlertReconcile:
             self.idx["items"].pop(item, None)
             return None
         try:
-            why, aud = alert_probe(self.store, item, e, self.t, self.ctx)
+            why, aud = alert_probe(self.store, item, e, self.t, self.pass_memo)
         except Exception as ex:  # cannot tell now: it stays as it is
             print_error(f"alerts: {item}: {str(ex)[:120]}")
             return None
@@ -389,7 +389,7 @@ def reconcile_alerts(store: Any, force: bool = False) -> list[str]:
         reconcile = AlertReconcile(d, store, t, idx)
         out = reconcile.run()
         idx["reconciled_at"] = t
-        idx["probed"] = {k: v for k, v in reconcile.ctx["probed"].items() if k in (idx.get("items") or {})}
+        idx["probed"] = {k: v for k, v in reconcile.pass_memo["probed"].items() if k in (idx.get("items") or {})}
         alert_index_save(d, idx)
     return out
 

@@ -35,7 +35,7 @@ def movies_repo_path() -> str:
 GATED_REPOS = ("pawelkrupinski/movies",)
 
 
-def gated_repo(o_r):
+def gated_repo(o_r: str) -> bool:
     return o_r in GATED_REPOS
 
 

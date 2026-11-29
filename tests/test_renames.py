@@ -11,12 +11,12 @@ from fake_clock import FakeClock, on_clock  # noqa: E402
 
 class RenameTest(unittest.TestCase):
     def setUp(self):
-        self.calls, self.saved = [], (A.cmd_waiting, A.queue_command)
-        A.cmd_waiting = lambda w, clock, store, registry, ctx=None: self.calls.append(w) or 0  # the processor's
+        self.calls, self.saved = [], (A.waiting_command, A.queue_command)
+        A.waiting_command = lambda w, clock, store, run_processor, **_: self.calls.append(w) or 0  # the processor's
         A.queue_command = lambda w, store, **_: self.calls.append(w) or 0  # the queue's
 
     def tearDown(self):
-        A.cmd_waiting, A.queue_command = self.saved
+        A.waiting_command, A.queue_command = self.saved
 
     def test_land_subcommands_are_the_queues_and_tick_is_the_processor(self):
         saved = os.environ.pop("AGENTCTL_ROLE", None)  # the laptop's `tick` (the sync); ci-runner's has its own clone
@@ -38,14 +38,18 @@ class RenameTest(unittest.TestCase):
 
     def test_land_status_works_outside_any_git_checkout(self):
         import tempfile
-        A.cmd_waiting, A.queue_command = self.saved
+        A.waiting_command, A.queue_command = self.saved
         seen, saved = [], (A.waiting_state, A.main_clone, A.movies_repo_path)
         A.movies_repo_path = lambda: "/the/movies/clone"
         A.main_clone = lambda p: p
         A.waiting_state = lambda repo: seen.append(repo) or (_ for _ in ()).throw(RuntimeError("stop"))
         try:
             with self.assertRaises(RuntimeError):
-                A.cmd_waiting(argparse.Namespace(wcmd="status", repo=tempfile.gettempdir(), entry=None), *on_clock(FakeClock()), registry(A), ctx=case_context())
+                A.waiting_command(argparse.Namespace(wcmd="status", repo=tempfile.gettempdir(), entry=None), *on_clock(FakeClock()), None,
+                                  code_restart=case_context().caches.code_restart, machine=case_context().machine, missing_row_said=case_context().caches.missing_row_said,
+                                  never_green_at=case_context().caches.never_green_at, policy_said=case_context().caches.policy_said,
+                                  production=case_context().caches.production, retired=case_context().caches.retired,
+                                  runs=case_context().runs, tick_facts=case_context().caches.tick_facts)
         finally:
             A.waiting_state, A.main_clone, A.movies_repo_path = saved
         self.assertEqual(seen, ["/the/movies/clone"])

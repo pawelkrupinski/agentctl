@@ -18,7 +18,8 @@ from agentctl.redrekey import red_merge_rekeyed
 _red_lock = threading.Lock()
 
 
-def red_tick(store, o_r, repo, snap, now_=None, dispatch=False, facts=None, sync=False, early=None, *, registry, ctx):
+def red_tick(store, o_r, repo, snap, now_=None, dispatch=False, facts=None, sync=False, early=None, *, registry, blocker, clock, inbox,
+             lander_landed_at, link_reads, main_fetched, missing_row_said, never_green_at, retired, runs, trailer_fixes):
     """One level-triggered pass: observe (unless the gate is unread: nothing opens or clears on an unknown; early reds
     too, redearly.py), each red one step (per item, inside try: one bad item never stops the tick), the claims renewed, the dispatcher. Returns what it
     did. registry: the process's ConditionRegistry (a block's probe re-run by its kind)."""
@@ -27,21 +28,22 @@ def red_tick(store, o_r, repo, snap, now_=None, dispatch=False, facts=None, sync
     # repo's tick only observes, opens and steps ITS OWN reds -- the primary's observation never clears another repo's
     # red (it is simply absent from it), nor the other way round
     primary = not red_is_other(o_r)
-    obs, untracked = tick_observation(store, o_r, repo, snap, t, primary, early, clock=ctx.clock, missing_row_said=ctx.caches.missing_row_said, never_green_at=ctx.caches.never_green_at, runs=ctx.runs)
-    acts, facts = tick_prelude(store, o_r, repo, snap, t, primary, facts, lander_landed_at=ctx.caches.lander_landed_at, main_fetched=ctx.caches.main_fetched, runs=ctx.runs, clock=ctx.clock, trailer_fixes=ctx.caches.trailer_fixes)
-    active = tick_open_reds(store, o_r, repo, t, obs, acts, clock=ctx.clock, retired=ctx.caches.retired, runs=ctx.runs)
+    obs, untracked = tick_observation(store, o_r, repo, snap, t, primary, early, clock=clock, missing_row_said=missing_row_said, never_green_at=never_green_at, runs=runs)
+    acts, facts = tick_prelude(store, o_r, repo, snap, t, primary, facts, lander_landed_at=lander_landed_at, main_fetched=main_fetched, runs=runs, clock=clock, trailer_fixes=trailer_fixes)
+    active = tick_open_reds(store, o_r, repo, t, obs, acts, clock=clock, retired=retired, runs=runs)
     acts += tick_stage("merging re-keyed reds failed", lambda: red_merge_rekeyed(store, active, obs), [])
     acts += tick_standing(store, o_r, repo, t, registry, primary)
     for key, it in list(active.items()):
-        acts += step_red(store, o_r, repo, snap, facts, key, it, obs, untracked, t, ctx=ctx)
+        acts += step_red(store, o_r, repo, snap, facts, key, it, obs, untracked, t, clock=clock, inbox=inbox, link_reads=link_reads,
+                         never_green_at=never_green_at, retired=retired, runs=runs)
     if primary:  # WAITING ON YOU: each red on the owner told once, then reminded (ask.py)
         acts += tick_stage("the owner's reminders failed", lambda: red_owner_reminders(store, t), [])
-        acts += tick_stage("the invariant pass failed", lambda: red_enforce(store, facts, t, ctx=ctx), [])
+        acts += tick_stage("the invariant pass failed", lambda: red_enforce(store, facts, t, link_reads=link_reads, runs=runs), [])
     if sync or dispatch:  # the sync's half on the same store (claims renewed; with dispatch its dispatcher): the tests'
         # one-process stand-in for the two hosts. In production the laptop's sync runs these (sync_steps)
         acts += tick_stage("renewing the claims failed", lambda: renew_and_reap(store, t), [])
     if dispatch:  # fixers run on the laptop (owner decision 8): its sync dispatches
-        acts += tick_dispatch(store, o_r, repo, t, ctx.caches.status.blocker)
+        acts += tick_dispatch(store, o_r, repo, t, blocker)
     return acts
 
 

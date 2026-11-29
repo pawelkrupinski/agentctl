@@ -3,24 +3,22 @@
 
 import argparse
 import signal
-from typing import Any
+from typing import Any, Callable
 from agentctl.conditionregistry import ConditionRegistry
-from agentctl.clock import Clock
 from agentctl.core import git, git_ok, host_role
 from agentctl.procs import safe_cwd
 from agentctl.sdnotify import SD_READY, sd_notify
 from agentctl.repos import movies_repo_path
-from agentctl.context import Context
 from agentctl.processorloop import TICK_STOP
-from agentctl.tickloop import cmd_waiting
 from agentctl.cloneheal import ensure_server_clone
 
 
-def cmd_tick(a: argparse.Namespace, clock: Clock, store: Any, registry: ConditionRegistry, *, ctx: Context) -> int:
+def cmd_tick(a: argparse.Namespace, store: Any, registry: ConditionRegistry, ran_at: dict[str, float],
+             waiting: Callable[[argparse.Namespace], int]) -> int:
     """`agentctl tick`: the processor (the reconciler's loop of ticks); `tick service install|uninstall|status`: it as the
-    launchd agent."""
+    launchd agent. waiting: the `waiting` command it runs as (the processor's loop, or the service's actions)."""
     if host_role() == "server":  # ci-runner: its own clone, systemd's notify protocol, a clean stop between ticks
-        repo = ensure_server_clone(a.repo, store, registry, ctx.caches.ran_at)
+        repo = ensure_server_clone(a.repo, store, registry, ran_at)
         signal.signal(signal.SIGTERM, lambda *_: TICK_STOP.__setitem__(0, True))
         store.db().close()  # the database exists (its schema) before systemd hears READY
         sd_notify("READY=1")
@@ -33,4 +31,4 @@ def cmd_tick(a: argparse.Namespace, clock: Clock, store: Any, registry: Conditio
     if a.tcmd == "service" and not a.action:
         print("usage: agentctl tick service install|uninstall|status")
         return 2
-    return cmd_waiting(w, clock, store, registry, ctx=ctx)
+    return waiting(w)

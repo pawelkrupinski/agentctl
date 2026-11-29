@@ -6,7 +6,7 @@ from typing import Any
 from agentctl.statemachines import StaleVersion, is_terminal
 from agentctl.fixchange import CHANGE_ENDED, red_change
 from agentctl.agewords import fmt_age
-from agentctl.context import Context
+from agentctl.ports import RunsReader
 from agentctl.redrecord import red_lease, red_what
 from agentctl.leases import red_block_of
 from agentctl.red import red_put_offer
@@ -29,7 +29,7 @@ def red_fix_gone_why(store, it, t):
     return f"INVARIANT: no fix on its way for {fmt_age(t - it['entered_at'])} in fix-pending"
 
 
-def _enforce_unheld(store: Any, it: Any, t: Any, acts: Any, *, ctx: Context) -> Any:
+def _enforce_unheld(store: Any, it: Any, t: Any, acts: Any, *, link_reads: dict[Any, Any], runs: RunsReader) -> Any:
     """red_enforce's step for one unheld red, its actions appended to `acts` as they are taken."""
     d, st = it["data"], it["state"]
     if st == "offered":
@@ -44,7 +44,7 @@ def _enforce_unheld(store: Any, it: Any, t: Any, acts: Any, *, ctx: Context) -> 
     elif st == "fix-pending":
         acts += red_fix_unverifiable(store, it, red_fix_gone_why(store, it, t), t)
     elif st == "leased":
-        acts += red_lease_ended(store, it, store.get(red_lease(d["key"])), red_block_of(it, store), t, ctx=ctx)
+        acts += red_lease_ended(store, it, store.get(red_lease(d["key"])), red_block_of(it, store), t, link_reads=link_reads, runs=runs)
     else:
         acts.append(f"INVARIANT: {red_what(d)}: {st} with no holder: offered")
         red_offer(store, it, f"INVARIANT: {red_what(d)}: {st} with no holder for "
@@ -52,15 +52,15 @@ def _enforce_unheld(store: Any, it: Any, t: Any, acts: Any, *, ctx: Context) -> 
                   data={"cause": None, "block": None} if st == "blocked-external" else None)
 
 
-def red_enforce(store, facts, t, *, ctx):
+def red_enforce(store, facts, t, *, link_reads, runs):
     """THE INVARIANT, SELF-RECOVERING (the owner, 2026-10-29): a red with no live holder (red_unheld) is offered again,
     escalated, its dead fix set aside -- the dispatcher, next in the same tick, gives it a fixer. Runs after every red's
     own step, so it only catches what the step's own transitions left resting."""
     acts: list[str] = []
-    for it in red_unheld(store, t, facts, runs=ctx.runs, link_reads=ctx.caches.link_reads):
+    for it in red_unheld(store, t, facts, runs=runs, link_reads=link_reads):
         it = store.item("red", it["id"])
         if not it or is_terminal("red", it["state"]):
             continue
         with suppress(StaleVersion):
-            _enforce_unheld(store, it, t, acts, ctx=ctx)
+            _enforce_unheld(store, it, t, acts, link_reads=link_reads, runs=runs)
     return acts

@@ -40,16 +40,30 @@ class FrozenClockTest(unittest.TestCase):
         A.wire_clock(FakeClock(A.wall_epoch() + 10 * 86400))  # ten days ahead of the files' times
         calls = []
         real = A.gate_publish_cycle
-        A.gate_publish_cycle = lambda repo, store, registry, ctx=None: calls.append(1)
+        A.gate_publish_cycle = lambda repo, store, registry, **_: calls.append(1)
         try:
             A._last_gate_publish[0] = 0
-            A.maybe_publish_gate("r", None, registry(A), ctx=case_context())
+            A.maybe_publish_gate("r", None, registry(A), blocker=case_context().caches.status.blocker, bounded=case_context().caches.bounded,
+                    clock=case_context().clock, flow_bounds=case_context().caches.flow_bounds, inbox=case_context().inbox,
+                    lander_landed_at=case_context().caches.lander_landed_at, link_reads=case_context().caches.link_reads,
+                    machine=case_context().machine, main_fetched=case_context().caches.main_fetched,
+                    missing_row_said=case_context().caches.missing_row_said,
+                    never_green_at=case_context().caches.never_green_at, ran_at=case_context().caches.ran_at,
+                    retired=case_context().caches.retired, runs=case_context().runs,
+                    trailer_fixes=case_context().caches.trailer_fixes)
             self.assertEqual(len(calls), 1)
             dirty = A.gate_dirty_path()
             os.makedirs(os.path.dirname(dirty), exist_ok=True)
             open(dirty, "w").close()
             os.utime(dirty, (A.wall_epoch() + 5, A.wall_epoch() + 5))  # a push since: dirty
-            A.maybe_publish_gate("r", None, registry(A), ctx=case_context())
+            A.maybe_publish_gate("r", None, registry(A), blocker=case_context().caches.status.blocker, bounded=case_context().caches.bounded,
+                    clock=case_context().clock, flow_bounds=case_context().caches.flow_bounds, inbox=case_context().inbox,
+                    lander_landed_at=case_context().caches.lander_landed_at, link_reads=case_context().caches.link_reads,
+                    machine=case_context().machine, main_fetched=case_context().caches.main_fetched,
+                    missing_row_said=case_context().caches.missing_row_said,
+                    never_green_at=case_context().caches.never_green_at, ran_at=case_context().caches.ran_at,
+                    retired=case_context().caches.retired, runs=case_context().runs,
+                    trailer_fixes=case_context().caches.trailer_fixes)
             self.assertEqual(len(calls), 2)
         finally:
             A.gate_publish_cycle = real

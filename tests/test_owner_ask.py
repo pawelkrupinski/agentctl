@@ -170,11 +170,11 @@ class ReminderTest(AskBase):
         try:
             self.assertEqual(len(self.remind(0)), 1, "an owner-command block is told by the tick")
             A.project_events(self.st)
-            A.notify_escalations(self.st, ctx=case_context())
+            A.notify_escalations(self.st, runs=case_context().runs)
             self.assertEqual(self.remind(1), [])
             self.remind(61)
             A.project_events(self.st)
-            A.notify_escalations(self.st, ctx=case_context())
+            A.notify_escalations(self.st, runs=case_context().runs)
         finally:
             A.notify = saved
         entries = [json.load(open(p)) for p in glob.glob(os.path.join(os.environ["AGENTCTL_INBOX_DIR"], "*.json"))]

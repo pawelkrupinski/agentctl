@@ -2,7 +2,7 @@
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
 from typing import Any
-from agentctl.context import Context
+from agentctl.ports import RunsReader
 from agentctl.redrecord import red_what
 from agentctl.red import red_move
 from agentctl.redoffer import red_offer
@@ -47,6 +47,7 @@ class LeaseEnd:
         return self.offer_again()
 
 
-def red_lease_ended(store: Any, it: dict[str, Any], row: Any, block: Any, t: float, repo: Any = None, *, ctx: Context) -> list[str]:
+def red_lease_ended(store: Any, it: dict[str, Any], row: Any, block: Any, t: float, repo: Any = None, *, link_reads: dict[Any, Any],
+                    runs: RunsReader) -> list[str]:
     """Its holder's lease ended: LeaseEnd's ladder."""
-    return LeaseEnd(LeaseAttempt(store, it, row, block, t, repo, ctx=ctx)).run()
+    return LeaseEnd(LeaseAttempt(store, it, row, block, t, repo, link_reads=link_reads, runs=runs)).run()

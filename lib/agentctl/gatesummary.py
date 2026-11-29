@@ -22,7 +22,7 @@ GATE_SUMMARY_MAX_AGE = 180  # s: a published gate line older than this is never 
 GATE_LINE = re.compile(r"gate (RED|green)\b")
 
 
-def publish_gate_summary(o_r, line, epoch=None):
+def publish_gate_summary(o_r: str, line: str, epoch: float | None = None) -> None:
     """The snapshot's gate line: {at, repo, line}. Only a read gate line is ever published (never UNREAD)."""
     if not GATE_LINE.match(line):
         return

@@ -78,11 +78,26 @@ class StoreDownNeverEndsTheLoopTest(unittest.TestCase):
             rounds.append(1)
             if len(rounds) >= A.ROUND_ERRORS_MAX + 2:
                 A.TICK_STOP[0] = True
-        A.server_steps = lambda repo, d, shared, clock, store, registry, ctx=None: (("boom", lambda: (_ for _ in ()).throw(RuntimeError("down"))),)
+        A.server_steps = lambda repo, d, shared, clock, store, registry, **_: (("boom", lambda: (_ for _ in ()).throw(RuntimeError("down"))),)
         A.open_condition, A.TokenDrop.nap, A.restart_if_changed = down, nap, lambda *a, **k: None
         A.write_snapshot = lambda *a, **k: None
         try:
-            self.assertEqual(A.waiting_run(r.path, *on_clock(FakeClock()), registry(A), ctx=case_context()), 0)  # ended by TICK_STOP, never by the store's exception
+            self.assertEqual(A.server_processor(r.path, *on_clock(FakeClock()), registry(A), False, False,
+                                                 batch_said=case_context().caches.batch_said, behind_said=case_context().caches.behind_said,
+                                                 blocker=case_context().caches.status.blocker, bounded=case_context().caches.bounded,
+                                                 code_restart=case_context().caches.code_restart, detached=case_context().runner.detached,
+                                                 flow_bounds=case_context().caches.flow_bounds, identity_known=case_context().caches.identity_known,
+                                                 inbox=case_context().inbox, kept_known=case_context().caches.kept_known,
+                                                 lander_landed_at=case_context().caches.lander_landed_at,
+                                                 landed_looked=case_context().caches.landed_looked, link_reads=case_context().caches.link_reads,
+                                                 machine=case_context().machine, main_fetched=case_context().caches.main_fetched,
+                                                 missing_row_said=case_context().caches.missing_row_said,
+                                                 never_green_at=case_context().caches.never_green_at, others_said=case_context().caches.others_said,
+                                                 overlap_known=case_context().caches.overlap_known, policy_said=case_context().caches.policy_said,
+                                                 production=case_context().caches.production, ran_at=case_context().caches.ran_at,
+                                                 retired=case_context().caches.retired, runs=case_context().runs,
+                                                 step_errors=case_context().caches.step_errors, tick_facts=case_context().caches.tick_facts,
+                                                 trailer_fixes=case_context().caches.trailer_fixes, zombies_seen=case_context().caches.zombies_seen), 0)  # ended by TICK_STOP, never by the store's exception
         finally:
             (A.server_steps, A.open_condition, A.TokenDrop.nap, A.restart_if_changed, A.write_snapshot) = saved
             A.TICK_STOP[0] = False
@@ -126,12 +141,27 @@ class StopBetweenTicksTest(unittest.TestCase):
             done.append("the step's second write")
 
         saved = (A.server_steps, A.TokenDrop.nap, A.restart_if_changed, A.write_snapshot, signal.getsignal(signal.SIGTERM))
-        A.server_steps = lambda repo, d, shared, clock, store, registry, ctx=None: (("offer", cut_inside), ("after", lambda: done.append("the round's next step")))
+        A.server_steps = lambda repo, d, shared, clock, store, registry, **_: (("offer", cut_inside), ("after", lambda: done.append("the round's next step")))
         A.TokenDrop.nap = lambda self, secs: None
         A.restart_if_changed, A.write_snapshot = (lambda *a, **k: None), (lambda *a, **k: None)
         signal.signal(signal.SIGTERM, lambda *_: A.TICK_STOP.__setitem__(0, True))  # as cmd_tick installs it on ci-runner
         try:
-            self.assertEqual(A.waiting_run(r.path, *on_clock(FakeClock()), registry(A), ctx=case_context()), 0)
+            self.assertEqual(A.server_processor(r.path, *on_clock(FakeClock()), registry(A), False, False,
+                                                 batch_said=case_context().caches.batch_said, behind_said=case_context().caches.behind_said,
+                                                 blocker=case_context().caches.status.blocker, bounded=case_context().caches.bounded,
+                                                 code_restart=case_context().caches.code_restart, detached=case_context().runner.detached,
+                                                 flow_bounds=case_context().caches.flow_bounds, identity_known=case_context().caches.identity_known,
+                                                 inbox=case_context().inbox, kept_known=case_context().caches.kept_known,
+                                                 lander_landed_at=case_context().caches.lander_landed_at,
+                                                 landed_looked=case_context().caches.landed_looked, link_reads=case_context().caches.link_reads,
+                                                 machine=case_context().machine, main_fetched=case_context().caches.main_fetched,
+                                                 missing_row_said=case_context().caches.missing_row_said,
+                                                 never_green_at=case_context().caches.never_green_at, others_said=case_context().caches.others_said,
+                                                 overlap_known=case_context().caches.overlap_known, policy_said=case_context().caches.policy_said,
+                                                 production=case_context().caches.production, ran_at=case_context().caches.ran_at,
+                                                 retired=case_context().caches.retired, runs=case_context().runs,
+                                                 step_errors=case_context().caches.step_errors, tick_facts=case_context().caches.tick_facts,
+                                                 trailer_fixes=case_context().caches.trailer_fixes, zombies_seen=case_context().caches.zombies_seen), 0)
         finally:
             (A.server_steps, A.TokenDrop.nap, A.restart_if_changed, A.write_snapshot, old) = saved
             signal.signal(signal.SIGTERM, old)

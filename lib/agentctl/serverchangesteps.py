@@ -6,7 +6,7 @@ from agentctl.conditionregistry import ConditionRegistry
 from agentctl.clock import Clock
 from agentctl.waitingdir import logged, wlog
 from agentctl.landhold import tick_land_hold
-from agentctl.context import Context
+from agentctl.ports import RunsReader
 from agentctl.landedchange import close_landed_changes
 from agentctl.strandedchanges import stranded_changes
 from agentctl.queuepush import tick_changes
@@ -14,15 +14,18 @@ from agentctl.cloneheal import clone_health_lines
 
 
 def change_steps(repo: str, d: str, clock: Clock, store: Any, registry: ConditionRegistry,
-                 shared: Callable[[Callable[[], Any]], Callable[[], Any]], *, ctx: Context) -> Sequence[tuple[str, Callable[[], Any]]]:
+                 shared: Callable[[Callable[[], Any]], Callable[[], Any]], *, behind_said: dict[Any, Any],
+                 identity_known: dict[Any, Any], kept_known: dict[Any, Any], landed_looked: dict[str, float],
+                 missing_row_said: set[str], overlap_known: dict[Any, Any], policy_said: dict[Any, Any],
+                 production: dict[str, bool], ran_at: dict[str, float], runs: RunsReader,
+                 tick_facts: dict[str, Any]) -> Sequence[tuple[str, Callable[[], Any]]]:
     """The tick's steps over the changes: the clone's health, the landed and stranded ones, the change tick, the hold."""
-    return (("clone health", lambda: logged(d, clone_health_lines(repo, store, registry, ctx.caches.ran_at))),
+    return (("clone health", lambda: logged(d, clone_health_lines(repo, store, registry, ran_at))),
             ("landed changes", shared(lambda: [wlog(d, f"tick: {x}") for x in close_landed_changes(
-                repo, clock, store, d, looked=ctx.caches.landed_looked)])),
+                repo, clock, store, d, looked=landed_looked)])),
             ("stranded changes", lambda: stranded_changes(repo, d, store)),
             ("change tick", shared(lambda: [wlog(d, f"tick: {x}") for x in tick_changes(
-                repo, d, clock, store, behind_said=ctx.caches.behind_said, identity_known=ctx.caches.identity_known,
-                kept_known=ctx.caches.kept_known, missing_row_said=ctx.caches.missing_row_said, overlap_known=ctx.caches.overlap_known,
-                policy_said=ctx.caches.policy_said, production=ctx.caches.production, runs=ctx.runs,
-                tick_facts=ctx.caches.tick_facts)])),
+                repo, d, clock, store, behind_said=behind_said, identity_known=identity_known, kept_known=kept_known,
+                missing_row_said=missing_row_said, overlap_known=overlap_known, policy_said=policy_said, production=production,
+                runs=runs, tick_facts=tick_facts)])),
             ("land hold", lambda: tick_land_hold(store)))

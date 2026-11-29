@@ -8,7 +8,7 @@ from agentctl.statemachines import machine_state
 from agentctl.blameknobs import knob_ask_remind_max
 from agentctl.core import attempt
 from agentctl.notifier import Delivery, notify
-from agentctl.context import Context
+from agentctl.ports import RunsReader
 from agentctl.notifyurl import notification_url
 from agentctl.redask import ask_interval
 from agentctl.alertroute import event_audience
@@ -50,8 +50,8 @@ def _escalation_line(ev):
 class EscalationPass:
     """One pass of the notifier over W6's window of events: what to tell, what to mark untold, and what was delivered."""
 
-    def __init__(self, st: Any, *, ctx: Context) -> None:
-        self.ctx = ctx
+    def __init__(self, st: Any, *, runs: RunsReader) -> None:
+        self.runs = runs
         self.st = st
         self.delivery = Delivery(True)  # the last notify()'s: why it reached nobody, when it did not
         self.cur = int(st.meta_get("notifier_seq", 0) or 0)
@@ -117,7 +117,7 @@ class EscalationPass:
             return (tell if self.delivery else []), (1 if self.delivery else 0)
         done: list[Any] = []
         for k, ev, r in tell:
-            url = attempt(lambda: notification_url(ev, self.st, runs=self.ctx.runs), None, catch=(Exception,))
+            url = attempt(lambda: notification_url(ev, self.st, runs=self.runs), None, catch=(Exception,))
             self.delivery = notify(f"agentctl: {ev['kind']}", _escalation_line(ev)[:220], url=url,
                                    group=f"agentctl-{ev.get('item_type')}-{ev.get('item_id')}")
             if not self.delivery:
@@ -164,7 +164,7 @@ class EscalationPass:
         return shown
 
 
-def notify_escalations(store: Any, *, ctx: Context) -> int:
+def notify_escalations(store: Any, *, runs: RunsReader) -> int:
     """ONE LIVE NOTIFICATION PER ITEM (2026-11-03, W6: 152 escalations "not notified" -- five reds re-escalating RED
     UNCLAIMED every 10 min for 5 h, each told on its own, 10-20 s apiece, the notifier 3 h behind and telling the owner
     "no taker" about reds held for an hour). Each pass, over W6's window (not only past the cursor: an event the cursor
@@ -178,4 +178,4 @@ def notify_escalations(store: Any, *, ctx: Context) -> int:
         and records notify_failed {at, cause, fix}: invariant WN raises ONE condition naming the failed channel's fix;
         W6 defers to it.
     Returns how many notifications were shown."""
-    return EscalationPass(store, ctx=ctx).run()
+    return EscalationPass(store, runs=runs).run()

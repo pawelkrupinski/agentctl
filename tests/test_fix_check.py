@@ -246,7 +246,7 @@ class PerRedTest(FixCheckBase):
         it = self.st.item("red", "swift74")
         facts = self.facts()
         out = A.FixPending(self.st, it, A.red_fix_of(it, facts, runs=case_context().runs, link_reads=case_context().caches.link_reads), False, None, {}, facts, self.r.path,
-                                A.RED_PRIMARY, 2.0, ctx=case_context()).run()
+                                A.RED_PRIMARY, 2.0, inbox=case_context().inbox, runs=case_context().runs).run()
         self.assertIn("another red's", " ".join(out))
         it = self.st.item("red", "swift74")
         self.assertEqual((it["state"], it["data"].get("fix")), ("offered", None))
@@ -261,7 +261,7 @@ class PerRedTest(FixCheckBase):
         it = self.st.item("red", "swift74")
         facts = self.facts()
         out = A.FixPending(self.st, it, A.red_fix_of(it, facts, runs=case_context().runs, link_reads=case_context().caches.link_reads), False, None, {}, facts, self.r.path,
-                                A.RED_PRIMARY, 2.0, ctx=case_context()).run()
+                                A.RED_PRIMARY, 2.0, inbox=case_context().inbox, runs=case_context().runs).run()
         self.assertNotIn("another red's", " ".join(out))
         it = self.st.item("red", "swift74")
         self.assertEqual((it["state"], (it["data"].get("fix") or {}).get("sha")), ("fix-pending", sha))

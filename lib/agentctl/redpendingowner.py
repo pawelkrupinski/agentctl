@@ -29,7 +29,7 @@ class OwnerFix:
                                      f"{fmt_age(t - red_fix_since(it))} after it was filed")
         if t >= it["deadline"]:  # the owner has not pushed yet, or no gate run has decided since: said again
             line = f"RED OWNER PUSH WAITING: {case.what}: `! {f.get('cmd')}` ({fmt_age(t - red_fix_since(it))} since filed)"
-            case.ctx.inbox.write("red", line, [line], [], 1)
+            case.inbox.write("red", line, [line], [], 1)
             red_move(case.store, it, "fix-pending", line, severity="escalate")
             return [line]
         return []

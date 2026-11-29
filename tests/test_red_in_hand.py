@@ -77,7 +77,8 @@ class InHandBase(VerifyWaitBase):
             self.t[0] = utc(at)
         it = self.st.item("red", KEY)
         return A.red_step(self.st, it, obs, {"latest": latest or {}}, self.facts(), self.r.path, A.RED_PRIMARY,
-                          self.t[0], ctx=case_context())
+                          self.t[0], clock=case_context().clock, inbox=case_context().inbox, link_reads=case_context().caches.link_reads,
+                                  retired=case_context().caches.retired, runs=case_context().runs)
 
     def item(self):
         return self.st.item("red", KEY)
@@ -154,7 +155,7 @@ class MissedDeadlineIsNeverSilentTest(InHandBase):
         self.t[0] = self.item()["deadline"] + 30
         it = self.item()
         A.FixPending(self.st, it, it["data"]["fix"], False, {}, {"latest": {}}, self.facts(), self.r.path,
-                          A.RED_PRIMARY, self.t[0], ctx=case_context()).run()
+                          A.RED_PRIMARY, self.t[0], inbox=case_context().inbox, runs=case_context().runs).run()
         it = self.item()
         self.assertEqual(it["state"], "offered")
         self.assertIn("escalate", {e["severity"] for e in self.st.item_events("red", KEY)})

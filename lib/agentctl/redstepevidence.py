@@ -25,7 +25,7 @@ class RedEvidence:
         i = self.item
         if is_terminal("red", i.st):
             return None
-        why = red_retired(i.o_r, i.d, i.t, runs=i.ctx.runs, clock=i.ctx.clock, retired=i.ctx.caches.retired)
+        why = red_retired(i.o_r, i.d, i.t, runs=i.runs, clock=i.clock, retired=i.retired)
         if not why:
             return None
         red_close(i.store, i.it, "cleared", why)  # its check is gone from main: no run can ever clear it
@@ -43,7 +43,7 @@ class RedEvidence:
         if not proof:
             return None
         line = f"FIX OK: {red_what(d)}: {proof}"
-        i.ctx.inbox.write("red", line, [line], [], 0)
+        i.inbox.write("red", line, [line], [], 0)
         i.store.close_offer(f"red:{i.it['id']}", "verified")
         red_stop_holder(i.store, i.key, "its callers' runs prove it fixed", "red verified")
         red_move(i.store, i.it, "verified", line,
@@ -53,7 +53,7 @@ class RedEvidence:
     def run_on_way(self) -> Any:
         """A RUN ON THE WAY MAY HAVE FIXED IT (issue 20261107T224109-5c81e4): wait for it, never a fixer meanwhile."""
         i = self.item
-        way = None if i.live or i.block else red_run_on_way(i.d, i.snap, i.repo, runs=i.ctx.runs)
+        way = None if i.live or i.block else red_run_on_way(i.d, i.snap, i.repo, runs=i.runs)
         if not way:
             return None
         run, sha = way

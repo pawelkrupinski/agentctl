@@ -67,7 +67,13 @@ class RedReposBase(RedsBase):
 
     def others(self, advance=0):
         self.t[0] += advance
-        return A.red_tick_others(self.st, registry(A), now_=self.t[0], ctx=case_context())
+        return A.red_tick_others(self.st, registry(A), now_=self.t[0], blocker=case_context().caches.status.blocker, clock=case_context().clock, inbox=case_context().inbox,
+                lander_landed_at=case_context().caches.lander_landed_at, link_reads=case_context().caches.link_reads,
+                main_fetched=case_context().caches.main_fetched,
+                missing_row_said=case_context().caches.missing_row_said,
+                never_green_at=case_context().caches.never_green_at, others_said=case_context().caches.others_said,
+                ran_at=case_context().caches.ran_at, retired=case_context().caches.retired, runs=case_context().runs,
+                trailer_fixes=case_context().caches.trailer_fixes)
 
     def by_repo(self):
         out = {}

@@ -79,10 +79,10 @@ mypy-errors	checkrunjobs	28
 mypy-errors	checkslot	16
 mypy-errors	checkstart	1
 mypy-errors	checksummary	2
-mypy-errors	cirefresh	7
+mypy-errors	cirefresh	6
 mypy-errors	cireport	2
 mypy-errors	cistate	1
-mypy-errors	ciwhy	23
+mypy-errors	ciwhy	21
 mypy-errors	ciwhycmd	2
 mypy-errors	cleanup	1
 mypy-errors	cleanuppass	2
@@ -130,12 +130,11 @@ mypy-errors	fixreplay	9
 mypy-errors	fixreplayrefusal	4
 mypy-errors	forge	29
 mypy-errors	forgeapi	13
-mypy-errors	gatecycle	2
+mypy-errors	gatecycle	1
 mypy-errors	gateexplain	1
 mypy-errors	gatepublish	2
 mypy-errors	gaterows	8
 mypy-errors	gatesnapshot	1
-mypy-errors	gatesummary	1
 mypy-errors	gating	29
 mypy-errors	generated	21
 mypy-errors	generatedregen	14
@@ -250,7 +249,7 @@ mypy-errors	orphansweep	11
 mypy-errors	orphantree	1
 mypy-errors	orphanwork	11
 mypy-errors	outsideflows	11
-mypy-errors	outsidereport	3
+mypy-errors	outsidereport	2
 mypy-errors	overlapcheck	18
 mypy-errors	owned	15
 mypy-errors	owner	7
@@ -280,7 +279,7 @@ mypy-errors	queuechangepass	3
 mypy-errors	queuechangestart	7
 mypy-errors	queuechangewaits	5
 mypy-errors	queueenter	12
-mypy-errors	queuefailure	3
+mypy-errors	queuefailure	2
 mypy-errors	queuefollow	18
 mypy-errors	queuegatewait	4
 mypy-errors	queuekinds	2
@@ -335,7 +334,7 @@ mypy-errors	redfixstall	4
 mypy-errors	redfixview	3
 mypy-errors	redgate	12
 mypy-errors	redgatelabels	7
-mypy-errors	redgatereds	5
+mypy-errors	redgatereds	4
 mypy-errors	redgone	5
 mypy-errors	redharness	4
 mypy-errors	redheldidle	4
@@ -366,7 +365,7 @@ mypy-errors	redqueuefamily	2
 mypy-errors	redquotawaits	7
 mypy-errors	redrecord	9
 mypy-errors	redrekey	3
-mypy-errors	redrepos	17
+mypy-errors	redrepos	16
 mypy-errors	redretired	42
 mypy-errors	redrevert	4
 mypy-errors	redrootcheckout	2
@@ -402,7 +401,7 @@ mypy-errors	relandtree	7
 mypy-errors	remotestore	22
 mypy-errors	repodispatchoff	3
 mypy-errors	reportholders	6
-mypy-errors	repos	27
+mypy-errors	repos	26
 mypy-errors	revertnotes	13
 mypy-errors	reverts	32
 mypy-errors	runexplain	14

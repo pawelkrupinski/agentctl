@@ -1,11 +1,13 @@
 # The process's context
 
 Status: the design of the DI lane's last four locators (2026-11-27). `tests/test_no_service_locators.py` holds the
-ones left. **`Context` is TRANSITIONAL** (the owner, 2026-11-27): whenever a method is changed, it and every downstream
-function on its call path take ONE PARAMETER PER DEPENDENCY (`clock`, `runner`, `inbox`, `runs`, `store`) instead of
-`ctx`; callers unpack from `ctx` only at a boundary that still holds one, and no new function takes `ctx`
-(`tests/test_no_new_ctx_parameters.py`: 276 functions at its start, a ceiling per module that only falls). The sections
-below describe what exists until the last reader is migrated.
+ones left. **`Context` is the composition root's, no call tree's** (the owner, 2026-11-27 and 2026-11-29): every function
+below the root takes ONE PARAMETER PER DEPENDENCY (`clock`, `runner`, `inbox`, `runs`, `store`, or the memo it reads, by its
+name) -- never `ctx`, never a bag of memos, never a `partial` or a kwargs builder standing for one. The context is unpacked
+in two places only, `clihandlers.command_handlers` (the handler families) and `cliprocessor.host_processor` (the processor of
+this host's role: `tickloop`'s old loop is `syncprocessor` and `serverprocessor`, over `processorsession`);
+`tests/test_no_new_ctx_parameters.py` holds those two rows (276 functions at its start, a ceiling per module that only
+falls). The sections below describe what the context holds; where they say a function "reads `ctx`", read: the root unpacks it.
 
 ## What it is
 

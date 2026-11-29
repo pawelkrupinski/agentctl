@@ -3,7 +3,7 @@
 
 from typing import Any
 from agentctl.statemachines import is_terminal
-from agentctl.context import Context
+from agentctl.ports import InboxSink, RunsReader, TimeSource
 from agentctl.redrecord import lease_is_live, red_lease, red_what
 from agentctl.leases import red_block_of
 from agentctl.redworkflowname import red_workflow_named
@@ -16,8 +16,9 @@ class RedStepItem:
     """One red item as a tick reads it: its state, lease, linked fix, block and the run's observation, with the answers
     every state shares (cleared, fix-pending). The stages of redstep read it; `reread` takes the stored item again."""
 
-    def __init__(self, store: Any, it: Any, obs: Any, snap: Any, facts: Any, repo: Any, o_r: Any, t: Any, *, ctx: Context) -> None:
-        self.ctx = ctx
+    def __init__(self, store: Any, it: Any, obs: Any, snap: Any, facts: Any, repo: Any, o_r: Any, t: Any, *, clock: TimeSource, inbox: InboxSink,
+                 link_reads: dict[Any, Any], retired: dict[Any, Any], runs: RunsReader) -> None:
+        self.clock, self.inbox, self.link_reads, self.retired, self.runs = clock, inbox, link_reads, retired, runs
         self.store, self.obs, self.snap, self.facts, self.repo, self.o_r, self.t = store, obs, snap, facts, repo, o_r, t
         it = store.item("red", it["id"])
         if not is_terminal("red", it["state"]):
@@ -29,7 +30,7 @@ class RedStepItem:
         # THE fix on its way for this red: red_fix_of's, corrected by the store (red_fix_fresh). Each candidate is judged in
         # turn: one the red refuted or set aside never hides the next (2026-11-11, Verify scrape recording #23: a stale
         # `waiting` entry came back as the refuted 547709c1e2 every tick, offered 593 times, no fixer ever offered the red)
-        self.it, self.fix = red_linked_kept(store, it, self.row, red_fix_of(it, facts, store, runs=self.ctx.runs, link_reads=self.ctx.caches.link_reads), self.live)
+        self.it, self.fix = red_linked_kept(store, it, self.row, red_fix_of(it, facts, store, runs=runs, link_reads=link_reads), self.live)
         self.block = red_block_of(self.it, store)
         self.acts = []
 

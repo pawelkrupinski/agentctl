@@ -86,7 +86,7 @@ class FixProof:
             return [line]
         line2 = (f"RED REVERT REFUTED: {case.what}: reverting {sha[:10]} did not clear it, so its change was not "
                  "the culprit: it is relanded (its revert reverted) and the red goes to the normal fixer")
-        case.ctx.inbox.write("red", line2, [line2], [], 1)
+        case.inbox.write("red", line2, [line2], [], 1)
         return [f"{line}\n{line2}"]
 
     def run_before_fix(self) -> list[str] | None:

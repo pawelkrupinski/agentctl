@@ -146,7 +146,7 @@ class IssueEscalationTest(AlertBase):
         did = []
         for _ in range(passes):
             did += A.tick_issues(self.st)
-            A.notify_escalations(self.st, ctx=case_context())
+            A.notify_escalations(self.st, runs=case_context().runs)
             self.t[0] += A.ISSUE_ESCALATE_GAP
         return did
 
@@ -193,7 +193,20 @@ class IssueEscalationTest(AlertBase):
         self.assertEqual(self.st.item("issue", self.ids[0])["state"], "closed")
 
     def test_the_server_tick_runs_it(self):
-        self.assertIn("issues", [n for n, _ in A.server_steps("/r", self.root, lambda f: f, *on_clock(A.Clock()), registry(A), ctx=case_context())])
+        self.assertIn("issues", [n for n, _ in A.server_steps("/r", self.root, lambda f: f, *on_clock(A.Clock()), registry(A), batch_said=case_context().caches.batch_said, behind_said=case_context().caches.behind_said,
+                blocker=case_context().caches.status.blocker, bounded=case_context().caches.bounded,
+                detached=case_context().runner.detached, flow_bounds=case_context().caches.flow_bounds,
+                identity_known=case_context().caches.identity_known, inbox=case_context().inbox,
+                kept_known=case_context().caches.kept_known, lander_landed_at=case_context().caches.lander_landed_at,
+                landed_looked=case_context().caches.landed_looked, link_reads=case_context().caches.link_reads,
+                machine=case_context().machine, main_fetched=case_context().caches.main_fetched,
+                missing_row_said=case_context().caches.missing_row_said,
+                never_green_at=case_context().caches.never_green_at, others_said=case_context().caches.others_said,
+                overlap_known=case_context().caches.overlap_known, policy_said=case_context().caches.policy_said,
+                production=case_context().caches.production, ran_at=case_context().caches.ran_at,
+                retired=case_context().caches.retired, runs=case_context().runs,
+                tick_facts=case_context().caches.tick_facts, trailer_fixes=case_context().caches.trailer_fixes,
+                zombies_seen=case_context().caches.zombies_seen)])
 
 
 if __name__ == "__main__":

@@ -341,10 +341,29 @@ class ServerSideTest(Phase2Base):
             self.assertIsNone(A.store_url())
         finally:
             os.environ.pop("AGENTCTL_HOST")
-        names = [n for n, _ in A.sync_steps(self.repo, self.tmp, "o/r", *on_clock(A.Clock()), registry(A), ctx=case_context())]
+        names = [n for n, _ in A.sync_steps(self.repo, self.tmp, "o/r", *on_clock(A.Clock()), registry(A), bounded=case_context().caches.bounded, detached=case_context().runner.detached,
+                identity_known=case_context().caches.identity_known, landed_looked=case_context().caches.landed_looked,
+                machine=case_context().machine, production=case_context().caches.production,
+                ran_at=case_context().caches.ran_at, regen_answered=case_context().caches.regen_answered,
+                route_seen=case_context().caches.route_seen, runs=case_context().runs,
+                status=case_context().caches.status, tick_facts=case_context().caches.tick_facts,
+                zombies_seen=case_context().caches.zombies_seen)]
         self.assertEqual(names, ["laptop role", "outbox", "file events", "state mirror", "children", "events", "notifier", "alerts", "workspace trust", "landed worktrees", "local queue", "landed changes", "regen holds", "claims", "dispatcher", "escalation dispatcher", "pins", "drift explorer", "revert notes", "fixer landing",
                                  "vendor drift", "network watch", "tunnel probe", "red status snapshot", "upkeep", "root checkout", "recovery"])
-        server = [n for n, _ in A.server_steps(self.repo, self.tmp, lambda f: f, *on_clock(A.Clock()), registry(A), ctx=case_context())]
+        server = [n for n, _ in A.server_steps(self.repo, self.tmp, lambda f: f, *on_clock(A.Clock()), registry(A), batch_said=case_context().caches.batch_said, behind_said=case_context().caches.behind_said,
+                blocker=case_context().caches.status.blocker, bounded=case_context().caches.bounded,
+                detached=case_context().runner.detached, flow_bounds=case_context().caches.flow_bounds,
+                identity_known=case_context().caches.identity_known, inbox=case_context().inbox,
+                kept_known=case_context().caches.kept_known, lander_landed_at=case_context().caches.lander_landed_at,
+                landed_looked=case_context().caches.landed_looked, link_reads=case_context().caches.link_reads,
+                machine=case_context().machine, main_fetched=case_context().caches.main_fetched,
+                missing_row_said=case_context().caches.missing_row_said,
+                never_green_at=case_context().caches.never_green_at, others_said=case_context().caches.others_said,
+                overlap_known=case_context().caches.overlap_known, policy_said=case_context().caches.policy_said,
+                production=case_context().caches.production, ran_at=case_context().caches.ran_at,
+                retired=case_context().caches.retired, runs=case_context().runs,
+                tick_facts=case_context().caches.tick_facts, trailer_fixes=case_context().caches.trailer_fixes,
+                zombies_seen=case_context().caches.zombies_seen)]
         self.assertEqual(server, ["clone health", "landed changes", "stranded changes", "change tick", "land hold", "batch tick", "watches", "land refs",
                                   "lease archive", "entry files", "children", "gate summary", "red time", "red tick", "recovery", "issues",
                                   "reverts", "queue stall", "crash loops", "file events", "timeline", "quiet deadlines", "stats"])
@@ -687,7 +706,7 @@ class RedFamilyTest(Phase2Base):
         self.assertTrue(A.lease_is_live(self.st.get("red/a07"), t), "the holder keeps its own red")
         it = self.st.item("red", "v1")
         self.assertEqual(it["data"]["family_released"], ["laptop:fixer:red-a07-5"])
-        A.red_lease_ended(self.st, it, row, None, t, ctx=case_context())  # the tick: offered again, no attempt counted
+        A.red_lease_ended(self.st, it, row, None, t, link_reads=case_context().caches.link_reads, runs=case_context().runs)  # the tick: offered again, no attempt counted
         self.assertEqual(self.st.item("red", "v1")["data"]["attempts"], 0)
         self.spawned.clear()
         acts = A.red_dispatcher(self.st, "o/r", self.repo, t, {})
@@ -755,7 +774,7 @@ class RedFamilyTest(Phase2Base):
         said = [e["verdict"] for e in A.inbox_entries() if str(e.get("verdict")).startswith("RED NO PROGRESS")]
         self.assertEqual(len(said), 1, said)
         self.assertIn("no DIAGNOSED line, commit naming it or note on it within 45 min", said[0])
-        A.red_lease_ended(self.st, self.st.item("red", "ab21"), row, None, t, ctx=case_context())
+        A.red_lease_ended(self.st, self.st.item("red", "ab21"), row, None, t, link_reads=case_context().caches.link_reads, runs=case_context().runs)
         it = self.st.item("red", "ab21")
         self.assertEqual((it["state"], it["data"]["attempts"]), ("offered", 1), "an attempt: on up the ladder")
 
@@ -853,7 +872,7 @@ class RedFamilyTest(Phase2Base):
         self.st.offer_reason(off, "its previous fixer pid 20496 (~/x) is still at work on it: it stays the holder")
         t = A.epoch_now() + 300
         self.assertEqual([it["id"] for it in A.red_unheld(self.st, t, runs=case_context().runs, link_reads=case_context().caches.link_reads)], ["c4"])
-        acts = A.red_enforce(self.st, None, t, ctx=case_context())
+        acts = A.red_enforce(self.st, None, t, link_reads=case_context().caches.link_reads, runs=case_context().runs)
         self.assertTrue(any("no live lease" in a for a in acts), acts)
         self.assertIsNone(self.st.offers("fixer")[0]["reason"])
         self.assertEqual(A.red_unheld(self.st, t, runs=case_context().runs, link_reads=case_context().caches.link_reads), [])
@@ -948,7 +967,11 @@ class LandHoldTest(Phase2Base):
     def land(self, cmd, **kw):
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
-            rc = A.cmd_waiting(argparse.Namespace(wcmd=cmd, repo=self.repo, entry=None, **kw), *on_clock(FakeClock()), registry(A), ctx=case_context())
+            rc = A.waiting_command(argparse.Namespace(wcmd=cmd, repo=self.repo, entry=None, **kw), *on_clock(FakeClock()), None,
+                                       code_restart=case_context().caches.code_restart, machine=case_context().machine, missing_row_said=case_context().caches.missing_row_said,
+                                       never_green_at=case_context().caches.never_green_at, policy_said=case_context().caches.policy_said,
+                                       production=case_context().caches.production, retired=case_context().caches.retired,
+                                       runs=case_context().runs, tick_facts=case_context().caches.tick_facts)
         return rc, out.getvalue()
 
     def test_a_hold_made_on_the_laptop_holds_ci_runners_batch_until_released(self):
@@ -998,7 +1021,20 @@ class LandHoldTest(Phase2Base):
         saved = A.tick_land_hold
         A.tick_land_hold = ticked.append
         try:
-            dict(A.server_steps(self.repo, "/d", lambda f: f, A.Clock(), self.st, registry(A), ctx=case_context()))["land hold"]()
+            dict(A.server_steps(self.repo, "/d", lambda f: f, A.Clock(), self.st, registry(A), batch_said=case_context().caches.batch_said, behind_said=case_context().caches.behind_said,
+                    blocker=case_context().caches.status.blocker, bounded=case_context().caches.bounded,
+                    detached=case_context().runner.detached, flow_bounds=case_context().caches.flow_bounds,
+                    identity_known=case_context().caches.identity_known, inbox=case_context().inbox,
+                    kept_known=case_context().caches.kept_known, lander_landed_at=case_context().caches.lander_landed_at,
+                    landed_looked=case_context().caches.landed_looked, link_reads=case_context().caches.link_reads,
+                    machine=case_context().machine, main_fetched=case_context().caches.main_fetched,
+                    missing_row_said=case_context().caches.missing_row_said,
+                    never_green_at=case_context().caches.never_green_at, others_said=case_context().caches.others_said,
+                    overlap_known=case_context().caches.overlap_known, policy_said=case_context().caches.policy_said,
+                    production=case_context().caches.production, ran_at=case_context().caches.ran_at,
+                    retired=case_context().caches.retired, runs=case_context().runs,
+                    tick_facts=case_context().caches.tick_facts, trailer_fixes=case_context().caches.trailer_fixes,
+                    zombies_seen=case_context().caches.zombies_seen))["land hold"]()
         finally:
             A.tick_land_hold = saved
         self.assertEqual(ticked, [self.st], "the reconciler's step ticks the hold on the store it was handed")

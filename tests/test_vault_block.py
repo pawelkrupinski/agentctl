@@ -35,7 +35,8 @@ class VaultBase(AskBase):
 
     def step(self, it):
         return A.red_step(self.st, self.st.item("red", it["id"]), None, None, {}, None, "pawelkrupinski/movies",
-                          self.t[0], ctx=case_context())
+                          self.t[0], clock=case_context().clock, inbox=case_context().inbox, link_reads=case_context().caches.link_reads,
+                                  retired=case_context().caches.retired, runs=case_context().runs)
 
     def owner_told(self):
         return [e for e in self.events() if "WAITING ON YOU" in str((e.get("refs") or {}).get("verdict"))]

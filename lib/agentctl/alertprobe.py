@@ -87,7 +87,7 @@ ALERT_PROBES = (("red:", _probe_red), ("condition:", _probe_condition), ("change
                 (TRUST_ASK_PREFIX, _probe_trust), ("wt:", _probe_worktree))  # by the item's prefix; None goes on
 
 
-def alert_probe(st: Any, item: str, e: dict[str, Any], t: float, ctx: dict[str, Any] | None = None) -> Probed:
+def alert_probe(st: Any, item: str, e: dict[str, Any], t: float, pass_memo: dict[str, Any] | None = None) -> Probed:
     """(closed why or None, the audience now or None): what the item's own state says of its live alert."""
     for prefix, probe in ALERT_PROBES:
         got = probe(st, item, e, t) if item.startswith(prefix) else None
@@ -95,4 +95,4 @@ def alert_probe(st: Any, item: str, e: dict[str, Any], t: float, ctx: dict[str, 
             return got
     if item.startswith("revert-owner:"):  # a revert notice's orchestrator / escalation alert (reverts.py)
         item = "revert:" + item[len("revert-owner:"):].split("/", 1)[0]
-    return _probe_store_item(st, item) or (alert_probe_cleared(st, item, e, t, ctx if ctx is not None else {}), None)
+    return _probe_store_item(st, item) or (alert_probe_cleared(st, item, e, t, pass_memo if pass_memo is not None else {}), None)

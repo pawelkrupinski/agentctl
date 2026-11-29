@@ -50,7 +50,7 @@ class CrashLoopBase(unittest.TestCase):
         it = self.st.item("red", it["id"])
         if it["state"] != "leased":
             it = A.red_move(self.st, it, "leased", "taken again")
-        acts = A.red_lease_ended(self.st, it, self.st.get(A.red_lease(key)), None, self.t[0], ctx=case_context())
+        acts = A.red_lease_ended(self.st, it, self.st.get(A.red_lease(key)), None, self.t[0], link_reads=case_context().caches.link_reads, runs=case_context().runs)
         return self.st.item("red", it["id"]), acts
 
     def escalations(self):
@@ -196,7 +196,7 @@ class BlockTextTest(CrashLoopBase):
         it = self.st.item("red", it["id"])
         if it["state"] != "leased":
             it = A.red_move(self.st, it, "leased", "taken again")
-        A.red_lease_ended(self.st, it, self.st.get(A.red_lease(key)), None, self.t[0], ctx=case_context())
+        A.red_lease_ended(self.st, it, self.st.get(A.red_lease(key)), None, self.t[0], link_reads=case_context().caches.link_reads, runs=case_context().runs)
         return self.st.item("red", it["id"])
 
     def test_the_owner_block_names_the_owners_log_and_each_launchs_reason(self):
@@ -235,7 +235,7 @@ class LaunchFailedTest(CrashLoopBase):
             it = self.st.item("red", it["id"])
             if it["state"] != "leased":
                 it = A.red_move(self.st, it, "leased", "taken again")
-            A.red_lease_ended(self.st, it, self.st.get(A.red_lease(key)), None, self.t[0], ctx=case_context())
+            A.red_lease_ended(self.st, it, self.st.get(A.red_lease(key)), None, self.t[0], link_reads=case_context().caches.link_reads, runs=case_context().runs)
             it = self.st.item("red", it["id"])
         self.assertEqual(it["state"], "blocked-external")
         text = A.red_block_of(it, self.st)["text"]
@@ -434,7 +434,8 @@ class OneEndOneAttemptTest(CrashLoopBase):
 
     def step(self, it):
         return A.red_step(self.st, self.st.item("red", it["id"]), None, None, {}, None, "pawelkrupinski/movies",
-                          self.t[0], ctx=case_context())
+                          self.t[0], clock=case_context().clock, inbox=case_context().inbox, link_reads=case_context().caches.link_reads,
+                                  retired=case_context().caches.retired, runs=case_context().runs)
 
     def test_an_ended_lease_is_read_once_never_at_every_tick(self):
         it = A.red_offer(self.st, self.red(tier="infra"), "red: offered")

@@ -6,7 +6,7 @@ from agentctl.core import attempt
 from agentctl.runqueue import queue_full
 from agentctl.forge import runner_queue, stuck_durations
 from agentctl.ciruns import CiRuns
-from agentctl.context import Context
+from agentctl.ports import TimeSource
 from agentctl.outsideflows import stuck_history, stuck_timeout
 from agentctl.red import STUCK_FACTOR, STUCK_FLOOR
 from agentctl.percentile import pct
@@ -79,18 +79,18 @@ def stuck_child(lists: dict[str, Any], name: str, since: float) -> str | None:
     return None
 
 
-def stuck_runs(lists: dict[str, Any], now_: float | None = None, o_r: Any = None, jobs_of: Any = None, queue: Any = None, history_of: Any = None, timeout_of: Any = None, *, ctx: Context) -> list[dict[str, Any]]:
+def stuck_runs(lists: dict[str, Any], now_: float | None = None, o_r: Any = None, jobs_of: Any = None, queue: Any = None, history_of: Any = None, timeout_of: Any = None, *, clock: TimeSource, flow_bounds: dict[Any, Any], runs: CiRuns) -> list[dict[str, Any]]:
     """[{name, run, age, limit[, queued | waits_on]}]: per workflow, its undecided runs older than its stuck limit
     (stuck_limit). A run's age counts from its first job's start (Convergence bisect #2385, run 3568: an hour queued
     behind a measurement holding every `measure` slot was called a stuck red): a run whose unfinished jobs all wait,
     only on labels whose every runner is up with all slots busy, carries `queued`; one waiting on a run it dispatched,
     `waits_on`. Neither is a red."""
-    t = now_ if now_ is not None else ctx.clock.time()
-    jobs_of = jobs_of or (lambda r: run_jobs(o_r, r, runs=ctx.runs))
+    t = now_ if now_ is not None else clock.time()
+    jobs_of = jobs_of or (lambda r: run_jobs(o_r, r, runs=runs))
     if history_of is None and o_r:
-        history_of = lambda name: stuck_history(o_r, name, ctx.runs)  # noqa: E731
+        history_of = lambda name: stuck_history(o_r, name, runs)  # noqa: E731
     if timeout_of is None and o_r:
-        timeout_of = lambda name: stuck_timeout(o_r, name, ctx.caches.flow_bounds)  # noqa: E731
+        timeout_of = lambda name: stuck_timeout(o_r, name, flow_bounds)  # noqa: E731
     queued_of = lambda r: queue_full(o_r, r.get("number"), runner_queue(t) if queue is None else queue)  # noqa: E731
     limit_of = lambda name, runs, how: stuck_limit(name, runs, history_of, timeout_of, how)  # noqa: E731
     return [s for name, runs in lists.items()

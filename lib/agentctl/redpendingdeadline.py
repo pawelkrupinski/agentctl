@@ -27,7 +27,7 @@ class VerifyDeadline:
         d, f = case.d, case.f
         if not (not case.holds and red_waits_for_its_run(d) and "next_run_at" not in f and d.get("workflow") != LOCAL_FLOW):
             return None
-        plan = red_verify_plan(case.o_r, case.repo, d.get("workflow"), float(f.get("verify_since") or f.get("at") or case.t), runs=case.ctx.runs)
+        plan = red_verify_plan(case.o_r, case.repo, d.get("workflow"), float(f.get("verify_since") or f.get("at") or case.t), runs=case.runs)
         said = None
         if plan:
             said = red_verify_await(case.store, case.it, f, plan, case.t)
@@ -71,7 +71,7 @@ class VerifyDeadline:
         case = self.case
         f = case.f
         if case.t >= case.it["deadline"] and f.get("verify_by") and not case.holds:
-            return red_verify_scheduled(case.store, case.it, f, case.sha, case.o_r, case.repo, case.t, runs=case.ctx.runs)
+            return red_verify_scheduled(case.store, case.it, f, case.sha, case.o_r, case.repo, case.t, runs=case.runs)
         return None
 
     def dispatch_missed(self) -> Any:
@@ -79,7 +79,7 @@ class VerifyDeadline:
         case = self.case
         f, t = case.f, case.t
         if not (t >= case.it["deadline"] and not case.holds and str(f.get("verify") or "").startswith("dispatched")
-                and not red_verify_run_on_way(case.o_r, case.repo, f, runs=case.ctx.runs)):
+                and not red_verify_run_on_way(case.o_r, case.repo, f, runs=case.runs)):
             return None
         return case.unverifiable(f"fix {case.sha[:10]} unverified {fmt_age(t - red_fix_since(case.it))} after "
                                  f"its verifying dispatch ({str(f.get('verify'))[:100]})")

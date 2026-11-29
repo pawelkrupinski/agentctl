@@ -1125,8 +1125,12 @@ class Sim:
         ch.outcome, ch.cancelled = None, True
         import argparse, contextlib, io
         with contextlib.redirect_stdout(io.StringIO()):
-            A.cmd_waiting(argparse.Namespace(wcmd="cancel", repo=self.repo, entry=ch.eid, hold_for=None,
-                                             hold_why=None), *on_clock(self.sim_clock), registry(A), ctx=case_context())  # a cancel never waits
+            A.waiting_command(argparse.Namespace(wcmd="cancel", repo=self.repo, entry=ch.eid, hold_for=None,
+                                                 hold_why=None), *on_clock(self.sim_clock), None, code_restart=case_context().caches.code_restart,
+                              machine=case_context().machine, missing_row_said=case_context().caches.missing_row_said,
+                              never_green_at=case_context().caches.never_green_at, policy_said=case_context().caches.policy_said,
+                              production=case_context().caches.production, retired=case_context().caches.retired,
+                              runs=case_context().runs, tick_facts=case_context().caches.tick_facts)  # a cancel never waits
 
     def records(self):
         """The queue's changes, as its readers see them (waitingdir.ChangeRecords: each change item's record, its state
@@ -1263,7 +1267,7 @@ class Sim:
             it = st.item("red", it["id"])
             if it["state"] != "leased":
                 it = A.red_move(st, it, "leased", "taken again")
-            A.red_lease_ended(st, it, st.get(A.red_lease(key)), None, self.clock[0], ctx=case_context())
+            A.red_lease_ended(st, it, st.get(A.red_lease(key)), None, self.clock[0], link_reads=case_context().caches.link_reads, runs=case_context().runs)
 
     def check_launch_deaths(self):
         """L. IL: the launches of a red all died at launch of one cause: the red waits blocked (on the vault's lease for an
@@ -1328,7 +1332,7 @@ class Sim:
         it = st.item("red", key)
         if it["state"] != "leased":
             it = A.red_move(st, it, "leased", "taken again")
-        A.red_lease_ended(st, it, st.get(A.red_lease(key)), None, self.clock[0], ctx=case_context())
+        A.red_lease_ended(st, it, st.get(A.red_lease(key)), None, self.clock[0], link_reads=case_context().caches.link_reads, runs=case_context().runs)
 
     def check_crash_loops(self, st):
         """IQ: every CRASH_LOOP condition is the owner's at once (an owner-only route: its inbox entry is his ask), or

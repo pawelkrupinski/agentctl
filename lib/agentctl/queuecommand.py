@@ -14,7 +14,7 @@ from agentctl.ports import RunsReader, TimeSource
 
 def queue_command(a: argparse.Namespace, store: Any, *, clock: TimeSource, missing_row_said: set[str], runs: RunsReader) -> int:
     """The land queue's commands (`land status | hold | release | cancel`, and the processor's children: a change's or
-    the service): every `waiting` subcommand but `run` (the processor), `await` and the checkers (cmd_waiting)."""
+    the service): every `waiting` subcommand but `run` (the processor), `await` and the checkers (waiting_command)."""
     repo = waiting_repo(a)
     d, _c, _wt = waiting_state(repo)
     if a.wcmd == "service":

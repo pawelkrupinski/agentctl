@@ -86,7 +86,7 @@ class FixFollow:
         the verification it waited for, whatever the reading rules make of its failing job (review 2026-11-16)."""
         case = self.case
         f = case.f
-        if not (f.get("sha") and not case.fix and not f.get("waited_on") and not fix_reaches_red(case.repo, f["sha"], case.d, runs=case.ctx.runs)):
+        if not (f.get("sha") and not case.fix and not f.get("waited_on") and not fix_reaches_red(case.repo, f["sha"], case.d, runs=case.runs)):
             return None
         return case.offered_again(f"{case.what}: its fix {f['sha'][:10]} touches nothing its failing job reads: offered again",
                                   f"re-offered {case.what} (its fix {f['sha'][:10]} is another red's)")

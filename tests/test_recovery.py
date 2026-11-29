@@ -376,13 +376,18 @@ class UntilGreenTest(RedBase):
 
     def snap(self, conclusion):
         case_context().runs.clear()
-        s = A.ci_state_refresh(MOVIES, write=False, ctx=case_context())
+        s = A.ci_state_refresh(MOVIES, write=False, clock=case_context().clock, flow_bounds=case_context().caches.flow_bounds, runs=case_context().runs)
         s["latest"]["Decodo probe"] = {"number": 99, "conclusion": conclusion}
         A.ci_state_write(s)
         return s
 
     def tick(self, snap):
-        return A.red_tick(self.st, MOVIES, self.r.path, snap, now_=self.t[0], dispatch=False, registry=registry(A), ctx=case_context())
+        return A.red_tick(self.st, MOVIES, self.r.path, snap, now_=self.t[0], dispatch=False, registry=registry(A), blocker=case_context().caches.status.blocker, clock=case_context().clock, inbox=case_context().inbox,
+                lander_landed_at=case_context().caches.lander_landed_at, link_reads=case_context().caches.link_reads,
+                main_fetched=case_context().caches.main_fetched,
+                missing_row_said=case_context().caches.missing_row_said,
+                never_green_at=case_context().caches.never_green_at, retired=case_context().caches.retired,
+                runs=case_context().runs, trailer_fixes=case_context().caches.trailer_fixes)
 
     def test_the_block_lapses_when_the_probe_workflow_goes_green_and_the_red_is_verified(self):
         self.tick(self.snap("failure"))

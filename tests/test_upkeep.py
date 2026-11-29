@@ -61,8 +61,27 @@ class UpkeepTest(unittest.TestCase):
         self.assertEqual(self.closed, [done])
         self.assertIn("delete worktree /x/movies-wt-old [old] abc: merged", lines)
         self.assertEqual((os.path.exists(old), os.path.exists(new), os.path.exists(foreign)), (False, True, True))
-        self.assertIn("upkeep", [n for n, _ in A.sync_steps("/r", utmp, "o/r", *on_clock(A.Clock()), registry(A), ctx=case_context())])  # the laptop's, never ci-runner's
-        self.assertNotIn("upkeep", [n for n, _ in A.server_steps("/r", utmp, lambda f: f, *on_clock(A.Clock()), registry(A), ctx=case_context())])
+        self.assertIn("upkeep", [n for n, _ in A.sync_steps("/r", utmp, "o/r", *on_clock(A.Clock()), registry(A), bounded=case_context().caches.bounded, detached=case_context().runner.detached,
+                identity_known=case_context().caches.identity_known, landed_looked=case_context().caches.landed_looked,
+                machine=case_context().machine, production=case_context().caches.production,
+                ran_at=case_context().caches.ran_at, regen_answered=case_context().caches.regen_answered,
+                route_seen=case_context().caches.route_seen, runs=case_context().runs,
+                status=case_context().caches.status, tick_facts=case_context().caches.tick_facts,
+                zombies_seen=case_context().caches.zombies_seen)])  # the laptop's, never ci-runner's
+        self.assertNotIn("upkeep", [n for n, _ in A.server_steps("/r", utmp, lambda f: f, *on_clock(A.Clock()), registry(A), batch_said=case_context().caches.batch_said, behind_said=case_context().caches.behind_said,
+                blocker=case_context().caches.status.blocker, bounded=case_context().caches.bounded,
+                detached=case_context().runner.detached, flow_bounds=case_context().caches.flow_bounds,
+                identity_known=case_context().caches.identity_known, inbox=case_context().inbox,
+                kept_known=case_context().caches.kept_known, lander_landed_at=case_context().caches.lander_landed_at,
+                landed_looked=case_context().caches.landed_looked, link_reads=case_context().caches.link_reads,
+                machine=case_context().machine, main_fetched=case_context().caches.main_fetched,
+                missing_row_said=case_context().caches.missing_row_said,
+                never_green_at=case_context().caches.never_green_at, others_said=case_context().caches.others_said,
+                overlap_known=case_context().caches.overlap_known, policy_said=case_context().caches.policy_said,
+                production=case_context().caches.production, ran_at=case_context().caches.ran_at,
+                retired=case_context().caches.retired, runs=case_context().runs,
+                tick_facts=case_context().caches.tick_facts, trailer_fixes=case_context().caches.trailer_fixes,
+                zombies_seen=case_context().caches.zombies_seen)])
 
     def test_the_upkeep_runs_at_most_hourly_in_its_own_thread(self):
         runs = []

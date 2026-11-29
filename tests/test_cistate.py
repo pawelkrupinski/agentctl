@@ -29,7 +29,7 @@ class SnapshotTest(RedBase):
 
     def test_one_snapshot_drives_gate_and_reds_and_the_summary_names_the_non_gate_red(self):
         seed_gating_checks()  # Identity takes has no run here, so GitHub's list cannot name it: the name last read
-        snap = A.ci_state_refresh(MOVIES, ctx=case_context())
+        snap = A.ci_state_refresh(MOVIES, clock=case_context().clock, flow_bounds=case_context().caches.flow_bounds, runs=case_context().runs)
         self.assertTrue(os.path.exists(A.state_path()))
         self.put("runs.json", [])  # no runs to read: everything below reads the snapshot only
         case_context().runs.clear()
@@ -41,24 +41,24 @@ class SnapshotTest(RedBase):
 
     def test_no_red_anywhere_says_no_reds(self):
         self.put("runs.json", green_gate(self, self.sha))
-        snap = A.ci_state_refresh(MOVIES, ctx=case_context())
+        snap = A.ci_state_refresh(MOVIES, clock=case_context().clock, flow_bounds=case_context().caches.flow_bounds, runs=case_context().runs)
         self.assertEqual(A.ci_why(MOVIES, summary=True, snap=snap, repo=self.r.path, store=A.process_store(), **ci_why_reads())[1], "gate green · no reds")
 
     def test_a_red_beyond_the_cap_is_counted(self):
         extra = [run(80 + i, 3000 + i, f"Flow {i}", f"flow{i}.yml", self.sha, conclusion="failure") for i in range(5)]
         self.put("runs.json", green_gate(self, self.sha) + extra)
-        line = A.ci_why(MOVIES, summary=True, snap=A.ci_state_refresh(MOVIES, ctx=case_context()), repo=self.r.path, store=A.process_store(), **ci_why_reads())[1]
+        line = A.ci_why(MOVIES, summary=True, snap=A.ci_state_refresh(MOVIES, clock=case_context().clock, flow_bounds=case_context().caches.flow_bounds, runs=case_context().runs), repo=self.r.path, store=A.process_store(), **ci_why_reads())[1]
         self.assertIn("+2 more", line)
         self.assertNotIn("\n", line)
 
     def test_a_stale_snapshot_is_unread(self):
-        A.ci_state_refresh(MOVIES, ctx=case_context())
+        A.ci_state_refresh(MOVIES, clock=case_context().clock, flow_bounds=case_context().caches.flow_bounds, runs=case_context().runs)
         self.assertIsNotNone(A.ci_state_load(MOVIES))
         self.assertIsNone(A.ci_state_load(MOVIES, now=A.epoch_now() + A.CI_STATE_MAX_AGE + 5))
         self.assertIsNone(A.ci_state_load("x/y"))
 
     def test_the_processor_publishes_the_snapshot_time_so_an_old_one_ages_out_as_unread(self):
-        snap = A.ci_state_refresh(MOVIES, ctx=case_context())
+        snap = A.ci_state_refresh(MOVIES, clock=case_context().clock, flow_bounds=case_context().caches.flow_bounds, runs=case_context().runs)
         A.publish_gate_summary(MOVIES, "gate green · no reds", epoch=snap["at"] - 400)
         self.put("runs.json", "not json")
         rc, out = self.tool("ci-why", "--repo", "movies", "--summary", "--cached")
@@ -80,11 +80,11 @@ class SummaryLogReadsTest(RedBase):
         reads, real = [], A.read_log
         A.read_log = lambda o_r, *a: reads.append(a) or real(o_r, *a)
         try:
-            lines = [A.ci_why(MOVIES, summary=True, snap=A.ci_state_refresh(MOVIES, ctx=case_context()), repo=self.r.path, store=A.process_store(), **ci_why_reads())[1]
+            lines = [A.ci_why(MOVIES, summary=True, snap=A.ci_state_refresh(MOVIES, clock=case_context().clock, flow_bounds=case_context().caches.flow_bounds, runs=case_context().runs), repo=self.r.path, store=A.process_store(), **ci_why_reads())[1]
                      for _ in range(3)]
             self.assertEqual(len(reads), 1, reads)  # once per run: its signatures are cached (run_sigs)
             self.assertTrue(all(l.startswith("gate RED (main #20") for l in lines), lines)
-            full = A.ci_why(MOVIES, snap=A.ci_state_refresh(MOVIES, ctx=case_context()), repo=self.r.path, store=A.process_store(), **ci_why_reads())[1]
+            full = A.ci_why(MOVIES, snap=A.ci_state_refresh(MOVIES, clock=case_context().clock, flow_bounds=case_context().caches.flow_bounds, runs=case_context().runs), repo=self.r.path, store=A.process_store(), **ci_why_reads())[1]
             self.assertIn("FooSpec", full)  # `ci-why` itself still explains the run from its log
         finally:
             A.read_log = real

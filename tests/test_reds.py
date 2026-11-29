@@ -82,7 +82,7 @@ class RedsBase(RedBase):
 
     def snap(self):
         case_context().runs.clear()
-        return A.ci_state_refresh(MOVIES, ctx=case_context())  # written: a workflow_green probe reads it
+        return A.ci_state_refresh(MOVIES, clock=case_context().clock, flow_bounds=case_context().caches.flow_bounds, runs=case_context().runs)  # written: a workflow_green probe reads it
 
     def tool(self, *argv, cwd=None, clock=None):
         return super().tool(*argv, cwd=cwd, clock=clock or TickClock(self.t))
@@ -90,7 +90,12 @@ class RedsBase(RedBase):
     def tick(self, dispatch=False, advance=0, snap=True):
         self.t[0] += advance
         return A.red_tick(self.st, MOVIES, self.r.path, self.snap() if snap else None, now_=self.t[0], dispatch=dispatch,
-                          sync=True, registry=registry(A), ctx=case_context())  # this process plays both hosts: the server's tick and the sync's claims
+                          sync=True, registry=registry(A), blocker=case_context().caches.status.blocker, clock=case_context().clock, inbox=case_context().inbox,
+                                  lander_landed_at=case_context().caches.lander_landed_at, link_reads=case_context().caches.link_reads,
+                                  main_fetched=case_context().caches.main_fetched,
+                                  missing_row_said=case_context().caches.missing_row_said,
+                                  never_green_at=case_context().caches.never_green_at, retired=case_context().caches.retired,
+                                  runs=case_context().runs, trailer_fixes=case_context().caches.trailer_fixes)  # this process plays both hosts: the server's tick and the sync's claims
 
     def reds(self):
         return {it["data"]["key"]: it for it in self.st.items("red")}
@@ -404,7 +409,7 @@ class FixTest(RedsBase):
         self.tick(advance=3 * A.RED_FIX_GIVEUP)  # hours in the queue behind the red gate: still its holder
         self.assertEqual(self.only()["state"], "fix-pending")
         self.assertEqual(self.unheld(), [])
-        self.assertEqual(A.red_enforce(self.st, A.red_fix_facts(self.r.path, self.st, runs=case_context().runs, trailer_fixes=case_context().caches.trailer_fixes), self.t[0], ctx=case_context()), [])
+        self.assertEqual(A.red_enforce(self.st, A.red_fix_facts(self.r.path, self.st, runs=case_context().runs, trailer_fixes=case_context().caches.trailer_fixes), self.t[0], link_reads=case_context().caches.link_reads, runs=case_context().runs), [])
         e = A.ChangeRecords(self.st, d).get(e["id"])
         self.r.push(at=wt, ref=f"{sha}:main")  # landed: on main (a landed sha main lacks is no fix)
         e.update(status="landed", landed_sha=sha, landed_at=A.iso_at(self.t[0]))
@@ -492,7 +497,7 @@ class FixTest(RedsBase):
         self.assertEqual(facts["entries"], [])
         it = self.only()
         self.assertEqual(A.red_fix_held(it, self.t[0], facts, self.st, runs=case_context().runs, link_reads=case_context().caches.link_reads), f"fix {e['id']} checking")
-        self.assertEqual(A.red_enforce(self.st, facts, self.t[0], ctx=case_context()), [])
+        self.assertEqual(A.red_enforce(self.st, facts, self.t[0], link_reads=case_context().caches.link_reads, runs=case_context().runs), [])
         self.assertEqual(self.only()["state"], "fix-pending")
 
     def test_an_unread_queue_is_never_read_as_nothing_queued(self):
@@ -509,7 +514,7 @@ class FixTest(RedsBase):
         self.assertIn("Input/output error", facts["queue_unread"])
         self.t[0] += 3 * A.RED_FIX_GIVEUP
         self.assertIn(f"fix {e['id']} ", A.red_fix_held(self.only(), self.t[0], facts, self.st, runs=case_context().runs, link_reads=case_context().caches.link_reads) or "")
-        self.assertEqual(A.red_enforce(self.st, facts, self.t[0], ctx=case_context()), [])
+        self.assertEqual(A.red_enforce(self.st, facts, self.t[0], link_reads=case_context().caches.link_reads, runs=case_context().runs), [])
 
     def test_a_rejected_fix_past_the_requeue_grace_is_offered_again_naming_its_rejection(self):
         # 2026-11-22, Identity takes #349: its fix ...-779be4 was rejected at 04:28:56 (the landing check's itrest row);
@@ -522,7 +527,7 @@ class FixTest(RedsBase):
         self.tick(advance=60)
         self.assertEqual(self.only()["state"], "fix-pending")  # within the grace: its worktree may queue it again
         self.t[0] += A.RED_FIX_REQUEUE_GRACE  # the invariant meets it first (the red's own step raced the fixer's move)
-        acts = A.red_enforce(self.st, A.red_fix_facts(self.r.path, self.st, runs=case_context().runs, trailer_fixes=case_context().caches.trailer_fixes), self.t[0], ctx=case_context())
+        acts = A.red_enforce(self.st, A.red_fix_facts(self.r.path, self.st, runs=case_context().runs, trailer_fixes=case_context().caches.trailer_fixes), self.t[0], link_reads=case_context().caches.link_reads, runs=case_context().runs)
         self.assertEqual(len(acts), 1, acts)
         it = self.only()
         self.assertEqual(it["state"], "offered")
@@ -1259,8 +1264,8 @@ class OwnerTest(RedsBase):
         A.project_events(self.st)  # the projector writes the escalations into the inbox; the notifier tells
         self.assertTrue(any(str(e.get("verdict")).startswith("RED UNCLAIMED") for e in A.inbox_entries()))
         # one live notification per item (2026-11-03, W6 152): three re-escalations of one red pending at once are ONE
-        self.assertEqual(A.notify_escalations(self.st, ctx=case_context()), 1)
-        self.assertEqual(A.notify_escalations(self.st, ctx=case_context()), 0)  # once
+        self.assertEqual(A.notify_escalations(self.st, runs=case_context().runs), 1)
+        self.assertEqual(A.notify_escalations(self.st, runs=case_context().runs), 0)  # once
         wt = self.r.worktree("repo-wt-taker", branch="taker")
         self.assertEqual(self.tool("red", "claim", "20", "--repo", "movies", cwd=wt)[0], 0)
         self.t[0] = A.epoch_now()
@@ -1286,7 +1291,7 @@ class OwnerTest(RedsBase):
         saved = A.notify
         A.notify = lambda title, text, **kw: shown.append(text) or True
         try:
-            A.notify_escalations(self.st, ctx=case_context())
+            A.notify_escalations(self.st, runs=case_context().runs)
         finally:
             A.notify = saved
         self.assertEqual([x for x in shown if "UNCLAIMED" in x], [], shown)
@@ -1583,7 +1588,7 @@ class OldRedTest(RedsBase):
         it = self.stuck_verify("dispatched")
         A.red_move(self.st, it, "fix-pending", "fix None", data={"fix": None})
         self.assertEqual(len(self.unheld()), 1)
-        acts = A.red_enforce(self.st, {"entries": [], "landed": []}, self.t[0], ctx=case_context())
+        acts = A.red_enforce(self.st, {"entries": [], "landed": []}, self.t[0], link_reads=case_context().caches.link_reads, runs=case_context().runs)
         self.assertTrue(acts)
         self.assertEqual(self.only()["state"], "offered")
         self.assertEqual(self.unheld(), [])
@@ -2085,7 +2090,7 @@ class StuckLimitTest(unittest.TestCase):
             calls.append(name)
             return (history or {}).get(name, [])
         out = A.stuck_runs(lists, now_=self.NOW, o_r=MOVIES, jobs_of=jobs_of, queue=queue or {},
-                           history_of=history_of, timeout_of=lambda name: (timeouts or {}).get(name), ctx=case_context())
+                           history_of=history_of, timeout_of=lambda name: (timeouts or {}).get(name), clock=case_context().clock, flow_bounds=case_context().caches.flow_bounds, runs=case_context().runs)
         return out, calls
 
     def test_record_scrape_fixtures_172_is_judged_by_its_own_finished_runs(self):

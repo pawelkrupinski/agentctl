@@ -6,11 +6,11 @@ from typing import Any
 from agentctl.procrunner import ProcessRunner
 from agentctl.clock import Clock
 from agentctl.cliparser import parser
-from agentctl.cliprocess import command_store
+from agentctl.cliprocess import command_store, run_command
 from agentctl.cliwiring import wire_process
 from agentctl.invariantinputs import InvariantInputs
 from agentctl.cliregistry import condition_registry
-from agentctl.clihandlers import command_handlers, run_command
+from agentctl.clihandlers import command_handlers
 from agentctl.cliselftest import selftest
 
 

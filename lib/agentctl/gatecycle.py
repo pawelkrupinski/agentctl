@@ -3,32 +3,36 @@
 
 from typing import Any
 from agentctl.conditionregistry import ConditionRegistry
-from agentctl.tickknobs import knob_assign_bound
-from agentctl.core import print_error, run_bounded
 from agentctl.repos import slug
-from agentctl.gatesummary import publish_gate_summary
-from agentctl.context import Context
-from agentctl.cireport import ci_why
-from agentctl.redtickrun import red_tick_repo
+from agentctl.gateline import gate_skipped, publish_gate_line
+from agentctl.redtickrun import red_tick_bounded
+from agentctl.ciruns import CiRuns
+from agentctl.machine import MachineProbe
+from agentctl.clock import Clock
+from agentctl.ports import InboxSink
 from agentctl.branches import settle_and_route_branch_reds
 from agentctl.gatesnapshot import gate_snapshot
 
 
-def gate_publish_cycle(repo: str, store: Any, registry: ConditionRegistry, *, ctx: Context) -> None:
+def gate_publish_cycle(repo: str, store: Any, registry: ConditionRegistry, *, clock: Clock, runs: CiRuns, ran_at: dict[str, float],
+                       flow_bounds: dict[Any, Any], retired: dict[Any, Any], missing_row_said: set[str],
+                       never_green_at: dict[Any, Any], bounded: dict[str, Any], machine: MachineProbe, inbox: InboxSink,
+                       blocker: dict[str, Any], link_reads: dict[Any, Any], lander_landed_at: dict[Any, Any],
+                       main_fetched: dict[Any, Any], trailer_fixes: dict[Any, Any]) -> None:
     """One publish: the gate read once, the red tick on that snapshot, the summary line published, the branch reds
     settled and routed."""
     try:
         o_r = slug(repo)
-        snap = gate_snapshot(o_r, repo, store, ctx=ctx)
-        # THE RED TICK ON THIS SNAPSHOT before its line is published: every red it shows is an item, offered or
-        # held (never NOBODY). Bounded: a dispatch's worktree checkout finishes on the tick's own thread
-        if not run_bounded("red-tick", lambda: red_tick_repo(repo, store, registry, snap, ctx=ctx), knob_assign_bound(),
-                           ctx.caches.bounded):
-            print_error("red tick: still running; the gate line is published meanwhile")
-        _red, line = ci_why(o_r, summary=True, snap=snap, repo=repo, store=store, runs=ctx.runs, clock=ctx.clock, retired=ctx.caches.retired,
-                           missing_row_said=ctx.caches.missing_row_said, never_green_at=ctx.caches.never_green_at)
-        publish_gate_summary(o_r, line.splitlines()[-1], epoch=snap["at"])
+        snap = gate_snapshot(o_r, repo, store, clock=clock, flow_bounds=flow_bounds, ran_at=ran_at, runs=runs)
+        # THE RED TICK ON THIS SNAPSHOT before its line is published: every red it shows is an item, offered or held
+        # (never NOBODY)
+        red_tick_bounded(repo, store, registry, snap, clock=clock, runs=runs, ran_at=ran_at, retired=retired,
+                         missing_row_said=missing_row_said, never_green_at=never_green_at, bounded=bounded, machine=machine,
+                         inbox=inbox, blocker=blocker, link_reads=link_reads, lander_landed_at=lander_landed_at,
+                         main_fetched=main_fetched, trailer_fixes=trailer_fixes)
+        publish_gate_line(o_r, snap, repo, store, clock=clock, retired=retired, missing_row_said=missing_row_said,
+                          never_green_at=never_green_at, runs=runs)
     except (Exception, SystemExit) as e:
-        print_error(f"gate summary: skipped ({str(e).replace('agentctl: ', '')[:200]})")
+        gate_skipped(e)
         return
     settle_and_route_branch_reds(o_r, snap, store)

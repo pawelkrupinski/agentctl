@@ -21,11 +21,11 @@ ALERT_RED_PROBED = {"BLOCKED", "RED_BUDGET", "DIAGNOSED", "FIXER_FAILED", "FIX_F
                     "RED_BLAME", "RED_RELAND"} | ALERT_RED_KINDS
 
 
-def alert_context_get(ctx, name, load):
+def alert_context_get(pass_memo, name, load):
     """One read per reconcile pass of what several alerts' probes ask (the open reds, conditions, batches, the gate)."""
-    if name not in ctx:
-        ctx[name] = load()
-    return ctx[name]
+    if name not in pass_memo:
+        pass_memo[name] = load()
+    return pass_memo[name]
 
 
 def alert_open_reds(st):
@@ -71,8 +71,8 @@ class AlertClearing:
     """The condition an alert names, probed from its kind and verdict: one `applies_*` / probe pair per condition (a red,
     an orphan's worktree, a watch's gate, the network, a held batch), the first that applies deciding."""
 
-    def __init__(self, st: Any, item: str, e: dict[str, Any], t: float, ctx: dict[str, Any]) -> None:
-        self.st, self.item, self.t, self.ctx = st, item, t, ctx
+    def __init__(self, st: Any, item: str, e: dict[str, Any], t: float, pass_memo: dict[str, Any]) -> None:
+        self.st, self.item, self.t, self.pass_memo = st, item, t, pass_memo
         self.kind, self.verdict = alert_kind_of(e), str(e.get("verdict") or "")
         self.at = float(e.get("first_at") or e.get("at") or t)
 
@@ -83,7 +83,7 @@ class AlertClearing:
         v = self.verdict
         if not (re.search(r" #\d+", v) or re.search(r"\bdecide \w+", v)):
             return None
-        reds = alert_context_get(self.ctx, "reds", lambda: alert_open_reds(self.st))
+        reds = alert_context_get(self.pass_memo, "reds", lambda: alert_open_reds(self.st))
         return None if any(alert_red_named(r["data"], v) for r in reds) else "its red is closed (no open red names it)"
 
     def applies_orphan(self) -> bool:
@@ -99,7 +99,7 @@ class AlertClearing:
             return None
         if not os.path.isdir(wt):
             return "its worktree is gone"
-        probed = self.ctx.setdefault("probed", {})
+        probed = self.pass_memo.setdefault("probed", {})
         if self.t - float(probed.get(self.item) or 0) < knob_alert_orphan_probe():
             return None
         probed[self.item] = self.t
@@ -110,7 +110,7 @@ class AlertClearing:
         return self.verdict.startswith("WATCH UNKNOWN") or self.item.startswith("watch:")
 
     def gate_decided(self) -> str | None:
-        gate = alert_context_get(self.ctx, "gate", alert_gate)
+        gate = alert_context_get(self.pass_memo, "gate", alert_gate)
         return "a later gate run has decided (its commit is covered)" if alert_gate_decided_after(gate, self.at) else None
 
     def applies_network(self) -> bool:
@@ -119,7 +119,7 @@ class AlertClearing:
     def network_back(self) -> str | None:
         if self.t - self.at < knob_alert_network_grace():
             return None
-        conds = alert_context_get(self.ctx, "conditions", lambda: open_conditions(self.st))
+        conds = alert_context_get(self.pass_memo, "conditions", lambda: open_conditions(self.st))
         return None if any(c.get("kind") == "NETWORK" for c in conds) else "the network is back (no NETWORK condition open)"
 
     def applies_held(self) -> bool:
@@ -135,7 +135,7 @@ class AlertClearing:
         return (lambda b: b["id"] == bid) if bid else None
 
     def batch_moved(self) -> str | None:
-        held = alert_context_get(self.ctx, "held", lambda: self.st.items("batch", ["held"]))
+        held = alert_context_get(self.pass_memo, "held", lambda: self.st.items("batch", ["held"]))
         named = self._batch_named()
         if named is None:
             return None
@@ -148,6 +148,6 @@ class AlertClearing:
         return next((probe() for applies, probe in cases if applies()), None)
 
 
-def alert_probe_cleared(st: Any, item: str, e: dict[str, Any], t: float, ctx: dict[str, Any]) -> str | None:
+def alert_probe_cleared(st: Any, item: str, e: dict[str, Any], t: float, pass_memo: dict[str, Any]) -> str | None:
     """Why the alert's condition has cleared, or None (still live, or nothing to tell by)."""
-    return AlertClearing(st, item, e, t, ctx).cleared()
+    return AlertClearing(st, item, e, t, pass_memo).cleared()

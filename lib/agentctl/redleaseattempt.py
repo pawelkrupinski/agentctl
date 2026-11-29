@@ -7,7 +7,7 @@ from typing import Any
 from agentctl.core import remote
 from agentctl.claudefiles import claude_limit, claude_limit_reset
 from agentctl.allowedpaths import allowed_path
-from agentctl.context import Context
+from agentctl.ports import RunsReader
 from agentctl.onmain import landed_state
 from agentctl.leases import lease_meta
 from agentctl.fixeroutcome import GAVE_UP_DECIDE, GAVE_UP_FIXED
@@ -43,8 +43,9 @@ class LeaseAttempt:
     needs the owner's decision: AN ATTEMPT IS A FIXER THAT TRIED AND FAILED TO FIX): the verdict in its history, what
     the end changes on the red (`upd`) and when it is dispatched next. The lease-end stages read it."""
 
-    def __init__(self, store: Any, it: dict[str, Any], row: Any, block: Any, t: float, repo: Any, *, ctx: Context) -> None:
-        self.ctx = ctx
+    def __init__(self, store: Any, it: dict[str, Any], row: Any, block: Any, t: float, repo: Any, *, link_reads: dict[Any, Any],
+                 runs: RunsReader) -> None:
+        self.link_reads, self.runs = link_reads, runs
         self.store, self.it, self.block, self.t, self.repo = store, it, block, t, repo
         self.d = it["data"]
         self.h = red_history(row, t)

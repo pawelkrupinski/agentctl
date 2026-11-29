@@ -99,7 +99,13 @@ class SyncWritesTheStoreTest(PinsBase):
 
     def test_the_sync_loop_has_a_bounded_pins_step(self):
         self.laptop()
-        step = dict(A.sync_steps(self.repo, self.tmp, MOVIES, *on_clock(A.Clock()), registry(A), ctx=case_context()))["pins"]
+        step = dict(A.sync_steps(self.repo, self.tmp, MOVIES, *on_clock(A.Clock()), registry(A), bounded=case_context().caches.bounded, detached=case_context().runner.detached,
+                identity_known=case_context().caches.identity_known, landed_looked=case_context().caches.landed_looked,
+                machine=case_context().machine, production=case_context().caches.production,
+                ran_at=case_context().caches.ran_at, regen_answered=case_context().caches.regen_answered,
+                route_seen=case_context().caches.route_seen, runs=case_context().runs,
+                status=case_context().caches.status, tick_facts=case_context().caches.tick_facts,
+                zombies_seen=case_context().caches.zombies_seen))["pins"]
         step()
         case_context().caches.bounded["pins"].join(10)
         self.assertEqual(self.stored()["pins"], {"pl": "528", "de": "528"})

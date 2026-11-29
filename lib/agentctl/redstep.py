@@ -28,7 +28,7 @@ class RedStep:
             done = early()
             if done is not None:
                 return done
-        i.acts += red_main_verify(i.store, i.it, i.repo, i.o_r, i.t, inbox=i.ctx.inbox, runs=i.ctx.runs) or []
+        i.acts += red_main_verify(i.store, i.it, i.repo, i.o_r, i.t, inbox=i.inbox, runs=i.runs) or []
         if i.acts:  # its version moved: read again
             i.reread()
         for early in (partial(dispatch_on_again, i), self.evidence.old_run):
@@ -42,8 +42,9 @@ class RedStep:
     def pending(self) -> Any:
         """Judge a fix-pending red on this tick (FixPending's stages): the lines of what it did."""
         i = self.item
-        return FixPending(i.store, i.it, i.fix, i.gone, i.obs, i.snap, i.facts, i.repo, i.o_r, i.t, ctx=i.ctx).run()
+        return FixPending(i.store, i.it, i.fix, i.gone, i.obs, i.snap, i.facts, i.repo, i.o_r, i.t, inbox=i.inbox, runs=i.runs).run()
 
 
-def red_step(store, it, obs, snap, facts, repo, o_r, t, *, ctx):
-    return RedStep(RedStepItem(store, it, obs, snap, facts, repo, o_r, t, ctx=ctx)).run()
+def red_step(store, it, obs, snap, facts, repo, o_r, t, *, clock, inbox, link_reads, retired, runs):
+    return RedStep(RedStepItem(store, it, obs, snap, facts, repo, o_r, t, clock=clock, inbox=inbox, link_reads=link_reads,
+                               retired=retired, runs=runs)).run()

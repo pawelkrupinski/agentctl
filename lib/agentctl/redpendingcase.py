@@ -4,7 +4,7 @@
 from typing import Any
 from agentctl.timefmt import iso_at, parse_time
 from agentctl.redknobs import knob_red_fix_giveup
-from agentctl.context import Context
+from agentctl.ports import InboxSink, RunsReader
 from agentctl.redrecord import red_what
 from agentctl.red import red_move, red_stop_holder
 from agentctl.redoffer import red_offer
@@ -16,8 +16,8 @@ class PendingCase:
     what a stage may do with it (refresh it, offer it again, verify it, give it up)."""
 
     def __init__(self, store: Any, it: dict[str, Any], fix: Any, gone: Any, obs: Any, snap: Any, facts: Any, repo: Any,
-                 o_r: Any, t: float, *, ctx: Context) -> None:
-        self.ctx = ctx
+                 o_r: Any, t: float, *, inbox: InboxSink, runs: RunsReader) -> None:
+        self.inbox, self.runs = inbox, runs
         self.store, self.fix, self.gone, self.obs, self.snap = store, fix, gone, obs, snap
         self.facts, self.repo, self.o_r, self.t = facts, repo, o_r, t
         self.it = it
@@ -67,7 +67,7 @@ class PendingCase:
 
     def fix_ok(self, line: str, close: bool = True, stop: tuple[str, str] | None = None) -> list[str]:
         """FIX OK: the red is verified and the owner told."""
-        self.ctx.inbox.write("red", line, [line], [], 0)
+        self.inbox.write("red", line, [line], [], 0)
         if close:
             self.store.close_offer(f"red:{self.it['id']}", "verified")
         if stop:

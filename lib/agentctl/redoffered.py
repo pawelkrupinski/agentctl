@@ -35,7 +35,7 @@ class RedOffered:
         i = self.item
         store, it, d, row = i.store, i.it, i.d, i.row
         if i.gone and not i.fix:
-            return i.cleared() + red_flake_check(store, it, i.snap, i.repo, i.facts, inbox=i.ctx.inbox, runs=i.ctx.runs)
+            return i.cleared() + red_flake_check(store, it, i.snap, i.repo, i.facts, inbox=i.inbox, runs=i.runs)
         if i.fix:
             store.close_offer(f"red:{it['id']}", "fix-pending")
             return i.fix_pending()
@@ -55,7 +55,7 @@ class RedOffered:
         store, it, d, row = i.store, i.it, i.d, i.row
         if row and float(lease_meta(row).get("released_at") or 0) > it["entered_at"] and \
                 float(row.get("acquired_at") or 0) >= it["entered_at"] and not red_lease_read(d, row):
-            return red_lease_ended(store, it, row, i.block, i.t, i.repo, ctx=i.ctx)
+            return red_lease_ended(store, it, row, i.block, i.t, i.repo, link_reads=i.link_reads, runs=i.runs)
         if i.block:
             store.close_offer(f"red:{it['id']}", "blocked")
             red_move(store, it, "blocked-external", f"{red_what(d)}: {i.block['text']}",
