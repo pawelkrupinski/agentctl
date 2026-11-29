@@ -92,7 +92,9 @@ mypy-errors	culpritnote	4
 mypy-errors	culpritrevert	11
 mypy-errors	dispatchcmd	9
 mypy-errors	dispatchrun	5
-mypy-errors	entrychecks	13
+mypy-errors	entrychecks	8
+mypy-errors	entryjoin	4
+mypy-errors	entrylocalchecks	1
 mypy-errors	envcheck	3
 mypy-errors	eventprojection	10
 mypy-errors	explorer	14

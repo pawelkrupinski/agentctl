@@ -9,8 +9,8 @@ from agentctl.redfixes import fixes_of
 from agentctl.redland import may_land_on_red
 from agentctl.changekind import facts_for
 from agentctl.waiting import must_wait, waiting_commits
-from agentctl.entrychecks import queue_join
 from agentctl.redgatereds import gate_reds
+from agentctl.entryjoin import queue_join
 
 
 class GateWait:

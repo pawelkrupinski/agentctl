@@ -60,8 +60,9 @@ effect	lib/agentctl/cpu.py:files	3
 effect	lib/agentctl/deletions.py:files	1
 effect	lib/agentctl/dispatchrun.py	1
 effect	lib/agentctl/entrychecks.py	1
-effect	lib/agentctl/entrychecks.py:files	2
+effect	lib/agentctl/entrychecks.py:files	1
 effect	lib/agentctl/entryfiles.py:files	3
+effect	lib/agentctl/entrylocalchecks.py:files	1
 effect	lib/agentctl/envcheck.py:files	1
 effect	lib/agentctl/eventprojection.py:files	1
 effect	lib/agentctl/explorer.py:files	2
@@ -291,7 +292,6 @@ fanout	lib/agentctl/changesubmit.py	11
 fanout	lib/agentctl/checkslot.py	10
 fanout	lib/agentctl/ciwhy.py	10
 fanout	lib/agentctl/conditions.py	10
-fanout	lib/agentctl/entrychecks.py	14
 fanout	lib/agentctl/eventprojection.py	12
 fanout	lib/agentctl/fixerprompt.py	12
 fanout	lib/agentctl/fixersession.py	11
@@ -421,9 +421,9 @@ mixed	lib/agentctl/cpu.py:machine_busy_cores	8
 mixed	lib/agentctl/dispatchrun.py:cancel_run	3
 mixed	lib/agentctl/dispatchrun.py:dispatch_run	7
 mixed	lib/agentctl/dispatchrun.py:dispatched_run_id	7
-mixed	lib/agentctl/entrychecks.py:local_entry_checks	6
 mixed	lib/agentctl/entryfiles.py:decided_entry_files	4
 mixed	lib/agentctl/entryfiles.py:expire_entry_files	5
+mixed	lib/agentctl/entrylocalchecks.py:local_entry_checks	6
 mixed	lib/agentctl/envcheck.py:which_in	4
 mixed	lib/agentctl/eventprojection.py:_new_inbox_record	7
 mixed	lib/agentctl/explorer.py:_write_flips_asset	3
