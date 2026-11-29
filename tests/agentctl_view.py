@@ -29,7 +29,7 @@ class View(types.ModuleType):
         super().__setattr__(name, value)
         if isinstance(value, types.ModuleType) and value.__name__ == f"agentctl.{name}":
             return  # the import system binding a submodule on its package: no patch (policy.py defines `policy`)
-        for mod in modules_loaded(self):
+        for mod in binding_modules(self, name):
             if name in mod.__dict__:
                 setattr(mod, name, value)
 
@@ -37,6 +37,19 @@ class View(types.ModuleType):
         super().__delattr__(name)
         for mod in modules_loaded(self):
             mod.__dict__.pop(name, None)
+
+
+def binding_modules(pkg, name):
+    """The modules binding `name`: an index of the names each module defines, filled on first use so a patch reads the
+    few modules binding its name, not all ~500 each time (a golden case patches ~30 names, 10000 cases: the scan alone
+    was 40 s). A name no module binds is scanned for again each time, never remembered empty."""
+    index = pkg.__dict__.setdefault("_binding_index", {})
+    if name not in index:
+        found = [m for m in modules_loaded(pkg) if name in m.__dict__]
+        if not found:
+            return found
+        index[name] = found
+    return index[name]
 
 
 def modules_loaded(pkg):
