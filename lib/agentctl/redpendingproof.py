@@ -2,7 +2,6 @@
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
 from typing import Any
-from agentctl.redpendingcase import PendingCase
 from agentctl.workflows import LOCAL_FLOW
 from agentctl.onmain import contains_local
 from agentctl.redrecord import RED_RECURRING, lease_is_live, red_lease
@@ -10,7 +9,8 @@ from agentctl.red import fix_failed_said, red_close, red_keep_holder, red_move, 
 from agentctl.redfixes import red_refuted_with
 from agentctl.landwatchlook import WATCH_SLACK
 from agentctl.redoffer import red_offer
-from agentctl.blame import blame_refuted
+from agentctl.redpendingcase import PendingCase
+from agentctl.blameverdict import blame_refuted
 
 
 class FixProof:

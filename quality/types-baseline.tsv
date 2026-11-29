@@ -41,10 +41,12 @@ mypy-errors	batchtick	2
 mypy-errors	batchtree	7
 mypy-errors	batchwaiting	1
 mypy-errors	beats	4
-mypy-errors	blame	36
+mypy-errors	blame	26
 mypy-errors	blameopen	11
+mypy-errors	blameprobe	7
 mypy-errors	blamerecords	3
 mypy-errors	blamerefusal	6
+mypy-errors	blameverdict	3
 mypy-errors	blameworktree	6
 mypy-errors	branches	17
 mypy-errors	branchinputs	14

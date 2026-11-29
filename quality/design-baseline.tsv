@@ -31,7 +31,7 @@ effect	lib/agentctl/batchlocal.py:files	1
 effect	lib/agentctl/batchpushready.py:files	1
 effect	lib/agentctl/batchpushrun.py:files	2
 effect	lib/agentctl/beats.py:files	3
-effect	lib/agentctl/blame.py:files	2
+effect	lib/agentctl/blameprobe.py:files	2
 effect	lib/agentctl/blamerefusal.py	1
 effect	lib/agentctl/blamewithdrawn.py:files	1
 effect	lib/agentctl/blameworktree.py:files	1
@@ -288,7 +288,6 @@ effect	quality/typecheck.py	1
 effect	quality/typecheck.py:files	3
 fanout	lib/agentctl/alertclear.py	12
 fanout	lib/agentctl/batchselect.py	12
-fanout	lib/agentctl/blame.py	14
 fanout	lib/agentctl/changesubmit.py	11
 fanout	lib/agentctl/checkslot.py	10
 fanout	lib/agentctl/ciwhy.py	10

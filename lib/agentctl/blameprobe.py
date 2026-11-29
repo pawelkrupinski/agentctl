@@ -1,0 +1,35 @@
+# agentctl, part `blameprobe`: a culprit search's CI probe, started: its boundary, its tokens and the process that runs it
+# A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
+
+import os
+import subprocess
+import sys
+from agentctl.selfcode import TOOL_PATH
+from agentctl.clock import epoch_now
+from agentctl.core import spawn_detached
+from agentctl.procs import process_start
+from agentctl.paths import reds_dir
+from agentctl.redrepos import red_repo_tag
+from agentctl.blameopen import PATHISH, TEST_TOKEN
+
+
+def blame_boundary(b, i):
+    return b["base"] if i == 0 else b["groups"][i - 1]["end"]
+
+
+# -- the probes: a detached `agentctl red probe` per boundary, its verdict in a JSON file
+def blame_probe_start(repo, o_r, d, b, i):
+    num = (b.get("run") or {}).get("number")
+    out = reds_dir(red_repo_tag(o_r, num), f"blame-{i}-{os.urandom(2).hex()}.json")
+    os.makedirs(os.path.dirname(out), exist_ok=True)
+    argv = [sys.executable, TOOL_PATH, "red", "probe", "--kind", b["kind"], "--repo", repo, "--commit",
+            blame_boundary(b, i), "--run", str(num), "--out", out, "--tokens", " ".join(blame_tokens(d))]
+    with open(out[:-5] + ".log", "a") as logf:
+        p = spawn_detached(argv, cwd=repo, stdin=subprocess.DEVNULL, stdout=logf, stderr=logf, start_new_session=True)
+    return {"boundary": i, "commit": blame_boundary(b, i), "out": out, "pid": p.pid, "process_start": process_start(p.pid),
+            "at": epoch_now(), "kind": b["kind"]}
+
+
+def blame_tokens(d):
+    line = " ".join([str(d.get("line") or "")])
+    return sorted(set(TEST_TOKEN.findall(line)) | {os.path.basename(p) for p in PATHISH.findall(line)})

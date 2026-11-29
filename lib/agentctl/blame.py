@@ -1,32 +1,18 @@
 # agentctl, part `blame`: the culprit search: the boundaries of a red's range, probed one by one until the change that turned it red is found
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
-from agentctl.statefile import note_failure, read_record
-from agentctl.selfcode import TOOL_PATH
-from agentctl.clock import epoch_now
-from agentctl.blameknobs import knob_blame_max, knob_blame_probe_wall, knob_blame_probes
-from agentctl.core import git, spawn_detached
-from agentctl.procs import process_start, record_alive
+from agentctl.blameknobs import knob_blame_max, knob_blame_probes
 from agentctl.agewords import fmt_age
-from agentctl.paths import reds_dir
 from agentctl.inboxentry import inbox_write
-from agentctl.redrepos import red_repo_tag
 from agentctl.lander import blame_change_name, blame_decision
-from agentctl.blameopen import CONVERGENCE_FLOWS, PATHISH, TEST_TOKEN
+from agentctl.blameopen import CONVERGENCE_FLOWS
 from agentctl.redrecord import red_what
 from agentctl.redoffer import red_offer
 from agentctl.fixerdispatchlog import red_dispatch_log
-import os
 import re
-import signal
-import subprocess
-import sys
-import time
 from typing import Any
-
-
-def blame_boundary(b, i):
-    return b["base"] if i == 0 else b["groups"][i - 1]["end"]
+from agentctl.blameprobe import blame_boundary, blame_probe_start
+from agentctl.blameverdict import blame_probe_result, blame_probe_stop
 
 
 def blame_next(b):
@@ -216,54 +202,3 @@ def _blame_probe_line(store: Any, it: Any, repo: Any, o_r: Any, b: Any, i: Any) 
     return [line]
 
 
-# -- the probes: a detached `agentctl red probe` per boundary, its verdict in a JSON file
-def blame_probe_start(repo, o_r, d, b, i):
-    num = (b.get("run") or {}).get("number")
-    out = reds_dir(red_repo_tag(o_r, num), f"blame-{i}-{os.urandom(2).hex()}.json")
-    os.makedirs(os.path.dirname(out), exist_ok=True)
-    argv = [sys.executable, TOOL_PATH, "red", "probe", "--kind", b["kind"], "--repo", repo, "--commit",
-            blame_boundary(b, i), "--run", str(num), "--out", out, "--tokens", " ".join(blame_tokens(d))]
-    with open(out[:-5] + ".log", "a") as logf:
-        p = spawn_detached(argv, cwd=repo, stdin=subprocess.DEVNULL, stdout=logf, stderr=logf, start_new_session=True)
-    return {"boundary": i, "commit": blame_boundary(b, i), "out": out, "pid": p.pid, "process_start": process_start(p.pid),
-            "at": epoch_now(), "kind": b["kind"]}
-
-
-def blame_tokens(d):
-    line = " ".join([str(d.get("line") or "")])
-    return sorted(set(TEST_TOKEN.findall(line)) | {os.path.basename(p) for p in PATHISH.findall(line)})
-
-
-def blame_probe_result(p, t):
-    """The probe's verdict ({verdict: pass|fail|none, evidence, ci: True}), or None while it runs."""
-    rec = read_record(p.get("out"))
-    if rec and rec.get("verdict"):
-        return {**rec, "ci": True}
-    if p.get("pid") and record_alive(p):
-        if t - float(p.get("at") or t) > knob_blame_probe_wall() + 300:
-            blame_probe_stop(p)
-            return {"verdict": "none", "evidence": "the probe ran past its wall time", "ci": True}
-        return None
-    return {"verdict": "none", "evidence": "the probe ended with no verdict (see its .log)", "ci": True}
-
-
-def blame_probe_stop(p):
-    if p and p.get("pid") and int(p["pid"]) != os.getpid() and record_alive(p):
-        try:
-            os.killpg(int(p["pid"]), signal.SIGTERM)
-        except ProcessLookupError:
-            pass
-        except OSError as e:
-            note_failure("blame probe not signalled", e)
-
-
-def blame_refuted(repo: Any, b: Any, sha: Any) -> Any:
-    """The landed fix `sha` that a run refuted is this red's revert (its `Reverts-Change:` trailer): the culprit was
-    wrong. The blame, marked refuted with the reland due -- the laptop's dispatcher relands it (blame_reland)."""
-    if (b or {}).get("state") != "confirmed" or not (b.get("revert") or {}).get("ok") or not sha:
-        return None
-    body = git(repo, "log", "-1", "--format=%B", sha, check=False).stdout if repo else ""
-    if "Reverts-Change:" not in body:
-        return None
-    return dict(b, state="refuted", why=f"its revert {sha[:10]} did not clear the red: the culprit was wrong",
-                revert=dict(b["revert"], landed=sha), reland_due=sha)
