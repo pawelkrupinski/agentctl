@@ -6,9 +6,9 @@ from agentctl.core import git, remote
 from agentctl.batchitem import batch_move
 from agentctl.queueslots import check_tree, check_tree_slot
 from agentctl.waiting import batch_order, must_wait
-from agentctl.batchrun import assemble
 from agentctl.batch import waiting_batch_max
 from agentctl.batchexecutor import spawn_batch_executor
+from agentctl.batchtree import assemble
 
 
 # THE BATCH IS THE MECHANISM (the owner, 2026-11-20: "batching waiting changes ... structurally, not just now"). While

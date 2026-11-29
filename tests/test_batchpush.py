@@ -18,6 +18,12 @@ from test_agentctl import A  # noqa: E402,F401 (puts lib on the path)
 TIP, BASE = "t" * 40, "b" * 40
 
 
+def parts(module):
+    """The modules the push lives in (batchpush: the entry and the class; batchpushready: what must hold before the push;
+    batchpushrun: the push and the verdicts): a name a fake replaces is replaced in each of them that binds it."""
+    return [module] + [importlib.import_module(f"agentctl.{n}") for n in ("batchpushready", "batchpushrun")]
+
+
 def run_push(module, script):
     """push_batch_item(repo, d, st, it) with the script's answers: (its return, the log, the checks.log text)."""
     log = []
@@ -97,7 +103,9 @@ def run_push(module, script):
             "batch_move": rec("batch_move", lambda st, it, to, data=None, text=None, severity=None, cause=None: {"id": it["id"]}),
         }
         for name, fake in patches.items():
-            stack.enter_context(mock.patch.object(module, name, fake))
+            for part in parts(module):
+                if hasattr(part, name):
+                    stack.enter_context(mock.patch.object(part, name, fake))
         it = {"id": "b1", "state": "pushing", "data": {"tip": TIP, "base": BASE, "tree": "7", "members": script.get("listed", ["a", "b"]),
                                                        **script.get("data", {})}}
         got = module.push_batch_item("REPO", d, Store(), it)

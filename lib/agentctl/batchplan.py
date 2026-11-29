@@ -2,14 +2,15 @@
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
 from typing import Any, NamedTuple
+from agentctl.clock import epoch_now
+from agentctl.waitingdir import ChangeRecords, wlog
 from agentctl.context import Context
-from agentctl.batchitem import new_batch
-from agentctl.batchrun import unread_note
+from agentctl.conditions import condition_item_of, open_condition, probe_gate_read, run_probe
+from agentctl.batchitem import current_batch, new_batch
+from agentctl.waiting import GATE_UNREAD, unread_why
+from agentctl.batchselect import backlog_min
 from agentctl.batchwaiting import batch_ready_now, gate_fix_waits, waiting_after_release
 from agentctl.batchformed import batch_formed, batch_forming
-from agentctl.waitingdir import ChangeRecords
-from agentctl.batchitem import current_batch
-from agentctl.batchselect import backlog_min
 
 
 class BatchTick(NamedTuple):
@@ -52,3 +53,15 @@ def batch_work(st: Any, d: str) -> tuple[Any, bool]:
     backlog = not waiting and not it and \
         sum(1 for e in ChangeRecords(st, d).queued() if e.get("status") in ("queued", "checked")) >= backlog_min()
     return it, bool(waiting or it or backlog)
+
+
+def unread_note(d, reds, entries, st) -> None:
+    """The gate unread while changes wait: once per unread spell, an UNKNOWN inbox entry (they would wait unseen)."""
+    if GATE_UNREAD not in reds or condition_item_of(st, "gate-unread-waiting"):
+        return
+    wlog(d, f"the gate is unread ({unread_why(reds)}): taken as red")
+    open_condition("UNKNOWN", f"UNKNOWN: the waiting processor cannot read the gate ({unread_why(reds)}); {len(entries)} "
+                              "change(s) wait, taken as red. Hand it the token: `~/bin/agentctl land status` from a "
+                              "session with the vault unlocked",
+                   run_probe(probe_gate_read, {"since": epoch_now()}), [], key="gate-unread-waiting", command="waiting",
+                   exit_code=2, cwd=entries[0].get("worktree") if entries else None, store=st)

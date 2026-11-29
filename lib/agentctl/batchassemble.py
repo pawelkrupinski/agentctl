@@ -5,9 +5,9 @@ from typing import Any, NamedTuple
 from agentctl.core import git, remote
 from agentctl.batchitem import batch_move
 from agentctl.queueslots import check_tree, check_tree_slot
-from agentctl.batchrun import assemble
 from agentctl.queuebatchfirst import DEEP_BATCHES
 from agentctl.batchrounds import batch_round_depth, union_base
+from agentctl.batchtree import assemble
 from agentctl.batchplan import BatchTick
 from agentctl.batchassembled import batch_assembled
 
