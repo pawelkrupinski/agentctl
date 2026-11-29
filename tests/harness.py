@@ -21,7 +21,7 @@ No test depends on the machine it runs on (docs/simplification-2026-10.md, Agent
 - NO THREAD OUTLIVES ITS TEST: a test that leaves a thread it started running (past THREAD_GRACE s after it ends)
   fails, naming it. 2026-11-26 (tests #289 / #285): status reads left sleeping by test_real_elapsed called epoch_now()
   seconds later inside the next test in the worker, a golden faking it, and its digest moved."""
-import functools, json, os, shutil, signal, subprocess, sys, tempfile, threading, time, types, unittest
+import json, os, shutil, signal, subprocess, sys, tempfile, threading, time, types, unittest
 
 REAL_HOME = os.path.expanduser("~")
 # python3 is the interpreter running the tests (agentctl's `#!/usr/bin/env python3` children run on it too); node: the
@@ -274,62 +274,6 @@ def case_inputs(clock, store):
     return sys.modules["agentctl.invariantinputs"].InvariantInputs(
         clock, store, ctx.machine, ctx.runs, caches.tick_facts, caches.landed_looked, caches.link_reads, caches.production,
         caches.identity_known)
-
-
-def landing_reads():
-    """The reads the red-landing rule takes (redland.may_land_on_red): the running test's CI reader and production memo."""
-    return {"runs": case_context().runs, "production": case_context().caches.production}
-
-
-def liveness_reads():
-    """The reads the red-fix liveness line takes (redfixinvariant.red_fix_liveness): the running test's clock, CI reader and three memos."""
-    ctx = case_context()
-    return {"clock": ctx.clock, "runs": ctx.runs, "tick_facts": ctx.caches.tick_facts, "production": ctx.caches.production,
-            "identity_known": ctx.caches.identity_known}
-
-
-def status_text_reads():
-    """The reads the red status's text takes (redstatus.red_status_text): the running test's clock, CI reader, machine and four memos."""
-    ctx = case_context()
-    return {**liveness_reads(), "machine": ctx.machine, "status_memos": ctx.caches.status}
-
-
-def red_status_reads():
-    """The reads `red status` takes (redstatus.red_status): the running test's time and its red status text reader."""
-    return {"now": case_context().clock.time, "text_of": functools.partial(sys.modules["agentctl.redstatus"].red_status_text, **status_text_reads())}
-
-
-def classify_reads():
-    """The reads a change's kind takes (changekind.classify_change): the running test's clock, CI reader and two memos."""
-    ctx = case_context()
-    return {"clock": ctx.clock, "runs": ctx.runs, "production": ctx.caches.production,
-            "identity_known": ctx.caches.identity_known}
-
-
-def ci_why_reads():
-    """The five reads ci_why takes (its keyword arguments): the running test's CI reader, clock and memos."""
-    ctx = case_context()
-    return {"runs": ctx.runs, "clock": ctx.clock, "retired": ctx.caches.retired, "missing_row_said": ctx.caches.missing_row_said,
-            "never_green_at": ctx.caches.never_green_at}
-
-
-def must_wait_reads():
-    """The reads the red-landing waits take (waiting.must_wait, batch_order, govclass.gov_class_of): the running test's
-    queue-facts memo, CI reader and production memo."""
-    ctx = case_context()
-    return {"tick_facts": ctx.caches.tick_facts, "runs": ctx.runs, "production": ctx.caches.production}
-
-
-def gate_reads():
-    """The reads the gate's reds take (redgatereds.gate_reds): the running test's CI reader and missing-row memo."""
-    return {"runs": case_context().runs, "missing_row_said": case_context().caches.missing_row_said}
-
-
-def wr_reads():
-    """The reads WR takes (redfixinvariant.inv_wr): the running test's CI reader and memos."""
-    ctx = case_context()
-    return {"runs": ctx.runs, "tick_facts": ctx.caches.tick_facts, "production": ctx.caches.production,
-            "identity_known": ctx.caches.identity_known}
 
 
 def _reset_process_state():

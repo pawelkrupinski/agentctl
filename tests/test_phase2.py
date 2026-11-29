@@ -8,7 +8,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from test_agentctl import A, seed_gating_checks  # noqa: E402
 from status_helpers import status_line  # noqa: E402
-from harness import case_context, red_status_reads  # noqa: E402
+from harness import case_context  # noqa: E402
 from fake_probes import registry  # noqa: E402
 from fake_clock import FakeClock, on_clock  # noqa: E402
 
@@ -672,7 +672,7 @@ class RedFamilyTest(Phase2Base):
         self.assertEqual([o["picture"]["key"] for o, _x in self.spawned], ["v2"])  # the rest gets its own fixer
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
-            A.red_status(self.st, **red_status_reads())
+            A.red_status(self.st, now=case_context().clock.time, text_of=lambda store, verbose=False: A.red_status_text(store, verbose, clock=case_context().clock, runs=case_context().runs, tick_facts=case_context().caches.tick_facts, production=case_context().caches.production, identity_known=case_context().caches.identity_known, machine=case_context().machine, status_memos=case_context().caches.status))
         self.assertIn("family convergence: 2 open red(s), ONE fixer: laptop:fixer:red-a07-5", out.getvalue())
         self.assertIn("[convergence]", out.getvalue())
         self.assertEqual(A.status_reds(self.st, t)[0]["family"], "convergence")

@@ -24,7 +24,7 @@ import functools, hashlib, json, os, random, re, shutil, subprocess, sys, tempfi
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from test_agentctl import A  # noqa: E402
-from harness import case_context, must_wait_reads  # noqa: E402
+from harness import case_context  # noqa: E402
 from fake_probes import probe, registry  # noqa: E402
 from fake_clock import FakeClock, on_clock  # noqa: E402
 
@@ -725,7 +725,7 @@ class Sim:
             raise Violation(f"(sim) run_watched step {step} is not modelled")
         sha = argv[3].split(":", 1)[0]
         commits = self.chain(self.main, sha)
-        if self.reds and A.must_wait(self.repo, commits, self.reds, self.store, **must_wait_reads()):
+        if self.reds and A.must_wait(self.repo, commits, self.reds, self.store, tick_facts=case_context().caches.tick_facts, runs=case_context().runs, production=case_context().caches.production):
             return 1, "pre-push: main is red: only a fix may land\n"
         if self.main not in self.anc(sha):
             return 1, " ! [rejected] main -> main (non-fast-forward)\n"

@@ -15,7 +15,7 @@ import os, sys, unittest
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from test_agentctl import A, put_change  # noqa: E402
-from harness import case_context, wr_reads  # noqa: E402
+from harness import case_context  # noqa: E402
 from fake_clock import on_clock  # noqa: E402
 import test_queue  # noqa: E402
 from test_waiting import assert_queued_line_names_no_verdict  # noqa: E402
@@ -225,7 +225,7 @@ class RedFixLandsFastTest(test_queue.QueueTest):
     def test_watchdog_wr_escalates_a_red_fix_waiting_on_green_or_queued_too_long(self):
         st = A.process_store()
         st.put_item("change", "c-fix", "waiting", {"fixes": ["7"], "submitted_at": A.epoch_now()})
-        ok, why = A.inv_wr(A.Clock(), st=st, reds={"7"}, **wr_reads())
+        ok, why = A.inv_wr(A.Clock(), st=st, reds={"7"}, runs=case_context().runs, tick_facts=case_context().caches.tick_facts, production=case_context().caches.production, identity_known=case_context().caches.identity_known)
         self.assertFalse(ok, why)
         self.assertIn("c-fix", why)
         self.assertIn("waiting for main to turn green", why)
@@ -234,11 +234,11 @@ class RedFixLandsFastTest(test_queue.QueueTest):
         st2 = A.Store(path=os.path.join(self.tmp.name, "store2.db"))
         st2.put_item("change", "c-slow", "queued", {"fixes": ["7"], "submitted_at": A.epoch_now() - 3600})
         st2.put_item("change", "c-plain", "waiting", {"submitted_at": A.epoch_now() - 3600})
-        ok, why = A.inv_wr(A.Clock(), st=st2, reds={"7"}, **wr_reads())
+        ok, why = A.inv_wr(A.Clock(), st=st2, reds={"7"}, runs=case_context().runs, tick_facts=case_context().caches.tick_facts, production=case_context().caches.production, identity_known=case_context().caches.identity_known)
         self.assertFalse(ok, why)
         self.assertIn("c-slow", why)
         self.assertNotIn("c-plain", why, "an ordinary change may wait for green")
-        ok, why = A.inv_wr(A.Clock(), st=st2, reds=set(), **wr_reads())
+        ok, why = A.inv_wr(A.Clock(), st=st2, reds=set(), runs=case_context().runs, tick_facts=case_context().caches.tick_facts, production=case_context().caches.production, identity_known=case_context().caches.identity_known)
         self.assertTrue(ok, "main green: no red fix to hold")
 
 

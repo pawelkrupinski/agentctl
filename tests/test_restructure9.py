@@ -9,7 +9,7 @@ from unittest import mock
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from test_agentctl import A  # noqa: E402
-from harness import case_context, classify_reads  # noqa: E402
+from harness import case_context  # noqa: E402
 from golden_cases import Probe, check as _check  # noqa: E402
 from test_restructure8 import NOW, captured, fixed_time, maybe, raising  # noqa: E402
 
@@ -264,7 +264,7 @@ class ClassifyChangeTest(unittest.TestCase):
         return args[:r.choice([2, 3, 4, 4])]
 
     def test_classify_change(self):
-        check(self, "classify_change", self.build, lambda A: partial(A.classify_change, **classify_reads()), 6000)
+        check(self, "classify_change", self.build, lambda A: partial(A.classify_change, clock=case_context().clock, runs=case_context().runs, production=case_context().caches.production, identity_known=case_context().caches.identity_known), 6000)
 
 
 # ------------------------------------------------------------------------------------------------ reddispatch

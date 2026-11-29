@@ -6,7 +6,7 @@ import contextlib, io, json, os, sys, tempfile, time, unittest
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from test_agentctl import A  # noqa: E402
-from harness import case_context, case_inputs, fixed_machine, wr_reads  # noqa: E402
+from harness import case_context, case_inputs, fixed_machine  # noqa: E402
 from fake_probes import registry  # noqa: E402
 from fake_clock import FakeClock  # noqa: E402
 
@@ -374,12 +374,12 @@ class TableJudgedInvariantsTest(unittest.TestCase):
         self.st.put_item("red", "r7", "offered", {"key": "r7", "runs": ["7"], "gate": True})
         self.st.put_item("change", "fix-run", "checking", {"fixes": ["7"], "submitted_at": A.epoch_now() - 53 * 60})
         self.checker("fix-run")
-        ok, why = A.inv_wr(FakeClock(), st=self.st, reds={"7"}, **wr_reads())
+        ok, why = A.inv_wr(FakeClock(), st=self.st, reds={"7"}, runs=case_context().runs, tick_facts=case_context().caches.tick_facts, production=case_context().caches.production, identity_known=case_context().caches.identity_known)
         self.assertTrue(ok, why)
         self.st.put_item("change", "fix-held", "queued", {
             "fixes": ["7"], "submitted_at": A.epoch_now() - 60,
             "hold": {"kind": "overlap", "why": "its check waits for older", "blocker": "older", "since": A.epoch_now()}})
-        ok, why = A.inv_wr(FakeClock(), st=self.st, reds={"7"}, **wr_reads())
+        ok, why = A.inv_wr(FakeClock(), st=self.st, reds={"7"}, runs=case_context().runs, tick_facts=case_context().caches.tick_facts, production=case_context().caches.production, identity_known=case_context().caches.identity_known)
         self.assertFalse(ok, why)
         self.assertIn("fix-held", why)
         self.assertIn("held behind other work", why)

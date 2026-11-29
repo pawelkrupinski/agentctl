@@ -8,7 +8,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from test_agentctl import A, StallSamples, put_change, sh  # noqa: E402
 from status_helpers import status_line  # noqa: E402
-from harness import case_context, must_wait_reads  # noqa: E402
+from harness import case_context  # noqa: E402
 from fake_clock import FakeClock, lagging_clock, on_clock  # noqa: E402
 from test_waiting import REPO_HOOK, WaitingTest, assert_queued_line_names_no_verdict  # noqa: E402
 
@@ -1032,8 +1032,8 @@ class QueueTest(WaitingTest):
         self.assertEqual(entry(ea)["status"], "waiting", "before the red is open in the store, nothing says it fixes one")
         A.process_store().put_item("red", "k7", "leased", {"key": "k7", "workflow": "Main", "gate": True,
                                                            "runs": ["7", "8"], "last_run": {"number": 8}})
-        self.assertFalse(A.must_wait(self.r.path, entry(ea)["commits"], self.reds, A.process_store(), **must_wait_reads()))
-        self.assertTrue(A.must_wait(self.r.path, entry(eb)["commits"], self.reds, A.process_store(), **must_wait_reads()))
+        self.assertFalse(A.must_wait(self.r.path, entry(ea)["commits"], self.reds, A.process_store(), tick_facts=case_context().caches.tick_facts, runs=case_context().runs, production=case_context().caches.production))
+        self.assertTrue(A.must_wait(self.r.path, entry(eb)["commits"], self.reds, A.process_store(), tick_facts=case_context().caches.tick_facts, runs=case_context().runs, production=case_context().caches.production))
         did = self.drive()
         self.check(ea)  # the heal sent it back to the queue (release_red_fixes): its own check and push, first and alone
         self.assertEqual(entry(ea)["status"], "landed", f"the fix goes ahead alone: {did} {self.batch()} {entry(ea).get('why')}")

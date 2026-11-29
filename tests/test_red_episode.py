@@ -11,7 +11,7 @@ import itertools, os, random, sys, tempfile, unittest
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from test_agentctl import A  # noqa: E402
-from harness import case_context, landing_reads  # noqa: E402
+from harness import case_context  # noqa: E402
 
 # a streak run's signature: what its cached record says (classifier current or stale) and what a fresh read finds
 SIG_STATES = ("cur-A", "cur-B", "stale-A", "stale-oldline", "none", "broken")
@@ -166,7 +166,7 @@ class RedEpisodeMatrixTest(unittest.TestCase):
         st = A.Store(path=os.path.join(self.tmp.name, "store.db"))
         facts = A.queue_facts({"8"}, st)
         self.assertIn("Main", facts["episode_unread"])
-        v = A.may_land_on_red(facts, {"fixes": ["7"]}, **landing_reads())
+        v = A.may_land_on_red(facts, {"fixes": ["7"]}, runs=case_context().runs, production=case_context().caches.production)
         self.assertIn("the episode of Main is unread", v.wait)
         w.states[8] = "cur-A"
         A.RedEpisode("o/r", "Main", w.runs, [0]).of_run(w.runs[0])

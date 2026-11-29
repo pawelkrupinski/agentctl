@@ -170,9 +170,9 @@ def counts(results):
 # THE CONTEXT IS NO DEFINITION: a call passing the case's Context on (`ctx=case_context()`, docs/design/contexts.md) or a
 # fake taking it (`ctx=None`) asks and decides what it did before the context was passed; it is read out of a
 # definition before it is fingerprinted. So is the machine probe a fake takes (`machine=None`: lib/agentctl/machine.py),
-# and a memo the case's context owns, handed down (`looked=case_context().caches.landed_looked`: lib/agentctl/caches.py), and
-# the reads a function takes that its context once gave it (`**must_wait_reads()`: tests/harness.py).
-CONTEXT_ARGUMENT = re.compile(r", (?:ctx|machine)=(?:case_context\(\)(?!\.)|None)|,\s+\w+=case_context\(\)(?:\.caches)?\.\w+|, \*\*\w+_reads\(\)|, \*\*_(?=[:)])")
+# and a memo or reader the case's context owns, handed down by name (`looked=case_context().caches.landed_looked`,
+# `runs=case_context().runs`: lib/agentctl/caches.py).
+CONTEXT_ARGUMENT = re.compile(r", (?:ctx|machine)=(?:case_context\(\)(?!\.)|None)|,\s+\w+=case_context\(\)(?:\.caches)?\.\w+|, \*\*_(?=[:)])")
 
 
 def fingerprints(src=None, gate_src=None, profiles_src=None):

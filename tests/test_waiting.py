@@ -8,7 +8,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from test_agentctl import A, Base, StallSamples, sh  # noqa: E402
 from status_helpers import status_line  # noqa: E402
-from harness import case_context, must_wait_reads  # noqa: E402
+from harness import case_context  # noqa: E402
 from fake_clock import FakeClock, lagging_clock, on_clock  # noqa: E402
 
 REPO_HOOK = """#!/bin/sh
@@ -236,7 +236,7 @@ class WaitingTest(Base):
         self.land(wa)
         d, _c, wt = A.waiting_state(self.r.path)
         e = {"id": "x-9", "seq": 9, "worktree": wa, "head": "", "commits": [], "fixes": ["7"], "status": "waiting"}
-        self.assertEqual([x["id"] for x in A.batch_order(self.r.path, A.ChangeRecords(A.process_store(), d).waiting() + [e], {"7"}, A.CurrentStore(A.process_store), **must_wait_reads())][0], "x-9")
+        self.assertEqual([x["id"] for x in A.batch_order(self.r.path, A.ChangeRecords(A.process_store(), d).waiting() + [e], {"7"}, A.CurrentStore(A.process_store), tick_facts=case_context().caches.tick_facts, runs=case_context().runs, production=case_context().caches.production)][0], "x-9")
 
     def test_a_conflict_is_found_when_the_batch_is_assembled_and_rejects_that_change_alone(self):
         """Step 8: waiting is no branch; a change that no longer applies is rejected when the batch is assembled."""

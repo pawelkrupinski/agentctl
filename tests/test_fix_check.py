@@ -7,7 +7,7 @@ import os, sys, tempfile, unittest
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from test_agentctl import A, Repo, sh  # noqa: E402
-from harness import case_context, must_wait_reads  # noqa: E402
+from harness import case_context  # noqa: E402
 
 CONV = """name: Identity model convergence
 on: workflow_dispatch
@@ -141,10 +141,10 @@ class LandingTest(FixCheckBase):
         A.is_production_path = lambda p: True
         self.addCleanup(lambda: setattr(A, "is_production_path", saved))
         bad = self.change([SPEC + "IdentitySliceCasesSpec.scala"], ("2375",))
-        self.assertTrue(A.must_wait(self.r.path, [bad], {"2375", "9375"}, self.st, **must_wait_reads()))
+        self.assertTrue(A.must_wait(self.r.path, [bad], {"2375", "9375"}, self.st, tick_facts=case_context().caches.tick_facts, runs=case_context().runs, production=case_context().caches.production))
         self.assertEqual(A.fixes_of(self.r.path, [bad], self.st, runs=case_context().runs), set())
         good = self.change([SPEC + "IdentityDriftSpec.scala"], ("2375",))
-        self.assertFalse(A.must_wait(self.r.path, [good], {"2375", "9375"}, self.st, **must_wait_reads()))
+        self.assertFalse(A.must_wait(self.r.path, [good], {"2375", "9375"}, self.st, tick_facts=case_context().caches.tick_facts, runs=case_context().runs, production=case_context().caches.production))
         self.assertEqual(A.fixes_of(self.r.path, [good], self.st, runs=case_context().runs), {"2375"})
 
     def test_a_landed_commit_whose_trailer_does_not_count_is_no_landed_fix(self):
