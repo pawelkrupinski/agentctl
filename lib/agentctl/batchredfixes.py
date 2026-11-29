@@ -5,7 +5,7 @@ from contextlib import suppress
 from typing import Any
 from agentctl.statemachines import StaleVersion, machine_state
 from agentctl.timefmt import ts
-from agentctl.context import Context
+from agentctl.ports import RunsReader, TimeSource
 from agentctl.queueslots import set_change
 from agentctl.changekind import classify_change, facts_for, kind_text
 from agentctl.waiting import must_wait_why
@@ -22,14 +22,15 @@ from agentctl.waiting import must_wait_why
 # red names (its episode: changekind.py queue_facts) whose commits must_wait no longer holds -- it goes back to the queue,
 # first and alone, and a batch is left to the changes that may wait. One the rule still holds is told what holds it
 # (`wait_rule` on its item: WR and the liveness line print it), the one escalation left.
-def release_red_fixes(repo: Any, d: Any, st: Any, reds: Any, waiting: Any, t: float, *, ctx: Context) -> list[str]:
-    facts = facts_for(reds, st, ctx.caches.tick_facts)
+def release_red_fixes(repo: Any, d: Any, st: Any, reds: Any, waiting: Any, t: float, *, clock: TimeSource, identity_known: dict[Any, Any],
+                      production: dict[str, bool], runs: RunsReader, tick_facts: dict[str, Any]) -> list[str]:
+    facts = facts_for(reds, st, tick_facts)
     out = []
     for e in waiting:
-        k = classify_change(e, facts, t, clock=ctx.clock, identity_known=ctx.caches.identity_known, production=ctx.caches.production, runs=ctx.runs)
+        k = classify_change(e, facts, t, clock=clock, identity_known=identity_known, production=production, runs=runs)
         if not k["red_fix"]:
             continue
-        why = must_wait_why(repo, e["commits"], reds, st, production=ctx.caches.production, runs=ctx.runs, tick_facts=ctx.caches.tick_facts) if reds else None
+        why = must_wait_why(repo, e["commits"], reds, st, production=production, runs=runs, tick_facts=tick_facts) if reds else None
         if why:
             note_wait_rule(st, e, why)
             continue

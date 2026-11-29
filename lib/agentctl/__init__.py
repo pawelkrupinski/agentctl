@@ -104,7 +104,7 @@ MODULES = ("caches", "procrunner", "conditionregistry", "escalationtable", "pspa
            "servergatesteps", "cliprobes", "cliregistry", "queuegatewait", "landnetwork", "batchcheckstage",
            "batchbisect", "batchattempt", "batchcheck", "checkhook", "landdryrun", "landchecks", "landdryprecheck",
            "landloop", "queuerebase", "checkhead", "checkstart", "queuediff", "queuepushstep", "queuechangestart",
-           "queuechangepass", "checkpass", "checkround", "queuepush", "serverchangesteps", "landawait", "landqueue",
+           "queuechangepass", "checkpass", "checkround", "queuepush", "serverchangesteps", "landawait", "queuecommand", "landqueue",
            "landprecheck", "queueenter", "landuntil", "landqueued", "cliparserland", "landworktree", "slots",
            "cliparser", "clihandlerslanding", "serversteps", "fixertrust", "synclanding", "syncloop",
            "processorsetup", "tickloop", "tickcmd", "clihandlersloop", "clihandlers", "cli")

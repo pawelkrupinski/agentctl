@@ -7,7 +7,7 @@ from functools import partial
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from test_agentctl import A  # noqa: E402
-from harness import case_context  # noqa: E402
+from harness import case_context, overlap_reads  # noqa: E402
 from golden_cases import Probe, cherry_state, check as _check  # noqa: E402
 
 DIGESTS = os.path.join(HERE, "fixtures", "restructure10-digests.json")
@@ -389,7 +389,9 @@ class OverlapHoldTest(unittest.TestCase):
         return (Probe(case, "st"), "/repo", "/d", e, entries, {"f": 1}, 5.0, r.choice([None, {}, {"e1": "e2"}]))
 
     def test_overlap_hold(self):
-        check(self, "overlap_hold", self.build, lambda A: partial(A.overlap_hold, ctx=case_context()), 6000)
+        def overlap_hold(st, repo, d, e, entries, facts, t, stacks):
+            return A.overlap_hold(st, repo, d, e, entries, facts, t, stacks, **overlap_reads(A.backlog_batchable, st, repo, d, t, facts))
+        check(self, "overlap_hold", self.build, lambda A: overlap_hold, 6000)
 
 
 class HoldForOverlapTest(unittest.TestCase):

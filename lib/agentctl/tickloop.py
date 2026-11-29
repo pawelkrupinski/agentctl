@@ -39,6 +39,10 @@ def waiting_run(repo: str, clock: Clock, store: Any, registry: ConditionRegistry
 
 
 def cmd_waiting(a: argparse.Namespace, clock: Clock, store: Any, registry: ConditionRegistry, *, ctx: Context) -> int:
-    return waiting_command(a, clock, store, lambda repo, **how: waiting_run(repo, clock, store, registry, ctx=ctx, **how), ctx=ctx)
+    caches = ctx.caches
+    return waiting_command(a, clock, store, lambda repo, **how: waiting_run(repo, clock, store, registry, ctx=ctx, **how),
+                           code_restart=caches.code_restart, machine=ctx.machine, missing_row_said=caches.missing_row_said,
+                           never_green_at=caches.never_green_at, policy_said=caches.policy_said, production=caches.production,
+                           retired=caches.retired, runs=ctx.runs, tick_facts=caches.tick_facts)
 
 

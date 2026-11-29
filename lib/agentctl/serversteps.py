@@ -19,7 +19,10 @@ def server_steps(repo: str, d: str, shared: Callable[[Callable[[], Any]], Callab
     fixers, upkeep): those are sync_steps. clock, store and registry (the conditions' probes and actions): the process's
     (cli's), every step's time, store and registry."""
     return (*change_steps(repo, d, clock, store, registry, shared, ctx=ctx),
-            *batch_steps(repo, d, shared, clock, store, ctx=ctx),
+            *batch_steps(repo, d, shared, clock, store, batch_said=ctx.caches.batch_said, identity_known=ctx.caches.identity_known,
+                         kept_known=ctx.caches.kept_known, missing_row_said=ctx.caches.missing_row_said,
+                         overlap_known=ctx.caches.overlap_known, production=ctx.caches.production, ran_at=ctx.caches.ran_at,
+                         runs=ctx.runs, tick_facts=ctx.caches.tick_facts),
             *lease_steps(d, clock, store, ctx.caches.zombies_seen, ctx.runner.detached),
             *gate_steps(repo, store, registry, clock, ctx=ctx),
             *event_steps(repo, d, clock, store, registry),

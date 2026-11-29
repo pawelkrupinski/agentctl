@@ -37,31 +37,37 @@ def push_batchable(st, repo, d, e, t, main, facts=None, *, clock, identity_known
     return e.get("status") == "queued" and _queued_owes_verify_round(st, e)
 
 
-def push_candidates(repo, d, reds, st, t=None, facts=None, *, ctx):
+def push_candidates(repo, d, reds, st, t=None, facts=None, *, clock, identity_known, kept_known, missing_row_said,
+                    overlap_known, production, runs, tick_facts):
     """The changes a push batch takes now, oldest first, at most BACKLOG_BATCH_MAX: every change owing a round on main
     (push_batchable) and, with one at least, the queued ones a backlog batch would take (batch_queued); [] at red,
     under a red fix in flight (a fix of an open red, its kind under facts, pushes alone), or below PUSH_BATCH_MIN."""
-    rnd = batch_round(d, reds, st, t, facts, ctx.caches.tick_facts)
+    rnd = batch_round(d, reds, st, t, facts, tick_facts)
     if not rnd:
         return []
     t, facts, entries = rnd
-    if red_fix_in_flight(entries, facts, t, clock=ctx.clock, identity_known=ctx.caches.identity_known, production=ctx.caches.production, runs=ctx.runs):
+    if red_fix_in_flight(entries, facts, t, clock=clock, identity_known=identity_known, production=production, runs=runs):
         return []
     main = git(repo, "rev-parse", f"{remote()}/main", check=False).stdout.strip()
-    owing = [e for e in entries if push_batchable(st, repo, d, e, t, main, facts, clock=ctx.clock, identity_known=ctx.caches.identity_known, kept_known=ctx.caches.kept_known, missing_row_said=ctx.caches.missing_row_said, production=ctx.caches.production, runs=ctx.runs, tick_facts=ctx.caches.tick_facts)]
+    owing = [e for e in entries if push_batchable(st, repo, d, e, t, main, facts, clock=clock, identity_known=identity_known, kept_known=kept_known, missing_row_said=missing_row_said, production=production, runs=runs, tick_facts=tick_facts)]
     if not owing:
         return []
     ids = {e["id"] for e in owing}
-    out = sorted(owing + [e for e in batch_queued(st, repo, d, entries, facts, t, ctx=ctx) if e["id"] not in ids],
+    out = sorted(owing + [e for e in batch_queued(st, repo, d, entries, facts, t, clock=clock, identity_known=identity_known,
+                                                     missing_row_said=missing_row_said, overlap_known=overlap_known,
+                                                     production=production, runs=runs, tick_facts=tick_facts) if e["id"] not in ids],
                  key=lambda e: e["seq"])
     out = drift_serialize(repo, out)[:batch_max()]
     return out if len(out) >= max(2, int(knob_push_batch_min())) else []
 
 
-def push_held(repo, d, reds, st, t=None, facts=None, *, ctx):
+def push_held(repo, d, reds, st, t=None, facts=None, *, clock, identity_known, kept_known, missing_row_said, overlap_known,
+              production, runs, tick_facts):
     """The ids of the changes the change tick holds back for the next push batch: with no batch open, the candidates
     one would take now."""
-    return set() if current_batch(st, d) else {c["id"] for c in push_candidates(repo, d, reds, st, t, facts, ctx=ctx)}
+    return set() if current_batch(st, d) else {c["id"] for c in push_candidates(
+        repo, d, reds, st, t, facts, clock=clock, identity_known=identity_known, kept_known=kept_known,
+        missing_row_said=missing_row_said, overlap_known=overlap_known, production=production, runs=runs, tick_facts=tick_facts)}
 
 
 def drift_serialize(repo, batch):

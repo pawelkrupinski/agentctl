@@ -8,7 +8,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from test_agentctl import A, StallSamples, put_change, sh  # noqa: E402
 from status_helpers import status_line  # noqa: E402
-from harness import case_context, must_wait_reads  # noqa: E402
+from harness import case_context, must_wait_reads, reads, batch_tick_reads  # noqa: E402
 from fake_clock import FakeClock, lagging_clock, on_clock  # noqa: E402
 from test_waiting import REPO_HOOK, WaitingTest, assert_queued_line_names_no_verdict  # noqa: E402
 
@@ -195,7 +195,7 @@ class QueueTest(WaitingTest):
         saved = A.spawn_batch_executor
         A.spawn_batch_executor = lambda repo, d_, bid: None  # its executor runs elsewhere
         try:
-            self.assertIn("checking", A.tick_batch(self.r.path, d, *on_clock(self.clock), ctx=case_context())[0])
+            self.assertIn("checking", A.tick_batch(self.r.path, d, *on_clock(self.clock), **batch_tick_reads())[0])
         finally:
             A.spawn_batch_executor = saved
         wb, _ = self.agent("b", "worker/src/main/B.scala", "b\n", msg="b: solo")
@@ -309,7 +309,7 @@ class QueueTest(WaitingTest):
         saved = A.spawn_batch_executor
         A.spawn_batch_executor = lambda repo, d_, bid: None
         try:
-            self.assertIn("checking", A.tick_batch(self.r.path, d, *on_clock(self.clock), ctx=case_context())[0])
+            self.assertIn("checking", A.tick_batch(self.r.path, d, *on_clock(self.clock), **batch_tick_reads())[0])
         finally:
             A.spawn_batch_executor = saved
         self.assertEqual(self.batch()["data"]["members"], ids, "the batch's members are the changes, each once")
@@ -1032,7 +1032,8 @@ class QueueTest(WaitingTest):
                                             "last_run": {"number": 8}})
         st.put_item("red", "k6", "leased", {"key": "k6", "workflow": "Alert", "gate": False, "red_kind": "outside",
                                             "runs": ["6"]})
-        A.waiting_after_release(self.r.path, d, st, self.clock.time(), None, self.reds, ctx=case_context())
+        A.waiting_after_release(self.r.path, d, st, self.clock.time(), None, self.reds,
+                                **reads("clock", "identity_known", "production", "runs", "tick_facts"))
         self.assertEqual(entry(fixes["gate"])["status"], "queued", "the open red names it: back to the queue, red or not")
         self.assertEqual(entry(fixes["out"])["status"], "waiting", "no gate red names it: the rule holds it")
         why = (st.item("change", fixes["out"])["data"] or {}).get("wait_rule") or ""

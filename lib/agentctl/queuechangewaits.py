@@ -10,6 +10,7 @@ from agentctl.core import host_role
 from agentctl.queuehold import expire_idle_hold, idle_hold_expired, note_hold
 from agentctl.context import Context
 from agentctl.overlapcheck import OverlapHold, hold_for_overlap, overlap_hold
+from agentctl.backlogbatchable import backlog_batchable
 
 
 def stacked_wait(st, t, e, parent, said_to):
@@ -46,10 +47,16 @@ def live_overlap_hold(repo: str, d: str, st: Any, t: float, e: dict[str, Any], f
                       facts: Any, stacks: dict[str, dict[str, Any]], *, ctx: Context) -> tuple[OverlapHold | None, list[str]]:
     """(the overlap hold queued change e waits under, the lines said): every blocker whose hold on it expired (AN IDLE
     HOLDER'S HOLD EXPIRES, queuehold.py) let go of first -- one at a time, each for good, so the walk ends."""
-    hold, did = overlap_hold(st, repo, d, e, todo, facts, t, stacks, ctx=ctx), []
+    def held() -> OverlapHold | None:
+        return overlap_hold(st, repo, d, e, todo, facts, t, stacks, overlap_known=ctx.caches.overlap_known,
+                            batchable=lambda o: backlog_batchable(
+                                st, repo, d, o, t, facts, clock=ctx.clock, identity_known=ctx.caches.identity_known,
+                                missing_row_said=ctx.caches.missing_row_said, production=ctx.caches.production, runs=ctx.runs,
+                                tick_facts=ctx.caches.tick_facts))
+    hold, did = held(), []
     while hold and not fix and idle_hold_expired(st, e, hold[0], t):
         did.append(expire_idle_hold(st, d, e, hold[0], t))
-        hold = overlap_hold(st, repo, d, e, todo, facts, t, stacks, ctx=ctx)
+        hold = held()
     return hold, did
 
 

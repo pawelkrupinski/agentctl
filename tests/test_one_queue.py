@@ -8,7 +8,7 @@ import json, os, sys, time, unittest
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from test_agentctl import A, Base, sh, put_change  # noqa: E402
-from harness import case_context  # noqa: E402
+from harness import case_context, reads  # noqa: E402
 from fake_probes import registry  # noqa: E402
 from fake_clock import FakeClock, on_clock  # noqa: E402
 
@@ -292,7 +292,7 @@ class BatchLeaseTest(OneQueueBase):
     def test_the_batch_executor_holds_its_leases_through_check_and_bisect(self):
         it = self.st.put_item("batch", A.batch_key(self.d) + "#1", "checking",
                               {"tree": 1, "base": "7" * 40, "tip": "6" * 40, "members": []})
-        A.check_batch(self.r.path, it["id"], *on_clock(self.clock), ctx=case_context())
+        A.check_batch(self.r.path, it["id"], *on_clock(self.clock), **reads("machine", "runs"))
         for name in (f"check/batch-{it['id']}", f"slot/check/{A.batch_key(self.d)}/1"):
             row = self.st.get(name)
             self.assertAlmostEqual(row["max_until"] - row["acquired_at"], A.BATCH_LEASE_MAX, delta=5, msg=name)

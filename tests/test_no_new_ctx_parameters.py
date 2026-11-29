@@ -16,18 +16,6 @@ LIB = os.path.join(os.path.dirname(HERE), "lib", "agentctl")
 CEILINGS = {
     "alertclear": 3,
     "alertprobe": 1,
-    "backlogselect": 3,
-    "batch": 1,
-    "batchcheck": 1,
-    "batchformed": 2,
-    "batchplan": 1,
-    "batchprecheck": 1,
-    "batchredfixes": 1,
-    "batchround": 1,
-    "batchselect": 2,
-    "batchstate": 1,
-    "batchtick": 3,
-    "batchwaiting": 3,
     "cirefresh": 2,
     "clihandlers": 1,
     "clihandlerslanding": 1,
@@ -36,9 +24,6 @@ CEILINGS = {
     "gatecycle": 1,
     "gatepublish": 1,
     "gatesnapshot": 1,
-    "landawait": 1,
-    "landqueue": 1,
-    "overlapcheck": 2,
     "processorsetup": 1,
     "queuechangepass": 1,
     "queuechangewaits": 2,
@@ -57,7 +42,6 @@ CEILINGS = {
     "redtickothers": 2,
     "redtickrun": 2,
     "redtickstep": 1,
-    "serverbatchsteps": 1,
     "serverchangesteps": 1,
     "servergatesteps": 1,
     "serversteps": 1,
@@ -69,7 +53,7 @@ CEILINGS = {
 
 # the SUM of the ceilings (270 before the runs-only readers took `runs`), 276 before 3eecdc3a split `cli` (its 2 became 6 module rows): a split moves ctx parameters
 # between modules, it never adds one, so the sum only falls (lower it with the ceilings it follows)
-TOTAL_CEILING = 72
+TOTAL_CEILING = 47
 
 
 def takes_ctx(fn):

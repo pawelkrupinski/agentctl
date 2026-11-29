@@ -8,7 +8,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from test_agentctl import A, seed_gating_checks  # noqa: E402
 from status_helpers import status_line  # noqa: E402
-from harness import case_context, red_status_reads  # noqa: E402
+from harness import case_context, red_status_reads, reads, batch_tick_reads  # noqa: E402
 from fake_probes import registry  # noqa: E402
 from fake_clock import FakeClock, on_clock  # noqa: E402
 
@@ -965,7 +965,7 @@ class LandHoldTest(Phase2Base):
         A.ChangeRecords = lambda st_, d_: type("R", (), {"waiting": lambda self: [{"id": "e1"}],
                                                          "every": lambda self: [{"id": "e1"}]})()  # a change waits: only the hold stops the batch
         try:
-            self.assertEqual(A.tick_batch(self.repo, d, *on_clock(A.Clock()), ctx=case_context()), ["held"])
+            self.assertEqual(A.tick_batch(self.repo, d, *on_clock(A.Clock()), **batch_tick_reads()), ["held"])
         finally:
             A.ChangeRecords, A.current_batch = saved
         A.write_snapshot(d, A.CurrentStore(A.process_store), {})

@@ -14,7 +14,7 @@ from unittest import mock
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from test_agentctl import A  # noqa: E402,F401 (puts lib on the path)
-from harness import case_context  # noqa: E402
+from harness import case_context, reads  # noqa: E402
 
 REDGATE_OUT = "NOT LANDED: main is red: only a fix"
 INFRA_OUT = "[error] sbt server disconnected"
@@ -99,7 +99,7 @@ def run_check_batch(module, script):
             for part in BATCH_PARTS:
                 if hasattr(part, name):
                     stack.enter_context(mock.patch.object(part, name, fake))
-        result = module.check_batch("REPO", "b1", FakeClock(), FakeBatchStore(log, script), ctx=case_context())
+        result = module.check_batch("REPO", "b1", FakeClock(), FakeBatchStore(log, script), **reads("machine", "runs"))
     return result, log
 
 

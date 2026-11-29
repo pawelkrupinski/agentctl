@@ -14,7 +14,7 @@ import json, os, sys, unittest
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from test_agentctl import A, sh  # noqa: E402
-from harness import case_context  # noqa: E402
+from harness import case_context, overlap_reads  # noqa: E402
 from fake_clock import on_clock  # noqa: E402
 import test_backlog_batch, test_generated  # noqa: E402
 
@@ -75,8 +75,10 @@ class TiersTest(test_generated.GeneratedQueueTest):
         ey = self.change("split-shared-js", files={"src/z.txt": "z\n", SNAP: "m\nz\n"})
         A.tick_changes(self.r.path, self.d, *on_clock(A.Clock()), ctx=case_context())
         self.assertNotEqual(self.held(ey).get("kind"), "overlap", self.held(ey))
-        self.assertIsNone(A.overlap_hold(A.CurrentStore(A.process_store), self.r.path, self.d, self.entry(ey), [self.entry(eo), self.entry(ey)], None,
-                                         A.epoch_now(), ctx=case_context()), "nothing holds it behind scrapers-2")
+        st, now = A.CurrentStore(A.process_store), A.epoch_now()
+        self.assertIsNone(A.overlap_hold(st, self.r.path, self.d, self.entry(ey), [self.entry(eo), self.entry(ey)], None, now,
+                                         **overlap_reads(A.backlog_batchable, st, self.r.path, self.d, now, None)),
+                          "nothing holds it behind scrapers-2")
 
     def test_a_snapshot_git_merges_cleanly_is_regenerated_all_the_same_and_lands_in_one_check(self):
         ea = self.change("a", files={"src/a.txt": "a\n", SNAP: "a\nm\n"})

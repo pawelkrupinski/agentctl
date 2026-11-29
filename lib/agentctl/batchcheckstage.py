@@ -25,7 +25,7 @@ class BatchCheckStage:
         for attempt in range(BATCH_INFRA_RETRIES + 1):
             ok, out, stalled = batch_check(self.r.repo, self.r.d, self.r.tree, self.r.base, self.r.tip, self.r.clock, self.r.st,
                                            data.get("cls") or "check", self.r.depth, self.r.runs, range_base=self.r.range_base,
-                                           machine=self.r.ctx.machine)
+                                           machine=self.r.machine)
             infra = None if ok or stalled else batch_infra_failure(out)
             if not infra or attempt == BATCH_INFRA_RETRIES:
                 break

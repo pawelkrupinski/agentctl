@@ -3,36 +3,35 @@
 
 from typing import Any
 from agentctl.landhold import land_hold
-from agentctl.context import Context
 from agentctl.changekind import facts_tick
 from agentctl.redgatereds import gate_reds
 from agentctl.batchmembers import backlog_reconcile
 from agentctl.batchplan import batch_plan
 from agentctl.batchplan import batch_work
 from agentctl.batchstate import batch_state_step
+from agentctl.batchformed import Candidates
+from agentctl.batchwaiting import waiting_after_release
+from agentctl.ports import RunsReader, TimeSource
 
 
-def tick_batch(repo: str, d: str, clock: Any, st: Any, *, ctx: Context) -> list[str]:
-    """One tick of the repository's batch. Returns what it did. A queue that stops moving is named by queuestall."""
-    with facts_tick(ctx.caches.tick_facts):  # the queue facts read once for the tick (changekind.py)
-        return _tick_batch(repo, d, st, ctx=ctx)
-
-
-def _tick_batch(repo: str, d: str, st: Any, *, ctx: Context) -> list[str]:
-    """A backlog batch's members brought in line with it (backlog_reconcile), then the batch's step. st: the tick's
-    store, on the tick's clock (batch_step and the push read the time on it)."""
-    return backlog_reconcile(d, st) + batch_step(repo, d, st, ctx=ctx)
-
-
-def batch_step(repo: str, d: str, st: Any, *, ctx: Context) -> list[str]:
-    t = st.clock()
-    it, work = batch_work(st, d)
-    if not work:
-        return []
-    if land_hold(st, t):  # the store's hold: honoured wherever `land hold` ran
-        return ["held"]
-    reds = gate_reds(repo, missing_row_said=ctx.caches.missing_row_said, runs=ctx.runs)
-    tick, acts = batch_plan(repo, d, st, t, it, reds, ctx=ctx)
-    return acts if tick is None else batch_state_step(tick, ctx=ctx)
-
-
+def tick_batch(repo: str, d: str, clock: TimeSource, st: Any, *, identity_known: dict[Any, Any], missing_row_said: set[str],
+               production: dict[str, bool], runs: RunsReader, tick_facts: dict[str, Any], push_candidates: Candidates,
+               backlog_candidates: Candidates) -> list[str]:
+    """One tick of the repository's batch. Returns what it did. A queue that stops moving is named by queuestall. A
+    backlog batch's members are brought in line with it (backlog_reconcile), then the batch's step. st: the tick's store,
+    on the tick's clock (the step and the push read the time on it). push_candidates and backlog_candidates: the two
+    selectors of the changes a new batch takes (batchselect, backlogselect), with the queue's memos bound."""
+    with facts_tick(tick_facts):  # the queue facts read once for the tick (changekind.py)
+        done: list[str] = backlog_reconcile(d, st)
+        t = st.clock()
+        it, work = batch_work(st, d)
+        if not work:
+            return done
+        if land_hold(st, t):  # the store's hold: honoured wherever `land hold` ran
+            return done + ["held"]
+        reds = gate_reds(repo, missing_row_said=missing_row_said, runs=runs)
+        waiting = waiting_after_release(repo, d, st, t, it, reds, clock=clock, identity_known=identity_known,
+                                        production=production, runs=runs, tick_facts=tick_facts)
+        tick, acts = batch_plan(repo, d, st, t, it, reds, waiting, production=production, runs=runs, tick_facts=tick_facts,
+                                push_candidates=push_candidates, backlog_candidates=backlog_candidates)
+        return done + (acts if tick is None else batch_state_step(tick, production=production, runs=runs, tick_facts=tick_facts))

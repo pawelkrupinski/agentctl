@@ -3,9 +3,9 @@
 
 from typing import Any, Optional
 from agentctl.waitingdir import ChangeRecords
-from agentctl.context import Context
+from agentctl.machine import MachineProbe
 from agentctl.batchitem import batch_move
-from agentctl.ports import TimeSource
+from agentctl.ports import RunsReader, TimeSource
 
 
 def red_prechecked(d, st, it, members, tip, base, how, failed=None):
@@ -26,8 +26,8 @@ class BatchRound:
     its members and the tip, base and depth it checks. The stages (BatchCheckStage, BatchBisect) move it on."""
 
     def __init__(self, repo: str, bid: str, clock: TimeSource, st: Any, d: str, tree: str, it: dict[str, Any],
-                 members: list[dict[str, Any]], *, ctx: Context):
-        self.ctx = ctx
+                 members: list[dict[str, Any]], *, machine: MachineProbe, ci_runs: RunsReader):
+        self.machine, self.ci_runs = machine, ci_runs
         self.repo, self.bid, self.clock, self.st, self.d, self.tree = repo, bid, clock, st, d, tree
         self.it, self.members = it, members
         data = it["data"]

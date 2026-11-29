@@ -3,26 +3,25 @@
 
 import argparse
 import os
-from typing import Any
+from typing import Any, Callable
 from agentctl.clones import main_clone
+from agentctl.ports import RunsReader, TimeSource
+from agentctl.machine import MachineProbe
 from agentctl.queuerepo import waiting_repo
-from agentctl.ports import TimeSource
-from agentctl.ciruns import CiRuns
-from agentctl.context import Context
 from agentctl.batchcheck import check_batch
-from agentctl.checkround import check_entry
 from agentctl.watchland import watch_landed
 from agentctl.processorawait import await_entry
 
 
-def queue_checker(a: argparse.Namespace, clock: TimeSource, store: Any, *, ctx: Context) -> int:
-    """`waiting check <id>` (one queued change's checker) or `waiting check-batch <id>` (the batch's executor): the
-    processor starts them, detached."""
+def queue_checker(a: argparse.Namespace, clock: TimeSource, store: Any, *, check_entry: Callable[[str, str, TimeSource, Any], int],
+                  machine: MachineProbe, runs: RunsReader) -> int:
+    """`waiting check <id>` (one queued change's checker, check_entry over (repo, entry, clock, store)) or `waiting
+    check-batch <id>` (the batch's executor): the processor starts them, detached."""
     repo = main_clone(waiting_repo(a))
-    return check_entry(repo, a.entry, clock, store, machine=ctx.machine, missing_row_said=ctx.caches.missing_row_said, policy_said=ctx.caches.policy_said, production=ctx.caches.production, runs=ctx.runs, tick_facts=ctx.caches.tick_facts) if a.wcmd == "check" else check_batch(repo, a.entry, clock, store, ctx=ctx)
+    return check_entry(repo, a.entry, clock, store) if a.wcmd == "check" else check_batch(repo, a.entry, clock, store, machine=machine, runs=runs)
 
 
-def land_await(a: argparse.Namespace, repo: str, clock: TimeSource, store: Any, *, code_restart: dict[str, Any], missing_row_said: set[str], never_green_at: dict[Any, Any], retired: dict[Any, Any], runs: CiRuns) -> int:
+def land_await(a: argparse.Namespace, repo: str, clock: TimeSource, store: Any, *, code_restart: dict[str, Any], missing_row_said: set[str], never_green_at: dict[Any, Any], retired: dict[Any, Any], runs: RunsReader) -> int:
     """`waiting await`: land's wait on its entry, resumed after a restart on new code."""
     a.inbox_cwd = a.close or a.repo
     repo = main_clone(repo)

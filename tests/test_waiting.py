@@ -8,7 +8,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from test_agentctl import A, Base, StallSamples, sh  # noqa: E402
 from status_helpers import status_line  # noqa: E402
-from harness import case_context, must_wait_reads  # noqa: E402
+from harness import case_context, must_wait_reads, reads, batch_tick_reads  # noqa: E402
 from fake_clock import FakeClock, lagging_clock, on_clock  # noqa: E402
 
 REPO_HOOK = """#!/bin/sh
@@ -102,11 +102,11 @@ class WaitingTest(Base):
         deadline the executor stamped as passed once the test was 5 min into a loaded run)."""
         d, _c, _w = A.waiting_state(self.r.path)
         saved = A.spawn_batch_executor
-        A.spawn_batch_executor = lambda repo, d_, bid: A.check_batch(repo, bid, *on_clock(self.clock), ctx=case_context())
+        A.spawn_batch_executor = lambda repo, d_, bid: A.check_batch(repo, bid, *on_clock(self.clock), **reads("machine", "runs"))
         out = []
         try:
             for _ in range(n):
-                did = A.close_landed_changes(self.r.path, self.clock, A.CurrentStore(A.process_store), d, looked=case_context().caches.landed_looked) + A.tick_batch(self.r.path, d, *on_clock(self.clock), ctx=case_context())  # the server's order
+                did = A.close_landed_changes(self.r.path, self.clock, A.CurrentStore(A.process_store), d, looked=case_context().caches.landed_looked) + A.tick_batch(self.r.path, d, *on_clock(self.clock), **batch_tick_reads())  # the server's order
                 out += did
                 if not did or did == ["held"]:
                     break
@@ -353,7 +353,7 @@ class WaitingTest(Base):
         A.check_tree_slot = lambda st, repo, d_: None  # every check tree busy: the batch cannot be assembled
         try:
             for _ in range(3):
-                A.tick_batch(self.r.path, d, *on_clock(self.clock), ctx=case_context())
+                A.tick_batch(self.r.path, d, *on_clock(self.clock), **batch_tick_reads())
         finally:
             A.check_tree_slot = saved
         st = A.CurrentStore(A.process_store)
@@ -388,7 +388,7 @@ class WaitingTest(Base):
         saved = A.gate_reds
         A.gate_reds = lambda repo, **_: self.fail("an empty batch reads no gate")
         try:
-            self.assertEqual(A.tick_batch(self.r.path, d, *on_clock(self.clock), ctx=case_context()), [])
+            self.assertEqual(A.tick_batch(self.r.path, d, *on_clock(self.clock), **batch_tick_reads()), [])
         finally:
             A.gate_reds = saved
 

@@ -1,14 +1,14 @@
 # agentctl, part `batchformed`: a batch formed from the checked or queued changes: the push batch before the backlog batch, only with a check tree free
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
-from typing import Any
-from agentctl.context import Context
+from typing import Any, Callable
 from agentctl.batchitem import batch_move, new_batch
 from agentctl.queuebatchfirst import DEEP_BATCHES, check_tree_slot_free
 from agentctl.batchmembers import batch_kind
 from agentctl.changekind import facts_for
-from agentctl.batchselect import push_candidates
-from agentctl.backlogselect import backlog_candidates
+
+
+Candidates = Callable[[str, str, Any, Any, float, Any], list[dict[str, Any]]]  # (repo, d, reds, st, t, facts) -> the changes a batch takes now
 
 
 def batch_forming(it: Any, depth: Any, waiting: Any) -> bool:
@@ -17,12 +17,23 @@ def batch_forming(it: Any, depth: Any, waiting: Any) -> bool:
     return not waiting and (not it or (depth in DEEP_BATCHES and it["state"] == "assembling"))
 
 
-def batch_formed(repo: str, d: str, st: Any, t: float, it: Any, reds: Any, depth: Any, *, ctx: Context) -> tuple[Any, list[dict[str, Any]], str, list[str]]:
+def batch_candidates(it: Any, depth: Any, push: Callable[[], list[dict[str, Any]]],
+                     backlog: Callable[[], list[dict[str, Any]]]) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    """(the push batch's candidates, what is ready): the checked changes owing a verify round, else the queued ones a
+    backlog batch would take -- each asked only when the batch is new or of that depth."""
+    owing = push() if not it or depth == "verify" else []
+    return owing, owing or (backlog() if not it or depth == "full" else [])
+
+
+def batch_formed(repo: str, d: str, st: Any, t: float, it: Any, reds: Any, depth: Any, *, push_candidates: Candidates,
+                 backlog_candidates: Candidates, tick_facts: dict[str, Any]) -> tuple[Any, list[dict[str, Any]], str, list[str]]:
     """(the batch, its ready members, its depth, acts) for a pass with no waiting change: THE PUSH BATCH (checked changes,
     each owing a verify round) before THE BACKLOG BATCH (queued changes). A new batch is made only with a check tree free
     for it (an assembling batch waiting for one holds every solo check behind it, and is held itself past its 5-min
     deadline); the batch is None when there is nothing to form."""
-    push, ready = batch_candidates(repo, d, st, t, it, reds, depth, ctx=ctx)
+    facts = facts_for(reds, st, tick_facts)
+    push, ready = batch_candidates(it, depth, lambda: push_candidates(repo, d, reds, st, t, facts),
+                                   lambda: backlog_candidates(repo, d, reds, st, t, facts))
     if not it:
         if not ready or not check_tree_slot_free(st, repo, d):
             return None, ready, depth, []
@@ -32,10 +43,3 @@ def batch_formed(repo: str, d: str, st: Any, t: float, it: Any, reds: Any, depth
         return None, ready, depth, [f"batch {it['id']}: no {batch_kind(it)} left to form"]
     return it, ready, it["data"]["depth"], []
 
-
-def batch_candidates(repo: str, d: str, st: Any, t: float, it: Any, reds: Any, depth: Any, *, ctx: Context) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
-    """(the push batch's candidates, what is ready): the checked changes owing a verify round, else the queued ones a
-    backlog batch would take -- each asked only when the batch is new or of that depth."""
-    facts = facts_for(reds, st, ctx.caches.tick_facts)
-    push = push_candidates(repo, d, reds, st, t, facts, ctx=ctx) if not it or depth == "verify" else []
-    return push, push or (backlog_candidates(repo, d, reds, st, t, facts, ctx=ctx) if not it or depth == "full" else [])

@@ -1,17 +1,15 @@
 # agentctl, part `overlapcheck`: overlapping changes are checked as one: which queued changes share files or conflict, the hold and the author's CONFLICTS notice
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
-from typing import Any, Optional
+from typing import Any, Callable, Optional
 from agentctl.statemachines import StaleVersion, machine_state
 from agentctl.holdgraph import HOLDER_IN_FLIGHT, as_own, dependency_between
 from agentctl.core import git, remote
 from agentctl.generated import generated_entry, order_sensitive, without_derived, without_generated
 from agentctl.waitingdir import ChangeRecords, wlog
-from agentctl.context import Context
 from agentctl.conflicts import conflict_hunks, hunks_resolve, own_commits_conflict, union_safe
 from agentctl.queuerecheck import same_change_source
 from agentctl.identitychange import shared_paths
-from agentctl.backlogbatchable import backlog_batchable
 
 
 # OVERLAPPING CHANGES ARE CHECKED AS ONE (the coordinator, 2026-11-18: B1 against the CI-workflows change, the scraper
@@ -161,8 +159,9 @@ class OverlapScan:
     """overlap_hold's walk over the older entries: what it has found so far (`first`), and the entry's backlog batching
     (`together`, read once, when an overlap with a queued entry first asks)."""
 
-    def __init__(self, st: Any, repo: Any, d: Any, e: Any, t: Any, facts: Any, stacks: Any, *, ctx: Context) -> None:
-        self.ctx = ctx
+    def __init__(self, st: Any, repo: Any, d: Any, e: Any, t: Any, facts: Any, stacks: Any, *, overlap_known: dict[Any, Any],
+                 batchable: Callable[[dict[str, Any]], Any]) -> None:
+        self.overlap_known, self.batchable = overlap_known, batchable
         self.st, self.repo, self.d, self.e, self.t, self.facts, self.stacks = st, repo, d, e, t, facts, stacks
         self.mine = as_own(e, stacks)
         self.together: Any = None
@@ -184,7 +183,7 @@ class OverlapScan:
         """The hold to return at once when entry o overlaps the change and cannot be assembled with it, else None (`first`
         notes the overlap that merely holds)."""
         theirs = as_own(o, self.stacks)
-        shared, conflict, resolvable = overlap_of(self.repo, theirs, self.mine, self.ctx.caches.overlap_known,
+        shared, conflict, resolvable = overlap_of(self.repo, theirs, self.mine, self.overlap_known,
                                                   strict=self.e.get("batch_alone") in ("regen", "resolve"))
         if not shared:
             self.note_ordered(o, theirs)
@@ -209,30 +208,25 @@ class OverlapScan:
         if o.get("status") != "queued" or o.get("backlog_batch"):
             return False
         if self.together is None:
-            self.together = self._batchable(self.e)
-        return bool(self.together and self._batchable(o))
-
-    def _batchable(self, entry: dict[str, Any]) -> Any:
-        """Whether change `entry` is a backlog-batch candidate, read as it is now (backlogbatchable.backlog_batchable)."""
-        ctx = self.ctx
-        return backlog_batchable(self.st, self.repo, self.d, entry, self.t, self.facts, clock=ctx.clock,
-                                 identity_known=ctx.caches.identity_known, missing_row_said=ctx.caches.missing_row_said,
-                                 production=ctx.caches.production, runs=ctx.runs, tick_facts=ctx.caches.tick_facts)
+            self.together = self.batchable(self.e)
+        return bool(self.together and self.batchable(o))
 
 
 OverlapHold = tuple[dict[str, Any], list[str], Any]  # (the older entry, the files both change, the conflicting ones)
 
 
 def overlap_hold(st: Any, repo: str, d: str, e: dict[str, Any], entries: list[dict[str, Any]], facts: Any, t: float,
-                 stacks: dict[str, dict[str, Any]] | None = None, *, ctx: Context) -> OverlapHold | None:
+                 stacks: dict[str, dict[str, Any]] | None = None, *, overlap_known: dict[Any, Any],
+                 batchable: Callable[[dict[str, Any]], Any]) -> OverlapHold | None:
     """(older entry, shared files, conflicting files or None) queued change e waits for (OVERLAPPING CHANGES ARE
     CHECKED AS ONE), or None. stacks: {id: the entry it is stacked on} (holdgraph.py A STACKED CHANGE WAITS FOR ITS
     PARENT): a parent and its stacked change are never each other's overlap, and each change's files are its own
     commits'. A blocker e's cycle_ignore names (A HOLD CYCLE IS BROKEN) or hold_expired names (AN IDLE HOLDER'S HOLD
-    EXPIRES, queuehold.py) holds it no more."""
+    EXPIRES, queuehold.py) holds it no more. overlap_known: the memo of two heads' overlaps; batchable: whether an entry is a
+    backlog-batch candidate, read as it is now (backlogbatchable.backlog_batchable)."""
     if e.get("backlog_batch"):
         return None
-    return OverlapScan(st, repo, d, e, t, facts, stacks or {}, ctx=ctx).run(entries)
+    return OverlapScan(st, repo, d, e, t, facts, stacks or {}, overlap_known=overlap_known, batchable=batchable).run(entries)
 
 
 def conflict_text(e: Any, o: Any, conflict: Any, waits: bool, hunks: Any) -> str:

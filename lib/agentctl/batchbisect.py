@@ -25,7 +25,7 @@ class BatchBisect:
         data = self.r.it["data"]
         culprit, cout = bisect(self.r.repo, self.r.d, self.r.members, self.r.base, self.r.tree, self.r.clock, self.r.st, self.r.depth,
                                self.r.runs, data.get("failed_out"), range_base=self.r.range_base,
-                               cls=data.get("cls") or "check", machine=self.r.ctx.machine)
+                               cls=data.get("cls") or "check", machine=self.r.machine)
         self.r.reread()
         if culprit is None and self.r.depth == "red":  # every prefix passed: no verdict, pre-checked again at the next change
             return self.r.prechecked([], None, "its red pre-check failed, then every prefix passed (flaky or infra)",
@@ -37,7 +37,7 @@ class BatchBisect:
         return self.judge(culprit, cout)
 
     def own_failure(self, bad: dict[str, Any], cout: str) -> bool:
-        return culprit_own_failure(self.r.st, self.r.repo, self.r.d, bad, self.r.base, cout, self.r.clock.time(), runs=self.r.ctx.runs)
+        return culprit_own_failure(self.r.st, self.r.repo, self.r.d, bad, self.r.base, cout, self.r.clock.time(), runs=self.r.ci_runs)
 
     def judge(self, culprit: int, cout: str) -> int:
         bad = self.r.members[culprit]

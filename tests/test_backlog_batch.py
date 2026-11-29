@@ -10,7 +10,7 @@ import json, os, sys, time, unittest
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from test_agentctl import A, sh, put_change  # noqa: E402
-from harness import case_context  # noqa: E402
+from harness import case_context, reads, batch_tick_reads, PUSH_READS  # noqa: E402
 from fake_clock import FakeClock, lagging_clock, on_clock  # noqa: E402
 import test_queue  # noqa: E402 (a module, so the loader runs QueueTest's own tests there only)
 from test_waiting import REPO_HOOK  # noqa: E402
@@ -202,7 +202,7 @@ class BacklogBatchTest(test_queue.QueueTest):
         ea = self.queue("a", "web/src/main/A.scala")
         eb = self.queue("b", "worker/src/main/B.scala")
         ei2 = self.queue("i2", "identity/src/main/I2.scala", "--no-batch")  # a lone change younger than the backlog
-        self.assertEqual(A.tick_batch(self.r.path, self.d, *on_clock(self.clock), ctx=case_context()), [], "no tree free: no batch yet")
+        self.assertEqual(A.tick_batch(self.r.path, self.d, *on_clock(self.clock), **batch_tick_reads()), [], "no tree free: no batch yet")
         held.pop().release()  # i1's check ends, its tree free
         A.set_change(A.CurrentStore(A.process_store), self.d, self.entry(ei1), "cancelled", event={"text": "done"}, cause="agent")
         A.tick_changes(self.r.path, self.d, *on_clock(self.clock), ctx=case_context())
@@ -210,7 +210,7 @@ class BacklogBatchTest(test_queue.QueueTest):
         saved = A.spawn_batch_executor
         A.spawn_batch_executor = lambda repo, d_, bid: None
         try:
-            did = A.tick_batch(self.r.path, self.d, *on_clock(self.clock), ctx=case_context())
+            did = A.tick_batch(self.r.path, self.d, *on_clock(self.clock), **batch_tick_reads())
         finally:
             A.spawn_batch_executor = saved
         self.assertIn("checking", " ".join(did), "the backlog batch takes the freed tree")
@@ -233,7 +233,7 @@ class BacklogBatchTest(test_queue.QueueTest):
                      full_tip=e["tip"], retry_after=0, cause="agent")
         ea = self.queue("a", "web/src/main/A.scala")
         eb = self.queue("b", "worker/src/main/B.scala")
-        self.assertEqual([x["id"] for x in A.push_candidates(self.r.path, self.d, set(), A.CurrentStore(A.process_store), ctx=case_context())], [ev, ea, eb])
+        self.assertEqual([x["id"] for x in A.push_candidates(self.r.path, self.d, set(), A.CurrentStore(A.process_store), **reads(*PUSH_READS))], [ev, ea, eb])
         os.remove(self.calls)
         self.drive()
         st = A.process_store()
@@ -249,7 +249,7 @@ class BacklogBatchTest(test_queue.QueueTest):
         saved = A.spawn_batch_executor
         A.spawn_batch_executor = lambda repo, d_, bid: None  # the batch's check runs elsewhere
         try:
-            self.assertIn("checking", " ".join(A.tick_batch(self.r.path, self.d, *on_clock(self.clock), ctx=case_context())))
+            self.assertIn("checking", " ".join(A.tick_batch(self.r.path, self.d, *on_clock(self.clock), **batch_tick_reads())))
         finally:
             A.spawn_batch_executor = saved
         self.assertEqual(self.batch()["data"]["depth"], "full")
@@ -279,7 +279,7 @@ class PushBatchTest(test_queue.QueueTest):
         for name in ("spawn_executor", "spawn_batch_executor"):
             self.addCleanup(setattr, A, name, getattr(A, name))
         A.spawn_executor = lambda repo, d_, eid: A.check_entry(repo, eid, *on_clock(self.clock), machine=case_context().machine, missing_row_said=case_context().caches.missing_row_said, policy_said=case_context().caches.policy_said, production=case_context().caches.production, runs=case_context().runs, tick_facts=case_context().caches.tick_facts)  # the executors run in-process
-        A.spawn_batch_executor = lambda repo, d_, bid: A.check_batch(repo, bid, *on_clock(self.clock), ctx=case_context())
+        A.spawn_batch_executor = lambda repo, d_, bid: A.check_batch(repo, bid, *on_clock(self.clock), **reads("machine", "runs"))
 
     def entry(self, eid):
         return A.ChangeRecords(A.process_store(), self.d).get(eid)
@@ -303,7 +303,7 @@ class PushBatchTest(test_queue.QueueTest):
         out = []
         for _ in range(n):
             out += A.tick_changes(self.r.path, self.d, *on_clock(self.clock), ctx=case_context()) + A.close_landed_changes(self.r.path, self.clock, A.CurrentStore(A.process_store), self.d, looked=case_context().caches.landed_looked) \
-                + A.tick_batch(self.r.path, self.d, *on_clock(self.clock), ctx=case_context())
+                + A.tick_batch(self.r.path, self.d, *on_clock(self.clock), **batch_tick_reads())
             if all(A.entry_final(self.entry(e)["status"]) for e in eids):
                 break
         A.project_events(A.CurrentStore(A.process_store))
@@ -567,13 +567,13 @@ class PushBatchTest(test_queue.QueueTest):
         eb = self.checked("b", "worker/src/main/B.scala")
         ef = self.checked("fix", "infra/bin/backtest-alerts", msg="backtest-alerts: the fix\n\nFixes-Red: 6")
         self.main_moves()
-        self.assertEqual(A.push_candidates(self.r.path, self.d, set(), A.CurrentStore(A.process_store), ctx=case_context()), [], "the red fix goes first")
+        self.assertEqual(A.push_candidates(self.r.path, self.d, set(), A.CurrentStore(A.process_store), **reads(*PUSH_READS)), [], "the red fix goes first")
         e = self.entry(ef)
         e["status"] = "landed"
         put_change(A.CurrentStore(A.process_store), self.d, e)
-        self.assertEqual([e["id"] for e in A.push_candidates(self.r.path, self.d, set(), A.CurrentStore(A.process_store), facts=A.queue_facts(set(), A.CurrentStore(A.process_store)), ctx=case_context())],
+        self.assertEqual([e["id"] for e in A.push_candidates(self.r.path, self.d, set(), A.CurrentStore(A.process_store), facts=A.queue_facts(set(), A.CurrentStore(A.process_store)), **reads(*PUSH_READS))],
                          [ea, eb])
-        self.assertEqual([e["id"] for e in A.push_candidates(self.r.path, self.d, set(), A.CurrentStore(A.process_store), ctx=case_context())], [ea, eb],
+        self.assertEqual([e["id"] for e in A.push_candidates(self.r.path, self.d, set(), A.CurrentStore(A.process_store), **reads(*PUSH_READS))], [ea, eb],
                          "the open reds read from the store when not given")
 
     def test_a_checked_change_held_behind_a_batch_says_so_and_its_deadline_laps_quietly(self):

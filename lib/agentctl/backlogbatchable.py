@@ -5,11 +5,10 @@ from typing import Any
 from agentctl.queueslots import checker_alive
 from agentctl.changekind import classify_change, facts_for
 from agentctl.redgatereds import gate_reds
-from agentctl.clock import Clock
-from agentctl.ciruns import CiRuns
+from agentctl.ports import RunsReader, TimeSource
 
 
-def backlog_batchable(st: Any, repo: str, d: str, e: dict[str, Any], t: float, facts: dict[str, Any] | None = None, *, clock: Clock, identity_known: dict[Any, Any], missing_row_said: set[str], production: dict[str, bool], runs: CiRuns, tick_facts: dict[str, Any]) -> bool:
+def backlog_batchable(st: Any, repo: str, d: str, e: dict[str, Any], t: float, facts: dict[str, Any] | None = None, *, clock: TimeSource, identity_known: dict[Any, Any], missing_row_said: set[str], production: dict[str, bool], runs: RunsReader, tick_facts: dict[str, Any]) -> bool:
     """Whether queued entry e may join a backlog batch now (THE BACKLOG BATCH, above): its KIND lets it (no red fix,
     no --no-batch, no batch_alone, no identity change it cannot tell: changekind.py) and its state does (queued, no verify round, no
     retry due, no own run or live checker)."""

@@ -9,7 +9,7 @@ import os, sys, unittest
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from test_agentctl import A, sh, put_change  # noqa: E402
-from harness import case_context  # noqa: E402
+from harness import case_context, reads, BACKLOG_READS  # noqa: E402
 from fake_clock import on_clock  # noqa: E402
 import test_backlog_batch  # noqa: E402
 
@@ -120,7 +120,7 @@ class StackedQueueTest(test_backlog_batch.BacklogBatchTest):
         self.assertEqual(self.entry(eg)["status"], "landed", f"gitops pushes: {self.hold_of(eg)}")
         ea = self.queue("a", "web/src/main/A.scala")
         eb = self.queue("b", "worker/src/main/B.scala")
-        self.assertEqual([c["id"] for c in A.backlog_candidates(self.r.path, self.d, set(), A.CurrentStore(A.process_store), ctx=case_context())], [ea, eb])
+        self.assertEqual([c["id"] for c in A.backlog_candidates(self.r.path, self.d, set(), A.CurrentStore(A.process_store), **reads(*BACKLOG_READS))], [ea, eb])
 
     def test_the_exact_cycle_a_stack_unseen_closes_is_broken_by_its_oldest_change(self):
         """With no stack seen (an entry from before the rule, a parent's commits re-cut), the three holds close the

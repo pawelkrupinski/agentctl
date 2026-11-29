@@ -4,19 +4,19 @@
 from typing import Any
 from agentctl.govknobs import knob_check_lease_ttl
 from agentctl.waitingdir import waiting_state
-from agentctl.context import Context
+from agentctl.machine import MachineProbe
 from agentctl.batchitem import batch_members
 from agentctl.leases import LeaseHold
 from agentctl.queueslots import tree_slot
 from agentctl.batchattempt import BatchCheck
 from agentctl.batchround import BatchRound
-from agentctl.ports import TimeSource
+from agentctl.ports import RunsReader, TimeSource
 
 
 BATCH_LEASE_MAX = 6 * 3600  # the batch executor's leases: its check (2 h) and its bisect (4 h), its machine's bounds
 
 
-def check_batch(repo: str, bid: str, clock: TimeSource, st: Any, *, ctx: Context) -> int:
+def check_batch(repo: str, bid: str, clock: TimeSource, st: Any, *, machine: MachineProbe, runs: RunsReader) -> int:
     """THE BATCH EXECUTOR (`waiting check-batch <id>`): holding check/batch-<id> and its tree's slot, it checks the
     assembled tip; pass -> pushing (the tick pushes); fail -> bisecting -> a confirmed culprit rejected and the passing
     prefix -> pushing (or assembling), every prefix passing -> assembling again (counted); stalled twice -> held."""
@@ -36,7 +36,8 @@ def check_batch(repo: str, bid: str, clock: TimeSource, st: Any, *, ctx: Context
         if not slot.acquire():
             return 0
         _d, clone, _w = waiting_state(repo)
-        return BatchCheck(BatchRound(repo, bid, clock, st, d, f"{clone}-wt-check-{i}", it, batch_members(st, d, it), ctx=ctx)).run()
+        return BatchCheck(BatchRound(repo, bid, clock, st, d, f"{clone}-wt-check-{i}", it, batch_members(st, d, it),
+                                       machine=machine, ci_runs=runs)).run()
     finally:
         slot.release()
         lease.release()
