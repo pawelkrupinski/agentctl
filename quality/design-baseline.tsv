@@ -301,7 +301,6 @@ fanout	lib/agentctl/land.py	13
 fanout	lib/agentctl/landedchange.py	13
 fanout	lib/agentctl/lander.py	13
 fanout	lib/agentctl/netwatch.py	13
-fanout	lib/agentctl/offerdispatch.py	14
 fanout	lib/agentctl/processorlink.py	11
 fanout	lib/agentctl/queuefailure.py	10
 fanout	lib/agentctl/queuesubmit.py	12

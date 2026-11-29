@@ -213,7 +213,8 @@ mypy-errors	maintainsweep	1
 mypy-errors	netwatch	13
 mypy-errors	notifier	24
 mypy-errors	notifyurl	12
-mypy-errors	offerdispatch	10
+mypy-errors	offerdispatch	4
+mypy-errors	offerfamily	6
 mypy-errors	offerspawn	5
 mypy-errors	offerwaits	2
 mypy-errors	orphanbusy	4
