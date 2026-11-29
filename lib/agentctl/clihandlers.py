@@ -18,7 +18,7 @@ from agentctl.clihandlerslanding import landing_handlers
 
 def command_handlers(clock: Clock, store: Any, registry: ConditionRegistry, ctx: Context) -> dict[str, Handler]:
     """Every command's handler by name: the machine, records, loop and landing families'."""
-    return {**tools_handlers(), **machine_handlers(store, ctx.machine), **records_handlers(store, clock),
+    return {**tools_handlers(), **machine_handlers(store, ctx.machine, clock), **records_handlers(store, clock),
             **loop_handlers(clock, store, registry, ctx), **landing_handlers(clock, store, ctx)}
 
 

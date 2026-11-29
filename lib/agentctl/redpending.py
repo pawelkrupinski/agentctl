@@ -23,13 +23,13 @@ from agentctl.redfixes import (
     red_entry_status, red_fix_follow, red_fix_is_set_aside, red_fix_of, red_fix_on_main, red_fix_requeue_wait,
     red_refuted_with, red_set_aside)
 from agentctl.landwatchlook import WATCH_SLACK
-from agentctl.redverify import (
+from agentctl.redoffer import red_offer
+from agentctl.blame import blame_refuted
+from agentctl.redverifyslot import (
     red_fix_since, red_fix_unverifiable, red_verify_await, red_verify_plan, red_verify_run_on_way,
     red_verify_scheduled)
-from agentctl.blame import blame_refuted
 from agentctl.ask import red_decision_failed
 from agentctl.redwaits import RED_WAITS_ON, red_waits_on_step
-from agentctl.redoffer import red_offer
 
 
 class FixPending:

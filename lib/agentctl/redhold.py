@@ -24,11 +24,11 @@ from agentctl.red import red_fix_giveup, red_put_offer
 from agentctl.queueslots import checker_alive
 from agentctl.redfixes import red_fix_of
 from agentctl.changekind import HOLD_SHOWN, change_hold_visible, classify_change, facts_for, kind_text
-from agentctl.redverify import red_fix_since, red_fix_unverifiable
+from agentctl.redoffer import red_offer
 from agentctl.reddispatch import repo_dispatch_off
 from agentctl.redwaits import RED_WAITS_ON
 from agentctl.redlease import red_lease_ended
-from agentctl.redoffer import red_offer
+from agentctl.redverifyslot import red_fix_since, red_fix_unverifiable
 
 
 # W1 AND WR READ THE TABLES (2026-11-20, the owner: "fix agentctl issues structurally"; W1 fired 18 times in three weeks,

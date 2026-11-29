@@ -1,16 +1,16 @@
 # agentctl, part `cireport`: the CI report: ci_why's explanation of main's runs and who holds each red, composed of the holders, the gate rows and the outside report
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
-from agentctl.context import Context
 from typing import Any, Optional
 from agentctl.cistate import ci_state_load
 from agentctl.gatesummary import capped
-from agentctl.branches import branch_lines, branch_summary
-from agentctl.gateexplain import run_report
+from agentctl.context import Context
 from agentctl.reportholders import ReportHolders
+from agentctl.gateexplain import run_report
 from agentctl.gaterows import GateRows
 from agentctl.localreport import LocalReport
 from agentctl.outsidereport import OutsideReport, outside_runs
+from agentctl.branchreport import branch_lines, branch_summary
 
 
 def ci_why(o_r: str, tail: int = 6, run_id: Any = None, repo: Optional[str] = None, summary: bool = False,

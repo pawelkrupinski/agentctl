@@ -1,0 +1,35 @@
+# agentctl, part `watchdogcheck`: `agentctl watchdog`'s check of one invariant: probed, printed, its condition opened or closed
+# A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
+
+from functools import partial
+from typing import Any
+from agentctl.conditionregistry import ConditionRegistry
+from agentctl.context import Context
+from agentctl.conditions import close_condition, open_conditions, run_probe
+from agentctl.invariants import probe_invariant
+from agentctl.watchdogkick import kick_silent_processor
+from agentctl.watchdogtell import report_violation
+
+
+def check_invariant(wid: Any, st: Any, misses: Any, woke: Any, clock: Any, store: Any,
+                    registry: ConditionRegistry, *, ctx: Context) -> Any:
+    """One invariant probed and printed: a violation counted and told, a restored one's condition closed, a silent
+    processor kicked (W5). True when it is violated."""
+    r = run_probe(partial(probe_invariant, clock=clock, st=store, ctx=ctx), {"id": wid})
+    key = f"invariant-{wid}"
+    cond = next((c for c in open_conditions(store) if c["key"] == key), None)
+    print(f"{wid}: {probe_word(r.ok)} -- {r.detail}")
+    if r.ok is False:
+        misses[wid] = int(misses.get(wid) or 0) + 1
+        report_violation(wid, r, cond, st, misses[wid], clock, store)
+        if wid == "W5":
+            kick_silent_processor(st, woke, clock)
+    elif r.ok:
+        misses.pop(wid, None)
+        if cond:
+            close_condition(cond, r, store, registry)
+    return r.ok is False
+
+
+def probe_word(ok: Any) -> Any:
+    return "ok" if ok else "cannot tell" if ok is None else "VIOLATED"

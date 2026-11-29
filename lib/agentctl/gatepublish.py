@@ -13,10 +13,10 @@ from agentctl.cistate import ci_state_write
 from agentctl.gatesummary import _last_gate_publish, publish_gate_summary
 from agentctl.context import Context
 from agentctl.recordingpins import refresh_pinned_recording
-from agentctl.branches import route_branch_reds, settle_branch_reds
+from agentctl.cirefresh import ci_state_refresh
 from agentctl.cireport import ci_why
 from agentctl.redtickrun import red_tick_repo
-from agentctl.cirefresh import ci_state_refresh
+from agentctl.branches import settle_and_route_branch_reds
 
 
 def gate_publish_cycle(repo: str, store: Any, registry: ConditionRegistry, *, ctx: Context) -> None:
@@ -38,13 +38,7 @@ def gate_publish_cycle(repo: str, store: Any, registry: ConditionRegistry, *, ct
     except (Exception, SystemExit) as e:
         print_error(f"gate summary: skipped ({str(e).replace('agentctl: ', '')[:200]})")
         return
-    for failed, lines in (("not settled", lambda: settle_branch_reds(o_r, snap, store)),
-                          ("not routed", lambda: route_branch_reds(o_r, snap))):
-        try:
-            for text in lines():
-                print_error(f"branch reds: {text}")
-        except (Exception, SystemExit) as e:
-            print_error(f"branch reds: {failed} ({str(e).replace('agentctl: ', '')[:200]})")
+    settle_and_route_branch_reds(o_r, snap, store)
 
 
 def maybe_publish_gate(repo, store, registry, *, ctx):

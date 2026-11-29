@@ -8,21 +8,21 @@ from agentctl.statemachines import is_terminal
 from agentctl.clock import wall_epoch
 from agentctl.timefmt import parse_time
 from agentctl.redknobs import knob_unkicked_after
-from agentctl.core import attempt, print_error, git, remote
-from agentctl.repos import gated_repo, slug
+from agentctl.core import attempt, git, print_error, remote
 from agentctl.workflows import LOCAL_FLOW
 from agentctl.classify import norm_line
+from agentctl.agewords import fmt_age
+from agentctl.gitrepo import commit_known, commit_time
+from agentctl.repos import gated_repo, slug
+from agentctl.paths import reds_dir
 from agentctl.forge import RED_CONCLUSIONS
 from agentctl.context import Context
 from agentctl.ciwhy import gate_from_snap, gate_report_only, gate_runs, outside_from_snap
-from agentctl.agewords import fmt_age
 from agentctl.runsigs import classifier_version, run_names, signature
 from agentctl.redrecord import RedEpisode, red_key, red_what, streak_budget
 from agentctl.red import STUCK_FACTOR, red_close
 from agentctl.waiting import UnreadGate
-from agentctl.branches import branch_reds, entry_predicts
-from agentctl.gitrepo import commit_known, commit_time
-from agentctl.paths import reds_dir
+from agentctl.branchreds import branch_reds, entry_predicts
 import os
 import subprocess
 import time
