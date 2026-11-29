@@ -7,8 +7,8 @@ from agentctl.timefmt import hhmmz
 from agentctl.agewords import fmt_age
 from agentctl.changekind import HOLD_SHOWN
 from agentctl.queuesubmit import landed_sha_of
-from agentctl.checkrun import remote_check_lines
 from agentctl.w1judge import change_carrying_batch
+from agentctl.checksummary import remote_check_lines
 
 
 def check_lines(st: Any, it: dict[str, Any], t: float) -> list[str]:

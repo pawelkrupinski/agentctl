@@ -4,13 +4,13 @@
 from typing import Any
 from typing import Callable, Sequence
 from agentctl.statemachines import StaleVersion, TerminalState, machine_state
-from agentctl.inboxentry import inbox_write
 from agentctl.clock import Clock
 from agentctl.repos import slug
 from agentctl.waitingdir import logged, wlog
-from agentctl.stats import maybe_stats_pass
+from agentctl.inboxentry import inbox_write
 from agentctl.timelinecmd import timeline_step
-from agentctl.checkrun import remote_run_jobs
+from agentctl.stats import maybe_stats_pass
+from agentctl.checkpoll import remote_run_jobs
 
 
 # WHO MOVES EACH MACHINE PAST ITS DEADLINE (2026-11-12, issue 20261111T124954-ec04bd: `issue` and `lander` had a
