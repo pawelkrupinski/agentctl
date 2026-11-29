@@ -5,9 +5,9 @@ from agentctl.workflows import LOCAL_FLOW
 from agentctl.repos import scan_repo_for
 from agentctl.forge import RED_CONCLUSIONS
 from agentctl.redrepos import red_gate_flows
-from agentctl.ciwhy import resolve_run
 from agentctl.runsigs import run_sigs
 from agentctl.redunits import local_units, red_units
+from agentctl.runresolve import resolve_run
 
 
 def red_run_units(o_r, n, *, ctx):

@@ -6,12 +6,12 @@ from agentctl.statemachines import StaleVersion
 from agentctl.core import SHORT, attempt, print_error
 from agentctl.repos import RED_PRIMARY
 from agentctl.redrepos import red_gate_flows, red_identity, red_is_other
-from agentctl.ciwhy import resolve_run
-from agentctl.blameopen import blame_open, culprit_of
 from agentctl.runsigs import classifier_version, run_sigs
 from agentctl.redrecord import red_active, red_obs_for
-from agentctl.redauthors import red_authors
+from agentctl.blameopen import blame_open, culprit_of
 from agentctl.redunits import red_obs_of_units, red_units, sigs_no_verdict
+from agentctl.redauthors import red_authors
+from agentctl.runresolve import resolve_run
 
 
 def red_open(store, ob, repo, t, o_r=None):

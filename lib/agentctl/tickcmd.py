@@ -11,9 +11,9 @@ from agentctl.procs import safe_cwd
 from agentctl.sdnotify import SD_READY, sd_notify
 from agentctl.repos import movies_repo_path
 from agentctl.context import Context
-from agentctl.serverclone import ensure_server_clone
 from agentctl.processorloop import TICK_STOP
 from agentctl.tickloop import cmd_waiting
+from agentctl.cloneheal import ensure_server_clone
 
 
 def cmd_tick(a: argparse.Namespace, clock: Clock, store: Any, registry: ConditionRegistry, *, ctx: Context) -> int:

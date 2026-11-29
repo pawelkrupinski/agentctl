@@ -2,12 +2,12 @@
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
 from typing import Any, Optional
-from agentctl.ciruns import CiRuns
 from agentctl.forge import RED_CONCLUSIONS
-from agentctl.ciwhy import run_target
-from agentctl.runsigs import run_sigs, save_run_sigs
+from agentctl.ciruns import CiRuns
 from agentctl.runexplain import explain_run, explain_run_jobs
+from agentctl.runsigs import run_sigs, save_run_sigs
 from agentctl.reportholders import Row
+from agentctl.runresolve import run_target
 
 
 def explain_reds(o_r: str, gate: list[Row], summary: bool, tail: int, repo: Optional[str]) -> dict[str, tuple[list[str], Any]]:

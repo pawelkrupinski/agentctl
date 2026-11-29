@@ -1,19 +1,16 @@
 # agentctl, part `queuefailure`: the differential landing check: a failed check's failure keys judged against its base's (main's red gate runs, the queue's other changes)
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
-import os
 import re
 from typing import Any, Optional
-from agentctl.statefile import read_record, write_json
-from agentctl.timefmt import ts
 from agentctl.core import print_error
 from agentctl.repos import gated_repo, slug
 from agentctl.waitingdir import ChangeRecords
 from agentctl.joblog import fetch_failed_log
-from agentctl.hookoutput import failure_keys, jobs_of_out, log_jobs, test_keys
+from agentctl.hookoutput import failure_keys, jobs_of_out, log_jobs
 from agentctl.ciwhy import gate_runs
-from agentctl.paths import reds_dir
 from agentctl.ports import RunsReader
+from agentctl.runfailurekeys import run_failure_keys
 
 
 CHECK_TIMEOUT = re.compile(r"ran past \d+ minutes and were stopped")
@@ -39,18 +36,6 @@ def head_failure_jobs(repo: str, e: Entry, out: Optional[str]) -> dict[str, list
         except (Exception, SystemExit) as ex:
             print_error(f"failed log of run {run} unread ({str(ex)[:120]}): judged from the verdict's lines")
     return jobs_of_out(out)
-
-
-def run_failure_keys(o_r: str, run_id: Any) -> set[str]:
-    """The failure keys of one finished run of main (cached: a finished run's log never changes)."""
-    cache = reds_dir("runkeys", f"{run_id}.json")
-    rec = read_record(cache)
-    if rec is not None:
-        return set(rec.get("keys") or [])
-    keys = set(test_keys(fetch_failed_log(o_r, run_id).splitlines()))
-    os.makedirs(os.path.dirname(cache), exist_ok=True)
-    write_json(cache, {"run": run_id, "at": ts(), "keys": sorted(keys)})
-    return keys
 
 
 def base_failure_keys(st: Any, repo: str, d: str, e: Entry, base: str, now: float, *, runs: RunsReader) -> dict[str, str]:

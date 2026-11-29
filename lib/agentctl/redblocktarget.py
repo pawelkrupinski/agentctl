@@ -5,12 +5,12 @@ from typing import Any
 from agentctl.core import attempt
 from agentctl.classify import QUOTA_LOG
 from agentctl.context import Context
-from agentctl.ciwhy import resolve_run
 from agentctl.redrecord import red_item_of_run
 from agentctl.redask import OWNER_CAUSES
 from agentctl.redblockvalid import owner_cmd_unsafe
 from agentctl.redrununits import red_run_units
 from agentctl.redtargets import red_targets
+from agentctl.runresolve import resolve_run
 
 
 class NotBlocked(Exception):

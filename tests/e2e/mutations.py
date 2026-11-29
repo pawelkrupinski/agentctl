@@ -45,7 +45,7 @@ MUTATIONS = {
         "    if r.returncode != 0:\n        raise RuntimeError(r.stderr)\n    return [p for p in r.stdout.splitlines() if p]\n\n\ndef commit_message",
         "the red rule raises on a commit the clone lacks (the 2026-11-26 dead tick)"),
     "EscalationTest": (
-        "lib/agentctl/conditions.py",
+        "lib/agentctl/conditiontick.py",
         "        if due:\n            _escalate_overdue(st, it, t, why)",
         "        if True:\n            _escalate_overdue(st, it, t, why)",
         "the server escalates an agent-routed condition to the owner while its agent works"),

@@ -2029,7 +2029,7 @@ class SimEscalations:
 
     def tick(self):
         """The dispatcher's pass, each live agent's work this tick, then the server's condition look (its owner
-        escalations: conditions.py escalate_if_due)."""
+        escalations: conditiontick.py escalate_if_due)."""
         A.escalation_pass(self.sim.store, self.sim.clock[0], self)
         self.agents_work()
         for it in self.sim.store.items("condition", ["open"]):  # the server's escalation, as its recovery tick runs it

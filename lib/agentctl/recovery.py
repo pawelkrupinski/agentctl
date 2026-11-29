@@ -9,10 +9,11 @@ from agentctl.conditionregistry import ConditionRegistry
 from agentctl.statefile import read_json_file, unlink_file, write_json_file
 from agentctl.clock import epoch_now
 from agentctl.timefmt import iso_at
-from agentctl.conditions import open_conditions, recovery_tick
-from agentctl.batchitem import batch_move, current_batch
 from agentctl.tunnel import tunnel_state_path
+from agentctl.conditions import open_conditions
+from agentctl.batchitem import batch_move, current_batch
 from agentctl.tokenrecovery import note_missing_tokens
+from agentctl.conditiontick import recovery_tick
 
 
 def recover_tunnel_reset(cond, a, store):

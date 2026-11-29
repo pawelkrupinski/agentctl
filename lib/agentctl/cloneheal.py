@@ -1,0 +1,222 @@
+# agentctl, part `cloneheal`: keeping the server clone healthy: ensured and verified, probed, repaired in place and healed on the tick
+# A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
+
+import contextlib
+import fcntl
+import glob
+import os
+import threading
+import time
+from typing import Any
+from agentctl.conditionregistry import ConditionRegistry
+from agentctl.statefile import read_record, unlink_file
+from agentctl.clock import stopwatch
+from agentctl.ids import stamp
+from agentctl.storeknobs import knob_clone_lock_wait, knob_clone_repair_retry, knob_movies_remote
+from agentctl.core import git, git_ok, print_error, remote
+from agentctl.repos import server_repo
+from agentctl.clones import CORRUPT_GIT, clone_gated, clone_shared, clone_side, heal_enabled
+from agentctl.conditions import open_condition, recovery_recheck, run_probe
+from agentctl.serverclone import clean_clone_tmps, clone_into_temp, clone_verify, server_clone_remote
+
+
+def _clone_server_repo(repo: str) -> None:
+    """Make the server's clone at repo from $AGENTCTL_MOVIES_REMOTE, whatever is there kept aside."""
+    url = knob_movies_remote()
+    if not url:
+        raise SystemExit(f"agentctl tick: no clone at {repo} and no $AGENTCTL_MOVIES_REMOTE to clone it from")
+    tmp = clone_into_temp(repo, url)
+    if os.path.isdir(repo) and not os.listdir(repo):
+        os.rmdir(repo)
+    elif os.path.lexists(repo):  # something that is no clone: kept aside, never overwritten
+        os.rename(repo, f"{repo}.broken-{stamp('entry')}")
+    os.rename(tmp, repo)
+
+
+def _verify_server_clone(repo: str, store: Any, registry: ConditionRegistry, ran_at: dict[str, float]) -> None:
+    server_clone_remote(repo)
+    if heal_enabled(repo):  # at startup: a clone that does not verify is repaired before the first tick
+        ok, detail = clone_verify(repo)
+        if not ok:
+            repair_clone(repo, f"at startup the clone did not verify: {detail}", store, registry, ran_at)
+
+
+def ensure_server_clone(repo: str | None, store: Any, registry: ConditionRegistry, ran_at: dict[str, float]) -> str:
+    repo = repo or server_repo()
+    clean_clone_tmps(repo)
+    if os.path.isdir(os.path.join(repo, ".git")):
+        _verify_server_clone(repo, store, registry, ran_at)
+    else:
+        _clone_server_repo(repo)
+    return repo
+
+
+_clone_repairing = threading.Lock()
+
+
+@contextlib.contextmanager
+def clone_exclusive(repo, wait=None):
+    """The swap's hold: the gate (no new user), then the lock once every user let go. Yields False after wait s."""
+    wait = knob_clone_lock_wait() if wait is None else wait
+    with clone_gated(repo) as (gate, lk):
+        try:
+            deadline = stopwatch(wait)
+            while True:
+                try:
+                    fcntl.flock(lk, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                    break
+                except BlockingIOError:
+                    if deadline.expired():
+                        yield False
+                        return
+                    time.sleep(0.2)  # wall: waits on and times real processes and threads
+            try:
+                yield True
+            finally:
+                fcntl.flock(lk, fcntl.LOCK_UN)
+        finally:
+            fcntl.flock(gate, fcntl.LOCK_UN)
+
+
+def probe_clone_health(a):
+    """The clone verifies and a fetch of main works. A fetch failing without a corruption signature (the network,
+    GitHub) cannot tell (None)."""
+    repo = a.get("repo") or server_repo()
+    with clone_shared(repo):
+        if not os.path.isdir(os.path.join(repo, ".git")):
+            return False, f"no clone at {repo}"
+        ok, detail = clone_verify(repo)
+        if not ok:
+            return False, detail
+        r = git(repo, "fetch", "--quiet", remote(), "main", check=False)
+        err_ = (r.stderr or "").strip()
+        if r.returncode != 0:
+            return (False if CORRUPT_GIT.search(err_) else None), f"git fetch {remote()} main: {err_[-240:]}"
+        ok, detail = clone_verify(repo)
+        return ok, ("fetched and verified: " if ok else "") + detail
+
+
+def _relink_worktree(repo: Any, old: Any, name: Any, main_sha: Any) -> Any:
+    """One of the broken clone's worktrees (admin dir `old`) as a worktree of the new clone; its path, None when unreadable."""
+    try:
+        with open(os.path.join(old, "gitdir")) as f:
+            gitfile = f.read().strip()
+        with open(os.path.join(old, "HEAD")) as f:
+            head = f.read().strip()
+    except OSError:
+        return None
+    tree = os.path.dirname(gitfile)
+    if not os.path.isfile(gitfile):
+        return None
+    new = os.path.join(repo, ".git", "worktrees", name)
+    os.makedirs(new, exist_ok=True)
+    with open(os.path.join(new, "gitdir"), "w") as f:
+        f.write(gitfile + "\n")
+    with open(os.path.join(new, "commondir"), "w") as f:
+        f.write("../..\n")
+    ref = head[5:].strip() if head.startswith("ref: ") else None
+    with open(os.path.join(new, "HEAD"), "w") as f:
+        f.write((f"ref: {ref}" if ref and git_ok(repo, "rev-parse", "--verify", "-q", ref) else main_sha) + "\n")
+    with open(gitfile, "w") as f:
+        f.write(f"gitdir: {new}\n")
+    git(tree, "reset", "-q", check=False)  # the index from the new HEAD; the tree's files (its build) stay
+    return tree
+
+
+def relink_worktrees(repo, broken):
+    """The broken clone's worktrees (the check and waiting trees) as worktrees of the new clone: their admin dirs made
+    anew (the same paths: the clone's path did not change), HEAD on their branch when the new clone has it (carried
+    over from the broken copy where readable), else detached at main, and their index rebuilt. Returns their paths."""
+    main_sha = git(repo, "rev-parse", f"{remote()}/main").strip()
+    for b in git(broken, "for-each-ref", "--format=%(refname:short)", "refs/heads/", check=False).stdout.split():
+        if b != "main":
+            git(repo, "fetch", "--quiet", "--no-tags", broken, f"+refs/heads/{b}:refs/heads/{b}", check=False)
+    admin_root = os.path.join(broken, ".git", "worktrees")
+    trees = [_relink_worktree(repo, os.path.join(admin_root, name), name, main_sha)
+             for name in (sorted(os.listdir(admin_root)) if os.path.isdir(admin_root) else [])]
+    return [t for t in trees if t]
+
+
+def prune_broken(repo, keep):
+    """Every <repo>.broken-* but keep (at most one broken copy is kept)."""
+    import shutil
+    gone = []
+    for p in glob.glob(f"{glob.escape(os.path.abspath(repo))}.broken-*"):
+        if os.path.realpath(p) != os.path.realpath(keep):
+            shutil.rmtree(p, ignore_errors=True)
+            gone.append(p)
+    return gone
+
+
+def clone_condition(repo, text, probe, store, tail=()):
+    return open_condition("CLONE", text, probe, [], key=f"clone-{os.path.basename(os.path.abspath(repo))}",
+                          command="tick", tail=list(tail), store=store)
+
+
+def repair_clone(repo, why, store, registry: ConditionRegistry, ran_at):
+    """Clone afresh into a temp directory, swap it in under the clone lock, keep the broken copy (one only), re-link the
+    worktrees. Opens the CLONE condition (with git's error) first; its probe, passing after the swap, closes it.
+    Returns what it did, or None when another repair runs or the users never let go (tried again next tick)."""
+    import shutil
+    if not _clone_repairing.acquire(blocking=False):
+        return None
+    try:
+        ran_at[f"clone repair {os.path.realpath(repo)}"] = store.clock()  # the process's throttles (Caches.ran_at)
+        url = knob_movies_remote()
+        if not url:
+            raise SystemExit(f"agentctl: cannot repair {repo}: no $AGENTCTL_MOVIES_REMOTE")
+        try:
+            clone_condition(repo, f"CLONE BROKEN: {repo}: {why.splitlines()[0][:300]}; re-cloning it from {url}",
+                            run_probe(probe_clone_health, {"repo": repo}), store, tail=why.splitlines()[-15:])
+        except (Exception, SystemExit) as e:
+            print_error(f"clone repair: the CLONE condition could not be opened ({str(e)[:160]})")
+        print_error(f"clone repair: {repo} is broken ({why.splitlines()[0][:200]}): cloning {url} afresh")
+        tmp = clone_into_temp(repo, url)
+        broken = f"{repo}.broken-{stamp('entry')}"
+        with clone_exclusive(repo) as held:
+            if not held:
+                shutil.rmtree(tmp, ignore_errors=True)
+                print_error(f"clone repair: {repo} stayed in use for "
+                    f"{knob_clone_lock_wait():.0f} s; tried again next tick")
+                ran_at.pop(f"clone repair {os.path.realpath(repo)}", None)
+                return None
+            os.rename(repo, broken)
+            os.rename(tmp, repo)
+            try:
+                trees = relink_worktrees(repo, broken)
+            except (Exception, SystemExit) as e:
+                trees = []
+                print_error(f"clone repair: re-linking the worktrees failed ({str(e)[:160]}); check_tree makes them again")
+        gone = prune_broken(repo, broken)
+        unlink_file(clone_side(repo, "suspect.json"))
+        line = (f"clone repair: {repo} re-cloned and swapped in; the broken copy is {broken}"
+                + (f"; {len(trees)} worktree(s) re-linked" if trees else "")
+                + (f"; removed {', '.join(os.path.basename(g) for g in gone)}" if gone else ""))
+        print_error(line)
+        recovery_recheck("clone_health", store, registry)
+        return line
+    finally:
+        _clone_repairing.release()
+
+
+def clone_heal_tick(repo, store, registry: ConditionRegistry, ran_at):
+    """The processor's "clone health" step: a suspect clone (a fetch failed with a corruption signature) is probed;
+    broken, it is repaired (at most every CLONE_REPAIR_RETRY); healthy, the mark goes (it was something else)."""
+    sus = read_record(clone_side(repo, "suspect.json"))
+    if not sus:
+        return None
+    if store.clock() - ran_at.get(f"clone repair {os.path.realpath(repo)}", 0) < knob_clone_repair_retry():
+        return None
+    r = run_probe(probe_clone_health, {"repo": repo})
+    if r.ok:
+        unlink_file(clone_side(repo, "suspect.json"))
+        return f"clone health: {repo} is fine ({r.detail})"
+    if r.ok is None:
+        return None  # cannot tell now (the network): looked at again next tick
+    return repair_clone(repo, f"{r.detail}\n{sus.get('error') or ''}".strip(), store, registry, ran_at)
+
+
+def clone_health_lines(repo: str, store: Any, registry: ConditionRegistry, ran_at: dict[str, float]) -> list[str]:
+    """The clone-health step's line (its heal tick's), none when healing is off for the repo or the tick had nothing to say."""
+    line = clone_heal_tick(repo, store, registry, ran_at) if heal_enabled(repo) else None
+    return [line] if line else []
