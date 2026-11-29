@@ -220,7 +220,7 @@ def _harness_block_invalid(store: Any, d: dict[str, Any], m: dict[str, Any], t: 
     if refused:
         return refused
     iss = store.item("issue", m["issue"]) if m.get("issue") else None
-    if iss and iss["state"] == "closed":  # A HARNESS FAULT FIXED: its maintainer closed the issue (redcrash.py)
+    if iss and iss["state"] == "closed":  # A HARNESS FAULT FIXED: its maintainer closed the issue (redharness.py)
         return f"its harness issue {m['issue']} is closed ({str((iss.get('data') or {}).get('note') or '')[:120]})"
     return _live_fixer(store, d, t)
 

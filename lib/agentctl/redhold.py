@@ -6,8 +6,8 @@ from agentctl.repos import red_repo_of
 from agentctl.context import Context
 from agentctl.redrecord import lease_is_live, red_active, red_lease
 from agentctl.leases import red_block_of
-from agentctl.reddispatch import repo_dispatch_off
 from agentctl.redfixheld import red_fix_held
+from agentctl.repodispatchoff import repo_dispatch_off
 
 
 # A HOLDER IS ONLY A LIVE LEASE (2026-10-30: Main #2647 sat offered for hours, its offer saying "its previous fixer pid

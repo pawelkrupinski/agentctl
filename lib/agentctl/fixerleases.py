@@ -2,14 +2,13 @@
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
 from agentctl.timefmt import ts
-from agentctl.redcrash import verdict_cut
+from agentctl.fixerknobs import knob_bg_poll
 from agentctl.procs import process_start, socket_host
 from agentctl.store import StoreAuthFailed, StoreUnavailable
-from agentctl.heldlease import HeldLease
 from agentctl.redrecord import red_lease
 from agentctl.red import RED_FIXER_MAX, RED_FIXER_TTL, RED_RELEASE_ASKS
-from agentctl.fixerland import fixer_meta_sent
-from agentctl.fixerknobs import knob_bg_poll
+from agentctl.heldlease import HeldLease
+from agentctl.reddecision import verdict_cut
 import json
 import os
 from typing import Any
@@ -123,3 +122,15 @@ class FixerLeases:
             except StoreUnavailable as e:  # never answered: the lease lapses by its TTL, and the red is offered again
                 print(f"{ts()} could not release {n_} ({e}){'' if left > 1 else ': it lapses by its TTL'}", flush=True)
                 self.sleep(self.poll)  # wall: waits on and times real processes and threads
+
+
+def fixer_meta_sent(st, leases, meta):
+    """Merge a fixer's meta (worktree, session, pid, log: a resume finds its session by it) into its leases, the store
+    keeping only its holder's: True, or False when the store did not answer and the wrapper must send it again."""
+    try:
+        for n_, e_, s_ in leases:
+            st.set_meta(n_, e_, s_, meta)
+        return True
+    except StoreUnavailable as e:
+        print(f"{ts()} the store did not answer ({e}): the leases' meta is sent again", flush=True)
+        return False

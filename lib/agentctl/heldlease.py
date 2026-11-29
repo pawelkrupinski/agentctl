@@ -6,7 +6,7 @@ from agentctl.store import StoreAuthFailed
 from agentctl.fixersession import bg_wait_mark, store_reauth
 from agentctl.redrecord import lease_is_live
 from agentctl.leases import lease_meta
-from agentctl.fixerland import fixer_mark
+from agentctl.fixeractivity import fixer_mark
 import re
 from typing import Any
 

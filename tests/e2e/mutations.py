@@ -86,9 +86,9 @@ MUTATIONS = {
         "if state:",
         "a give-up's worktree holding unlanded commits is retired with them"),
     "RedFixerContinuesTest": (
-        "lib/agentctl/fixerland.py",
-        "self.cont = None if resume else previous_fixer_tree(self.u)",
-        "self.cont = None",
+        "lib/agentctl/fixerworktree.py",
+        "cont = None if resume else previous_fixer_tree(u)",
+        "cont = None",
         "a fresh fixer starts off main instead of going on in the tree holding the previous fixer's unlanded commits"),
 }
 

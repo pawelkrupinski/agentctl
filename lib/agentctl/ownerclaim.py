@@ -2,8 +2,8 @@
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
 from agentctl.ownerleases import owner_holder
-from agentctl.owner import owner_meta, owner_take_heartbeat
 from agentctl.laptoproleholder import laptop_role_standby
+from agentctl.ownerheartbeat import owner_meta, owner_take_heartbeat
 import os
 from typing import Any
 

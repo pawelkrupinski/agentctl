@@ -18,16 +18,16 @@
 # answer, never a storm. A subject's loop opens once per new launch (the meta mark `crash_loop:<subject>`, the newest
 # launch's end it was opened for).
 
-import re
 from dataclasses import dataclass
 from typing import Any, Callable, Iterable, Optional
 
-from agentctl.redknobs import CRASH_LOOP_LAUNCHES, CRASH_LOOP_QUICK, knob_crash_loop_launches, knob_crash_loop_quick
-from agentctl.timefmt import iso_epoch
-from agentctl.statemachines import machine_state
-from agentctl.conditions import open_condition, run_probe
 from agentctl.escalationtable import CRASH_LOOP_KIND, OWNER_SIGNALS, crash_loop_key
-from agentctl.redcrash import RED_CRASH_OUTCOME, launch_cause, launch_neutral
+from agentctl.statemachines import machine_state
+from agentctl.timefmt import iso_epoch
+from agentctl.redknobs import CRASH_LOOP_LAUNCHES, CRASH_LOOP_QUICK, knob_crash_loop_launches, knob_crash_loop_quick
+from agentctl.conditions import open_condition, run_probe
+from agentctl.redcrashoutcome import RED_CRASH_OUTCOME
+from agentctl.redcrash import launch_cause, launch_neutral
 
 EVIDENCE_LINES = 40       # lines of launch evidence the condition keeps for its agent's brief
 

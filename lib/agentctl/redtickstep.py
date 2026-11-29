@@ -9,8 +9,8 @@ from agentctl.redrecord import red_what
 from agentctl.orphanreap import red_reap_orphans
 from agentctl.reduntracked import red_active_untracked, red_untrack
 from agentctl.redearly import early_unobserved
-from agentctl.reddispatch import red_renew_holders
 from agentctl.redstep import red_step
+from agentctl.redheldidle import red_renew_holders
 
 
 def step_red(store: Any, o_r: Any, repo: Any, snap: Any, facts: Any, key: Any, it: Any, obs: Any, untracked: Any, t: Any, *, ctx: Context) -> Any:

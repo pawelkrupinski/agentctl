@@ -2,15 +2,15 @@
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
 from typing import Any, Optional
-from agentctl.context import Context
-from agentctl.repos import gated_repo
-from agentctl.redretired import red_run_retired
-from agentctl.redcrash import CRASH_LOOP_CAUSE, DECISION_CAUSE
-from agentctl.ciwhy import outside_from_snap
 from agentctl.timefmt import age_since
-from agentctl.ask import clean_cut
+from agentctl.repos import gated_repo
+from agentctl.context import Context
+from agentctl.redretired import red_run_retired
+from agentctl.ciwhy import outside_from_snap
 from agentctl.outsideflows import outside_gate
+from agentctl.ask import clean_cut
 from agentctl.reportholders import ReportHolders, Row
+from agentctl.redblockcauses import CRASH_LOOP_CAUSE, DECISION_CAUSE
 
 
 def outside_runs(o_r: str, snap: Optional[dict[str, Any]], *, ctx: Context) -> tuple[list[Row], Any]:

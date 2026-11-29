@@ -4,12 +4,11 @@
 from typing import Any
 from agentctl.statefile import read_record, write_json
 from agentctl.repos import RED_PRIMARY, red_repo_short
-from agentctl.paths import tilde
+from agentctl.paths import state_root, tilde
 from agentctl.context import Context
 from agentctl.reverts import revert_line
-from agentctl.redview import RED_STATUS_FRESH, red_status_snapshot_path
-from agentctl.status import status_data
 from agentctl.redfixinvariant import red_fix_liveness
+from agentctl.status import status_data
 
 
 def red_lines(reds: list[dict[str, Any]], verbose: bool) -> list[str]:
@@ -133,3 +132,14 @@ def red_status(store: Any, verbose: bool = False, live: bool = False, *, ctx: Co
         return 0
     print(red_status_text(store, verbose, ctx=ctx))
     return 0
+
+
+# RED STATUS READS THE SYNC'S SNAPSHOT (2026-11-22: `red status` timed out at 8 s under load -- each call read
+# ci-runner's store over the tunnel and ran git per red): the laptop's sync renders it each cycle into red-status.json
+# (write_red_status_snapshot, bounded in the background), and a call prints that while it is RED_STATUS_FRESH s old,
+# saying its age; --verbose, --live or a stale snapshot reads the store.
+RED_STATUS_FRESH = 180
+
+
+def red_status_snapshot_path() -> str:
+    return state_root("red-status.json")

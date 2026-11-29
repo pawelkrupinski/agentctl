@@ -4,13 +4,13 @@
 from typing import Any, Callable
 from agentctl.tickknobs import knob_step_bound
 from agentctl.core import print_error, print_errors, run_bounded
+from agentctl.fixerdispatchblock import dispatch_off
 from agentctl.recordingpins import refresh_pinned_recording
 from agentctl.explorer import explorer_tick
 from agentctl.orphanreap import red_reap_orphans
 from agentctl.escalationsession import escalation_step
-from agentctl.reddispatch import red_renew_holders
 from agentctl.offerdispatch import red_dispatcher
-from agentctl.fixerdispatchblock import dispatch_off
+from agentctl.redheldidle import red_renew_holders
 
 
 class DispatchSteps:

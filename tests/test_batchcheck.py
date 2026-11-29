@@ -95,10 +95,16 @@ def run_check_batch(module, script):
                                  ([e["id"] for e in mem], tip, base, how, failed)),
     }
     with contextlib.ExitStack() as stack:
-        for name, fake in patches.items():
-            stack.enter_context(mock.patch.object(module, name, fake))
+        for name, fake in patches.items():  # a name is faked wherever the executor's modules bind it
+            for part in BATCH_PARTS:
+                if hasattr(part, name):
+                    stack.enter_context(mock.patch.object(part, name, fake))
         result = module.check_batch("REPO", "b1", FakeClock(), FakeBatchStore(log, script), ctx=case_context())
     return result, log
+
+
+BATCH_PARTS = tuple(importlib.import_module(f"agentctl.{m}") for m in (
+    "batchcheck", "batchattempt", "batchround", "batchcheckstage", "batchbisect"))
 
 
 def member(name, **extra):

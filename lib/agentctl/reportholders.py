@@ -9,7 +9,8 @@ from agentctl.redrecord import red_active, red_what
 from agentctl.redunits import gate_red_units, local_units
 from agentctl.reduntracked import red_untracked_runs
 from agentctl.redseen import predict_units
-from agentctl.redview import red_lines, red_view, red_view_of_units
+from agentctl.redview import red_lines, red_view
+from agentctl.redrunview import red_view_of_units
 
 Row = tuple[Any, ...]  # a gate row (name, decided, newer, (since, count)), an outside one (name, run, since, count)
 

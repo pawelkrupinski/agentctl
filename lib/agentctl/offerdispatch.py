@@ -2,23 +2,21 @@
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
 from typing import Any
-from agentctl.escalationtable import crash_loop_hold
 from agentctl.procs import socket_host
 from agentctl.repos import red_repo_clone, red_repo_of
-from agentctl.paths import tilde
-from agentctl.fixersession import claude_trust_gap
 from agentctl.fixerdispatchblock import cached_dispatch_blocker
 from agentctl.leases import LeaseKinds, lease_meta
-from agentctl.owners import OWNER_TTL, owner_alive, owner_lease
+from agentctl.owners import OWNER_MAX, OWNER_TTL, owner_alive, owner_lease
 from agentctl.ownerleases import family_owned, owner_hand, owner_holder
 from agentctl.red import RED_CLAIM_MAX, RED_CLAIM_TTL, RED_FIXER_MAX, RED_FIXER_TTL
-from agentctl.owner import OWNER_MAX, owner_spawn, owner_still_ending
 from agentctl.redoffer import red_family_tell
-from agentctl.blame import blame_waiting
-from agentctl.redcrash import red_queue_family
-from agentctl.reddispatch import (
-    red_backoff_why, red_capacity, red_dispatch_meta, red_family_holder, red_spawn, repo_dispatch_off)
 from agentctl.redunits import KIND_ORDER
+from agentctl.repodispatchoff import repo_dispatch_off
+from agentctl.redqueuefamily import red_queue_family
+from agentctl.reddispatch import red_family_holder
+from agentctl.ownerheartbeat import owner_still_ending
+from agentctl.offerspawn import spawn_offer
+from agentctl.offerwaits import offer_undispatchable_why, offer_waits_why
 
 
 def red_dispatcher(store: Any, o_r: str, repo: str, t: float, blocker_memo: dict[Any, Any]) -> list[str]:
@@ -126,83 +124,3 @@ def join_family_fixer(store: Any, off: Any, pic: Any, fam: str, holder: Any, t: 
                     f"its family {fam}'s fixer {holder['holder']}")
 
 
-def offer_waits_why(store: Any, t: float, off: Any, pic: Any, item: Any, blocker: Any) -> Any:
-    """Why the offer cannot be taken now -- its fixer crash-looping, offered to its author, its culprit's blame, the
-    backoff, dispatch blocked, the cap -- or None when a fixer may start."""
-    after = float(item["data"].get("dispatch_after") or 0)
-    cap_why = offer_capacity_why(store, t, off, pic)
-    crash_loop = crash_loop_hold(store.items("condition", ["open"]), off["item"])
-    if crash_loop:  # ITS FIXER CRASH-LOOPS AT LAUNCH (crashloop.py): not launched again while its condition is open
-        return crash_loop
-    if off["tier"] == "author":
-        return f"offered to its author ({tilde(str((pic.get('author') or {}).get('worktree') or '?'))})"
-    if off["tier"] == "blame":
-        return blame_waiting(pic.get("blame"))
-    if after > t:
-        return red_backoff_why(item["data"], after)
-    return blocker or cap_why
-
-
-def offer_capacity_why(store: Any, t: float, off: Any, pic: Any) -> str | None:
-    """Why the cap holds the offer back, or None when it has room."""
-    # NOTHING STOPS A GATE FIX, EVER (the owner, 2026-10-31): a gate red's fixer starts past the cap, and no fixer
-    # waits on laptop pressure (that holds only other work: gov_fits); a gate fixer still counts toward the cap
-    free, cap_why = (True, None) if pic.get("gate") else red_capacity(store, t - float(off.get("opened_at") or t), t)
-    return None if free else cap_why
-
-
-def offer_undispatchable_why(po: str, prepo: Any, other_repo: bool) -> str | None:
-    """Why a red of repo `po` cannot be dispatched here -- another watched repo's red with no clone on this machine, or a
-    clone claude refuses to launch in -- or None."""
-    if other_repo and not prepo:
-        return f"no clone of {po} on this machine (red-repos.json `clone`)"
-    gap = claude_trust_gap(prepo)
-    # never a launch claude refuses: said on its offer, dispatched once trusted -- the owner was asked when the repo was
-    # registered (fixersession.py trust_asks), never once per offer
-    return f"NOT DISPATCHABLE: {gap}" if gap else None
-
-
-def spawn_offer(store: Any, off: Any, offs: Any, gone: Any, acts: Any, pic: Any, fam: str, owned: bool, po: str, prepo: Any) -> None:
-    """Take the offer for a fixer of its own (an owner's turn for an owned family), the open offers of its family with it,
-    and start the session; a start that failed releases every lease it took."""
-    num = (pic.get("run") or {}).get("number")
-    holder_id, ttl, max_ = offer_lease_terms(pic, fam, owned)
-    meta = red_dispatch_meta(pic, fam, owned, off, num)
-    took = store.take(off["id"], holder_id, ttl, max_, meta=meta)
-    if not took or "held" in took or "gone" in took:
-        return
-    extra = []
-    if off["tier"] not in ("revert", "resume", "lander"):
-        extra = take_family_siblings(store, off, offs, gone, fam, (holder_id, ttl, max_, meta))
-    ok, msg = (owner_spawn if owned else red_spawn)(store, po, prepo, *((fam,) if owned else ()), off, took, extra)
-    if not ok:
-        for x in [{"name": off["lease"], **took}] + extra:
-            store.release(x["name"], x["epoch"], x["secret"], outcome=f"NOT STARTED: {str(msg)[:200]}")
-    acts.append(msg)
-
-
-def offer_lease_terms(pic: Any, fam: str, owned: bool) -> tuple[str, float, float]:
-    """(the holder, ttl and max hold) a fixer's lease is taken with: the family owner's, or a fixer of this red's own."""
-    if owned:
-        return owner_holder(fam), OWNER_TTL, OWNER_MAX
-    return f"laptop:fixer:red-{pic['key']}-{int(pic.get('attempts') or 0) + 1}", RED_FIXER_TTL, RED_FIXER_MAX
-
-
-def take_family_siblings(store: Any, off: Any, offs: Any, gone: Any, fam: str, taking: Any) -> list[dict[str, Any]]:
-    """The leases of the family's other open offers, taken for the same fixer (`taking`: holder, ttl, max, meta)."""
-    holder_id, ttl, max_, meta = taking
-    extra = []
-    for sib in family_siblings(offs, off, gone, fam):
-        st_ = store.take(sib["id"], holder_id, ttl, max_, meta=meta)
-        if st_ and "epoch" in st_:
-            extra.append({"name": sib["lease"], "epoch": st_["epoch"], "secret": st_["secret"], "picture": sib["picture"]})
-            gone.add(sib["id"])
-    return extra
-
-
-def family_siblings(offs: Any, off: Any, gone: Any, fam: str) -> list[dict[str, Any]]:
-    """The other open offers of the family that a fixer started for `off` takes with it."""
-    return [sib for sib in offs
-            if sib["id"] != off["id"] and sib["id"] not in gone
-            and sib["tier"] not in ("author", "revert", "resume", "lander", "blame")
-            and red_queue_family(sib["picture"]) == fam]

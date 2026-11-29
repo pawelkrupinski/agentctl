@@ -9,7 +9,7 @@ from agentctl.redrecord import red_what
 from agentctl.red import red_close, red_move, red_stop_holder
 from agentctl.redfixes import red_run_on_way
 from agentctl.redhistory import red_callable_evidence
-from agentctl.redcrash import red_old_run, red_resolve_old
+from agentctl.rednewerprobe import red_old_run, red_resolve_old
 from agentctl.redstepitem import RedStepItem
 
 

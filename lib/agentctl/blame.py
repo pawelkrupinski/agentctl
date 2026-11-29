@@ -14,8 +14,8 @@ from agentctl.redrepos import red_repo_tag
 from agentctl.lander import blame_change_name, blame_decision
 from agentctl.blameopen import CONVERGENCE_FLOWS, PATHISH, TEST_TOKEN
 from agentctl.redrecord import red_what
-from agentctl.fixerland import red_dispatch_log
 from agentctl.redoffer import red_offer
+from agentctl.fixerdispatchlog import red_dispatch_log
 import os
 import re
 import signal

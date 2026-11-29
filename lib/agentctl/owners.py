@@ -46,3 +46,6 @@ def owner_record_path(fam):
 #     wrapper again with the same worktree, notebook and session. It ends on its own after OWNER_IDLE with no red,
 #     on RED-STOP.md, when its heartbeat lease is lost, or after OWNER_EMPTY_TURNS turns in a row with no verdict.
 OWNER_TTL = 15 * 60          # its heartbeat lease lapses this long after the wrapper's last beat
+
+
+OWNER_MAX = 7 * 86400        # ...and is held at most this long in one spell (a restart takes it again)

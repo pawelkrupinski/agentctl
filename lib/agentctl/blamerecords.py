@@ -17,10 +17,10 @@ from agentctl.lander import blame_change_key, blame_change_name
 from agentctl.redrecord import red_what
 from agentctl.red import red_stop_holder
 from agentctl.waiting import cancel_submitted
-from agentctl.fixerland import red_dispatch_log
-from agentctl.culpritfix import blame_culprit
 from agentctl.cleanup import own_ancestry
 from agentctl.redoffer import red_offer
+from agentctl.fixerdispatchlog import red_dispatch_log
+from agentctl.culpritrevert import blame_culprit
 
 
 # -- a withdrawn or refuted revert never lands again (2026-11-01: blame's wrong revert of ...-retained-input for #629 was

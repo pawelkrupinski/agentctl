@@ -51,12 +51,12 @@ class BlockTakenTest(unittest.TestCase):
 
     def test_a_free_block_only_closes_the_offer(self):
         calls, st = self.store()
-        A._block_taken(st, {"id": "r1"}, "block/k", {"epoch": 1, "secret": "s"}, "k")
+        A.block_taken(st, {"id": "r1"}, "block/k", {"epoch": 1, "secret": "s"}, "k")
         self.assertEqual([(c[0], c[1]) for c in calls], [("close_offer", ("red:r1", "blocked"))])
 
     def test_a_held_block_stands_and_the_red_joins_its_keys(self):
         calls, st = self.store()
-        A._block_taken(st, {"id": "r1"}, "block/k", {"held": {"holder": "x"}}, "k")
+        A.block_taken(st, {"id": "r1"}, "block/k", {"held": {"holder": "x"}}, "k")
         self.assertEqual([c[0] for c in calls], ["get", "set_meta", "close_offer"])
         self.assertEqual(calls[1][1], ("block/k", 4, "z", {"keys": ["a", "k"]}))
 

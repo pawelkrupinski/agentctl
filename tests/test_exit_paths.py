@@ -132,8 +132,8 @@ class GuardedCommandsTest(unittest.TestCase):
         lib = os.path.join(os.path.dirname(HERE), "lib", "agentctl")
         for part, needle in (("slots.py", "with exit_guard(), WorktreeGuard(repo):"),
                              ("landsync.py", "with WorktreeGuard(repo):\n        return sync_onto_main"),
-                             ("culpritfix.py", "with WorktreeGuard(wt):"),
-                             ("reddispatch.py", "with WorktreeGuard(wt):"),
+                             ("culpritrevert.py", "with WorktreeGuard(wt):"),
+                             ("redrevert.py", "with WorktreeGuard(wt):"),
                              ("conflicts.py", "with WorktreeGuard(wt):\n        return pick_commits")):
             with open(os.path.join(lib, part)) as f:
                 self.assertIn(needle, f.read(), f"{part}: {needle.splitlines()[0]}")

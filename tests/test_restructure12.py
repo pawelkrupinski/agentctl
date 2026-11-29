@@ -255,7 +255,7 @@ class LanderReviveTest(unittest.TestCase):
         return (store, "o/r", "/repo", off, 3, u, b)
 
     def test_lander_revive(self):
-        check(self, "lander_revive", self.build, lambda A: A.lander_revive, 8000)
+        check(self, "lander_revive", self.build, lambda A: lambda *a: A.lander_revive(*a, A.inbox_write), 8000)
 
 
 # ------------------------------------------------------------------------------------------------ redreplay

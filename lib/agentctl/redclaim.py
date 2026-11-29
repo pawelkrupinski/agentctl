@@ -19,10 +19,10 @@ from agentctl.worktrees import claimant, worktree_of
 from agentctl.redrecord import lease_is_live, red_active, red_item_of_run, red_lease, red_obs_for, red_what
 from agentctl.leases import LeaseKinds, lease_meta, red_block_of
 from agentctl.red import RED_CLAIM_MAX, RED_CLAIM_TTL, red_move
-from agentctl.fixerland import unlanded_commits
-from agentctl.redblock import red_run_units
-from agentctl.redopen import red_attach_obs, red_open
 from agentctl.redunits import red_obs_of_units
+from agentctl.redopen import red_attach_obs, red_open
+from agentctl.redblock import red_run_units
+from agentctl.fixerresume import unlanded_commits
 
 
 # -- interactive: claim, beat, release
@@ -69,7 +69,7 @@ def bind_fixer_session(sid, record):
 
 
 def red_noted(store: Any, items: list[Any], note: str) -> None:
-    """A note on reds held by the fixer: progress on each joined to its lease or in its owner's hand (reddispatch.py)."""
+    """A note on reds held by the fixer: progress on each joined to its lease or in its owner's hand (redheldidle.py)."""
     for it in items:
         row = store.get(red_lease(it["data"]["key"]))
         if lease_meta(row).get("joined_at") or LeaseKinds.is_owned(row):

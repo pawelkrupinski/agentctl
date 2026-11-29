@@ -7,9 +7,9 @@ from agentctl.redrecord import lease_is_live, red_what
 from agentctl.red import red_close, red_move
 from agentctl.redoffer import red_offer
 from agentctl.redblocklift import red_lift_block
-from agentctl.reddispatch import repo_dispatch_off
-from agentctl.redstepitem import RedStepItem
 from agentctl.redgone import red_gone_why
+from agentctl.redstepitem import RedStepItem
+from agentctl.repodispatchoff import repo_dispatch_off
 
 
 def red_hold_off(store, it, row, block, gone, obs, t):

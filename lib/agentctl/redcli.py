@@ -3,14 +3,14 @@
 # checks of one commit, the drift seeds replayed on its overlay)
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
+import json
 import os
 from typing import Any
 from agentctl.timefmt import ts
 from agentctl.paths import reds_dir
-from agentctl.worktrees import claimant
-from agentctl.reddispatch import repo_dispatch_off_all
-from agentctl.redview import repo_dispatch_set
 from agentctl.fixerdispatchblock import dispatch_blocker
+from agentctl.worktrees import claimant
+from agentctl.repodispatchoff import REPO_DISPATCH_OFF, repo_dispatch_off_all
 
 
 def red_cmd_auto(a: Any, st: Any, o_r: Any) -> Any:
@@ -34,3 +34,10 @@ def red_cmd_auto(a: Any, st: Any, o_r: Any) -> Any:
     return 0
 
 
+def repo_dispatch_set(store, o_r, off, by):
+    cur = repo_dispatch_off_all(store)
+    if off:
+        cur[o_r] = {"at": ts(), "by": by}
+    else:
+        cur.pop(o_r, None)
+    store.meta_set(REPO_DISPATCH_OFF, json.dumps(cur, sort_keys=True))

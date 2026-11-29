@@ -295,10 +295,11 @@ class OwnerOnlyLintTest(unittest.TestCase):
         self.assertLessEqual(set(A.OWNER_CAUSE_CATEGORY.values()), set(A.OWNER_ONLY))
 
     def test_every_owner_block_lease_carries_its_category(self):
-        """Every `acquire(..., "owner:...")` (a block lease the owner is asked about) names `category` in its meta."""
+        """Every `acquire(..., "owner:...")` or `acquire_block(..., "owner:...")` (a block lease the owner is asked about) names
+        `category` in its meta."""
         found = 0
         for name, src in self.sources():
-            for m in re.finditer(r"\.acquire\([^,]+,\s*f?\"owner:", src):
+            for m in re.finditer(r"\.acquire\([^,]+,\s*f?\"owner:|acquire_block\([^,]+,[^,]+,[^,]+,\s*f?\"owner:", src):
                 call = src[m.start():src.find("\n\n", m.start())]
                 found += 1
                 self.assertIn('"category"', call, f"{name}: an owner block without its category: {call[:200]}")

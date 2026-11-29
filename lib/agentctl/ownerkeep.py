@@ -2,12 +2,12 @@
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
 from agentctl.redknobs import knob_red_renew
-from agentctl.redcrash import verdict_cut
 from agentctl.store import StoreUnavailable
 from agentctl.owners import OWNER_TTL, owner_lease
 from agentctl.ownerleases import owner_drop, owner_hand, owner_holder, owner_leases, owner_tell_leases
 from agentctl.heldlease import HeldLease
 from agentctl.ownerturn import GO_ON, OwnerTurn
+from agentctl.reddecision import verdict_cut
 from typing import Any
 
 

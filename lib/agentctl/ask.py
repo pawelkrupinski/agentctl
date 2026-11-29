@@ -12,8 +12,9 @@ from agentctl.redrecord import red_what
 from agentctl.leases import red_block_of
 from agentctl.redask import ask_held_until, ask_interval, ask_refusal, ask_split, red_ask, red_decision
 from agentctl.red import red_move
-from agentctl.redcrash import RED_DECIDE, red_ask_route, red_decision_block
 from agentctl.askreddecide import red_decide
+from agentctl.reddecision import RED_DECIDE
+from agentctl.redownerblock import red_ask_route, red_decision_block
 
 
 DECISION_FAILED = re.compile(r"\W*(NOT LANDED|GAVE UP|DIAGNOSED)\b")
