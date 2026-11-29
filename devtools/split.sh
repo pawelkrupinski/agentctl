@@ -7,7 +7,7 @@
 set -euo pipefail
 dev=$(cd "$(dirname "$0")" && pwd)
 lib=$1; src=$2; spec=$3
-mods=""
+mods=""; moved=""
 while IFS='|' read -r mod desc names; do
   [ -z "$mod" ] && continue
   if [ "$desc" = "-" ]; then
@@ -15,10 +15,10 @@ while IFS='|' read -r mod desc names; do
   else
     python3 "$dev/movedefs.py" "$lib" "$mod" --from "$src" --new "$desc" $names
   fi
-  mods="$mods $mod"
+  mods="$mods $mod"; moved="$moved $names"
 done < "$spec"
 for m in $mods $src; do python3 "$dev/mkmodule.py" "$lib" "$m" >/dev/null || echo "mkmodule $m: $? (again after retarget)"; done
-retargeted=$(python3 "$dev/retarget.py" "$lib" | sed -n 's/^retargeted //p')
+retargeted=$(python3 "$dev/retarget.py" "$lib" $moved | sed -n 's/^retargeted //p')
 for m in $mods $src; do python3 "$dev/mkmodule.py" "$lib" "$m" >/dev/null; done
 for m in $(printf '%s\n' $mods $src $retargeted | sort -u); do python3 "$dev/unused.py" "$lib" --fix "$m" >/dev/null; done
 python3 "$dev/placemodules.py" "$lib" >/dev/null

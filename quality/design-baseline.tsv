@@ -21,7 +21,7 @@ effect	devtools/intra.py:files	1
 effect	devtools/mkmodule.py:files	4
 effect	devtools/movedefs.py:files	5
 effect	devtools/partlist.py:files	4
-effect	devtools/retarget.py:files	3
+effect	devtools/retarget.py:files	2
 effect	devtools/sameast.py:files	1
 effect	devtools/selfpush.py	2
 effect	devtools/selfpush.py:files	1
@@ -328,7 +328,7 @@ mixed	devtools/baselinemerge.py:script	3
 mixed	devtools/govstep.py:run_step	3
 mixed	devtools/partlist.py:module_imports	5
 mixed	devtools/partlist.py:module_list	5
-mixed	devtools/retarget.py:retarget	17
+mixed	devtools/retarget.py:retarget	6
 mixed	devtools/sameast.py:statements	4
 mixed	devtools/selfpush.py:push_under_lock	6
 mixed	devtools/selfpush.py:rebase_in_progress	3

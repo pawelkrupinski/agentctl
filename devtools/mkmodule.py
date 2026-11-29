@@ -14,7 +14,8 @@ import sys
 from partlist import import_lines, module_list, place
 
 
-def top_defs(tree):
+def top_defs(tree, imports=True):
+    """The names a module's top level binds: its definitions, assignments and (imports=True) imports."""
     out = set()
     for n in tree.body:
         if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
@@ -22,7 +23,7 @@ def top_defs(tree):
         elif isinstance(n, (ast.Assign, ast.AnnAssign, ast.AugAssign)):
             ts = n.targets if isinstance(n, ast.Assign) else [n.target]
             out |= {x.id for t in ts for x in ast.walk(t) if isinstance(x, ast.Name) and isinstance(x.ctx, ast.Store)}
-        elif isinstance(n, (ast.Import, ast.ImportFrom)):
+        elif imports and isinstance(n, (ast.Import, ast.ImportFrom)):
             out |= {(a.asname or a.name).split(".")[0] for a in n.names}
         elif isinstance(n, (ast.For, ast.With)):
             out |= {x.id for x in ast.walk(n) if isinstance(x, ast.Name) and isinstance(x.ctx, ast.Store)}
@@ -46,11 +47,11 @@ def read_trees(lib, modules):
 
 
 def owners(trees, part):
-    """{name: the first other module defining it}."""
+    """{name: the first other module defining it} -- by a definition: an import there is no definition (`re`)."""
     owner = {}
     for p, t in trees.items():
         if p != part:
-            for n in top_defs(t) - {"__doc__"}:
+            for n in top_defs(t, imports=False) - {"__doc__"}:
                 owner.setdefault(n, p)
     return owner
 

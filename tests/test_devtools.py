@@ -264,6 +264,24 @@ class ImportToolsTest(unittest.TestCase):
         self.assertIn("from agentctl.base import TABLE\n", read(lib, "top"))
         self.assertIn("from agentctl.base import TABLE\n", read(lib, "low"))
 
+    def test_retarget_leaves_a_name_its_source_only_re_exports(self):
+        parts = {"core": "def root():\n    return 1\n", "base": "def helper():\n    return 1\n",
+                 "reexp": "from agentctl.base import helper\n",  # reexp holds helper by import: no split moved it
+                 "top": "from agentctl.reexp import helper\n\n\ndef f():\n    return helper()\n"}
+        lib = fake_lib(parts)
+        r = tool("retarget", lib)
+        self.assertEqual((r.returncode, r.stdout), (0, ""), r.stderr)
+        self.assertIn("from agentctl.reexp import helper\n", read(lib, "top"))
+
+    def test_retarget_with_names_repoints_only_those_names(self):
+        parts = {"core": "def root():\n    return 1\n",
+                 "base": "def helper():\n    return 1\n\n\ndef moved():\n    return 2\n",
+                 "top": "from agentctl.core import helper, moved\n\n\ndef f():\n    return helper(), moved()\n"}
+        lib = fake_lib(parts)
+        r = tool("retarget", lib, "moved")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertTrue(read(lib, "top").startswith("from agentctl.core import helper\nfrom agentctl.base import moved\n"))
+
     def test_retarget_keeps_another_import_among_the_block_above_it(self):
         parts = {"core": "def root():\n    return 1\n", "base": "def helper():\n    return 1\n",
                  "top": "from agentctl.core import helper\nfrom typing import Any\nfrom agentctl.core import root\n"}
@@ -335,6 +353,15 @@ class MakeModuleTest(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertIn("from typing import Optional\n", read(lib, "mid"))
         self.assertNotIn("from agentctl.core import Optional", read(lib, "mid"))
+
+    def test_a_stdlib_name_another_module_imports_is_imported_as_the_standard_library(self):
+        parts = {"core": PARTS["core"], "low": "import re\n\nPATTERN = re.compile('x')\n",
+                 "mid": "def helper():\n    return re.escape('a')\n", "top": PARTS["top"]}
+        lib = fake_lib(parts)
+        r = tool("mkmodule", lib, "mid")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("import re\n", read(lib, "mid"))
+        self.assertNotIn("from agentctl.low import re", read(lib, "mid"))
 
     def test_a_module_reading_a_name_no_module_defines_is_refused(self):
         r = tool("mkmodule", fake_lib(dict(PARTS, top=PARTS["top"] + "\n\ndef more():\n    return nonesuch()\n")), "top")
