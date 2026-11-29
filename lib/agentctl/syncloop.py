@@ -5,13 +5,13 @@ from typing import Any, Callable, Sequence
 from agentctl.conditionregistry import ConditionRegistry
 from agentctl.clock import Clock
 from agentctl.context import Context
-from agentctl.eventprojection import notify_escalations
 from agentctl.syncplumbing import SyncRole, plumbing_steps
-from agentctl.synclanding import landing_steps
-from agentctl.syncdispatch import DispatchSteps, dispatch_steps
 from agentctl.syncwatches import watch_steps
 from agentctl.syncmaintenance import maintenance_steps
+from agentctl.synclanding import landing_steps
 from agentctl.redstatus import write_red_status_snapshot
+from agentctl.syncdispatch import DispatchSteps, dispatch_steps
+from agentctl.escalationnotify import notify_escalations
 
 
 def sync_steps(repo: str, d: str, o_r: str, clock: Clock, store: Any,

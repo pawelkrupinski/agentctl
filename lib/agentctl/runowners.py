@@ -1,111 +1,23 @@
-# agentctl, part `runowners`: every hand-dispatched CI run's owner record, who owns a branch, and the orphan branches whose owner is gone
+# agentctl, part `runowners`: who owns a branch run (matched after the fact when nobody recorded it), and why an owner-less branch red is an orphan
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
-import glob
 import os
 import re
 from typing import Any
-from agentctl.statefile import read_record, write_json
-from agentctl.clock import epoch_now
-from agentctl.timefmt import ts
-from agentctl.core import PROTECTED_BRANCHES, git, remote
-from agentctl.procs import process_start, record_alive, safe_cwd
-from agentctl.fixerrecords import agent_name
-from agentctl.forge import RUN_FIELDS, gh_json
+from agentctl.core import git
+from agentctl.procs import record_alive
 from agentctl.waitingdir import waiting_dir
-from agentctl.deletions import SWEEP_KEEP_REMOTE, delete_remote_branch, log_deletion
 from agentctl.onmain import MainContainment
-from agentctl.worktrees import CACHE_TREES, internal_trees_dir, worktree_of, worktrees
-from agentctl.paths import claude_session_id, dispatches_dir, tilde
-
-
-# ---------------------------------------------------------------- branch runs: every dispatch has an owner, every branch red a route
-# The owner (2026-10-27): "red not captured, make a structural fix". Identity model convergence #2116 (run 3264) on
-# measure/pawel/982f7681f-0b04a4 failed and nobody was told: the snapshot, the status line and the reds covered main only,
-# and a branch run (measure/*, check/*, a red fixer's) had no owner and no route.
-#
-# OWNER RECORDS, ~/.cache/agentctl/dispatches/<key>.json ($AGENTCTL_DISPATCH_DIR): every CI run agentctl or an agent
-# dispatches -- the branch and/or run id, the worktree, the session or agent name, the pid, the purpose, the inputs, the
-# time. `agentctl dispatch run` (a `gh workflow run` wrapper) and `agentctl dispatch record` write one; so do
-# agentctl's own dispatches (the queue's remote checks, the Fixes-Red verification). A branch run with none (the movies
-# scripts call gh themselves) is matched after the fact: measure/<user>/<sha>-<x> (else the run's head commit) to
-# the worktree whose HEAD is that commit or whose HEAD reflog holds it; check/<entry> to that queue entry's worktree. The
-# match is recorded, so it is made once.
-#
-# THE SNAPSHOT also records the newest completed run of each tracked branch and workflow (a branch with an owner record,
-# or measure/*, check/*, red-*). A failed one is ONE inbox entry, `BRANCH RED: <workflow> #N on <branch> → owner <...>`
-# with the first error lines (a wake-up kind for `inbox wait`). It stays a branch red until its branch is deleted or a
-# newer run of that workflow on the branch is green.
-#
-# PREDICTS MAIN RED: the failing run is built on commits all on main now (ancestor or patch-equivalent), AND it ran with
-# the inputs main's run of that workflow uses (the dispatch inputs, minus INPUTS_NOT_PREDICTIVE). Main will hit it next,
-# so it is claimed and dispatched like a main red, before main fails. Inputs that differ make it a plain BRANCH RED, the
-# line naming them ("recording 3166 ≠ main's 573": run 3264 replayed the fresh 10-27 recording, main replays the pinned
-# one with its fixture fills). A measure on a NEWER recording that fails hermetically (a test failure, not infra) also
-# says "blocks promoting recording N": that recording lacks something a promotion of it will need.
-DISPATCH_PATTERNS = ("measure/", "check/", "red-")
+from agentctl.worktrees import CACHE_TREES, internal_trees_dir, worktrees
+from agentctl.paths import tilde
+from agentctl.dispatchrecords import (
+    dispatch_by_key, dispatch_for, dispatch_key, dispatch_stamp, replace_dispatch, save_dispatch, unmatched_lately)
 
 
 MEASURE_BRANCH = re.compile(r"^measure/[^/]+/([0-9a-f]{7,40})-[0-9A-Za-z]+$")
 
 
 OWNER_REMATCH = 3600  # an unmatched branch is matched again after this long
-
-
-def dispatch_key(branch=None, run_id=None):
-    return f"branch-{re.sub(r'[^A-Za-z0-9._-]', '_', branch)}" if branch else f"run-{run_id}"
-
-
-def save_dispatch(rec, key=None):
-    """Write an owner record (merged over an existing one: a later field wins, a None never erases). Returns it."""
-    p = dispatches_dir(f"{key or dispatch_key(rec.get('branch'), rec.get('run_id'))}.json")
-    old = read_record(p) or {}
-    rec = {**old, **{k: v for k, v in rec.items() if v is not None}}
-    write_json(p, rec)
-    return rec
-
-
-def _claude_pid() -> Any:
-    """The Claude process that made the dispatch ($CLAUDE_PID), else this process's parent."""
-    cp = os.environ.get("CLAUDE_PID") or ""
-    return int(cp) if cp.isdigit() else os.getppid()
-
-
-def record_dispatch(branch=None, run_id=None, workflow=None, purpose="", inputs=None, worktree=None, sha=None,
-                    agent=None, pid=None, key=None, source="registered"):
-    """The owner record of a dispatch made from here: who (agent name, Claude session, pid) and where (worktree)."""
-    if not branch and not run_id:
-        raise SystemExit("agentctl: a dispatch is recorded by its branch or its run id")
-    wt = worktree or worktree_of(safe_cwd())
-    pid = pid or _claude_pid()
-    return save_dispatch({"branch": branch, "run_id": int(run_id) if str(run_id or "").isdigit() else None,
-                          "workflow": workflow, "purpose": purpose, "inputs": inputs, "worktree": wt, "sha": sha,
-                          "session": claude_session_id(),
-                          "agent": agent or agent_name(), "pid": pid,
-                          "process_start": process_start(pid) if pid else None, "at": ts(), "epoch": epoch_now(),
-                          "source": source}, key)
-
-
-def dispatch_records():
-    out = []
-    for p in sorted(glob.glob(dispatches_dir("*.json"))):
-        r = read_record(p)
-        if r:
-            out.append(r)
-    return out
-
-
-def dispatch_for(branch, run_id=None):
-    """The owner record of a branch run: its run's, else its branch's (None when there is none)."""
-    for key in ([dispatch_key(None, run_id)] if run_id else []) + ([dispatch_key(branch)] if branch else []):
-        r = read_record(dispatches_dir(f"{key}.json"))
-        if r and (r.get("worktree") or r.get("agent") or r.get("session")):
-            return r
-    return None
-
-
-def tracked_branch(name, recorded=()):
-    return bool(name) and name not in PROTECTED_BRANCHES and (name.startswith(DISPATCH_PATTERNS) or name in recorded)
 
 
 INTERNAL_TREE = re.compile(r"-wt-(check-\d+|waiting|batch)$")  # legacy fallback: trees made before they were tagged
@@ -174,11 +86,8 @@ def rematch_gone_owner(repo: Any, branch: Any, run: Any, rec: Any) -> Any:
         return None
     # another worktree, or the same one outliving its agent's process: the worktree owns it now
     new = {"branch": branch, "run_id": rid, "workflow": run.get("workflowName"), "worktree": wt, "sha": base,
-           "purpose": f"re-matched: its owner {owner_text(rec)} is gone", "source": "matched", "at": ts(),
-           "epoch": epoch_now()}
-    for key in ([dispatch_key(None, rid)] if rid else []) + [dispatch_key(branch)]:  # REPLACED, not merged:
-        if key == dispatch_key(branch) or os.path.exists(dispatches_dir(f"{key}.json")):  # no dead pid stays
-            write_json(dispatches_dir(f"{key}.json"), new)
+           "purpose": f"re-matched: its owner {owner_text(rec)} is gone", "source": "matched", **dispatch_stamp()}
+    replace_dispatch(branch, rid, new)
     return new
 
 
@@ -201,18 +110,18 @@ def match_unrecorded(repo: Any, store: Any, branch: Any, run: Any) -> Any:
     (None; not tried again for OWNER_REMATCH)."""
     rid = run.get("databaseId")
     key = dispatch_key(branch)
-    old = read_record(dispatches_dir(f"{key}.json")) or {}
-    if old.get("source") == "unmatched" and epoch_now() - float(old.get("epoch") or 0) < OWNER_REMATCH:
+    old = dispatch_by_key(key)
+    if unmatched_lately(old, OWNER_REMATCH):
         return None
     base = branch_base(branch, run)
     wt, how = holder_of_branch(repo, store, branch, base)
     if not wt:
         save_dispatch({"branch": branch, "run_id": rid, "workflow": run.get("workflowName"), "source": "unmatched",
-                       "at": ts(), "epoch": epoch_now()}, key)
+                       **dispatch_stamp()}, key)
         return None
     return save_dispatch({"branch": branch, "run_id": rid, "workflow": run.get("workflowName"), "worktree": wt,
                           "sha": base, "purpose": f"matched by branch name ({how})", "source": "matched",
-                          "at": ts(), "epoch": epoch_now()}, key)
+                          **dispatch_stamp()}, key)
 
 
 def owner_of(repo, store, branch, run):
@@ -280,82 +189,3 @@ def owner_text(rec, short=False):
     return tilde(wt) + (f" ({who})" if who and who != os.path.basename(wt) else "")
 
 
-# -- an ORPHAN branch red closes itself (the owner, 2026-10-29: `branch reds: 3 → NOBODY` -- identity runs #2365, #2370,
-# #2371 on measure/* branches whose worktrees were removed -- sat unassigned forever). The "branch-red" machine holds
-# the ones that closed: orphaned (no owner, nothing on main to compare with; its measure/* branch is for `agentctl
-# cleanup`) -> open again when its commit turns up in a worktree or an owner record (routed to that owner) -> gone when
-# its branch is deleted or a newer run on it is green.
-def branch_red_id(o_r, rid):
-    return f"{o_r}#{rid}"
-
-
-def orphaned_red(store, o_r, runs):
-    """The why of a run of these whose branch red closed as an orphan (settle_branch_reds), else None."""
-    for r in runs or []:
-        try:
-            it = store and store.item("branch-red", branch_red_id(o_r, r.get("databaseId")))
-        except (Exception, SystemExit):
-            return None
-        if it and it["state"] == "orphaned":
-            return it["data"].get("why") or "no owner"
-    return None
-
-
-def finished_runs(runs_for: Any, b: Any, out: Any) -> Any:
-    """The runs of branch b when every one finished, else None (the branch is not swept); runs that could not be listed
-    are said in `out`."""
-    try:
-        runs = runs_for(b)
-    except (Exception, SystemExit) as e:
-        out.append(f"  branch {b}: its runs unread ({str(e)[:100]}), kept")
-        return None
-    return None if any(r.get("status") != "completed" for r in runs) else runs
-
-
-def gone_owner_what(repo: Any, o_r: Any, store: Any, b: Any, sha: Any, runs: Any) -> Any:
-    """What says branch b (head sha, its finished runs) has no owner left -- the owner gone, or its red closed as an
-    orphan -- else None."""
-    rec = owner_of(repo, store, b, (runs or [{}])[0] | {"headSha": sha}) if runs else dispatch_for(b)
-    gone = owner_gone(rec)
-    orphan = None if gone or rec else orphaned_red(store, o_r, runs)
-    if not gone and not orphan:
-        return None
-    return (f"owner {owner_text(rec)} gone" if gone else f"its red closed as an orphan ({orphan})") \
-        + f", {len(runs)} run(s) finished"
-
-
-def sweep_gone_branch(repo: Any, o_r: Any, b: Any, sha: Any, what: Any, dry: Any, out: Any) -> None:
-    """Say what happens to a branch whose owner is gone: measure/* ones are deleted (the standing OK: a finished
-    measure/* branch), the rest are listed."""
-    if not b.startswith("measure/"):
-        out.append(f"  OWNER GONE branch {b} {sha[:10]}: {what} (listed, kept)")
-    elif dry:
-        out.append(f"  would delete OWNER GONE branch {b} {sha[:10]}: {what}")
-    else:
-        try:
-            delete_remote_branch(repo, o_r, b, sha)
-            log_deletion("remote-branch", o_r, b, sha, f"sweep: {what}")
-            out.append(f"  deleted OWNER GONE branch {b} {sha[:10]}: {what}")
-        except Exception as e:
-            out.append(f"  OWNER GONE branch {b} not deleted: {e}")
-
-
-def orphan_branches(repo, o_r, dry, out, store, runs_for=None):
-    """The sweep's part: remote tracked branches whose owner is gone (worktree removed or pid dead), or whose branch red
-    closed as an orphan (no owner at all), and whose runs all finished. measure/* ones are deleted (the standing OK: a
-    finished measure/* branch); the rest are listed."""
-    # listing: one branch's runs; a branch is swept only when every run listed finished (an unlisted older one is done)
-    runs_for = runs_for or (lambda b: gh_json(o_r, "run", "list", "--branch", b, "--limit", "20", "--json", RUN_FIELDS))
-    recorded = {r.get("branch") for r in dispatch_records() if r.get("branch")}
-    found = []
-    for line in git(repo, "ls-remote", "--heads", remote(), check=False).stdout.splitlines():
-        sha, ref = line.split()
-        b = ref.removeprefix("refs/heads/")
-        if not tracked_branch(b, recorded) or b in SWEEP_KEEP_REMOTE:
-            continue
-        runs = finished_runs(runs_for, b, out)
-        what = runs is not None and gone_owner_what(repo, o_r, store, b, sha, runs)
-        if what:
-            found.append(b)
-            sweep_gone_branch(repo, o_r, b, sha, what, dry, out)
-    return found

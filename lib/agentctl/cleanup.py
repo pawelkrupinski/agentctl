@@ -8,9 +8,9 @@ from agentctl.core import PROTECTED_BRANCHES, git, remote
 from agentctl.gitrepo import commit_time
 from agentctl.repos import slug
 from agentctl.worktrees import CACHE_TREES, gitdir_activity, merged_reason, worktrees
-from agentctl.runowners import orphan_branches
 from agentctl.sweepremote import RemoteBranchSweep
 from agentctl.boundedfetch import bounded_fetch
+from agentctl.orphansweep import orphan_branches
 
 
 class RepoSweep:

@@ -4,7 +4,8 @@
 from typing import Any
 from agentctl.repos import default_repo, slug
 from agentctl.paths import dispatches_dir
-from agentctl.runowners import dispatch_records, owner_gone, owner_text, record_dispatch
+from agentctl.dispatchrecords import dispatch_records, record_dispatch
+from agentctl.runowners import owner_gone, owner_text
 from agentctl.dispatchrun import dispatch_run
 
 

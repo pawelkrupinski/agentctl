@@ -1,4 +1,4 @@
-"""THE ALERT PROBES (alertclear.alert_probe, alert_probe_cleared), characterised with the store, the conditions, the gate
+"""THE ALERT PROBES (alertprobe.alert_probe, alertclear.alert_probe_cleared), characterised with the store, the conditions, the gate
 snapshot, git and the audience rules faked and worktrees real temporary directories: for each kind of item what closes
 its alert (or says whom it is for), and for each kind and verdict what clears the condition it names. `run` takes the
 module so a copy of the code can be driven the same way."""
@@ -31,8 +31,9 @@ GATE_LATER, GATE_EARLIER = "2026-11-25T12:00:00Z", "2026-11-25T08:00:00Z"
 def run(module, script):
     """alert_probe(st, item, e, t, ctx) with the script's answers: (its return, the ctx after, the calls made)."""
     log = []
+    clearing = __import__("agentctl.alertclear", fromlist=["x"])
     with tempfile.TemporaryDirectory() as tmp, contextlib.ExitStack() as stack:
-        base = module.iso_epoch("2026-11-25T10:00:00Z")
+        base = clearing.iso_epoch("2026-11-25T10:00:00Z")
         wt = os.path.join(tmp, "wt")
         if script.get("wt", True):
             os.makedirs(wt)
@@ -70,8 +71,11 @@ def run(module, script):
             "alert_condition_audience": rec("alert_condition_audience", lambda kind, e, opened, t: ("cond-audience", kind)),
             "alert_gate": rec("alert_gate", script.get("gate", [])), "red_what": lambda d: d["what"],
         }
-        for name, fake in patches.items():
-            stack.enter_context(mock.patch.object(module, name, fake))
+        for name, fake in patches.items():  # each module binding the name: the probes' and the clearing's
+            holders = [m for m in (module, clearing) if hasattr(m, name)]
+            assert holders, name
+            for holder in holders:
+                stack.enter_context(mock.patch.object(holder, name, fake))
         e = {k: sub(v) for k, v in script.get("e", {}).items()}
         if "first_at" in e:
             e["first_at"] = base + e["first_at"]
@@ -171,14 +175,14 @@ def generate(rng, n):
 
 class AlertProbeTest(unittest.TestCase):
     def test_every_probe_does_what_it_did(self):
-        module = __import__("agentctl.alertclear", fromlist=["x"])
+        module = __import__("agentctl.alertprobe", fromlist=["x"])
         for name, script in SCENARIOS.items():
             with self.subTest(name):
                 self.assertEqual(run(module, script), EXPECTED[name], name)
 
 
 def results():
-    module = __import__("agentctl.alertclear", fromlist=["x"])
+    module = __import__("agentctl.alertprobe", fromlist=["x"])
     return {n: run(module, s) for n, s in SCENARIOS.items()}
 
 

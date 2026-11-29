@@ -6,10 +6,10 @@ from agentctl.clock import epoch_now
 from agentctl.filelock import FileLock
 from agentctl.watchknobs import knob_alert_quiet_max, knob_alert_reconcile
 from agentctl.core import attempt, print_error
+from agentctl.texthash import hashlib_sha1
 from agentctl.inboxentry import inbox_dir, inbox_entries
 from agentctl.alertroute import ALERT_AUTHOR_VERDICT_KINDS, alert_kind_of, alert_norm, alert_route, alert_tier
-from agentctl.alertclear import alert_probe
-from agentctl.texthash import hashlib_sha1
+from agentctl.alertprobe import alert_probe
 import contextlib
 import os
 import re

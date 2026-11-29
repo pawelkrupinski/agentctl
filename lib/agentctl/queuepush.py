@@ -8,11 +8,12 @@ from agentctl.holdgraph import stack_map
 from agentctl.waitingdir import ChangeRecords
 from agentctl.queuehold import break_hold_cycles
 from agentctl.context import Context
-from agentctl.changekind import classify_queue, facts_tick
-from agentctl.batchselect import backlog_held, push_held
-from agentctl.queuekinds import classified_queue
 from agentctl.queuenewest import newest_entries
+from agentctl.changekind import classify_queue, facts_tick
+from agentctl.batchselect import push_held
+from agentctl.queuekinds import classified_queue
 from agentctl.queuechangepass import ChangePass
+from agentctl.backlogselect import backlog_held
 
 
 def tick_changes(repo: str, d: str, clock: Any, st: Any, *, ctx: Context) -> list[str]:

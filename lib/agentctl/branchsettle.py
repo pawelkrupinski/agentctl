@@ -3,8 +3,9 @@
 
 from typing import Any
 from agentctl.statefile import unlink_file
-from agentctl.runowners import branch_red_id, owner_text
 from agentctl.branchreds import routed_path
+from agentctl.runowners import owner_text
+from agentctl.orphansweep import branch_red_id
 
 
 def settle_branch_reds(o_r, snap, store):

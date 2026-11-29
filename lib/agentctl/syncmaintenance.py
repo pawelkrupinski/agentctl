@@ -3,10 +3,11 @@
 
 from typing import Any, Callable
 from agentctl.core import print_errors, run_bounded
-from agentctl.netwatch import network_watch, tunnel_watch
 from agentctl.upkeep import maybe_upkeep
 from agentctl.recovery import maybe_recovery_tick
+from agentctl.netwatch import network_watch
 from agentctl.syncworktrees import root_checkout_ff
+from agentctl.tunnelwatch import tunnel_watch
 
 
 def maintenance_steps(repo: str, store: Any, registry: Any, now: Callable[[], float], machine: Any, *, ran_at: dict[str, float],

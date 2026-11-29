@@ -629,7 +629,7 @@ on main is one `onmain.MainContainment` (a clone's git, or the forge's compare w
 
 **WR self-heals, and an episode counts by signature (2026-11-25, the owner: "fix the class").** Three more pieces, so a
 fix of the open red never waits on bookkeeping again:
-- *Episode names* (`redrecord.py`, read by `queue_facts`): besides the red item's own names, a gate red's names include
+- *Episode names* (`redepisode.py`, read by `queue_facts`): besides the red item's own names, a gate red's names include
   every run of its workflow's red streak since the last green whose CACHED run signature has the red's failing job and
   line -- a run the item dropped (or never attached) still counts for a fix naming it; a run failing another way, or one
   before the green, does not (it waits as before). No forge read. ONE SOURCE (2026-11-26, `RedEpisode`): the gate's

@@ -9,8 +9,8 @@ from agentctl.forgeapi import api
 from agentctl.forge import forge_actions_run, forge_actions_runs, forge_find_run
 from agentctl.joblog import fetch_failed_log, job_log_lines, relevant_lines
 from agentctl.checkrunjobs import REMOTE_WORKFLOW, jobs_verdict, remote_progress, remote_read_bounds, verdict_jobs
-from agentctl.runowners import save_dispatch
 from agentctl.checksummary import save_remote
+from agentctl.dispatchrecords import save_dispatch
 
 
 REMOTE_LISTED_PAGES = 5  # pages of 100 of each status read before a ghost check says it cannot tell

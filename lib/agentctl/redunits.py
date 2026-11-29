@@ -2,15 +2,16 @@
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
 from typing import Any
+from agentctl.statefile import read_record
+from agentctl.core import git, remote
 from agentctl.workflows import LOCAL_FLOW
 from agentctl.classify import norm_line
 from agentctl.agewords import fmt_age
+from agentctl.paths import reds_dir
 from agentctl.forge import RED_CONCLUSIONS
 from agentctl.runsigs import run_names, signature
-from agentctl.redrecord import RedEpisode, red_key, streak_budget
-from agentctl.statefile import read_record
-from agentctl.core import git, remote
-from agentctl.paths import reds_dir
+from agentctl.redrecord import red_key
+from agentctl.redepisode import RedEpisode, streak_budget
 
 
 # -- what is red now: one observation per key, from the CI-state snapshot

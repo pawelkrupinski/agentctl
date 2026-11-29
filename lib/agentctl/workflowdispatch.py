@@ -12,10 +12,10 @@ from agentctl.workflows import workflow_file_of
 from agentctl.workflowcron import workflow_crons
 from agentctl.paths import dispatches_dir
 from agentctl.ghapp import urllib
+from agentctl.forgeapi import api
 from agentctl.forge import gh_json
 from agentctl.redrepos import RED_WORKFLOWS_FILE, verify_dispatchable
-from agentctl.runowners import record_dispatch
-from agentctl.forgeapi import api
+from agentctl.dispatchrecords import record_dispatch
 
 
 def verify_inputs(o_r: Any, run_id: Any, workflow_text: str) -> Any:

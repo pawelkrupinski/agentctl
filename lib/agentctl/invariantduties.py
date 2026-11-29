@@ -3,9 +3,6 @@
 
 import os
 from typing import Any, Callable
-from agentctl.invariantinputs import InvariantInputs
-from agentctl.selfci import inv_wa
-from agentctl.netwatch import inv_wu
 from agentctl.statemachines import change_exits_unannounced
 from agentctl.clock import Clock
 from agentctl.watchknobs import knob_w5_max, knob_w6_max, knob_w7_max, knob_w8_window, knob_wm_max
@@ -13,7 +10,10 @@ from agentctl.core import host_role
 from agentctl.launchd import SERVICE_LABEL, launch_agents_dir
 from agentctl.agewords import fmt_age
 from agentctl.beats import beat_age
-from agentctl.eventprojection import notify_failure
+from agentctl.selfci import inv_wa
+from agentctl.invariantinputs import InvariantInputs
+from agentctl.tunnelunresponsive import inv_wu
+from agentctl.escalationnotify import notify_failure
 
 
 def inv_w5(clock: Clock, st: Any) -> Any:

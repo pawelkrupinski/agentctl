@@ -4,10 +4,11 @@
 from typing import Any
 from agentctl.context import Context
 from agentctl.batchitem import batch_move, new_batch
-from agentctl.changekind import facts_for
-from agentctl.batchselect import backlog_candidates, push_candidates
 from agentctl.queuebatchfirst import DEEP_BATCHES, check_tree_slot_free
 from agentctl.batchmembers import batch_kind
+from agentctl.changekind import facts_for
+from agentctl.batchselect import push_candidates
+from agentctl.backlogselect import backlog_candidates
 
 
 def batch_forming(it: Any, depth: Any, waiting: Any) -> bool:

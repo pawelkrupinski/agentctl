@@ -81,7 +81,7 @@ every call), `allowedpaths`' said-once and `laptoprole.machine_id` (the machine 
 `conditions._OPENING`, `storetoken._NO_VAULT`) and the token notes (`storetoken._token_missing`, read by the recovery
 step and every store read); `leases._held_leases` (every LeaseHold's renewal, from `lock_beat` callers without a
 holder list); and small chains not reached yet (`clones`, `fixerblockers`, `fixersession`, `gov`, `hostsleep`,
-`redrecord.episode_unread`). `core.PROCESS_CACHES` goes with the last `process_cache`.
+`redepisode.episode_unread`). `core.PROCESS_CACHES` goes with the last `process_cache`.
 
 ### The rest, decided per memo (2026-11-28, second pass)
 
@@ -105,7 +105,7 @@ Left, with the decision each takes when its callers are visited:
 | `onmain._carried`, `gating._gating_rows` (the `(repo, sha)` rows), `gating._flow_files` / `_flow_meta` | content-addressed: a pure memo (as above) once the function is split so the memo holds only the sha-keyed read; their other entries (`("api", o_r)`, `("names", o_r)`: a TTL; the single-slot `.clear()`) are not pure and stay with the commit-graph reader below |
 | `onmain._fetched`, `_api_seen` | a clock and a fetch's "when": the commit-graph reader object (`gitrepo.GitRepo`'s sibling, built once by cli), which owns the clone's fetch throttle |
 | `generated._generated_slugs`, `forge._workflow_names`, `repos._red_repos_cache`, `redrepos._families_cache`, `configfile` memos | config the process reads once (a repo's slug, the repos file, the config files, keyed by mtime): the honest home is a `Config` / repo-table reader object built once at cli; callers take it when visited. Not a pure memo: the file changes under the process (mtime key) and dropping the memo repeats the "unreadable" line on every call |
-| `allowedpaths._skipped_paths`, `laptoprole._laptop_role_seen`, `redrecord.episode_unread` | a "said once" / a result read back: `Caches` fields, once the call tree (`gate_red_units`, `queue_facts`: 18 test call sites, 40+ callers) takes the parameter |
+| `allowedpaths._skipped_paths`, `laptoprole._laptop_role_seen`, `redepisode.episode_unread` | a "said once" / a result read back: `Caches` fields, once the call tree (`gate_red_units`, `queue_facts`: 18 test call sites, 40+ callers) takes the parameter |
 | `gov._gov_alive`, `hostsleep._SLEEP_CACHE` | a clock-bound probe of the machine (a pid's start time, `pmset`): `MachineProbe`'s |
 | `clones._clone_lock_depth`, `leases._held_leases` | a guard (a thread's re-entrancy depth) and a registry of the leases a process holds: `lock_beat`'s three callers (the land watcher, the governor's wait, the remote check's beat) hold no list; the lease's creator passes it when they take it |
 

@@ -2,12 +2,13 @@
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
 from agentctl.repos import red_repo_of
+from agentctl.fixersession import SESSION_DENIED_TOOLS, fixer_label
+from agentctl.fixerdispatchblock import claude_cli, interactive_mode
 from agentctl.redrepos import red_owner_only
 from agentctl.sessionroll import fixer_rollover
 from agentctl.redland import sync_brief
-from agentctl.fixersession import SESSION_DENIED_TOOLS, fixer_label
-from agentctl.fixerprompt import FIXER_IDENTITY_ENV, OWNER_ONLY_DENIED, fixer_prompt
-from agentctl.fixerdispatchblock import claude_cli, interactive_mode
+from agentctl.fixerprompt import FIXER_IDENTITY_ENV, fixer_prompt
+from agentctl.fixertask import OWNER_ONLY_DENIED
 from typing import Any
 
 

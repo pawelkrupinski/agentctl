@@ -8,9 +8,9 @@ from agentctl.context import Context
 from agentctl.conditions import condition_item_of, open_condition, probe_gate_read, run_probe
 from agentctl.batchitem import current_batch, new_batch
 from agentctl.waiting import GATE_UNREAD, unread_why
-from agentctl.batchselect import backlog_min
 from agentctl.batchwaiting import batch_ready_now, gate_fix_waits, waiting_after_release
 from agentctl.batchformed import batch_formed, batch_forming
+from agentctl.backlogselect import backlog_min
 
 
 class BatchTick(NamedTuple):

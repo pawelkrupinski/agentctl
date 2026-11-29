@@ -10,9 +10,9 @@ from agentctl.paths import scratch
 from agentctl.inboxentry import inbox_write
 from agentctl.hookoutput import precheck_reason
 from agentctl.ciruns import CiRuns
-from agentctl.queuesubmit import FAST_PRECHECK, FAST_PRECHECK_BOUND, note_precheck
-from agentctl.landqueue import queue_command
 from agentctl.landrun import run_watched
+from agentctl.queuefollow import FAST_PRECHECK, FAST_PRECHECK_BOUND, note_precheck
+from agentctl.landqueue import queue_command
 
 
 def _refusal_told(a: Any, verdict: Any, lines: Any) -> Any:

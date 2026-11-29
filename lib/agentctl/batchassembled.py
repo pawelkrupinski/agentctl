@@ -4,10 +4,10 @@
 from typing import Any
 from agentctl.waitingdir import ChangeRecords
 from agentctl.batchitem import batch_move
-from agentctl.batchselect import backlog_min
 from agentctl.batchrounds import green_batch_depth
 from agentctl.batchplan import BatchTick
 from agentctl.batchstarted import batch_checking_started, batch_kept_on_precheck, batch_left_alone
+from agentctl.backlogselect import backlog_min
 
 
 def batch_assembled(tick: BatchTick, asm: Any) -> list[str]:

@@ -8,7 +8,8 @@ from agentctl.core import git, git_ok, remote
 from agentctl.agewords import fmt_age
 from agentctl.onmain import landed_state
 from agentctl.queueuntil import UNTIL_DONE_AGAIN, next_command, own_change_item, until_done_finish
-from agentctl.queuesubmit import await_verdict, change_decided, landed_sha_of, take_delivery, verdict_still_holds
+from agentctl.queuesubmit import take_delivery
+from agentctl.queuefollow import await_verdict, change_decided, landed_sha_of, verdict_still_holds
 from agentctl.queueenter import enqueue
 from agentctl.ciruns import CiRuns
 
