@@ -4,15 +4,15 @@
 from typing import Any
 from agentctl.conditionregistry import ConditionRegistry
 from agentctl.clock import Clock
+from agentctl.clihandler import Handler
 from agentctl.context import Context
 from agentctl.invariantinputs import InvariantInputs
-from agentctl.watchtick import cmd_watch
 from agentctl.recovery import cmd_recover
 from agentctl.watchdog import cmd_watchdog
-from agentctl.clihandler import Handler
 from agentctl.redcommands import cmd_red
 from agentctl.tickloop import cmd_waiting
 from agentctl.tickcmd import cmd_tick
+from agentctl.watchcmd import cmd_watch
 
 
 def loop_handlers(clock: Clock, store: Any, registry: ConditionRegistry, ctx: Context,

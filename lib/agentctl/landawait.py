@@ -5,14 +5,14 @@ import argparse
 import os
 from typing import Any
 from agentctl.clones import main_clone
+from agentctl.queuerepo import waiting_repo
+from agentctl.ports import TimeSource
+from agentctl.ciruns import CiRuns
 from agentctl.context import Context
 from agentctl.processorlink import await_entry
-from agentctl.watchtick import watch_landed
-from agentctl.checkround import check_entry
 from agentctl.batchcheck import check_batch
-from agentctl.queuerepo import waiting_repo
-from agentctl.ciruns import CiRuns
-from agentctl.ports import TimeSource
+from agentctl.checkround import check_entry
+from agentctl.watchland import watch_landed
 
 
 def queue_checker(a: argparse.Namespace, clock: TimeSource, store: Any, *, ctx: Context) -> int:

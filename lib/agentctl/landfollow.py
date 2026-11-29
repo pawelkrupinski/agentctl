@@ -2,12 +2,12 @@
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
 from typing import Any, Unpack
+from agentctl.caches import WatchMemos
 from agentctl.paths import claude_session_id
+from agentctl.ports import RunsReader
 from agentctl.landwatch import start_watch
 from agentctl.processorlink import await_entry
-from agentctl.watchtick import watch_landed
-from agentctl.caches import WatchMemos
-from agentctl.ports import RunsReader
+from agentctl.watchland import watch_landed
 
 
 def land_followed(repo: str, a: Any, rc: Any, clock: Any, store: Any, *, runs: RunsReader, **memos: Unpack[WatchMemos]) -> Any:

@@ -442,11 +442,15 @@ mypy-errors	waiting	9
 mypy-errors	waitingcancel	5
 mypy-errors	waitingmerge	9
 mypy-errors	waitloop	8
+mypy-errors	watchclaim	21
 mypy-errors	watchdog	3
 mypy-errors	watchdogkick	7
 mypy-errors	watchdogtell	2
 mypy-errors	watchdogunheld	3
-mypy-errors	watchtick	48
+mypy-errors	watchfinish	3
+mypy-errors	watchland	6
+mypy-errors	watchloop	11
+mypy-errors	watchtick	7
 mypy-errors	workflowcron	12
 mypy-errors	workflowdispatch	10
 mypy-errors	worktreeclose	1
