@@ -65,6 +65,7 @@ mypy-errors	changerows	1
 mypy-errors	changesubmit	6
 mypy-errors	checkbase	1
 mypy-errors	checkbranch	13
+mypy-errors	checkcap	5
 mypy-errors	checkhead	4
 mypy-errors	checkhook	4
 mypy-errors	checkmode	7
@@ -75,7 +76,7 @@ mypy-errors	checkregen	2
 mypy-errors	checkround	1
 mypy-errors	checkrun	5
 mypy-errors	checkrunjobs	28
-mypy-errors	checkslot	22
+mypy-errors	checkslot	16
 mypy-errors	checkstart	1
 mypy-errors	checksummary	2
 mypy-errors	cirefresh	7
@@ -96,6 +97,7 @@ mypy-errors	culpritfix	7
 mypy-errors	culpritnote	4
 mypy-errors	culpritrevert	11
 mypy-errors	dispatchcmd	9
+mypy-errors	dispatchinputs	4
 mypy-errors	dispatchrecords	6
 mypy-errors	dispatchrun	4
 mypy-errors	entrychecks	8
@@ -321,12 +323,14 @@ mypy-errors	redearly	1
 mypy-errors	redearlyread	6
 mypy-errors	redenforce	5
 mypy-errors	redfixbetween	3
+mypy-errors	redfixcandidates	10
 mypy-errors	redfixcheck	18
 mypy-errors	redfixerclaim	2
-mypy-errors	redfixes	23
+mypy-errors	redfixes	12
+mypy-errors	redfixfollow	1
 mypy-errors	redfixheld	4
 mypy-errors	redfixinvariant	4
-mypy-errors	redfixread	7
+mypy-errors	redfixread	6
 mypy-errors	redfixstall	4
 mypy-errors	redfixview	3
 mypy-errors	redgate	12
@@ -345,6 +349,7 @@ mypy-errors	redleasedefect	5
 mypy-errors	redleasedview	1
 mypy-errors	redleasefixed	8
 mypy-errors	redleaseowner	6
+mypy-errors	redmainfetch	2
 mypy-errors	rednewerprobe	4
 mypy-errors	redoffer	4
 mypy-errors	redopen	20
@@ -377,7 +382,7 @@ mypy-errors	redtick	5
 mypy-errors	redtickobserve	5
 mypy-errors	redtickopen	4
 mypy-errors	redtickothers	8
-mypy-errors	redtickprelude	4
+mypy-errors	redtickprelude	3
 mypy-errors	redtickrun	8
 mypy-errors	redtickstage	1
 mypy-errors	redtickstep	3
@@ -473,6 +478,6 @@ mypy-errors	watchland	6
 mypy-errors	watchloop	11
 mypy-errors	watchtick	7
 mypy-errors	workflowcron	12
-mypy-errors	workflowdispatch	10
+mypy-errors	workflowdispatch	6
 mypy-errors	worktreeclose	1
 mypy-errors	worktreelife	7

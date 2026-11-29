@@ -2,13 +2,13 @@
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
 from typing import Any
-from agentctl.redpendingcase import PendingCase
 from agentctl.fixchange import red_fix_fresh
 from agentctl.redfixread import FIX_OPEN
 from agentctl.redfixcheck import fix_reaches_red
 from agentctl.red import red_move
-from agentctl.redfixes import red_fix_is_set_aside, red_fix_on_main, red_set_aside
+from agentctl.redpendingcase import PendingCase
 from agentctl.redwaits import RED_WAITS_ON, red_waits_on_step
+from agentctl.redfixcandidates import red_fix_is_set_aside, red_fix_on_main, red_set_aside
 
 
 class FixFollow:

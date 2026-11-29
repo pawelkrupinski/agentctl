@@ -6,10 +6,11 @@ import time
 from typing import Any
 from agentctl.clock import wall_epoch
 from agentctl.watchknobs import knob_inbox_poll
-from agentctl.inboxentry import inbox_dir, inbox_entries, inbox_kind
+from agentctl.inboxentry import inbox_kind
 from agentctl.inbox import WAIT_KINDS_DEFAULT, entry_line
 from agentctl.alertroute import alert_audience
 from agentctl.alerts import alert_index, alert_lock
+from agentctl.inboxdir import inbox_dir, inbox_entries
 
 
 def inbox_wait(kinds=None, since_ack=False, timeout=0, verbose=False, forever=False, audience="owner"):

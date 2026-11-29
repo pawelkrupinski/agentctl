@@ -9,8 +9,8 @@ from agentctl.core import attempt
 from agentctl.procs import lsof_cwds, process_alive, ps
 from agentctl.gitrepo import commit_time
 from agentctl.jvmreap import AGENT_WORK
-from agentctl.inboxentry import inbox_entries
 from agentctl.worktrees import gitdir_activity
+from agentctl.inboxdir import inbox_entries
 
 
 def _agent_pids() -> Any:

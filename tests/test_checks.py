@@ -57,12 +57,13 @@ class AdjustCapTest(unittest.TestCase):
                 with open(os.path.join(A.checks_dir(), "runs.jsonl"), "w") as f:
                     for r in runs(6, 3, 300, pressure=85):
                         f.write(json.dumps(r) + "\n")
-                line = A.maybe_adjust_cap(36.0)
+                now = time.time()
+                line = A.maybe_adjust_cap(36.0, now)
                 self.assertIn("CHECK CAP 3 -> 2", line)
                 self.assertEqual(A.checks_cap(36.0), 2)
                 self.assertIn("CHECK CAP 3 -> 2", open(os.path.join(A.checks_dir(), "adjust.log")).read())
                 self.assertEqual([e["command"] for e in A.inbox_entries()], ["checks"])
-                self.assertIsNone(A.maybe_adjust_cap(36.0), "at most once a day")
+                self.assertIsNone(A.maybe_adjust_cap(36.0, now), "at most once a day")
                 os.environ["AGENTCTL_MAX_CHECKS"] = "4"
                 self.assertEqual(A.checks_cap(36.0), 4)
             finally:

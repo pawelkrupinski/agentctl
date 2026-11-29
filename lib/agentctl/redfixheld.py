@@ -5,12 +5,12 @@ from typing import Any
 from agentctl.redknobs import knob_red_fix_requeue_grace
 from agentctl.fixchange import CHANGE_ENDED, red_change_read
 from agentctl.ciruns import CiRuns
-from agentctl.redfixcheck import LinkReadsCache
 from agentctl.redfixread import FIX_OPEN
+from agentctl.redfixcheck import LinkReadsCache
 from agentctl.red import red_fix_giveup
-from agentctl.redfixes import red_fix_of
 from agentctl.redverifyslot import red_fix_since
 from agentctl.redwaits import RED_WAITS_ON
+from agentctl.redfixcandidates import red_fix_of
 
 
 _UNDECIDED: Any = object()  # a stage of red_fix_held with no verdict: the next one looks

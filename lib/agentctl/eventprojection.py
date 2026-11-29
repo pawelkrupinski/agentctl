@@ -1,16 +1,17 @@
 # agentctl, part `eventprojection`: what the server's tick does with the events: the inbox entries and alerts they project.
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
-from agentctl.ids import stamp
 import json
 import os
 import re
 from typing import Any
-from agentctl.core import attempt, print_error
+from agentctl.ids import stamp
 from agentctl.timefmt import iso_at
+from agentctl.core import attempt, print_error
 from agentctl.procs import safe_cwd
-from agentctl.inboxentry import inbox_dir, inbox_kind
+from agentctl.inboxentry import inbox_kind
 from agentctl.alerts import alert_write
+from agentctl.inboxdir import inbox_dir
 
 
 # ---------------------------------------------------------------- events -> the inbox (design §8.2; phase 1 step 7)

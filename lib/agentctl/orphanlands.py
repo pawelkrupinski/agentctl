@@ -3,8 +3,8 @@
 
 import os
 from typing import Any, Callable, Optional
-from agentctl.inboxentry import inbox_entries
 from agentctl.relandtree import reland_tree_path
+from agentctl.inboxdir import inbox_entries
 
 
 def land_entries_by_cwd(entries: Optional[list[dict[str, Any]]] = None) -> dict[str, list[dict[str, Any]]]:

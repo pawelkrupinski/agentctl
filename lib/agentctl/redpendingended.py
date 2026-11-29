@@ -2,15 +2,15 @@
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
 from typing import Any
-from agentctl.redpendingcase import PendingCase
 from agentctl.redknobs import knob_red_fix_requeue_grace
 from agentctl.fixchange import red_change, red_fix_fresh
 from agentctl.redfixread import FIX_OPEN
 from agentctl.redrecord import lease_is_live, red_lease
 from agentctl.redask import red_decision
 from agentctl.red import red_move
-from agentctl.redfixes import red_entry_status, red_fix_follow, red_fix_requeue_wait
 from agentctl.redoffer import red_offer
+from agentctl.redpendingcase import PendingCase
+from agentctl.redfixfollow import red_entry_status, red_fix_follow, red_fix_requeue_wait
 from agentctl.ask import red_decision_failed
 
 

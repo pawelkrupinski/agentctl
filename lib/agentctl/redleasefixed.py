@@ -4,13 +4,13 @@
 import re
 from typing import Any
 from agentctl.redrecord import red_closed_of, red_what
-from agentctl.red import red_close, red_move
-from agentctl.redfixes import RED_LANDED_VERDICT, red_fix_of
 from agentctl.fixeroutcome import GAVE_UP_FIXED
 from agentctl.redblocklift import red_lift_block
 from agentctl.redleaseattempt import LeaseAttempt
-from agentctl.redwaits import RED_WAITS_ON, red_wait_cycle
+from agentctl.red import red_close, red_move
 from agentctl.rednewerprobe import probe_red_newer_verdict, red_newer_probe
+from agentctl.redwaits import RED_WAITS_ON, red_wait_cycle
+from agentctl.redfixcandidates import RED_LANDED_VERDICT, red_fix_of
 
 
 RED_WAITS_ON_VERDICT = re.compile(r"^\W*WAITS ON ([0-9a-f]{7,40})\s*\(red ([0-9a-f]{12}(?:\.\d+)?|[\w.-]+)\)")

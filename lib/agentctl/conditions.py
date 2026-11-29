@@ -3,19 +3,20 @@
 
 from agentctl.conditionregistry import (
     Check, ConditionBypass, ConditionRegistry, PROBE_EVERY, RECOVER_ACTION_NAMES, probe_kind)
+from agentctl.escalationtable import TO_AGENT, escalation_offer_item, escalation_route, owner_escalation
 from agentctl.statefile import read_record, unlink_file
 from agentctl.statemachines import StaleVersion, TerminalState
 from agentctl.clock import epoch_now
 from agentctl.timefmt import iso_at, ts
 from agentctl.blameknobs import knob_condition_pending_lapse, knob_recover_max, knob_unknown_grace
-from agentctl.core import SHORT, attempt, print_error, git, host_role, remote
-from agentctl.repos import movies_repo_path
-from agentctl.gating import mark_gate_dirty
-from agentctl.inboxentry import inbox_dir, inbox_write
-from agentctl.cistate import ci_state_load
+from agentctl.core import SHORT, attempt, git, host_role, print_error, remote
 from agentctl.agewords import fmt_age
+from agentctl.repos import movies_repo_path
 from agentctl.paths import recovery_dir
-from agentctl.escalationtable import TO_AGENT, escalation_offer_item, escalation_route, owner_escalation
+from agentctl.inboxentry import inbox_write
+from agentctl.gating import mark_gate_dirty
+from agentctl.cistate import ci_state_load
+from agentctl.inboxdir import inbox_dir
 import glob
 import json
 import os

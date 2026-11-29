@@ -2,24 +2,20 @@
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
 import datetime as dt
-import glob
 import itertools
 import os
 import re
 import sys
 import time
 from typing import Any, Callable
-from agentctl.statefile import read_record
 from agentctl.clock import epoch_now
 from agentctl.ids import stamp
 from agentctl.timefmt import iso_at
-from agentctl.watchknobs import knob_inbox_dir
-from agentctl.fixerknobs import knob_owners_dir
 from agentctl.core import print_error
 from agentctl.procs import safe_cwd
 from agentctl.fixerrecords import agent_name
 from agentctl.filelog import note_event
-from agentctl.paths import claude_session_id, state_root
+from agentctl.paths import claude_session_id
 
 
 # ---------------------------------------------------------------- inbox
@@ -31,14 +27,6 @@ from agentctl.paths import claude_session_id, state_root
 # on new code (os.execv) writes nothing: the resumed process writes the verdict. Only a SIGKILL leaves no entry (its
 # owner record stays, and `agentctl orphans` names it).
 INBOX_COMMANDS = {"land", "watch", "wait", "waiting await"}
-
-
-def inbox_dir() -> str:
-    if knob_inbox_dir():
-        return knob_inbox_dir()
-    if knob_owners_dir():
-        return os.path.join(os.path.dirname(os.path.abspath(knob_owners_dir())), "inbox")
-    return state_root("inbox")
 
 
 def caller_owner(cwd: str | None = None) -> str:
@@ -148,18 +136,5 @@ def inbox_write(command: str, verdict: Any, verdicts: Any, tail: Any, exit_code:
     """One inbox entry through the process's writer (InboxWriter.write)."""
     return _process_inbox[0].write(command, verdict, verdicts, tail, exit_code, final=final, cwd=cwd, reply=reply,
                                    item=item)
-
-
-def inbox_entries() -> list[dict[str, Any]]:
-    d = inbox_dir()
-    acked_dir = os.path.join(d, "acked")
-    acked = set(os.listdir(acked_dir)) if os.path.isdir(acked_dir) else set()
-    out = []
-    for p in glob.glob(os.path.join(d, "*.json")):
-        rec = read_record(p)
-        if rec is not None and rec.get("id"):
-            rec["read"] = rec["id"] in acked
-            out.append(rec)
-    return sorted(out, key=lambda r: (r.get("at") or 0, r["id"]))
 
 

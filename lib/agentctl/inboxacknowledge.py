@@ -9,8 +9,8 @@ from agentctl.procs import safe_cwd
 from agentctl.paths import claude_session_id
 from agentctl.fixerrecords import agent_name
 from agentctl.filelog import file_event, note_events
-from agentctl.inboxentry import inbox_dir
 from agentctl.alertroute import alert_audience
+from agentctl.inboxdir import inbox_dir
 
 
 def entries_of_audience(entries: list[dict[str, Any]], audience: str | None) -> list[dict[str, Any]]:
