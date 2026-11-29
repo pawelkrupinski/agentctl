@@ -20,12 +20,8 @@ class RunBoundTest(unittest.TestCase):
 
     def test_the_suite_command_runs_unbounded(self):
         seen = {}
-        was = A.process_runner()
-        A.wire_runner(FakeRunner(run=lambda argv, **kw: seen.update(kw) or subprocess.CompletedProcess(argv, 0)))
-        try:
-            A.cmd_suite(type("Args", (), {"args": []})())
-        finally:
-            A.wire_runner(was)
+        runner = FakeRunner(run=lambda argv, **kw: seen.update(kw) or subprocess.CompletedProcess(argv, 0))
+        A.cmd_suite(type("Args", (), {"args": []})(), runner)
         self.assertIn("timeout", seen)
         self.assertIsNone(seen["timeout"])
 

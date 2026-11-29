@@ -4,7 +4,7 @@
 from agentctl.core import git, remote
 from agentctl.repos import precheck_hook, waiting_supported
 from agentctl.waiting import must_wait, waiting_commits
-from agentctl.gov import gov_class_of
+from agentctl.govclass import gov_class_of
 from agentctl.landsync import sync
 from agentctl.landdryrun import dry_run
 from agentctl.redgatereds import gate_reds

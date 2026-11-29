@@ -17,7 +17,7 @@ from agentctl.queueslots import set_change
 from agentctl.queue import VERIFY_MODE
 from agentctl.redfixes import fixes_of
 from agentctl.waiting import note_waiting, supersede_older_waiting, waiting_commits
-from agentctl.gov import GovTimeout
+from agentctl.govwait import GovTimeout
 from agentctl.checkslot import check_slot
 from agentctl.machine import MachineProbe
 from agentctl.checkrun import remote_check, remote_checks_supported, remote_matches

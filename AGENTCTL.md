@@ -1710,7 +1710,7 @@ The reconciler then takes it, a step per tick:
   `tests/test_queue.py` MinimalRecheckTest, `tests/test_queue_sim.py` MinimalRecheckSimTest (INVARIANT 11 now also
   accepts a tree holding a verified one whose extra patches no check of it reads, the simulation's own read model).
   Code: queuerecheck.py `recheck_reason` (THE RULE), `selection_change`, `share_selection`, `module_overlap`, buildview.py `build_view_change`, `_push_change`,
-  `_check_entry`; tests: `tests/test_queue.py` (`*verif*`, `*deleted_file*`, `*rechecks`, `*full_round`,
+  `run_check_round` (checkpass.py); tests: `tests/test_queue.py` (`*verif*`, `*deleted_file*`, `*rechecks`, `*full_round`,
   `*build_change*`, `*share*`, `*module*`, `*verifyareas*`), `tests/test_buildview.py`.
   THE OLDEST VERIFICATION PUSHES FIRST (2026-11-16: workermem verified four times, each on a main a younger change
   had pushed onto meanwhile): while a change's verification round is queued or checking (not in an infra backoff),

@@ -570,7 +570,7 @@ signatures and flake classification) stays.
 
 | Area | Functions removed | ≈ lines |
 |---|---|---|
-| Landing lock, queue, checkers | `land_lock*`, `lock_note`, `held_for`, `land_loop`, `check_entry`/`_check_entry`, `spawn_checks`, `check_tree_slot`, `reconcile_dir`/`reconcile_checking`, `queue_join`, `run_entry_checks`, `remote_check`/`remote_poll`/`save_remote`, `await_entry`/`_await_entry`, `queue_verdict`, `supersede` | 760 |
+| Landing lock, queue, checkers | `land_lock*`, `lock_note`, `held_for`, `land_loop`, `check_entry`/`run_check_round`, `spawn_checks`, `check_tree_slot`, `reconcile_dir`/`reconcile_checking`, `queue_join`, `run_entry_checks`, `remote_check`/`remote_poll`/`save_remote`, `await_entry`/`_await_entry`, `queue_verdict`, `supersede` | 760 |
 | Waiting processor | `waiting_round`, `waiting_run`, `start_watchdog`, `start_duties`, `HEARTBEAT`/`IN_BATCH`/`DUTY_BEAT`, `push_batch`'s lock, `batch_state`, `bisect`'s retry path, `unread_note` | 330 |
 | Red claims and patrol | `claim_*`, `all_claims`, `scan_fix_commits`, `live_claim_worktrees`, `fix_commit_stale`, `stale_fix_worktrees`, `find_fixers`' worktree scan, `red_state`/`RED_STATE_RANK`, `fixer_queue*`, `dispatch_blocker*`, `dispatches_today`/`RED_DAILY_CAP`/`dispatch_refund`, `note_unclaimed`, `red_patrol`/`maybe_patrol`/`patrol_repo`, `sweep_claims`, `assign_gate_red`/`author_*`, `keep_diagnosed_claim`/`diagnosed_followup`, `validate_owner_blocks`, `maybe_dispatch`, `fixer_duplicate` | 1,270 |
 | Recovery registry and escalation | `open_condition` and friends, `RECOVER_ACTIONS`, `recover_reland`, `land_failure_cause`, `land_not_landed`, `inbox_escalations`/`maybe_escalate_inbox`. The probes themselves stay, as condition probes. | 330 |

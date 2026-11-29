@@ -18,11 +18,16 @@ GOV_RAMP = 120          # seconds a new ticket's JVM is still growing into its e
 GOV_PRESSURE_DEFAULT = 75  # memory pressure (100 - free %) at which every class but red waits
 
 
-def gov_committed(tickets):
+def gov_committed(tickets: list[dict[str, Any]]) -> float:
     return sum(float(t.get("mem") or 0) for t in tickets)
 
 
-def gov_charged(tickets):
+def gov_admitted_text(tickets: list[dict[str, Any]], ram_gb: float) -> str:
+    """`N admitted, C/B GB, X cores charged`: what the governor holds, as a waiter's report says it."""
+    return f"{len(tickets)} admitted, {gov_committed(tickets):.0f}/{gov_budget(ram_gb):.0f} GB, {gov_charged(tickets):g} cores charged"
+
+
+def gov_charged(tickets: list[dict[str, Any]]) -> float:
     """The cores the live tickets are charged (a ticket from before cores were charged: none)."""
     return sum(float(t.get("cores") or 0) for t in tickets)
 

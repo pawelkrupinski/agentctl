@@ -1,5 +1,5 @@
 """THE QUEUE SIMULATOR (the owner, 2026-11-18): a deterministic, seeded simulation of the land queue over the REAL queue,
-batch and push code -- tick_changes, tick_batch / batch_step, check_entry / _check_entry, check_batch and bisect,
+batch and push code -- tick_changes, tick_batch / batch_step, check_entry / run_check_round, check_batch and bisect,
 push_change / _push_change, push_batch_item, backlog_reconcile, close_landed_changes, queue_change,
 the store with its items, leases and events -- with only the world around them faked, at the seams the other tests
 fake too:

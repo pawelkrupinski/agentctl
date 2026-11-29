@@ -7,7 +7,9 @@ from agentctl.govtickets import gov_tickets
 from agentctl.govbudget import GOV_MEM_GB
 from agentctl.govusage import GOV_JOB_CORES, gov_job_cores
 from agentctl.govfits import gov_fits
-from agentctl.gov import GOV_CLASSES, gov_machine, gov_waiters
+from agentctl.govclass import GOV_CLASSES
+from agentctl.pressure import gov_machine
+from agentctl.govwaiters import gov_waiters
 from agentctl.percentile import pct
 
 

@@ -8,7 +8,7 @@ from agentctl.context import Context
 from agentctl.lander import commit_keys
 from agentctl.redfixes import fixes_of
 from agentctl.waiting import waiting_commits
-from agentctl.gov import gov_class_of
+from agentctl.govclass import gov_class_of
 from agentctl.landdryrun import dry_run
 
 

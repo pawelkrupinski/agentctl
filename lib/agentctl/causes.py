@@ -84,7 +84,7 @@ REJECT_CLASS = {"check-failed-test": "test", "check-failed-infra": "infra", "che
 
 POLICY_REJECT = re.compile(r"Fixes-Red|fix-replay|Fix-Replay|red gate|refused|policy|not allowed|unapproved", re.I)
 NO_LONGER_APPLIES = re.compile(r"no longer applies|does not apply|conflicts? in ", re.I)
-NOT_RUN_ON_BASE = re.compile(r"NOT RUN ON ITS BASE")  # queuecheck.py: A TEST ITS BASE NEVER RAN IS NOBODY'S YET
+NOT_RUN_ON_BASE = re.compile(r"NOT RUN ON ITS BASE")  # checkoutcome.py: A TEST ITS BASE NEVER RAN IS NOBODY'S YET
 INFRA_REJECT = re.compile(r"log unreadable|runner lost|could not reach|no check job started|stalled", re.I)
 
 

@@ -6,7 +6,7 @@ from typing import TypeAlias
 from agentctl.inbox import WAIT_KINDS_DEFAULT
 from agentctl.redask import OWNER_CAUSES
 from agentctl.red import RED_HELP
-from agentctl.gov import GOV_CLASSES
+from agentctl.govclass import GOV_CLASSES
 from agentctl.dispatchcmd import DISPATCH_HELP
 
 # a parser's subcommands, as argparse's add_subparsers returns them (its class is private: the name is typeshed's)

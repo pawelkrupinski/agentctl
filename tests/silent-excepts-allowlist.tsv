@@ -6,7 +6,7 @@ lib/agentctl/core.py	reap_children	ChildProcessError	no child is left to reap: t
 lib/agentctl/fixersession.py	_scan_bg_turn	ValueError	a torn or foreign line / field of a log or state text is skipped; the rest still count
 lib/agentctl/fixersession.py	bg_resumable	ValueError	a torn or foreign line / field of a log or state text is skipped; the rest still count
 lib/agentctl/forge.py	stuck_durations	ValueError, TypeError	a malformed line, field or entry is skipped; the rest still count
-lib/agentctl/gov.py	gov_evict	BlockingIOError	a non-blocking lock another process holds: this one yields to it by design
+lib/agentctl/goveviction.py	gov_evict	BlockingIOError	a non-blocking lock another process holds: this one yields to it by design
 lib/agentctl/govbudget.py	check_runs	ValueError	a torn or foreign line / field of a log or state text is skipped; the rest still count
 lib/agentctl/govusage.py	gov_usage	ValueError	a torn or foreign line / field of a log or state text is skipped; the rest still count
 lib/agentctl/hostsleep.py	sleep_intervals	ValueError	a torn or foreign line / field of a log or state text is skipped; the rest still count

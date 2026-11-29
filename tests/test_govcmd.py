@@ -29,6 +29,13 @@ def admit_row(cls, waited, at=NOW - 100):
     return {"class": cls, "waited": waited, "at": at, "end": at}
 
 
+def bound_in(module, name):
+    """The modules of `module`'s package binding `name`: govcmd's command line is spread over govstatus, govstats and
+    goveviction, and a fake reaches the code under test wherever it reads the name from."""
+    prefix = module.__name__.rpartition(".")[0] + "."
+    return [m for key, m in sys.modules.items() if key.startswith(prefix) and name in vars(m)]
+
+
 def run_gov(module, script):
     """cmd_gov(Namespace(**args)) over `module`: (the return, the log of calls, the printed text)."""
     log, out = [], io.StringIO()
@@ -62,10 +69,11 @@ def run_gov(module, script):
             "gov_usage": lambda days: usage,
             "gov_measured_cores": lambda job, rows, machine_cores: None if job == "unmeasured" else 2.0,
             "gov_dir": lambda: gdir,
-            "time": FakeTime, "epoch_now": FakeTime.time,
+            "epoch_now": FakeTime.time,
         }
         for name, fake in patches.items():
-            stack.enter_context(mock.patch.object(module, name, fake))
+            for holder in bound_in(module, name):
+                stack.enter_context(mock.patch.object(holder, name, fake))
         stack.enter_context(contextlib.redirect_stdout(out))
         rc = module.cmd_gov(argparse.Namespace(**script["args"]), fixed_machine(cores=8, load1=2.5))
     return rc, log, out.getvalue()

@@ -1,7 +1,7 @@
 """A TOOLS-ONLY CHANGE THAT FAILS ONLY AS MAIN'S GATE FAILS LANDS (the owner, 2026-11-26: "let it through").
 
 The history: 13 stays and 102 h on `waiting` for tools-only changes whose checks failed only where main's newest decided
-gate run fails (queuecheck.judge_check_failure's known_red). The rule is redland.may_land_on_red's, read by
+gate run fails (checkoutcome.judge_check_failure's known_red). The rule is redland.may_land_on_red's, read by
 queuediff.wait_or_push: tools-only commits, and every failing check one main's gate run fails too (`gate_only`); an
 extra failure is the change's own (rejected), a failure only another queued change showed waits as before, and a
 production change still waits unless it fixes the red. Main's own CI re-tests everything after the landing."""

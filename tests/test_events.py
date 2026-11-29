@@ -179,7 +179,7 @@ class EventsTest(unittest.TestCase):
         tree = ast.parse(code_source())
         fns = {n.name: n for n in tree.body if isinstance(n, ast.FunctionDef)}
         for name in ("queue_verdict", "queue_join", "supersede", "set_change", "requeue_infra", "push_change",
-                     "check_entry", "_check_entry", "tick_changes"):
+                     "check_entry", "run_check_round", "tick_changes"):
             calls = [c for c in ast.walk(fns[name]) if isinstance(c, ast.Call) and getattr(c.func, "id", "") == "inbox_write"]
             self.assertEqual(calls, [], f"{name} writes the inbox itself")
 

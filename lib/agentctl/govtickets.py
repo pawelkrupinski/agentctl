@@ -1,4 +1,4 @@
-# agentctl, part `govtickets`: the governor's ticket directory: its live tickets, its log, the change mark its waiters watch
+# agentctl, part `govtickets`: the governor's ticket directory: its live tickets, its log, its admissions, the change mark its waiters watch
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
 from agentctl.filelock import lock_held
@@ -82,3 +82,13 @@ def gov_wait_change(mark: int, secs: float) -> None:
         time.sleep(max(0.01, min(step, end.left())))  # wall: waits on and times real processes and threads
         if gov_change_mark() != mark:
             return
+
+
+def admit_rows() -> list[Any]:
+    """The admissions of <gov>/admits.jsonl, in order: a torn line skipped, an unreadable file read as far as it went."""
+    rows: list[Any] = []
+    with suppress(OSError), open(os.path.join(gov_dir(), "admits.jsonl")) as f:
+        for line in f:
+            with suppress(ValueError):
+                rows.append(json.loads(line))
+    return rows

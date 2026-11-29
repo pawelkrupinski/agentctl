@@ -1,0 +1,41 @@
+# agentctl, part `checkhook`: the hook's checks over a change in its check round: the mode and class they run in, their outcome
+# A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
+
+import os
+from typing import Any, NamedTuple
+from agentctl.clock import Clock
+from agentctl.repos import precheck_hook, waiting_supported
+from agentctl.context import Context
+from agentctl.waiting import must_wait
+from agentctl.govclass import gov_class_of
+from agentctl.entrychecks import run_entry_checks
+from agentctl.redgatereds import gate_reds
+from agentctl.checkmode import check_mode
+from agentctl.checkoutcome import judge_check_failure, requeued_for_infra
+
+
+class HookChecks(NamedTuple):
+    """The hook's checks over the change: the round's exit code when it ended here (else None), where they ran, the red
+    they failed only as its base fails (if any) and the hook mode they ran in."""
+    done: int | None
+    where: str
+    known_red: Any
+    mode: str
+
+
+def run_round_checks(st: Any, repo: str, d: str, e: dict[str, Any], tree: Any, base: str, head: str, adopted: dict[str, Any],
+                commits: Any, clock: Clock, own: Any, *, ctx: Context) -> HookChecks:
+    """The hook's checks over the change, in the mode and governor class the gate's reds and its commits give. An infra
+    failure (stalled, network, laptop, time cap) requeues."""
+    reds = gate_reds(repo, ctx=ctx) if waiting_supported(repo) else set()
+    hook = precheck_hook(repo)
+    mode = check_mode(d, e, tree, base, head, adopted, bool(reds) and must_wait(repo, commits, reds, st, ctx=ctx), hook)
+    if not hook:
+        return HookChecks(None, "no hook", None, mode)
+    ok, out, where = run_entry_checks(repo, d, e, tree, base, head, mode, gov_class_of(repo, commits, reds, ctx=ctx),
+                                       os.path.join(d, f"check-{e['id']}"), clock, st, own, machine=ctx.machine)
+    if requeued_for_infra(st, repo, d, e, ok, out, where, clock):
+        return HookChecks(0, where, None, mode)
+    if ok:
+        return HookChecks(None, where, None, mode)
+    return HookChecks(*judge_check_failure(st, repo, d, e, tree, base, out, where, clock.time(), ctx=ctx), mode)

@@ -8,7 +8,7 @@ from agentctl.timefmt import ts
 from agentctl.core import print_error, remote
 from agentctl.leases import lock_note
 from agentctl.land import run_watched, tool_env
-from agentctl.gov import GovTimeout
+from agentctl.govwait import GovTimeout
 from agentctl.checkslot import check_slot
 from agentctl.landnotlanded import stalled
 from agentctl.landcleared import clear_local_red

@@ -120,3 +120,16 @@ def pressure_report(machine: MachineProbe):
         return why, why or "none (test)"
     r = pressure_reading(machine)
     return laptop_pressure(r), pressure_summary(r)
+
+
+def gov_machine(machine: MachineProbe) -> dict[str, Any]:
+    """{free, pressure, load1, cores, queues (1- and 5-min load), busy (gov_busy_cores), ram_gb, laptop}: live memory
+    and CPU, and why the laptop is under pressure (laptop_pressure without the load: each class has its own)."""
+    load1, _cpu, pressure, _swap = machine.sample()
+    try:
+        laptop = laptop_pressure(None if knob_laptop_pressure() is not None else pressure_reading(machine), load=False)
+    except Exception:
+        laptop = None
+    return {"free": machine.free_gb(), "pressure": pressure, "load1": load1, "cores": machine.cores(),
+            "queues": machine.load_averages(), "busy": gov_busy_cores(machine), "ram_gb": machine.ram_gb(),
+            "laptop": laptop}

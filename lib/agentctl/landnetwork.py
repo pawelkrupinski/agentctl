@@ -5,7 +5,7 @@ from agentctl.timefmt import ts
 from agentctl.core import remote
 from agentctl.networksignatures import network_failure
 from agentctl.repos import batching
-from agentctl.queuecheck import NETWORK_REASON
+from agentctl.checkoutcome import NETWORK_REASON
 from agentctl.changefields import change_fields
 from agentctl.landnotlanded import refused
 from agentctl.landinfra import requeue_as_infra
