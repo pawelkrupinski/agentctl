@@ -107,7 +107,7 @@ except Exception: print(0)' 2>/dev/null)
       tail -1 "$tmp/gate" >&2
     fi
     # THE RATCHETS (quality/ratchet.py; CLAUDE.md "The ratchets"): quality (complexity, length, duplication,
-    # coupling) and types (mypy --strict) held to their baselines, the pushed range's baseline growth to its
+    # coupling) and types (strict pyright) held to their baselines, the pushed range's baseline growth to its
     # trailers. The tools come from quality/tools.lock, installed outside the tree by quality/tools.py: a tool that
     # cannot be installed REFUSES the push with the fix, never a skip. The selftest seeds a violation of every
     # measure first, so a tool that measures nothing never passes.

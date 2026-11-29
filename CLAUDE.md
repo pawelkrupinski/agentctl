@@ -52,7 +52,7 @@ movies model (movies "Code quality ratchets" and "Coupling"), on the movies repo
 | | | method-lines 50, file-lines 500 | `Length:` |
 | | | copies 0 (clone groups of 50+ tokens) | `Duplication:` |
 | | | cycle 0 (a part in a reference cycle) | `Coupling:` |
-| types | `quality/types-baseline.tsv` | mypy-errors 0 per part (`mypy --strict`) | `Typing:` |
+| types | `quality/types-baseline.tsv` | pyright-errors 0 per module (strict pyright, movies' pin and rules) | `Typing:` |
 | design | `quality/design-baseline.tsv` | suffix / abbreviation 0 (the design rules, below) | `Naming:` |
 | | | effect / state / import-io 0 | `Design:` |
 | | | fanout 9 (COLLABORATORS a part imports), distance 0.2, layer, databag, datafanout | `Coupling:` |
@@ -65,15 +65,20 @@ movies model (movies "Code quality ratchets" and "Coupling"), on the movies repo
 - A function is keyed by its qualified name, so moving it to another part keeps its row; a new part split off a big
   one starts its own `file-lines` / `fanout` / `cycle` rows.
 - The tools are pinned with hashes in `quality/tools.lock` and installed by `quality/tools.py` into
-  `~/.cache/agentctl-quality/tools-<lock digest>-py<ver>/`, by the hook itself. A tool that cannot be installed blocks
+  `~/.cache/agentctl-quality/tools-<lock digest>-py<ver>/`, by the hook itself; pyright is movies' pin (its
+  `scripts/py-quality/package.json` and lock, vendored byte-equal in `quality/pyright/`), `npm ci`'d into
+  `~/.cache/agentctl-quality/pyright-<lock digest>/`. ONE TYPE CHECKER for movies and agentctl (the owner, 2026-11-29;
+  the evidence: movies `docs/type-checker-choice.md`): strict pyright under `quality/pyrightconfig.json` (the root's `pyrightconfig.json` extends it, for editors), movies' rule set and
+  warn-list (the Unknown{Variable,Argument,Member,Lambda}Type cascade and reportMissingImports are warnings; a row
+  counts errors only). A tool that cannot be installed blocks
   the push with the fix; it is never skipped. `ratchet.py selftest` (the hook runs it first) seeds a violation of every
   kind and must see each refused. Measures: `quality/measure.py` (`--all` for every row), `quality/typecheck.py
-  --errors` (every mypy error, mapped back to its part and line).
+  --errors` (every pyright error, with its module and line).
 - REAL MODULES (2026-11-22; `lib/agentctl/__init__.py`): every part is a module importing the standard library and
   the modules before it in `MODULES` (import order, written by `devtools/placemodules.py`), so a part's coupling is the
   modules it imports (a FOUNDATION -- a module importing no module but other foundations, a leaf helper like
   `statefile` -- is no collaborator: extracting a concept into its own module never raises its users' fan-out), and
-  mypy checks the modules concatenated in `MODULES` order. What a module must not import -- the remote store -- is
+  pyright checks each module as the package's own. What a module must not import -- the remote store -- is
   wired at the composition root (cli: `CurrentStore(process_store)`; the process's `Context`, passed down a call tree as
   ONE parameter `ctx`: `docs/design/contexts.md`) and passed in, never reached by a module calling up nor kept in a cell
   a `wire_*` fills (`tests/test_no_service_locators.py`); a lower module's event for a higher one is

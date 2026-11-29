@@ -7,8 +7,9 @@ START defaults to 27b12c3 (before the simplify lanes, the owner's baseline), REV
 checkout. Each side is a `git archive` snapshot. Per side: the production lines (the entry and lib/agentctl/*.py),
 its files, the parts and real modules (lib/agentctl/__init__.py's PARTS / MODULES; since the namespace went, every
 part a module), the functions past ANY function
-limit, the rows past each kind's limit, and the mypy errors its types baseline records (quality/types-baseline.tsv:
-the types ratchet's sum; mypy itself is not re-run, nor coverage -- each takes minutes, the suite's own run).
+limit, the rows past each kind's limit, and the type errors its types baseline records (quality/types-baseline.tsv:
+the types ratchet's sum, under the checker its rows name -- mypy-errors before 2026-11-29, pyright-errors since; the
+checker itself is not re-run, nor coverage -- each takes minutes, the suite's own run).
 --python: the interpreter with the measure's pinned tools (default: what quality/tools.py prints)."""
 import ast
 import json
@@ -65,20 +66,27 @@ def side(repo, rev, py, tmp):
             with open(p) as f:
                 lines += sum(1 for _ in f)
     parts, modules = part_lists(lib)
-    mypy = None
+    types, checker = None, None
     tb = os.path.join(d, "quality", "types-baseline.tsv")
     if os.path.exists(tb):
         with open(tb) as f:
-            mypy = sum(int(c[2]) for c in (l.rstrip("\n").split("\t") for l in f if not l.startswith("#")) if len(c) == 3)
+            types, checker = type_totals(f)
     sha = subprocess.run(["git", "-C", repo, "log", "-1", "--format=%h %cs", rev], capture_output=True, text=True).stdout.strip()
     return {"rev": rev, "commit": sha, "lines": lines, "files": len(files), "parts": len(parts), "modules": len(modules),
             "functions_over_any": len({k for kind, k, _v in rows if kind in FUNCTION_KINDS}),
-            "over": {kind: sum(1 for k, _key, _v in rows if k == kind) for kind in KINDS}, "mypy_errors": mypy}
+            "over": {kind: sum(1 for k, _key, _v in rows if k == kind) for kind in KINDS}, "type_errors": types,
+            "type_checker": checker}
+
+
+def type_totals(lines):
+    """(the errors a types baseline holds, its checker's row kind: its limit row's)."""
+    held = [c for c in (line.rstrip("\n").split("\t") for line in lines if not line.startswith("#")) if len(c) == 3]
+    return sum(int(c[2]) for c in held), next((c[1] for c in held if c[0] == "limit"), None)
 
 
 def text(s, label):
     return (f"{label} {s['rev']}: {s['commit']}\n  lines={s['lines']} files={s['files']} parts={s['parts']} "
-            f"modules={s['modules']} fn_over_any={s['functions_over_any']} mypy={s['mypy_errors']}\n  "
+            f"modules={s['modules']} fn_over_any={s['functions_over_any']} types={s['type_errors']} ({s['type_checker']})\n  "
             + " ".join(f"{k}={v}" for k, v in s["over"].items()))
 
 

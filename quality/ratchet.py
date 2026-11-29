@@ -20,7 +20,7 @@ each commit of a range is judged by its own step; one commit's trailer never exc
                                              method-lines, file-lines            Length:
                                              copies                              Duplication:
                                              cycle                               Coupling:
-  types       quality/types-baseline.tsv     mypy-errors (mypy --strict)         Typing:
+  types       quality/types-baseline.tsv     pyright-errors (strict pyright)     Typing:
   design      quality/design-baseline.tsv    suffix, abbreviation                Naming:    (quality/design.py: the
                                              effect, state, import-io            Design:     movies design rules,
                                              fanout, distance, layer, ...        Coupling:   vendored)
@@ -29,10 +29,12 @@ import contextlib
 import dataclasses
 import io
 import os
+import shutil
 import sys
 import tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
 sys.path.insert(1, os.path.join(os.path.dirname(HERE), "devtools", "design_rules"))
 import baseline_ratchet  # noqa: E402
@@ -59,8 +61,8 @@ SPECS = {
                     {"Complexity": ("cognitive", "cyclomatic", "inner-defs"), "Length": ("method-lines", "file-lines"),
                      "Duplication": ("copies",), "Coupling": ("cycle",)},
                     "split the function at a real seam; extract a copied block into one function named after its concept"),
-    "types": spec("TYPES", "mypy --strict errors per part (quality/typecheck.py)", "types", {"Typing": ("mypy-errors",)},
-                  "annotate it (mypy --strict: python3 quality/typecheck.py --errors lists each error)"),
+    "types": spec("TYPES", "strict pyright errors per module (quality/typecheck.py)", "types", {"Typing": ("pyright-errors",)},
+                  "annotate it (strict pyright: python3 quality/typecheck.py --errors lists each error)"),
     "design": spec("DESIGN", "Every module, name and directory past a design rule (quality/design.py)", "design",
                    design.TRAILERS,
                    "rename it, inject the clock / runner / settings, move the state into an object the root passes on, "
@@ -77,8 +79,8 @@ def current_rows(root, which=("quality", "types", "design"), analysers=None, typ
         out["quality"].update({(k, key): v for k, key, v in past})
     if "types" in which:
         if type_rows is None:
-            type_rows = typecheck.rows(typecheck.mypy_errors(root))
-        out["types"] = {("limit", "mypy-errors"): 0}
+            type_rows = typecheck.rows(typecheck.pyright_errors(root))
+        out["types"] = {("limit", "pyright-errors"): 0}
         out["types"].update({(k, key): v for k, key, v in type_rows if v > 0})
     if "design" in which:
         out["design"] = {(k, key): v for k, key, v in design.rows(root)}
@@ -171,8 +173,8 @@ def seed_tree(tmp):
     lib = os.path.join(tmp, "lib", "agentctl")
     os.makedirs(lib)
     os.makedirs(os.path.join(tmp, "quality"))
-    with open(os.path.join(HERE, "design-rules.tsv")) as f, open(os.path.join(tmp, design.RULES), "w") as out:
-        out.write(f.read())
+    shutil.copyfile(os.path.join(ROOT, design.RULES), os.path.join(tmp, design.RULES))
+    shutil.copyfile(os.path.join(ROOT, typecheck.CONFIG), os.path.join(tmp, typecheck.CONFIG))  # the types rules
     names = [f"p{i}" for i in range(11)]
     with open(os.path.join(lib, "__init__.py"), "w") as f:
         f.write(f"MODULES = {tuple(['seed'] + names)!r}\n")

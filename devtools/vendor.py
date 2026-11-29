@@ -190,6 +190,7 @@ def copy_files(root, movies):
     """Copy every vendored file from movies over its copy; the table's new rows."""
     rows = []
     for copy, source, _ in read_table(root):
+        os.makedirs(os.path.dirname(os.path.join(root, copy)), exist_ok=True)  # a copy may start a directory of its own
         shutil.copyfile(os.path.join(movies, source), os.path.join(root, copy))
         rows.append((copy, source, digest(os.path.join(root, copy))))
     return rows

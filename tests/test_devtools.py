@@ -425,7 +425,7 @@ class StatsTest(unittest.TestCase):
         repo = os.path.dirname(os.path.dirname(lib))
         os.makedirs(os.path.join(repo, "quality"))
         with open(os.path.join(repo, "quality", "types-baseline.tsv"), "w") as f:
-            f.write("# kind\tkey\tvalue\nmypy-errors\tmid\t3\nmypy-errors\ttop\t4\n")
+            f.write("# kind\tkey\tvalue\nlimit\tpyright-errors\t0\npyright-errors\tmid\t3\npyright-errors\ttop\t4\n")
         git = lambda *a: subprocess.run(["git", "-C", repo, *a], capture_output=True, text=True, check=True).stdout
         git("init", "-q")
         git("add", "-A")
@@ -441,13 +441,13 @@ class StatsTest(unittest.TestCase):
         self.assertEqual((out["start"]["over"]["method-lines"], out["now"]["over"]["method-lines"]), (0, 1))
         self.assertEqual((out["start"]["functions_over_any"], out["now"]["functions_over_any"]), (0, 1))
         self.assertEqual((out["now"]["parts"], out["now"]["modules"], out["now"]["files"]), (3, 3, 4))
-        self.assertEqual(out["now"]["mypy_errors"], 7)
+        self.assertEqual((out["now"]["type_errors"], out["now"]["type_checker"]), (7, "pyright-errors"))
         self.assertGreater(out["now"]["lines"], out["start"]["lines"])
 
 
 class ModulesManifestTest(unittest.TestCase):
     def test_every_module_file_of_the_package_is_in_modules_and_nothing_else_is(self):
-        """MODULES is the manifest the tests' view and mypy read: a module file outside it is silently unmeasured."""
+        """MODULES is the manifest the tests' view and the devtools read: a module file outside it is silently unmeasured."""
         lib = os.path.join(ROOT, "lib", "agentctl")
         files = {f[:-3] for f in os.listdir(lib) if f.endswith(".py") and f != "__init__.py"}
         listed = partlist.module_list(lib)

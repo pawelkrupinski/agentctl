@@ -23,7 +23,8 @@ calls.
   SOLID, one source of truth per concept, cleanup). THE RATCHETS: `hooks/pre-push` runs `quality/ratchet.py` after the
   suite -- the quality baseline (`quality/quality-baseline.tsv`: cognitive / cyclomatic 10, inner defs 2, function 50
   lines, part 500, 50-token clones, reference cycles) and the design baseline (`quality/design-baseline.tsv`: the movies design rules, CLAUDE.md "Design") and the types baseline (`quality/types-baseline.tsv`:
-  `mypy --strict` errors per part). Rows only fall, and an unrecorded fall refuses the push too (`ratchet.py update`
+  strict pyright errors per module, movies' pin and rules: one type checker for both, movies
+  `docs/type-checker-choice.md`). Rows only fall, and an unrecorded fall refuses the push too (`ratchet.py update`
   records it); a rise needs a `Complexity:` / `Length:` /
   `Duplication:` / `Coupling:` / `Typing:` / `Naming:` / `Design:` trailer. Tools pinned in `quality/tools.lock`, installed by the hook
   (`quality/tools.py`); a missing tool blocks the push.

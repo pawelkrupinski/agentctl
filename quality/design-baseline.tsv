@@ -29,7 +29,7 @@ effect	devtools/stats.py	1
 effect	devtools/stats.py:files	9
 effect	devtools/unused.py:files	2
 effect	devtools/vendor.py	1
-effect	devtools/vendor.py:files	8
+effect	devtools/vendor.py:files	9
 effect	lib/agentctl/actors.py	1
 effect	lib/agentctl/alertclear.py:files	1
 effect	lib/agentctl/alertprobe.py:files	1
@@ -306,10 +306,8 @@ effect	quality/design.py:files	7
 effect	quality/measure.py:files	7
 effect	quality/ratchet.py:files	12
 effect	quality/tools.py	1
-effect	quality/tools.py:files	6
+effect	quality/tools.py:files	11
 effect	quality/tools.py:network	1
-effect	quality/typecheck.py	1
-effect	quality/typecheck.py:files	3
 state	lib/agentctl/allowedpaths.py	1
 state	lib/agentctl/clock.py	1
 state	lib/agentctl/clones.py	1
@@ -341,7 +339,7 @@ mixed	devtools/sameast.py:statements	4
 mixed	devtools/selfpush.py:push_under_lock	6
 mixed	devtools/selfpush.py:rebase_in_progress	3
 mixed	devtools/stats.py:part_lists	11
-mixed	devtools/stats.py:side	20
+mixed	devtools/stats.py:side	16
 mixed	devtools/vendor.py:movies_root	3
 mixed	devtools/vendor.py:problems	6
 mixed	devtools/vendor.py:read_table	4
@@ -840,6 +838,4 @@ mixed	quality/ratchet.py:seed_tree	6
 mixed	quality/ratchet.py:selftest	12
 mixed	quality/tools.py:ensure	5
 mixed	quality/tools.py:relock	6
-mixed	quality/typecheck.py:concatenate	3
-mixed	quality/typecheck.py:mypy_errors	4
 distance	lib/agentctl	0.99

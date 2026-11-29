@@ -1,92 +1,64 @@
 #!/usr/bin/env python3
-"""agentctl's strict type-check measure: `mypy --strict` errors per part, as `mypy-errors<TAB><part><TAB>N` rows.
+"""agentctl's strict type-check measure: strict pyright's errors per module, as `pyright-errors<TAB><module><TAB>N` rows.
 
-  python3 quality/typecheck.py [--root DIR] [--errors]    rows (--errors: every error, mapped back to its part and line)
+  python3 quality/typecheck.py [--root DIR] [--errors]    rows (--errors: every error, with its module and line)
 
-mypy checks the modules concatenated in MODULES order (lib/agentctl/__init__.py: import order), one module, their
-`from agentctl.<module> import` lines blanked: the names they import are the concatenation's own. The measure was
-taken so while the parts shared one namespace, and stays comparable; each error is mapped back to its module's line.
+ONE TYPE CHECKER FOR MOVIES AND AGENTCTL (the owner, 2026-11-29; movies docs/type-checker-choice.md): pyright at movies'
+pin (quality/pyright/, vendored byte-equal) under the checkout's quality/pyrightconfig.json (the root's
+pyrightconfig.json extends it, for editors) -- movies' strict rule set and warn-list, the cascade rules
+Unknown{Variable,Argument,Member,Lambda}Type and reportMissingImports warnings -- over lib/agentctl. A module's row is its count of diagnostics of severity error; warnings count nowhere.
 """
+import json
 import os
-import re
 import subprocess
 import sys
-import tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, os.path.join(os.path.dirname(HERE), "devtools"))
-from partlist import module_list  # noqa: E402  (the one reader of MODULES)
-ERROR = re.compile(r"^[^:]+:(\d+): error: (.*)$")
+sys.path.insert(0, HERE)
+import tools  # noqa: E402  (installs the pinned pyright)
+
+LIB = os.path.join("lib", "agentctl")
+CONFIG = os.path.join("quality", "pyrightconfig.json")
 
 
-def part_order(root):
-    return module_list(os.path.join(root, "lib", "agentctl"))
+def report(root, entry, run=subprocess.run):
+    """pyright's --outputjson report over the checkout `root` (its quality/pyrightconfig.json)."""
+    r = run(["node", entry, "--outputjson", "--project", os.path.join(root, CONFIG)], cwd=root,
+            capture_output=True, text=True, timeout=900)
+    if r.returncode not in (0, 1):
+        raise SystemExit(f"types: pyright failed (exit {r.returncode}):\n{(r.stderr or r.stdout)[-1500:]}")
+    return json.loads(r.stdout)
 
 
-def concatenate(root, out):
-    """Writes the parts into `out` in order; returns [(first line, part)]."""
-    starts, line = [], 1
-    with open(out, "w") as f:
-        for part in part_order(root):
-            text = open(os.path.join(root, "lib", "agentctl", f"{part}.py")).read()
-            # a module's imports of its siblings are the concatenation's own names here: blanked, lines kept
-            text = re.sub(r"^from agentctl\.\w+ import (\([^)]*\)|.*)$", lambda m: "\n" * m.group(0).count("\n"), text,
-                          flags=re.M)
-            if not text.endswith("\n"):
-                text += "\n"
-            starts.append((line, part))
-            f.write(text)
-            line += text.count("\n")
-    return starts
-
-
-def locate(starts, line):
-    part, first = starts[0][1], 1
-    for start, name in starts:
-        if start > line:
-            break
-        part, first = name, start
-    return part, line - first + 1
-
-
-def mypy_errors(root, run=subprocess.run):
-    """[(part, line, message)] of `mypy --strict` over the concatenated modules."""
-    with tempfile.TemporaryDirectory() as tmp:
-        path = os.path.join(tmp, "agentctl_modules.py")
-        starts = concatenate(root, path)
-        cache = os.path.join(os.environ.get("AGENTCTL_QUALITY_HOME") or os.path.expanduser("~/.cache/agentctl-quality"),
-                             "mypy-cache")
-        r = run([sys.executable, "-m", "mypy", "--strict", "--no-error-summary", "--hide-error-context",
-                 "--no-pretty", "--show-error-codes", "--cache-dir", cache, path],
-                capture_output=True, text=True, cwd=tmp, timeout=900)
-        if r.returncode not in (0, 1):
-            raise SystemExit(f"types: mypy failed (exit {r.returncode}):\n{(r.stderr or r.stdout)[-1500:]}")
-        return parse(r.stdout, starts)
-
-
-def parse(output, starts):
+def parse(report_json, root):
+    """[(module, line, message)] of the report's errors in lib/agentctl (line 1-based)."""
+    lib = os.path.join(os.path.realpath(root), LIB)
     out = []
-    for line in output.splitlines():
-        m = ERROR.match(line)
-        if m:
-            part, at = locate(starts, int(m.group(1)))
-            out.append((part, at, m.group(2)))
+    for d in report_json.get("generalDiagnostics", []):
+        path = os.path.realpath(d["file"])
+        if d.get("severity") == "error" and os.path.dirname(path) == lib:
+            message = d["message"].splitlines()[0] + (f"  [{d['rule']}]" if d.get("rule") else "")
+            out.append((os.path.basename(path)[:-3], d["range"]["start"]["line"] + 1, message))
     return out
+
+
+def pyright_errors(root):
+    return parse(report(root, tools.ensure_pyright()), root)
 
 
 def rows(errors):
     counts = {}
-    for part, _, _ in errors:
-        counts[part] = counts.get(part, 0) + 1
-    return [("mypy-errors", part, n) for part, n in sorted(counts.items())]
+    for module, _, _ in errors:
+        counts[module] = counts.get(module, 0) + 1
+    return [("pyright-errors", module, n) for module, n in sorted(counts.items())]
 
 
 def main(argv):
     root = argv[argv.index("--root") + 1] if "--root" in argv else os.path.dirname(HERE)
-    errors = mypy_errors(root)
+    errors = pyright_errors(root)
     if "--errors" in argv:
-        for part, line, message in errors:
-            print(f"lib/agentctl/{part}.py:{line}: {message}")
+        for module, line, message in errors:
+            print(f"lib/agentctl/{module}.py:{line}: {message}")
         return
     for kind, key, value in rows(errors):
         print(f"{kind}\t{key}\t{value}")

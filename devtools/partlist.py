@@ -10,7 +10,7 @@ def init_path(lib):
 
 
 def module_list(lib):
-    """MODULES of lib/__init__.py, literally evaluated (the one reader: quality/typecheck.py asks it too)."""
+    """MODULES of lib/__init__.py, literally evaluated (the one reader: the devtools and the tests ask it)."""
     for node in ast.parse(open(init_path(lib)).read()).body:
         if isinstance(node, ast.Assign) and [getattr(t, "id", None) for t in node.targets] == ["MODULES"]:
             return list(ast.literal_eval(node.value))

@@ -14,3 +14,5 @@ devtools/design_rules/coupling_reasons.py	scripts/ci/coupling_reasons.py	d40d36a
 devtools/lib/tool_git.py	scripts/lib/tool_git.py	a254a9defb7f08baf4831d79a724b64eac390232f1e3779e83520998ebf0ee69
 devtools/lib/tool_process.py	scripts/lib/tool_process.py	8794f6efe5744247ad0e467c33dbe3769f4ca21fd1db89aca5e0f40bd6ec3c36
 devtools/design_rules/splits.py	scripts/design-rules/splits.py	4423aab168a00ffe676ff3ef7f3958377b4ca6a6bad1dbae431a098fc0997658
+quality/pyright/package.json	scripts/py-quality/package.json	69ba29f73c67a0f392497c0e8b20787ba9523cd971d5a1437edff3bcc715db3b
+quality/pyright/package-lock.json	scripts/py-quality/package-lock.json	2ad46f449086c7afb5e49b62bc6e5e7db04b0cc6a3b6c59d0f62607a197d4e4e

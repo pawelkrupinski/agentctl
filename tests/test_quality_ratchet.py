@@ -1,13 +1,13 @@
 """The ratchets (quality/ratchet.py, CLAUDE.md "The ratchets"): a seeded violation of each refuses, a frozen row may
 only fall, and a baseline grows only in a commit carrying its trailer. Tool-free: the tool-measured kinds (cognitive,
-cyclomatic, mypy-errors) are fed as rows here; the hook's `ratchet.py selftest` seeds them through the real tools."""
-import contextlib, io, os, subprocess, sys, tempfile, textwrap, unittest
+cyclomatic, pyright-errors) are fed as rows here; the hook's `ratchet.py selftest` seeds them through the real tools."""
+import contextlib, io, os, subprocess, sys, tempfile, textwrap, unittest, unittest.mock
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from test_agentctl import A  # noqa: E402,F401  (the harness: HOME, PATH, git config)
 sys.path.insert(0, os.path.join(os.path.dirname(HERE), "quality"))
-import measure, ratchet, typecheck  # noqa: E402
+import measure, ratchet, tools, typecheck  # noqa: E402
 import baseline_ratchet  # noqa: E402  (ratchet put devtools/design_rules on the path)
 
 WHICH = ("quality", "types")  # the design ratchet has its own tests (tests/test_design_rules.py)
@@ -58,10 +58,10 @@ class SeededViolationTest(unittest.TestCase):
             self.assertIn(line, out)
 
     def test_a_type_error_row_past_its_baseline_refuses(self):
-        rc, out = quiet_check(tree({"a": "x = 1\n"}), type_rows=[("mypy-errors", "a", 3)])
+        rc, out = quiet_check(tree({"a": "x = 1\n"}), type_rows=[("pyright-errors", "a", 3)])
         self.assertEqual(rc, 1)
         self.assertIn("TYPES GREW", out)
-        self.assertIn("mypy-errors a: 3, past the limit 0 (no baseline row)", out)
+        self.assertIn("pyright-errors a: 3, past the limit 0 (no baseline row)", out)
 
 
 class ImportGraphTest(unittest.TestCase):
@@ -140,27 +140,94 @@ class TrailerAttributionTest(unittest.TestCase):
         self.assertEqual(quiet_check(root, [f"{base}..HEAD"])[0], 0)
 
 
-class TypecheckMappingTest(unittest.TestCase):
-    def test_errors_map_back_to_their_part_and_line(self):
-        root = tree({"a": "x = 1\ny = 2\n", "b": "def f(v):\n    return v\n"})
-        with tempfile.TemporaryDirectory() as d:
-            starts = typecheck.concatenate(root, os.path.join(d, "ns.py"))
-        out = ("ns.py:2: error: one  [x]\nns.py:3: error: Function is missing a type annotation  [no-untyped-def]\n"
-               "ns.py:4: note: ignored\n")
-        errors = typecheck.parse(out, starts)
-        self.assertEqual([(p, line) for p, line, _ in errors], [("a", 2), ("b", 1)])
-        self.assertEqual(typecheck.rows(errors), [("mypy-errors", "a", 1), ("mypy-errors", "b", 1)])
+def diagnostic(path, line, severity="error", rule="reportArgumentType"):
+    return {"file": path, "severity": severity, "message": "one\nmore", "rule": rule,
+            "range": {"start": {"line": line - 1, "character": 0}, "end": {"line": line - 1, "character": 1}}}
 
 
-class RealModuleImportsTest(unittest.TestCase):
-    def test_a_real_modules_sibling_imports_are_blanked_with_their_lines_kept(self):
-        root = tree({"a": "x = 1\n", "b": "from agentctl.a import (x,\n    y)\nfrom agentctl.a import x\nv = x\n"})
-        with tempfile.TemporaryDirectory() as d:
-            path = os.path.join(d, "ns.py")
-            starts = typecheck.concatenate(root, path)
-            text = open(path).read()
-        self.assertNotIn("from agentctl", text)
-        self.assertEqual(text.splitlines()[starts[1][0] - 1 + 3], "v = x")
+class TypecheckTest(unittest.TestCase):
+    def test_only_errors_of_lib_agentctl_count_each_under_its_module_and_line(self):
+        root = tree({"a": "x = 1\n", "b": "y = 2\n"})
+        lib = os.path.join(root, "lib", "agentctl")
+        report = {"generalDiagnostics": [
+            diagnostic(os.path.join(lib, "a.py"), 2), diagnostic(os.path.join(lib, "b.py"), 1),
+            diagnostic(os.path.join(lib, "b.py"), 3, rule="reportMissingParameterType"),
+            diagnostic(os.path.join(lib, "a.py"), 4, severity="warning"),  # a warning counts nowhere
+            diagnostic(os.path.join(root, "quality", "x.py"), 1)]}  # outside lib/agentctl
+        errors = typecheck.parse(report, root)
+        self.assertEqual([(m, line) for m, line, _ in errors], [("a", 2), ("b", 1), ("b", 3)])
+        self.assertEqual(errors[0][2], "one  [reportArgumentType]")
+        self.assertEqual(typecheck.rows(errors), [("pyright-errors", "a", 1), ("pyright-errors", "b", 2)])
+
+    def test_pyright_runs_over_the_checkouts_own_config_and_a_crash_is_no_measure(self):
+        seen = []
+
+        def run(cmd, **kw):
+            seen.append((cmd, kw["cwd"]))
+            return subprocess.CompletedProcess(cmd, 1, stdout='{"generalDiagnostics": []}', stderr="")
+        self.assertEqual(typecheck.report("/r", "/p/index.js", run=run), {"generalDiagnostics": []})
+        self.assertEqual(seen, [(["node", "/p/index.js", "--outputjson", "--project", "/r/quality/pyrightconfig.json"], "/r")])
+        crash = lambda cmd, **kw: subprocess.CompletedProcess(cmd, 2, stdout="", stderr="boom")
+        with self.assertRaises(SystemExit) as e:
+            typecheck.report("/r", "/p/index.js", run=crash)
+        self.assertIn("pyright failed (exit 2)", str(e.exception))
+
+    def test_the_config_is_movies_rule_set_and_the_pin_is_movies(self):
+        """ONE TYPE CHECKER (movies docs/type-checker-choice.md): strict, movies' warn-list, movies' pinned lock."""
+        import json
+        root = os.path.dirname(HERE)
+        config = json.load(open(os.path.join(root, "quality", "pyrightconfig.json")))
+        self.assertEqual(json.load(open(os.path.join(root, "pyrightconfig.json"))), {"extends": "quality/pyrightconfig.json"})
+        self.assertEqual(config["typeCheckingMode"], "strict")
+        self.assertEqual({k for k, v in config.items() if v == "warning"},
+                         {"reportUnknownVariableType", "reportUnknownArgumentType", "reportUnknownMemberType",
+                          "reportUnknownLambdaType", "reportMissingImports"})
+        manifest = json.load(open(os.path.join(root, "quality", "pyright", "package.json")))
+        self.assertRegex(manifest["devDependencies"]["pyright"], r"^\d+\.\d+\.\d+$")  # an exact pin
+
+
+NPM = lambda name: f"/bin/{name}"  # noqa: E731  (an installed npm)
+
+
+class PyrightInstallTest(unittest.TestCase):
+    def manifests(self):
+        d = tempfile.mkdtemp()
+        for name in tools.PYRIGHT_MANIFESTS:
+            with open(os.path.join(d, name), "w") as f:
+                f.write(f"{name}\n")
+        return d
+
+    def test_npm_ci_installs_it_once_into_the_lock_keyed_directory(self):
+        manifests, home, calls = self.manifests(), tempfile.mkdtemp(), []
+
+        def run(cmd, cwd, **kw):
+            calls.append(cmd)
+            os.makedirs(os.path.join(cwd, "node_modules", "pyright"))
+            open(os.path.join(cwd, "node_modules", "pyright", "index.js"), "w").close()
+            return subprocess.CompletedProcess(cmd, 0, "", "")
+        with unittest.mock.patch.dict(os.environ, {"AGENTCTL_QUALITY_HOME": home}):
+            entry = tools.ensure_pyright(manifests, run=run, which=NPM)
+            self.assertEqual(tools.ensure_pyright(manifests, run=run, which=NPM), entry)
+            installed = tools.pyright_dir(manifests)
+        self.assertEqual(calls, [["/bin/npm", "ci", "--ignore-scripts", "--no-audit", "--no-fund"]])
+        self.assertEqual(entry, os.path.join(installed, "node_modules", "pyright", "index.js"))
+        self.assertEqual(os.listdir(home), [os.path.basename(installed)])  # no build directory left
+
+    def test_a_failed_npm_ci_blocks_with_the_fix_and_leaves_nothing(self):
+        manifests, home = self.manifests(), tempfile.mkdtemp()
+        failed = lambda cmd, cwd, **kw: subprocess.CompletedProcess(cmd, 1, "", "ENOTFOUND registry.npmjs.org")
+        with unittest.mock.patch.dict(os.environ, {"AGENTCTL_QUALITY_HOME": home}), self.assertRaises(SystemExit) as e:
+            tools.ensure_pyright(manifests, run=failed, which=NPM)
+        self.assertIn("npm ci of pyright failed", str(e.exception))
+        self.assertIn("ENOTFOUND", str(e.exception))
+        self.assertEqual(os.listdir(home), [])
+
+    def test_no_npm_blocks_with_the_install_hint_and_leaves_nothing(self):
+        manifests, home = self.manifests(), tempfile.mkdtemp()
+        with unittest.mock.patch.dict(os.environ, {"AGENTCTL_QUALITY_HOME": home}), self.assertRaises(SystemExit) as e:
+            tools.ensure_pyright(manifests, run=None, which=lambda name: None)
+        self.assertIn("npm is not installed (pyright runs on node): brew install node", str(e.exception))
+        self.assertEqual(os.listdir(home), [])
 
 
 class LimitsMatchMoviesTest(unittest.TestCase):

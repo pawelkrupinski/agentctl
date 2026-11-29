@@ -1,9 +1,10 @@
-"""NO BARE `Any` TO LOWER THE MYPY COUNT (the owner, 2026-11-26). Round 16 (01e78e1) annotated ~1,000 parameters and returns
+"""NO BARE `Any` TO LOWER THE TYPE-ERROR COUNT (the owner, 2026-11-26). Round 16 (01e78e1) annotated ~1,000 parameters and returns
 of unannotated functions as plain `Any`, which cut `mypy --strict`'s errors from ~4,400 to 3,835 without checking a line:
 `Any` says nothing a missing annotation did not, and hides the function's untyped calls from the measure. They were
 removed (a real type only where the default or the returns say it: `bool`, `int`, `str`, `None`). Each module round 16
 touched keeps the bare-`Any` annotations it had before it -- the count does not rise; a signature gets its real type or
-none."""
+none. The rule outlived mypy (strict pyright since 2026-11-29): a bare `Any` lowers pyright's missing-annotation count
+just the same."""
 import ast, os, sys, unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -39,7 +40,7 @@ class NoGamedAnyTest(unittest.TestCase):
         before = {m: was + sum(FOLDED_IN.get(m, {}).values()) for m, was in BEFORE_ROUND_16.items()}
         rose = {m: (bare_any(os.path.join(LIB, m + ".py")), was) for m, was in before.items()
                 if bare_any(os.path.join(LIB, m + ".py")) > was}
-        self.assertEqual({}, rose, "a bare `Any` annotation added to lower the mypy count: give the real type, or none")
+        self.assertEqual({}, rose, "a bare `Any` annotation added to lower the type-error count: give the real type, or none")
 
 
 if __name__ == "__main__":

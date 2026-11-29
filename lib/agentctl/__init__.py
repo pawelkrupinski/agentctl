@@ -8,7 +8,7 @@ is the module's own or imported. The entry (~/bin/agentctl) imports cli, the com
 must not import (`CurrentStore(process_store)`, the condition registry, ...) and holds main. cli's imports reach every module.
 
 MODULES is every module in import order, each after every module it imports (devtools/placemodules.py writes it): the
-manifest the quality tools (quality/typecheck.py) and the tests' view of the package (tests/agentctl_view.py) read.
+manifest the devtools (devtools/partlist.py) and the tests' view of the package (tests/agentctl_view.py) read.
 """
 MODULES = ("caches", "procrunner", "conditionregistry", "escalationtable", "psparse", "govpool", "statefile",
            "selfcode", "statemachines", "storecalls", "clock", "filelock", "ids", "timefmt", "livepage", "holdgraph",
