@@ -114,7 +114,8 @@ class SuiteAtTest(unittest.TestCase):
             subprocess.run(["git", "-C", repo, *args], check=True, capture_output=True)
         out = tempfile.mkdtemp(prefix="devtools-")
         r = subprocess.run(["bash", os.path.join(DEV, "suite-at.sh"), repo, "HEAD", out, "cov"], capture_output=True,
-                           text=True, timeout=120, env=dict(os.environ, COVERAGE_VENV=venv))
+                           text=True, timeout=120,
+                           env={**{k: v for k, v in os.environ.items() if k != "SUITE_CMD"}, "COVERAGE_VENV": venv})
         with open(os.path.join(out, "suite.log")) as f:
             log = f.read()
         self.assertEqual(r.returncode, 0, log)
