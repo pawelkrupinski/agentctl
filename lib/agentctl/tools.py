@@ -1,19 +1,20 @@
-# agentctl, part `tools`: env (the exports, the vault, the checks), the state note, the retired queue command.
+# agentctl, part `tools`: env (the exports, the vault, the java check, the rest in envcheck), the state note, the retired queue command.
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
 import os
 import re
 import subprocess
 import sys
+from typing import Any
 from agentctl.procrunner import process_runner
+from agentctl.timefmt import ts
 from agentctl.storeknobs import knob_store_token
 from agentctl.redknobs import knob_red_fixer
 from agentctl.core import HOME, print_error
+from agentctl.paths import scratch
 from agentctl.storetoken import secrets_bin
 from agentctl.land import SDKMAN_BINS, tool_env
-from agentctl.envcheck import check_github, check_java, check_sbt, check_tunnels, check_vault, print_env_checks
-from agentctl.timefmt import ts
-from agentctl.paths import scratch
+from agentctl.envcheck import check_github, check_sbt, check_tunnels, check_vault, print_env_checks, which_in
 
 
 # ---------------------------------------------------------------- queue (retired)
@@ -141,3 +142,12 @@ def cmd_state(a):
     print(f"# {path}")
     print(text, end="")
     return 0
+
+
+def check_java(env: Any) -> tuple[list[str], list[str]]:
+    """(report, problems) of the java check: a java that runs `-version`."""
+    java = os.path.join(env["JAVA_HOME"], "bin", "java") if env.get("JAVA_HOME") else which_in(env, "java")
+    jv = process_runner().run([java, "-version"], capture_output=True, text=True, timeout=30) if java else None
+    if jv and jv.returncode == 0:
+        return [f"java: {(jv.stderr or jv.stdout).splitlines()[0]}"], []
+    return [], [f"java: no java that runs ({java or 'none on PATH'})"]

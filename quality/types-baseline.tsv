@@ -27,7 +27,9 @@ mypy-errors	batchlocal	4
 mypy-errors	batchmembers	3
 mypy-errors	batchplan	4
 mypy-errors	batchprecheck	6
-mypy-errors	batchpush	14
+mypy-errors	batchpush	7
+mypy-errors	batchpushready	7
+mypy-errors	batchpushrun	4
 mypy-errors	batchredfixes	2
 mypy-errors	batchround	4
 mypy-errors	batchrounds	9

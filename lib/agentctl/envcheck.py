@@ -1,9 +1,8 @@
-# agentctl, part `envcheck`: the checks of `env --check`: sbt, java, the vault, the tunnels and gh each report what is there and what is missing
+# agentctl, part `envcheck`: the checks of `env --check`: sbt, the vault, the tunnels and gh each report what is there and what is missing
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
 import os
 from typing import Any
-from agentctl.procrunner import process_runner
 from agentctl.forgeapi import GH_CLI
 from agentctl.tunnel import tunnel_ports
 from agentctl.storestate import port_open
@@ -23,15 +22,6 @@ def check_sbt(env: Any) -> tuple[list[str], list[str]]:
     """(report, problems) of the sbt check."""
     sbt = which_in(env, "sbt")
     return ([f"sbt: {sbt}"], []) if sbt else ([], ["sbt: NOT FOUND (install sdkman sbt)"])
-
-
-def check_java(env: Any) -> tuple[list[str], list[str]]:
-    """(report, problems) of the java check: a java that runs `-version`."""
-    java = os.path.join(env["JAVA_HOME"], "bin", "java") if env.get("JAVA_HOME") else which_in(env, "java")
-    jv = process_runner().run([java, "-version"], capture_output=True, text=True, timeout=30) if java else None
-    if jv and jv.returncode == 0:
-        return [f"java: {(jv.stderr or jv.stdout).splitlines()[0]}"], []
-    return [], [f"java: no java that runs ({java or 'none on PATH'})"]
 
 
 def check_vault(ns: str, st: str) -> tuple[list[str], list[str]]:
