@@ -5,10 +5,10 @@ from typing import Any
 from agentctl.timefmt import parse_time
 from agentctl.redrepos import red_family
 from agentctl.redrecord import red_active, red_lease, red_what
-from agentctl.statusagents import status_strip_lease
+from agentctl.statusheader import status_run_url
 from agentctl.redunblock import block_verdict_note
 from agentctl.redview import red_view
-from agentctl.statusheader import status_run_url
+from agentctl.statuslogs import status_strip_lease
 
 
 def _red_view_text(st: Any, it: Any, t: Any) -> Any:

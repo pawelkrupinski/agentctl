@@ -407,11 +407,13 @@ mypy-errors	statefile	1
 mypy-errors	statemachines	23
 mypy-errors	stats	33
 mypy-errors	status	10
-mypy-errors	statusagents	32
+mypy-errors	statusagents	22
 mypy-errors	statusendpoint	9
 mypy-errors	statusfamilies	5
+mypy-errors	statusfixers	2
 mypy-errors	statusheader	7
 mypy-errors	statusline	4
+mypy-errors	statuslogs	8
 mypy-errors	statusmachine	4
 mypy-errors	statusopen	8
 mypy-errors	statuspage	2

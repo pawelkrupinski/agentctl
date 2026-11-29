@@ -251,9 +251,10 @@ effect	lib/agentctl/stats.py:files	1
 effect	lib/agentctl/stats.py:network	4
 effect	lib/agentctl/status.py	1
 effect	lib/agentctl/statusagents.py	2
-effect	lib/agentctl/statusagents.py:files	11
+effect	lib/agentctl/statusagents.py:files	8
 effect	lib/agentctl/statusendpoint.py:files	1
 effect	lib/agentctl/statusline.py	1
+effect	lib/agentctl/statuslogs.py:files	2
 effect	lib/agentctl/statusopen.py	1
 effect	lib/agentctl/store.py	1
 effect	lib/agentctl/store.py:files	1
@@ -752,14 +753,14 @@ mixed	lib/agentctl/statusagents.py:_ref_sha	6
 mixed	lib/agentctl/statusagents.py:_still_reading	4
 mixed	lib/agentctl/statusagents.py:_worktree_fresh	6
 mixed	lib/agentctl/statusagents.py:status_agent_enrich	10
-mixed	lib/agentctl/statusagents.py:status_agent_logs	7
 mixed	lib/agentctl/statusagents.py:status_enrich_all	7
 mixed	lib/agentctl/statusagents.py:status_git	3
 mixed	lib/agentctl/statusagents.py:status_head	5
-mixed	lib/agentctl/statusagents.py:status_log_body	4
 mixed	lib/agentctl/statusagents.py:status_worktree_read	10
 mixed	lib/agentctl/statusendpoint.py:status_log_path	9
 mixed	lib/agentctl/statusline.py:gate_stale_text	10
+mixed	lib/agentctl/statuslogs.py:status_agent_logs	7
+mixed	lib/agentctl/statuslogs.py:status_log_body	4
 mixed	lib/agentctl/store.py:wal_mode	5
 mixed	lib/agentctl/storeapi.py:StoreAPI._route_post	6
 mixed	lib/agentctl/storeauth.py:store_secret	4
@@ -860,7 +861,6 @@ fanout	lib/agentctl/reverts.py	12
 fanout	lib/agentctl/runowners.py	12
 fanout	lib/agentctl/runsigs.py	10
 fanout	lib/agentctl/serverclone.py	11
-fanout	lib/agentctl/statusagents.py	13
 fanout	lib/agentctl/storeapi.py	10
 fanout	lib/agentctl/storecmd.py	10
 fanout	lib/agentctl/storetoken.py	10

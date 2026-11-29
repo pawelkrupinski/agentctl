@@ -1,8 +1,6 @@
 # agentctl, part `statusagents`: the status page's agents: each live session and fixer, its worktree's head and dirt, its logs and last words
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
-import glob
-import json
 import os
 import re
 import subprocess
@@ -12,114 +10,24 @@ from contextlib import suppress
 from typing import Any
 from agentctl.caches import StatusMemos
 from agentctl.procrunner import process_runner
-from agentctl.statefile import mtime, tail_bytes
+from agentctl.statefile import mtime
 from agentctl.clock import epoch_now
-from agentctl.timefmt import iso_epoch
 from agentctl.watchknobs import knob_status_agent_bound
 from agentctl.core import print_error
 from agentctl.procs import process_alive
-from agentctl.fixerrecords import fixer_records
 from agentctl.live import live_annotate, live_transcript_ok
-from agentctl.livestream import live_mask_text
-from agentctl.redrecord import lease_is_live
-from agentctl.leases import lease_meta
-from agentctl.paths import reds_dir
-
-
-STATUS_LOG_TAIL = 40            # lines of each log shown in the page
-
-
-STATUS_LOG_MAX = 2 << 20        # bytes /log serves (the file's tail)
-
-
-STATUS_AGENT_RECENT = 3 * 3600  # s an ended fixer stays on the page
+from agentctl.statuslogs import status_agent_logs, status_transcript_last
+from agentctl.statusfixers import (
+    _agent_started, _fixer_shown, _lease_agents, _merge_fixer, _settled_agent, status_fixer_records)
 
 
 STATUS_AGENTS_MAX = 16
-
-
-STATUS_LOG_SUFFIXES = (".log", ".out", ".txt")
-
-
-def status_strip_lease(r, t):
-    """A lease row for the page: never its secret."""
-    if not r:
-        return None
-    m = lease_meta(r)
-    return {"name": r.get("name"), "holder": r.get("holder") or None, "live": lease_is_live(r, t), "epoch": r.get("epoch"),
-            "acquired_at": r.get("acquired_at"), "renewed_at": r.get("renewed_at"), "expires_at": r.get("expires_at"),
-            "max_until": r.get("max_until"), "progress": r.get("progress"), "kind": m.get("kind"), "note": m.get("note"),
-            "worktree": m.get("worktree"), "pid": m.get("pid"), "tier": m.get("tier"), "run": m.get("run"),
-            "workflow": m.get("workflow"), "log": m.get("log")}
-
-
-def status_log_body(path, max_bytes=None):
-    """(/log's body, the file's size): the file's tail, and when it is short (just rotated), the tail of its newest
-    rotated part (<path>.1) before it, marked."""
-    max_bytes = max_bytes or STATUS_LOG_MAX
-    body, size = tail_bytes(path, max_bytes)
-    prev = f"{path}.1"
-    if size < max_bytes and os.path.isfile(prev):
-        older, _s = tail_bytes(prev, max_bytes - size)
-        body = older + f"\n---- rotated: the above is the end of {os.path.basename(prev)} ----\n".encode() + body
-    return body, size
-
-
-def status_tail(path, lines=STATUS_LOG_TAIL, max_bytes=64 << 10):
-    """The log's last lines, MASKED (live_mask_text): the page serves them."""
-    try:
-        data = tail_bytes(path, max_bytes)[0].decode("utf-8", "replace")
-    except OSError:
-        return None
-    return live_mask_text("\n".join(data.splitlines()[-lines:]))
-
-
-def _assistant_texts(content: Any) -> Any:
-    """The text blocks of a transcript message's content (a list of blocks, or one string)."""
-    if isinstance(content, list):
-        return [c.get("text") for c in content if isinstance(c, dict) and c.get("type") == "text" and c.get("text")]
-    return [content] if isinstance(content, str) else []
-
-
-def status_transcript_last(path, max_bytes=256 << 10):
-    """(the last assistant text, its time) of a claude transcript (.jsonl): what the agent last said it is doing."""
-    try:
-        lines = tail_bytes(path, max_bytes)[0].decode("utf-8", "replace").splitlines()
-    except (OSError, TypeError):
-        return None, None
-    for ln in reversed(lines):
-        try:
-            rec = json.loads(ln)
-        except ValueError:
-            continue
-        if rec.get("type") != "assistant":
-            continue
-        texts = _assistant_texts((rec.get("message") or {}).get("content"))
-        if texts:
-            return live_mask_text(texts[-1][-600:]), rec.get("timestamp")
-    return None, None
-
-
-def status_agent_logs(run):
-    """The fixer's logs in its run's reds dir (fixer.log, claude-N.log, ...), newest first, each with its tail."""
-    if not re.fullmatch(r"\d+", str(run or "")):  # a lease's meta (any store user's): never a path of its own
-        return []
-    files = [p for p in glob.glob(reds_dir(str(run), "*")) if p.endswith(STATUS_LOG_SUFFIXES) and os.path.isfile(p)]
-    files.sort(key=mtime, reverse=True)
-    return [{"path": p, "name": os.path.basename(p), "size": os.path.getsize(p), "mtime": mtime(p), "tail": status_tail(p)}
-            for p in files[:4]]
 
 
 STATUS_GIT_TIMEOUT = 120    # s one git call may run (in its background read; never the page's wait)
 
 
 STATUS_DIRTY_TTL = 60       # s a worktree's `git status` is shown again before it is read again
-
-
-
-
-
-
 
 
 _status_wt_lock = threading.Lock()
@@ -316,62 +224,6 @@ def status_enrich_all(agents, memos: StatusMemos, bound=None):
         if i not in done:
             a.setdefault("detail_error", f"details not read within {b + 2:.0f} s")
     return agents
-
-
-STATUS_RECORD_MAX_AGE = 8 * 3600  # s: an older fixer record (by mtime) is neither alive nor recently ended
-
-
-def status_fixer_records(t):
-    """fixer_records, of the records written in the last STATUS_RECORD_MAX_AGE s only (a fixer's wall time is bounded
-    and its record is rewritten when it ends): ~150 old ones are never opened, nor their pids checked."""
-    return fixer_records(max_age=STATUS_RECORD_MAX_AGE, now_=t)
-
-
-def _lease_agents(st: Any, t: Any, agents: dict[str, Any]) -> None:
-    """Every live red lease (fixer or claim) joins its holder's agent, keyed by pid (else by holder)."""
-    for r in st.list("red/"):
-        if not lease_is_live(r, t):
-            continue
-        ls = status_strip_lease(r, t)
-        k = f"pid:{ls['pid']}" if ls.get("pid") else f"holder:{r.get('holder')}"
-        a = agents.setdefault(k, {"pid": ls.get("pid"), "holder": r.get("holder"), "kind": ls.get("kind"),
-                                  "tier": ls.get("tier"), "workflow": ls.get("workflow"), "run": ls.get("run"),
-                                  "worktree": ls.get("worktree"), "transcript": ls.get("log"), "leases": []})
-        a["leases"].append(ls)
-
-
-def _fixer_shown(rec: dict[str, Any], t: Any) -> bool:
-    """A fixer record is shown while its fixer is alive or ended within STATUS_AGENT_RECENT."""
-    ended = iso_epoch(rec.get("ended"))
-    return bool(rec.get("alive")) or bool(ended and t - ended <= STATUS_AGENT_RECENT)
-
-
-def _merge_fixer(agents: dict[str, Any], rec: dict[str, Any]) -> None:
-    """A fixer record joins the agent of its pid (a lease holder's), or is an agent of its own."""
-    a = agents.setdefault(f"pid:{rec.get('pid')}", {"pid": rec.get("pid"), "holder": None, "kind": "fixer", "leases": []})
-    for f in ("workflow", "run", "worktree", "transcript"):
-        a[f] = a.get(f) or rec.get(f)
-    a["tier"] = a.get("tier") or str(rec.get("why") or "").replace("tier ", "") or None
-    a["alive"] = a.get("alive") or bool(rec.get("alive"))  # fixer_records' own pid check
-    a.update({"record": rec.get("path"), "started": rec.get("started"), "ended": rec.get("ended"), "rc": rec.get("rc"),
-              "verdict": rec.get("verdict"), "label": rec.get("label"), "key": rec.get("key"),
-              "jobs": rec.get("jobs")})
-
-
-def _settled_agent(a: dict[str, Any]) -> dict[str, Any]:
-    """The agent's derived fields: no pid, not alive; its leases' last progress; when it started (its first lease's)."""
-    if not a.get("pid"):
-        a["alive"] = False
-    prog = [x.get("renewed_at") for x in a["leases"] if x.get("renewed_at")]
-    a["last_progress"] = max(prog) if prog else None
-    acquired = [x["acquired_at"] for x in a["leases"] if x.get("acquired_at")]
-    a["started"] = a.get("started") or (min(acquired) if acquired else None)
-    return a
-
-
-def _agent_started(a: dict[str, Any]) -> float:
-    s = a.get("started")
-    return float(s) if isinstance(s, (int, float)) else iso_epoch(s) or 0.0
 
 
 def status_agents(st, t, memos: StatusMemos, records=None):
