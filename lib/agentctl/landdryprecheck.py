@@ -5,9 +5,9 @@ from agentctl.core import git, remote
 from agentctl.repos import precheck_hook, waiting_supported
 from agentctl.waiting import must_wait, waiting_commits
 from agentctl.gov import gov_class_of
-from agentctl.redseen import gate_reds
 from agentctl.landsync import sync
 from agentctl.landdryrun import dry_run
+from agentctl.redgatereds import gate_reds
 
 
 def precheck(repo, main_ref, sh, log_path, a, clock, store, *, ctx):

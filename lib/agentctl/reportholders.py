@@ -2,12 +2,13 @@
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
 from typing import Any
-from agentctl.context import Context
 from agentctl.core import print_error
+from agentctl.context import Context
 from agentctl.ciwhy import gate_report_only
 from agentctl.redrecord import red_active, red_what
-from agentctl.redseen import gate_red_units, local_units, predict_units
+from agentctl.redunits import gate_red_units, local_units
 from agentctl.reduntracked import red_untracked_runs
+from agentctl.redseen import predict_units
 from agentctl.redview import red_lines, red_view, red_view_of_units
 
 Row = tuple[Any, ...]  # a gate row (name, decided, newer, (since, count)), an outside one (name, run, since, count)

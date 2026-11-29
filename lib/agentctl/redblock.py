@@ -9,8 +9,9 @@ from agentctl.core import attempt
 from agentctl.workflows import LOCAL_FLOW
 from agentctl.classify import QUOTA_LOG
 from agentctl.repos import scan_repo_for
-from agentctl.forge import RED_CONCLUSIONS
 from agentctl.inboxentry import inbox_write
+from agentctl.forgeapi import GH_CLI
+from agentctl.forge import RED_CONCLUSIONS
 from agentctl.redrepos import red_gate_flows
 from agentctl.ciwhy import resolve_run
 from agentctl.conditions import condition_item_of, open_condition, probe_gate_read, run_probe
@@ -18,8 +19,7 @@ from agentctl.runsigs import run_sigs
 from agentctl.redrecord import lease_is_live, red_active, red_item_of_run, red_lease, red_what
 from agentctl.leases import lease_meta
 from agentctl.redask import OWNER_CAUSES, ask_category, ask_refusal
-from agentctl.redseen import local_units, red_units
-from agentctl.forgeapi import GH_CLI
+from agentctl.redunits import local_units, red_units
 
 
 # -- an unreadable gate: no dispatch, one UNKNOWN per spell, an infra check

@@ -1,16 +1,16 @@
 # agentctl, part `watchdog`: `agentctl watchdog`, the cheap launchd pass over the invariants (invariants.py): their conditions, the processor kicked awake.
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
+from typing import Any
 from agentctl.conditionregistry import ConditionRegistry
 from agentctl.statefile import write_json
 from agentctl.paths import state_root
 from agentctl.beats import write_beat
 from agentctl.context import Context
-from agentctl.invariants import INVARIANTS
-from agentctl.invariantreds import watchdog_state
-from typing import Any
-from agentctl.watchdogkick import awake_since
 from agentctl.watchdogunheld import print_unheld
+from agentctl.invariantw2 import watchdog_state
+from agentctl.invariants import INVARIANTS
+from agentctl.watchdogkick import awake_since
 from agentctl.watchdogcheck import check_invariant
 
 

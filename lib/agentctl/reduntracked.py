@@ -1,20 +1,19 @@
 # agentctl, part `reduntracked`: a check never green is not tracked: the never-green record and untracking.
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
-from agentctl.context import Context
-from agentctl.statemachines import is_terminal
 import json
 import time
 from typing import Any
+from agentctl.statemachines import is_terminal
+from agentctl.redknobs import knob_ever_green_recheck
 from agentctl.core import attempt, print_error
-from agentctl.redrecord import canon_job, red_obs_for
 from agentctl.gating import main_workflow_files
 from agentctl.redrepos import red_is_other
-from agentctl.red import red_move, red_stop_holder
+from agentctl.context import Context
 from agentctl.ciwhy import decided_runs, registry_name
-
-from agentctl.redseen import red_obs_of_units
-from agentctl.redknobs import knob_ever_green_recheck
+from agentctl.redrecord import canon_job, red_obs_for
+from agentctl.red import red_move, red_stop_holder
+from agentctl.redunits import red_obs_of_units
 
 
 # A CHECK THAT HAS NEVER BEEN GREEN IS NOT TRACKED (the owner, 2026-11-19, of "Alert backtest #9 -> IN PROGRESS ... fix

@@ -5,7 +5,7 @@ import os
 from agentctl.core import git, print_error, remote
 from agentctl.paths import reds_dir
 from agentctl.hookoutput import check_passes
-from agentctl.redseen import local_red
+from agentctl.redunits import local_red
 from agentctl.localrecheck import local_cleared, note_local_red
 
 

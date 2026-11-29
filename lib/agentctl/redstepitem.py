@@ -8,8 +8,8 @@ from agentctl.redrecord import lease_is_live, red_lease, red_what
 from agentctl.leases import red_block_of
 from agentctl.red import red_close, red_keep_holder, red_move
 from agentctl.redfixes import red_fix_of
-from agentctl.redseen import red_gone, red_gone_why
 from agentctl.redworkflowname import red_workflow_named
+from agentctl.redgone import red_gone, red_gone_why
 
 
 class RedStepItem:

@@ -8,8 +8,8 @@ from agentctl.paths import tilde
 from agentctl.context import Context
 from agentctl.reverts import revert_line
 from agentctl.redview import RED_STATUS_FRESH, red_status_snapshot_path
-from agentctl.redhold import red_fix_liveness
 from agentctl.status import status_data
+from agentctl.redfixinvariant import red_fix_liveness
 
 
 def red_lines(reds: list[dict[str, Any]], verbose: bool) -> list[str]:

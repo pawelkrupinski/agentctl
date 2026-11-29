@@ -4,7 +4,7 @@
 from agentctl.statemachines import is_terminal, open_items
 from agentctl.redrepos import red_gate_flows
 from agentctl.ciwhy import gate_from_snap, gate_runs, gate_snap_rows
-from agentctl.redseen import gate_red_units, red_obs_of_units, stuck_obs
+from agentctl.redunits import gate_red_units, red_obs_of_units, stuck_obs
 
 
 def red_open_flows(o_r, store):

@@ -7,10 +7,11 @@ from typing import Any, Callable
 from agentctl.statefile import mtime, read_record, write_json
 from agentctl.clock import epoch_now
 from agentctl.timefmt import ts
-from agentctl.core import print_error, git, remote
-from agentctl.repos import RED_PRIMARY, movies_repo_path, red_repo_of, repo_path_for, scan_repo_for, slug
+from agentctl.core import git, print_error, remote
 from agentctl.allowedpaths import allowed_dir
 from agentctl.procs import safe_cwd
+from agentctl.repos import RED_PRIMARY, movies_repo_path, red_repo_of, repo_path_for, scan_repo_for, slug
+from agentctl.paths import claude_session_id, tilde
 from agentctl.fixerrecords import fixer_session_path, own_fixer_record_path, record_session_is
 from agentctl.redrepos import red_is_other, red_owner_only
 from agentctl.context import Context
@@ -19,10 +20,9 @@ from agentctl.redrecord import lease_is_live, red_active, red_item_of_run, red_l
 from agentctl.leases import LeaseKinds, lease_meta, red_block_of
 from agentctl.red import RED_CLAIM_MAX, RED_CLAIM_TTL, red_move
 from agentctl.fixerland import unlanded_commits
-from agentctl.redseen import red_obs_of_units
 from agentctl.redblock import red_run_units
 from agentctl.redopen import red_attach_obs, red_open
-from agentctl.paths import claude_session_id, tilde
+from agentctl.redunits import red_obs_of_units
 
 
 # -- interactive: claim, beat, release

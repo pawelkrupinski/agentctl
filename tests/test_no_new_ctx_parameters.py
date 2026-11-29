@@ -37,11 +37,13 @@ CEILINGS = {
     "cliregistry": 1,
     "entrychecks": 1,
     "eventprojection": 2,
-    "gatepublish": 2,
+    "gatecycle": 1,
+    "gatepublish": 1,
     "gaterows": 1,
+    "gatesnapshot": 1,
     "gov": 1,
-    "invariantreds": 1,
     "invariants": 1,
+    "invariantw2": 1,
     "landawait": 2,
     "landchecks": 2,
     "landdryprecheck": 1,
@@ -78,19 +80,24 @@ CEILINGS = {
     "redclaim": 6,
     "redcommands": 2,
     "reddispatchcmd": 1,
+    "redenforce": 2,
     "redfixcheck": 9,
     "redfixes": 11,
+    "redfixheld": 2,
+    "redfixinvariant": 2,
     "redfixread": 3,
+    "redfixstall": 1,
     "redgate": 1,
-    "redhold": 10,
+    "redgatereds": 1,
+    "redhold": 2,
     "redland": 2,
     "redlease": 1,
     "redleaseattempt": 1,
     "redleasecmds": 4,
     "redopen": 1,
-    "redpending": 1,
+    "redpendingcase": 1,
     "redretired": 3,
-    "redseen": 2,
+    "redseen": 1,
     "redstatus": 3,
     "redstep": 1,
     "redstepitem": 1,
@@ -104,7 +111,6 @@ CEILINGS = {
     "reduntracked": 9,
     "redvault": 4,
     "redverify": 3,
-    "redverifyslot": 1,
     "reportholders": 1,
     "runsigs": 2,
     "selfci": 2,
@@ -129,7 +135,7 @@ CEILINGS = {
 
 # the SUM of the ceilings (270 before the runs-only readers took `runs`), 276 before 3eecdc3a split `cli` (its 2 became 6 module rows): a split moves ctx parameters
 # between modules, it never adds one, so the sum only falls (lower it with the ceilings it follows)
-TOTAL_CEILING = 253
+TOTAL_CEILING = 252
 
 
 def takes_ctx(fn):

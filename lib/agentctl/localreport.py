@@ -3,9 +3,9 @@
 
 from typing import Optional
 from agentctl.core import remote
-from agentctl.repos import scan_repo_for
 from agentctl.workflows import LOCAL_FLOW
-from agentctl.redseen import local_red, local_stale, local_units
+from agentctl.repos import scan_repo_for
+from agentctl.redunits import local_red, local_stale, local_units
 from agentctl.reportholders import ReportHolders
 
 

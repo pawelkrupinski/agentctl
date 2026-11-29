@@ -6,7 +6,7 @@ from agentctl.watchknobs import knob_w1_max
 from agentctl.queuehold import hold_recovers_itself
 from agentctl.conditions import open_conditions
 from agentctl.changekind import change_hold_visible
-from agentctl.redhold import W1_HARD_FACTOR, change_progress
+from agentctl.redfixstall import W1_HARD_FACTOR, change_progress
 
 
 # A WAITING CHANGE A BATCH CARRIES IS THE BATCH'S (2026-11-22 09:56Z: the gate went green, batch #94 left blocked-red at

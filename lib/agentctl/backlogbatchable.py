@@ -5,7 +5,7 @@ from typing import Any
 from agentctl.context import Context
 from agentctl.queueslots import checker_alive
 from agentctl.changekind import classify_change, facts_for
-from agentctl.redseen import gate_reds
+from agentctl.redgatereds import gate_reds
 
 
 def backlog_batchable(st: Any, repo: str, d: str, e: dict[str, Any], t: float, facts: dict[str, Any] | None = None, *, ctx: Context) -> bool:

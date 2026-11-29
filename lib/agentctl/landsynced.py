@@ -7,9 +7,9 @@ from agentctl.repos import waiting_supported
 from agentctl.context import Context
 from agentctl.leases import lock_note
 from agentctl.waiting import must_wait, waiting_commits
-from agentctl.redseen import gate_reds
-from agentctl.landsync import sync
 from agentctl.landjoin import join
+from agentctl.landsync import sync
+from agentctl.redgatereds import gate_reds
 
 
 def land_synced(repo: str, main_ref: Any, sh: Any, a: Any, clock: Any, store: Any, log_path: Any, *, ctx: Context) -> tuple[Any, str | None, set[str]]:

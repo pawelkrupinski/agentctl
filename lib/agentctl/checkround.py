@@ -3,23 +3,23 @@
 
 import os
 from typing import Any
-from agentctl.context import Context
 from agentctl.clock import Clock
 from agentctl.timefmt import ts
 from agentctl.repos import precheck_hook, waiting_supported
 from agentctl.clones import clone_shared
 from agentctl.waitingdir import ChangeRecords, waiting_state, wlog
+from agentctl.context import Context
 from agentctl.queueslots import check_tree_slot, checker_lease, entry_owned, set_change
 from agentctl.queue import VERIFY_MODE
 from agentctl.redland import may_land_on_red
 from agentctl.changekind import facts_for
 from agentctl.waiting import must_wait, waiting_commits
 from agentctl.gov import gov_class_of
-from agentctl.redseen import gate_reds
+from agentctl.entrychecks import run_entry_checks
 from agentctl.queuecheck import (
     adopted_run, check_mode, commits_here, fetched_main, judge_check_failure, requeued_for_infra, round_ended,
     round_head, tip_refused)
-from agentctl.entrychecks import run_entry_checks
+from agentctl.redgatereds import gate_reds
 
 
 def check_entry(repo: str, eid: str, clock: Clock, store: Any, *, ctx: Context) -> int:

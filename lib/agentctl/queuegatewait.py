@@ -5,12 +5,12 @@ from typing import Any, Optional
 from agentctl.core import remote
 from agentctl.repos import waiting_supported
 from agentctl.queuefailure import keys_text
+from agentctl.redfixes import fixes_of
 from agentctl.redland import may_land_on_red
 from agentctl.changekind import facts_for
 from agentctl.waiting import must_wait, waiting_commits
-from agentctl.redseen import gate_reds
 from agentctl.entrychecks import queue_join
-from agentctl.redfixes import fixes_of
+from agentctl.redgatereds import gate_reds
 
 
 class GateWait:

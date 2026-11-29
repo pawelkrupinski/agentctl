@@ -9,7 +9,7 @@ from agentctl.notifier import notify
 from agentctl.paths import state_root
 from agentctl.conditions import open_condition
 from agentctl.alertroute import ALERT_SELF_HEALING_INVARIANTS
-from agentctl.invariantreds import watchdog_state
+from agentctl.invariantw2 import watchdog_state
 
 
 EPISODE_ID = re.compile(r"\b\d{8}-\d{6}-[\w.-]+")

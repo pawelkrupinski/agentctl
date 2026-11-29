@@ -16,19 +16,19 @@ from agentctl.red import red_move
 from agentctl.redoffer import red_offer
 
 
-def red_verify_scheduled(store, it, f, sha, o_r, repo, t, *, ctx):
+def red_verify_scheduled(store, it, f, sha, o_r, repo, t, *, runs):
     """A scheduled fix (red_verify_plan) at its deadline with no decided run containing it: a run of its workflow
     still undecided that will decide it holds it again, quietly; else the slot passed without verifying it --
     escalated (the scheduler never dispatched it, or its run ended without deciding it)."""
     d, wf = it["data"], it["data"].get("workflow")
-    r = red_verify_run_on_way(o_r, repo, f, runs=ctx.runs)
+    r = red_verify_run_on_way(o_r, repo, f, runs=runs)
     if r:
         line = (f"{red_what(d)}: fix {sha[:10]} awaits {wf} #{r.get('number')} ({r.get('status')}), the run that "
                 f"decides it")
         red_move(store, it, "fix-pending", line, data={"fix": {**f, "verify_by": t + RED_VERIFY_HOLD}},
                  deadline_s=RED_VERIFY_HOLD, severity="info")
         return [line]
-    since = [r for r in workflow_main_runs(o_r, f.get("verify_file"), ctx.runs) if f.get("verify_file")
+    since = [r for r in workflow_main_runs(o_r, f.get("verify_file"), runs) if f.get("verify_file")
              and r.get("createdAt") and parse_time(r["createdAt"]).timestamp() >= float(f.get("next_run_at") or 0) - 60]
     why = (f"its {hhmmz(f['next_run_at'])} run #{since[-1].get('number')} ended {since[-1].get('conclusion')} "
            f"without deciding it" if since else f"no {wf} run was dispatched for its {hhmmz(f['next_run_at'])} slot")

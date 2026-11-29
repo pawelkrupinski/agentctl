@@ -13,7 +13,7 @@ from agentctl.agewords import fmt_age
 from agentctl.paths import state_root
 from agentctl.beats import beat_age, beat_path
 from agentctl.storetoken import TOKEN_SHAPE, hand_token, processor_sock, token_request
-from agentctl.invariantreds import watchdog_state
+from agentctl.invariantw2 import watchdog_state
 
 
 WATCHDOG_KICK_GAP = 600

@@ -1,17 +1,17 @@
 # agentctl, part `redtick`: the tick's red step (the processor; ci-why never acts).
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
+import threading
 from agentctl.conditionregistry import ConditionRegistry
 from agentctl.redrepos import red_is_other
-from agentctl.redseen import red_merge_rekeyed
 from agentctl.ask import red_owner_reminders
-from agentctl.redhold import red_enforce
-import threading
 from agentctl.redtickstage import tick_dispatch, tick_stage, tick_standing
 from agentctl.redtickobserve import tick_observation
 from agentctl.redtickprelude import tick_prelude
 from agentctl.redtickopen import tick_open_reds
 from agentctl.redtickstep import renew_and_reap, step_red
+from agentctl.redenforce import red_enforce
+from agentctl.redrekey import red_merge_rekeyed
 
 
 # -- the tick's red step (the processor; ci-why never acts)

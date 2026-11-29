@@ -5,7 +5,6 @@ import os
 import re
 import time
 from typing import Any
-from agentctl.context import Context
 from agentctl.statemachines import change_state_of
 from agentctl.timefmt import day_hhmmz, hhmmz
 from agentctl.holdgraph import OPEN_PARENT_STATES, stack_map, waiting_on_changes
@@ -13,19 +12,20 @@ from agentctl.core import attempt, host_role, remote
 from agentctl.policy import policy_blocks
 from agentctl.waitingdir import ChangeRecords, change_item_fields
 from agentctl.queuehold import break_hold_cycles, expire_idle_hold, idle_hold_expired, note_hold
+from agentctl.context import Context
 from agentctl.batchitem import current_batch
 from agentctl.conflicts import conflict_cause, conflict_paths
 from agentctl.queueslots import check_tree_slot, checker_alive, queue_verdict, set_change
-from agentctl.queueinfra import requeue_infra
 from agentctl.queuerecheck import same_change_source
 from agentctl.changekind import classify_change, classify_queue, facts_for, facts_tick, kind_order, record_change_kind
 from agentctl.waiting import supersede
-from agentctl.redseen import gate_reds
 from agentctl.changelap import lap_change_deadline, regen_hold_overdue
-from agentctl.overlapcheck import OverlapHold, hold_for_overlap, main_conflict, overlap_hold
 from agentctl.entrychecks import spawn_executor
-from agentctl.queuediff import push_change
+from agentctl.queueinfra import requeue_infra
+from agentctl.overlapcheck import OverlapHold, hold_for_overlap, main_conflict, overlap_hold
 from agentctl.batchselect import backlog_held, push_held
+from agentctl.queuediff import push_change
+from agentctl.redgatereds import gate_reds
 
 
 # THE OLDEST VERIFICATION PUSHES FIRST (2026-11-16, workermem: fully checked by 09:15, then its combined tree verified
