@@ -7,11 +7,11 @@ from agentctl.redknobs import knob_red_others_every, knob_red_skip_say
 from agentctl.core import print_error
 from agentctl.tokenerrors import NoReadAccess
 from agentctl.repos import RED_PRIMARY, red_repo_clone, red_repo_short, red_repos
-from agentctl.context import Context
 from agentctl.storetoken import red_read_token
-from agentctl.recovery import red_no_read_access
+from agentctl.context import Context
 from agentctl.redgate import red_gate_snap
 from agentctl.redtick import _red_lock, red_tick
+from agentctl.tokenrecovery import red_no_read_access
 
 
 def tick_other_repo(store: Any, o_r: str, now_: Any, dispatch: bool, registry: ConditionRegistry, *, ctx: Context) -> list[str]:

@@ -1,24 +1,24 @@
 # agentctl, part `netwatch`: the network and tunnel watches: the default route, the uplink's loss, the tunnel's health, each outage a condition
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
-from agentctl.clock import epoch_now
 import os
 import re
 import subprocess
 from typing import Any
 from agentctl.procrunner import process_runner
-from agentctl.core import print_error, host_role
-from agentctl.launchd import launchctl
 from agentctl.statefile import read_json_file, write_json_file
+from agentctl.statemachines import StaleVersion
+from agentctl.clock import epoch_now
+from agentctl.core import host_role, print_error
+from agentctl.launchd import launchctl
 from agentctl.store import StoreUnavailable
 from agentctl.gating import mark_gate_dirty
-from agentctl.conditions import open_condition, run_probe
 from agentctl.cistate import state_read, state_update
-from agentctl.storestate import port_open
+from agentctl.conditions import open_condition, run_probe
 from agentctl.tunnel import default_route, tunnel_ports, tunnel_state_path
+from agentctl.storestate import port_open
 from agentctl.recovery import recover_tunnel_reset
-from agentctl.recovery import probe_route, probe_tunnel
-from agentctl.statemachines import StaleVersion
+from agentctl.recoveryprobes import probe_route, probe_tunnel
 
 
 # The laptop tunnel's launchd agent and its log: names it got before Forgejo was switched off (infra's plist; it now

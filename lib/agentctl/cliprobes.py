@@ -9,10 +9,10 @@ from agentctl.conditions import (
     probe_gate_read, probe_git_fetch, probe_http, probe_tcp, probe_waiting_ok, probe_workflow_green)
 from agentctl.serverclone import probe_clone_health
 from agentctl.invariantinputs import InvariantInputs
-from agentctl.recovery import probe_red_read, probe_route, probe_token, probe_tunnel
 from agentctl.redwaits import probe_quota_reset
 from agentctl.invariants import probe_invariant
 from agentctl.upkeepinvariants import probe_disk_free, probe_run_queue
+from agentctl.recoveryprobes import probe_red_read, probe_route, probe_token, probe_tunnel
 
 
 def environment_probes(machine: MachineProbe, runs: CiRuns, inputs: InvariantInputs) -> list[Any]:

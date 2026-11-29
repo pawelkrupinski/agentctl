@@ -191,8 +191,7 @@ effect	lib/agentctl/queuepushtree.py:files	1
 effect	lib/agentctl/queuerecheck.py:files	1
 effect	lib/agentctl/queueslots.py:files	1
 effect	lib/agentctl/queuesubmit.py:files	1
-effect	lib/agentctl/recovery.py	1
-effect	lib/agentctl/recovery.py:files	7
+effect	lib/agentctl/recoveryprobes.py	1
 effect	lib/agentctl/red.py:files	4
 effect	lib/agentctl/redauthors.py:files	1
 effect	lib/agentctl/redclaim.py:files	1
@@ -215,6 +214,8 @@ effect	lib/agentctl/redrootcheckout.py:files	1
 effect	lib/agentctl/redunkicked.py:files	2
 effect	lib/agentctl/redview.py	1
 effect	lib/agentctl/redwaits.py	1
+effect	lib/agentctl/relandtree.py	1
+effect	lib/agentctl/relandtree.py:files	7
 effect	lib/agentctl/remotestore.py	2
 effect	lib/agentctl/remotestore.py:network	2
 effect	lib/agentctl/repos.py:files	6
@@ -299,12 +300,11 @@ fanout	lib/agentctl/inboxentry.py	11
 fanout	lib/agentctl/land.py	13
 fanout	lib/agentctl/landedchange.py	13
 fanout	lib/agentctl/lander.py	13
-fanout	lib/agentctl/netwatch.py	12
+fanout	lib/agentctl/netwatch.py	13
 fanout	lib/agentctl/offerdispatch.py	14
 fanout	lib/agentctl/processorlink.py	11
 fanout	lib/agentctl/queuefailure.py	10
 fanout	lib/agentctl/queuesubmit.py	12
-fanout	lib/agentctl/recovery.py	14
 fanout	lib/agentctl/redcommands.py	10
 fanout	lib/agentctl/redfixes.py	11
 fanout	lib/agentctl/redfixread.py	11
@@ -664,9 +664,7 @@ mixed	lib/agentctl/queuesubmit.py:take_delivery	5
 mixed	lib/agentctl/recordingpins.py:pins_status	8
 mixed	lib/agentctl/recordingpins.py:refresh_pinned_recording	10
 mixed	lib/agentctl/recovery.py:cmd_recover	5
-mixed	lib/agentctl/recovery.py:probe_token	8
-mixed	lib/agentctl/recovery.py:reland_tree	6
-mixed	lib/agentctl/recovery.py:reland_worktree	6
+mixed	lib/agentctl/recoveryprobes.py:probe_token	8
 mixed	lib/agentctl/red.py:decided_revert	10
 mixed	lib/agentctl/red.py:red_keep_holder	5
 mixed	lib/agentctl/red.py:write_red_stop	4
@@ -702,6 +700,8 @@ mixed	lib/agentctl/redrootcheckout.py:unfileable_worktree	6
 mixed	lib/agentctl/redunkicked.py:convergence_relevant	7
 mixed	lib/agentctl/redunkicked.py:unkicked_unit	8
 mixed	lib/agentctl/redwaits.py:probe_quota_reset	7
+mixed	lib/agentctl/relandtree.py:reland_tree	6
+mixed	lib/agentctl/relandtree.py:reland_worktree	6
 mixed	lib/agentctl/remotestore.py:RemoteStore._call_once	6
 mixed	lib/agentctl/remotestore.py:RemoteStore._token	3
 mixed	lib/agentctl/remotestore.py:RemoteStore.call	8

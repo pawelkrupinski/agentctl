@@ -3,9 +3,9 @@
 
 from typing import Any
 from agentctl.timefmt import ts
-from agentctl.recovery import reland_worktree
-from agentctl.orphanalert import orphan_submitted_alert
 from agentctl.orphanledger import Orphan
+from agentctl.orphanalert import orphan_submitted_alert
+from agentctl.relandtree import reland_worktree
 
 
 def submit_orphan(store: Any, repo: str, o: Orphan, attempt_n: int, **extra: Any) -> None:

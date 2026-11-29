@@ -274,7 +274,8 @@ mypy-errors	queuesubmit	27
 mypy-errors	queueuntil	9
 mypy-errors	queueverifying	4
 mypy-errors	recordingpins	29
-mypy-errors	recovery	25
+mypy-errors	recovery	8
+mypy-errors	recoveryprobes	8
 mypy-errors	red	25
 mypy-errors	redask	18
 mypy-errors	redauthors	4
@@ -373,6 +374,7 @@ mypy-errors	redverifyslot	16
 mypy-errors	redview	5
 mypy-errors	redwaits	5
 mypy-errors	redworkflowname	4
+mypy-errors	relandtree	7
 mypy-errors	remotestore	22
 mypy-errors	repodispatchoff	3
 mypy-errors	reportholders	6
@@ -421,6 +423,7 @@ mypy-errors	sweepcmd	4
 mypy-errors	syncsteps	2
 mypy-errors	tickservice	4
 mypy-errors	tickstate	1
+mypy-errors	tokenrecovery	2
 mypy-errors	tools	15
 mypy-errors	trailers	2
 mypy-errors	treereview	6
