@@ -193,6 +193,7 @@ class JobEverGreenTest(unittest.TestCase):
                 raise rng.choice([RuntimeError("down"), SystemExit(2)])
             return [{"name": rng.choice(names), "conclusion": rng.choice(["success", "failure"])} for _ in range(rng.randint(0, 3))]
         case.fake("decided_run_jobs", run_jobs)
+        case.fake("_job_green_in_history", lambda rng, *a, **k: rng.choice([True, False, None]))
         case.fake("ever_green_note", lambda rng, *a: None)
         mem = {}
         if r.random() < 0.4:
