@@ -12,13 +12,13 @@ from agentctl.gitrepo import is_ancestor
 from agentctl.trailers import commit_trailer_values
 from agentctl.repos import server_repo, slug
 from agentctl.waitingdir import ChangeRecords, entry_final, waiting_state, wlog
-from agentctl.forge import cancel_run
 from agentctl.context import Context
 from agentctl.conflicts import pick
 from agentctl.queueslots import entry_owned, queue_verdict, set_change
 from agentctl.queuerecheck import same_change_source
 from agentctl.redland import may_land_on_red
 from agentctl.changekind import facts_for
+from agentctl.dispatchrun import cancel_run
 
 
 WAITING_HELP = """The processor (one loop of ticks, launchd net.bitcashier.agentctl-waiting) and its queue: every landed change is

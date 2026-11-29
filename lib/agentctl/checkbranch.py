@@ -5,10 +5,11 @@ import os
 from typing import Any
 from agentctl.core import git, host_role, print_error, remote
 from agentctl.networksignatures import check_push_failure, credential_failure
-from agentctl.forge import cancel_run, forge_delete_branch
+from agentctl.forge import forge_delete_branch
 from agentctl.checkrunjobs import REMOTE_WORKFLOW
 from agentctl.runowners import record_dispatch
 from agentctl.queue import VERIFY_AREAS_MODE, VERIFY_MODE
+from agentctl.dispatchrun import cancel_run
 from agentctl.checksummary import save_remote
 
 

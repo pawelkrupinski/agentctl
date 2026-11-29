@@ -1,4 +1,4 @@
-# agentctl, part `dispatchrun`: `agentctl dispatch run`: the workflow started on a ref and the run it created found
+# agentctl, part `dispatchrun`: `agentctl dispatch run`: the workflow started on a ref and the run it created found; a run this tool started cancelled
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
 import sys
@@ -52,3 +52,14 @@ def dispatched_run_id(o_r: str, a: Any, t0: Any) -> Any:
         # wall: waits on and times real processes and threads
         time.sleep(knob_dispatch_find_poll())
     return None
+
+
+def cancel_run(o_r, rid, why):
+    """Cancel a CI run this tool started (a cancel is a no-op on a finished run, on either forge)."""
+    try:
+        r = process_runner().run(forge_argv(o_r, "run", "cancel", str(rid)), capture_output=True, text=True,
+                           env=forge_env(o_r), timeout=120)
+        print_error(f"cancelled {o_r} run {rid} ({why})" if r.returncode == 0 else
+            f"could not cancel {o_r} run {rid} ({why}): {r.stderr.strip()[:160]}")
+    except (Exception, SystemExit) as e:
+        print_error(f"could not cancel {o_r} run {rid} ({why}): {e}")

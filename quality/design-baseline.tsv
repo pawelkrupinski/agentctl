@@ -397,6 +397,7 @@ mixed	lib/agentctl/core.py:run_cmd	5
 mixed	lib/agentctl/core.py:zombie_children	6
 mixed	lib/agentctl/cpu.py:cpu_ticks	6
 mixed	lib/agentctl/cpu.py:machine_busy_cores	8
+mixed	lib/agentctl/dispatchrun.py:cancel_run	3
 mixed	lib/agentctl/dispatchrun.py:dispatch_run	7
 mixed	lib/agentctl/dispatchrun.py:dispatched_run_id	7
 mixed	lib/agentctl/entrychecks.py:local_entry_checks	6
@@ -445,7 +446,6 @@ mixed	lib/agentctl/fixersessionrun.py:FixerSessionRun.limit_stop	3
 mixed	lib/agentctl/fixersessionrun.py:FixerSessionRun.start	6
 mixed	lib/agentctl/fixersessionrun.py:FixerSessionRun.unclaimed_stop	7
 mixed	lib/agentctl/fixerworktree.py:dispatch_worktree	7
-mixed	lib/agentctl/forge.py:cancel_run	3
 mixed	lib/agentctl/forge.py:forge_workflow_names	7
 mixed	lib/agentctl/forge.py:runner_queue	5
 mixed	lib/agentctl/forgeapi.py:_gh_api_run	3

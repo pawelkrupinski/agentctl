@@ -90,7 +90,7 @@ mypy-errors	culpritfix	7
 mypy-errors	culpritnote	4
 mypy-errors	culpritrevert	11
 mypy-errors	dispatchcmd	9
-mypy-errors	dispatchrun	4
+mypy-errors	dispatchrun	5
 mypy-errors	entrychecks	13
 mypy-errors	eventprojection	10
 mypy-errors	explorer	14
@@ -109,7 +109,7 @@ mypy-errors	fixersession	17
 mypy-errors	fixersessionrun	7
 mypy-errors	fixertold	2
 mypy-errors	fixerworktree	1
-mypy-errors	forge	30
+mypy-errors	forge	29
 mypy-errors	forgeapi	13
 mypy-errors	gatecycle	2
 mypy-errors	gateexplain	1
