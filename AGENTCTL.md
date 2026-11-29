@@ -1196,7 +1196,7 @@ agent must be assigned to it".
   main is unsigned (movies) nothing a fixer does but reading a secret touches the vault: commits are unsigned, pushes
   authenticate as gh's keyring login on the laptop and as the GitHub App on ci-runner, the store token is in its
   environment. There a `BLOCKED ON OWNER` / `decide` vault ask counts only when it names the read that failed --
-  `secrets run|get <ns> ...` (redvault.py `vault_ask_unfounded`); any other is routed back to the fixer saying so
+  `secrets run|get <ns> ...` (redvaultask.py `vault_ask_unfounded`); any other is routed back to the fixer saying so
   (a failed land push, or `env --check` saying the vault is locked, is no reason). #480's and #20's asks came from a
   land push that failed on DNS, whose NOT LANDED pointed at `env --check`; land's NOT LANDED now says what git said and
   whose failure it is (queuesubmit.py `push_failure_why`), never the vault.

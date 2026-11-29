@@ -6,7 +6,7 @@ from agentctl.timefmt import parse_time
 from agentctl.redrepos import red_family
 from agentctl.redrecord import red_active, red_lease, red_what
 from agentctl.statusagents import status_strip_lease
-from agentctl.redvault import block_verdict_note
+from agentctl.redunblock import block_verdict_note
 from agentctl.redview import red_view
 from agentctl.statusheader import status_run_url
 

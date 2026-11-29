@@ -7,7 +7,8 @@ from agentctl.repos import RED_PRIMARY
 from agentctl.redask import red_decision
 from agentctl.fixeroutcome import GAVE_UP_DECIDE
 from agentctl.redleaseattempt import LeaseAttempt
-from agentctl.redvault import red_vault_block, vault_ask_ns, vault_ask_unfounded
+from agentctl.redvault import red_vault_block
+from agentctl.redvaultask import vault_ask_ns, vault_ask_unfounded
 from agentctl.reddecision import RED_DECIDE, red_decision_needed
 from agentctl.redownerblock import red_ask_route, red_decision_block
 from agentctl.ask import DECISION_FAILED, red_decision_failed

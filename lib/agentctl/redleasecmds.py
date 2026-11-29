@@ -9,7 +9,7 @@ from agentctl.paths import claude_session_id
 from agentctl.context import Context
 from agentctl.redclaim import bind_fixer_session, red_beat, red_claim, red_owner_push, red_release, red_targets
 from agentctl.blamerecords import blame_withdraw
-from agentctl.redvault import red_unblock
+from agentctl.redunblock import red_unblock
 from agentctl.fixerrecords import agent_name, own_fixer_record_path
 from agentctl.fixerblockers import in_fixer
 

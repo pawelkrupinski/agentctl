@@ -645,6 +645,8 @@ mixed	lib/agentctl/red.py:write_red_stop	4
 mixed	lib/agentctl/redauthors.py:_by_worktree	6
 mixed	lib/agentctl/redauthors.py:red_authors	4
 mixed	lib/agentctl/redblock.py:gate_unread_spell	4
+mixed	lib/agentctl/redblockopen.py:block_meta	4
+mixed	lib/agentctl/redblockopen.py:open_block	7
 mixed	lib/agentctl/redclaim.py:_claim_one	6
 mixed	lib/agentctl/redclaim.py:_unfileable_worktree	6
 mixed	lib/agentctl/redclaim.py:red_claim	10
@@ -671,8 +673,6 @@ mixed	lib/agentctl/redretired.py:_retire_get	5
 mixed	lib/agentctl/redrevert.py:red_revert	10
 mixed	lib/agentctl/redunkicked.py:convergence_relevant	7
 mixed	lib/agentctl/redunkicked.py:unkicked_unit	8
-mixed	lib/agentctl/redvault.py:block_meta	4
-mixed	lib/agentctl/redvault.py:open_block	7
 mixed	lib/agentctl/redwaits.py:probe_quota_reset	7
 mixed	lib/agentctl/remotestore.py:RemoteStore._call_once	6
 mixed	lib/agentctl/remotestore.py:RemoteStore._token	3
@@ -857,7 +857,6 @@ fanout	lib/agentctl/redfixes.py	11
 fanout	lib/agentctl/redfixread.py	11
 fanout	lib/agentctl/redland.py	14
 fanout	lib/agentctl/redrecord.py	12
-fanout	lib/agentctl/redvault.py	19
 fanout	lib/agentctl/reverts.py	11
 fanout	lib/agentctl/runowners.py	12
 fanout	lib/agentctl/runsigs.py	10
