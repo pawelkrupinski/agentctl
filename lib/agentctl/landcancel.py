@@ -6,8 +6,8 @@ from agentctl.timefmt import argparse, ts
 from agentctl.core import host_role
 from agentctl.waitingdir import ChangeRecords
 from agentctl.queueslots import set_change
-from agentctl.waiting import cancel_entry_remote, cancel_submitted, stop_checker
 from agentctl.changerows import change_rows
+from agentctl.waitingcancel import cancel_entry_remote, cancel_submitted, stop_checker
 
 
 def land_cancel_command(a: argparse.Namespace, repo: str, d: str, st: Any) -> int:

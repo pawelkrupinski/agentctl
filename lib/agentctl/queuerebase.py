@@ -6,11 +6,13 @@ from agentctl.core import git, remote
 from agentctl.repos import precheck_hook
 from agentctl.generated import regen_owed, without_generated
 from agentctl.waitingdir import wlog
-from agentctl.queueslots import queue_verdict, set_change
-from agentctl.queue import VERIFY_MODE, hook_query, module_overlap, range_paths, verify_areas_supported, verify_supported
-from agentctl.queuerecheck import own_diff_changed, read_overlap, recheck_logged, recheck_reason
 from agentctl.conflicts import conflict_cause, conflict_paths, union_safe
-from agentctl.waiting import already_landed, apply_entry
+from agentctl.queueslots import queue_verdict, set_change
+from agentctl.queue import (
+    VERIFY_MODE, hook_query, module_overlap, range_paths, verify_areas_supported, verify_supported)
+from agentctl.queuerecheck import own_diff_changed, read_overlap, recheck_logged, recheck_reason
+from agentctl.waiting import already_landed
+from agentctl.waitingmerge import apply_entry
 
 
 class ChangeRebase:

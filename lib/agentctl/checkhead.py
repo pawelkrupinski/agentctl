@@ -7,8 +7,9 @@ from agentctl.core import remote
 from agentctl.waitingdir import ChangeRecords
 from agentctl.conflicts import conflict_cause, conflict_paths
 from agentctl.queueslots import check_tree, queue_verdict
-from agentctl.waiting import already_landed, cancel_entry_remote
+from agentctl.waiting import already_landed
 from agentctl.queuerebase import rebase_in_tree
+from agentctl.waitingcancel import cancel_entry_remote
 
 
 def round_head(st: Any, d: str, e: dict[str, Any], repo: str, i: int, base: str, rem: dict[str, Any],

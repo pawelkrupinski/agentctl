@@ -3,7 +3,7 @@
 
 from typing import Any
 from agentctl.queuerecheck import same_change_source
-from agentctl.waiting import supersede
+from agentctl.waitingcancel import supersede
 
 
 def newest_entries(st: Any, d: str, todo: list[Any]) -> list[Any]:

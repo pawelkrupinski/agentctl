@@ -7,9 +7,10 @@ from agentctl.ids import stamp
 from agentctl.timefmt import ts
 from agentctl.core import branch_of, remote
 from agentctl.waitingdir import ChangeRecords, waiting_state
-from agentctl.processorlink import offer_token, spawn_waiting_processor
 from agentctl.redfixes import fixes_of
-from agentctl.waiting import note_waiting, supersede_older_waiting, waiting_commits
+from agentctl.waiting import note_waiting, waiting_commits
+from agentctl.processorlink import offer_token, spawn_waiting_processor
+from agentctl.waitingcancel import supersede_older_waiting
 
 
 def join(st, repo, log_path, a, head, *, runs):

@@ -6,7 +6,9 @@ from agentctl.gitrepo import is_ancestor
 from agentctl.waitingdir import ChangeRecords, wlog
 from agentctl.conflicts import conflict_cause, conflict_paths
 from agentctl.queueslots import queue_verdict
-from agentctl.waiting import already_landed, apply_entry, supersede
+from agentctl.waiting import already_landed
+from agentctl.waitingcancel import supersede
+from agentctl.waitingmerge import apply_entry
 
 
 def assemble(st, repo, d, wt, entries, base, alone: bool = False, autoresolve: bool = False):

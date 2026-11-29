@@ -13,9 +13,9 @@ from agentctl.repos import server_repo
 from agentctl.waitingdir import ChangeRecords, entry_queued_since, waiting_state
 from agentctl.conflicts import CONFLICT_PLACE_KEPT
 from agentctl.queuerecheck import same_change_source
-from agentctl.waiting import supersede
 from agentctl.queuesubmit import SUBMIT_FIELDS
 from agentctl.blamerefusal import blame_land_refusal
+from agentctl.waitingcancel import supersede
 
 
 def store_grace(st, now_=None):

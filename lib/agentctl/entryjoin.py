@@ -8,7 +8,8 @@ from agentctl.core import remote
 from agentctl.waitingdir import wlog
 from agentctl.queueslots import set_change
 from agentctl.redfixes import fixes_of
-from agentctl.waiting import note_waiting, supersede_older_waiting, waiting_commits
+from agentctl.waiting import note_waiting, waiting_commits
+from agentctl.waitingcancel import supersede_older_waiting
 
 
 # ONE CHANGE, ONE ITEM (2026-11-18 07:15Z: `waiting: 6 — movies-sentry, movies-tg-inapp, flapmem, movies-sentry, ...`

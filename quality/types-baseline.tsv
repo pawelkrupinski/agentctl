@@ -438,7 +438,9 @@ mypy-errors	upkeepinvariants	1
 mypy-errors	upkeeppass	3
 mypy-errors	w1judge	3
 mypy-errors	waitcmd	3
-mypy-errors	waiting	23
+mypy-errors	waiting	9
+mypy-errors	waitingcancel	5
+mypy-errors	waitingmerge	9
 mypy-errors	waitloop	8
 mypy-errors	watchdog	3
 mypy-errors	watchdogkick	7

@@ -265,8 +265,9 @@ effect	lib/agentctl/tools.py:files	6
 effect	lib/agentctl/treereview.py:files	1
 effect	lib/agentctl/tunnel.py:network	1
 effect	lib/agentctl/upkeeppass.py:files	3
-effect	lib/agentctl/waiting.py	1
-effect	lib/agentctl/waiting.py:files	2
+effect	lib/agentctl/waiting.py:files	1
+effect	lib/agentctl/waitingcancel.py	1
+effect	lib/agentctl/waitingcancel.py:files	1
 effect	lib/agentctl/waitingdir.py:files	4
 effect	lib/agentctl/waitloop.py	1
 effect	lib/agentctl/watchdogkick.py	1
@@ -302,6 +303,7 @@ fanout	lib/agentctl/lander.py	13
 fanout	lib/agentctl/netwatch.py	13
 fanout	lib/agentctl/processorlink.py	11
 fanout	lib/agentctl/queuefailure.py	10
+fanout	lib/agentctl/queuerebase.py	10
 fanout	lib/agentctl/queuesubmit.py	12
 fanout	lib/agentctl/redcommands.py	10
 fanout	lib/agentctl/redfixes.py	11
@@ -316,7 +318,6 @@ fanout	lib/agentctl/storeapi.py	10
 fanout	lib/agentctl/storecmd.py	10
 fanout	lib/agentctl/storetoken.py	10
 fanout	lib/agentctl/superseded.py	11
-fanout	lib/agentctl/waiting.py	14
 fanout	lib/agentctl/watchtick.py	16
 fanout	lib/agentctl/workflowdispatch.py	11
 limit	abbreviation	0
@@ -813,8 +814,8 @@ mixed	lib/agentctl/tunnel.py:tunnel_probe	5
 mixed	lib/agentctl/upkeep.py:maybe_upkeep	8
 mixed	lib/agentctl/upkeeppass.py:close_finished_fixer_trees	10
 mixed	lib/agentctl/upkeeppass.py:run_upkeep	9
-mixed	lib/agentctl/waiting.py:cancel_entry_remote	7
-mixed	lib/agentctl/waiting.py:stop_checker	7
+mixed	lib/agentctl/waitingcancel.py:cancel_entry_remote	7
+mixed	lib/agentctl/waitingcancel.py:stop_checker	7
 mixed	lib/agentctl/waitingdir.py:waiting_entries	6
 mixed	lib/agentctl/waitloop.py:WaitLoop.pause	3
 mixed	lib/agentctl/waitloop.py:WaitLoop.poll_owned	4
