@@ -10,7 +10,7 @@ from agentctl.paths import claude_session_id
 from agentctl.fixerrecords import agent_name
 from agentctl.filelog import file_event, note_events
 from agentctl.alertroute import alert_audience
-from agentctl.inboxdir import inbox_dir
+from agentctl.inboxentry import ack_inbox_entries
 
 
 def entries_of_audience(entries: list[dict[str, Any]], audience: str | None) -> list[dict[str, Any]]:
@@ -33,9 +33,7 @@ def entries_to_acknowledge(a: argparse.Namespace, entries: list[dict[str, Any]])
 
 def inbox_acknowledge(a: argparse.Namespace, entries: list[dict[str, Any]]) -> None:
     mine = entries_to_acknowledge(a, entries)
-    os.makedirs(os.path.join(inbox_dir(), "acked"), exist_ok=True)
-    for e in mine:
-        open(os.path.join(inbox_dir(), "acked", e["id"]), "a").close()
+    ack_inbox_entries([e["id"] for e in mine])
     note_events([file_event("inbox", e["id"], "unread", "acked", "agent", key="acked") for e in mine])
     left = len(entries) - len(mine)
     print(f"inbox: acknowledged {len(mine)} entr{'y' if len(mine) == 1 else 'ies'}"

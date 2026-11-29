@@ -16,6 +16,7 @@ from agentctl.procs import safe_cwd
 from agentctl.fixerrecords import agent_name
 from agentctl.filelog import note_event
 from agentctl.paths import claude_session_id
+from agentctl.inboxdir import inbox_dir
 
 
 # ---------------------------------------------------------------- inbox
@@ -60,6 +61,14 @@ def inbox_kind(verdict: Any, final: bool = True) -> str:
         if re.match(pat, v):
             return kind
     return "OTHER"
+
+
+def ack_inbox_entries(ids: Any) -> None:
+    """Entries `ids` read: an empty file each under the inbox's `acked` directory (inbox_entries reads them back)."""
+    acked = os.path.join(inbox_dir(), "acked")
+    os.makedirs(acked, exist_ok=True)
+    for eid in ids or []:
+        open(os.path.join(acked, eid), "a").close()
 
 
 def claude_pid_env() -> int | None:

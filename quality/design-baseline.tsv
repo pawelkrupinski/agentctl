@@ -65,7 +65,6 @@ effect	lib/agentctl/cloneheal.py:files	23
 effect	lib/agentctl/clones.py:files	6
 effect	lib/agentctl/coderestart.py	1
 effect	lib/agentctl/coderestart.py:files	4
-effect	lib/agentctl/conditions.py:files	2
 effect	lib/agentctl/conditions.py:network	3
 effect	lib/agentctl/conditiontick.py:files	1
 effect	lib/agentctl/config.py	1
@@ -130,9 +129,10 @@ effect	lib/agentctl/govwait.py	1
 effect	lib/agentctl/govwaiters.py:files	1
 effect	lib/agentctl/hostsleep.py	1
 effect	lib/agentctl/hostsleep.py:files	1
-effect	lib/agentctl/inboxacknowledge.py:files	3
+effect	lib/agentctl/inboxacknowledge.py:files	1
 effect	lib/agentctl/inboxdir.py:files	3
 effect	lib/agentctl/inboxentry.py	1
+effect	lib/agentctl/inboxentry.py:files	2
 effect	lib/agentctl/inboxwait.py	1
 effect	lib/agentctl/inboxwait.py:files	4
 effect	lib/agentctl/invariantduties.py:files	2
@@ -403,7 +403,6 @@ mixed	lib/agentctl/coderestart.py:_smoke_committed	3
 mixed	lib/agentctl/coderestart.py:code_rev	5
 mixed	lib/agentctl/coderestart.py:restart_if_changed	8
 mixed	lib/agentctl/coderestart.py:smoke_check	7
-mixed	lib/agentctl/conditions.py:_ack_entries	3
 mixed	lib/agentctl/conditions.py:probe_http	6
 mixed	lib/agentctl/conditions.py:probe_tcp	3
 mixed	lib/agentctl/conditiontick.py:migrate_condition_files	8
@@ -526,9 +525,9 @@ mixed	lib/agentctl/hostsleep.py:_sleep_log_text	3
 mixed	lib/agentctl/hostsleep.py:keep_awake	6
 mixed	lib/agentctl/hostsleep.py:sleep_intervals	8
 mixed	lib/agentctl/inboxacknowledge.py:caller_identity	6
-mixed	lib/agentctl/inboxacknowledge.py:inbox_acknowledge	5
 mixed	lib/agentctl/inboxcli.py:escalated_now	8
 mixed	lib/agentctl/inboxdir.py:inbox_entries	6
+mixed	lib/agentctl/inboxentry.py:ack_inbox_entries	3
 mixed	lib/agentctl/inboxentry.py:caller_owner	3
 mixed	lib/agentctl/inboxentry.py:claude_pid_env	3
 mixed	lib/agentctl/inboxwait.py:inbox_stamp	3
@@ -843,5 +842,4 @@ mixed	quality/tools.py:ensure	5
 mixed	quality/tools.py:relock	6
 mixed	quality/typecheck.py:concatenate	3
 mixed	quality/typecheck.py:mypy_errors	4
-fanout	lib/agentctl/conditions.py	11
 distance	lib/agentctl	0.99

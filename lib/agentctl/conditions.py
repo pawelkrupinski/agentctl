@@ -10,11 +10,9 @@ from agentctl.timefmt import iso_at, ts
 from agentctl.blameknobs import knob_condition_pending_lapse, knob_unknown_grace
 from agentctl.core import SHORT, git, host_role, print_error, remote
 from agentctl.repos import movies_repo_path
-from agentctl.paths import recovery_dir
-from agentctl.inboxentry import inbox_write
+from agentctl.inboxentry import ack_inbox_entries, inbox_write
 from agentctl.gating import mark_gate_dirty
 from agentctl.cistate import ci_state_load
-from agentctl.inboxdir import inbox_dir
 import json
 import os
 import re
@@ -260,14 +258,6 @@ def _close_result(cond: Any, result: Any) -> Any:
     return result
 
 
-def _ack_entries(ids: Any) -> None:
-    """The closed condition's inbox entries acked."""
-    acked = os.path.join(inbox_dir(), "acked")
-    os.makedirs(acked, exist_ok=True)
-    for eid in ids or []:
-        open(os.path.join(acked, eid), "a").close()
-
-
 def _recovery_done(cond: Any, it: Any, st: Any, registry: ConditionRegistry) -> list[str]:
     """The condition's on_recover actions run, each failure said; what they say they did."""
     did = []
@@ -307,7 +297,7 @@ def close_condition(cond: Any, result: Any, store: Any, registry: ConditionRegis
                       event={"cause": "probe", "text": f"{cond.get('kind')} closed: {reason[:200]}", "refs": {"key": cond.get("key")}})
     except (StaleVersion, TerminalState):
         return None  # another closer won
-    _ack_entries(it["data"].get("inbox"))
+    ack_inbox_entries(it["data"].get("inbox"))
     did = _recovery_done(cond, it, st, registry)
     mark_gate_dirty()
     line = _closed_line(cond, result, reason, manual, did)
