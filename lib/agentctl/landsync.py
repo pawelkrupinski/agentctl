@@ -8,9 +8,9 @@ from agentctl.core import NO_SIGN, git, print_error, remote
 from agentctl.onmain import landed_state
 from agentctl.worktreelife import WorktreeGuard
 from agentctl.conflicts import conflict_resolve
-from agentctl.tools import check_range
 from agentctl.landsteps import fix_replay_blocks, land_before_queue
 from agentctl.landrefusal import landing_refusal
+from agentctl.prepushcheck import check_range
 
 
 def rebase_in_progress(repo):

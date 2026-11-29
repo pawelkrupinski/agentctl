@@ -74,6 +74,7 @@ effect	lib/agentctl/dispatchrun.py	1
 effect	lib/agentctl/entrychecks.py	1
 effect	lib/agentctl/entrychecks.py:files	2
 effect	lib/agentctl/entryfiles.py:files	3
+effect	lib/agentctl/envcheck.py:files	1
 effect	lib/agentctl/eventprojection.py:files	1
 effect	lib/agentctl/explorer.py:files	2
 effect	lib/agentctl/filelock.py:files	4
@@ -269,7 +270,7 @@ effect	lib/agentctl/testtmp.py	1
 effect	lib/agentctl/testtmp.py:files	7
 effect	lib/agentctl/tickservice.py:files	4
 effect	lib/agentctl/timefmt.py	1
-effect	lib/agentctl/tools.py:files	7
+effect	lib/agentctl/tools.py:files	6
 effect	lib/agentctl/treereview.py:files	1
 effect	lib/agentctl/tunnel.py:network	1
 effect	lib/agentctl/upkeep.py:files	3
@@ -403,6 +404,8 @@ mixed	lib/agentctl/dispatchrun.py:dispatched_run_id	7
 mixed	lib/agentctl/entrychecks.py:local_entry_checks	6
 mixed	lib/agentctl/entryfiles.py:decided_entry_files	4
 mixed	lib/agentctl/entryfiles.py:expire_entry_files	5
+mixed	lib/agentctl/envcheck.py:check_java	7
+mixed	lib/agentctl/envcheck.py:which_in	4
 mixed	lib/agentctl/eventprojection.py:_new_inbox_record	7
 mixed	lib/agentctl/explorer.py:_write_flips_asset	3
 mixed	lib/agentctl/explorer.py:explorer_file	10
@@ -782,11 +785,9 @@ mixed	lib/agentctl/tickservice.py:_service_status	6
 mixed	lib/agentctl/tickservice.py:waiting_service	4
 mixed	lib/agentctl/tickstate.py:write_snapshot	8
 mixed	lib/agentctl/timefmt.py:age_since	5
-mixed	lib/agentctl/tools.py:check_java	7
 mixed	lib/agentctl/tools.py:cmd_state	8
 mixed	lib/agentctl/tools.py:export_lines	5
 mixed	lib/agentctl/tools.py:vault_state	8
-mixed	lib/agentctl/tools.py:which_in	4
 mixed	lib/agentctl/treereview.py:TreeReview.by_git	6
 mixed	lib/agentctl/treereview.py:TreeReview.flagged	7
 mixed	lib/agentctl/treereview.py:TreeReview.in_use	7
@@ -869,7 +870,6 @@ fanout	lib/agentctl/storeapi.py	10
 fanout	lib/agentctl/storecmd.py	10
 fanout	lib/agentctl/storetoken.py	10
 fanout	lib/agentctl/superseded.py	11
-fanout	lib/agentctl/tools.py	15
 fanout	lib/agentctl/upkeep.py	14
 fanout	lib/agentctl/waiting.py	14
 fanout	lib/agentctl/watchtick.py	17
