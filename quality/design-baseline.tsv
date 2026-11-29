@@ -870,6 +870,6 @@ fanout	lib/agentctl/storetoken.py	10
 fanout	lib/agentctl/superseded.py	11
 fanout	lib/agentctl/upkeep.py	14
 fanout	lib/agentctl/waiting.py	14
-fanout	lib/agentctl/watchtick.py	17
+fanout	lib/agentctl/watchtick.py	16
 fanout	lib/agentctl/workflowdispatch.py	11
 distance	lib/agentctl	0.99

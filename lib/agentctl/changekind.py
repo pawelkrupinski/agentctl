@@ -11,6 +11,7 @@ from agentctl.queueslots import checker_alive
 from agentctl.redland import may_land_on_red, red_kind_of
 from agentctl.identitychange import identity_change
 from agentctl.agewords import fmt_age
+from agentctl.ports import RunsReader, TimeSource
 
 
 # ---------------------------------------------------------------- ONE CLASSIFIER (the owner, 2026-11-19: "fix that structurally")
@@ -142,7 +143,7 @@ def _verify_due(e: dict[str, Any], t: float) -> bool:
     return bool(e.get("verify")) and e.get("status") in ("queued", "checking") and not float(e.get("retry_after") or 0) > t
 
 
-def classify_change(e, facts, t=None, repo=None, store=None, *, clock, runs, production, identity_known):
+def classify_change(e: dict[str, Any], facts: dict[str, Any], t: float | None = None, repo: str | None = None, store: Any = None, *, clock: TimeSource, runs: RunsReader, production: dict[str, bool], identity_known: dict[Any, Any]) -> dict[str, Any]:
     """THE KIND of change entry e (or an item's data) under facts (queue_facts). Its red fix and gate fix are THE
     RED-LANDING RULE's (redland.may_land_on_red): with repo, read from the entry's commits' counting trailers. repo: also
     ask whether a queued change is an identity change (batch.identity_change, cached per entry and head) when nothing
@@ -158,6 +159,17 @@ def classify_change(e, facts, t=None, repo=None, store=None, *, clock, runs, pro
     return {"v": CHANGE_KIND_VERSION, "fixes": sorted(names), "reds": reds, "red_fix": red_fix, "gate_fix": gate_fix,
             "identity": identity, "backlog_batch": backlog_why, "push_batch": push_why, "verify": verify,
             "priority": priority, "rank": PRIORITY_RANK[priority]}
+
+
+def red_fix_in_flight(entries: list[dict[str, Any]], facts: dict[str, Any], t: float, *, clock: TimeSource, identity_known: dict[Any, Any], production: dict[str, bool], runs: RunsReader) -> bool:
+    """Whether an entry that is a red fix is open now (no backlog batch, not waiting out a retry).
+    NO PUSH BATCH UNDER A RED FIX IN FLIGHT (2026-11-19 10:37:14Z: push batch #48 formed 13 s before 08010c, a red
+    fix just verified, pushed; its push moved main under the batch's verify round, which passed at 10:46 and was
+    thrown away -- "main moved during its check: assembled again"). A red fix goes first and pushes alone, so a push
+    batch formed meanwhile is verified for nothing: none forms until the open red fixes are decided."""
+    return any(not e.get("backlog_batch") and not float(e.get("retry_after") or 0) > t
+               and classify_change(e, facts, t, clock=clock, runs=runs, production=production,
+                           identity_known=identity_known)["red_fix"] for e in entries)
 
 
 def kind_order(kinds, e):

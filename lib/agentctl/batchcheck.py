@@ -2,7 +2,6 @@
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
 from typing import Any
-from agentctl.clock import Clock
 from agentctl.govknobs import knob_check_lease_ttl
 from agentctl.waitingdir import waiting_state
 from agentctl.context import Context
@@ -11,12 +10,13 @@ from agentctl.leases import LeaseHold
 from agentctl.queueslots import tree_slot
 from agentctl.batchattempt import BatchCheck
 from agentctl.batchround import BatchRound
+from agentctl.ports import TimeSource
 
 
 BATCH_LEASE_MAX = 6 * 3600  # the batch executor's leases: its check (2 h) and its bisect (4 h), its machine's bounds
 
 
-def check_batch(repo: str, bid: str, clock: Clock, st: Any, *, ctx: Context) -> int:
+def check_batch(repo: str, bid: str, clock: TimeSource, st: Any, *, ctx: Context) -> int:
     """THE BATCH EXECUTOR (`waiting check-batch <id>`): holding check/batch-<id> and its tree's slot, it checks the
     assembled tip; pass -> pushing (the tick pushes); fail -> bisecting -> a confirmed culprit rejected and the passing
     prefix -> pushing (or assembling), every prefix passing -> assembling again (counted); stalled twice -> held."""

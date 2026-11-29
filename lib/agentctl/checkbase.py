@@ -2,14 +2,14 @@
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
 from typing import Any
-from agentctl.clock import Clock
 from agentctl.core import git, remote
 from agentctl.clones import fetch_main, note_clone_suspect
 from agentctl.queueinfra import FETCH_MAIN_FAILED, requeue_infra
 from agentctl.gitrepo import commit_known, is_ancestor
+from agentctl.ports import TimeSource
 
 
-def fetched_main(st: Any, repo: str, d: str, e: dict[str, Any], clock: Clock) -> str | None:
+def fetched_main(st: Any, repo: str, d: str, e: dict[str, Any], clock: TimeSource) -> str | None:
     """origin/main's sha after a fetch; None when it failed (the change requeued: never checked on a stale main)."""
     fetched, ferr = fetch_main(repo)  # a corruption signature marks the clone for repair (clone_heal_tick)
     if fetched:
@@ -20,7 +20,7 @@ def fetched_main(st: Any, repo: str, d: str, e: dict[str, Any], clock: Clock) ->
     return None
 
 
-def commits_here(st: Any, repo: str, d: str, e: dict[str, Any], clock: Clock) -> bool:
+def commits_here(st: Any, repo: str, d: str, e: dict[str, Any], clock: TimeSource) -> bool:
     """The change's commits are in the clone (phase 2: on the remote as land/<id>, fetched here); else it is requeued."""
     if commit_known(repo, e['head']):
         return True
@@ -47,7 +47,7 @@ def adopted_run(repo: str, e: dict[str, Any], rem: dict[str, Any], base: str) ->
                 and is_ancestor(repo, rem["base"], base))
 
 
-def round_base(st: Any, repo: str, d: str, e: dict[str, Any], clock: Clock) -> str | None:
+def round_base(st: Any, repo: str, d: str, e: dict[str, Any], clock: TimeSource) -> str | None:
     """The main the round checks on, with the change's commits here; None when either failed (the change requeued)."""
     base = fetched_main(st, repo, d, e, clock)
     return base if base is not None and commits_here(st, repo, d, e, clock) else None

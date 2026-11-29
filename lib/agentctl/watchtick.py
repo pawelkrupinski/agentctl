@@ -2,9 +2,9 @@
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
 import os
-from typing import Any, Optional, Sequence
+from typing import Any, Optional, Sequence, Unpack
+from agentctl.caches import WatchMemos
 from agentctl.statemachines import StaleVersion, TerminalState
-from agentctl.clock import Clock
 from agentctl.timefmt import age_since, iso_at
 from agentctl.watchknobs import (
     WATCH_TIMEOUT, knob_watch_conv_start, knob_watch_error_poll, knob_watch_follow_lease, knob_watch_poll,
@@ -23,10 +23,10 @@ from agentctl.redopen import red_attach
 from agentctl.cireport import ci_why
 from agentctl.worktreeclose import close_worktree
 from agentctl.coderestart import restart_if_changed
-from agentctl.ciruns import CiRuns
+from agentctl.ports import RunsReader, TimeSource
 
 
-def landed_fixes(repo: str, sha: str, fixes: Sequence[str], store: Any, *, runs: CiRuns) -> list[str]:
+def landed_fixes(repo: str, sha: str, fixes: Sequence[str], store: Any, *, runs: RunsReader) -> list[str]:
     """The runs named to verify: the caller's and the sha's own Fixes-Red trailers (those alone when they cannot be read)."""
     try:
         return sorted(set(fixes) | fixes_of(repo, [sha], store, runs=runs))
@@ -41,8 +41,8 @@ def decided_by_follower(sha: str, it: dict[str, Any]) -> int:
     return {"ok": 0, "red": 3}[watch_outcome(it)]
 
 
-def watch_unclaimed(repo: str, sha: str, pushed_at: float, clock: Clock, store: Any, o_r: str, flows: Any, how: Any,
-                    claim: "WatchClaim", close: Optional[str], fixes: Sequence[str], *, code_restart: dict[str, Any], missing_row_said: set[str], never_green_at: dict[Any, Any], retired: dict[Any, Any], runs: CiRuns) -> int:
+def watch_unclaimed(repo: str, sha: str, pushed_at: float, clock: TimeSource, store: Any, o_r: str, flows: Any, how: Any,
+                    claim: "WatchClaim", close: Optional[str], fixes: Sequence[str], *, code_restart: dict[str, Any], missing_row_said: set[str], never_green_at: dict[Any, Any], retired: dict[Any, Any], runs: RunsReader) -> int:
     """The watch run here: owned (one watcher per sha; on agentctl's new code it re-execs as `agentctl watch`), the claim
     kept when it is ours ("mine"), none when the store did not answer."""
     own = Owned("watch", f"{o_r}-{sha}", ["watch", "--repo", repo, "--sha", sha, "--pushed-at", str(pushed_at)]
@@ -60,8 +60,8 @@ def watch_unclaimed(repo: str, sha: str, pushed_at: float, clock: Clock, store: 
         own.release()
 
 
-def watch_landed(repo: str, sha: str, pushed_at: float | None, clock: Clock, store: Any, o_r: str | None = None,
-                 close: str | None = None, fixes: Sequence[str] = (), *, code_restart: dict[str, Any], missing_row_said: set[str], never_green_at: dict[Any, Any], retired: dict[Any, Any], runs: CiRuns) -> int:
+def watch_landed(repo: str, sha: str, pushed_at: float | None, clock: TimeSource, store: Any, o_r: str | None = None,
+                 close: str | None = None, fixes: Sequence[str] = (), *, code_restart: dict[str, Any], missing_row_said: set[str], never_green_at: dict[Any, Any], retired: dict[Any, Any], runs: RunsReader) -> int:
     """Watch Main and the convergence for a landed sha. 0 green (or nothing to watch), 3 red, 2 could not tell. OWNED
     (one watcher per sha; on agentctl's new code it re-execs as `agentctl watch`). fixes: the runs the landed commits'
     `Fixes-Red:` trailers name (the sha's own are read here too): each is verified against the new run (FIX OK / FIX
@@ -308,11 +308,11 @@ def _watch(repo, sha, pushed_at, o_r, flows, own, clock, fixes=(), claim=None, *
                      code_restart=code_restart).run()
 
 
-def cmd_watch(a: Any, clock: Any, store: Any, *, code_restart: dict[str, Any], missing_row_said: set[str], never_green_at: dict[Any, Any], retired: dict[Any, Any], runs: CiRuns) -> Any:
+def cmd_watch(a: Any, clock: Any, store: Any, *, runs: RunsReader, **memos: Unpack[WatchMemos]) -> Any:
     a.inbox_cwd = a.agent_cwd or a.close or a.repo or safe_cwd()  # its inbox entry routes to the agent's worktree
     repo = main_clone(a.repo or safe_cwd())
     os.chdir(repo)  # not the worktree: --close removes it, and so may its agent
-    return watch_landed(repo, a.sha, a.pushed_at, clock, store, close=a.close, fixes=a.fixes or (), code_restart=code_restart, missing_row_said=missing_row_said, never_green_at=never_green_at, retired=retired, runs=runs)
+    return watch_landed(repo, a.sha, a.pushed_at, clock, store, close=a.close, fixes=a.fixes or (), runs=runs, **memos)
 
 
 def tick_watches(clock, st, *, runs):

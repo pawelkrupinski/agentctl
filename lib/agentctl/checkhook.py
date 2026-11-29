@@ -10,6 +10,8 @@ from agentctl.entrychecks import run_entry_checks
 from agentctl.redgatereds import gate_reds
 from agentctl.checkmode import check_mode
 from agentctl.checkoutcome import judge_check_failure, requeued_for_infra
+from agentctl.machine import MachineProbe
+from agentctl.ports import RunsReader, TimeSource
 
 
 class HookChecks(NamedTuple):
@@ -22,7 +24,7 @@ class HookChecks(NamedTuple):
 
 
 def run_round_checks(st: Any, repo: str, d: str, e: dict[str, Any], tree: Any, base: str, head: str, adopted: dict[str, Any],
-                commits: Any, clock: Any, own: Any, *, machine: Any, missing_row_said: set[str], production: dict[str, bool], runs: Any, tick_facts: dict[str, Any]) -> HookChecks:
+                commits: Any, clock: TimeSource, own: Any, *, machine: MachineProbe, missing_row_said: set[str], production: dict[str, bool], runs: RunsReader, tick_facts: dict[str, Any]) -> HookChecks:
     """The hook's checks over the change, in the mode and governor class the gate's reds and its commits give. An infra
     failure (stalled, network, laptop, time cap) requeues."""
     reds = gate_reds(repo, runs=runs, missing_row_said=missing_row_said) if waiting_supported(repo) else set()

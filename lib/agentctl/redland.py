@@ -16,7 +16,6 @@ from agentctl.core import print_error, git, remote
 from agentctl.repos import red_repo_conf, red_repo_of
 from agentctl.trailers import commit_trailers, trailer_values
 from agentctl.redrepos import RED_WORKFLOWS_FILE, red_workflow_policy, red_workflows_on_main
-from agentctl.ciruns import CiRuns
 from agentctl.fixchange import fixes_named
 from agentctl.storetoken import no_vault
 from agentctl.fixerenv import BRIEF
@@ -25,6 +24,7 @@ from agentctl.land import tool_env
 from agentctl.redfixes import commit_fixes
 from agentctl.gitrepo import commit_files, commit_known, commit_message
 from agentctl.paths import state_root
+from agentctl.ports import RunsReader
 
 
 # ONE RULE (2026-11-26; batch #124's deadlock of 2026-11-25 was two of its copies disagreeing). Three copies decided it:
@@ -120,7 +120,7 @@ CommitFixes = tuple[str, bool, set[str]]  # (sha, touches production, the Fixes-
 
 
 def commit_rows(entry: dict[str, Any] | None, repo: str | None, commits: list[str] | None,
-                store: Any, *, runs: CiRuns, production: dict[str, bool]) -> list[CommitFixes] | None:
+                store: Any, *, runs: RunsReader, production: dict[str, bool]) -> list[CommitFixes] | None:
     """The change's commits as the rule reads them (`commits`, else the entry's when repo is given and it lists any),
     or None: unread (an item's data, an entry that lost its commits)."""
     if commits is None and repo and entry and entry.get("commits"):
@@ -146,7 +146,7 @@ def entry_commit_production(repo: str, entry: dict[str, Any] | None, c: str, kno
 
 
 def may_land_on_red(facts: dict[str, Any], entry: dict[str, Any] | None = None, repo: str | None = None,
-                    commits: list[str] | None = None, store: Any = None, *, runs: CiRuns,
+                    commits: list[str] | None = None, store: Any = None, *, runs: RunsReader,
                     production: dict[str, bool]) -> RedLanding:
     """THE RULE, for a change under facts (changekind.queue_facts: the gate's reds and the store's open reds). Its
     commits read (commit_rows), each production commit must carry a counting `Fixes-Red:` naming a gate red (the hook's

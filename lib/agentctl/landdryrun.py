@@ -4,17 +4,17 @@
 from typing import Any
 from agentctl.queueknobs import knob_baseline
 from agentctl.core import git, remote
-from agentctl.ciruns import CiRuns
 from agentctl.machine import MachineProbe
 from agentctl.land import REDGATE
 from agentctl.landnotlanded import refused
 from agentctl.landbaseline import NETWORK_SHAPED, judge_against_baseline
 from agentctl.landnetwork import network_requeue
 from agentctl.landchecksrun import check_hook
+from agentctl.ports import RunsReader
 
 
 def dry_run(repo: Any, hook: Any, head: Any, log_path: Any, attempt: Any, clock: Any, store: Any, mode: Any = "--range",
-            rechecked: Any = False, cls: Any = "check", a: Any = None, judged: Any = None, *, fix_replay_proofs: dict[Any, Any], machine: MachineProbe, missing_row_said: set[str], never_green_at: dict[Any, Any], retired: dict[Any, Any], runs: CiRuns) -> Any:
+            rechecked: Any = False, cls: Any = "check", a: Any = None, judged: Any = None, *, fix_replay_proofs: dict[Any, Any], machine: MachineProbe, missing_row_said: set[str], never_green_at: dict[Any, Any], retired: dict[Any, Any], runs: RunsReader) -> Any:
     """The repo hook's dry run over origin/main..head, admitted by the governor as a check (`red` for a fix of a red
     run), watched for a stall: None when it passed, else land's rc (0: handed to the queue as infra: clock, store)."""
     return DryRun(repo, hook, head, log_path, attempt, clock, store, mode, rechecked, cls, a, judged, machine=machine,
@@ -28,7 +28,7 @@ class DryRun:
 
     def __init__(self, repo: Any, hook: Any, head: Any, log_path: Any, attempt: Any, clock: Any, store: Any, mode: Any,
                  rechecked: Any, cls: Any, a: Any, judged: Any, *, machine: MachineProbe, fix_replay_proofs: dict[Any, Any],
-                 missing_row_said: set[str], never_green_at: dict[Any, Any], retired: dict[Any, Any], runs: CiRuns) -> None:
+                 missing_row_said: set[str], never_green_at: dict[Any, Any], retired: dict[Any, Any], runs: RunsReader) -> None:
         self.machine, self.fix_replay_proofs, self.missing_row_said = machine, fix_replay_proofs, missing_row_said
         self.never_green_at, self.retired, self.runs = never_green_at, retired, runs
         self.repo, self.hook, self.head, self.log_path, self.attempt = repo, hook, head, log_path, attempt

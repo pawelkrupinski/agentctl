@@ -18,7 +18,7 @@ from agentctl.gitrepo import commit_known
 from agentctl.repos import red_job_names, red_repo_of
 from agentctl.clones import RED_MAIN_REFETCH, fetch_main
 from agentctl.paths import reds_dir
-from agentctl.ciruns import CiRuns
+from agentctl.ports import RunsReader
 
 
 # -- fixes on their way: Fixes-Red changes in the queue, and Fixes-Red commits landed on main
@@ -254,7 +254,7 @@ def _run_step_record(d: dict[str, Any], rid: Any, *, runs: Any) -> dict[str, lis
     return rec  # type: ignore[no-any-return]
 
 
-def red_failed_steps(d: dict[str, Any], *, runs: CiRuns) -> list[str]:
+def red_failed_steps(d: dict[str, Any], *, runs: RunsReader) -> list[str]:
     """The steps that failed in red d's jobs on its newest run (by name): its `steps`, else the run's record
     (_run_step_record); [] when they cannot be read."""
     if d.get("steps"):
@@ -380,7 +380,7 @@ class JobReads:
         return [(f, True)]
 
 
-def _job_steps_text(workflow_text: Any, d: Any, *, runs: CiRuns) -> Any:
+def _job_steps_text(workflow_text: Any, d: Any, *, runs: RunsReader) -> Any:
     """The text of red d's failing job's failing steps; (unsure which) the whole workflow."""
     picked = red_failing_jobs(workflow_text, d)
     failing = red_failed_steps(d, runs=runs) if picked else []

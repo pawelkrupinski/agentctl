@@ -2,10 +2,10 @@
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
 from typing import Any, Optional
-from agentctl.clock import Clock
 from agentctl.waitingdir import ChangeRecords
 from agentctl.context import Context
 from agentctl.batchitem import batch_move
+from agentctl.ports import TimeSource
 
 
 def red_prechecked(d, st, it, members, tip, base, how, failed=None):
@@ -25,7 +25,7 @@ class BatchRound:
     """One run of the batch executor on its tree: the batch's item (read again after each step that may have moved it),
     its members and the tip, base and depth it checks. The stages (BatchCheckStage, BatchBisect) move it on."""
 
-    def __init__(self, repo: str, bid: str, clock: Clock, st: Any, d: str, tree: str, it: dict[str, Any],
+    def __init__(self, repo: str, bid: str, clock: TimeSource, st: Any, d: str, tree: str, it: dict[str, Any],
                  members: list[dict[str, Any]], *, ctx: Context):
         self.ctx = ctx
         self.repo, self.bid, self.clock, self.st, self.d, self.tree = repo, bid, clock, st, d, tree

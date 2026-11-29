@@ -9,12 +9,13 @@ from agentctl.queueenter import enqueue
 from agentctl.landuntil import land_until_done
 from agentctl.clock import Clock
 from agentctl.ciruns import CiRuns
+from agentctl.ports import RunsReader
 
 
 LAND_SUBCOMMANDS = {"status": "status", "hold": "pause", "release": "resume", "cancel": "cancel"}
 
 
-def land_queue_subcommand(a: Any, store: Any, *, clock: Clock, missing_row_said: set[str], runs: CiRuns) -> Any:
+def land_queue_subcommand(a: Any, store: Any, *, clock: Clock, missing_row_said: set[str], runs: RunsReader) -> Any:
     """`land status | hold | release | cancel <id>`: the queue (design §14.5)."""
     if a.lcmd == "cancel" and not a.entry:
         print("usage: agentctl land cancel <id>")

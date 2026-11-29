@@ -7,9 +7,8 @@ from typing import Any, Callable
 from agentctl.clock import epoch_now
 from agentctl.core import print_error
 from agentctl.forge import RUN_FIELDS, gh_json
+from agentctl.ports import Job, Run
 
-Run = dict[str, Any]  # a workflow run as gh lists it (RUN_FIELDS)
-Job = dict[str, Any]  # a run's job as `gh run view --json jobs` prints it
 
 
 # A WORKFLOW NOT ON MAIN HAS NO RUNS ON MAIN (2026-11-08 16:35-18:10: agentctl's gate list named identity-takes.yml before

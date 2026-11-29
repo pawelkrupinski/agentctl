@@ -3,11 +3,10 @@
 
 from typing import Any
 from agentctl.core import print_error
-from agentctl.ciwhy import gate_report_only
 from agentctl.redrecord import red_active, red_what
 from agentctl.redunits import gate_red_units, local_units
 from agentctl.reduntracked import red_untracked_runs
-from agentctl.redseen import predict_units
+from agentctl.redseen import gate_run_rows, outside_run_rows, predict_units
 from agentctl.redview import red_lines, red_view
 from agentctl.redrunview import red_view_of_units
 
@@ -28,9 +27,8 @@ class ReportHolders:
         self.untracked: dict[Any, Any] = {}
         try:  # who holds each red: its item in the store (the tick acts; ci-why only renders)
             mine = runs.main_runs_of(o_r)
-            rows = [(n, d, mine.gate.get(n, []), not gate_report_only(o_r, n, d, runs=runs, missing_row_said=missing_row_said)[0]) for n, d, _nw, _s in gate]
-            units = gate_red_units(o_r, rows, [(n, r, mine.outside.get(n, []), False) for n, r, _s, _c in others],
-                                   rereads=0 if summary else None)
+            rows = gate_run_rows(o_r, gate, mine, runs=runs, missing_row_said=missing_row_said)
+            units = gate_red_units(o_r, rows, outside_run_rows(others, mine), rereads=0 if summary else None)
             units += local_units(lrepo) + predict_units(o_r, bsnap)
             for u in units:
                 self.units_of.setdefault((u["workflow"], u["run"].get("databaseId")), []).append(u)

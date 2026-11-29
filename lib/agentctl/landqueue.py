@@ -10,11 +10,11 @@ from agentctl.landcancel import land_cancel_command
 from agentctl.landholdcmd import land_hold_command, land_release_command
 from agentctl.landstatus import land_status_command
 from agentctl.queuerepo import waiting_repo
-from agentctl.clock import Clock
+from agentctl.ports import RunsReader, TimeSource
 from agentctl.landawait import land_await, queue_checker
 
 
-def queue_command(a: argparse.Namespace, store: Any, *, clock: Any, missing_row_said: set[str], runs: Any) -> int:
+def queue_command(a: argparse.Namespace, store: Any, *, clock: TimeSource, missing_row_said: set[str], runs: RunsReader) -> int:
     """The land queue's commands (`land status | hold | release | cancel`, and the processor's children: a change's or
     the service): every `waiting` subcommand but `run` (the processor), `await` and the checkers (cmd_waiting)."""
     repo = waiting_repo(a)
@@ -32,7 +32,7 @@ def queue_command(a: argparse.Namespace, store: Any, *, clock: Any, missing_row_
     return 2
 
 
-def waiting_command(a: argparse.Namespace, clock: Clock, store: Any, run_processor: Callable[..., int], *, ctx: Context) -> int:
+def waiting_command(a: argparse.Namespace, clock: TimeSource, store: Any, run_processor: Callable[..., int], *, ctx: Context) -> int:
     """Every `waiting` subcommand: `run` starts the processor (run_processor(repo, once=, service=)), `await` is land's wait
     on its entry, resumed after a restart on new code, `check` / `check-batch` the checkers, the rest queue_command."""
     if a.wcmd == "run":

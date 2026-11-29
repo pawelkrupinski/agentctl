@@ -12,9 +12,10 @@ from agentctl.landstatusline import gate_status_line, land_status_header, land_s
 from agentctl.landstatusentry import land_status_entry
 from agentctl.batch import batch_row_ids
 from agentctl.redgatereds import gate_reds
+from agentctl.ports import RunsReader, TimeSource
 
 
-def land_status_command(a: argparse.Namespace, repo: str, d: str, st: Any, *, clock: Any, missing_row_said: set[str], runs: Any) -> int:
+def land_status_command(a: argparse.Namespace, repo: str, d: str, st: Any, *, clock: TimeSource, missing_row_said: set[str], runs: RunsReader) -> int:
     """`land status [<id>]`: one change, open or decided (A VERDICT IS DURABLE), else the whole queue."""
     try:  # the store's reads are bounded (cli waited_on): one that does not answer fails the command fast, saying which
         if getattr(a, "entry", None):

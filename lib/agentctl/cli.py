@@ -29,4 +29,4 @@ def main(argv: list[str] | None = None, clock: Clock | None = None, runner: Proc
     if args == ["--selftest"]:
         return selftest(clock, ctx.runs, main)
     a = parser().parse_args(argv)
-    return run_command(a, command_handlers(clock, store, registry, ctx, inputs)[a.cmd], store)
+    return run_command(a, command_handlers(store, registry, ctx, inputs)[a.cmd], store)

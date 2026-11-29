@@ -10,7 +10,6 @@ from agentctl.statefile import note_failure, read_record, write_json
 from agentctl.core import attempt, print_error, git, remote
 from agentctl.trailers import trailer_format, trailer_values
 from agentctl.inboxentry import inbox_write
-from agentctl.ciruns import CiRuns
 from agentctl.redfixread import (
     FIX_REPO_PATH, FIX_SPEC_FILE, FIX_UNREAD_DOC, FIX_UNREAD_TOP, FIX_WORKFLOW_FILE, fix_job_steps, fix_show,
     fix_show_many, fix_step_failed, fix_tree_files, red_failed_steps, red_failing_jobs, red_job_reads,
@@ -18,6 +17,7 @@ from agentctl.redfixread import (
 from agentctl.redrecord import red_names, red_what
 from agentctl.gitrepo import commit_files, commit_known
 from agentctl.paths import reds_dir
+from agentctl.ports import RunsReader
 
 
 def landed_fix_commits(store, repo, *, runs):
@@ -117,7 +117,7 @@ class FixValues:
     """The `Fixes-Red:` values of one commit judged against the reds they name: the values that count (ok), those that
     do not (bad: value -> why), and the verdicts to cache (fresh)."""
 
-    def __init__(self, repo: Any, sha: Any, items: Any, ok: Any, bad: Any, *, runs: CiRuns) -> None:
+    def __init__(self, repo: Any, sha: Any, items: Any, ok: Any, bad: Any, *, runs: RunsReader) -> None:
         self.runs = runs
         self.repo, self.sha, self.items, self.ok, self.bad = repo, sha, items, ok, bad
         self.fresh: dict[str, Any] = {}
@@ -258,7 +258,7 @@ def red_own_code(repo: str, sha: str, wf: tuple[str, str], part: str, own: list[
     return {p for p in named if not re.search(rf"(?<![\w/.-]){re.escape(p)}(?![\w-])", others)}
 
 
-def red_link_reads(repo: str, sha: str, d: dict[str, Any], *, runs: CiRuns, link_reads: LinkReadsCache) -> LinkReads | None:
+def red_link_reads(repo: str, sha: str, d: dict[str, Any], *, runs: RunsReader, link_reads: LinkReadsCache) -> LinkReads | None:
     """(its workflow file, its failing steps' failing part, {paths only its failing steps name}) read at commit sha;
     None when no failing step can be told there (the workflow or the step unread)."""
     k = (d.get("key"), sha)
@@ -267,7 +267,7 @@ def red_link_reads(repo: str, sha: str, d: dict[str, Any], *, runs: CiRuns, link
     return link_reads[k]
 
 
-def red_link_read(repo: str, sha: str, d: dict[str, Any], *, runs: CiRuns) -> LinkReads | None:
+def red_link_read(repo: str, sha: str, d: dict[str, Any], *, runs: RunsReader) -> LinkReads | None:
     wf = red_workflow_file(repo, sha, d, fix_tree_files(repo, sha))
     if not wf:
         return None
@@ -279,7 +279,7 @@ def red_link_read(repo: str, sha: str, d: dict[str, Any], *, runs: CiRuns) -> Li
     return wf[0], part, red_own_code(repo, sha, wf, part, own)
 
 
-def red_commit_link(repo: str, c: str, d: dict[str, Any], rd: LinkReads, *, runs: CiRuns) -> str | None:
+def red_commit_link(repo: str, c: str, d: dict[str, Any], rd: LinkReads, *, runs: RunsReader) -> str | None:
     """How commit c links red d (its link reads rd), or None."""
     wf, _part, code = rd
     changed = set(fix_changed(repo, c))
@@ -298,7 +298,7 @@ def red_link_base(repo: str, d: dict[str, Any]) -> str:
     return str(sha or (d.get("last_run") or {}).get("headSha") or "")
 
 
-def red_change_link(repo: str | None, d: dict[str, Any], commits: list[str], *, runs: CiRuns, link_reads: LinkReadsCache) -> str | None:
+def red_change_link(repo: str | None, d: dict[str, Any], commits: list[str], *, runs: RunsReader, link_reads: LinkReadsCache) -> str | None:
     """How these commits link outside red d without a trailer (LINK_STEP, LINK_CODE), or None."""
     sha = red_link_base(repo, d) if repo and commits else ""
     try:

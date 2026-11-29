@@ -13,7 +13,7 @@ from agentctl.joblog import fetch_failed_log
 from agentctl.hookoutput import failure_keys, jobs_of_out, log_jobs, test_keys
 from agentctl.ciwhy import gate_runs
 from agentctl.paths import reds_dir
-from agentctl.ciruns import CiRuns
+from agentctl.ports import RunsReader
 
 
 CHECK_TIMEOUT = re.compile(r"ran past \d+ minutes and were stopped")
@@ -53,7 +53,7 @@ def run_failure_keys(o_r: str, run_id: Any) -> set[str]:
     return keys
 
 
-def base_failure_keys(st: Any, repo: str, d: str, e: Entry, base: str, now: float, *, runs: CiRuns) -> dict[str, str]:
+def base_failure_keys(st: Any, repo: str, d: str, e: Entry, base: str, now: float, *, runs: RunsReader) -> dict[str, str]:
     """{key: where} failing on the change's base: main's red gate runs, and other changes' failed checks on this
     base (a different head) in the last day."""
     out = gate_failure_keys(repo, runs=runs)
@@ -70,7 +70,7 @@ def on_gate_run(where: str) -> bool:
     return where.endswith(GATE_RUN_WHERE)
 
 
-def gate_failure_keys(repo: str, *, runs: CiRuns) -> dict[str, str]:
+def gate_failure_keys(repo: str, *, runs: RunsReader) -> dict[str, str]:
     """{key: where} of main's red gate runs."""
     out: dict[str, str] = {}
     try:
@@ -86,7 +86,7 @@ def gate_failure_keys(repo: str, *, runs: CiRuns) -> dict[str, str]:
     return out
 
 
-def failed_gate_runs(o_r: str, *, runs: CiRuns) -> list[tuple[str, Entry]]:
+def failed_gate_runs(o_r: str, *, runs: RunsReader) -> list[tuple[str, Entry]]:
     """(workflow, its newest decided run) of each gate workflow whose run did not pass; none for an ungated repo."""
     if not gated_repo(o_r):
         return []
@@ -142,7 +142,7 @@ def head_only(keys: dict[str, str], known: dict[str, str], own_paths: Optional[s
 
 
 def judge_failure(st: Any, repo: str, d: str, e: Entry, base: str, out: Optional[str], now: float,
-                  own_paths: Optional[set[str]] = None, *, runs: CiRuns) -> tuple[str, Any]:
+                  own_paths: Optional[set[str]] = None, *, runs: RunsReader) -> tuple[str, Any]:
     """('base', {key: where}) when every failing job's tests fail on the base too; ('unrun', [names]) when what fails
     only on the head is script tests its base never ran (A TEST ITS BASE NEVER RAN IS NOBODY'S YET; own_paths: the
     change's paths, None when unread); else ('head', [what is the change's own]). The head's keys are kept on the

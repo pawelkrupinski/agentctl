@@ -10,6 +10,7 @@ from agentctl.redrecord import red_what
 from agentctl.redfixcheck import fix_reaches_red
 from agentctl.redopen import red_open
 from agentctl.redfixbetween import fix_between, run_workflows
+from agentctl.ports import InboxSink, RunsReader
 
 
 RED_MAIN_VERIFY_STATES = ("offered", "leased", "fix-pending", "blocked-external")
@@ -39,7 +40,7 @@ def _main_moved(repo: Any, d: Any) -> Any:
     return main, (r.stdout.split() if r.returncode == 0 else [])
 
 
-def red_main_verify(store: Any, it: Any, repo: Any, o_r: Any, t: Any, *, inbox: Any, runs: Any) -> Any:
+def red_main_verify(store: Any, it: Any, repo: Any, o_r: Any, t: Any, *, inbox: InboxSink, runs: RunsReader) -> Any:
     d = it["data"]
     if not _main_verify_due(it, repo, t):
         return []
@@ -66,7 +67,7 @@ def _flake_pass(d: Any, snap: Any) -> Any:
     return last if last.get("conclusion") == "success" else None
 
 
-def _unfixed_pass(repo: Any, d: Any, last: Any, facts: Any, *, runs: Any) -> bool:
+def _unfixed_pass(repo: Any, d: Any, last: Any, facts: Any, *, runs: RunsReader) -> bool:
     """Passed with no commit between that can have fixed it (and the commits between were readable)."""
     rec = {"runs": d.get("runs"), "job": d.get("job"), "line": d.get("line"), "workflow": d.get("workflow")}
     vals = sorted(set().union(*[v for _s, _c, v, _t in facts.get("landed") or []])) if facts.get("landed") else []
@@ -75,7 +76,7 @@ def _unfixed_pass(repo: Any, d: Any, last: Any, facts: Any, *, runs: Any) -> boo
     return known and not fixed_by
 
 
-def red_flake_check(store: Any, it: Any, snap: Any, repo: Any, facts: Any, *, inbox: Any, runs: Any) -> Any:
+def red_flake_check(store: Any, it: Any, snap: Any, repo: Any, facts: Any, *, inbox: InboxSink, runs: RunsReader) -> Any:
     """A test red that cleared with no commit between that can have fixed it: a FLAKE, its own red (determinism tier,
     lowest priority), open until a fix for it lands and a run proves it."""
     d = it["data"]

@@ -13,13 +13,14 @@ from agentctl.clihandlerstools import tools_handlers
 from agentctl.clihandlersrecords import records_handlers
 from agentctl.clihandlersloop import loop_handlers
 from agentctl.clihandlerslanding import landing_handlers
+from agentctl.invariantinputs import InvariantInputs
 
 
-def command_handlers(clock: Any, store: Any, registry: ConditionRegistry, ctx: Context,
-                     inputs: Any) -> dict[str, Handler]:
+def command_handlers(store: Any, registry: ConditionRegistry, ctx: Context, inputs: InvariantInputs) -> dict[str, Handler]:
     """Every command's handler by name: the machine, records, loop and landing families'."""
-    return {**tools_handlers(), **machine_handlers(store, ctx.machine, clock, ctx.runner), **records_handlers(store, clock),
-            **loop_handlers(clock, store, registry, ctx, inputs), **landing_handlers(clock, store, ctx)}
+    return {**tools_handlers(), **machine_handlers(store, ctx.machine, inputs.clock, ctx.runner),
+            **records_handlers(store, inputs.clock), **loop_handlers(inputs.clock, store, registry, ctx, inputs),
+            **landing_handlers(inputs.clock, store, ctx)}
 
 
 def run_command(a: argparse.Namespace, handler: Handler, store: Any) -> Any:

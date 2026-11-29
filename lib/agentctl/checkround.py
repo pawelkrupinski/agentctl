@@ -9,9 +9,11 @@ from agentctl.redland import may_land_on_red
 from agentctl.changekind import facts_for
 from agentctl.redgatereds import gate_reds
 from agentctl.checkpass import run_check_round
+from agentctl.machine import MachineProbe
+from agentctl.ports import RunsReader, TimeSource
 
 
-def check_entry(repo: str, eid: str, clock: Any, store: Any, *, machine: Any, missing_row_said: set[str], policy_said: dict[Any, Any], production: dict[str, bool], runs: Any, tick_facts: dict[str, Any]) -> int:
+def check_entry(repo: str, eid: str, clock: TimeSource, store: Any, *, machine: MachineProbe, missing_row_said: set[str], policy_said: dict[Any, Any], production: dict[str, bool], runs: RunsReader, tick_facts: dict[str, Any]) -> int:
     """THE EXECUTOR of one change's checks (`waiting check <id>`, detached): holding check/<entry> and a check tree slot
     (leases), it takes the change to checking and leaves it checked (with the tip and base it passed on), rejected (a
     test failure, a conflict) or queued again (infra). It never pushes: the tick does (push_change)."""

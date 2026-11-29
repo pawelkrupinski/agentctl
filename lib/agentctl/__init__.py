@@ -24,7 +24,7 @@ MODULES = ("caches", "procrunner", "conditionregistry", "escalationtable", "pspa
            "eventreader", "timelinecmd", "landhold", "logrotate", "serverhousekeeping", "storetoken", "fixersession",
            "fixerenv", "testtmp", "queuehold", "procwatch", "clihandler", "queuerepo", "landstash",
            "fixerdispatchblock", "forgeapi", "forge", "gating", "joblog", "hookoutput", "deletions", "redrepos",
-           "cistate", "gatesummary", "runverdict", "owned", "stats", "checkrunjobs", "ciruns", "context",
+           "cistate", "gatesummary", "runverdict", "owned", "stats", "checkrunjobs", "ports", "ciruns", "context",
            "notifyurl", "redretired", "ciwhy", "redfixread", "outsideflows", "queuefailure", "onmain", "worktrees",
            "worktreelife", "fixerblockers", "runowners", "workflowdispatch", "lander", "conditions", "serverclone",
            "recordingpins", "queuestall", "batchitem", "blameopen", "selfci", "runexplain", "runsigs", "redrecord",

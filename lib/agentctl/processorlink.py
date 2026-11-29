@@ -10,7 +10,6 @@ from typing import Any
 from agentctl.statefile import unlink_file
 from agentctl.selfcode import TOOL_PATH
 from agentctl.statemachines import machine_state
-from agentctl.clock import Clock
 from agentctl.queueknobs import knob_waiting_timeout
 from agentctl.core import print_error, spawn_detached
 from agentctl.repos import slug
@@ -21,6 +20,7 @@ from agentctl.storetoken import (
     token_sock_path)
 from agentctl.owned import Owned, backoff
 from agentctl.coderestart import restart_if_changed
+from agentctl.ports import TimeSource
 
 
 def processor_owned(d: str, repo: str | None = None) -> Owned:
@@ -46,7 +46,7 @@ def spawn_waiting_processor(repo: str) -> None:
 class TokenDrop:
     """The processor's end of the hand-off."""
 
-    def __init__(self, d: str, o_r: str, clock: Clock) -> None:
+    def __init__(self, d: str, o_r: str, clock: TimeSource) -> None:
         self.path, self.o_r, self.clock = token_sock_path(d), o_r, clock
         self.sock: socket.socket | None = None
         self.thread: threading.Thread | None = None
@@ -144,7 +144,7 @@ def offer_token(repo: str) -> bool:
         return False
 
 
-def await_entry(repo: str, eid: str, clock: Clock, store: Any, restarts: dict[str, Any],
+def await_entry(repo: str, eid: str, clock: TimeSource, store: Any, restarts: dict[str, Any],
                 close: str | None = None) -> tuple[int, str | None, float | None]:
     """Block until the entry lands or is rejected: (rc, landed sha, pushed_at). Restarts a dead processor. OWNED (one
     awaiter per entry; on agentctl's new code it re-execs as `agentctl waiting await <entry>`, which then watches)."""
@@ -201,7 +201,7 @@ def _settled(it: dict[str, Any]) -> tuple[int, str | None, float | None] | None:
     return _rejected_outcome(state, data) if machine_state("change", state).terminal else None
 
 
-def _await_entry(repo: str, eid: str, own: Owned, clock: Clock, store: Any,
+def _await_entry(repo: str, eid: str, own: Owned, clock: TimeSource, store: Any,
                  restarts: dict[str, Any]) -> tuple[int, str | None, float | None]:
     """The change's STORE ITEM decides (a RemoteStore on the laptop): an entry's JSON is only on the host whose queue
     runs it -- ci-runner's for every change since ONE QUEUE (2026-11-16: `waiting await` on the laptop crashed with

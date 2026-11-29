@@ -1,7 +1,6 @@
 # agentctl, part `redfixes`: a red's candidate fixes: queued and landed Fixes-Red changes, refuted and set-aside ones, a fix on main.
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
-from agentctl.ciruns import CiRuns
 from agentctl.clock import epoch_now
 import re
 import time
@@ -20,15 +19,16 @@ from agentctl.ids import entry_stamp_epoch
 from agentctl.core import remote
 from agentctl.fixchange import CHANGE_ENDED, red_change
 from agentctl.onmain import landed_state
+from agentctl.ports import RunsReader
 
 
-def commit_fixes(repo: str, sha: str, store: Any, *, runs: CiRuns) -> set[str]:
+def commit_fixes(repo: str, sha: str, store: Any, *, runs: RunsReader) -> set[str]:
     """The `Fixes-Red:` values of commit sha that count as fixes (fix_check)."""
     vals = commit_trailer_values(repo, sha, "Fixes-Red")
     return fix_check(repo, sha, vals, store, runs=runs)[0] if vals else set()
 
 
-def _commit_fixes(repo: Any, c: Any, store: Any, *, runs: CiRuns, trailer_fixes: dict[Any, Any]) -> Any:
+def _commit_fixes(repo: Any, c: Any, store: Any, *, runs: RunsReader, trailer_fixes: dict[Any, Any]) -> Any:
     """The runs commit c's Fixes-Red trailers name that count (cached per commit)."""
     if c not in trailer_fixes:
         trailer_fixes[c] = sorted(commit_fixes(repo, c, store, runs=runs))  # only those that count
@@ -58,7 +58,7 @@ def _open_untrailered(e: Any, fx: Any) -> Any:
     return not fx and e.get("status") in FIX_OPEN
 
 
-def _queue_facts(repo: Any, store: Any, *, runs: CiRuns, trailer_fixes: dict[Any, Any]) -> Any:
+def _queue_facts(repo: Any, store: Any, *, runs: RunsReader, trailer_fixes: dict[Any, Any]) -> Any:
     """(the queue's changes that name fixes, those that name none but are open, why the queue could not be read)."""
     entries: list[Any] = []
     untrailered: list[Any] = []
@@ -187,7 +187,7 @@ class FixCandidates:
     """The fixes that may be on their way for one red, best first: a method per source (the queue's changes, the
     untrailered ones editing the red's own workflow, the commits landed on main, its fixers' verdicts)."""
 
-    def __init__(self, d: Any, facts: Any, *, runs: CiRuns, link_reads: dict[Any, Any]) -> None:
+    def __init__(self, d: Any, facts: Any, *, runs: RunsReader, link_reads: dict[Any, Any]) -> None:
         self.runs, self.link_reads = runs, link_reads
         self.d, self.facts = d, facts
         self.names = red_names(d) | set((facts.get("key_runs") or {}).get(d.get("key")) or [])
@@ -283,7 +283,7 @@ def _newer_undecided(r: Any, own: Any, base: Any) -> Any:
                 or int(r.get("databaseId") or 0) <= int(own.get("databaseId") or 0) or r["headSha"] == base)
 
 
-def _reaching_commit(repo: Any, base: Any, head: Any, d: Any, *, runs: CiRuns) -> Any:
+def _reaching_commit(repo: Any, base: Any, head: Any, d: Any, *, runs: RunsReader) -> Any:
     """The first commit since base up to head that reaches red d's failing job (fix_reaches_red), else None."""
     got = git(repo, "rev-list", "--max-count=50", f"{base}..{head}", check=False)
     return next((sha for sha in (got.stdout.split() if got.returncode == 0 else []) if fix_reaches_red(repo, sha, d, runs=runs)), None)

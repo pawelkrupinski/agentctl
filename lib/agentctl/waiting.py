@@ -12,13 +12,13 @@ from agentctl.gitrepo import is_ancestor
 from agentctl.trailers import commit_trailer_values
 from agentctl.repos import server_repo, slug
 from agentctl.waitingdir import ChangeRecords, entry_final, waiting_state, wlog
-from agentctl.ciruns import CiRuns
 from agentctl.conflicts import pick
 from agentctl.queueslots import entry_owned, queue_verdict, set_change
 from agentctl.queuerecheck import same_change_source
 from agentctl.redland import may_land_on_red
 from agentctl.changekind import facts_for
 from agentctl.dispatchrun import cancel_run
+from agentctl.ports import RunsReader
 
 
 WAITING_HELP = """The processor (one loop of ticks, launchd net.bitcashier.agentctl-waiting) and its queue: every landed change is
@@ -61,14 +61,14 @@ def waiting_commits(repo, base, head):
 # #2896 `red fix of 2896 (gate)` -- the red item's names -- while this rule read only the gate's newest runs (#2897,
 # #2898) and kept the fix on `waiting` beside a non-fix change: a batch assembles only what may land on red, so the
 # fix waited for the green only it could bring (watchdog WR).
-def must_wait(repo: str, commits: list[str], reds: set[str], store: Any, *, tick_facts: dict[str, Any], runs: CiRuns,
+def must_wait(repo: str, commits: list[str], reds: set[str], store: Any, *, tick_facts: dict[str, Any], runs: RunsReader,
               production: dict[str, bool]) -> bool:
     """A production commit with no Fixes-Red: naming a red run waits; tools-only and declared fixes go (the hook's rule).
     A red run is one of the gate's (`reds`) or any name of an open gate red in the store."""
     return must_wait_why(repo, commits, reds, store, tick_facts=tick_facts, runs=runs, production=production) is not None
 
 
-def must_wait_why(repo: str, commits: list[str], reds: set[str], store: Any, *, tick_facts: dict[str, Any], runs: CiRuns,
+def must_wait_why(repo: str, commits: list[str], reds: set[str], store: Any, *, tick_facts: dict[str, Any], runs: RunsReader,
                   production: dict[str, bool]) -> str | None:
     """None when the commits may land on the gate's red (`reds`; or it is green), else why the first that may not
     waits, in words: THE RED-LANDING RULE (redland.may_land_on_red)."""

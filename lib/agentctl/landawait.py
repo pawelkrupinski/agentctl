@@ -4,7 +4,6 @@
 import argparse
 import os
 from typing import Any
-from agentctl.clock import Clock
 from agentctl.clones import main_clone
 from agentctl.context import Context
 from agentctl.processorlink import await_entry
@@ -13,16 +12,17 @@ from agentctl.checkround import check_entry
 from agentctl.batchcheck import check_batch
 from agentctl.queuerepo import waiting_repo
 from agentctl.ciruns import CiRuns
+from agentctl.ports import TimeSource
 
 
-def queue_checker(a: argparse.Namespace, clock: Clock, store: Any, *, ctx: Context) -> int:
+def queue_checker(a: argparse.Namespace, clock: TimeSource, store: Any, *, ctx: Context) -> int:
     """`waiting check <id>` (one queued change's checker) or `waiting check-batch <id>` (the batch's executor): the
     processor starts them, detached."""
     repo = main_clone(waiting_repo(a))
     return check_entry(repo, a.entry, clock, store, machine=ctx.machine, missing_row_said=ctx.caches.missing_row_said, policy_said=ctx.caches.policy_said, production=ctx.caches.production, runs=ctx.runs, tick_facts=ctx.caches.tick_facts) if a.wcmd == "check" else check_batch(repo, a.entry, clock, store, ctx=ctx)
 
 
-def land_await(a: argparse.Namespace, repo: str, clock: Clock, store: Any, *, code_restart: dict[str, Any], missing_row_said: set[str], never_green_at: dict[Any, Any], retired: dict[Any, Any], runs: CiRuns) -> int:
+def land_await(a: argparse.Namespace, repo: str, clock: TimeSource, store: Any, *, code_restart: dict[str, Any], missing_row_said: set[str], never_green_at: dict[Any, Any], retired: dict[Any, Any], runs: CiRuns) -> int:
     """`waiting await`: land's wait on its entry, resumed after a restart on new code."""
     a.inbox_cwd = a.close or a.repo
     repo = main_clone(repo)

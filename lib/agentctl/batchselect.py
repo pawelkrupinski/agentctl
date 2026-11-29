@@ -12,7 +12,7 @@ from agentctl.batchitem import current_batch
 from agentctl.queueslots import checker_alive
 from agentctl.queuerecheck import verdict_kept
 from agentctl.identitychange import identity_model_commits
-from agentctl.changekind import classify_change, facts_for
+from agentctl.changekind import facts_for, red_fix_in_flight
 from agentctl.overlapcheck import overlap_hold
 from agentctl.backlogbatchable import backlog_batchable, kind_of
 
@@ -90,17 +90,6 @@ def push_batchable(st, repo, d, e, t, main, facts=None, *, clock, identity_known
     return e.get("status") == "queued" and _queued_owes_verify_round(st, e)
 
 
-def _red_fix_in_flight(entries: Any, facts: Any, t: Any, *, clock: Any, identity_known: dict[Any, Any], production: dict[str, bool], runs: Any) -> Any:
-    """Whether an entry that is a red fix is open now (no backlog batch, not waiting out a retry).
-    NO PUSH BATCH UNDER A RED FIX IN FLIGHT (2026-11-19 10:37:14Z: push batch #48 formed 13 s before 08010c, a red
-    fix just verified, pushed; its push moved main under the batch's verify round, which passed at 10:46 and was
-    thrown away -- "main moved during its check: assembled again"). A red fix goes first and pushes alone, so a push
-    batch formed meanwhile is verified for nothing: none forms until the open red fixes are decided."""
-    return any(not e.get("backlog_batch") and not float(e.get("retry_after") or 0) > t
-               and classify_change(e, facts, t, clock=clock, runs=runs, production=production,
-                           identity_known=identity_known)["red_fix"] for e in entries)
-
-
 def push_candidates(repo, d, reds, st, t=None, facts=None, *, ctx):
     """The changes a push batch takes now, oldest first, at most BACKLOG_BATCH_MAX: every change owing a round on main
     (push_batchable) and, with one at least, the queued ones a backlog batch would take (batch_queued); [] at red,
@@ -108,7 +97,7 @@ def push_candidates(repo, d, reds, st, t=None, facts=None, *, ctx):
     if reds:
         return []
     t, facts, entries = batch_round(d, reds, st, t, facts, ctx.caches.tick_facts)
-    if _red_fix_in_flight(entries, facts, t, clock=ctx.clock, identity_known=ctx.caches.identity_known, production=ctx.caches.production, runs=ctx.runs):
+    if red_fix_in_flight(entries, facts, t, clock=ctx.clock, identity_known=ctx.caches.identity_known, production=ctx.caches.production, runs=ctx.runs):
         return []
     main = git(repo, "rev-parse", f"{remote()}/main", check=False).stdout.strip()
     owing = [e for e in entries if push_batchable(st, repo, d, e, t, main, facts, clock=ctx.clock, identity_known=ctx.caches.identity_known, kept_known=ctx.caches.kept_known, missing_row_said=ctx.caches.missing_row_said, production=ctx.caches.production, runs=ctx.runs, tick_facts=ctx.caches.tick_facts)]

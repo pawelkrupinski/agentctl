@@ -8,7 +8,7 @@ mypy-errors	alerts	51
 mypy-errors	ask	23
 mypy-errors	askreddecide	4
 mypy-errors	authorliveness	5
-mypy-errors	backlogbatchable	4
+mypy-errors	backlogbatchable	3
 mypy-errors	batch	6
 mypy-errors	batchassemble	4
 mypy-errors	batchassembled	3
@@ -30,11 +30,11 @@ mypy-errors	batchprecheck	6
 mypy-errors	batchpush	7
 mypy-errors	batchpushready	7
 mypy-errors	batchpushrun	4
-mypy-errors	batchredfixes	2
+mypy-errors	batchredfixes	1
 mypy-errors	batchround	4
 mypy-errors	batchrounds	9
 mypy-errors	batchrun	10
-mypy-errors	batchselect	19
+mypy-errors	batchselect	18
 mypy-errors	batchstarted	11
 mypy-errors	batchstate	5
 mypy-errors	batchtick	2
@@ -55,7 +55,7 @@ mypy-errors	branchroute	9
 mypy-errors	branchsettle	4
 mypy-errors	buildview	16
 mypy-errors	changefields	7
-mypy-errors	changekind	19
+mypy-errors	changekind	17
 mypy-errors	changelap	2
 mypy-errors	changerows	1
 mypy-errors	changesubmit	12
@@ -252,7 +252,7 @@ mypy-errors	processorlink	16
 mypy-errors	processorloop	4
 mypy-errors	queue	21
 mypy-errors	queuebatchfirst	4
-mypy-errors	queuechangepass	4
+mypy-errors	queuechangepass	3
 mypy-errors	queuechangestart	7
 mypy-errors	queuechangewaits	6
 mypy-errors	queueenter	12
@@ -307,7 +307,7 @@ mypy-errors	redfixes	24
 mypy-errors	redfixheld	4
 mypy-errors	redfixinvariant	4
 mypy-errors	redfixread	7
-mypy-errors	redfixstall	5
+mypy-errors	redfixstall	4
 mypy-errors	redfixview	3
 mypy-errors	redgate	12
 mypy-errors	redgatelabels	7
@@ -377,7 +377,7 @@ mypy-errors	redwaits	6
 mypy-errors	redworkflowname	4
 mypy-errors	remotestore	22
 mypy-errors	repodispatchoff	3
-mypy-errors	reportholders	7
+mypy-errors	reportholders	6
 mypy-errors	repos	27
 mypy-errors	reverts	45
 mypy-errors	runexplain	14

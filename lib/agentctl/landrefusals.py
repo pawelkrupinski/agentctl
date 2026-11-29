@@ -70,3 +70,13 @@ def land_owner_only(repo: Any) -> Any:
     except (Exception, SystemExit):
         owner_only = False
     return owner_only and in_fixer()
+
+
+def land_owner_refusal(repo: str) -> int | None:
+    """The exit code of a land refused because `repo` is owner-only (its verdict printed), or None."""
+    if not land_owner_only(repo):
+        return None
+    print(f"NOT LANDED: {slug(repo)} is owner-only (red-repos.json): a red fixer never lands or pushes there. File "
+          "your prepared branch with `~/bin/agentctl red owner-push <run> --note \"<what; which units restart>\"` and "
+          "end with `BLOCKED ON OWNER: <its one-liner>`.")
+    return 1

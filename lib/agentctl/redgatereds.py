@@ -3,13 +3,13 @@
 
 from agentctl.core import print_error
 from agentctl.repos import gated_repo, slug
-from agentctl.ciruns import CiRuns
 from agentctl.ciwhy import gate_report_only, gate_runs
 from agentctl.redrecord import RedEpisode, streak_budget
 from agentctl.waiting import UnreadGate
+from agentctl.ports import RunsReader
 
 
-def gate_reds(repo: str, *, runs: CiRuns, missing_row_said: set[str]) -> set[str]:
+def gate_reds(repo: str, *, runs: RunsReader, missing_row_said: set[str]) -> set[str]:
     """The ids (run numbers and run ids) of the gating workflows' red runs on main; empty when green or not gated. A
     report-only red (gate_report_only: red only in the registry's unproven jobs) holds no push.
     When the gate cannot be read: {GATE_UNREAD}, which every caller takes as RED -- a production change waits, the

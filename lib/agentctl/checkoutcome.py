@@ -2,7 +2,6 @@
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
 from typing import Any
-from agentctl.clock import Clock
 from agentctl.core import git
 from agentctl.networksignatures import network_failure
 from agentctl.classify import network_only
@@ -11,13 +10,13 @@ from agentctl.queuefailure import CHECK_TIMEOUT, TIMEOUT_RETRIES, judge_failure,
 from agentctl.queueslots import queue_verdict
 from agentctl.queueinfra import INFRA_CHECK_FAILURE, STALLED_REASON, STALL_KEEP_PLACE, requeue_infra
 from agentctl.checkregen import provisional_hint, regen_hold
-from agentctl.ciruns import CiRuns
+from agentctl.ports import RunsReader, TimeSource
 
 NETWORK_REASON = "its checks could not reach the network"
 
 
 def requeued_for_infra(st: Any, repo: str, d: str, e: dict[str, Any], ok: Any, out: str, where: str,
-                       clock: Clock) -> bool:
+                       clock: TimeSource) -> bool:
     """The checks' outcome says the laptop failed, not the change (stalled; infra, network, time cap): the change
     requeued, True."""
     if ok is None:
@@ -26,7 +25,7 @@ def requeued_for_infra(st: Any, repo: str, d: str, e: dict[str, Any], ok: Any, o
     return not ok and requeued_for_laptop_failure(st, repo, d, e, out, where, clock)
 
 
-def requeue_stalled(st: Any, repo: str, d: str, e: dict[str, Any], out: str, where: str, clock: Clock) -> None:
+def requeue_stalled(st: Any, repo: str, d: str, e: dict[str, Any], out: str, where: str, clock: TimeSource) -> None:
     """A stall: the laptop's, not the change's -- and what stalled it is said (2026-11-17: two 13-s "stalls" whose
     cause no record kept). ITS PLACE KEPT (2026-11-17, ref-srp-54ebae 2 h old: a 13-s stall's 5-min backoff let
     younger changes take every check tree, and it waited 15+ min more for one): the first STALL_KEEP_PLACE stalls in a
@@ -39,7 +38,7 @@ def requeue_stalled(st: Any, repo: str, d: str, e: dict[str, Any], out: str, whe
 
 
 def requeued_for_laptop_failure(st: Any, repo: str, d: str, e: dict[str, Any], out: str, where: str,
-                                clock: Clock) -> bool:
+                                clock: TimeSource) -> bool:
     """Failed checks that say the laptop failed (infra signature, network only, past the time cap with retries left):
     the change requeued, True."""
     if INFRA_CHECK_FAILURE.search(out or ""):
@@ -59,7 +58,7 @@ def requeued_for_laptop_failure(st: Any, repo: str, d: str, e: dict[str, Any], o
 
 
 def judge_check_failure(st: Any, repo: str, d: str, e: dict[str, Any], tree: Any, base: str, out: str,
-                        where: str, now: float, *, runs: CiRuns) -> tuple[int | None, str, Any]:
+                        where: str, now: float, *, runs: RunsReader) -> tuple[int | None, str, Any]:
     """Failed checks judged: the change's own failure rejects it (1; a provisional one waits for its regen), one only
     as its base fails too waits behind that red (known_red)."""
     side, what = judge_failure(st, repo, d, e, base, out, now, own_paths(tree, base, e), runs=runs)

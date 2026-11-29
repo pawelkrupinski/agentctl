@@ -1,7 +1,8 @@
 # agentctl, part `landchecks`: `agentctl land`'s pre-push checks and claims
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
-from typing import Any
+from typing import Any, Unpack
+from agentctl.caches import LandingMemos
 from agentctl.core import git, remote
 from agentctl.repos import precheck_hook
 from agentctl.lander import commit_keys
@@ -9,14 +10,14 @@ from agentctl.redfixes import fixes_of
 from agentctl.waiting import waiting_commits
 from agentctl.govclass import gov_class_of
 from agentctl.landdryrun import dry_run
-from agentctl.ciruns import CiRuns
+from agentctl.ports import RunsReader
 from agentctl.machine import MachineProbe
 
 
 MAIN_MOVED = "main moved"  # land_loop: the check outside the lock no longer covers origin/main
 
 
-def land_check_first(repo: str, main_ref: Any, log_path: Any, a: Any, clock: Any, store: Any, attempt: Any, head: str, reds: Any, *, fix_replay_proofs: dict[Any, Any], machine: MachineProbe, missing_row_said: set[str], never_green_at: dict[Any, Any], production: dict[str, bool], retired: dict[Any, Any], runs: CiRuns, tick_facts: dict[str, Any]) -> Any:
+def land_check_first(repo: str, main_ref: Any, log_path: Any, a: Any, clock: Any, store: Any, attempt: Any, head: str, reds: Any, *, machine: MachineProbe, runs: RunsReader, **memos: Unpack[LandingMemos]) -> Any:
     """None when the hook's check of what the push will carry passed (or none is needed); else land's exit code, MAIN_MOVED
     when main moved since the check outside the lock."""
     hook = precheck_hook(repo)
@@ -31,11 +32,11 @@ def land_check_first(repo: str, main_ref: Any, log_path: Any, a: Any, clock: Any
         # tunnel drop kills it after "all clear" (2026-10-23); the area tests make long hooks the norm.
         return dry_run(repo, hook, head, log_path, attempt + 1, clock, store,
                        cls=gov_class_of(repo, waiting_commits(repo, f"{remote()}/main", head), reds,
-                                        tick_facts=tick_facts, runs=runs, production=production), a=a, fix_replay_proofs=fix_replay_proofs, machine=machine, missing_row_said=missing_row_said, never_green_at=never_green_at, retired=retired, runs=runs)
+                                        tick_facts=memos["tick_facts"], runs=runs, production=memos["production"]), a=a, fix_replay_proofs=memos["fix_replay_proofs"], machine=machine, missing_row_said=memos["missing_row_said"], never_green_at=memos["never_green_at"], retired=memos["retired"], runs=runs)
     return None
 
 
-def land_claims(repo: str, a: Any, head: str, store: Any, *, runs: CiRuns) -> None:
+def land_claims(repo: str, a: Any, head: str, store: Any, *, runs: RunsReader) -> None:
     """What the push carries, noted on the args: the runs its commits claim to fix (the watch verifies them) and the
     lander's keys (lander.py), so the commits are found on main again."""
     try:
