@@ -9,8 +9,9 @@ from agentctl.core import git, print_error, remote
 from agentctl.policy import policy_blocks
 from agentctl.gitrepo import is_ancestor
 from agentctl.land import tool_env
-from agentctl.redland import fix_replay_refusal, run_fix_replays
 from agentctl.waiting import waiting_commits
+from agentctl.fixreplay import run_fix_replays
+from agentctl.fixreplayrefusal import fix_replay_refusal
 
 
 # THE REPO'S OWN STEP AFTER THE REBASE (2026-11-20, the movies stamp carry: a proven-equivalent identity change keeps its

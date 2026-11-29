@@ -9,7 +9,7 @@ from agentctl.redrepos import red_owner_only
 from agentctl.worktreelife import WorktreeGuard, fresh_worktree
 from agentctl.lander import blame_change_key, blame_change_name, lander_name
 from agentctl.land import spawn_land
-from agentctl.redland import agentctl_revert_fix_replay
+from agentctl.fixreplay import agentctl_revert_fix_replay
 
 
 # -- 3. the revert: the culprit's commits undone, landed as a gate fix

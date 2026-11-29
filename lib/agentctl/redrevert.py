@@ -9,7 +9,7 @@ from agentctl.fixerenv import fixer_env
 from agentctl.redrepos import red_owner_only
 from agentctl.worktreelife import WorktreeGuard
 from agentctl.land import spawn_land
-from agentctl.redland import agentctl_revert_fix_replay
+from agentctl.fixreplay import agentctl_revert_fix_replay
 
 
 def red_revert(o_r, repo, u, culprit):

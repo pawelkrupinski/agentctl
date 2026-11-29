@@ -115,6 +115,8 @@ mypy-errors	fixersession	17
 mypy-errors	fixersessionrun	7
 mypy-errors	fixertold	2
 mypy-errors	fixerworktree	1
+mypy-errors	fixreplay	9
+mypy-errors	fixreplayrefusal	4
 mypy-errors	forge	29
 mypy-errors	forgeapi	13
 mypy-errors	gatecycle	2
@@ -322,7 +324,7 @@ mypy-errors	redheldidle	4
 mypy-errors	redhistory	4
 mypy-errors	redhold	8
 mypy-errors	redholdoff	4
-mypy-errors	redland	14
+mypy-errors	redland	1
 mypy-errors	redleaseattempt	1
 mypy-errors	redleasecmds	6
 mypy-errors	redleasedefect	5
