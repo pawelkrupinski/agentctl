@@ -1,11 +1,12 @@
 # agentctl, part `queuechangepass`: one pass of the change tick over the queued entries, a method per stage of one entry's walk
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
-from typing import Any, Callable
+from typing import Any
 from agentctl.statemachines import change_state_of
 from agentctl.waitingdir import change_item_fields
 from agentctl.queueslots import checker_alive, set_change
-from agentctl.changekind import record_change_kind
+from agentctl.changekind import classify_change, record_change_kind
+from agentctl.ports import RunsReader, TimeSource
 from agentctl.queuechangestart import ChangeStart
 from agentctl.queuequeuedhold import QueuedHold
 from agentctl.queuecheckedpush import CheckedPush
@@ -15,16 +16,18 @@ class ChangePass:
     """One pass of tick_changes (`push` or `check`), a method per stage of one entry's walk. A stage that decides the
     entry's tick returns True (the entry goes no further); the lines it says go to `did`."""
 
-    def __init__(self, repo: Any, d: Any, st: Any, clock: Any, t: Any, facts: Any, kinds: Any, phase: Any, todo: Any, held: Any, pheld: Any, batch_seq: Any, stacks: Any, *, push_checked: Callable[..., Any],
-                 queued_waiting: Callable[..., Any], classify: Callable[..., dict[str, Any]], behind_said: dict[Any, Any],
+    def __init__(self, repo: Any, d: Any, st: Any, clock: Any, t: Any, facts: Any, kinds: Any, phase: Any, todo: Any, held: Any, pheld: Any, batch_seq: Any, stacks: Any, *, runs: RunsReader, production: dict[str, bool],
+                 tick_facts: dict[str, Any], missing_row_said: set[str], behind_said: dict[Any, Any], identity_known: dict[Any, Any],
                  overlap_known: dict[Any, Any], policy_said: dict[Any, Any]) -> None:
-        self.classify = classify
+        self.identity_known, self.production, self.runs = identity_known, production, runs
         self.repo, self.d, self.st, self.clock, self.t, self.facts, self.kinds = repo, d, st, clock, t, facts, kinds
         self.statuses = ("checked", "pushing") if phase == "push" else ("queued", "checking")
         self.todo, self.held, self.pheld, self.batch_seq, self.stacks = todo, held, pheld, batch_seq, stacks
-        self.pushing = CheckedPush(st, t, push_checked)
+        self.pushing = CheckedPush(st, t, behind_said=behind_said, missing_row_said=missing_row_said, production=production,
+                                   runs=runs, tick_facts=tick_facts)
         self.starting = ChangeStart(repo, d, st, t, held, pheld, batch_seq, behind_said, policy_said)
-        self.queued = QueuedHold(repo, d, st, t, todo, facts, stacks, overlap_known, queued_waiting)
+        self.queued = QueuedHold(repo, d, st, t, todo, facts, stacks, behind_said=behind_said, clock=clock,
+                                 identity_known=identity_known, overlap_known=overlap_known, production=production, runs=runs)
 
     def entries(self, mine: Any) -> list[str]:
         """The lines this pass says over the newest entries: `push` (the checked and interrupted pushes) or `check` (the
@@ -46,7 +49,8 @@ class ChangePass:
         if state == "pushing":  # a tick that died mid-push: verified next, never pushed twice blindly
             set_change(st, self.d, e, "checked", cause="pushing", event={"text": f"{e['id']}: its push was interrupted: verified, then tried again"})
             state = "checked"
-        kind = self.kinds.get(e["id"]) or self.classify(e, self.facts, t)
+        kind = self.kinds.get(e["id"]) or classify_change(e, self.facts, t, clock=self.clock, identity_known=self.identity_known,
+                                                    production=self.production, runs=self.runs)
         record_change_kind(st, e, kind)  # on its item, now that it surely has one (a no-op when unchanged)
         fix = kind["red_fix"]
         if state == "checked":

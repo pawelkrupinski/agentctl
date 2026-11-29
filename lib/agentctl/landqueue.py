@@ -2,14 +2,15 @@
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
 import argparse
-from functools import partial
 from typing import Any, Callable
 from agentctl.machine import MachineProbe
 from agentctl.queuerepo import waiting_repo
 from agentctl.ports import RunsReader, TimeSource
-from agentctl.landawait import land_await, queue_checker
-from agentctl.queuecommand import queue_command
+from agentctl.clones import main_clone
+from agentctl.landawait import land_await
+from agentctl.batchcheck import check_batch
 from agentctl.checkround import check_entry
+from agentctl.queuecommand import queue_command
 
 
 def waiting_command(a: argparse.Namespace, clock: TimeSource, store: Any, run_processor: Callable[..., int], *, code_restart: dict[str, Any],
@@ -22,10 +23,10 @@ def waiting_command(a: argparse.Namespace, clock: TimeSource, store: Any, run_pr
     if a.wcmd == "await":
         return land_await(a, waiting_repo(a), clock, store, code_restart=code_restart, missing_row_said=missing_row_said,
                           never_green_at=never_green_at, retired=retired, runs=runs)
-    if a.wcmd in ("check", "check-batch"):
-        return queue_checker(
-            a, clock, store, machine=machine, runs=runs,
-            check_entry=partial(check_entry, machine=machine, missing_row_said=missing_row_said, policy_said=policy_said,
-                                production=production, runs=runs, tick_facts=tick_facts))
+    if a.wcmd == "check-batch":  # the batch's executor: the processor starts it, detached
+        return check_batch(main_clone(waiting_repo(a)), a.entry, clock, store, machine=machine, runs=runs)
+    if a.wcmd == "check":  # one queued change's checker, started the same way
+        return check_entry(main_clone(waiting_repo(a)), a.entry, clock, store, machine=machine, missing_row_said=missing_row_said,
+                           policy_said=policy_said, production=production, runs=runs, tick_facts=tick_facts)
     return queue_command(a, store, clock=clock, missing_row_said=missing_row_said, runs=runs)
 

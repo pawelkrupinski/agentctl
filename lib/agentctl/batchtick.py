@@ -9,18 +9,16 @@ from agentctl.batchmembers import backlog_reconcile
 from agentctl.batchplan import batch_plan
 from agentctl.batchplan import batch_work
 from agentctl.batchstate import batch_state_step
-from agentctl.batchformed import Candidates
 from agentctl.batchwaiting import waiting_after_release
 from agentctl.ports import RunsReader, TimeSource
 
 
-def tick_batch(repo: str, d: str, clock: TimeSource, st: Any, *, identity_known: dict[Any, Any], missing_row_said: set[str],
-               production: dict[str, bool], runs: RunsReader, tick_facts: dict[str, Any], push_candidates: Candidates,
-               backlog_candidates: Candidates) -> list[str]:
+def tick_batch(repo: str, d: str, clock: TimeSource, st: Any, *, identity_known: dict[Any, Any], kept_known: dict[Any, Any],
+               missing_row_said: set[str], overlap_known: dict[Any, Any], production: dict[str, bool], runs: RunsReader,
+               tick_facts: dict[str, Any]) -> list[str]:
     """One tick of the repository's batch. Returns what it did. A queue that stops moving is named by queuestall. A
     backlog batch's members are brought in line with it (backlog_reconcile), then the batch's step. st: the tick's store,
-    on the tick's clock (the step and the push read the time on it). push_candidates and backlog_candidates: the two
-    selectors of the changes a new batch takes (batchselect, backlogselect), with the queue's memos bound."""
+    on the tick's clock (the step and the push read the time on it)."""
     with facts_tick(tick_facts):  # the queue facts read once for the tick (changekind.py)
         done: list[str] = backlog_reconcile(d, st)
         t = st.clock()
@@ -32,6 +30,7 @@ def tick_batch(repo: str, d: str, clock: TimeSource, st: Any, *, identity_known:
         reds = gate_reds(repo, missing_row_said=missing_row_said, runs=runs)
         waiting = waiting_after_release(repo, d, st, t, it, reds, clock=clock, identity_known=identity_known,
                                         production=production, runs=runs, tick_facts=tick_facts)
-        tick, acts = batch_plan(repo, d, st, t, it, reds, waiting, production=production, runs=runs, tick_facts=tick_facts,
-                                push_candidates=push_candidates, backlog_candidates=backlog_candidates)
+        tick, acts = batch_plan(repo, d, st, t, it, reds, waiting, clock=clock, identity_known=identity_known,
+                                kept_known=kept_known, overlap_known=overlap_known, production=production, runs=runs,
+                                tick_facts=tick_facts)
         return done + (acts if tick is None else batch_state_step(tick, production=production, runs=runs, tick_facts=tick_facts))

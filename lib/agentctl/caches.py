@@ -4,25 +4,7 @@
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
 from dataclasses import dataclass, field
-from typing import Any, TypedDict
-
-
-class WatchMemos(TypedDict):
-    """The memos a watch of main's CI reads, each its own keyword where a caller names it (the keys of a Caches field)."""
-    code_restart: dict[str, Any]
-    missing_row_said: set[str]
-    never_green_at: dict[Any, Any]
-    retired: dict[Any, Any]
-
-
-class LandingMemos(TypedDict):
-    """The memos a land's rounds read, each its own keyword where a caller names it (the keys of a Caches field)."""
-    fix_replay_proofs: dict[Any, Any]
-    missing_row_said: set[str]
-    never_green_at: dict[Any, Any]
-    production: dict[str, bool]
-    retired: dict[Any, Any]
-    tick_facts: dict[str, Any]
+from typing import Any
 
 
 @dataclass(frozen=True)

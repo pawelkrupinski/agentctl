@@ -1,21 +1,25 @@
 # agentctl, part `queuequeuedhold`: a queued change's holds before it may start: its deadline, a conflict with main, a stack parent or an older change
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
-from typing import Any, Callable
+from typing import Any
 from agentctl.core import remote
 from agentctl.conflicts import conflict_cause, conflict_paths
 from agentctl.queueslots import queue_verdict
 from agentctl.changelap import lap_change_deadline
 from agentctl.overlapcheck import main_conflict
 from agentctl.queueinfra import requeue_infra
+from agentctl.queuechangewaits import queued_waiting_on_changes
+from agentctl.ports import RunsReader, TimeSource
 
 
 class QueuedHold:
     """ChangePass.queued_hold's stage: what holds, or rejects, a queued change."""
 
-    def __init__(self, repo: Any, d: Any, st: Any, t: Any, todo: Any, facts: Any, stacks: Any, overlap_known: Any,
-                 waiting_on_changes: Callable[..., Any]) -> None:
-        self.overlap_known, self.waiting_on_changes = overlap_known, waiting_on_changes
+    def __init__(self, repo: Any, d: Any, st: Any, t: Any, todo: Any, facts: Any, stacks: Any, *, behind_said: dict[Any, Any],
+                 clock: TimeSource, identity_known: dict[Any, Any], overlap_known: dict[Any, Any],
+                 production: dict[str, bool], runs: RunsReader) -> None:
+        self.behind_said, self.clock, self.identity_known = behind_said, clock, identity_known
+        self.overlap_known, self.production, self.runs = overlap_known, production, runs
         self.repo, self.d, self.st, self.t, self.todo, self.facts, self.stacks = repo, d, st, t, todo, facts, stacks
 
     def lapsed(self, e: Any, it: Any, state: Any, alive: Any, did: Any) -> Any:
@@ -39,8 +43,10 @@ class QueuedHold:
             self.reject_stale(e, gone)
             did.append(f"{e['id']}: rejected (no longer applies on main)")
             return True
-        lines, waits = self.waiting_on_changes(self.repo, self.d, self.st, self.t, e, fix, self.todo, self.facts,
-                                               self.stacks)
+        lines, waits = queued_waiting_on_changes(
+            self.repo, self.d, self.st, self.t, e, fix, self.todo, self.facts, self.stacks, behind_said=self.behind_said,
+            clock=self.clock, identity_known=self.identity_known, overlap_known=self.overlap_known,
+            production=self.production, runs=self.runs)
         did += lines
         return bool(waits)
 

@@ -10,7 +10,7 @@ mypy-errors	ask	23
 mypy-errors	askreddecide	3
 mypy-errors	authorliveness	5
 mypy-errors	backlogbatchable	3
-mypy-errors	backlogselect	6
+mypy-errors	backlogselect	2
 mypy-errors	batch	5
 mypy-errors	batchassemble	4
 mypy-errors	batchassembled	3
@@ -36,7 +36,7 @@ mypy-errors	batchredfixes	1
 mypy-errors	batchround	4
 mypy-errors	batchrounds	9
 mypy-errors	batchrun	10
-mypy-errors	batchselect	12
+mypy-errors	batchselect	2
 mypy-errors	batchstarted	11
 mypy-errors	batchstate	5
 mypy-errors	batchtick	1
@@ -278,7 +278,7 @@ mypy-errors	queue	21
 mypy-errors	queuebatchfirst	4
 mypy-errors	queuechangepass	3
 mypy-errors	queuechangestart	7
-mypy-errors	queuechangewaits	6
+mypy-errors	queuechangewaits	5
 mypy-errors	queueenter	12
 mypy-errors	queuefailure	3
 mypy-errors	queuefollow	18

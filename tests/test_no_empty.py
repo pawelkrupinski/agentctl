@@ -9,7 +9,7 @@ import json, os, sys, unittest
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from test_agentctl import A, Base, sh, put_change  # noqa: E402
-from harness import case_context, reads, CHANGE_TICK_READS  # noqa: E402
+from harness import case_context  # noqa: E402
 from fake_clock import on_clock  # noqa: E402
 from test_queue import QueueTest  # noqa: E402
 
@@ -120,7 +120,12 @@ class NoEmptyQueueTest(QueueTest):
         put_change(A.CurrentStore(A.process_store), d, dup)
         os.environ["AGENTCTL_CHECK_TREES"] = "0"  # no tree free: nothing is started, the dedupe is all that runs
         self.addCleanup(os.environ.pop, "AGENTCTL_CHECK_TREES", None)
-        A.tick_changes(self.r.path, d, *on_clock(A.Clock()), **reads(*CHANGE_TICK_READS))
+        A.tick_changes(self.r.path, d, *on_clock(A.Clock()), 
+                behind_said=case_context().caches.behind_said, identity_known=case_context().caches.identity_known,
+                kept_known=case_context().caches.kept_known, missing_row_said=case_context().caches.missing_row_said,
+                overlap_known=case_context().caches.overlap_known, policy_said=case_context().caches.policy_said,
+                production=case_context().caches.production, runs=case_context().runs,
+                tick_facts=case_context().caches.tick_facts)
         es = self.entries()
         self.assertEqual((es[self.key(e1)]["status"], es["9"]["status"]), ("superseded", "queued"))
 

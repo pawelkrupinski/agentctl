@@ -476,11 +476,11 @@ MUTATIONS = {
     "pushes first, then the holds": (
         '        for phase in ("push", "check"):\n'
         '            held, pheld = batch_holds(repo, d, reds, st, t, facts, clock=clock, runs=runs, identity_known=identity_known,\n'
-        '                                      kept_known=kept_known, missing_row_said=missing_row_said, overlap_known=overlap_known,\n'
-        '                                      production=production, tick_facts=tick_facts)\n',
+        '                                      kept_known=kept_known, overlap_known=overlap_known, production=production,\n'
+        '                                      tick_facts=tick_facts)\n',
         '        held, pheld = batch_holds(repo, d, reds, st, t, facts, clock=clock, runs=runs, identity_known=identity_known,\n'
-        '                                  kept_known=kept_known, missing_row_said=missing_row_said, overlap_known=overlap_known,\n'
-        '                                  production=production, tick_facts=tick_facts)\n'
+        '                                  kept_known=kept_known, overlap_known=overlap_known, production=production,\n'
+        '                                  tick_facts=tick_facts)\n'
         '        for phase in ("push", "check"):\n', "load"),
     # (a) ONE CLASSIFIER: a fix of a red outside the gate counted as ordinary again (c74b64f's bug, now in one place)
     "changekind.py: a fix of any open red is a red fix": (

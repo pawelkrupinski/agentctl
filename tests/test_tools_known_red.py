@@ -10,7 +10,7 @@ import os, sys, unittest
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from test_agentctl import A, put_change  # noqa: E402
-from harness import case_context, landing_reads, reads, PUSH_CHANGE_READS  # noqa: E402
+from harness import case_context, landing_reads  # noqa: E402
 from fake_clock import on_clock  # noqa: E402
 import test_queue  # noqa: E402
 
@@ -27,7 +27,9 @@ class ToolsKnownRedTest(test_queue.QueueTest):
         e = A.ChangeRecords(A.process_store(), d).get(eid)
         e["known_red"] = dict(known, base=e.get("checked_base"))
         put_change(A.CurrentStore(A.process_store), d, e)
-        A.push_change(self.r.path, d, e, *on_clock(A.Clock()), **reads(*PUSH_CHANGE_READS))
+        A.push_change(self.r.path, d, e, *on_clock(A.Clock()), 
+                missing_row_said=case_context().caches.missing_row_said, production=case_context().caches.production,
+                runs=case_context().runs, tick_facts=case_context().caches.tick_facts)
         return A.ChangeRecords(A.process_store(), d).get(eid), d
 
     def test_a_tools_only_change_failing_only_as_main_s_gate_fails_lands(self):

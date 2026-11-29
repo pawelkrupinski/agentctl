@@ -6,9 +6,9 @@ from agentctl.batchitem import batch_move, new_batch
 from agentctl.queuebatchfirst import DEEP_BATCHES, check_tree_slot_free
 from agentctl.batchmembers import batch_kind
 from agentctl.changekind import facts_for
-
-
-Candidates = Callable[[str, str, Any, Any, float, Any], list[dict[str, Any]]]  # (repo, d, reds, st, t, facts) -> the changes a batch takes now
+from agentctl.ports import RunsReader, TimeSource
+from agentctl.batchselect import push_candidates
+from agentctl.backlogselect import backlog_candidates
 
 
 def batch_forming(it: Any, depth: Any, waiting: Any) -> bool:
@@ -25,15 +25,20 @@ def batch_candidates(it: Any, depth: Any, push: Callable[[], list[dict[str, Any]
     return owing, owing or (backlog() if not it or depth == "full" else [])
 
 
-def batch_formed(repo: str, d: str, st: Any, t: float, it: Any, reds: Any, depth: Any, *, push_candidates: Candidates,
-                 backlog_candidates: Candidates, tick_facts: dict[str, Any]) -> tuple[Any, list[dict[str, Any]], str, list[str]]:
+def batch_formed(repo: str, d: str, st: Any, t: float, it: Any, reds: Any, depth: Any, *, runs: RunsReader,
+                 clock: TimeSource, tick_facts: dict[str, Any], production: dict[str, bool], kept_known: dict[Any, Any],
+                 identity_known: dict[Any, Any], overlap_known: dict[Any, Any]) -> tuple[Any, list[dict[str, Any]], str, list[str]]:
     """(the batch, its ready members, its depth, acts) for a pass with no waiting change: THE PUSH BATCH (checked changes,
     each owing a verify round) before THE BACKLOG BATCH (queued changes). A new batch is made only with a check tree free
     for it (an assembling batch waiting for one holds every solo check behind it, and is held itself past its 5-min
     deadline); the batch is None when there is nothing to form."""
     facts = facts_for(reds, st, tick_facts)
-    push, ready = batch_candidates(it, depth, lambda: push_candidates(repo, d, reds, st, t, facts),
-                                   lambda: backlog_candidates(repo, d, reds, st, t, facts))
+    push, ready = batch_candidates(
+        it, depth,
+        lambda: push_candidates(repo, d, reds, st, t, facts, clock=clock, identity_known=identity_known, kept_known=kept_known,
+                                overlap_known=overlap_known, production=production, runs=runs, tick_facts=tick_facts),
+        lambda: backlog_candidates(repo, d, reds, st, t, facts, clock=clock, identity_known=identity_known,
+                                   overlap_known=overlap_known, production=production, runs=runs, tick_facts=tick_facts))
     if not it:
         if not ready or not check_tree_slot_free(st, repo, d):
             return None, ready, depth, []

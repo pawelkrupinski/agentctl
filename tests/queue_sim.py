@@ -24,7 +24,7 @@ import functools, hashlib, json, os, random, re, shutil, subprocess, sys, tempfi
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from test_agentctl import A  # noqa: E402
-from harness import case_context, must_wait_reads, reads, batch_tick_reads, CHANGE_TICK_READS  # noqa: E402
+from harness import case_context, must_wait_reads  # noqa: E402
 from fake_probes import probe, registry  # noqa: E402
 from fake_clock import FakeClock, on_clock  # noqa: E402
 
@@ -797,7 +797,7 @@ class Sim:
         self._spawn(f"check-{eid}", lambda: A.check_entry(repo, eid, *on_clock(self.sim_clock), machine=case_context().machine, missing_row_said=case_context().caches.missing_row_said, policy_said=case_context().caches.policy_said, production=case_context().caches.production, runs=case_context().runs, tick_facts=case_context().caches.tick_facts))
 
     def spawn_batch_executor(self, repo, d, bid):
-        self._spawn(f"batch-{bid}", lambda: A.check_batch(repo, bid, *on_clock(self.sim_clock), **reads("machine", "runs")))
+        self._spawn(f"batch-{bid}", lambda: A.check_batch(repo, bid, *on_clock(self.sim_clock), machine=case_context().machine, runs=case_context().runs))
 
     def _spawn(self, name, fn):
         t = Task(self, name, fn)
@@ -1479,9 +1479,17 @@ class Sim:
         self.open_before = set(self.reds) | set(self.outside)
         reds = set(self.reds)
         A.close_landed_changes(self.repo, self.sim_clock, self.store, self.d, looked=case_context().caches.landed_looked)
-        for x in A.tick_changes(self.repo, self.d, *on_clock(self.sim_clock), **reads(*CHANGE_TICK_READS)):
+        for x in A.tick_changes(self.repo, self.d, *on_clock(self.sim_clock), behind_said=case_context().caches.behind_said,
+                                identity_known=case_context().caches.identity_known, kept_known=case_context().caches.kept_known,
+                                missing_row_said=case_context().caches.missing_row_said,
+                                overlap_known=case_context().caches.overlap_known, policy_said=case_context().caches.policy_said,
+                                production=case_context().caches.production, runs=case_context().runs,
+                                tick_facts=case_context().caches.tick_facts):
             A.wlog(self.d, f"tick {self.tick}: {x}")
-        for x in A.tick_batch(self.repo, self.d, *on_clock(self.sim_clock), **batch_tick_reads()):
+        for x in A.tick_batch(self.repo, self.d, *on_clock(self.sim_clock), identity_known=case_context().caches.identity_known,
+                              kept_known=case_context().caches.kept_known, missing_row_said=case_context().caches.missing_row_said,
+                              overlap_known=case_context().caches.overlap_known, production=case_context().caches.production,
+                              runs=case_context().runs, tick_facts=case_context().caches.tick_facts):
             A.wlog(self.d, f"tick {self.tick}: {x}")
         if self.tick % 10 == 0:
             A.stats_pass(self.sim_clock, self.store, self.repo, self.d)

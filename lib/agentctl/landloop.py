@@ -1,8 +1,7 @@
 # agentctl, part `landloop`: `agentctl land`'s rounds and their loop
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
-from typing import Any, Unpack
-from agentctl.caches import LandingMemos
+from typing import Any
 from agentctl.core import print_error, remote
 from agentctl.machine import MachineProbe
 from agentctl.ports import RunsReader
@@ -15,7 +14,9 @@ from agentctl.landdryprecheck import precheck
 from agentctl.landpatterns import LAND_PRECHECK_ROUNDS, LAND_RETRIES
 
 
-def land_rounds(repo: str, main_ref: Any, sh: Any, log_path: Any, a: Any, clock: Any, store: Any, *, machine: MachineProbe, runs: RunsReader, **memos: Unpack[LandingMemos]) -> Any:
+def land_rounds(repo: str, main_ref: Any, sh: Any, log_path: Any, a: Any, clock: Any, store: Any, *, fix_replay_proofs: dict[Any, Any], machine: MachineProbe, missing_row_said: set[str],
+                never_green_at: dict[Any, Any], production: dict[str, bool], retired: dict[Any, Any], runs: RunsReader,
+                tick_facts: dict[str, Any]) -> Any:
     """The direct land's rounds: the long checks outside the landing lock, then the push under it; checked again when
     main moved in between. Returns land's exit code (1, with NOT LANDED printed, when the lock timed out)."""
     a.landed_sha, a.pushed_at, a.waiting = None, None, None
@@ -24,7 +25,9 @@ def land_rounds(repo: str, main_ref: Any, sh: Any, log_path: Any, a: Any, clock:
         # The long checks first, WITHOUT the lock (the last round: under it, so a lander always finishes).
         a.prechecked = None
         if round_ < LAND_PRECHECK_ROUNDS:
-            rc = precheck(repo, main_ref, sh, log_path, a, clock, store, machine=machine, runs=runs, **memos)
+            rc = precheck(repo, main_ref, sh, log_path, a, clock, store, fix_replay_proofs=fix_replay_proofs, machine=machine,
+                          missing_row_said=missing_row_said, never_green_at=never_green_at, production=production,
+                          retired=retired, runs=runs, tick_facts=tick_facts)
             if rc is not None:
                 break
         with land_lock(repo, clock, store) as held:
@@ -32,7 +35,9 @@ def land_rounds(repo: str, main_ref: Any, sh: Any, log_path: Any, a: Any, clock:
                 print("NOT LANDED: timed out waiting for the landing lock (another land is running its checks); "
                       "land again.")
                 return 1
-            rc = land_loop(repo, main_ref, sh, log_path, a, clock, store, machine=machine, runs=runs, **memos)
+            rc = land_loop(repo, main_ref, sh, log_path, a, clock, store, fix_replay_proofs=fix_replay_proofs, machine=machine,
+                               missing_row_said=missing_row_said, never_green_at=never_green_at, production=production,
+                               retired=retired, runs=runs, tick_facts=tick_facts)
         if rc != MAIN_MOVED:
             break
         print_error(f"{remote()}/main moved since the check: checking again on it, outside the lock")

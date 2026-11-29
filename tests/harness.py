@@ -276,47 +276,6 @@ def case_inputs(clock, store):
         caches.identity_known)
 
 
-def reads(*names):
-    """The running test's collaborators by the names a function takes them under (`clock`, `runs`, `machine`, or one of
-    the context's memos): `A.tick_batch(..., **reads("runs", "production", "tick_facts"))`."""
-    ctx = case_context()
-    own = {"clock": ctx.clock, "runs": ctx.runs, "machine": ctx.machine, "runner": ctx.runner, "inbox": ctx.inbox}
-    return {name: own[name] if name in own else getattr(ctx.caches, name) for name in names}
-
-
-QUEUE_MEMOS = ("identity_known", "kept_known", "missing_row_said", "overlap_known", "production", "runs", "tick_facts")
-BACKLOG_READS = ("clock", "identity_known", "missing_row_said", "overlap_known", "production", "runs", "tick_facts")
-PUSH_READS = ("clock",) + QUEUE_MEMOS
-CHANGE_TICK_READS = ("behind_said", "identity_known", "kept_known", "missing_row_said", "overlap_known", "policy_said", "production", "runs", "tick_facts")
-PUSH_CHANGE_READS = ("missing_row_said", "production", "runs", "tick_facts")
-
-
-def overlap_reads(backlog_batchable, st, repo, d, t, facts):
-    """What overlap_hold takes besides its entries: the running test's overlap memo and `backlog_batchable` (the real
-    function, or a case's fake) over its reads."""
-    return {**reads("overlap_known"), "batchable": lambda entry: backlog_batchable(
-        st, repo, d, entry, t, facts, **reads("clock", "identity_known", "missing_row_said", "production", "runs", "tick_facts"))}
-
-
-def change_pass_reads(A):
-    """What a pass over the change entries (queuechangepass.ChangePass) takes: its three bound steps (the push of a checked
-    change, the hold of a queued one, the kind of a change) over the running test's reads, and its two memos."""
-    return {"push_checked": functools.partial(A._push_checked, **reads("behind_said", "missing_row_said", "production", "runs", "tick_facts")),
-            "queued_waiting": functools.partial(A.queued_waiting_on_changes, **reads(
-                "behind_said", "clock", "identity_known", "missing_row_said", "overlap_known", "production", "runs", "tick_facts")),
-            "classify": functools.partial(A.classify_change, **reads("clock", "identity_known", "production", "runs")),
-            **reads("behind_said", "overlap_known", "policy_said")}
-
-
-def batch_tick_reads():
-    """What the batch tick (batchtick.tick_batch) takes besides the tick's clock: the running test's memos and the two
-    selectors of a new batch's changes (batchselect.push_candidates, backlogselect.backlog_candidates) over its memos."""
-    push, backlog = sys.modules["agentctl.batchselect"].push_candidates, sys.modules["agentctl.backlogselect"].backlog_candidates
-    return {**reads("identity_known", "missing_row_said", "production", "runs", "tick_facts"),
-            "push_candidates": functools.partial(push, **reads(*PUSH_READS)),
-            "backlog_candidates": functools.partial(backlog, **reads(*BACKLOG_READS))}
-
-
 def landing_reads():
     """The reads the red-landing rule takes (redland.may_land_on_red): the running test's CI reader and production memo."""
     return {"runs": case_context().runs, "production": case_context().caches.production}
