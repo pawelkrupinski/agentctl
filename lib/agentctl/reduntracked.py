@@ -83,7 +83,7 @@ def decided_run_jobs(o_r, rid, *, runs):
     return runs.run_jobs(o_r, rid)
 
 
-def _main_wfile(o_r, workflow):
+def _main_wfile(o_r: str, workflow: str) -> str:
     """The file main names workflow by (the name itself when it names none)."""
     return main_workflow_files(o_r).get(workflow, workflow) if not red_is_other(o_r) else workflow
 
@@ -173,6 +173,12 @@ def _job_green_in_history(store: Any, o_r: Any, workflow: Any, job: Any, read: l
     return _job_green_in_runs(store, o_r, workflow, job, older[:EVER_GREEN_LOOKBACK_READS], ci_runs=ci_runs)
 
 
+def _job_green_in_window_or_history(store: Any, o_r: Any, workflow: Any, job: Any, cands: list[Any], *, ci_runs: CiRuns) -> bool | None:
+    """_job_green_in_runs over the window's candidates, then, when they hold no green of the job, over the look back."""
+    seen = _job_green_in_runs(store, o_r, workflow, job, cands, ci_runs=ci_runs)
+    return _job_green_in_history(store, o_r, workflow, job, cands, ci_runs=ci_runs) if seen is False else seen
+
+
 def job_ever_green(store, o_r, workflow, job, runs=(), now_=None, *, ci_runs, clock, never_green_at):
     """True when job of (ever green) workflow concluded success in a run on main; False when it did in none of the runs
     read -- the snapshot's window, then the bounded look back through the workflow's green runs (a skipped job there is
@@ -186,9 +192,7 @@ def job_ever_green(store, o_r, workflow, job, runs=(), now_=None, *, ci_runs, cl
     cands = _job_candidate_runs(o_r, workflow, runs, ci_runs=ci_runs)
     if not _has_success(cands):
         return None  # no green run to read its jobs from: unknown, tracked
-    seen = _job_green_in_runs(store, o_r, workflow, job, cands, ci_runs=ci_runs)
-    if seen is False:
-        seen = _job_green_in_history(store, o_r, workflow, job, cands, ci_runs=ci_runs)
+    seen = _job_green_in_window_or_history(store, o_r, workflow, job, cands, ci_runs=ci_runs)
     if seen is False:
         never_green_at[(o_r, workflow, job)] = t
     return seen
