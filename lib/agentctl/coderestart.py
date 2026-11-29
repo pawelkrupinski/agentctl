@@ -1,0 +1,141 @@
+# agentctl, part `coderestart`: the running code's restart: START_CODE, the git revision, the smoke check of committed code and the re-exec onto new code (restart_gate, restart_if_changed)
+# A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
+
+import os
+import subprocess
+import sys
+from typing import Any, Sequence
+from agentctl.procrunner import process_runner
+import re
+from agentctl.selfcode import TOOL_PATH, code_files, code_version
+from agentctl.clock import epoch_now
+from agentctl.tickknobs import knob_restart_check
+from agentctl.core import git, print_error, run_cmd
+from agentctl.inboxentry import inbox_write
+
+
+START_CODE = code_version()
+
+
+def code_rev(path=TOOL_PATH):
+    """The git revision agentctl's code is, for people (the code hash names no commit: d1677f40 was 4d0fc92): ci-runner
+    runs an export at /var/lib/agentctl-src/<rev> (agentctl-src's `git archive`, the directory named by the full rev);
+    a checkout says its HEAD, `+dirty` when agentctl's code differs from it; '' when neither tells."""
+    root = os.path.dirname(os.path.realpath(path))
+    base = os.path.basename(root)
+    if re.fullmatch(r"[0-9a-f]{40}", base):
+        return base[:12]
+    try:
+        r = process_runner().run(["git", "-C", root, "rev-parse", "--short=12", "HEAD"], capture_output=True, text=True,
+                           timeout=10, stdin=subprocess.DEVNULL)
+        if r.returncode != 0:
+            return ""
+        d = process_runner().run(["git", "-C", root, "status", "--porcelain", "--", os.path.basename(path), "lib/agentctl"],
+                           capture_output=True, text=True, timeout=10, stdin=subprocess.DEVNULL)
+        return r.stdout.strip() + ("+dirty" if d.stdout.strip() else "")
+    except (OSError, subprocess.TimeoutExpired):
+        return ""
+
+
+def start_rev(memo: dict[str, Any]):
+    """code_rev() of the code this process started on (read once, at its first ask, into memo: Caches.code_restart)."""
+    if "start_rev" not in memo:
+        memo["start_rev"] = code_rev() if code_version() == START_CODE else ""
+    return memo["start_rev"]
+
+
+def smoke_check(path):
+    """(ok, why): the code compiles (the entry and its package's parts) and `--selftest` (import, parser, fixture
+    reads) passes, in a process of its own."""
+    r = process_runner().run([sys.executable, "-m", "py_compile"] + [p for _r, p in code_files(path)], capture_output=True,
+                       text=True, timeout=60)
+    if r.returncode:
+        return False, "py_compile: " + (r.stderr.strip().splitlines() or ["failed"])[-1][:160]
+    try:
+        r = process_runner().run([sys.executable, path, "--selftest"], capture_output=True, text=True, timeout=120,
+                           stdin=subprocess.DEVNULL)
+    except subprocess.TimeoutExpired:
+        return False, "--selftest timed out"
+    if r.returncode:
+        return False, "--selftest: " + ((r.stdout + r.stderr).strip().splitlines() or ["failed"])[-1][:160]
+    return True, ""
+
+
+def _file_holds(path: Any, data: Any) -> Any:
+    """The file at path holds exactly data."""
+    try:
+        with open(path, "rb") as f:
+            return f.read() == data
+    except OSError:
+        return False
+
+
+def _smoke_committed(head: Any, shown: Any, smoked: dict[str, Any]) -> None:
+    """Smoke-check the committed code (shown: part -> bytes) in a tree of its own, once per commit: a failing commit is
+    refused with one inbox entry naming it."""
+    import tempfile
+    with tempfile.TemporaryDirectory() as t:
+        for rel, data in shown.items():
+            os.makedirs(os.path.dirname(os.path.join(t, rel)), exist_ok=True)
+            with open(os.path.join(t, rel), "wb") as f:
+                f.write(data)
+        smoked[head] = smoke_check(os.path.join(t, "agentctl"))
+    if not smoked[head][0]:
+        line = f"CODE REFUSED: agentctl commit {head[:9]} fails its smoke check ({smoked[head][1]}); services keep running the old code"
+        inbox_write("code", line, [line], [], 1)
+
+
+def restart_gate(smoked: dict[str, Any]):
+    """(ok, why) for a re-exec onto the code on disk: only COMMITTED code (the file equals ~/bin's HEAD version) that
+    passes the smoke check. A dirty working-tree edit is never picked up; a commit that fails the smoke check is refused
+    once, with one inbox entry naming it (smoked: commit -> its smoke check, the process's restart memo's). Not a git
+    checkout: allowed (nothing to judge by)."""
+    d = os.path.dirname(TOOL_PATH)
+    head = git(d, "rev-parse", "--verify", "-q", "HEAD", check=False)
+    if head.returncode:
+        return True, ""
+    head = head.stdout.strip()
+    shown = {}
+    for rel, p in code_files(TOOL_PATH):  # every part, each equal to HEAD's: a dirty or untracked part is no code
+        r = run_cmd(["git", "-C", d, "show", f"HEAD:{rel}"], text=False)
+        if not (r.returncode == 0 and _file_holds(p, r.stdout)):
+            return False, f"the working-tree {rel} is not ~/bin's HEAD {head[:9]} (uncommitted edit)"
+        shown[rel] = r.stdout
+    if head not in smoked:
+        _smoke_committed(head, shown, smoked)
+    ok, why = smoked[head]
+    return ok, ("" if ok else f"commit {head[:9]} fails its smoke check ({why})")
+
+
+def _note_restart_refused(why: Any, memo: dict[str, Any]) -> None:
+    """Say once per reason why the new code is not picked up (memo["refused"]: the reason said last)."""
+    if why and why != memo.get("refused"):
+        memo["refused"] = why
+        print_error(f"agentctl changed on disk but not restarted: {why}")
+
+
+def restart_if_changed(memo: dict[str, Any], owned: Sequence["Owned"] = (), argv: list[str] | None = None) -> None:
+    """Re-exec this process on agentctl's new code (same pid; argv: given, else the first owner's, else this process's)
+    once the file on disk changed. memo: the process's restart memo (Caches.code_restart: when the code was last
+    checked, the refusal said last, each commit's smoke check).
+    The owned locks are released with their records kept: the new process takes them back."""
+    every = knob_restart_check()
+    if epoch_now() - memo.get("checked_at", 0.0) < every:
+        return
+    memo["checked_at"] = epoch_now()
+    now_code = code_version()
+    if not now_code or now_code == START_CODE:
+        return
+    ok, why = restart_gate(memo.setdefault("smoked", {}))
+    if not ok:  # a dirty edit, or a commit that fails the smoke check: the old code keeps running
+        _note_restart_refused(why, memo)
+        return
+    print_error(f"agentctl changed on disk ({START_CODE[:8]} -> {now_code[:8]}): restarting on the new code, pid {os.getpid()}")
+    for o in owned:
+        o.release(keep_record=True)
+    sys.stdout.flush()
+    sys.stderr.flush()
+    # The owner's own command (land's watch resumes as `agentctl watch`, not as `land`), else this process's.
+    if argv is None:
+        argv = owned[0].argv if owned else sys.argv[1:]
+    os.execv(sys.executable, [sys.executable, TOOL_PATH] + list(argv))

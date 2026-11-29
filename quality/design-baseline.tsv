@@ -56,6 +56,8 @@ effect	lib/agentctl/claudefiles.py:files	1
 effect	lib/agentctl/cleanup.py:files	1
 effect	lib/agentctl/cleanuppass.py:files	1
 effect	lib/agentctl/clones.py:files	6
+effect	lib/agentctl/coderestart.py	1
+effect	lib/agentctl/coderestart.py:files	4
 effect	lib/agentctl/conditions.py:files	3
 effect	lib/agentctl/conditions.py:network	3
 effect	lib/agentctl/config.py	1
@@ -170,8 +172,7 @@ effect	lib/agentctl/orphanpass.py:files	1
 effect	lib/agentctl/orphanreap.py:files	3
 effect	lib/agentctl/orphanreleased.py:files	1
 effect	lib/agentctl/orphantree.py:files	1
-effect	lib/agentctl/owned.py	2
-effect	lib/agentctl/owned.py:files	5
+effect	lib/agentctl/owned.py:files	1
 effect	lib/agentctl/owner.py:files	1
 effect	lib/agentctl/ownerheartbeat.py	1
 effect	lib/agentctl/ownerlaunch.py	1
@@ -273,6 +274,7 @@ effect	lib/agentctl/upkeep.py:files	3
 effect	lib/agentctl/waiting.py	1
 effect	lib/agentctl/waiting.py:files	2
 effect	lib/agentctl/waitingdir.py:files	4
+effect	lib/agentctl/waitloop.py	1
 effect	lib/agentctl/watchdogkick.py	1
 effect	lib/agentctl/watchdogkick.py:files	2
 effect	lib/agentctl/watchknobs.py	1
@@ -371,6 +373,10 @@ mixed	lib/agentctl/cleanuppass.py:CleanupPass._repo	7
 mixed	lib/agentctl/clones.py:_clone_of_existing	4
 mixed	lib/agentctl/clones.py:main_clone	6
 mixed	lib/agentctl/clones.py:note_clone_suspect	5
+mixed	lib/agentctl/coderestart.py:_smoke_committed	3
+mixed	lib/agentctl/coderestart.py:code_rev	5
+mixed	lib/agentctl/coderestart.py:restart_if_changed	8
+mixed	lib/agentctl/coderestart.py:smoke_check	7
 mixed	lib/agentctl/conditions.py:_ack_entries	3
 mixed	lib/agentctl/conditions.py:migrate_condition_files	8
 mixed	lib/agentctl/conditions.py:probe_http	6
@@ -437,6 +443,7 @@ mixed	lib/agentctl/fixersessionrun.py:FixerSessionRun.limit_stop	3
 mixed	lib/agentctl/fixersessionrun.py:FixerSessionRun.start	6
 mixed	lib/agentctl/fixersessionrun.py:FixerSessionRun.unclaimed_stop	7
 mixed	lib/agentctl/fixerworktree.py:dispatch_worktree	7
+mixed	lib/agentctl/forge.py:cancel_run	3
 mixed	lib/agentctl/forge.py:forge_workflow_names	7
 mixed	lib/agentctl/forge.py:runner_queue	5
 mixed	lib/agentctl/forgeapi.py:_gh_api_run	3
@@ -592,15 +599,7 @@ mixed	lib/agentctl/orphanreap.py:wrapper_last_words	6
 mixed	lib/agentctl/orphanreleased.py:probe_orphan_landed	6
 mixed	lib/agentctl/orphans.py:orphan_candidates	8
 mixed	lib/agentctl/orphantree.py:candidate_tree	6
-mixed	lib/agentctl/owned.py:WaitLoop.pause	3
-mixed	lib/agentctl/owned.py:WaitLoop.poll_owned	4
-mixed	lib/agentctl/owned.py:WaitLoop.run	7
-mixed	lib/agentctl/owned.py:_smoke_committed	3
-mixed	lib/agentctl/owned.py:cancel_run	3
-mixed	lib/agentctl/owned.py:code_rev	5
 mixed	lib/agentctl/owned.py:owner_records	3
-mixed	lib/agentctl/owned.py:restart_if_changed	8
-mixed	lib/agentctl/owned.py:smoke_check	7
 mixed	lib/agentctl/owner.py:owner_spawn	9
 mixed	lib/agentctl/ownerheartbeat.py:owner_take_heartbeat	3
 mixed	lib/agentctl/ownerlaunch.py:red_owner	6
@@ -797,6 +796,9 @@ mixed	lib/agentctl/upkeep.py:run_upkeep	9
 mixed	lib/agentctl/waiting.py:cancel_entry_remote	7
 mixed	lib/agentctl/waiting.py:stop_checker	7
 mixed	lib/agentctl/waitingdir.py:waiting_entries	6
+mixed	lib/agentctl/waitloop.py:WaitLoop.pause	3
+mixed	lib/agentctl/waitloop.py:WaitLoop.poll_owned	4
+mixed	lib/agentctl/waitloop.py:WaitLoop.run	7
 mixed	lib/agentctl/watchdogkick.py:awake_since	5
 mixed	lib/agentctl/watchdogkick.py:kick_processor	8
 mixed	lib/agentctl/watchtick.py:cmd_watch	6
@@ -849,8 +851,7 @@ fanout	lib/agentctl/lander.py	13
 fanout	lib/agentctl/netwatch.py	12
 fanout	lib/agentctl/offerdispatch.py	14
 fanout	lib/agentctl/orphanreap.py	15
-fanout	lib/agentctl/owned.py	16
-fanout	lib/agentctl/processorlink.py	10
+fanout	lib/agentctl/processorlink.py	11
 fanout	lib/agentctl/queuefailure.py	10
 fanout	lib/agentctl/queuesubmit.py	12
 fanout	lib/agentctl/recovery.py	14
@@ -873,6 +874,6 @@ fanout	lib/agentctl/superseded.py	11
 fanout	lib/agentctl/tools.py	15
 fanout	lib/agentctl/upkeep.py	14
 fanout	lib/agentctl/waiting.py	14
-fanout	lib/agentctl/watchtick.py	16
+fanout	lib/agentctl/watchtick.py	17
 fanout	lib/agentctl/workflowdispatch.py	11
 distance	lib/agentctl	0.99

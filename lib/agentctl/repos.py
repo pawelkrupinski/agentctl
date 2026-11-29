@@ -333,3 +333,10 @@ def slug(repo_arg: str) -> str:
     if re.fullmatch(r"[\w.-]+/[\w.-]+", repo_arg):
         return repo_arg
     raise SystemExit(f"agentctl: unknown repo {repo_arg!r}")
+
+
+def default_repo():
+    try:
+        return slug(os.getcwd())
+    except (SystemExit, RuntimeError):
+        return SHORT["movies"]

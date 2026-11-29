@@ -15,11 +15,12 @@ from agentctl.queueknobs import knob_waiting_timeout
 from agentctl.core import print_error, spawn_detached
 from agentctl.repos import slug
 from agentctl.waitingdir import WAITING_BRANCH, waiting_state
-from agentctl.owned import Owned, backoff, restart_if_changed
 from agentctl.store import StoreUnavailable
 from agentctl.storetoken import (
     TOKEN_REQUEST, TOKEN_SHAPE, detached_env, hand_token, token, token_back, token_env_name, token_ns,
     token_sock_path)
+from agentctl.owned import Owned, backoff
+from agentctl.coderestart import restart_if_changed
 
 
 def processor_owned(d: str, repo: str | None = None) -> Owned:

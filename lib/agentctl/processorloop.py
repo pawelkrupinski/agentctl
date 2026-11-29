@@ -11,8 +11,8 @@ from agentctl.tokenerrors import NoToken
 from agentctl.sdnotify import sd_notify
 from agentctl.beats import write_beat
 from agentctl.waitingdir import ChangeRecords
-from agentctl.owned import restart_if_changed
 from agentctl.conditions import open_condition, probe_waiting_ok, run_probe
+from agentctl.coderestart import restart_if_changed
 
 
 class ProcessorLoop:

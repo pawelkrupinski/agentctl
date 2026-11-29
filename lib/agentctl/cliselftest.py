@@ -5,13 +5,13 @@ import contextlib
 import datetime as dt
 import io
 from typing import Any, Callable
+from agentctl.clock import Clock
 from agentctl.timefmt import age_since
 from agentctl.hookoutput import check_failures
-from agentctl.owned import restart_gate
-from agentctl.clock import Clock
 from agentctl.ciruns import CiRuns
 from agentctl.ciwhy import gate_from_snap, outside_from_snap
 from agentctl.localrecheck import recheck_local
+from agentctl.coderestart import restart_gate
 
 
 def selftest(clock: Clock, runs: CiRuns, main: Callable[[list[str]], Any]) -> int:

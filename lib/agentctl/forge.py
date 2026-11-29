@@ -17,6 +17,7 @@ from agentctl.core import HOME, print_error, process_cache
 from agentctl.ghtally import gh_tally_shape
 from agentctl.netretry import net_run
 from agentctl.forgeapi import ForgeHTTPError, GH_CLI, _commit_time, _gh_api_once, api, forge_env
+from agentctl.procrunner import process_runner
 
 
 GITHUB_WEB = "https://github.com"
@@ -340,3 +341,14 @@ def run_id_of_number(o_r, n):
         return None
     hit = next((x for x in runs if str(x.get("run_number")) == str(n)), None)
     return hit and hit.get("id")
+
+
+def cancel_run(o_r, rid, why):
+    """Cancel a CI run this tool started (a cancel is a no-op on a finished run, on either forge)."""
+    try:
+        r = process_runner().run(forge_argv(o_r, "run", "cancel", str(rid)), capture_output=True, text=True,
+                           env=forge_env(o_r), timeout=120)
+        print_error(f"cancelled {o_r} run {rid} ({why})" if r.returncode == 0 else
+            f"could not cancel {o_r} run {rid} ({why}): {r.stderr.strip()[:160]}")
+    except (Exception, SystemExit) as e:
+        print_error(f"could not cancel {o_r} run {rid} ({why}): {e}")

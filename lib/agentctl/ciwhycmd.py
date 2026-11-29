@@ -2,13 +2,12 @@
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
 from typing import Any
-from agentctl.ciruns import CiRuns
 from agentctl.clock import Clock, epoch_now
-from agentctl.repos import slug
+from agentctl.repos import default_repo, slug
+from agentctl.timelinecmd import argparse
 from agentctl.cistate import state_read
 from agentctl.gatesummary import GATE_LINE
-from agentctl.owned import default_repo
-from agentctl.timelinecmd import argparse
+from agentctl.ciruns import CiRuns
 from agentctl.statusline import status_gate_text
 from agentctl.cireport import ci_why
 

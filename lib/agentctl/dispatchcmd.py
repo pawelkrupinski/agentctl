@@ -2,9 +2,8 @@
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
 from typing import Any
-from agentctl.repos import slug
+from agentctl.repos import default_repo, slug
 from agentctl.paths import dispatches_dir
-from agentctl.owned import default_repo
 from agentctl.runowners import dispatch_records, owner_gone, owner_text, record_dispatch
 from agentctl.dispatchrun import dispatch_run
 

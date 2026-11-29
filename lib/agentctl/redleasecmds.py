@@ -2,14 +2,13 @@
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
 from typing import Any
-from agentctl.repos import scan_repo_for, slug
+from agentctl.repos import default_repo, scan_repo_for, slug
 from agentctl.fixerrecords import agent_name, own_fixer_record_path
-from agentctl.owned import default_repo
 from agentctl.context import Context
 from agentctl.fixerblockers import in_fixer
-from agentctl.blamerecords import blame_withdraw
 from agentctl.redtargets import red_targets
 from agentctl.redunblock import red_unblock
+from agentctl.blamerecords import blame_withdraw
 
 
 def red_command_repo(a: Any) -> str:

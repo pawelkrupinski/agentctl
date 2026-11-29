@@ -72,6 +72,7 @@ mypy-errors	ciwhycmd	2
 mypy-errors	cleanup	1
 mypy-errors	cleanuppass	2
 mypy-errors	clones	1
+mypy-errors	coderestart	6
 mypy-errors	conditions	2
 mypy-errors	config	17
 mypy-errors	configfile	8
@@ -100,7 +101,7 @@ mypy-errors	fixersession	17
 mypy-errors	fixersessionrun	7
 mypy-errors	fixertold	2
 mypy-errors	fixerworktree	1
-mypy-errors	forge	29
+mypy-errors	forge	30
 mypy-errors	forgeapi	13
 mypy-errors	gatecycle	2
 mypy-errors	gateexplain	1
@@ -215,7 +216,7 @@ mypy-errors	orphantree	1
 mypy-errors	outsideflows	11
 mypy-errors	outsidereport	3
 mypy-errors	overlapcheck	18
-mypy-errors	owned	34
+mypy-errors	owned	15
 mypy-errors	owner	7
 mypy-errors	ownerclaim	4
 mypy-errors	ownerheartbeat	6
@@ -360,7 +361,7 @@ mypy-errors	redworkflowname	4
 mypy-errors	remotestore	22
 mypy-errors	repodispatchoff	3
 mypy-errors	reportholders	7
-mypy-errors	repos	26
+mypy-errors	repos	27
 mypy-errors	reverts	45
 mypy-errors	runexplain	14
 mypy-errors	runowners	42
@@ -410,7 +411,9 @@ mypy-errors	treereview	6
 mypy-errors	tunnel	3
 mypy-errors	upkeep	5
 mypy-errors	w1judge	3
+mypy-errors	waitcmd	3
 mypy-errors	waiting	23
+mypy-errors	waitloop	8
 mypy-errors	watchdog	3
 mypy-errors	watchdogkick	7
 mypy-errors	watchdogtell	2
