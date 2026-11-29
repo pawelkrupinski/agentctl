@@ -54,6 +54,10 @@ def defined(m: Module) -> Set[str]:
     return {n.name for n in m.names if n.kind in ("function", "type", "constant")}
 
 
+Measured = Tuple[Tuple[Modules, Modules], Tuple[Set[str], Set[str]], Tuple[Dict[str, int], Dict[str, int]]]
+"""Both sides of a split commit: its modules, the collaborators among them, each module's fan-out."""
+
+
 def credit(importer: str, x: str, pieces: List[str], sides: Tuple[Modules, Modules],
            collaborating: Tuple[Set[str], Set[str]], fanout: Tuple[int, int]) -> List[str]:
     """Why the importer's rise is not this split's to excuse; none when it is."""
@@ -91,4 +95,16 @@ def refusals(value: str, grown: List[Grown], sides: Tuple[Modules, Modules],
         found = [p for p in pieces if p is not None]
         out += credit(key, x, found, sides, collaborating,
                       (fanouts[0].get(key, 0), fanouts[1].get(key, 0)))
+    return out
+
+
+def refusals_any(values: List[str], grown: List[Grown], measured: Measured) -> List[str]:
+    """Every rise of a commit carrying several `split of` trailers that none of them excuses: each rise is judged on
+    its own and passes when ANY one split credits it (each split's own conditions unchanged); a refused rise says why
+    every split refused it."""
+    out: List[str] = []
+    for row in grown:
+        verdicts = [refusals(value, [row], *measured) for value in values]
+        if all(verdicts):
+            out += [why for verdict in verdicts for why in verdict]
     return out

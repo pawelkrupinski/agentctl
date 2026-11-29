@@ -53,7 +53,7 @@ class Spec:
     strict: Callable[[str], bool] = lambda _: False  # a held part that may have NO row past a limit, trailer or not
     strict_hint: str = ""                     # what to do about a strict row
     # (sha, its `split of` value, its step's Coupling rises) -> the rises its split does not excuse; None: no split rule
-    split_check: Optional[Callable[[str, str, List["Grown"]], List[str]]] = None
+    split_check: Optional[Callable[[str, List[str], List["Grown"]], List[str]]] = None
 
     @property
     def kinds(self) -> Tuple[str, ...]:
@@ -244,13 +244,13 @@ def split_values(sha: str, repo: tool_git.GitRepo) -> List[str]:
     return [v for v in repo.trailer_values(sha, "Coupling") if v.startswith("split of ")]
 
 
-def commit_split_refusals(spec: Spec, sha: str, value: str, renames: Renames, repo: tool_git.GitRepo) -> List[str]:
-    """What one `split of` commit's own baseline step raised that its split does not excuse."""
+def commit_split_refusals(spec: Spec, sha: str, values: List[str], renames: Renames, repo: tool_git.GitRepo) -> List[str]:
+    """What one `split of` commit's own baseline step raised that none of its splits excuses."""
     assert spec.split_check is not None
     old, new = (parse(trailers.text_at(rev, spec.baseline, repo)) for rev in (f"{sha}^", sha))
     kinds = spec.trailers.get("Coupling", ())
     grown = [g for kind in kinds for g in grown_rows(spec, kind, old, new, renames)] if old else []
-    return [f"{sha[:9]}: {why}" for why in spec.split_check(sha, value, grown)] if grown else []
+    return [f"{sha[:9]}: {why}" for why in spec.split_check(sha, values, grown)] if grown else []
 
 
 def split_refusals(spec: Spec, rng: str, renames: Renames, repo: tool_git.GitRepo) -> List[str]:
@@ -259,7 +259,8 @@ def split_refusals(spec: Spec, rng: str, renames: Renames, repo: tool_git.GitRep
         return []
     out: List[str] = []
     for sha in repo.commits(rng, [spec.baseline], reverse=True):
-        out += [r for value in split_values(sha, repo)[:1] for r in commit_split_refusals(spec, sha, value, renames, repo)]
+        values = split_values(sha, repo)
+        out += commit_split_refusals(spec, sha, values, renames, repo) if values else []
     return out
 
 

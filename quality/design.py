@@ -155,13 +155,14 @@ def measured_side(texts: dict[str, str], rules: rules_table.Rules) -> tuple[spli
 Grown = tuple[str, str, float | None, float]  # baseline_ratchet.Grown: kind, key, its row before (None: none), after
 
 
-def split_check(root: str) -> Callable[[str, str, list[Grown]], list[str]]:
-    """The split credit (the vendored splits.py) over both sides of a `Coupling: split of` commit, each measured from
-    its tree: an importer's fan-out rise is admitted only where its use of X moved into the pieces."""
-    def check(sha: str, value: str, grown: list[Grown]) -> list[str]:
+def split_check(root: str) -> Callable[[str, list[str], list[Grown]], list[str]]:
+    """The split credit (the vendored splits.py) over both sides of a commit's `Coupling: split of` trailers, each side
+    measured from its tree: an importer's fan-out rise is admitted only where its use of an X moved into that X's pieces,
+    and with several splits a rise passes when any one of them credits it (splits.refusals_any)."""
+    def check(sha: str, values: list[str], grown: list[Grown]) -> list[str]:
         rules = rules_of(root)
         base, head = (measured_side(revision_texts(root, rev), rules) for rev in (f"{sha}^", sha))
-        return splits.refusals(value, grown, (base[0], head[0]), (base[1], head[1]), (base[2], head[2]))
+        return splits.refusals_any(values, grown, ((base[0], head[0]), (base[1], head[1]), (base[2], head[2])))
     return check
 
 
