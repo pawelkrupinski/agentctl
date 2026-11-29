@@ -122,10 +122,10 @@ class RunQueueTest(unittest.TestCase):
     def test_wl_opens_only_after_ten_minutes_and_is_an_invariant(self):
         store = A.CurrentStore(A.process_store)
         self.assertEqual(A.RUN_QUEUE_ESCALATE_AFTER, 600)
-        self.assertEqual(A._run_queue_invariant(store, self.m), [], "the first sighting: pending, a burst opens nothing")
+        self.assertEqual(A.run_queue_invariant(store, self.m), [], "the first sighting: pending, a burst opens nothing")
         saved, A.RUN_QUEUE_ESCALATE_AFTER = A.RUN_QUEUE_ESCALATE_AFTER, 0
         try:
-            self.assertTrue(A._run_queue_invariant(store, self.m)[0].startswith("WL: "))
+            self.assertTrue(A.run_queue_invariant(store, self.m)[0].startswith("WL: "))
         finally:
             A.RUN_QUEUE_ESCALATE_AFTER = saved
         [c] = [c for c in A.open_conditions(store) if c["key"] == "run-queue"]

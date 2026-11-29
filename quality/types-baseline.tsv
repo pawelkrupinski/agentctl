@@ -423,7 +423,9 @@ mypy-errors	tools	15
 mypy-errors	trailers	2
 mypy-errors	treereview	6
 mypy-errors	tunnel	3
-mypy-errors	upkeep	5
+mypy-errors	upkeep	1
+mypy-errors	upkeepinvariants	1
+mypy-errors	upkeeppass	3
 mypy-errors	w1judge	3
 mypy-errors	waitcmd	3
 mypy-errors	waiting	23
