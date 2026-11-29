@@ -2,12 +2,12 @@
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
 from typing import Any
-from agentctl.core import host_role, remote
+from agentctl.core import host_role
 from agentctl.waitingdir import ChangeRecords, waiting_state
 from agentctl.processorlink import spawn_waiting_processor
-from agentctl.queuesubmit import queued_tail, submit_ref
-from agentctl.changesubmit import queue_change
 from agentctl.queueinfra import requeue_infra
+from agentctl.queuesubmit import queued_tail, submit_ref
+from agentctl.changequeue import queue_change
 from agentctl.landsubmit import submit_to_server
 
 

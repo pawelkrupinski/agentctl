@@ -7,9 +7,9 @@ from functools import partial
 from agentctl.selfcode import TOOL_PATH
 from agentctl.core import print_errors
 from agentctl.paths import state_root
-from agentctl.reverts import revert_notes
 from agentctl.vendordrift import vendor_drift_auto, vendor_drift_step
 from agentctl.fixerlandwatch import LandWatchPace, fixers_land_watch
+from agentctl.revertnotes import revert_notes
 
 
 def watch_steps(store: Any, registry: Any, now: Callable[[], float],

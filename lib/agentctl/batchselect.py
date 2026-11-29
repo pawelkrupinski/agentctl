@@ -12,7 +12,7 @@ from agentctl.changekind import red_fix_in_flight
 from agentctl.backlogbatchable import kind_of
 from agentctl.backlogselect import batch_max
 from agentctl.backlogselect import batch_queued
-from agentctl.backlogselect import green_round
+from agentctl.backlogselect import batch_round
 
 
 def _queued_owes_verify_round(st: Any, e: Any) -> Any:
@@ -41,7 +41,7 @@ def push_candidates(repo, d, reds, st, t=None, facts=None, *, ctx):
     """The changes a push batch takes now, oldest first, at most BACKLOG_BATCH_MAX: every change owing a round on main
     (push_batchable) and, with one at least, the queued ones a backlog batch would take (batch_queued); [] at red,
     under a red fix in flight (a fix of an open red, its kind under facts, pushes alone), or below PUSH_BATCH_MIN."""
-    rnd = green_round(d, reds, st, t, facts, ctx)
+    rnd = batch_round(d, reds, st, t, facts, ctx.caches.tick_facts)
     if not rnd:
         return []
     t, facts, entries = rnd

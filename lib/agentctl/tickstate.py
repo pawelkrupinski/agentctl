@@ -7,11 +7,11 @@ from agentctl.statemachines import MACHINES, machine_state
 from agentctl.clock import epoch_now
 from agentctl.landhold import hold_row, land_hold
 from agentctl.cistate import state_update
-from agentctl.reverts import revert_brief
+from agentctl.coderestart import start_rev
 from agentctl.changekind import HOLD_SHOWN
 from agentctl.changerows import change_rows
 from agentctl.ask import owner_asks
-from agentctl.coderestart import start_rev
+from agentctl.revertnotes import revert_brief
 
 
 def _open_items(st: Any, typ: str) -> list[Any]:

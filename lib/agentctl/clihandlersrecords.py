@@ -3,15 +3,15 @@
 
 from typing import Any
 from agentctl.clock import Clock
+from agentctl.timelinecmd import cmd_analyze, cmd_history
 from agentctl.clihandler import Handler, with_store
 from agentctl.leases import cmd_lease
-from agentctl.laptoprole import cmd_laptop
-from agentctl.reverts import cmd_revert
 from agentctl.issues import cmd_issue
-from agentctl.timelinecmd import cmd_analyze, cmd_history
-from agentctl.inboxcli import cmd_inbox
-from agentctl.superseded import cmd_supersede
+from agentctl.laptoprole import cmd_laptop
 from agentctl.park import cmd_park, cmd_unpark
+from agentctl.inboxcli import cmd_inbox
+from agentctl.revertnotes import cmd_revert
+from agentctl.supersedecmd import cmd_supersede
 
 
 def records_handlers(store: Any, clock: Clock) -> dict[str, Handler]:

@@ -2,8 +2,8 @@
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
 from typing import Any, Dict
-from agentctl.reverts import revert_line
 from agentctl.park import parked_lines
+from agentctl.revertnotes import revert_line
 
 
 def code_text(h: dict[str, Any]) -> str:

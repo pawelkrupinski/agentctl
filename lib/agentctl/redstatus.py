@@ -6,9 +6,9 @@ from agentctl.statefile import read_record, write_json
 from agentctl.repos import RED_PRIMARY, red_repo_short
 from agentctl.paths import state_root, tilde
 from agentctl.context import Context
-from agentctl.reverts import revert_line
 from agentctl.redfixinvariant import red_fix_liveness
 from agentctl.status import status_data
+from agentctl.revertnotes import revert_line
 
 
 def red_lines(reds: list[dict[str, Any]], verbose: bool) -> list[str]:

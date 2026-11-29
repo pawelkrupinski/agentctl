@@ -3,15 +3,15 @@
 
 from typing import Any, Callable
 from agentctl.caches import StatusMemos
-from agentctl.statusagents import status_agents
 from agentctl.ownerleases import owners_status
-from agentctl.reverts import REVERT_OPEN, revert_brief
 from agentctl.issues import status_issues
-from agentctl.reduntracked import red_untracked_list
 from agentctl.statusheader import status_header
-from agentctl.statusreds import status_reds
 from agentctl.statusfamilies import status_families
+from agentctl.statusagents import status_agents
 from agentctl.statusqueue import status_conditions, status_events, status_landing
+from agentctl.reduntracked import red_untracked_list
+from agentctl.statusreds import status_reds
+from agentctl.revertnotes import REVERT_OPEN, revert_brief
 
 
 def status_section_sources(t: float, repo: str, need: Any, memos: StatusMemos, *, store_probe: Callable[[Any, float], Any],

@@ -5,12 +5,12 @@ import os
 from typing import Any
 from agentctl.ids import stamp
 from agentctl.waitingdir import ChangeRecords
-from agentctl.processorlink import offer_token, spawn_waiting_processor
-from agentctl.queuesubmit import push_failure_why, queued_tail, submit_ref
-from agentctl.changesubmit import queue_change
-from agentctl.syncsteps import submit_remote
-from agentctl.changefields import change_fields
 from agentctl.ciruns import CiRuns
+from agentctl.processorlink import offer_token, spawn_waiting_processor
+from agentctl.syncsteps import submit_remote
+from agentctl.queuesubmit import push_failure_why, queued_tail, submit_ref
+from agentctl.changefields import change_fields
+from agentctl.changequeue import queue_change
 
 
 def submit_to_server(repo, d, fields, store, note="", after_queued=None, waits=False):

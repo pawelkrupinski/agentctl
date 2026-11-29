@@ -6,8 +6,8 @@ from agentctl.caches import WatchMemos
 from agentctl.paths import claude_session_id
 from agentctl.ports import RunsReader
 from agentctl.landwatch import start_watch
-from agentctl.processorlink import await_entry
 from agentctl.watchland import watch_landed
+from agentctl.processorawait import await_entry
 
 
 def land_followed(repo: str, a: Any, rc: Any, clock: Any, store: Any, *, runs: RunsReader, **memos: Unpack[WatchMemos]) -> Any:

@@ -9,13 +9,12 @@ from agentctl.clock import epoch_now
 from agentctl.storeauth import (
     store_secret, store_secret_path, store_token_issue, store_token_revoke, store_tokens_load)
 from agentctl.core import print_error
+from agentctl.paths import state_root
 from agentctl.jvmreap import signal
 from agentctl.store import Store
 from agentctl.ciruns import CiRuns
 from agentctl.remotestore import RemoteStore, STORE_PORT
-from agentctl.changesubmit import store_grace
 from agentctl.storeapi import StoreAPI, store_server
-from agentctl.paths import state_root
 
 
 def cmd_store(a: Any, *, runs: CiRuns, link_reads: dict[Any, Any]) -> Any:
@@ -82,3 +81,20 @@ def store_alive_beat(st: Any) -> None:
             st.meta_set("last_alive", epoch_now())
         except Exception as e:
             print_error(f"store: last_alive not written ({e})")
+
+
+def store_grace(st, now_=None):
+    """§6.2 'Store downtime grace': at the service's start every live lease is extended by the time the store was down
+    (meta last_alive), so a store restart never expires everyone at once. Returns the gap applied."""
+    now_ = now_ if now_ is not None else st.clock()
+    last = float(st.meta_get("last_alive", 0) or 0)
+    gap = now_ - last if last else 0
+    if gap > 60:
+        c = st.db()
+        try:
+            c.execute("UPDATE leases SET expires_at=expires_at+?, max_until=max_until+? WHERE holder!='' AND expires_at>?",
+                      (gap, gap, last))
+        finally:
+            c.close()
+    st.meta_set("last_alive", now_)
+    return gap if gap > 60 else 0

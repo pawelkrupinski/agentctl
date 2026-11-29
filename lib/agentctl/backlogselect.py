@@ -21,7 +21,7 @@ def backlog_candidates(repo, d, reds, st, t=None, facts=None, *, ctx):
     """The queued changes a backlog batch takes now, in queue order, at most BACKLOG_BATCH_MAX; [] while the gate is
     red, a change verifies its combined tree, or fewer than BACKLOG_BATCH_MIN may go. A fix of an open red (its kind
     under facts: queue_facts, read from the store when None) is checked alone."""
-    rnd = green_round(d, reds, st, t, facts, ctx)
+    rnd = batch_round(d, reds, st, t, facts, ctx.caches.tick_facts)
     if rnd is None:
         return []
     t, facts, entries = rnd
@@ -58,14 +58,9 @@ def batch_queued(st: Any, repo: str, d: str, entries: list[dict[str, Any]], fact
 
 
 def batch_round(d: str, reds: set[str], st: Any, t: float | None, facts: dict[str, Any] | None,
-                tick_facts: dict[str, Any]) -> tuple[float, Any, list[dict[str, Any]]]:
+                tick_facts: dict[str, Any]) -> tuple[float, Any, list[dict[str, Any]]] | None:
     """What a backlog or push batch's round reads at a green gate: (now, the queue's facts -- queue_facts, read from
-    the store, or the tick's (tick_facts), when None --, its queued entries)."""
-
+    the store, or the tick's (tick_facts), when None --, its queued entries); None at red: no batch is taken then."""
+    if reds:
+        return None
     return (t if t is not None else epoch_now()), (facts_for(reds, st, tick_facts) if facts is None else facts), ChangeRecords(st, d).queued()
-
-
-def green_round(d: str, reds: set[str], st: Any, t: float | None, facts: dict[str, Any] | None,
-                ctx: Any) -> tuple[float, Any, list[dict[str, Any]]] | None:
-    """batch_round with the tick's facts, or None while the gate is red (no batch is taken at red)."""
-    return None if reds else batch_round(d, reds, st, t, facts, ctx.caches.tick_facts)
