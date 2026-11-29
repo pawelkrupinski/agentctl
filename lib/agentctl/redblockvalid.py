@@ -1,8 +1,8 @@
 # agentctl, part `redblockvalid`: why a block no longer justifies holding its red -- an owner cause and a safe owner command (an owner command that deletes is scoped and guarded), a harness block, an external wait, never a live fixer's red (block_invalid)
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
+import re
 from typing import Any
-from agentctl.escalationtable import re
 from agentctl.classify import QUOTA_LOG
 from agentctl.redrecord import lease_is_live, red_lease
 from agentctl.redask import OWNER_CAUSES, ask_category, ask_refusal

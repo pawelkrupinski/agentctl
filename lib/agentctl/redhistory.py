@@ -3,14 +3,13 @@
 
 import os
 from typing import Any
-from agentctl.statefile import read_record
+from agentctl.statefile import read_record, tail_lines
 from agentctl.timefmt import iso_at
 from agentctl.core import git, remote
 from agentctl.outsideflows import main_flow_meta
 from agentctl.onmain import contains_local
 from agentctl.leases import lease_meta
 from agentctl.owners import owner_record_path
-from agentctl.red import tail_lines
 
 
 def lease_worktree_and_log(m: Any) -> tuple[Any, Any]:

@@ -172,9 +172,10 @@ effect	lib/agentctl/notifyurl.py:files	2
 effect	lib/agentctl/onmain.py:files	1
 effect	lib/agentctl/orphanfixer.py:files	3
 effect	lib/agentctl/orphanpass.py:files	1
-effect	lib/agentctl/orphanreap.py:files	3
 effect	lib/agentctl/orphanreleased.py:files	1
+effect	lib/agentctl/orphanspent.py:files	1
 effect	lib/agentctl/orphantree.py:files	1
+effect	lib/agentctl/orphanwork.py:files	2
 effect	lib/agentctl/owned.py:files	1
 effect	lib/agentctl/owner.py:files	1
 effect	lib/agentctl/ownerheartbeat.py	1
@@ -203,7 +204,7 @@ effect	lib/agentctl/queueslots.py:files	1
 effect	lib/agentctl/queuesubmit.py:files	1
 effect	lib/agentctl/recovery.py	1
 effect	lib/agentctl/recovery.py:files	7
-effect	lib/agentctl/red.py:files	5
+effect	lib/agentctl/red.py:files	4
 effect	lib/agentctl/redauthors.py:files	1
 effect	lib/agentctl/redclaim.py:files	1
 effect	lib/agentctl/redclaimone.py	1
@@ -242,7 +243,7 @@ effect	lib/agentctl/serverclone.py	2
 effect	lib/agentctl/serverclone.py:files	29
 effect	lib/agentctl/sessionpaths.py:files	6
 effect	lib/agentctl/sessionroll.py:files	2
-effect	lib/agentctl/statefile.py:files	8
+effect	lib/agentctl/statefile.py:files	9
 effect	lib/agentctl/stats.py:files	1
 effect	lib/agentctl/stats.py:network	4
 effect	lib/agentctl/status.py	1
@@ -597,13 +598,13 @@ mixed	lib/agentctl/orphanfollow.py:OrphanFollowUp._infra_retry	6
 mixed	lib/agentctl/orphanfollow.py:OrphanFollowUp.after_action	5
 mixed	lib/agentctl/orphankey.py:orphan_key	4
 mixed	lib/agentctl/orphanpass.py:orphan_duty	3
-mixed	lib/agentctl/orphanreap.py:_idle	4
-mixed	lib/agentctl/orphanreap.py:_judged_elsewhere	7
-mixed	lib/agentctl/orphanreap.py:bg_live_turns	10
-mixed	lib/agentctl/orphanreap.py:wrapper_last_words	6
 mixed	lib/agentctl/orphanreleased.py:probe_orphan_landed	6
 mixed	lib/agentctl/orphans.py:orphan_candidates	8
+mixed	lib/agentctl/orphanspent.py:bg_live_turns	10
 mixed	lib/agentctl/orphantree.py:candidate_tree	6
+mixed	lib/agentctl/orphanwork.py:_idle	4
+mixed	lib/agentctl/orphanwork.py:_judged_elsewhere	7
+mixed	lib/agentctl/orphanwork.py:wrapper_last_words	6
 mixed	lib/agentctl/owned.py:owner_records	3
 mixed	lib/agentctl/owner.py:owner_spawn	9
 mixed	lib/agentctl/ownerheartbeat.py:owner_take_heartbeat	3
@@ -650,7 +651,6 @@ mixed	lib/agentctl/recovery.py:reland_tree	6
 mixed	lib/agentctl/recovery.py:reland_worktree	6
 mixed	lib/agentctl/red.py:decided_revert	10
 mixed	lib/agentctl/red.py:red_keep_holder	5
-mixed	lib/agentctl/red.py:tail_lines	4
 mixed	lib/agentctl/red.py:write_red_stop	4
 mixed	lib/agentctl/redauthors.py:_by_worktree	6
 mixed	lib/agentctl/redauthors.py:red_authors	4
@@ -732,6 +732,7 @@ mixed	lib/agentctl/sessionpaths.py:session_transcripts	9
 mixed	lib/agentctl/sessionpaths.py:session_worktrees	7
 mixed	lib/agentctl/sessionroll.py:tail_entries	8
 mixed	lib/agentctl/sessionroll.py:worktree_lines	8
+mixed	lib/agentctl/statefile.py:tail_lines	4
 mixed	lib/agentctl/statefile.py:unlink_file	3
 mixed	lib/agentctl/statefile.py:write_json	3
 mixed	lib/agentctl/stats.py:change_paths	8
@@ -849,7 +850,6 @@ fanout	lib/agentctl/landedchange.py	13
 fanout	lib/agentctl/lander.py	13
 fanout	lib/agentctl/netwatch.py	12
 fanout	lib/agentctl/offerdispatch.py	14
-fanout	lib/agentctl/orphanreap.py	15
 fanout	lib/agentctl/processorlink.py	11
 fanout	lib/agentctl/queuefailure.py	10
 fanout	lib/agentctl/queuesubmit.py	12

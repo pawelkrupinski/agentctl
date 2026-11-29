@@ -216,12 +216,14 @@ mypy-errors	offerwaits	2
 mypy-errors	orphanbusy	4
 mypy-errors	orphanlands	1
 mypy-errors	orphanpass	4
-mypy-errors	orphanreap	25
+mypy-errors	orphanreap	4
 mypy-errors	orphanrefusal	2
 mypy-errors	orphanreleased	5
 mypy-errors	orphans	2
+mypy-errors	orphanspent	10
 mypy-errors	orphansubmit	1
 mypy-errors	orphantree	1
+mypy-errors	orphanwork	11
 mypy-errors	outsideflows	11
 mypy-errors	outsidereport	3
 mypy-errors	overlapcheck	18
@@ -270,7 +272,7 @@ mypy-errors	queueuntil	9
 mypy-errors	queueverifying	4
 mypy-errors	recordingpins	29
 mypy-errors	recovery	25
-mypy-errors	red	29
+mypy-errors	red	28
 mypy-errors	redask	18
 mypy-errors	redauthors	4
 mypy-errors	redbeat	1
@@ -389,6 +391,7 @@ mypy-errors	serverhousesteps	4
 mypy-errors	serverreportsteps	4
 mypy-errors	sessionpaths	8
 mypy-errors	slots	2
+mypy-errors	statefile	1
 mypy-errors	statemachines	23
 mypy-errors	stats	33
 mypy-errors	status	10

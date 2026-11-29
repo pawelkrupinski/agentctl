@@ -284,16 +284,6 @@ def write_red_stop(wt: Any, why: str) -> None:
                 f.write(f"STOP: {why} (agentctl red, {ts()}); remove this file with your worktree.\n")
 
 
-def tail_lines(path, n):
-    """The last n non-empty lines of a text file (its last 8 KiB), [] when unreadable."""
-    try:
-        with open(path, "rb") as f:
-            f.seek(max(0, os.path.getsize(path) - 8192))
-            return [l for l in f.read().decode(errors="replace").splitlines() if l.strip()][-n:]
-    except (OSError, TypeError):
-        return []
-
-
 def red_close(store, it, to, text):
     store.close_offer(f"red:{it['id']}", to)
     holder = red_stop_holder(store, it["data"]["key"], text, f"red {to}")
