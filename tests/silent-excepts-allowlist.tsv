@@ -16,8 +16,8 @@ lib/agentctl/lander.py	transcript_cwd	ValueError, AttributeError	a malformed lin
 lib/agentctl/lander.py	transcript_cwd	FileNotFoundError, TypeError	no transcript (or no path) to read a cwd from: the answer is None
 lib/agentctl/live.py	live_tail_info	ValueError	a torn or foreign line / field of a log or state text is skipped; the rest still count
 lib/agentctl/owned.py	Owned._signals	ValueError	a torn or foreign line / field of a log or state text is skipped; the rest still count
-lib/agentctl/ownerwrapper.py	OwnerWrapper._release_heartbeat	StoreUnavailable	the store cannot be reached: the release / cancel is retried by the next tick, and the lease expires on its own
-lib/agentctl/ownerwrapper.py	OwnerWrapper._release	StoreUnavailable	the store cannot be reached: the release / cancel is retried by the next tick, and the lease expires on its own
+lib/agentctl/ownerkeep.py	OwnerLeases.release_heartbeat	StoreUnavailable	the store cannot be reached: the release / cancel is retried by the next tick, and the lease expires on its own
+lib/agentctl/ownerkeep.py	OwnerLeases.release	StoreUnavailable	the store cannot be reached: the release / cancel is retried by the next tick, and the lease expires on its own
 lib/agentctl/procs.py	_process_cwds	FileNotFoundError, PermissionError, ProcessLookupError	a process gone or not ours to read: its cwd is simply not listed
 lib/agentctl/procwatch.py	wp_rss_gb	ValueError	a torn or foreign line / field of a log or state text is skipped; the rest still count
 lib/agentctl/eventprojection.py	escalation_stale	KeyError, ValueError	a malformed line, field or entry is skipped; the rest still count

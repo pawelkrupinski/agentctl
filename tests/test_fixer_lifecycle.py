@@ -28,8 +28,8 @@ def fixer_entries():
 
 class OneLifecycleTest(unittest.TestCase):
     def test_both_wrappers_keep_leases_and_judge_progress_with_the_same_code(self):
-        # the red fixer's wrapper is its leases (FixerLeases) and the keeper of them (LeaseKeeper); the owner's, one class
-        for name, classes in (("red fixer", (A.FixerLeases, A.LeaseKeeper)), ("owner", (A.OwnerWrapper,))):
+        # the red fixer's wrapper is its leases (FixerLeases) and the keeper of them (LeaseKeeper); the owner's, its leases (OwnerLeases) and its turn (OwnerTurn)
+        for name, classes in (("red fixer", (A.FixerLeases, A.LeaseKeeper)), ("owner", (A.OwnerLeases, A.OwnerTurn))):
             src = "".join(inspect.getsource(c) for c in classes)
             self.assertFalse("st.renew(" in src, f"{name} renews a lease by hand: HeldLease.renew only")
             self.assertFalse("fixer_mark(" in src, f"{name} judges progress by hand: TurnProgress only")

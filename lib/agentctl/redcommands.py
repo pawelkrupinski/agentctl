@@ -6,7 +6,7 @@ from typing import Any, Callable
 from agentctl.context import Context
 from agentctl.redvault import red_block
 from agentctl.fixerlife import red_fixer
-from agentctl.ownerwrapper import red_owner
+from agentctl.ownerlaunch import red_owner
 from agentctl.redcli import red_cmd_auto
 from agentctl.redstatus import red_status
 from agentctl.redleasecmds import (

@@ -144,9 +144,16 @@ mypy-errors	outsidereport	3
 mypy-errors	overlapcheck	18
 mypy-errors	owned	34
 mypy-errors	owner	22
+mypy-errors	ownerclaim	4
+mypy-errors	ownerkeep	10
+mypy-errors	ownerlaunch	1
 mypy-errors	ownerleases	23
 mypy-errors	owners	3
-mypy-errors	ownerwrapper	38
+mypy-errors	ownerturn	1
+mypy-errors	ownerturnend	2
+mypy-errors	ownerturnstart	3
+mypy-errors	ownerwinddown	1
+mypy-errors	ownerwrapper	1
 mypy-errors	park	32
 mypy-errors	policy	19
 mypy-errors	pressure	6
