@@ -142,16 +142,16 @@ def _verify_due(e: dict[str, Any], t: float) -> bool:
     return bool(e.get("verify")) and e.get("status") in ("queued", "checking") and not float(e.get("retry_after") or 0) > t
 
 
-def classify_change(e, facts, t=None, repo=None, store=None, *, ctx):
+def classify_change(e, facts, t=None, repo=None, store=None, *, clock, runs, production, identity_known):
     """THE KIND of change entry e (or an item's data) under facts (queue_facts). Its red fix and gate fix are THE
     RED-LANDING RULE's (redland.may_land_on_red): with repo, read from the entry's commits' counting trailers. repo: also
     ask whether a queued change is an identity change (batch.identity_change, cached per entry and head) when nothing
     else already keeps it out of a backlog batch; otherwise `identity` is None (unasked)."""
-    t = t if t is not None else ctx.clock.time()
-    landing = may_land_on_red(facts, e, repo, store=store, ctx=ctx)
+    t = t if t is not None else clock.time()
+    landing = may_land_on_red(facts, e, repo, store=store, runs=runs, production=production)
     names, reds = landing.names, list(landing.reds)
     red_fix, gate_fix = landing.red_fix, landing.gate_fix
-    backlog_why, identity = _backlog_barrier(e, red_fix, repo, ctx.caches.identity_known)
+    backlog_why, identity = _backlog_barrier(e, red_fix, repo, identity_known)
     push_why = _push_barrier(e, red_fix)
     verify = _verify_due(e, t)
     priority = "red-fix" if red_fix else "verify" if verify else "ordinary"
@@ -185,11 +185,12 @@ def record_change_kind(st, e, kind):
         pass  # the next tick records it
 
 
-def classify_queue(repo, d, entries, facts, t, st, record=True, *, ctx):
+def classify_queue(repo, d, entries, facts, t, st, record=True, *, clock, runs, production, identity_known):
     """{entry id: kind} for entries, each recorded on its item (record_change_kind) when st is given."""
     kinds = {}
     for e in entries:
-        kinds[e["id"]] = classify_change(e, facts, t, repo, st, ctx=ctx)
+        kinds[e["id"]] = classify_change(e, facts, t, repo, st, clock=clock, runs=runs, production=production,
+                                          identity_known=identity_known)
         if st is not None and record:
             record_change_kind(st, e, kinds[e["id"]])
     return kinds

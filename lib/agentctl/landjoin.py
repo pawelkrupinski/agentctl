@@ -12,7 +12,7 @@ from agentctl.redfixes import fixes_of
 from agentctl.waiting import note_waiting, supersede_older_waiting, waiting_commits
 
 
-def join(st, repo, log_path, a, head, *, ctx):
+def join(st, repo, log_path, a, head, *, runs):
     """The change (its own checks passed, synced onto main at head) waits for main to turn green: a `waiting` entry
     (design §14.1: no branch, no worktree -- the batch is computed at green, in a check tree). Prints `WAITING <head>
     (entry <id>, n waiting)`."""
@@ -25,7 +25,7 @@ def join(st, repo, log_path, a, head, *, ctx):
         eid = f"{stamp('entry')}-{os.path.basename(repo)}-{seq}"
         supersede_older_waiting(st, d, repo, branch, eid)
         e = {"id": eid, "seq": seq, "worktree": repo, "branch": branch, "head": head, "commits": commits,
-             "fixes": sorted(fixes_of(repo, commits, st, runs=ctx.runs)), "status": "waiting", "created": ts(), "tip": head,
+             "fixes": sorted(fixes_of(repo, commits, st, runs=runs)), "status": "waiting", "created": ts(), "tip": head,
              "follow": bool(getattr(a, "follow", False))}
         ChangeRecords(st, d).save(e)
     print(note_waiting(st, d, log_path, head, e["id"]), flush=True)

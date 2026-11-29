@@ -8,7 +8,7 @@ import contextlib, io, json, os, stat, sys, tempfile, time, unittest
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from test_agentctl import A  # noqa: E402
-from harness import case_context  # noqa: E402
+from harness import case_context, case_inputs  # noqa: E402
 
 
 class AlertBase(unittest.TestCase):
@@ -215,7 +215,7 @@ class HysteresisTest(AlertBase):
         saved = A.INVARIANTS["W5"]
         A.INVARIANTS["W5"] = lambda inputs: (False, "the processor has not beaten for 10 min")
         try:
-            p = A.run_probe(partial(A.probe_invariant, clock=A.Clock(), st=self.st), {"id": "W5"})
+            p = A.run_probe(partial(A.probe_invariant, inputs=case_inputs(A.Clock(), self.st)), {"id": "W5"})
             A.open_condition("INVARIANT", "INVARIANT W5 violated: the processor has not beaten", p, [],
                              key="invariant-W5", command="watchdog", store=self.st)
         finally:

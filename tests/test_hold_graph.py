@@ -69,7 +69,7 @@ class StackedQueueTest(test_backlog_batch.BacklogBatchTest):
         self.r.write(SHARED, LINES.replace("line 9\n", "line 9 gitops\n"), at=wg)
         self.r.commit("gitops-specs: in Python", at=wg)
         eg = self.queued(wg)[0]
-        A.check_entry(self.r.path, eg, *on_clock(self.clock), ctx=case_context())
+        A.check_entry(self.r.path, eg, *on_clock(self.clock), machine=case_context().machine, missing_row_said=case_context().caches.missing_row_said, policy_said=case_context().caches.policy_said, production=case_context().caches.production, runs=case_context().runs, tick_facts=case_context().caches.tick_facts)
         self.assertEqual(self.entry(eg)["status"], "checked")
         e = self.entry(el)
         A.set_change(A.CurrentStore(A.process_store), self.d, e, "queued", event={"text": "verify"}, verify=True, full_base=e["base"],
@@ -85,7 +85,7 @@ class StackedQueueTest(test_backlog_batch.BacklogBatchTest):
                 e = self.entry(x)
                 if e["status"] in ("queued", "checking") and x in self.started and not e.get("retry_after", 0) > self.clock.time():
                     self.started.remove(x)
-                    A.check_entry(self.r.path, x, *on_clock(self.clock), ctx=case_context())
+                    A.check_entry(self.r.path, x, *on_clock(self.clock), machine=case_context().machine, missing_row_said=case_context().caches.missing_row_said, policy_said=case_context().caches.policy_said, production=case_context().caches.production, runs=case_context().runs, tick_facts=case_context().caches.tick_facts)
             A.tick_changes(self.r.path, self.d, *on_clock(A.Clock()), ctx=case_context())
             self.drive()  # the batch tick: queued changes that meet may land as one backlog batch
             if all(A.entry_final(self.entry(x)["status"]) for x in ids):

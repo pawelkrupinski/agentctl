@@ -4,18 +4,18 @@
 from functools import partial
 from typing import Any
 from agentctl.conditionregistry import ConditionRegistry
-from agentctl.context import Context
+from agentctl.invariantinputs import InvariantInputs
 from agentctl.conditions import close_condition, open_conditions, run_probe
 from agentctl.invariants import probe_invariant
 from agentctl.watchdogkick import kick_silent_processor
 from agentctl.watchdogtell import report_violation
 
 
-def check_invariant(wid: Any, st: Any, misses: Any, woke: Any, clock: Any, store: Any,
-                    registry: ConditionRegistry, *, ctx: Context) -> Any:
+def check_invariant(wid: Any, st: Any, misses: Any, woke: Any, registry: ConditionRegistry, inputs: InvariantInputs) -> Any:
     """One invariant probed and printed: a violation counted and told, a restored one's condition closed, a silent
     processor kicked (W5). True when it is violated."""
-    r = run_probe(partial(probe_invariant, clock=clock, st=store, ctx=ctx), {"id": wid})
+    clock, store = inputs.clock, inputs.store
+    r = run_probe(partial(probe_invariant, inputs=inputs), {"id": wid})
     key = f"invariant-{wid}"
     cond = next((c for c in open_conditions(store) if c["key"] == key), None)
     print(f"{wid}: {probe_word(r.ok)} -- {r.detail}")

@@ -291,12 +291,12 @@ class DerivedTest(test_generated.GeneratedQueueTest):
                       open(os.path.join(self.d, "processor.log")).read(), "the new round is owed for the page")
 
     def check_and_push(self, older, younger):
-        A.check_entry(self.r.path, older, *on_clock(self.clock), ctx=case_context())
-        A.check_entry(self.r.path, younger, *on_clock(self.clock), ctx=case_context())  # checked on the main the older has not reached yet
+        A.check_entry(self.r.path, older, *on_clock(self.clock), machine=case_context().machine, missing_row_said=case_context().caches.missing_row_said, policy_said=case_context().caches.policy_said, production=case_context().caches.production, runs=case_context().runs, tick_facts=case_context().caches.tick_facts)
+        A.check_entry(self.r.path, younger, *on_clock(self.clock), machine=case_context().machine, missing_row_said=case_context().caches.missing_row_said, policy_said=case_context().caches.policy_said, production=case_context().caches.production, runs=case_context().runs, tick_facts=case_context().caches.tick_facts)  # checked on the main the older has not reached yet
         A.tick_changes(self.r.path, self.d, *on_clock(A.Clock()), ctx=case_context())  # pushes the older; the younger's push finds main moved
         for _ in range(4):
             if self.entry(younger)["status"] == "queued":
-                A.check_entry(self.r.path, younger, *on_clock(self.clock), ctx=case_context())  # its new round, on main with the older
+                A.check_entry(self.r.path, younger, *on_clock(self.clock), machine=case_context().machine, missing_row_said=case_context().caches.missing_row_said, policy_said=case_context().caches.policy_said, production=case_context().caches.production, runs=case_context().runs, tick_facts=case_context().caches.tick_facts)  # its new round, on main with the older
             A.tick_changes(self.r.path, self.d, *on_clock(A.Clock()), ctx=case_context())
             if A.entry_final(self.entry(younger)["status"]):
                 break

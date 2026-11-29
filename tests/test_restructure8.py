@@ -567,7 +567,7 @@ class DryRunTest(unittest.TestCase):
                 try:
                     with contextlib.redirect_stdout(io.StringIO()) as out, contextlib.redirect_stderr(io.StringIO()):
                         try:
-                            return A.dry_run(*args, ctx=case_context())
+                            return A.dry_run(*args, fix_replay_proofs=case_context().caches.fix_replay_proofs, machine=case_context().machine, missing_row_said=case_context().caches.missing_row_said, never_green_at=case_context().caches.never_green_at, retired=case_context().caches.retired, runs=case_context().runs)
                         finally:
                             holder["case"].log.append(["output", out.getvalue()])
                 finally:

@@ -8,7 +8,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from test_agentctl import A, Base, StallSamples, sh  # noqa: E402
 from status_helpers import status_line  # noqa: E402
-from harness import case_context  # noqa: E402
+from harness import case_context, must_wait_reads  # noqa: E402
 from fake_clock import FakeClock, lagging_clock, on_clock  # noqa: E402
 
 REPO_HOOK = """#!/bin/sh
@@ -34,7 +34,7 @@ class WaitingTest(Base):
         self.saved = (A.WAITING_DIR, A.gate_reds, A.spawn_waiting_processor, A.await_entry, A.watch_landed)
         A.WAITING_DIR = os.path.join(t, "waiting-state")
         self.reds = {"7"}
-        A.gate_reds = lambda repo, ctx=None: set(self.reds)
+        A.gate_reds = lambda repo, **_: set(self.reds)
         A.spawn_waiting_processor = lambda repo: None
         self.watches = []
         self.saved_start_watch = A.start_watch
@@ -44,7 +44,7 @@ class WaitingTest(Base):
         os.environ["AGENTCTL_INBOX_DIR"] = os.path.join(t, "inbox")
         self.awaited = []
         A.await_entry = lambda repo, eid, clock, store, restarts, close=None: (self.awaited.append(eid), (9, None, None))[1]
-        A.watch_landed = lambda repo, sha, pushed_at, clock, store, o_r=None, close=None, fixes=(), ctx=None: 0
+        A.watch_landed = lambda repo, sha, pushed_at, clock, store, o_r=None, close=None, fixes=(), **_: 0
         os.environ.pop("PREPUSH_SKIP", None)
         self.calls, self.pushes = os.path.join(t, "hook-calls"), os.path.join(t, "pushes")
         hooks = os.path.join(t, "hooks")
@@ -231,7 +231,7 @@ class WaitingTest(Base):
         self.land(wa)
         d, _c, wt = A.waiting_state(self.r.path)
         e = {"id": "x-9", "seq": 9, "worktree": wa, "head": "", "commits": [], "fixes": ["7"], "status": "waiting"}
-        self.assertEqual([x["id"] for x in A.batch_order(self.r.path, A.ChangeRecords(A.process_store(), d).waiting() + [e], {"7"}, A.CurrentStore(A.process_store), ctx=case_context())][0], "x-9")
+        self.assertEqual([x["id"] for x in A.batch_order(self.r.path, A.ChangeRecords(A.process_store(), d).waiting() + [e], {"7"}, A.CurrentStore(A.process_store), **must_wait_reads())][0], "x-9")
 
     def test_a_conflict_is_found_when_the_batch_is_assembled_and_rejects_that_change_alone(self):
         """Step 8: waiting is no branch; a change that no longer applies is rejected when the batch is assembled."""
@@ -386,7 +386,7 @@ class WaitingTest(Base):
     def test_the_tick_stays_cheap_while_nothing_waits(self):
         d, _c, _w = A.waiting_state(self.r.path)
         saved = A.gate_reds
-        A.gate_reds = lambda repo, ctx=None: self.fail("an empty batch reads no gate")
+        A.gate_reds = lambda repo, **_: self.fail("an empty batch reads no gate")
         try:
             self.assertEqual(A.tick_batch(self.r.path, d, *on_clock(self.clock), ctx=case_context()), [])
         finally:
@@ -395,7 +395,7 @@ class WaitingTest(Base):
     def test_land_follow_still_waits_and_watches(self):
         A.await_entry = lambda repo, eid, clock, store, restarts, close=None: (print("LANDED abc (with …)"), (0, "abc", 1.0))[1]
         watched = []
-        A.watch_landed = lambda repo, sha, pushed_at, clock, store, o_r=None, close=None, fixes=(), ctx=None: (watched.append(sha), 3)[1]
+        A.watch_landed = lambda repo, sha, pushed_at, clock, store, o_r=None, close=None, fixes=(), **_: (watched.append(sha), 3)[1]
         wt, _ = self.agent("a", "web/src/main/A.scala", "a\n")
         rc, out = self.land(wt, "--follow")
         self.assertEqual(rc, 3, out)

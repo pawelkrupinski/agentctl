@@ -8,6 +8,7 @@ from agentctl.clock import Clock
 from agentctl.cliparser import parser
 from agentctl.cliprocess import command_store
 from agentctl.cliwiring import wire_process
+from agentctl.invariantinputs import InvariantInputs
 from agentctl.cliregistry import condition_registry
 from agentctl.clihandlers import command_handlers, run_command
 from agentctl.cliselftest import selftest
@@ -22,8 +23,10 @@ def main(argv: list[str] | None = None, clock: Clock | None = None, runner: Proc
     args = sys.argv[1:] if argv is None else argv
     store = store if store is not None else command_store(args, clock)
     ctx = wire_process(clock, runner or ProcessRunner(), store)
-    registry = condition_registry(clock, store, ctx)
+    inputs = InvariantInputs(clock, store, ctx.machine, ctx.runs, ctx.caches.tick_facts, ctx.caches.landed_looked,
+                             ctx.caches.link_reads, ctx.caches.production, ctx.caches.identity_known)
+    registry = condition_registry(clock, store, ctx.machine, ctx.runs, inputs)
     if args == ["--selftest"]:
         return selftest(clock, ctx.runs, main)
     a = parser().parse_args(argv)
-    return run_command(a, command_handlers(clock, store, registry, ctx)[a.cmd], store)
+    return run_command(a, command_handlers(clock, store, registry, ctx, inputs)[a.cmd], store)

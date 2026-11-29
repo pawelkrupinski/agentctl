@@ -91,7 +91,7 @@ def inv_wf(clock: Clock, st: Any, *, machine: MachineProbe) -> Any:
 
 # each invariant of this part is checked as fn(inputs): ONE signature for the table, its own parameters bound here
 MACHINE_INVARIANTS: dict[str, Callable[[InvariantInputs], Any]] = {
-    "WB": lambda i: inv_wb(i.clock, i.store, machine=i.ctx.machine),
-    "WF": lambda i: inv_wf(i.clock, i.store, machine=i.ctx.machine),
-    "WP": lambda i: inv_wp_live(i.ctx.machine, now_=i.clock.time()),
-    "WT": lambda i: inv_wt(i.ctx.machine, now_=i.clock.time())}
+    "WB": lambda i: inv_wb(i.clock, i.store, machine=i.machine),
+    "WF": lambda i: inv_wf(i.clock, i.store, machine=i.machine),
+    "WP": lambda i: inv_wp_live(i.machine, now_=i.clock.time()),
+    "WT": lambda i: inv_wt(i.machine, now_=i.clock.time())}

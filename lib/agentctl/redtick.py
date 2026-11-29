@@ -27,9 +27,9 @@ def red_tick(store, o_r, repo, snap, now_=None, dispatch=False, facts=None, sync
     # repo's tick only observes, opens and steps ITS OWN reds -- the primary's observation never clears another repo's
     # red (it is simply absent from it), nor the other way round
     primary = not red_is_other(o_r)
-    obs, untracked = tick_observation(store, o_r, repo, snap, t, primary, early, ctx=ctx)
-    acts, facts = tick_prelude(store, o_r, repo, snap, t, primary, facts, ctx=ctx)
-    active = tick_open_reds(store, o_r, repo, t, obs, acts, ctx=ctx)
+    obs, untracked = tick_observation(store, o_r, repo, snap, t, primary, early, clock=ctx.clock, missing_row_said=ctx.caches.missing_row_said, never_green_at=ctx.caches.never_green_at, runs=ctx.runs)
+    acts, facts = tick_prelude(store, o_r, repo, snap, t, primary, facts, lander_landed_at=ctx.caches.lander_landed_at, main_fetched=ctx.caches.main_fetched, runs=ctx.runs, trailer_fixes=ctx.caches.trailer_fixes)
+    active = tick_open_reds(store, o_r, repo, t, obs, acts, clock=ctx.clock, retired=ctx.caches.retired, runs=ctx.runs)
     acts += tick_stage("merging re-keyed reds failed", lambda: red_merge_rekeyed(store, active, obs), [])
     acts += tick_standing(store, o_r, repo, t, registry, primary)
     for key, it in list(active.items()):

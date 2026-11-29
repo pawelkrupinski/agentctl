@@ -9,7 +9,8 @@ from agentctl.redland import may_land_on_red
 GOV_CLASSES = {"red": 0, "check": 1, "agent": 2, "measure": 3, "suite": 4}
 
 
-def gov_class_of(repo, commits, reds, st=None, *, ctx):
+def gov_class_of(repo, commits, reds, st=None, *, tick_facts, runs, production):
     """red when the commits' Fixes-Red names an open red -- the gate's (reds) or any other the store has open: the
     change's red fix, THE RED-LANDING RULE's (redland.may_land_on_red) -- else check."""
-    return "red" if may_land_on_red(facts_for(reds, st, ctx.caches.tick_facts), repo=repo, commits=commits, store=st, ctx=ctx).red_fix else "check"
+    return "red" if may_land_on_red(facts_for(reds, st, tick_facts), repo=repo, commits=commits, store=st, runs=runs,
+                            production=production).red_fix else "check"

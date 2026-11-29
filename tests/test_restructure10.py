@@ -340,7 +340,7 @@ class LandUntilDoneTest(unittest.TestCase):
     def test_land_until_done(self):
         def run(A):
             def go(args, holder):
-                result = printing(holder, partial(A.land_until_done, ctx=case_context()))(*args)
+                result = printing(holder, partial(A.land_until_done, fix_replay_proofs=case_context().caches.fix_replay_proofs, missing_row_said=case_context().caches.missing_row_said, runs=case_context().runs))(*args)
                 holder["case"].log.append(["a", sorted(vars(args[3]).items())])
                 return result
             return go

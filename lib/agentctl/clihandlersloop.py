@@ -5,6 +5,7 @@ from typing import Any
 from agentctl.conditionregistry import ConditionRegistry
 from agentctl.clock import Clock
 from agentctl.context import Context
+from agentctl.invariantinputs import InvariantInputs
 from agentctl.watchtick import cmd_watch
 from agentctl.recovery import cmd_recover
 from agentctl.watchdog import cmd_watchdog
@@ -14,10 +15,11 @@ from agentctl.tickloop import cmd_waiting
 from agentctl.tickcmd import cmd_tick
 
 
-def loop_handlers(clock: Clock, store: Any, registry: ConditionRegistry, ctx: Context) -> dict[str, Handler]:
-    """The commands of the loop family, by name, with the clock, store, registry and context they read."""
+def loop_handlers(clock: Clock, store: Any, registry: ConditionRegistry, ctx: Context,
+                  inputs: InvariantInputs) -> dict[str, Handler]:
+    """The commands of the loop family, by name, with the clock, store, registry, context and invariant inputs they read."""
     return {"red": lambda a: cmd_red(a, clock, store, registry, ctx=ctx), "recover": lambda a: cmd_recover(a, store, registry),
-            "watchdog": lambda a: cmd_watchdog(a, clock, store, registry, ctx=ctx),
+            "watchdog": lambda a: cmd_watchdog(a, registry, inputs),
             "tick": lambda a: cmd_tick(a, clock, store, registry, ctx=ctx),
             "waiting": lambda a: cmd_waiting(a, clock, store, registry, ctx=ctx),
-            "watch": lambda a: cmd_watch(a, clock, store, ctx=ctx)}
+            "watch": lambda a: cmd_watch(a, clock, store, code_restart=ctx.caches.code_restart, missing_row_said=ctx.caches.missing_row_said, never_green_at=ctx.caches.never_green_at, retired=ctx.caches.retired, runs=ctx.runs)}

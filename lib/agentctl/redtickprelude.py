@@ -2,15 +2,15 @@
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
 from typing import Any
-from agentctl.context import Context
 from agentctl.redfixread import red_main_current
 from agentctl.lander import lander_note_landed
 from agentctl.redfixes import red_fix_facts
 from agentctl.reddispatch import RED_MODEL, red_migrate
 from agentctl.redtickstage import tick_stage
+from agentctl.ciruns import CiRuns
 
 
-def tick_prelude(store: Any, o_r: Any, repo: Any, snap: Any, t: Any, primary: Any, facts: Any, *, ctx: Context) -> Any:
+def tick_prelude(store: Any, o_r: Any, repo: Any, snap: Any, t: Any, primary: Any, facts: Any, *, lander_landed_at: dict[Any, Any], main_fetched: dict[Any, Any], runs: CiRuns, trailer_fixes: dict[Any, Any]) -> Any:
     """(what the primary's pre-passes did, the fix facts): the model migration, main brought up to date (when no facts
     were handed in), the facts, and THE LANDER's note of each landed change's commits (lander.py), made while its keys
     still find them."""
@@ -20,8 +20,8 @@ def tick_prelude(store: Any, o_r: Any, repo: Any, snap: Any, t: Any, primary: An
         if n:
             acts.append(f"red model {RED_MODEL}: {n} open red(s) migrated in place")
         if facts is None:
-            tick_stage("could not bring main up to date", lambda: red_main_current(repo, snap, ctx.caches.main_fetched))
-    facts = facts if facts is not None else red_fix_facts(repo, store, runs=ctx.runs, trailer_fixes=ctx.caches.trailer_fixes)
+            tick_stage("could not bring main up to date", lambda: red_main_current(repo, snap, main_fetched))
+    facts = facts if facts is not None else red_fix_facts(repo, store, runs=runs, trailer_fixes=trailer_fixes)
     if primary:
-        acts += tick_stage("noting the landed changes' commits failed", lambda: lander_note_landed(store, repo, o_r, t, ctx.caches.lander_landed_at), [])
+        acts += tick_stage("noting the landed changes' commits failed", lambda: lander_note_landed(store, repo, o_r, t, lander_landed_at), [])
     return acts, facts

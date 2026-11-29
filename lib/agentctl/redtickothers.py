@@ -17,7 +17,7 @@ from agentctl.redtick import _red_lock, red_tick
 def tick_other_repo(store: Any, o_r: str, now_: Any, dispatch: bool, registry: ConditionRegistry, *, ctx: Context) -> list[str]:
     """One other watched repo's red tick: its lines, prefixed with the repo; none (its skip said) when it fails."""
     try:
-        snap = red_gate_snap(o_r, store, ctx=ctx)
+        snap = red_gate_snap(o_r, store, clock=ctx.clock, runs=ctx.runs)
         clone = red_repo_clone(o_r)
         with _red_lock:
             acts = [f"{red_repo_short(o_r)}: {x}" for x in red_tick(store, o_r, clone, snap, now_=now_, dispatch=dispatch,

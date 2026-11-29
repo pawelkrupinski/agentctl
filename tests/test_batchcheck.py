@@ -86,7 +86,7 @@ def run_check_batch(module, script):
         "batch_drift_split": lambda repo, d, st, it, mem, tree, out: log.append(f"drift_split {out!r}") or 1,
         "bisect": lambda repo, d, mem, base, tree, clock, st, depth, runs, failed, range_base=None, cls=None, machine=None:
             log.append(f"bisect {depth} {failed!r} {range_base} {cls}") or script["bisect"],
-        "culprit_own_failure": lambda st, repo, d, e, base, out, now, ctx=None: log.append(f"own {e['id']} {out!r} {now}") or script["own"],
+        "culprit_own_failure": lambda st, repo, d, e, base, out, now, **_: log.append(f"own {e['id']} {out!r} {now}") or script["own"],
         "queue_verdict": record("verdict", show=lambda st, d, e, kind, text, lines: (e["id"], kind, text, lines)),
         "ChangeRecords": lambda st, d: types.SimpleNamespace(save=lambda e, d=d: save(d, e)),
         "wlog": record("wlog", show=lambda d, text: text),

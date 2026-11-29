@@ -11,14 +11,14 @@ from agentctl.landfollow import land_followed
 from agentctl.landloop import land_rounds
 
 
-def land_in_worktree(repo, a, clock, store, *, ctx):
+def land_in_worktree(repo, a, clock, store, *, code_restart, fix_replay_proofs, machine, missing_row_said, never_green_at, production, retired, runner, runs, tick_facts):
     """cmd_land's work in the worktree (stash, rebase, checks, push, watch), under its exit guards."""
     main_ref = f"refs/remotes/{remote()}/main"
     env = tool_env()
     log_path = os.path.join(scratch(), f"agentctl-land-{os.path.basename(repo)}-{os.getpid()}.log")
 
     def sh(*args):
-        return ctx.runner.run(args, cwd=repo, capture_output=True, text=True, env=env)
+        return runner.run(args, cwd=repo, capture_output=True, text=True, env=env)
 
     dirty = git(repo, "status", "--porcelain", "--untracked-files=no").strip()
     stash = None
@@ -33,11 +33,11 @@ def land_in_worktree(repo, a, clock, store, *, ctx):
             stash = Stash(repo)
             stash.save()
             print_error(f"stashed local changes as {stash.name} ({stash.sha[:10]})")
-        queued = land_queued(repo, main_ref, sh, a, clock, store, ctx=ctx)
+        queued = land_queued(repo, main_ref, sh, a, clock, store, fix_replay_proofs=fix_replay_proofs, missing_row_said=missing_row_said, runs=runs)
         if queued is not None:
             return queued
-        rc = land_rounds(repo, main_ref, sh, log_path, a, clock, store, ctx=ctx)
+        rc = land_rounds(repo, main_ref, sh, log_path, a, clock, store, fix_replay_proofs=fix_replay_proofs, machine=machine, missing_row_said=missing_row_said, never_green_at=never_green_at, production=production, retired=retired, runs=runs, tick_facts=tick_facts)
     finally:
         if stash and not stash.restore():
             print(f"WARNING: local changes are in stash {stash.name}, not restored")
-    return land_followed(repo, a, rc, clock, store, ctx=ctx)
+    return land_followed(repo, a, rc, clock, store, code_restart=code_restart, missing_row_said=missing_row_said, never_green_at=never_green_at, retired=retired, runs=runs)

@@ -160,7 +160,7 @@ class DifferentialCheckTest(test_queue.QueueTest):
         self.remote_fails(45, "::error::the pre-push checks ran past 80 minutes and were stopped")
         d, _c, _w = A.waiting_state(self.r.path)
         for n in (1, 2):
-            A.check_entry(self.r.path, eid, *on_clock(self.clock), ctx=case_context())
+            A.check_entry(self.r.path, eid, *on_clock(self.clock), machine=case_context().machine, missing_row_said=case_context().caches.missing_row_said, policy_said=case_context().caches.policy_said, production=case_context().caches.production, runs=case_context().runs, tick_facts=case_context().caches.tick_facts)
             e = A.ChangeRecords(A.process_store(), d).get(eid)
             self.assertEqual(e["status"], "queued", f"time cap {n}: infra, re-queued")
             e["retry_after"] = 0

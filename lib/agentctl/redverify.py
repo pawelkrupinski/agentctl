@@ -4,7 +4,6 @@
 from typing import Any
 from agentctl.redknobs import knob_red_main_verify_every
 from agentctl.core import git, remote
-from agentctl.context import Context
 from agentctl.workflowdispatch import red_verify_dispatch
 from agentctl.runsigs import name_causes
 from agentctl.redrecord import red_what
@@ -40,7 +39,7 @@ def _main_moved(repo: Any, d: Any) -> Any:
     return main, (r.stdout.split() if r.returncode == 0 else [])
 
 
-def red_main_verify(store: Any, it: Any, repo: Any, o_r: Any, t: Any, *, ctx: Context) -> Any:
+def red_main_verify(store: Any, it: Any, repo: Any, o_r: Any, t: Any, *, inbox: Any, runs: Any) -> Any:
     d = it["data"]
     if not _main_verify_due(it, repo, t):
         return []
@@ -48,14 +47,14 @@ def red_main_verify(store: Any, it: Any, repo: Any, o_r: Any, t: Any, *, ctx: Co
     if not moved:
         return []
     main, shas = moved
-    reach = next((x for x in shas if fix_reaches_red(repo, x, d, runs=ctx.runs)), None)
+    reach = next((x for x in shas if fix_reaches_red(repo, x, d, runs=runs)), None)
     if not reach:
         return []
     line = red_verify_dispatch(o_r, repo, d.get("workflow"), main, (d.get("last_run") or {}).get("databaseId"))
     store.update_item("red", it["id"], it["version"], {"main_verify": {"at": t, "main": main, "reach": reach,
                                                                        "verify": line}})
     out = f"{red_what(d)}: main moved since its run ({len(shas)} commit(s), {reach[:10]} reaching its job): {line}"
-    ctx.inbox.write("red", out, [out], [], 0)
+    inbox.write("red", out, [out], [], 0)
     return [out]
 
 
@@ -67,21 +66,21 @@ def _flake_pass(d: Any, snap: Any) -> Any:
     return last if last.get("conclusion") == "success" else None
 
 
-def _unfixed_pass(repo: Any, d: Any, last: Any, facts: Any, *, ctx: Context) -> bool:
+def _unfixed_pass(repo: Any, d: Any, last: Any, facts: Any, *, runs: Any) -> bool:
     """Passed with no commit between that can have fixed it (and the commits between were readable)."""
     rec = {"runs": d.get("runs"), "job": d.get("job"), "line": d.get("line"), "workflow": d.get("workflow")}
     vals = sorted(set().union(*[v for _s, _c, v, _t in facts.get("landed") or []])) if facts.get("landed") else []
     fixed_by, known = fix_between(repo, rec, (d.get("last_run") or {}).get("headSha"), last.get("headSha"),
-                                  name_causes(None, vals, ctx=ctx), run_workflows())
+                                  name_causes(None, vals, runs=runs), run_workflows())
     return known and not fixed_by
 
 
-def red_flake_check(store: Any, it: Any, snap: Any, repo: Any, facts: Any, *, ctx: Context) -> Any:
+def red_flake_check(store: Any, it: Any, snap: Any, repo: Any, facts: Any, *, inbox: Any, runs: Any) -> Any:
     """A test red that cleared with no commit between that can have fixed it: a FLAKE, its own red (determinism tier,
     lowest priority), open until a fix for it lands and a run proves it."""
     d = it["data"]
     last = _flake_pass(d, snap)
-    if not last or not _unfixed_pass(repo, d, last, facts, ctx=ctx):
+    if not last or not _unfixed_pass(repo, d, last, facts, runs=runs):
         return []
     ob = {"key": d["key"], "workflow": d["workflow"], "jobs": d.get("jobs"), "job": d.get("job"), "kind": "test",
           "line": d.get("line"), "red_kind": "flake", "gate": False, "names": set(d.get("runs") or []),
@@ -89,7 +88,7 @@ def red_flake_check(store: Any, it: Any, snap: Any, repo: Any, facts: Any, *, ct
     flake = red_open(store, ob, None, store.clock())
     line = (f"RED FLAKE: {red_what(d)} passed on #{last.get('number')} and no commit between can have fixed it: a flake "
             "-- make it deterministic (never rerun to green); it stays a red until a fix lands")
-    ctx.inbox.write("red", line, [line], [d.get("line") or ""], 1)
+    inbox.write("red", line, [line], [d.get("line") or ""], 1)
     return [line] + ([f"opened flake {flake['id']}"] if flake else [])
 
 

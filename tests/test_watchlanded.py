@@ -27,7 +27,7 @@ def run_landed(module, script):
             return 5000.0
 
     class Claim:
-        def __init__(self, store, repo, sha, pushed_at, o_r, clock, close=None, ctx=None):
+        def __init__(self, store, repo, sha, pushed_at, o_r, clock, close=None, **_):
             log.append(f"claim {repo} {sha[:10]} {pushed_at} {o_r} {close}")
 
         def look(self):
@@ -59,7 +59,7 @@ def run_landed(module, script):
             raise RuntimeError("no git")
         return set(script.get("trailers", ()))
 
-    def watch(repo, sha, pushed_at, o_r, flows, own, clock, fixes=(), claim=None, *, store, ctx=None):
+    def watch(repo, sha, pushed_at, o_r, flows, own, clock, fixes=(), claim=None, *, store, **_):
         log.append(f"_watch {pushed_at} {fixes} claim={claim is not None}")
         return script.get("rc", 0)
 
@@ -72,7 +72,7 @@ def run_landed(module, script):
         stack.enter_context(mock.patch.dict(os.environ, {"AGENTCTL_WATCH_TIMEOUT": "900"}))
         stack.enter_context(contextlib.redirect_stdout(out))
         rc = module.watch_landed("REPO", SHA, script.get("pushed_at"), Clock(), None, o_r=script.get("o_r"),
-                                 close=script.get("close"), fixes=script.get("fixes", ()), ctx=case_context())
+                                 close=script.get("close"), fixes=script.get("fixes", ()), code_restart=case_context().caches.code_restart, missing_row_said=case_context().caches.missing_row_said, never_green_at=case_context().caches.never_green_at, retired=case_context().caches.retired, runs=case_context().runs)
     return rc, log, out.getvalue()
 
 

@@ -440,7 +440,7 @@ class SmallOnesTest(unittest.TestCase):
 
         def call(A):
             def run(*args):
-                return A.watch_look(*args, ctx=ctx[0]), args[4]
+                return A.watch_look(*args, runs=ctx[0].runs), args[4]
             return run
         check(self, A, "watch_look", build, call, 4000)
 

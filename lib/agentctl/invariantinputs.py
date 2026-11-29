@@ -1,18 +1,24 @@
-# agentctl, part `invariantinputs`: what every invariant is checked with: the watchdog's clock and store and the process's context
+# agentctl, part `invariantinputs`: what every invariant is checked with: the watchdog's clock and store and the dependencies its invariants read
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
 from dataclasses import dataclass
 from typing import Any
+from agentctl.ciruns import CiRuns
 from agentctl.clock import Clock
-from agentctl.context import Context
+from agentctl.machine import MachineProbe
 
 
 @dataclass(frozen=True)
 class InvariantInputs:
-    """What every invariant is checked with, built once per check by probe_invariant: the watchdog's clock and store
-    and the process's context (cli's, the composition root). Each INVARIANTS entry hands its invariant the
-    dependencies it reads, one parameter each: the machine probe, a memo of the context's caches, the context itself
-    for the three that read CI (W2, WR, WA)."""
+    """What every invariant is checked with, made once by cli (the composition root) for the process: the watchdog's
+    clock and store, the machine probe, the CI reader and the memos (the context's caches) its invariants read. Each
+    INVARIANTS entry hands its invariant the ones it reads, one parameter each."""
     clock: Clock
     store: Any
-    ctx: Context
+    machine: MachineProbe
+    runs: CiRuns
+    tick_facts: dict[str, Any]
+    landed_looked: dict[str, float]
+    link_reads: dict[Any, Any]
+    production: dict[str, bool]
+    identity_known: dict[Any, Any]

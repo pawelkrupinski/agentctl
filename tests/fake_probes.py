@@ -13,9 +13,10 @@ def probe(kind, fn):
 def registry(A, clock=None, store=None, **extra):
     """cli's ConditionRegistry on clock and store (the wall's and the process's by default), with the made-up kinds of
     extra (kind=check) added."""
-    from harness import case_context  # the test's Context (tests/harness.py)
-    reg = A.condition_registry(clock or A.Clock(), store if store is not None else A.CurrentStore(A.process_store),
-                               case_context())
+    from harness import case_context, case_inputs  # the test's Context and watchdog inputs (tests/harness.py)
+    clock = clock or A.Clock()
+    store = store if store is not None else A.CurrentStore(A.process_store)
+    reg = A.condition_registry(clock, store, case_context().machine, case_context().runs, case_inputs(clock, store))
     for kind, fn in extra.items():
         reg.checks[kind] = probe(kind, fn)
     return reg

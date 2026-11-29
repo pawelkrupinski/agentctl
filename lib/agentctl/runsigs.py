@@ -16,10 +16,10 @@ from agentctl.forge import RED_CONCLUSIONS
 from agentctl.joblog import (
     ANNOTATION, DRIFT_LINE, FLIP_HEADER, FLIP_KEY_MAX, FLIP_ROW, FLIP_TAKES, choose_job_lines, drift_key,
     failed_jobs_log, flip_key_line, flip_listings, job_log_lines, relevant_lines, step_window_lines)
-from agentctl.context import Context
 from agentctl.ciwhy import VERDICT_COMPLETE_JOB, job_is_phantom, job_is_verdict_report, jobs_no_verdict, resolve_run
 from agentctl.runexplain import explain_run_jobs, run_failed_attempt, run_failed_jobs
 from agentctl.paths import reds_dir
+from agentctl.ciruns import CiRuns
 
 
 def signature(workflow, job, line):
@@ -54,14 +54,14 @@ def known_run_causes() -> Any:
     return out
 
 
-def learn_run_causes(o_r: Any, missing: Any, out: Any, *, ctx: Context) -> None:
+def learn_run_causes(o_r: Any, missing: Any, out: Any, *, runs: CiRuns) -> None:
     """Look up the runs `missing` once (those not looked up before and still red) and add their causes to `out`; a run that
     gave none is remembered as tried."""
     tried = read_record(reds_dir("unknown-runs.json")) or {}
     for v in missing:
         if v in tried:
             continue
-        name, r = resolve_run(o_r, v, ctx=ctx)
+        name, r = resolve_run(o_r, v, runs=runs)
         if r is not None and r.get("status") == "completed" and r.get("conclusion") in RED_CONCLUSIONS:
             with suppress(Exception, SystemExit):
                 sigs = run_sigs(o_r, r, name)
@@ -74,13 +74,13 @@ def learn_run_causes(o_r: Any, missing: Any, out: Any, *, ctx: Context) -> None:
         write_json(reds_dir("unknown-runs.json"), tried)
 
 
-def name_causes(o_r=None, values=(), *, ctx):
+def name_causes(o_r=None, values=(), *, runs):
     """{run number or id: {causes}} from every run whose signatures are known (reds/runsig), plus, with o_r, the runs
     `values` name that are not known yet (looked up once, then cached like any run)."""
     out = known_run_causes()
     missing = [v for v in values if v not in out and v.isdigit()]
     if o_r and missing:
-        learn_run_causes(o_r, missing, out, ctx=ctx)
+        learn_run_causes(o_r, missing, out, runs=runs)
     return out
 
 

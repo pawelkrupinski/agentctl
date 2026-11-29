@@ -268,6 +268,52 @@ def case_context():
     return _CASE_CONTEXT[0]
 
 
+def case_inputs(clock, store):
+    """The watchdog's InvariantInputs for the running test's context, on `clock` and `store` (what cli builds)."""
+    ctx, caches = case_context(), case_context().caches
+    return sys.modules["agentctl.invariantinputs"].InvariantInputs(
+        clock, store, ctx.machine, ctx.runs, caches.tick_facts, caches.landed_looked, caches.link_reads, caches.production,
+        caches.identity_known)
+
+
+def landing_reads():
+    """The reads the red-landing rule takes (redland.may_land_on_red): the running test's CI reader and production memo."""
+    return {"runs": case_context().runs, "production": case_context().caches.production}
+
+
+def classify_reads():
+    """The reads a change's kind takes (changekind.classify_change): the running test's clock, CI reader and two memos."""
+    ctx = case_context()
+    return {"clock": ctx.clock, "runs": ctx.runs, "production": ctx.caches.production,
+            "identity_known": ctx.caches.identity_known}
+
+
+def ci_why_reads():
+    """The five reads ci_why takes (its keyword arguments): the running test's CI reader, clock and memos."""
+    ctx = case_context()
+    return {"runs": ctx.runs, "clock": ctx.clock, "retired": ctx.caches.retired, "missing_row_said": ctx.caches.missing_row_said,
+            "never_green_at": ctx.caches.never_green_at}
+
+
+def must_wait_reads():
+    """The reads the red-landing waits take (waiting.must_wait, batch_order, govclass.gov_class_of): the running test's
+    queue-facts memo, CI reader and production memo."""
+    ctx = case_context()
+    return {"tick_facts": ctx.caches.tick_facts, "runs": ctx.runs, "production": ctx.caches.production}
+
+
+def gate_reads():
+    """The reads the gate's reds take (redgatereds.gate_reds): the running test's CI reader and missing-row memo."""
+    return {"runs": case_context().runs, "missing_row_said": case_context().caches.missing_row_said}
+
+
+def wr_reads():
+    """The reads WR takes (redfixinvariant.inv_wr): the running test's CI reader and memos."""
+    ctx = case_context()
+    return {"runs": ctx.runs, "tick_facts": ctx.caches.tick_facts, "production": ctx.caches.production,
+            "identity_known": ctx.caches.identity_known}
+
+
 def _reset_process_state():
     """agentctl's process-wide state a test may leave set (a processor run marks the process as the processor; a
     token read caches the token; the registered caches; a wired FakeRunner; main's wiring of a test's clock): every test

@@ -100,5 +100,5 @@ def inv_wm(clock: Clock, st: Any) -> Any:
 DUTY_INVARIANTS: dict[str, Callable[[InvariantInputs], Any]] = {
     "W5": lambda i: inv_w5(i.clock, i.store), "W6": lambda i: inv_w6(i.clock, i.store),
     "W7": lambda i: inv_w7(i.clock, i.store), "W8": lambda i: inv_w8(i.clock, i.store),
-    "WA": lambda i: inv_wa(i.clock, i.store, ctx=i.ctx), "WM": lambda i: inv_wm(i.clock, i.store),
+    "WA": lambda i: inv_wa(i.clock, i.store, ci_runs=i.runs), "WM": lambda i: inv_wm(i.clock, i.store),
     "WN": lambda i: inv_wn(i.clock, i.store), "WU": lambda i: inv_wu(i.clock, i.store)}

@@ -46,7 +46,7 @@ def run_watch(module, script):
     log, clock = [], StepClock()
     looks, verdicts = iter(script["looks"]), iter(script.get("verdicts", []))
 
-    def watch_look(repo, sha, o_r, flows, done, pushed_at, t0, now, on_run, ctx=None):
+    def watch_look(repo, sha, o_r, flows, done, pushed_at, t0, now, on_run, runs=None):
         got = next(looks)
         log.append(f"look t={now - 1000.0:g}")
         if isinstance(got, BaseException):
@@ -58,7 +58,7 @@ def run_watch(module, script):
             on_run(kind, run)
         return seen
 
-    def watch_verdict(o_r, sha, flows, done, ctx=None):
+    def watch_verdict(o_r, sha, flows, done, runs=None):
         got = next(verdicts, None)
         log.append(f"verdict {sorted(done)} {got}")
         return got
@@ -79,7 +79,7 @@ def run_watch(module, script):
         stack.enter_context(contextlib.redirect_stdout(out))
         claim = FakeClaim(log) if script.get("claim") else None
         rc = module._watch("REPO", "abcdef0123456789", 900.0, "o/r", FLOWS, "OWN", clock, script.get("fixes", ()), claim,
-                           store=None, ctx=case_context())
+                           store=None, code_restart=case_context().caches.code_restart, missing_row_said=case_context().caches.missing_row_said, never_green_at=case_context().caches.never_green_at, retired=case_context().caches.retired, runs=case_context().runs)
     return rc, log, out.getvalue()
 
 

@@ -171,7 +171,7 @@ class TickTest(RedReposBase):
         self.others()
         self.assertNotIn(self.st.item("red", it["id"])["state"], A.terminal_states("red"), "no newer run yet: it stays")
         self.put("runs-bitcashier_infra.json", [run(8100, 156, dep, "dynamic/dependabot/dependabot-updates", self.sha)] + runs)
-        self.assertIn(dep, A.red_gate_snap(INFRA, self.st, ctx=case_context())["latest"])
+        self.assertIn(dep, A.red_gate_snap(INFRA, self.st, clock=case_context().clock, runs=case_context().runs)["latest"])
         self.others(advance=60)
         self.assertEqual(self.st.item("red", it["id"])["state"], "cleared")
 
@@ -191,9 +191,9 @@ class TickTest(RedReposBase):
         ctx = context_with(Runs())
         try:
             A.red_gate_flows = lambda o_r: [("Main", "main.yml")]
-            A.red_open_flows = lambda o_r, store: seen.append(A.resolve_run(MOVIES, "5", ctx=ctx)[1]["databaseId"]) or []
+            A.red_open_flows = lambda o_r, store: seen.append(A.resolve_run(MOVIES, "5", runs=ctx.runs)[1]["databaseId"]) or []
             A.gate_runs(MOVIES, [("Main", "main.yml")], runs=ctx.runs)
-            A.red_gate_snap(INFRA, self.st, ctx=ctx)
+            A.red_gate_snap(INFRA, self.st, clock=ctx.clock, runs=ctx.runs)
         finally:
             for n, v in saved.items():
                 setattr(A, n, v)

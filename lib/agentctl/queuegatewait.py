@@ -24,14 +24,14 @@ class GateWait:
         """(joined, tools_only_known_red): joined to `waiting` behind the red, or cleared to push."""
         repo, st, ctx, e = self.repo, self.st, self.ctx, self.e
         commits = waiting_commits(self.tree, base, head)
-        reds = gate_reds(repo, ctx=ctx) if waiting_supported(repo) else set()
+        reds = gate_reds(repo, runs=ctx.runs, missing_row_said=ctx.caches.missing_row_said) if waiting_supported(repo) else set()
         # a gate red's fix failing only as main fails lands: no wait
-        landing = may_land_on_red(facts_for(reds, st, ctx.caches.tick_facts), e, repo, commits, st, ctx=ctx)
+        landing = may_land_on_red(facts_for(reds, st, ctx.caches.tick_facts), e, repo, commits, st, runs=ctx.runs, production=ctx.caches.production)
         known = e.get("known_red")
         # policy: known-red-tools
         kr = None if landing.gate_fix or landing.tools_only_known_red else known
-        if kr or (reds and must_wait(repo, commits, reds, st, ctx=ctx)):
-            queue_join(st, repo, self.d, e, self.tree, head, known_red_words(kr), ctx=ctx)
+        if kr or (reds and must_wait(repo, commits, reds, st, tick_facts=ctx.caches.tick_facts, runs=ctx.runs, production=ctx.caches.production)):
+            queue_join(st, repo, self.d, e, self.tree, head, known_red_words(kr), runs=ctx.runs)
             return True, landing.tools_only_known_red
         fixes_of(repo, commits, st, runs=ctx.runs)  # its Fixes-Red trailers checked (fix_check caches each verdict and tells
         # the author of one that counts for nothing)

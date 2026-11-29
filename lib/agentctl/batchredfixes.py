@@ -26,10 +26,10 @@ def release_red_fixes(repo: Any, d: Any, st: Any, reds: Any, waiting: Any, t: fl
     facts = facts_for(reds, st, ctx.caches.tick_facts)
     out = []
     for e in waiting:
-        k = classify_change(e, facts, t, ctx=ctx)
+        k = classify_change(e, facts, t, clock=ctx.clock, identity_known=ctx.caches.identity_known, production=ctx.caches.production, runs=ctx.runs)
         if not k["red_fix"]:
             continue
-        why = must_wait_why(repo, e["commits"], reds, st, ctx=ctx) if reds else None
+        why = must_wait_why(repo, e["commits"], reds, st, production=ctx.caches.production, runs=ctx.runs, tick_facts=ctx.caches.tick_facts) if reds else None
         if why:
             note_wait_rule(st, e, why)
             continue

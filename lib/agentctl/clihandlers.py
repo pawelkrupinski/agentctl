@@ -3,7 +3,6 @@
 
 import argparse
 from typing import Any
-from agentctl.clock import Clock
 from agentctl.conditionregistry import ConditionRegistry
 from agentctl.context import Context
 from agentctl.inbox import inbox_command, with_inbox
@@ -16,10 +15,11 @@ from agentctl.clihandlersloop import loop_handlers
 from agentctl.clihandlerslanding import landing_handlers
 
 
-def command_handlers(clock: Clock, store: Any, registry: ConditionRegistry, ctx: Context) -> dict[str, Handler]:
+def command_handlers(clock: Any, store: Any, registry: ConditionRegistry, ctx: Context,
+                     inputs: Any) -> dict[str, Handler]:
     """Every command's handler by name: the machine, records, loop and landing families'."""
     return {**tools_handlers(), **machine_handlers(store, ctx.machine, clock, ctx.runner), **records_handlers(store, clock),
-            **loop_handlers(clock, store, registry, ctx), **landing_handlers(clock, store, ctx)}
+            **loop_handlers(clock, store, registry, ctx, inputs), **landing_handlers(clock, store, ctx)}
 
 
 def run_command(a: argparse.Namespace, handler: Handler, store: Any) -> Any:

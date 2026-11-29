@@ -37,7 +37,7 @@ class BatchBisect:
         return self.judge(culprit, cout)
 
     def own_failure(self, bad: dict[str, Any], cout: str) -> bool:
-        return culprit_own_failure(self.r.st, self.r.repo, self.r.d, bad, self.r.base, cout, self.r.clock.time(), ctx=self.r.ctx)
+        return culprit_own_failure(self.r.st, self.r.repo, self.r.d, bad, self.r.base, cout, self.r.clock.time(), runs=self.r.ctx.runs)
 
     def judge(self, culprit: int, cout: str) -> int:
         bad = self.r.members[culprit]

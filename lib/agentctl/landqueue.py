@@ -14,7 +14,7 @@ from agentctl.clock import Clock
 from agentctl.landawait import land_await, queue_checker
 
 
-def queue_command(a: argparse.Namespace, store: Any, *, ctx: Context) -> int:
+def queue_command(a: argparse.Namespace, store: Any, *, clock: Any, missing_row_said: set[str], runs: Any) -> int:
     """The land queue's commands (`land status | hold | release | cancel`, and the processor's children: a change's or
     the service): every `waiting` subcommand but `run` (the processor), `await` and the checkers (cmd_waiting)."""
     repo = waiting_repo(a)
@@ -26,7 +26,7 @@ def queue_command(a: argparse.Namespace, store: Any, *, ctx: Context) -> int:
     if a.wcmd == "resume":
         return land_release_command(repo, d, store)
     if a.wcmd == "status":
-        return land_status_command(a, repo, d, store, ctx=ctx)
+        return land_status_command(a, repo, d, store, clock=clock, missing_row_said=missing_row_said, runs=runs)
     if a.wcmd == "cancel":
         return land_cancel_command(a, repo, d, store)
     return 2
@@ -38,8 +38,8 @@ def waiting_command(a: argparse.Namespace, clock: Clock, store: Any, run_process
     if a.wcmd == "run":
         return run_processor(waiting_repo(a), once=a.once, service=getattr(a, "service", False))
     if a.wcmd == "await":
-        return land_await(a, waiting_repo(a), clock, store, ctx=ctx)
+        return land_await(a, waiting_repo(a), clock, store, code_restart=ctx.caches.code_restart, missing_row_said=ctx.caches.missing_row_said, never_green_at=ctx.caches.never_green_at, retired=ctx.caches.retired, runs=ctx.runs)
     if a.wcmd in ("check", "check-batch"):
         return queue_checker(a, clock, store, ctx=ctx)
-    return queue_command(a, store, ctx=ctx)
+    return queue_command(a, store, clock=ctx.clock, missing_row_said=ctx.caches.missing_row_said, runs=ctx.runs)
 

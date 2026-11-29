@@ -38,7 +38,7 @@ def precheck_stands(it: Any, order: Any) -> Any:
 def red_precheck(repo, d, st, it, waiting, reds, *, ctx):
     """The blocked-red waiting batch's step: pre-check every waiting change as one tree when its membership or main
     changed since the last pre-check and a check tree is free (THE BATCH IS THE MECHANISM, above)."""
-    order = [e for e in batch_order(repo, waiting, reds, st, ctx=ctx) if must_wait(repo, e["commits"], reds, st, ctx=ctx)][:waiting_batch_max()]
+    order = [e for e in batch_order(repo, waiting, reds, st, production=ctx.caches.production, runs=ctx.runs, tick_facts=ctx.caches.tick_facts) if must_wait(repo, e["commits"], reds, st, production=ctx.caches.production, runs=ctx.runs, tick_facts=ctx.caches.tick_facts)][:waiting_batch_max()]
     if not order:
         return []
     if precheck_stands(it, order):

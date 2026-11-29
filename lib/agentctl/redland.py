@@ -16,7 +16,7 @@ from agentctl.core import print_error, git, remote
 from agentctl.repos import red_repo_conf, red_repo_of
 from agentctl.trailers import commit_trailers, trailer_values
 from agentctl.redrepos import RED_WORKFLOWS_FILE, red_workflow_policy, red_workflows_on_main
-from agentctl.context import Context
+from agentctl.ciruns import CiRuns
 from agentctl.fixchange import fixes_named
 from agentctl.storetoken import no_vault
 from agentctl.fixerenv import BRIEF
@@ -120,7 +120,7 @@ CommitFixes = tuple[str, bool, set[str]]  # (sha, touches production, the Fixes-
 
 
 def commit_rows(entry: dict[str, Any] | None, repo: str | None, commits: list[str] | None,
-                store: Any, *, ctx: Context) -> list[CommitFixes] | None:
+                store: Any, *, runs: CiRuns, production: dict[str, bool]) -> list[CommitFixes] | None:
     """The change's commits as the rule reads them (`commits`, else the entry's when repo is given and it lists any),
     or None: unread (an item's data, an entry that lost its commits)."""
     if commits is None and repo and entry and entry.get("commits"):
@@ -129,10 +129,10 @@ def commit_rows(entry: dict[str, Any] | None, repo: str | None, commits: list[st
         return None
     rows = []
     for c in commits:
-        prod = entry_commit_production(repo, entry, c, ctx.caches.production)
+        prod = entry_commit_production(repo, entry, c, production)
         if prod is None:
             return None  # unread: the change is judged by its recorded names, never a dead tick
-        rows.append((c, prod, set(commit_fixes(repo, c, store, runs=ctx.runs))))
+        rows.append((c, prod, set(commit_fixes(repo, c, store, runs=runs))))
     return rows
 
 
@@ -146,11 +146,12 @@ def entry_commit_production(repo: str, entry: dict[str, Any] | None, c: str, kno
 
 
 def may_land_on_red(facts: dict[str, Any], entry: dict[str, Any] | None = None, repo: str | None = None,
-                    commits: list[str] | None = None, store: Any = None, *, ctx: Context) -> RedLanding:
+                    commits: list[str] | None = None, store: Any = None, *, runs: CiRuns,
+                    production: dict[str, bool]) -> RedLanding:
     """THE RULE, for a change under facts (changekind.queue_facts: the gate's reds and the store's open reds). Its
     commits read (commit_rows), each production commit must carry a counting `Fixes-Red:` naming a gate red (the hook's
     rule; tools-only commits land freely). Unread, the change is judged by its entry's recorded names (fixes_named)."""
-    rows = commit_rows(entry, repo, commits, store, ctx=ctx)
+    rows = commit_rows(entry, repo, commits, store, runs=runs, production=production)
     names = set().union(*(f for _c, _p, f in rows)) if rows is not None else fixes_named(entry)
     reds = tuple(named_reds(names, set(facts.get("gate") or ()), facts.get("open") or {}))
     gnames = gate_red_names(facts)

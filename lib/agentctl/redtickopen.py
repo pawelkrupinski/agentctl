@@ -3,30 +3,31 @@
 
 from typing import Any
 from agentctl.landedtwin import functools
-from agentctl.context import Context
 from agentctl.redretired import red_retired
 from agentctl.redrecord import red_active_of
 from agentctl.red import red_settled_runs
 from agentctl.redopen import red_attach_obs, red_open
 from agentctl.redearly import early_attach, early_opened
 from agentctl.redtickstage import tick_stage
+from agentctl.clock import Clock
+from agentctl.ciruns import CiRuns
 
 
-def tick_open_reds(store: Any, o_r: Any, repo: Any, t: Any, obs: Any, acts: Any, *, ctx: Context) -> Any:
+def tick_open_reds(store: Any, o_r: Any, repo: Any, t: Any, obs: Any, acts: Any, *, clock: Clock, retired: dict[Any, Any], runs: CiRuns) -> Any:
     """The store's active reds of the repo, each observed red attached to its red or opened as one (acts told)."""
     active = red_active_of(store, o_r)
     settled_of = functools.cache(lambda: red_settled_runs(store))
     for key, ob in (obs or {}).items():
-        tick_stage(key, lambda: open_observed(store, o_r, repo, t, key, ob, active, settled_of, acts, ctx=ctx))
+        tick_stage(key, lambda: open_observed(store, o_r, repo, t, key, ob, active, settled_of, acts, clock=clock, retired=retired, runs=runs))
     return active
 
 
-def open_observed(store: Any, o_r: Any, repo: Any, t: Any, key: Any, ob: Any, active: Any, settled_of: Any, acts: Any, *, ctx: Context) -> Any:
+def open_observed(store: Any, o_r: Any, repo: Any, t: Any, key: Any, ob: Any, active: Any, settled_of: Any, acts: Any, *, clock: Clock, retired: dict[Any, Any], runs: CiRuns) -> Any:
     it = active.get(key)
     if it:
         active[key] = red_attach_obs(store, early_attach(store, it, ob, repo, o_r, t, acts), ob)
     elif (key, str(ob["run"].get("databaseId"))) not in settled_of() \
             and not red_retired(o_r, {"red_kind": ob["red_kind"], "workflow": ob["workflow"],
                                       "last_run": ob["run"], "jobs": ob["jobs"]}, t,
-                                      runs=ctx.runs, clock=ctx.clock, retired=ctx.caches.retired):
+                                      runs=runs, clock=clock, retired=retired):
         active[key] = early_opened(red_open(store, ob, repo, t, o_r), acts)  # a retired check's run opens no red

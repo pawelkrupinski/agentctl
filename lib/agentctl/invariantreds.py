@@ -10,5 +10,6 @@ from agentctl.invariantw2 import inv_w2
 
 # each invariant of this part is checked as fn(inputs): ONE signature for the table, its own parameters bound here
 RED_INVARIANTS: dict[str, Callable[[InvariantInputs], Any]] = {
-    "W1": lambda i: inv_w1(i.clock, i.store, i.ctx.caches.landed_looked),
-    "WR": lambda i: inv_wr(i.clock, i.store, ctx=i.ctx), "W2": lambda i: inv_w2(i.clock, i.store, runs=i.ctx.runs, link_reads=i.ctx.caches.link_reads)}
+    "W1": lambda i: inv_w1(i.clock, i.store, i.landed_looked),
+    "WR": lambda i: inv_wr(i.clock, i.store, runs=i.runs, tick_facts=i.tick_facts, production=i.production,
+                                       identity_known=i.identity_known), "W2": lambda i: inv_w2(i.clock, i.store, runs=i.runs, link_reads=i.link_reads)}

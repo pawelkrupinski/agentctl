@@ -28,7 +28,7 @@ class RedStep:
             done = early()
             if done is not None:
                 return done
-        i.acts += red_main_verify(i.store, i.it, i.repo, i.o_r, i.t, ctx=i.ctx) or []
+        i.acts += red_main_verify(i.store, i.it, i.repo, i.o_r, i.t, inbox=i.ctx.inbox, runs=i.ctx.runs) or []
         if i.acts:  # its version moved: read again
             i.reread()
         for early in (partial(dispatch_on_again, i), self.evidence.old_run):

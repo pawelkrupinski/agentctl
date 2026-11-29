@@ -3,36 +3,37 @@
 
 from typing import Any
 from agentctl.timefmt import argparse
-from agentctl.context import Context
 from agentctl.queuerecheck import queue_mode
 from agentctl.landqueue import queue_command
 from agentctl.queueenter import enqueue
 from agentctl.landuntil import land_until_done
+from agentctl.clock import Clock
+from agentctl.ciruns import CiRuns
 
 
 LAND_SUBCOMMANDS = {"status": "status", "hold": "pause", "release": "resume", "cancel": "cancel"}
 
 
-def land_queue_subcommand(a: Any, store: Any, *, ctx: Context) -> Any:
+def land_queue_subcommand(a: Any, store: Any, *, clock: Clock, missing_row_said: set[str], runs: CiRuns) -> Any:
     """`land status | hold | release | cancel <id>`: the queue (design §14.5)."""
     if a.lcmd == "cancel" and not a.entry:
         print("usage: agentctl land cancel <id>")
         return 2
     w = argparse.Namespace(wcmd=LAND_SUBCOMMANDS[a.lcmd], repo=a.repo, entry=a.entry,
                            hold_for=getattr(a, "hold_for", None), hold_why=getattr(a, "hold_why", None))
-    return queue_command(w, store, ctx=ctx)
+    return queue_command(w, store, clock=clock, missing_row_said=missing_row_said, runs=runs)
 
 
-def land_queued(repo: str, main_ref: Any, sh: Any, a: Any, clock: Any, store: Any, *, ctx: Context) -> Any:
+def land_queued(repo: str, main_ref: Any, sh: Any, a: Any, clock: Any, store: Any, *, fix_replay_proofs: dict[Any, Any], missing_row_said: set[str], runs: CiRuns) -> Any:
     """land's exit code when the land queue takes the change (--until-done: submit, wait, clean up; else rebase, guard,
     QUEUED -- the checks and the push are the processor's); None when it lands directly."""
     if getattr(a, "until_done", False):  # the whole tail: submit, wait, clean up (queueuntil.py LAND --UNTIL-DONE)
         if not queue_mode(repo, a):
             print("NOT LANDED: --until-done is the land queue's (movies); it takes no --follow / --no-watch")
             return 1
-        return land_until_done(repo, main_ref, sh, a, clock, store, ctx=ctx)
+        return land_until_done(repo, main_ref, sh, a, clock, store, fix_replay_proofs=fix_replay_proofs, missing_row_said=missing_row_said, runs=runs)
     if queue_mode(repo, a):  # THE LAND QUEUE: rebase, guard, QUEUED -- the checks and the push are the processor's
-        return enqueue(repo, main_ref, sh, a, clock, store, ctx=ctx)
+        return enqueue(repo, main_ref, sh, a, clock, store, fix_replay_proofs=fix_replay_proofs, missing_row_said=missing_row_said, runs=runs)
     return None
 
 

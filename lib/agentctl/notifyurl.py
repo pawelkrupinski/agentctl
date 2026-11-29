@@ -9,8 +9,8 @@ import os
 import re
 from agentctl.core import attempt
 from agentctl.repos import red_repo_of
-from agentctl.context import Context
 from agentctl.paths import state_root
+from agentctl.ciruns import CiRuns
 
 
 
@@ -53,13 +53,13 @@ def _red_run_jobs(o_r: Any, run_id: Any, read_jobs: Any, *, runs: Any) -> Any:
         return None
 
 
-def red_url(d, read_jobs=None, *, ctx):
+def red_url(d, read_jobs=None, *, runs):
     """The click target of red data d: failing step's line, else the failing job, else the run, else None."""
     run_id = (d.get("last_run") or {}).get("databaseId")
     if not run_id:
         return None
     o_r = red_repo_of(d)
-    jobs = _red_run_jobs(o_r, run_id, read_jobs, runs=ctx.runs)
+    jobs = _red_run_jobs(o_r, run_id, read_jobs, runs=runs)
     job_id, step = failing_job_step(jobs, set(str(j) for j in d.get("jobs") or [d.get("job")] if j))
     return job_step_url(o_r, run_id, job_id, step) if job_id else run_page_url(o_r, run_id)
 
@@ -80,17 +80,17 @@ def ask_page(key, title, text, how=None):
     return f"file://{p}#question"
 
 
-def item_red_url(key: Any, store: Any, *, ctx: Context) -> Any:
+def item_red_url(key: Any, store: Any, *, runs: CiRuns) -> Any:
     """The click target of the red item `key` of the store, or None (no key, no store, no such red, no target)."""
     it = attempt(lambda: store.item("red", key), None, catch=(Exception,)) if key and store is not None else None
-    return red_url(it["data"], ctx=ctx) if it else None
+    return red_url(it["data"], runs=runs) if it else None
 
 
-def notification_url(ev, store, *, ctx):
+def notification_url(ev, store, *, runs):
     """The URL a notification of event ev opens, or None."""
     refs = ev.get("refs") or {}
     key = refs.get("key")
-    u = item_red_url(key, store, ctx=ctx)
+    u = item_red_url(key, store, runs=runs)
     if u:
         return u
     if refs.get("run_url"):

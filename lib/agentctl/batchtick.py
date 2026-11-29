@@ -31,7 +31,7 @@ def batch_step(repo: str, d: str, st: Any, *, ctx: Context) -> list[str]:
         return []
     if land_hold(st, t):  # the store's hold: honoured wherever `land hold` ran
         return ["held"]
-    reds = gate_reds(repo, ctx=ctx)
+    reds = gate_reds(repo, missing_row_said=ctx.caches.missing_row_said, runs=ctx.runs)
     tick, acts = batch_plan(repo, d, st, t, it, reds, ctx=ctx)
     return acts if tick is None else batch_state_step(tick, ctx=ctx)
 

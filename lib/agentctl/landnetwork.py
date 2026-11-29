@@ -11,7 +11,7 @@ from agentctl.landnotlanded import refused
 from agentctl.landinfra import requeue_as_infra
 
 
-def network_requeue(repo, head, out, log_path, clock, store, a=None, *, ctx):
+def network_requeue(repo, head, out, log_path, clock, store, a=None, *, fix_replay_proofs, missing_row_said, never_green_at, retired, runs):
     """A dry run that failed on the network, on the change and on plain main: the change goes to the land queue as an
     infra re-queue (bounded by requeue_infra's STALLED condition). A repo without a queue: NOT LANDED, nothing recorded."""
     sig = network_failure(out)
@@ -20,6 +20,6 @@ def network_requeue(repo, head, out, log_path, clock, store, a=None, *, ctx):
         f.write(f"=== infra {ts()} {head}: {why}\n")
     if not batching(repo):
         return refused(store, repo, out, log_path, f"the pre-push checks failed on the network, not on the change ({why}); "
-                       "land again once the remote answers", ctx=ctx)
-    fields = change_fields(repo, f"{remote()}/main", head, a, store, ctx=ctx)
+                       "land again once the remote answers", clock=clock, missing_row_said=missing_row_said, never_green_at=never_green_at, retired=retired, runs=runs)
+    fields = change_fields(repo, f"{remote()}/main", head, a, store, fix_replay_proofs=fix_replay_proofs, runs=runs)
     return requeue_as_infra(repo, head, out, why, NETWORK_REASON, fields, clock, store)

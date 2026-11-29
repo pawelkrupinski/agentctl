@@ -21,7 +21,7 @@ def batch_queued(st: Any, repo: str, d: str, entries: list[dict[str, Any]], fact
                  t: float, *, ctx: Context) -> list[dict[str, Any]]:
     """The queued, not-yet-checked entries a batch may take now (backlog_batchable, held behind no change outside it),
     oldest first."""
-    return sorted((e for e in entries if backlog_batchable(st, repo, d, e, t, facts, ctx=ctx)
+    return sorted((e for e in entries if backlog_batchable(st, repo, d, e, t, facts, clock=ctx.clock, identity_known=ctx.caches.identity_known, missing_row_said=ctx.caches.missing_row_said, production=ctx.caches.production, runs=ctx.runs, tick_facts=ctx.caches.tick_facts)
                    and not overlap_hold(st, repo, d, e, entries, facts, t, ctx=ctx)), key=lambda e: e["seq"])
 
 
@@ -78,26 +78,27 @@ def _queued_owes_verify_round(st: Any, e: Any) -> Any:
     return not checker_alive(st, e["id"])
 
 
-def push_batchable(st, repo, d, e, t, main, facts=None, *, ctx):
+def push_batchable(st, repo, d, e, t, main, facts=None, *, clock, identity_known, kept_known, missing_row_said, production, runs, tick_facts):
     """Whether entry e would need a verify round on main (THE PUSH BATCH above) and may share one: its KIND lets it (no
     red fix, no --no-batch, batch_alone, push_alone or known red: changekind.py) and it is checked on an older main, or
     queued for its verify round with no checker on it."""
     if (e.get("backlog_batch") or float(e.get("retry_after") or 0) > t
-            or kind_of(st, repo, e, facts, t, ctx=ctx)["push_batch"] is not None):
+            or kind_of(st, repo, e, facts, t, clock=clock, identity_known=identity_known, missing_row_said=missing_row_said, production=production, runs=runs, tick_facts=tick_facts)["push_batch"] is not None):
         return False
     if e.get("status") == "checked":  # one keeping its verdict on main (MINIMAL RECHECKS) owes no verify round
-        return bool(e.get("checked_base")) and e["checked_base"] != main and not verdict_kept(repo, e, main, ctx.caches.kept_known)
+        return bool(e.get("checked_base")) and e["checked_base"] != main and not verdict_kept(repo, e, main, kept_known)
     return e.get("status") == "queued" and _queued_owes_verify_round(st, e)
 
 
-def _red_fix_in_flight(entries: Any, facts: Any, t: Any, *, ctx: Context) -> Any:
+def _red_fix_in_flight(entries: Any, facts: Any, t: Any, *, clock: Any, identity_known: dict[Any, Any], production: dict[str, bool], runs: Any) -> Any:
     """Whether an entry that is a red fix is open now (no backlog batch, not waiting out a retry).
     NO PUSH BATCH UNDER A RED FIX IN FLIGHT (2026-11-19 10:37:14Z: push batch #48 formed 13 s before 08010c, a red
     fix just verified, pushed; its push moved main under the batch's verify round, which passed at 10:46 and was
     thrown away -- "main moved during its check: assembled again"). A red fix goes first and pushes alone, so a push
     batch formed meanwhile is verified for nothing: none forms until the open red fixes are decided."""
     return any(not e.get("backlog_batch") and not float(e.get("retry_after") or 0) > t
-               and classify_change(e, facts, t, ctx=ctx)["red_fix"] for e in entries)
+               and classify_change(e, facts, t, clock=clock, runs=runs, production=production,
+                           identity_known=identity_known)["red_fix"] for e in entries)
 
 
 def push_candidates(repo, d, reds, st, t=None, facts=None, *, ctx):
@@ -107,10 +108,10 @@ def push_candidates(repo, d, reds, st, t=None, facts=None, *, ctx):
     if reds:
         return []
     t, facts, entries = batch_round(d, reds, st, t, facts, ctx.caches.tick_facts)
-    if _red_fix_in_flight(entries, facts, t, ctx=ctx):
+    if _red_fix_in_flight(entries, facts, t, clock=ctx.clock, identity_known=ctx.caches.identity_known, production=ctx.caches.production, runs=ctx.runs):
         return []
     main = git(repo, "rev-parse", f"{remote()}/main", check=False).stdout.strip()
-    owing = [e for e in entries if push_batchable(st, repo, d, e, t, main, facts, ctx=ctx)]
+    owing = [e for e in entries if push_batchable(st, repo, d, e, t, main, facts, clock=ctx.clock, identity_known=ctx.caches.identity_known, kept_known=ctx.caches.kept_known, missing_row_said=ctx.caches.missing_row_said, production=ctx.caches.production, runs=ctx.runs, tick_facts=ctx.caches.tick_facts)]
     if not owing:
         return []
     ids = {e["id"] for e in owing}

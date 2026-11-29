@@ -11,9 +11,9 @@ from agentctl.redgatereds import gate_reds
 
 def classified_queue(repo: str, d: str, st: Any, t: float, *, ctx: Context) -> tuple[Any, Any, Any, list[Any]]:
     """(the gate's reds, the queue facts, each entry's kind, the queued entries in priority order)."""
-    reds = attempt(lambda: gate_reds(repo, ctx=ctx), set(), catch=(Exception,))
+    reds = attempt(lambda: gate_reds(repo, missing_row_said=ctx.caches.missing_row_said, runs=ctx.runs), set(), catch=(Exception,))
     facts = facts_for(reds, st, ctx.caches.tick_facts)  # A FIX OF ANY OPEN RED GOES FIRST (above): each change's KIND, recorded on its item
     entries = ChangeRecords(st, d).queued()
-    kinds = classify_queue(repo, d, entries, facts, t, st, ctx=ctx)
+    kinds = classify_queue(repo, d, entries, facts, t, st, clock=ctx.clock, identity_known=ctx.caches.identity_known, production=ctx.caches.production, runs=ctx.runs)
     todo = sorted(entries, key=lambda e: kind_order(kinds, e))  # THE PRIORITY ORDER (changekind.py PRIORITY)
     return reds, facts, kinds, todo

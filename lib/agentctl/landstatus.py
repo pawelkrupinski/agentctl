@@ -5,7 +5,6 @@ import sys
 from typing import Any
 import argparse
 from agentctl.store import StoreUnavailable
-from agentctl.context import Context
 from agentctl.processorlink import offer_token
 from agentctl.changerows import change_rows
 from agentctl.remotestore import store_unreachable_text
@@ -15,11 +14,11 @@ from agentctl.batch import batch_row_ids
 from agentctl.redgatereds import gate_reds
 
 
-def land_status_command(a: argparse.Namespace, repo: str, d: str, st: Any, *, ctx: Context) -> int:
+def land_status_command(a: argparse.Namespace, repo: str, d: str, st: Any, *, clock: Any, missing_row_said: set[str], runs: Any) -> int:
     """`land status [<id>]`: one change, open or decided (A VERDICT IS DURABLE), else the whole queue."""
     try:  # the store's reads are bounded (cli waited_on): one that does not answer fails the command fast, saying which
         if getattr(a, "entry", None):
-            return land_status_entry(st, a.entry, ctx.clock.time())
+            return land_status_entry(st, a.entry, clock.time())
         # ONE QUEUE: the store's change items, on either host
         rows = change_rows(st)
     except StoreUnavailable as e:
@@ -27,10 +26,10 @@ def land_status_command(a: argparse.Namespace, repo: str, d: str, st: Any, *, ct
         return 3
     bt = land_status_header(d, st)
     offer_token(repo)
-    print(gate_status_line(gate_reds(repo, ctx=ctx)))
+    print(gate_status_line(gate_reds(repo, runs=runs, missing_row_said=missing_row_said)))
     print(f"changes: {len(rows)}")
     in_batch = batch_row_ids(bt, rows)
     for r in rows:
-        print(land_status_line(r, bt, in_batch, ctx.clock.time()))
+        print(land_status_line(r, bt, in_batch, clock.time()))
     land_status_tail(d, rows)
     return 0

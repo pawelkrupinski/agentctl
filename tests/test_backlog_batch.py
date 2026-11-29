@@ -224,7 +224,7 @@ class BacklogBatchTest(test_queue.QueueTest):
         and the queued ones share ONE round (the full landing check: a and b have none of their own) and ONE push."""
         wv, _ = self.agent("v", "scripts/v.sh", "v\n", msg="v: scripts/v.sh")
         ev = self.queued(wv)[0]
-        A.check_entry(self.r.path, ev, *on_clock(self.clock), ctx=case_context())
+        A.check_entry(self.r.path, ev, *on_clock(self.clock), machine=case_context().machine, missing_row_said=case_context().caches.missing_row_said, policy_said=case_context().caches.policy_said, production=case_context().caches.production, runs=case_context().runs, tick_facts=case_context().caches.tick_facts)
         self.assertEqual(self.entry(ev)["status"], "checked")
         other, _ = self.agent("m", "docs/notes.md", "n\n", msg="main moves")
         sh(other, "git", "push", "-q", "origin", "HEAD:main")
@@ -257,7 +257,7 @@ class BacklogBatchTest(test_queue.QueueTest):
         wf, _ = self.agent("fix", "web/src/main/Fix.scala", "fix\n", msg="fix: the red\n\nFixes-Red: 7")
         ef = self.queued(wf)[0]
         self.assertEqual(self.entry(ef)["fixes"], ["7"])
-        A.check_entry(self.r.path, ef, *on_clock(self.clock), ctx=case_context())
+        A.check_entry(self.r.path, ef, *on_clock(self.clock), machine=case_context().machine, missing_row_said=case_context().caches.missing_row_said, policy_said=case_context().caches.policy_said, production=case_context().caches.production, runs=case_context().runs, tick_facts=case_context().caches.tick_facts)
         self.assertEqual(self.entry(ef)["status"], "checked")
         did = A.tick_changes(self.r.path, self.d, *on_clock(self.clock), ctx=case_context())
         self.assertNotIn("waits for batch", " ".join(did))
@@ -278,7 +278,7 @@ class PushBatchTest(test_queue.QueueTest):
         self.d = A.waiting_state(self.r.path)[0]
         for name in ("spawn_executor", "spawn_batch_executor"):
             self.addCleanup(setattr, A, name, getattr(A, name))
-        A.spawn_executor = lambda repo, d_, eid: A.check_entry(repo, eid, *on_clock(self.clock), ctx=case_context())  # the executors run in-process
+        A.spawn_executor = lambda repo, d_, eid: A.check_entry(repo, eid, *on_clock(self.clock), machine=case_context().machine, missing_row_said=case_context().caches.missing_row_said, policy_said=case_context().caches.policy_said, production=case_context().caches.production, runs=case_context().runs, tick_facts=case_context().caches.tick_facts)  # the executors run in-process
         A.spawn_batch_executor = lambda repo, d_, bid: A.check_batch(repo, bid, *on_clock(self.clock), ctx=case_context())
 
     def entry(self, eid):
@@ -287,7 +287,7 @@ class PushBatchTest(test_queue.QueueTest):
     def checked(self, name, path, text=None, msg=None):
         wt, _ = self.agent(name, path, text or f"{name}\n", msg=msg or f"{name}: {path}")
         eid, _ = self.queued(wt)
-        A.check_entry(self.r.path, eid, *on_clock(self.clock), ctx=case_context())
+        A.check_entry(self.r.path, eid, *on_clock(self.clock), machine=case_context().machine, missing_row_said=case_context().caches.missing_row_said, policy_said=case_context().caches.policy_said, production=case_context().caches.production, runs=case_context().runs, tick_facts=case_context().caches.tick_facts)
         self.assertEqual(self.entry(eid)["status"], "checked", eid)
         return eid
 
@@ -523,14 +523,14 @@ class PushBatchTest(test_queue.QueueTest):
         self.main_moves()
         did = A.tick_changes(self.r.path, self.d, *on_clock(self.clock), ctx=case_context())
         self.assertEqual((self.entry(ef)["status"], self.entry(ef)["verify"]), ("queued", True), did)
-        A.check_entry(self.r.path, eo, *on_clock(self.clock), ctx=case_context())
+        A.check_entry(self.r.path, eo, *on_clock(self.clock), machine=case_context().machine, missing_row_said=case_context().caches.missing_row_said, policy_said=case_context().caches.policy_said, production=case_context().caches.production, runs=case_context().runs, tick_facts=case_context().caches.tick_facts)
         self.assertEqual(self.entry(eo)["status"], "checked")
         did = A.tick_changes(self.r.path, self.d, *on_clock(self.clock), ctx=case_context())
         self.assertIn(f"{eo}: its push waits for {ef}'s combined-tree verification", " ".join(did))
         self.assertEqual(self.entry(eo)["status"], "checked", "no push under the red fix's verification")
         hold = A.process_store().item("change", eo)["data"]["hold"]
         self.assertEqual((hold["kind"], hold["blocker"]), ("verify", ef))
-        A.check_entry(self.r.path, ef, *on_clock(self.clock), ctx=case_context())
+        A.check_entry(self.r.path, ef, *on_clock(self.clock), machine=case_context().machine, missing_row_said=case_context().caches.missing_row_said, policy_said=case_context().caches.policy_said, production=case_context().caches.production, runs=case_context().runs, tick_facts=case_context().caches.tick_facts)
         A.tick_changes(self.r.path, self.d, *on_clock(self.clock), ctx=case_context())
         self.assertEqual(self.entry(ef)["status"], "landed", "verified once, then pushed")
         self.assertEqual(self.remote_log()[0], "backtest-alerts: the fix")
@@ -689,11 +689,11 @@ class OverlapTest(BacklogBatchTest):
         A.tick_changes(self.r.path, self.d, *on_clock(self.clock), ctx=case_context())
         self.assertEqual(self.started, [eo], "the younger waits for the older it shares a file with")
         self.assertEqual([x for x in self.inbox() if "CONFLICTS" in json.dumps(x)], [], "no conflict to tell")
-        A.check_entry(self.r.path, eo, *on_clock(self.clock), ctx=case_context())
+        A.check_entry(self.r.path, eo, *on_clock(self.clock), machine=case_context().machine, missing_row_said=case_context().caches.missing_row_said, policy_said=case_context().caches.policy_said, production=case_context().caches.production, runs=case_context().runs, tick_facts=case_context().caches.tick_facts)
         A.tick_changes(self.r.path, self.d, *on_clock(self.clock), ctx=case_context())  # the older pushed, then the younger's check starts on top of it
         self.assertEqual(self.entry(eo)["status"], "landed")
         self.assertEqual(self.started, [eo, ey])
-        A.check_entry(self.r.path, ey, *on_clock(self.clock), ctx=case_context())
+        A.check_entry(self.r.path, ey, *on_clock(self.clock), machine=case_context().machine, missing_row_said=case_context().caches.missing_row_said, policy_said=case_context().caches.policy_said, production=case_context().caches.production, runs=case_context().runs, tick_facts=case_context().caches.tick_facts)
         A.tick_changes(self.r.path, self.d, *on_clock(self.clock), ctx=case_context())
         e = self.entry(ey)
         self.assertEqual(e["status"], "landed", "checked once, on top of the older one: no recheck")

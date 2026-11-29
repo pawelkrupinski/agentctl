@@ -5,7 +5,7 @@ from agentctl.queueknobs import knob_land_stall_min
 from agentctl.repos import slug
 from agentctl.land import REDGATE, TUNNEL_TROUBLE, stall_reason
 from agentctl.waiting import tail_of
-from agentctl.cireport import ci_why, ci_why_reads
+from agentctl.cireport import ci_why
 
 
 def stalled(step, output, log_path):
@@ -15,13 +15,14 @@ def stalled(step, output, log_path):
     return 1
 
 
-def refused(store, repo, out, log_path, what, *, ctx):
+def refused(store, repo, out, log_path, what, *, clock, missing_row_said, never_green_at, retired, runs):
     """Print the NOT LANDED line for a hook or push that said no: the red gate explained by ci-why, a tunnel hinted."""
     tail = "\n  ".join([l for l in out.splitlines() if l.strip()][-25:])
     if REDGATE.search(out):
         print(f"NOT LANDED: the red gate refused the push (main is red).\n  {tail}")
         try:
-            print(ci_why(slug(repo), 4, repo=repo, store=store, **ci_why_reads(ctx))[1])
+            print(ci_why(slug(repo), 4, repo=repo, store=store, runs=runs, clock=clock, retired=retired,
+                           missing_row_said=missing_row_said, never_green_at=never_green_at)[1])
         except Exception as e:
             print(f"(agentctl ci-why failed: {e})")
         return 1

@@ -2,8 +2,6 @@
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
 from typing import Any, Callable
-from agentctl.clock import Clock
-from agentctl.context import Context
 from agentctl.invariantinputs import InvariantInputs
 from agentctl.invariantmachine import MACHINE_INVARIANTS
 from agentctl.invariantreds import RED_INVARIANTS
@@ -15,6 +13,6 @@ from agentctl.invariantduties import DUTY_INVARIANTS
 INVARIANTS: dict[str, Callable[[InvariantInputs], Any]] = {**MACHINE_INVARIANTS, **RED_INVARIANTS, **DUTY_INVARIANTS}
 
 
-def probe_invariant(a: dict[str, Any], clock: Clock, st: Any, *, ctx: Context) -> Any:
-    """The `invariant` probe (cli wires it with the process's clock, store and context): invariant a["id"] checked."""
-    return INVARIANTS[a["id"]](InvariantInputs(clock, st, ctx))
+def probe_invariant(a: dict[str, Any], inputs: InvariantInputs) -> Any:
+    """The `invariant` probe (cli wires it with the process's inputs): invariant a["id"] checked."""
+    return INVARIANTS[a["id"]](inputs)

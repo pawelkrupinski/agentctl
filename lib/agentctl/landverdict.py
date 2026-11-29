@@ -5,11 +5,11 @@ from typing import Any
 from agentctl.core import print_error, remote
 from agentctl.networksignatures import TRANSIENT_PUSH, is_transient_network
 from agentctl.netretry import net_run
-from agentctl.context import Context
 from agentctl.onmain import landed_state
 from agentctl.lander import lander_note_direct
 from agentctl.land import LAND_RETRIES, RACE, REDGATE, tool_env
 from agentctl.landnotlanded import refused, stalled
+from agentctl.ciruns import CiRuns
 
 
 LAND_FETCH_TIMEOUT = 120  # s: one fetch of main proving a push (net_run tries it again through a blip)
@@ -39,17 +39,17 @@ def proven_push(repo, head, main_ref, log_path, a, store):
 PUSH_AGAIN = "push again"  # push_verdict: the push lost a race or failed remote-side; land_loop syncs and pushes again
 
 
-def push_verdict(repo: str, head: str, main_ref: Any, log_path: Any, a: Any, clock: Any, store: Any, attempt: Any, rc: Any, out: Any, *, ctx: Context) -> Any:
+def push_verdict(repo: str, head: str, main_ref: Any, log_path: Any, a: Any, clock: Any, store: Any, attempt: Any, rc: Any, out: Any, *, missing_row_said: set[str], never_green_at: dict[Any, Any], retired: dict[Any, Any], runs: CiRuns) -> Any:
     """land's exit code for the push that ended rc with `out` -- or PUSH_AGAIN (after a pause) when a race or the
     remote's own fault leaves attempts."""
     if rc is None:
         return stalled("push (git push and its pre-push hook)", out, log_path)
     if rc == 0:
         return proven_push(repo, head, main_ref, log_path, a, store)
-    return push_refused_verdict(repo, log_path, clock, store, attempt, out, ctx=ctx)
+    return push_refused_verdict(repo, log_path, clock, store, attempt, out, missing_row_said=missing_row_said, never_green_at=never_green_at, retired=retired, runs=runs)
 
 
-def push_refused_verdict(repo: str, log_path: Any, clock: Any, store: Any, attempt: Any, out: Any, *, ctx: Context) -> Any:
+def push_refused_verdict(repo: str, log_path: Any, clock: Any, store: Any, attempt: Any, out: Any, *, missing_row_said: set[str], never_green_at: dict[Any, Any], retired: dict[Any, Any], runs: CiRuns) -> Any:
     """land's exit code for a push that failed with `out` -- PUSH_AGAIN (after a pause) when a race or the remote's own
     fault leaves attempts, else refused."""
     race = RACE.search(out)
@@ -67,4 +67,4 @@ def push_refused_verdict(repo: str, log_path: Any, clock: Any, store: Any, attem
         return PUSH_AGAIN
     return refused(store, repo, out, log_path, f"the push failed remote-side ({remote_fault.group(0)}), {LAND_RETRIES} "
                    "times: the forge's fault, not the change's -- land again later" if remote_fault else
-                   "the push failed (pre-push hook or remote)", ctx=ctx)
+                   "the push failed (pre-push hook or remote)", clock=clock, missing_row_said=missing_row_said, never_green_at=never_green_at, retired=retired, runs=runs)

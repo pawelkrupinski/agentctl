@@ -251,7 +251,7 @@ class FixReplayTest(unittest.TestCase):
         with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
             rc, head = A.sync(self.r.path, "origin/main", sh, FakeClock(), self.st, None, {})
         self.assertIsNone(rc)
-        fields = A.change_fields(self.r.path, "origin/main", head, A.argparse.Namespace(), self.st, ctx=case_context())
+        fields = A.change_fields(self.r.path, "origin/main", head, A.argparse.Namespace(), self.st, fix_replay_proofs=case_context().caches.fix_replay_proofs, runs=case_context().runs)
         self.assertEqual([(p["cmd"], p["base"], p["head"]) for p in fields["replays"]],
                          [("grep -q fixed marker.txt", "FAIL", "PASS")], "the proof rides with the submission")
         self.assertIn("replays", A.SUBMIT_FIELDS)
@@ -303,7 +303,7 @@ class ServerRefusesUnreplayedFixTest(test_backlog_batch.BacklogBatchTest):
             "key": "5254bffda9d2", "workflow": "Alert backtest", "jobs": ["backtest"], "runs": ["5", "44459271435"],
             "last_run": {"number": 5, "databaseId": 44459271435}, "red_kind": "outside"})
         with approved("fix-replay-outside"):  # outside the gate it only warns, unless approved (test_policy.py)
-            A.check_entry(self.r.path, eid, *on_clock(self.clock), ctx=case_context())
+            A.check_entry(self.r.path, eid, *on_clock(self.clock), machine=case_context().machine, missing_row_said=case_context().caches.missing_row_said, policy_said=case_context().caches.policy_said, production=case_context().caches.production, runs=case_context().runs, tick_facts=case_context().caches.tick_facts)
         e = self.entry(eid)
         self.assertEqual(e["status"], "rejected")
         self.assertIn(f"`Fix-Replay: {CMD} base=FAIL head=PASS`", e["why"])
@@ -318,7 +318,7 @@ class ServerRefusesUnreplayedGateFixTest(test_backlog_batch.BacklogBatchTest):
         A.process_store().put_item("red", "9d1e2a7c4b10", "offered", {
             "key": "9d1e2a7c4b10", "workflow": "Main", "jobs": ["unit (web)"], "runs": ["2600"],
             "last_run": {"number": 2600}, "red_kind": "gate", "gate": True})
-        A.check_entry(self.r.path, eid, *on_clock(self.clock), ctx=case_context())
+        A.check_entry(self.r.path, eid, *on_clock(self.clock), machine=case_context().machine, missing_row_said=case_context().caches.missing_row_said, policy_said=case_context().caches.policy_said, production=case_context().caches.production, runs=case_context().runs, tick_facts=case_context().caches.tick_facts)
         e = self.entry(eid)
         self.assertEqual(e["status"], "rejected")
         self.assertIn("is a gate red", e["why"])

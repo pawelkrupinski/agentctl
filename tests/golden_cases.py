@@ -30,6 +30,14 @@ def owned_memos():
     return owned | {id(v) for v in vars(caches.status).values()} | {id(runner.detached)}  # and the status reads' memos
 
 
+# the memo keywords a function takes since `ctx` left it (the migration of round 2): never call data, whatever the case passes
+CONTEXT_MEMO_KWARGS = frozenset({"code_restart", "fix_replay_proofs", "missing_row_said", "never_green_at", "retired", "production",
+                                 "tick_facts", "identity_known", "kept_known", "policy_said", "landed_looked", "link_reads",
+                                 "trailer_fixes"})
+
+# the functions that took the process's clock from `ctx` and take it by name since: their fakes never saw a clock
+NEW_CLOCK_KWARG = frozenset({"refused", "backlog_batchable", "classify_change"})
+
 DIGESTS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fixtures", "restructure4-digests.json")
 
 
@@ -80,7 +88,10 @@ class Case:
             k.pop("known", None)  # a memo the context owns (caches.py): no more call data than the context
             if k.get("runs") is case_context().runs:  # the CI reader a function takes as `runs` once took as `ctx`
                 del k["runs"]
-            for memo in ("link_reads", "trailer_fixes"):  # the context's memos a function takes by name once read from `ctx`
+            k.pop("ci_runs", None)  # the same reader, where `runs` is a listing (landwatchlook.pick_convergence_run)
+            if name in NEW_CLOCK_KWARG:  # the clock these took from `ctx` and now take by name
+                k.pop("clock", None)
+            for memo in CONTEXT_MEMO_KWARGS:  # the context's memos a function takes by name once read from `ctx`
                 if k.get(memo) is getattr(case_context().caches, memo):
                     del k[memo]
             owned = owned_memos()

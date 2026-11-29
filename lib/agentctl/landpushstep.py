@@ -5,13 +5,13 @@ from typing import Any
 from agentctl.timefmt import ts
 from agentctl.core import print_error, remote
 from agentctl.gating import mark_gate_dirty
-from agentctl.context import Context
 from agentctl.leases import lock_note
 from agentctl.land import LAND_RETRIES, push_argv, push_bounds, run_watched, tool_env
 from agentctl.landverdict import push_verdict
+from agentctl.ciruns import CiRuns
 
 
-def land_push(repo: str, main_ref: Any, log_path: Any, a: Any, clock: Any, store: Any, attempt: Any, head: str, *, ctx: Context) -> Any:
+def land_push(repo: str, main_ref: Any, log_path: Any, a: Any, clock: Any, store: Any, attempt: Any, head: str, *, missing_row_said: set[str], never_green_at: dict[Any, Any], retired: dict[Any, Any], runs: CiRuns) -> Any:
     """One push of head to main, its output appended to the land log: land's exit code, or PUSH_AGAIN."""
     print_error(f"pushing {head[:10]} to {remote()}/main (attempt {attempt + 1}/{LAND_RETRIES + 1}; hook log: {log_path})")
     lock_note(f"push of {head[:10]}")
@@ -21,4 +21,4 @@ def land_push(repo: str, main_ref: Any, log_path: Any, a: Any, clock: Any, store
         mark_gate_dirty()
     with open(log_path, "a") as f:
         f.write(f"=== attempt {attempt + 1} {ts()} {head}\n{out}\n")
-    return push_verdict(repo, head, main_ref, log_path, a, clock, store, attempt, rc, out, ctx=ctx)
+    return push_verdict(repo, head, main_ref, log_path, a, clock, store, attempt, rc, out, missing_row_said=missing_row_said, never_green_at=never_green_at, retired=retired, runs=runs)

@@ -10,6 +10,7 @@ from agentctl.ciwhy import NO_VERDICT_FLOWS, gate_runs, gate_snap_rows, run_no_v
 from agentctl.outsideflows import main_callable_flows, outside_gate
 from agentctl.stuckruns import stuck_runs
 from agentctl.branches import branch_state
+from agentctl.ciruns import CiRuns
 
 
 def ci_state_refresh(o_r: str, write: bool = True, store: Any = None, *, ctx: Context) -> dict[str, Any]:
@@ -20,9 +21,9 @@ def ci_state_refresh(o_r: str, write: bool = True, store: Any = None, *, ctx: Co
     snap = {"at": ctx.clock.time(), "repo": o_r, "outside_error": None, "outside": [],
             "gate": gate_snap_rows(o_r, gate, runs=ctx.runs)}
     if gated_repo(o_r):
-        snap.update(outside_snap(o_r, ctx=ctx))
+        snap.update(outside_snap(o_r, runs=ctx.runs))
         snap["callable_only"] = sorted(main_callable_flows(o_r))  # their reds wait for red_callable_evidence
-    snap.update(branches_snap(o_r, store, ctx=ctx))
+    snap.update(branches_snap(o_r, store, runs=ctx.runs))
     snap["latest"] = latest_decided(o_r, ctx=ctx)
     snap["stuck"] = stuck_runs({**ctx.runs.main_runs_of(o_r).outside, **ctx.runs.main_runs_of(o_r).gate}, o_r=o_r, ctx=ctx)  # audit #8: undecided far past their workflow's p90
     if write:
@@ -30,19 +31,19 @@ def ci_state_refresh(o_r: str, write: bool = True, store: Any = None, *, ctx: Co
     return snap
 
 
-def outside_snap(o_r: str, *, ctx: Context) -> dict[str, Any]:
+def outside_snap(o_r: str, *, runs: CiRuns) -> dict[str, Any]:
     try:
-        return {"outside": [{"name": n, "decided": r, "since": since, "count": count, "runs": ctx.runs.main_runs_of(o_r).outside.get(n, [])}
-                            for n, r, since, count in outside_gate(o_r, runs=ctx.runs)]}
+        return {"outside": [{"name": n, "decided": r, "since": since, "count": count, "runs": runs.main_runs_of(o_r).outside.get(n, [])}
+                            for n, r, since, count in outside_gate(o_r, runs=runs)]}
     except Exception as e:
         return {"outside_error": str(e)[:200]}
 
 
-def branches_snap(o_r: str, store: Any, *, ctx: Context) -> dict[str, Any]:
+def branches_snap(o_r: str, store: Any, *, runs: CiRuns) -> dict[str, Any]:
     """The branch runs: measure/*, check/*, red fixers' and every recorded dispatch's (after the main lists)."""
     try:
         prev = (state_read().get("ci") or {}).get("branches") or []
-        return {"branches": branch_state(o_r, scan_repo_for(o_r), store, prev, ctx=ctx)}
+        return {"branches": branch_state(o_r, scan_repo_for(o_r), store, prev, runs=runs)}
     except (Exception, SystemExit) as e:
         return {"branches_error": str(e)[:200]}
 

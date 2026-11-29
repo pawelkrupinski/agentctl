@@ -30,7 +30,7 @@ def block_target_units(st: Any, o_r: str, n: str, *, ctx: Context) -> tuple[Any,
         name, _r, units = red_run_units(o_r, n, ctx=ctx)
     except (Exception, SystemExit):
         if not known:
-            name, _r = resolve_run(o_r, n, ctx=ctx)
+            name, _r = resolve_run(o_r, n, runs=ctx.runs)
     if known and name and name != known[0]["data"].get("workflow"):  # a bare NUMBER another workflow's run also has
         name, units = None, []  # (issue 20261107T072345-7bca40: `red block 14` read Report run timings #14): the red's
     if known and not units:  # issue 20261119T030011-293b9a: a key, or a run whose units no longer read (a green rerun)

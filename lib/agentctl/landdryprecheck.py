@@ -10,10 +10,10 @@ from agentctl.landdryrun import dry_run
 from agentctl.redgatereds import gate_reds
 
 
-def precheck(repo, main_ref, sh, log_path, a, clock, store, *, ctx):
+def precheck(repo, main_ref, sh, log_path, a, clock, store, *, fix_replay_proofs, machine, missing_row_said, never_green_at, production, retired, runs, tick_facts):
     """Before the lock: sync and the hook's dry run (the long part). None when land goes on to the lock (with
     a.prechecked = (head, base) when the dry run passed there), else land's rc."""
-    rc, head = sync(repo, main_ref, sh, clock, store, a, ctx.caches.fix_replay_proofs)
+    rc, head = sync(repo, main_ref, sh, clock, store, a, fix_replay_proofs)
     if rc is not None:
         return rc
     hook = precheck_hook(repo)
@@ -22,11 +22,11 @@ def precheck(repo, main_ref, sh, log_path, a, clock, store, *, ctx):
     # The change's OWN checks first, red main or green (the owner, 2026-10-27: "once the checks are done but build is
     # red, merge to waiting"): main red and the change one that must wait, without the gate (--checks-only), since it
     # will join `waiting` and land with the batch at green.
-    reds = gate_reds(repo, ctx=ctx) if waiting_supported(repo) else set()
+    reds = gate_reds(repo, runs=runs, missing_row_said=missing_row_said) if waiting_supported(repo) else set()
     commits = waiting_commits(repo, f"{remote()}/main", head)
-    joining = bool(reds) and must_wait(repo, commits, reds, store, ctx=ctx)
+    joining = bool(reds) and must_wait(repo, commits, reds, store, tick_facts=tick_facts, runs=runs, production=production)
     rc = dry_run(repo, hook, head, log_path, "before the lock", clock, store, mode="--checks-only" if joining else "--range",
-                 cls=gov_class_of(repo, commits, reds, ctx=ctx), a=a, ctx=ctx)
+                 cls=gov_class_of(repo, commits, reds, tick_facts=tick_facts, runs=runs, production=production), a=a, fix_replay_proofs=fix_replay_proofs, machine=machine, missing_row_said=missing_row_said, never_green_at=never_green_at, retired=retired, runs=runs)
     if rc is not None:
         return rc
     a.prechecked = (head, git(repo, "rev-parse", main_ref).strip())

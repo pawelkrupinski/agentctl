@@ -84,12 +84,12 @@ def _watch_red_lines(o_r: Any, sha: Any, flows: Any, reds: Any, *, runs: Any) ->
     return "\n".join(lines)
 
 
-def watch_verdict(o_r, sha, flows, done, *, ctx):
+def watch_verdict(o_r, sha, flows, done, *, runs):
     """('red', lines, [(workflow, number)]) when a decided run is red, ('ok', line, []) when every flow is decided
     green (or the convergence never started), else None."""
     reds = [(k, r) for k, (r, ok) in done.items() if ok is False]
     if reds:
-        return "red", _watch_red_lines(o_r, sha, flows, reds, runs=ctx.runs), [(flows[k][0], r.get("number")) for k, r in reds]
+        return "red", _watch_red_lines(o_r, sha, flows, reds, runs=runs), [(flows[k][0], r.get("number")) for k, r in reds]
     if len(done) == len(flows):
         parts = [f"{flows[k][0].split()[0] if k == 'main' else k} " +
                  (f"#{r.get('number')} green" if r else "none started") for k, (r, ok) in done.items()]
@@ -97,9 +97,9 @@ def watch_verdict(o_r, sha, flows, done, *, ctx):
     return None
 
 
-def watch_eval(repo, sha, pushed_at, o_r, flows, now_, *, ctx):
+def watch_eval(repo, sha, pushed_at, o_r, flows, now_, *, runs):
     """The tick's look at a watch item: ('ok', line, []), ('red', lines, reds) or None (undecided)."""
     done = {}
-    watch_look(repo, sha, o_r, flows, done, pushed_at, pushed_at, now_, ctx=ctx)
-    v = watch_verdict(o_r, sha, flows, done, ctx=ctx)
+    watch_look(repo, sha, o_r, flows, done, pushed_at, pushed_at, now_, runs=runs)
+    v = watch_verdict(o_r, sha, flows, done, runs=runs)
     return (v[0], v[1] + f" ({sha[:10]})", v[2]) if v and v[0] == "ok" else v

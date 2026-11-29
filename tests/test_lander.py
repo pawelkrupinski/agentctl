@@ -139,7 +139,7 @@ class CommitKeysTest(Base):
         wt, sha = self.change("b", {"b.txt": "b\n"})
         os.environ["CLAUDE_CODE_SESSION_ID"] = "sess-b"
         try:
-            fields = A.change_fields(wt, "refs/remotes/origin/main", sha, type("a", (), {})(), A.CurrentStore(A.process_store), ctx=case_context())
+            fields = A.change_fields(wt, "refs/remotes/origin/main", sha, type("a", (), {})(), A.CurrentStore(A.process_store), fix_replay_proofs=case_context().caches.fix_replay_proofs, runs=case_context().runs)
         finally:
             os.environ.pop("CLAUDE_CODE_SESSION_ID")
         self.assertEqual(fields["lander"]["session"], "sess-b")

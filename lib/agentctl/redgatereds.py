@@ -3,13 +3,13 @@
 
 from agentctl.core import print_error
 from agentctl.repos import gated_repo, slug
-from agentctl.context import Context
+from agentctl.ciruns import CiRuns
 from agentctl.ciwhy import gate_report_only, gate_runs
 from agentctl.redrecord import RedEpisode, streak_budget
 from agentctl.waiting import UnreadGate
 
 
-def gate_reds(repo: str, *, ctx: Context) -> set[str]:
+def gate_reds(repo: str, *, runs: CiRuns, missing_row_said: set[str]) -> set[str]:
     """The ids (run numbers and run ids) of the gating workflows' red runs on main; empty when green or not gated. A
     report-only red (gate_report_only: red only in the registry's unproven jobs) holds no push.
     When the gate cannot be read: {GATE_UNREAD}, which every caller takes as RED -- a production change waits, the
@@ -20,9 +20,9 @@ def gate_reds(repo: str, *, ctx: Context) -> set[str]:
         if not gated_repo(o_r):
             return set()
         reds = set()
-        for name, decided, _newer, _streak in gate_runs(o_r, runs=ctx.runs):
-            if decided and decided.get("conclusion") != "success" and not gate_report_only(o_r, name, decided, runs=ctx.runs, missing_row_said=ctx.caches.missing_row_said)[0]:
-                reds |= {str(decided.get("number")), str(decided.get("databaseId"))} | episode_names(o_r, name, decided, runs=ctx.runs)
+        for name, decided, _newer, _streak in gate_runs(o_r, runs=runs):
+            if decided and decided.get("conclusion") != "success" and not gate_report_only(o_r, name, decided, runs=runs, missing_row_said=missing_row_said)[0]:
+                reds |= {str(decided.get("number")), str(decided.get("databaseId"))} | episode_names(o_r, name, decided, runs=runs)
         return reds
     except (Exception, SystemExit) as e:  # SystemExit: NoToken
         why = str(e).replace("agentctl: ", "")[:200]

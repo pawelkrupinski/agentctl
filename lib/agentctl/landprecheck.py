@@ -8,10 +8,11 @@ from agentctl.core import git, print_error
 from agentctl.paths import scratch
 from agentctl.inboxentry import inbox_write
 from agentctl.hookoutput import precheck_reason
-from agentctl.context import Context
 from agentctl.land import run_watched
 from agentctl.queuesubmit import FAST_PRECHECK, FAST_PRECHECK_BOUND, note_precheck
 from agentctl.landqueue import queue_command
+from agentctl.clock import Clock
+from agentctl.ciruns import CiRuns
 
 
 def _refusal_told(a: Any, verdict: Any, lines: Any) -> Any:
@@ -21,14 +22,14 @@ def _refusal_told(a: Any, verdict: Any, lines: Any) -> Any:
     return 1
 
 
-def _cancel_refused(a: Any, store: Any, lines: Any, last: Any, *, ctx: Context) -> Any:
+def _cancel_refused(a: Any, store: Any, lines: Any, last: Any, *, clock: Clock, missing_row_said: set[str], runs: CiRuns) -> Any:
     """The precheck refused change a.entry (`last`: its closing line): cancel it and tell its author. Exit code 1 when
     the verdict is NOT LANDED or the cancel failed, 0 when the change was decided already."""
     cancel = argparse.Namespace(wcmd="cancel", repo=a.repo, entry=a.entry, hold_for=None, hold_why=None)
     # NOT LANDED only when the cancel took: the landing check runs alongside and may have decided first (review
     # 2026-11-07: a change that LANDED was told NOT LANDED, "its queue entry is cancelled").
     try:
-        rc = queue_command(cancel, store, ctx=ctx)
+        rc = queue_command(cancel, store, clock=clock, missing_row_said=missing_row_said, runs=runs)
     except (Exception, SystemExit) as e:  # the store unreachable: the change is still queued, its check judges it
         print_error(f"could not cancel {a.entry}: {e}")
         verdict = (f"PRECHECK REFUSED {a.entry} ({a.head[:10]}): {last}; it could not be cancelled ({str(e)[:120]}), so "
@@ -43,15 +44,15 @@ def _cancel_refused(a: Any, store: Any, lines: Any, last: Any, *, ctx: Context) 
     return _refusal_told(a, verdict, lines)
 
 
-def cmd_land_precheck(a, store, *, ctx):
+def cmd_land_precheck(a, store, *, clock, missing_row_said, runs):
     """The detached half of start_fast_precheck: run the repo's precheck, and on a refusal cancel the queued change."""
     # Its own process group, ended WHOLE at the bound (review 2026-11-07: subprocess.run killed only the script, so what
     # it started -- sbt, a test JVM -- lived on, and kept the output pipe, and so this wait, open): run_watched.
-    t0 = ctx.clock.time()
+    t0 = clock.time()
     rc, out = run_watched([os.path.join(a.repo, FAST_PRECHECK), "--base", a.base, "--head", a.head], a.repo, None,
                           os.path.join(scratch(), f"agentctl-precheck-{a.entry}"), "precheck",
                           stall=FAST_PRECHECK_BOUND, wall=FAST_PRECHECK_BOUND)
-    note_precheck(a.entry, ctx.clock.time() - t0, rc, out, store)
+    note_precheck(a.entry, clock.time() - t0, rc, out, store)
     if rc is None:
         print(f"{out or ''}PRECHECK UNCHECKED: past its {FAST_PRECHECK_BOUND} s bound, ended with its children: "
               "could not check, its landing check judges it", flush=True)
@@ -63,14 +64,14 @@ def cmd_land_precheck(a, store, *, ctx):
     last = next((l for l in reversed(lines) if l.startswith("PRECHECK ")), lines[-1] if lines else "exit 1")
     why = precheck_reason(lines)
     last = f"{last} -- {why}" if why else last
-    return _cancel_refused(a, store, lines, last, ctx=ctx)
+    return _cancel_refused(a, store, lines, last, clock=clock, missing_row_said=missing_row_said, runs=runs)
 
 
-def foreground_precheck(repo, main_ref, head, eid, a, store, *, ctx):
+def foreground_precheck(repo, main_ref, head, eid, a, store, *, clock, missing_row_said, runs):
     """The fast precheck of queued change eid in THIS process (a land that waits for its verdict): 1 when it refused
     (its NOT LANDED or PRECHECK REFUSED line the last printed), else 0."""
     if not getattr(a, "no_fast_precheck", False) and os.access(os.path.join(repo, FAST_PRECHECK), os.X_OK):
         base = git(repo, "rev-parse", main_ref).strip()
-        if cmd_land_precheck(argparse.Namespace(entry=eid, repo=repo, base=base, head=head), store, ctx=ctx) == 1:
+        if cmd_land_precheck(argparse.Namespace(entry=eid, repo=repo, base=base, head=head), store, clock=clock, missing_row_said=missing_row_said, runs=runs) == 1:
             return 1
     return 0

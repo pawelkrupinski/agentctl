@@ -24,7 +24,7 @@ import functools, hashlib, json, os, random, re, shutil, subprocess, sys, tempfi
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from test_agentctl import A  # noqa: E402
-from harness import case_context  # noqa: E402
+from harness import case_context, must_wait_reads  # noqa: E402
 from fake_probes import probe, registry  # noqa: E402
 from fake_clock import FakeClock, on_clock  # noqa: E402
 
@@ -690,7 +690,7 @@ class Sim:
         self.verified.add(frozenset(self.patches_of(tip)))
         return True, f"checks passed {where}\n"
 
-    def base_failure_keys(self, st, repo, d, e, base, now, ctx=None):
+    def base_failure_keys(self, st, repo, d, e, base, now, **_):
         """What fails on the change's base: the open gate red's own test, in the gate's newest run (queuefailure)."""
         return {k: f"Main #{self.red_run}{A.GATE_RUN_WHERE}" for k in A.test_keys([MAIN_FAILS_LINE])} if self.reds else {}
 
@@ -725,7 +725,7 @@ class Sim:
             raise Violation(f"(sim) run_watched step {step} is not modelled")
         sha = argv[3].split(":", 1)[0]
         commits = self.chain(self.main, sha)
-        if self.reds and A.must_wait(self.repo, commits, self.reds, self.store, ctx=case_context()):
+        if self.reds and A.must_wait(self.repo, commits, self.reds, self.store, **must_wait_reads()):
             return 1, "pre-push: main is red: only a fix may land\n"
         if self.main not in self.anc(sha):
             return 1, " ! [rejected] main -> main (non-fast-forward)\n"
@@ -794,7 +794,7 @@ class Sim:
                 c.cid for c in self.changes if (self.entry(c) or {}).get("status") == "waiting")
         if e.get("status") not in ("queued", "checking"):
             self.violate("IX", f"an executor started for {eid}, which is {e.get('status')}")
-        self._spawn(f"check-{eid}", lambda: A.check_entry(repo, eid, *on_clock(self.sim_clock), ctx=case_context()))
+        self._spawn(f"check-{eid}", lambda: A.check_entry(repo, eid, *on_clock(self.sim_clock), machine=case_context().machine, missing_row_said=case_context().caches.missing_row_said, policy_said=case_context().caches.policy_said, production=case_context().caches.production, runs=case_context().runs, tick_facts=case_context().caches.tick_facts))
 
     def spawn_batch_executor(self, repo, d, bid):
         self._spawn(f"batch-{bid}", lambda: A.check_batch(repo, bid, *on_clock(self.sim_clock), ctx=case_context()))
@@ -874,8 +874,8 @@ class Sim:
         A.change_landed = self.change_landed
         A.hook_query = self.hook_query
         A.commit_fixes = self.commit_fixes
-        A.gate_reds = lambda repo, ctx=None: set(self.reds)
-        A.gov_class_of = lambda repo, commits, reds, ctx=None: "check"
+        A.gate_reds = lambda repo, **_: set(self.reds)
+        A.gov_class_of = lambda repo, commits, reds, **_: "check"
         A.blame_land_refusal = lambda *a, **k: None
         A.fix_replay_refusal = lambda *a, **k: None  # the sim's reds register no replay (red-workflows.tsv)
         A.run_entry_checks = self.run_entry_checks

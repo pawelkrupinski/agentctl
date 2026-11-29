@@ -328,7 +328,7 @@ class MainMovedUnderAnOutsideRedTest(VerifyWaitBase):
                     "linked": "its workflow's own files"}})
 
     def verify(self):
-        return A.red_main_verify(self.st, self.st.item("red", "ec12a4564dbc.9"), self.r.path, A.RED_PRIMARY, self.t[0], ctx=case_context())
+        return A.red_main_verify(self.st, self.st.item("red", "ec12a4564dbc.9"), self.r.path, A.RED_PRIMARY, self.t[0], inbox=case_context().inbox, runs=case_context().runs)
 
     def test_main_moving_under_it_dispatches_its_workflow_to_verify_once_per_head(self):
         self.assertEqual(self.verify(), [], "main has not moved since its run: nothing to verify")

@@ -14,7 +14,7 @@ import json, os, signal, subprocess, sys, time, types, unittest
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from test_agentctl import A, put_change  # noqa: E402
-from harness import case_context  # noqa: E402
+from harness import case_context, ci_why_reads  # noqa: E402
 from fake_probes import registry  # noqa: E402
 from fake_clock import FakeClock, RealTimeClock  # noqa: E402
 from agentctl.clock import Clock  # noqa: E402
@@ -1513,9 +1513,9 @@ class OldRedTest(RedsBase):
         self.made_callable_only([(True, "success")])
         snap = self.snap()
         self.assertEqual([o["name"] for o in snap["outside"]], ["Report run timings"])  # still observed, never re-opened
-        summary = A.ci_why(MOVIES, summary=True, snap=snap, repo=self.r.path, store=A.process_store(), **A.ci_why_reads(case_context()))[1]
+        summary = A.ci_why(MOVIES, summary=True, snap=snap, repo=self.r.path, store=A.process_store(), **ci_why_reads())[1]
         self.assertNotIn("Report run timings", summary)
-        full = A.ci_why(MOVIES, snap=snap, repo=self.r.path, store=A.process_store(), **A.ci_why_reads(case_context()))[1]
+        full = A.ci_why(MOVIES, snap=snap, repo=self.r.path, store=A.process_store(), **ci_why_reads())[1]
         self.assertNotIn("offered at the next tick", full)
         self.assertIn("fixing: verified: Report run timings runs only when called", full)
 
@@ -1635,7 +1635,7 @@ class OldRedTest(RedsBase):
 
 class AttachTest(RedsBase):
     def test_watch_red_attaches_by_run_number_with_its_author(self):
-        its = A.red_attach(self.st, "Main", 20, author={"session": "s1", "worktree": "/w"}, ctx=case_context())
+        its = A.red_attach(self.st, "Main", 20, author={"session": "s1", "worktree": "/w"}, runs=case_context().runs)
         self.assertEqual(len(its), 1)
         self.assertEqual(self.st.item("red", its[0]["id"])["data"]["author"]["session"], "s1")
 

@@ -205,7 +205,7 @@ class EscalationPass:
             return (tell if self.delivery else []), (1 if self.delivery else 0)
         done: list[Any] = []
         for k, ev, r in tell:
-            url = attempt(lambda: notification_url(ev, self.st, ctx=self.ctx), None, catch=(Exception,))
+            url = attempt(lambda: notification_url(ev, self.st, runs=self.ctx.runs), None, catch=(Exception,))
             self.delivery = notify(f"agentctl: {ev['kind']}", _escalation_line(ev)[:220], url=url,
                                    group=f"agentctl-{ev.get('item_type')}-{ev.get('item_id')}")
             if not self.delivery:

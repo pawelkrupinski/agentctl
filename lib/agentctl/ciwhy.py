@@ -343,14 +343,14 @@ def run_listed_or_viewed(o_r: Any, n: Any, *, runs: Any) -> Any:
     return r
 
 
-def resolve_run(o_r, n, *, ctx):
+def resolve_run(o_r, n, *, runs):
     """(workflow, run) of the run on main a number or id names, else (None, None)."""
     n = str(n).lstrip("#")
-    known = run_in_lists(o_r, n, runs=ctx.runs)
+    known = run_in_lists(o_r, n, runs=runs)
     if known:
         return known
     try:
-        r = run_listed_or_viewed(o_r, n, runs=ctx.runs)
+        r = run_listed_or_viewed(o_r, n, runs=runs)
         return r.get("workflowName"), r
     except (Exception, SystemExit) as e:
         print_error(f"red: could not look up run {n} ({str(e)[:120]}): claimed by its number only")

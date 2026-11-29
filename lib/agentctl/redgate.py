@@ -27,21 +27,21 @@ def newest_decided_main(o_r, workflow, runs):
                  and r.get("conclusion") in ("success", "failure", "timed_out")), None)
 
 
-def red_gate_snap(o_r, store, *, ctx):
+def red_gate_snap(o_r, store, *, clock, runs):
     """Another watched repo's snapshot: its gate workflows only (red-repos.json), read once, into its own MainRuns
     (workflow names repeat across repos: movies has a `Stage NixOS closures` too)."""
-    gate = gate_runs(o_r, red_gate_flows(o_r), runs=ctx.runs)
+    gate = gate_runs(o_r, red_gate_flows(o_r), runs=runs)
     fields = ("number", "databaseId", "conclusion", "headSha", "updatedAt")
     latest = {n: {k: d.get(k) for k in fields} for n, d, _nw, _st in gate if d}
     for wf in red_open_flows(o_r, store):  # an open red's own workflow, outside the gate: read so it can clear
         try:
-            r = newest_decided_main(o_r, wf, ctx.runs)
+            r = newest_decided_main(o_r, wf, runs)
         except (Exception, SystemExit):
             r = None
         if r:
             latest[wf] = {k: r.get(k) for k in fields}
-    return {"at": ctx.clock.time(), "repo": o_r, "outside": [], "outside_error": None,
-            "gate": gate_snap_rows(o_r, gate, runs=ctx.runs),
+    return {"at": clock.time(), "repo": o_r, "outside": [], "outside_error": None,
+            "gate": gate_snap_rows(o_r, gate, runs=runs),
             "latest": latest}
 
 

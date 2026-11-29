@@ -13,7 +13,7 @@ class RenameTest(unittest.TestCase):
     def setUp(self):
         self.calls, self.saved = [], (A.cmd_waiting, A.queue_command)
         A.cmd_waiting = lambda w, clock, store, registry, ctx=None: self.calls.append(w) or 0  # the processor's
-        A.queue_command = lambda w, store, ctx=None: self.calls.append(w) or 0  # the queue's
+        A.queue_command = lambda w, store, **_: self.calls.append(w) or 0  # the queue's
 
     def tearDown(self):
         A.cmd_waiting, A.queue_command = self.saved

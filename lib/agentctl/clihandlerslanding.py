@@ -17,8 +17,8 @@ from agentctl.waitcmd import cmd_wait
 
 def landing_handlers(clock: Clock, store: Any, ctx: Context) -> dict[str, Handler]:
     """The commands of the landing family, by name, with the clock, store and context they read."""
-    return {"land": lambda a: cmd_land(a, clock, store, ctx=ctx),
-            "land-precheck": with_store(partial(cmd_land_precheck, ctx=ctx), store),
+    return {"land": lambda a: cmd_land(a, clock, store, code_restart=ctx.caches.code_restart, fix_replay_proofs=ctx.caches.fix_replay_proofs, machine=ctx.machine, missing_row_said=ctx.caches.missing_row_said, never_green_at=ctx.caches.never_green_at, production=ctx.caches.production, retired=ctx.caches.retired, runner=ctx.runner, runs=ctx.runs, tick_facts=ctx.caches.tick_facts),
+            "land-precheck": with_store(partial(cmd_land_precheck, clock=ctx.clock, missing_row_said=ctx.caches.missing_row_said, runs=ctx.runs), store),
             "ci-why": with_store(partial(cmd_ci_why, runs=ctx.runs, clock=ctx.clock, retired=ctx.caches.retired,
                                            missing_row_said=ctx.caches.missing_row_said, never_green_at=ctx.caches.never_green_at), store), "wait": lambda a: cmd_wait(a, ctx.caches.code_restart),
             "status": with_store(partial(cmd_status, ctx=ctx), store), "store": lambda a: cmd_store(a, runs=ctx.runs, link_reads=ctx.caches.link_reads),

@@ -28,11 +28,11 @@ def batch_infra_failure(out):
     return hit.strip()[:160] if hit and not names_failing_test(lines) else None
 
 
-def culprit_own_failure(st, repo, d, e, base, out, now, *, ctx):
+def culprit_own_failure(st, repo, d, e, base, out, now, *, runs):
     """Whether a backlog batch's confirmed culprit failed by its own fault, as a change's own check judges it
     (judge_failure): no infra failure, no time cap, a failing test that main's red runs and the queue's record do not
     share."""
     if INFRA_CHECK_FAILURE.search(out or "") or CHECK_TIMEOUT.search(out or ""):
         return False
     paths = change_paths_of(repo, e)
-    return judge_failure(st, repo, d, e, base, out, now, None if paths is None else set(paths), ctx=ctx)[0] == "head"
+    return judge_failure(st, repo, d, e, base, out, now, None if paths is None else set(paths), runs=runs)[0] == "head"

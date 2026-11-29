@@ -376,7 +376,7 @@ class GovBoundTest(unittest.TestCase):
         out = io.StringIO()
         try:
             with tempfile.TemporaryDirectory() as d, contextlib.redirect_stdout(out):
-                rc = A.dry_run(d, "/bin/true", "a" * 40, os.path.join(d, "log"), 1, *on_clock(A.Clock()), ctx=case_context())
+                rc = A.dry_run(d, "/bin/true", "a" * 40, os.path.join(d, "log"), 1, *on_clock(A.Clock()), fix_replay_proofs=case_context().caches.fix_replay_proofs, machine=case_context().machine, missing_row_said=case_context().caches.missing_row_said, never_green_at=case_context().caches.never_green_at, retired=case_context().caches.retired, runs=case_context().runs)
         finally:
             A.check_slot = saved
         self.assertEqual(rc, 1)

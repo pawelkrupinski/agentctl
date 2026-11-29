@@ -22,7 +22,7 @@ from agentctl.core import git, host_role, run_cmd
 from agentctl.repos import bin_repo
 from agentctl.redrepos import diagnosis, read_failure
 from agentctl.cistate import state_read
-from agentctl.context import Context
+from agentctl.ciruns import CiRuns
 from agentctl.agewords import fmt_age
 from agentctl.paths import state_root
 
@@ -161,13 +161,13 @@ def red_why(runs: list[dict[str, Any]], now_: float, failure: Callable[[Any], st
     return str(kept.get("why") or "")
 
 
-def readings(now_: float, runs: Callable[[], Any] | None, pin: Callable[[], str | None] | None, *, ctx: Context) -> tuple[Any, str | None]:
+def readings(now_: float, runs: Callable[[], Any] | None, pin: Callable[[], str | None] | None, *, ci_runs: CiRuns) -> tuple[Any, str | None]:
     """(tests.yml's runs, the pin's rev), each kept WA_READ_EVERY seconds."""
     every = knob_wa_read_every()
     pin_rev = pin_from_state() if pin is None else None
     if pin_rev is None:
         pin_rev = cached(state_root("selfci-pin.json"), now_, pin or read_pin_over_ssh, max(every, WA_SSH_EVERY))
-    return cached(state_root("selfci-runs.json"), now_, runs or partial(read_runs, runs=ctx.runs), every), pin_rev
+    return cached(state_root("selfci-runs.json"), now_, runs or partial(read_runs, runs=ci_runs), every), pin_rev
 
 
 def holding_words(red_age: float | None, pin_rev: str | None, lag: int | None) -> str:
@@ -178,14 +178,14 @@ def holding_words(red_age: float | None, pin_rev: str | None, lag: int | None) -
 
 def inv_wa(clock: Any, st: Any, runs: Callable[[], Any] | None = None, pin: Callable[[], str | None] | None = None,
            behind: Callable[[str], int | None] | None = None,
-           failure: Callable[[Any], str | None] | None = None, *, ctx: Context) -> tuple[bool | None, str]:
+           failure: Callable[[Any], str | None] | None = None, *, ci_runs: CiRuns) -> tuple[bool | None, str]:
     """WA: deploys are not stuck: agentctl's own main CI has not been red past WA_RED_MAX, the newest green run is
     pinned within WA_UNPINNED_MAX, and the head has had a decided run within WA_UNDECIDED_MAX. The commit lag is
     informational. Read from the laptop (ci-runner reads itself through its auto-pin)."""
     if host_role() == "server":
         return True, "the laptop watches agentctl's CI"
     now_ = clock.time()
-    runs_now, pin_rev = readings(now_, runs, pin, ctx=ctx)
+    runs_now, pin_rev = readings(now_, runs, pin, ci_runs=ci_runs)
     if runs_now is None:
         return None, f"cannot read {SELF_REPO}'s tests.yml runs"
     red_words, red_age = red_problem(runs_now, now_, red_why(runs_now, now_, failure))

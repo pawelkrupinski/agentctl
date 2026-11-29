@@ -14,7 +14,7 @@ def gate_fix_waits(repo: str, st: Any, reds: Any, waiting: Any, *, ctx: Context)
     """Whether the gate is red and a waiting change names its red (THE RED-LANDING RULE: one that may land on it is
     released to the queue; one that waits beside a production commit naming no red stays)."""
     facts = facts_for(reds, st, ctx.caches.tick_facts)
-    return bool(reds) and any(may_land_on_red(facts, e, repo, store=st, ctx=ctx).names_gate_red for e in waiting)
+    return bool(reds) and any(may_land_on_red(facts, e, repo, store=st, production=ctx.caches.production, runs=ctx.runs).names_gate_red for e in waiting)
 
 
 def waiting_after_release(repo: str, d: str, st: Any, t: float, it: Any, reds: Any, *, ctx: Context) -> list[dict[str, Any]]:

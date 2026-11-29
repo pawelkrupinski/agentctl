@@ -4,19 +4,12 @@
 from typing import Any, Optional
 from agentctl.cistate import ci_state_load
 from agentctl.gatesummary import capped
-from agentctl.context import Context
 from agentctl.reportholders import ReportHolders
 from agentctl.gateexplain import run_report
 from agentctl.gaterows import GateRows
 from agentctl.localreport import LocalReport
 from agentctl.outsidereport import OutsideReport, outside_runs
 from agentctl.branchreport import branch_lines, branch_summary
-
-
-def ci_why_reads(ctx: Context) -> dict[str, Any]:
-    """The five reads ci_why takes (its keyword arguments), unpacked from the process's context by a caller that still holds one."""
-    return {"runs": ctx.runs, "clock": ctx.clock, "retired": ctx.caches.retired, "missing_row_said": ctx.caches.missing_row_said,
-            "never_green_at": ctx.caches.never_green_at}
 
 
 def ci_why(o_r: str, tail: int = 6, run_id: Any = None, repo: Optional[str] = None, summary: bool = False,

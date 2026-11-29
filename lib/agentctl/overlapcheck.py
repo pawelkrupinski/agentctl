@@ -209,8 +209,15 @@ class OverlapScan:
         if o.get("status") != "queued" or o.get("backlog_batch"):
             return False
         if self.together is None:
-            self.together = backlog_batchable(self.st, self.repo, self.d, self.e, self.t, self.facts, ctx=self.ctx)
-        return bool(self.together and backlog_batchable(self.st, self.repo, self.d, o, self.t, self.facts, ctx=self.ctx))
+            self.together = self._batchable(self.e)
+        return bool(self.together and self._batchable(o))
+
+    def _batchable(self, entry: dict[str, Any]) -> Any:
+        """Whether change `entry` is a backlog-batch candidate, read as it is now (backlogbatchable.backlog_batchable)."""
+        ctx = self.ctx
+        return backlog_batchable(self.st, self.repo, self.d, entry, self.t, self.facts, clock=ctx.clock,
+                                 identity_known=ctx.caches.identity_known, missing_row_said=ctx.caches.missing_row_said,
+                                 production=ctx.caches.production, runs=ctx.runs, tick_facts=ctx.caches.tick_facts)
 
 
 OverlapHold = tuple[dict[str, Any], list[str], Any]  # (the older entry, the files both change, the conflicting ones)

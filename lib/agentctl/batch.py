@@ -32,8 +32,8 @@ def say_batch(d, lines, said):
 def batch_ready(repo, waiting, reds, st, *, ctx):
     """The changes a batch takes now, in batch order: red, only those that may land on red; after a drift-red batch at
     most one identity-model change (drift_serialize)."""
-    order = batch_order(repo, waiting, reds, st, ctx=ctx)
-    return drift_serialize(repo, [e for e in order if not reds or not must_wait(repo, e["commits"], reds, st, ctx=ctx)]
+    order = batch_order(repo, waiting, reds, st, production=ctx.caches.production, runs=ctx.runs, tick_facts=ctx.caches.tick_facts)
+    return drift_serialize(repo, [e for e in order if not reds or not must_wait(repo, e["commits"], reds, st, production=ctx.caches.production, runs=ctx.runs, tick_facts=ctx.caches.tick_facts)]
                            )[:waiting_batch_max()]
 
 

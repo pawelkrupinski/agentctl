@@ -8,7 +8,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from test_agentctl import A, StallSamples, put_change, sh  # noqa: E402
 from status_helpers import status_line  # noqa: E402
-from harness import case_context  # noqa: E402
+from harness import case_context, must_wait_reads  # noqa: E402
 from fake_clock import FakeClock, lagging_clock, on_clock  # noqa: E402
 from test_waiting import REPO_HOOK, WaitingTest, assert_queued_line_names_no_verdict  # noqa: E402
 
@@ -78,7 +78,7 @@ class QueueTest(WaitingTest):
         for _ in range(rounds):
             e = A.ChangeRecords(A.process_store(), d).get(eid)
             if e["status"] in ("queued", "checking") and not e.get("retry_after", 0) > self.clock.time():
-                A.check_entry(self.r.path, eid, *on_clock(self.clock), ctx=case_context())
+                A.check_entry(self.r.path, eid, *on_clock(self.clock), machine=case_context().machine, missing_row_said=case_context().caches.missing_row_said, policy_said=case_context().caches.policy_said, production=case_context().caches.production, runs=case_context().runs, tick_facts=case_context().caches.tick_facts)
             elif e["status"] == "checked":
                 A.push_change(self.r.path, d, e, *on_clock(self.clock), ctx=case_context())
             else:
@@ -129,7 +129,7 @@ class QueueTest(WaitingTest):
         wt, _ = self.agent("a", "web/src/main/A.scala", "a\n", msg="a: one")
         eid, _ = self.queued(wt)
         d, _c, _w = A.waiting_state(self.r.path)
-        A.check_entry(self.r.path, eid, *on_clock(self.clock), ctx=case_context())
+        A.check_entry(self.r.path, eid, *on_clock(self.clock), machine=case_context().machine, missing_row_said=case_context().caches.missing_row_said, policy_said=case_context().caches.policy_said, production=case_context().caches.production, runs=case_context().runs, tick_facts=case_context().caches.tick_facts)
         self.assertEqual(self.entry_of(d, eid)["status"], "checked")
         return d, eid
 
@@ -200,7 +200,7 @@ class QueueTest(WaitingTest):
             A.spawn_batch_executor = saved
         wb, _ = self.agent("b", "worker/src/main/B.scala", "b\n", msg="b: solo")
         eb = self.no_batch(wb)  # no push batch takes it with c: it is pushed alone
-        A.check_entry(self.r.path, eb, *on_clock(self.clock), ctx=case_context())
+        A.check_entry(self.r.path, eb, *on_clock(self.clock), machine=case_context().machine, missing_row_said=case_context().caches.missing_row_said, policy_said=case_context().caches.policy_said, production=case_context().caches.production, runs=case_context().runs, tick_facts=case_context().caches.tick_facts)
         self.assertEqual(entry(eb)["status"], "checked")
         did, _started = tick()
         self.assertIn(f"{eb}: its push waits for batch", " ".join(did))
@@ -220,7 +220,7 @@ class QueueTest(WaitingTest):
         self.assertIn(ec, started, "the batch landed: changes go again")
         tick()  # b: main moved by the batch, no file overlap: its combined tree verified, then pushed
         self.assertEqual((entry(eb)["status"], entry(eb)["verify"]), ("queued", True))
-        A.check_entry(self.r.path, eb, *on_clock(self.clock), ctx=case_context())
+        A.check_entry(self.r.path, eb, *on_clock(self.clock), machine=case_context().machine, missing_row_said=case_context().caches.missing_row_said, policy_said=case_context().caches.policy_said, production=case_context().caches.production, runs=case_context().runs, tick_facts=case_context().caches.tick_facts)
         tick()
         self.assertEqual(entry(eb)["status"], "landed")
 
@@ -248,26 +248,26 @@ class QueueTest(WaitingTest):
         ez = self.no_batch(wz)
         wa, _ = self.agent("a", "web/src/main/A.scala", "a\n", msg="a: older")
         ea, _ = self.queued(wa)
-        A.check_entry(self.r.path, ea, *on_clock(self.clock), ctx=case_context())
+        A.check_entry(self.r.path, ea, *on_clock(self.clock), machine=case_context().machine, missing_row_said=case_context().caches.missing_row_said, policy_said=case_context().caches.policy_said, production=case_context().caches.production, runs=case_context().runs, tick_facts=case_context().caches.tick_facts)
         other, _ = self.agent("m", "docs/notes.md", "n\n", msg="main moves")
         sh(other, "git", "push", "-q", "origin", "HEAD:main")
         tick()  # a: main moved, no file overlap: its combined tree verified
         self.assertEqual((entry(ea)["status"], entry(ea)["verify"]), ("queued", True))
         wb, _ = self.agent("b", "worker/src/main/B.scala", "b\n", msg="b: younger")
         eb = self.no_batch(wb)
-        A.check_entry(self.r.path, eb, *on_clock(self.clock), ctx=case_context())
+        A.check_entry(self.r.path, eb, *on_clock(self.clock), machine=case_context().machine, missing_row_said=case_context().caches.missing_row_said, policy_said=case_context().caches.policy_said, production=case_context().caches.production, runs=case_context().runs, tick_facts=case_context().caches.tick_facts)
         self.assertEqual(entry(eb)["status"], "checked")
         did, started = tick()
         self.assertIn(f"{eb}: its push waits for {ea}'s combined-tree verification", " ".join(did))
         self.assertEqual(entry(eb)["status"], "checked", "no push under the older change's verification")
         self.assertEqual(self.remote_log()[0], "main moves")
         self.assertEqual(started[:2], [ea, ez], "the verification takes the next check tree first")
-        A.check_entry(self.r.path, ea, *on_clock(self.clock), ctx=case_context())  # verified on the main it was queued on: it stands
+        A.check_entry(self.r.path, ea, *on_clock(self.clock), machine=case_context().machine, missing_row_said=case_context().caches.missing_row_said, policy_said=case_context().caches.policy_said, production=case_context().caches.production, runs=case_context().runs, tick_facts=case_context().caches.tick_facts)  # verified on the main it was queued on: it stands
         tick()
         self.assertEqual(entry(ea)["status"], "landed")
         self.assertEqual(self.remote_log()[0], "a: older", "verified once, then pushed")
         self.assertEqual((entry(eb)["status"], entry(eb)["verify"]), ("queued", True), "b verifies after it")
-        A.check_entry(self.r.path, eb, *on_clock(self.clock), ctx=case_context())
+        A.check_entry(self.r.path, eb, *on_clock(self.clock), machine=case_context().machine, missing_row_said=case_context().caches.missing_row_said, policy_said=case_context().caches.policy_said, production=case_context().caches.production, runs=case_context().runs, tick_facts=case_context().caches.tick_facts)
         tick()
         self.assertEqual(entry(eb)["status"], "landed")
         self.assertEqual(self.remote_log()[:2], ["b: younger", "a: older"])
@@ -429,7 +429,7 @@ class QueueTest(WaitingTest):
         self.r.push()
         wt, _ = self.agent("a", "web/src/main/NetFlake.scala", "a\n", msg="a: one")
         eid, _ = self.queued(wt)
-        A.check_entry(self.r.path, eid, *on_clock(self.clock), ctx=case_context())
+        A.check_entry(self.r.path, eid, *on_clock(self.clock), machine=case_context().machine, missing_row_said=case_context().caches.missing_row_said, policy_said=case_context().caches.policy_said, production=case_context().caches.production, runs=case_context().runs, tick_facts=case_context().caches.tick_facts)
         A.project_events(A.CurrentStore(A.process_store))
         self.assertTrue(os.path.exists(flag), "its check ran, and failed on the network")
         e = self.entries()[eid.rsplit("-", 1)[-1]]
@@ -507,7 +507,7 @@ class QueueTest(WaitingTest):
         eid, _ = self.queued(wt)
         d, _c, _w = A.waiting_state(self.r.path)
         self.moves_once(("worker/src/main/W.scala", "w\n"))
-        A.check_entry(self.r.path, eid, *on_clock(self.clock), ctx=case_context())  # the full check, main moving under it
+        A.check_entry(self.r.path, eid, *on_clock(self.clock), machine=case_context().machine, missing_row_said=case_context().caches.missing_row_said, policy_said=case_context().caches.policy_said, production=case_context().caches.production, runs=case_context().runs, tick_facts=case_context().caches.tick_facts)  # the full check, main moving under it
         A.push_change(self.r.path, d, A.ChangeRecords(A.process_store(), d).get(eid), *on_clock(self.clock), ctx=case_context())
         e = A.ChangeRecords(A.process_store(), d).get(eid)
         self.assertEqual((e["status"], e.get("verify")), ("queued", True), "no overlap yet: queued to be verified")
@@ -1004,8 +1004,8 @@ class QueueTest(WaitingTest):
         self.assertEqual(entry(ea)["status"], "waiting", "before the red is open in the store, nothing says it fixes one")
         A.process_store().put_item("red", "k7", "leased", {"key": "k7", "workflow": "Main", "gate": True,
                                                            "runs": ["7", "8"], "last_run": {"number": 8}})
-        self.assertFalse(A.must_wait(self.r.path, entry(ea)["commits"], self.reds, A.process_store(), ctx=case_context()))
-        self.assertTrue(A.must_wait(self.r.path, entry(eb)["commits"], self.reds, A.process_store(), ctx=case_context()))
+        self.assertFalse(A.must_wait(self.r.path, entry(ea)["commits"], self.reds, A.process_store(), **must_wait_reads()))
+        self.assertTrue(A.must_wait(self.r.path, entry(eb)["commits"], self.reds, A.process_store(), **must_wait_reads()))
         did = self.drive()
         self.check(ea)  # the heal sent it back to the queue (release_red_fixes): its own check and push, first and alone
         self.assertEqual(entry(ea)["status"], "landed", f"the fix goes ahead alone: {did} {self.batch()} {entry(ea).get('why')}")
@@ -1591,7 +1591,7 @@ class RemotePickupTest(QueueTest):
         other, _ = self.agent("b", "worker/src/main/B.scala", "b\n", msg="b: two")
         sh(other, "git", "push", "-q", "origin", "HEAD:main")
         self.state["status"] = "success"  # it went green while no checker ran
-        A.check_entry(self.r.path, e["id"], *on_clock(self.clock), ctx=case_context())
+        A.check_entry(self.r.path, e["id"], *on_clock(self.clock), machine=case_context().machine, missing_row_said=case_context().caches.missing_row_said, policy_said=case_context().caches.policy_said, production=case_context().caches.production, runs=case_context().runs, tick_facts=case_context().caches.tick_facts)
         e2 = self.entry(e["id"])
         self.assertEqual(self.state["cancelled"], [], "the dead checker's run is adopted, never cancelled")
         self.assertEqual(len(self.state["branch_pushes"]), 1, "no second check/ push, no second run")
@@ -1608,7 +1608,7 @@ class RemotePickupTest(QueueTest):
         e["remote"]["base"] = "0" * 40  # not main's ancestor (nor any commit here): no evidence about this main
         put_change(A.CurrentStore(A.process_store), d, e)
         self.state["status"] = "success"
-        A.check_entry(self.r.path, e["id"], *on_clock(self.clock), ctx=case_context())
+        A.check_entry(self.r.path, e["id"], *on_clock(self.clock), machine=case_context().machine, missing_row_said=case_context().caches.missing_row_said, policy_said=case_context().caches.policy_said, production=case_context().caches.production, runs=case_context().runs, tick_facts=case_context().caches.tick_facts)
         self.assertEqual(self.state["cancelled"], [99], "the stray run is cancelled")
         self.assertEqual(len(self.state["branch_pushes"]), 2, "a new round on the current main")
 

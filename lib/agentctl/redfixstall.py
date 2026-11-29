@@ -7,7 +7,8 @@ from agentctl.watchknobs import knob_wr_max
 from agentctl.policy import HOLDS
 from agentctl.agewords import fmt_age
 from agentctl.queuehold import change_hold_stuck
-from agentctl.context import Context
+from agentctl.ciruns import CiRuns
+from agentctl.clock import Clock
 from agentctl.queueslots import checker_alive
 from agentctl.changekind import HOLD_SHOWN, change_hold_visible, classify_change, kind_text
 
@@ -35,12 +36,14 @@ def change_progress(st, it, t):
     return None
 
 
-def red_fix_stalls(st: Any, t: float, facts: dict[str, Any], *, ctx: Context) -> list[str]:
+def red_fix_stalls(st: Any, t: float, facts: dict[str, Any], *, clock: Clock, runs: CiRuns, production: dict[str, bool],
+                   identity_known: dict[Any, Any]) -> list[str]:
     """Why each open red fix does not move, as WR words it: [text], the changes WR violates on (inv_wr, the liveness line)."""
     lim = knob_wr_max()
     out = []
     for it in open_items(st, "change"):
-        k = classify_change(it.get("data") or {}, facts, t, ctx=ctx)
+        k = classify_change(it.get("data") or {}, facts, t, clock=clock, runs=runs, production=production,
+                            identity_known=identity_known)
         why = k and k["red_fix"] and red_fix_stall(st, it, k, t, lim)
         if why:
             out.append(f"{it['id']} ({kind_text(k)}) {why}")

@@ -15,7 +15,7 @@ import os, sys, unittest
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from test_agentctl import A, put_change  # noqa: E402
-from harness import case_context  # noqa: E402
+from harness import case_context, wr_reads  # noqa: E402
 from fake_clock import on_clock  # noqa: E402
 import test_queue  # noqa: E402
 from test_waiting import assert_queued_line_names_no_verdict  # noqa: E402
@@ -63,7 +63,7 @@ class RedFixLandsFastTest(test_queue.QueueTest):
             d, _c, _w = A.waiting_state(self.r.path)
             for e in A.ChangeRecords(A.process_store(), d).every():
                 if e["status"] in ("queued", "checking"):
-                    A.check_entry(self.r.path, e["id"], *on_clock(self.clock), ctx=case_context())
+                    A.check_entry(self.r.path, e["id"], *on_clock(self.clock), machine=case_context().machine, missing_row_said=case_context().caches.missing_row_said, policy_said=case_context().caches.policy_said, production=case_context().caches.production, runs=case_context().runs, tick_facts=case_context().caches.tick_facts)
                 elif e["status"] == "checked":
                     A.push_change(self.r.path, d, e, *on_clock(A.Clock()), ctx=case_context())
         self.clock.on_sleep = sleep
@@ -162,9 +162,9 @@ class RedFixLandsFastTest(test_queue.QueueTest):
             ef, _ = self.queued(wf)
             _did, started = self.tick(d)
             self.assertEqual(started, [ef], "the fix starts in the red-fix slot; the ordinary change waits")
-            A.check_entry(self.r.path, eo, *on_clock(self.clock), ctx=case_context())
+            A.check_entry(self.r.path, eo, *on_clock(self.clock), machine=case_context().machine, missing_row_said=case_context().caches.missing_row_said, policy_said=case_context().caches.policy_said, production=case_context().caches.production, runs=case_context().runs, tick_facts=case_context().caches.tick_facts)
             self.assertEqual(self.entry(eo)["status"], "queued", "an ordinary change never takes the red-fix slot")
-            A.check_entry(self.r.path, ef, *on_clock(self.clock), ctx=case_context())
+            A.check_entry(self.r.path, ef, *on_clock(self.clock), machine=case_context().machine, missing_row_said=case_context().caches.missing_row_said, policy_said=case_context().caches.policy_said, production=case_context().caches.production, runs=case_context().runs, tick_facts=case_context().caches.tick_facts)
             self.assertEqual(self.entry(ef)["status"], "checked", "the fix's executor took the red-fix slot")
         finally:
             for h in held:
@@ -180,7 +180,7 @@ class RedFixLandsFastTest(test_queue.QueueTest):
         A.new_batch(st, d, "checking")
         wf, _ = self.agent("fix", "web/src/main/A.scala", "a\n", msg="the fix\n\nFixes-Red: 7")
         ef, _ = self.queued(wf)
-        A.check_entry(self.r.path, ef, *on_clock(self.clock), ctx=case_context())
+        A.check_entry(self.r.path, ef, *on_clock(self.clock), machine=case_context().machine, missing_row_said=case_context().caches.missing_row_said, policy_said=case_context().caches.policy_said, production=case_context().caches.production, runs=case_context().runs, tick_facts=case_context().caches.tick_facts)
         self.assertEqual(self.entry(ef)["status"], "checked")
         did, _ = self.tick(d)
         self.assertNotIn("waits for batch", " ".join(did))
@@ -191,7 +191,7 @@ class RedFixLandsFastTest(test_queue.QueueTest):
         d, _c, _w = A.waiting_state(self.r.path)
         wf, _ = self.agent("fix", "web/src/main/A.scala", "a\n", msg="the fix\n\nFixes-Red: 7")
         ef, _ = self.queued(wf)
-        A.check_entry(self.r.path, ef, *on_clock(self.clock), ctx=case_context())
+        A.check_entry(self.r.path, ef, *on_clock(self.clock), machine=case_context().machine, missing_row_said=case_context().caches.missing_row_said, policy_said=case_context().caches.policy_said, production=case_context().caches.production, runs=case_context().runs, tick_facts=case_context().caches.tick_facts)
         e = self.entry(ef)
         e["known_red"] = {"keys": ["Local checks"], "where": ["plain main"], "base": e.get("checked_base")}
         put_change(A.CurrentStore(A.process_store), d, e)
@@ -203,7 +203,7 @@ class RedFixLandsFastTest(test_queue.QueueTest):
         d, _c, _w = A.waiting_state(self.r.path)
         wo, _ = self.agent("plain", "web/src/main/A.scala", "a\n", msg="an ordinary change")
         eo, _ = self.queued(wo)
-        A.check_entry(self.r.path, eo, *on_clock(self.clock), ctx=case_context())
+        A.check_entry(self.r.path, eo, *on_clock(self.clock), machine=case_context().machine, missing_row_said=case_context().caches.missing_row_said, policy_said=case_context().caches.policy_said, production=case_context().caches.production, runs=case_context().runs, tick_facts=case_context().caches.tick_facts)
         e = self.entry(eo)
         e["known_red"] = {"keys": ["Local checks"], "where": ["plain main"], "base": e.get("checked_base")}
         put_change(A.CurrentStore(A.process_store), d, e)
@@ -214,7 +214,7 @@ class RedFixLandsFastTest(test_queue.QueueTest):
     def test_watchdog_wr_escalates_a_red_fix_waiting_on_green_or_queued_too_long(self):
         st = A.process_store()
         st.put_item("change", "c-fix", "waiting", {"fixes": ["7"], "submitted_at": A.epoch_now()})
-        ok, why = A.inv_wr(A.Clock(), st=st, reds={"7"}, ctx=case_context())
+        ok, why = A.inv_wr(A.Clock(), st=st, reds={"7"}, **wr_reads())
         self.assertFalse(ok, why)
         self.assertIn("c-fix", why)
         self.assertIn("waiting for main to turn green", why)
@@ -223,11 +223,11 @@ class RedFixLandsFastTest(test_queue.QueueTest):
         st2 = A.Store(path=os.path.join(self.tmp.name, "store2.db"))
         st2.put_item("change", "c-slow", "queued", {"fixes": ["7"], "submitted_at": A.epoch_now() - 3600})
         st2.put_item("change", "c-plain", "waiting", {"submitted_at": A.epoch_now() - 3600})
-        ok, why = A.inv_wr(A.Clock(), st=st2, reds={"7"}, ctx=case_context())
+        ok, why = A.inv_wr(A.Clock(), st=st2, reds={"7"}, **wr_reads())
         self.assertFalse(ok, why)
         self.assertIn("c-slow", why)
         self.assertNotIn("c-plain", why, "an ordinary change may wait for green")
-        ok, why = A.inv_wr(A.Clock(), st=st2, reds=set(), ctx=case_context())
+        ok, why = A.inv_wr(A.Clock(), st=st2, reds=set(), **wr_reads())
         self.assertTrue(ok, "main green: no red fix to hold")
 
 

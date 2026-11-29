@@ -126,7 +126,7 @@ class RedMainVerifyTest(unittest.TestCase):
         return (Probe(case, "st"), an_item(r), r.choice(["/repo"] * 9 + ["", None]), "o/r", NOW)
 
     def test_red_main_verify(self):
-        check(self, "red_main_verify", self.build, lambda A: partial(A.red_main_verify, ctx=case_context()), 8000)
+        check(self, "red_main_verify", self.build, lambda A: partial(A.red_main_verify, inbox=case_context().inbox, runs=case_context().runs), 8000)
 
 
 class RedFlakeCheckTest(unittest.TestCase):
@@ -149,7 +149,7 @@ class RedFlakeCheckTest(unittest.TestCase):
         return (st, it, snap, "/repo", facts)
 
     def test_red_flake_check(self):
-        check(self, "red_flake_check", self.build, lambda A: partial(A.red_flake_check, ctx=case_context()), 8000)
+        check(self, "red_flake_check", self.build, lambda A: partial(A.red_flake_check, inbox=case_context().inbox, runs=case_context().runs), 8000)
 
 
 # ------------------------------------------------------------------------------------------------ queueclose

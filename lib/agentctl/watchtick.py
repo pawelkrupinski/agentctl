@@ -16,20 +16,20 @@ from agentctl.repos import slug
 from agentctl.clones import main_clone
 from agentctl.paths import claude_session_id
 from agentctl.owned import Owned, backoff
-from agentctl.context import Context
 from agentctl.redfixes import fixes_of
 from agentctl.landwatchlook import watch_look
 from agentctl.landwatch import WATCH, start_watch, watch_clone, watch_eval, watch_event, watch_outcome, watch_verdict
 from agentctl.redopen import red_attach
-from agentctl.cireport import ci_why, ci_why_reads
+from agentctl.cireport import ci_why
 from agentctl.worktreeclose import close_worktree
 from agentctl.coderestart import restart_if_changed
+from agentctl.ciruns import CiRuns
 
 
-def landed_fixes(repo: str, sha: str, fixes: Sequence[str], store: Any, *, ctx: Context) -> list[str]:
+def landed_fixes(repo: str, sha: str, fixes: Sequence[str], store: Any, *, runs: CiRuns) -> list[str]:
     """The runs named to verify: the caller's and the sha's own Fixes-Red trailers (those alone when they cannot be read)."""
     try:
-        return sorted(set(fixes) | fixes_of(repo, [sha], store, runs=ctx.runs))
+        return sorted(set(fixes) | fixes_of(repo, [sha], store, runs=runs))
     except Exception:
         return sorted(set(fixes))
 
@@ -42,7 +42,7 @@ def decided_by_follower(sha: str, it: dict[str, Any]) -> int:
 
 
 def watch_unclaimed(repo: str, sha: str, pushed_at: float, clock: Clock, store: Any, o_r: str, flows: Any, how: Any,
-                    claim: "WatchClaim", close: Optional[str], fixes: Sequence[str], *, ctx: Context) -> int:
+                    claim: "WatchClaim", close: Optional[str], fixes: Sequence[str], *, code_restart: dict[str, Any], missing_row_said: set[str], never_green_at: dict[Any, Any], retired: dict[Any, Any], runs: CiRuns) -> int:
     """The watch run here: owned (one watcher per sha; on agentctl's new code it re-execs as `agentctl watch`), the claim
     kept when it is ours ("mine"), none when the store did not answer."""
     own = Owned("watch", f"{o_r}-{sha}", ["watch", "--repo", repo, "--sha", sha, "--pushed-at", str(pushed_at)]
@@ -55,13 +55,13 @@ def watch_unclaimed(repo: str, sha: str, pushed_at: float, clock: Clock, store: 
               "its verdict is its own (`agentctl orphans` lists owners)")
         return 2
     try:
-        return _watch(repo, sha, pushed_at, o_r, flows, own, clock, fixes, claim if how == "mine" else None, store=store, ctx=ctx)
+        return _watch(repo, sha, pushed_at, o_r, flows, own, clock, fixes, claim if how == "mine" else None, store=store, code_restart=code_restart, missing_row_said=missing_row_said, never_green_at=never_green_at, retired=retired, runs=runs)
     finally:
         own.release()
 
 
 def watch_landed(repo: str, sha: str, pushed_at: float | None, clock: Clock, store: Any, o_r: str | None = None,
-                 close: str | None = None, fixes: Sequence[str] = (), *, ctx: Context) -> int:
+                 close: str | None = None, fixes: Sequence[str] = (), *, code_restart: dict[str, Any], missing_row_said: set[str], never_green_at: dict[Any, Any], retired: dict[Any, Any], runs: CiRuns) -> int:
     """Watch Main and the convergence for a landed sha. 0 green (or nothing to watch), 3 red, 2 could not tell. OWNED
     (one watcher per sha; on agentctl's new code it re-execs as `agentctl watch`). fixes: the runs the landed commits'
     `Fixes-Red:` trailers name (the sha's own are read here too): each is verified against the new run (FIX OK / FIX
@@ -72,8 +72,8 @@ def watch_landed(repo: str, sha: str, pushed_at: float | None, clock: Clock, sto
         print(f"watch: no CI watched for {o_r} (only movies' Main and convergence are)")
         return 0
     pushed_at = pushed_at or clock.time()
-    fixes = landed_fixes(repo, sha, fixes, store, ctx=ctx)
-    claim = WatchClaim(store, repo, sha, pushed_at, o_r, clock, close, ctx=ctx)
+    fixes = landed_fixes(repo, sha, fixes, store, runs=runs)
+    claim = WatchClaim(store, repo, sha, pushed_at, o_r, clock, close, runs=runs)
     how, it = claim.look()
     if how == "theirs":
         how, it = claim.wait_theirs(it)
@@ -82,15 +82,15 @@ def watch_landed(repo: str, sha: str, pushed_at: float | None, clock: Clock, sto
               f"{int(knob_watch_timeout() // 60)} min; check `agentctl ci-why` later", flush=True)
         return 2
     rc = decided_by_follower(sha, it) if how == "decided" else \
-        watch_unclaimed(repo, sha, pushed_at, clock, store, o_r, flows, how, claim, close, fixes, ctx=ctx)
+        watch_unclaimed(repo, sha, pushed_at, clock, store, o_r, flows, how, claim, close, fixes, code_restart=code_restart, missing_row_said=missing_row_said, never_green_at=never_green_at, retired=retired, runs=runs)
     if rc == 0 and close:
         print(close_worktree(close), flush=True)
     return rc
 
 
 class WatchClaim:
-    def __init__(self, store, repo, sha, pushed_at, o_r, clock, close=None, *, ctx):
-        self.ctx = ctx
+    def __init__(self, store, repo, sha, pushed_at, o_r, clock, close=None, *, runs):
+        self.runs = runs
         self.store, self.repo, self.sha, self.pushed_at, self.o_r, self.close = store, repo, sha, pushed_at, o_r, close
         self.clock = clock
         self.me = f"{os.uname().nodename}:{os.getpid()}"
@@ -180,7 +180,7 @@ class WatchClaim:
             st = self.store
             it = st.item("watch", self.sha)
             if it and watch_outcome(it) not in ("ok", "red"):
-                finish_watch(st, it, state, line, list(red_runs), told=True, ctx=self.ctx)
+                finish_watch(st, it, state, line, list(red_runs), told=True, runs=self.runs)
         except (Exception, SystemExit) as e:
             print_error(f"watch {self.sha[:10]}: could not write its verdict to the store ({str(e)[:120]})")
 
@@ -189,8 +189,10 @@ class WatchLoop:
     """The follower's loop for one sha: read Main's and the convergence's runs, back off on an unreadable GitHub, and end
     with a named verdict (green, red with its ci-why, unknown at the bound, stalled) printed and given to the claim."""
 
-    def __init__(self, repo, sha, pushed_at, o_r, flows, own, clock, claim, store, *, ctx):
-        self.ctx = ctx
+    def __init__(self, repo, sha, pushed_at, o_r, flows, own, clock, claim, store, *, runs, retired, missing_row_said, never_green_at,
+                 code_restart):
+        self.runs, self.retired, self.missing_row_said, self.never_green_at = runs, retired, missing_row_said, never_green_at
+        self.code_restart = code_restart
         self.repo, self.sha, self.o_r, self.flows, self.own = repo, sha, o_r, flows, own
         self.pushed_at, self.clock, self.claim, self.store = pushed_at, clock, claim, store
         self.timeout = knob_watch_timeout()
@@ -232,7 +234,7 @@ class WatchLoop:
         self.seen = {}
         try:
             self.seen = watch_look(self.repo, self.sha, self.o_r, self.flows, self.done, self.pushed_at, self.t0,
-                                   self.clock.time(), self.on_run, ctx=self.ctx)
+                                   self.clock.time(), self.on_run, runs=self.runs)
             if self.unreachable is not None:
                 print_error(f"watch: GitHub answers again after {age_since(iso_at(self.unreachable))} ({self.failures} failed reads)")
             self.unreachable, self.failures, self.err_delays = None, 0, None
@@ -250,11 +252,12 @@ class WatchLoop:
         return None
 
     def decided(self) -> Optional[int]:
-        v = watch_verdict(self.o_r, self.sha, self.flows, self.done, ctx=self.ctx)
+        v = watch_verdict(self.o_r, self.sha, self.flows, self.done, runs=self.runs)
         if v and v[0] == "red":
             self.verdict(3, v[1], v[2])
             try:
-                print(ci_why(self.o_r, 4, repo=self.repo, store=self.store, **ci_why_reads(self.ctx))[1])
+                print(ci_why(self.o_r, 4, repo=self.repo, store=self.store, runs=self.runs, clock=self.clock,
+                             retired=self.retired, missing_row_said=self.missing_row_said, never_green_at=self.never_green_at)[1])
             except (Exception, SystemExit) as e:
                 print(f"(agentctl ci-why failed: {e})")
             return 3
@@ -292,25 +295,27 @@ class WatchLoop:
                     return rc
             if self.claim:
                 self.claim.renew()
-            restart_if_changed(self.ctx.caches.code_restart, [self.own])
+            restart_if_changed(self.code_restart, [self.own])
             self.clock.sleep(next(self.err_delays) if self.unreachable is not None else next(self.delays))
 
 
-def _watch(repo, sha, pushed_at, o_r, flows, own, clock, fixes=(), claim=None, *, store, ctx):
+def _watch(repo, sha, pushed_at, o_r, flows, own, clock, fixes=(), claim=None, *, store, code_restart, missing_row_said, never_green_at, retired, runs):
     print_error(f"watching Main and the convergence for {sha[:10]} (up to "
         f"{int(knob_watch_timeout() // 60)} min; `--no-watch` skips this)"
         + (f"; its Fixes-Red {', '.join(fixes)} is verified by the red's own item (`agentctl red status`)" if fixes else ""))
-    return WatchLoop(repo, sha, pushed_at, o_r, flows, own, clock, claim, store, ctx=ctx).run()
+    return WatchLoop(repo, sha, pushed_at, o_r, flows, own, clock, claim, store, runs=runs, retired=retired,
+                     missing_row_said=missing_row_said, never_green_at=never_green_at,
+                     code_restart=code_restart).run()
 
 
-def cmd_watch(a: Any, clock: Any, store: Any, *, ctx: Context) -> Any:
+def cmd_watch(a: Any, clock: Any, store: Any, *, code_restart: dict[str, Any], missing_row_said: set[str], never_green_at: dict[Any, Any], retired: dict[Any, Any], runs: CiRuns) -> Any:
     a.inbox_cwd = a.agent_cwd or a.close or a.repo or safe_cwd()  # its inbox entry routes to the agent's worktree
     repo = main_clone(a.repo or safe_cwd())
     os.chdir(repo)  # not the worktree: --close removes it, and so may its agent
-    return watch_landed(repo, a.sha, a.pushed_at, clock, store, close=a.close, fixes=a.fixes or (), ctx=ctx)
+    return watch_landed(repo, a.sha, a.pushed_at, clock, store, close=a.close, fixes=a.fixes or (), code_restart=code_restart, missing_row_said=missing_row_said, never_green_at=never_green_at, retired=retired, runs=runs)
 
 
-def tick_watches(clock, st, *, ctx):
+def tick_watches(clock, st, *, runs):
     """One evaluation of each due watch item. Returns what it decided."""
     t = clock.time()
     did = []
@@ -319,13 +324,13 @@ def tick_watches(clock, st, *, ctx):
         if float(dd.get("followed_until") or 0) > t:  # a live `land --follow` watches it and writes its verdict here
             continue
         try:
-            did += tick_watch(st, it, t, ctx=ctx)
+            did += tick_watch(st, it, t, runs=runs)
         except (StaleVersion, TerminalState):  # its follower claimed or decided it meanwhile: it is that one's
             pass
     return did
 
 
-def tick_watch(st, it, t, *, ctx):
+def tick_watch(st, it, t, *, runs):
     """One evaluation of a due watch item: what it decided (StaleVersion / TerminalState when a follower took it)."""
     dd = it["data"]
     if t > it["deadline"]:
@@ -338,18 +343,18 @@ def tick_watch(st, it, t, *, ctx):
         return []
     flows = WATCH.get(dd["o_r"]) or {}
     try:
-        verdict = watch_eval(watch_clone(dd), it["id"], dd["pushed_at"], dd["o_r"], flows, t, ctx=ctx)
+        verdict = watch_eval(watch_clone(dd), it["id"], dd["pushed_at"], dd["o_r"], flows, t, runs=runs)
     except (Exception, SystemExit) as e:  # unreadable now: tried again at the next look, the deadline bounds it
         print_error(f"watch {it['id'][:10]}: could not read the runs ({str(e)[:120]})")
         verdict = None
     if verdict is None:
         st.update_item("watch", it["id"], it["version"], {"next_at": t + knob_watch_poll()})
         return []
-    finish_watch(st, it, *verdict, ctx=ctx)
+    finish_watch(st, it, *verdict, runs=runs)
     return [f"watch {it['id'][:10]}: {verdict[0]}"]
 
 
-def finish_watch(st, it, state, line, red_runs, told=False, *, ctx):
+def finish_watch(st, it, state, line, red_runs, told=False, *, runs):
     """The watch item's verdict (ok / red / unknown), kept on it for a later follower (`verdict`); its event goes to
     its author's inbox unless told (a follower printed it to the author already); on ok its worktree closed, on red
     the red machine takes each red run, its author offered first. An `unknown` item a follower re-watched keeps the
@@ -367,6 +372,6 @@ def finish_watch(st, it, state, line, red_runs, told=False, *, ctx):
         print_error(close_worktree(dd["close"]))
     for wf, n in red_runs:
         try:
-            red_attach(st, wf, n, author={"session": dd.get("session"), "worktree": dd.get("worktree")}, ctx=ctx)
+            red_attach(st, wf, n, author={"session": dd.get("session"), "worktree": dd.get("worktree")}, runs=runs)
         except (Exception, SystemExit) as e:
             print_error(f"watch {it['id'][:10]}: could not attach {wf} #{n} ({str(e)[:120]})")

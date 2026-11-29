@@ -35,7 +35,7 @@ class RedOffered:
         i = self.item
         store, it, d, row = i.store, i.it, i.d, i.row
         if i.gone and not i.fix:
-            return i.cleared() + red_flake_check(store, it, i.snap, i.repo, i.facts, ctx=i.ctx)
+            return i.cleared() + red_flake_check(store, it, i.snap, i.repo, i.facts, inbox=i.ctx.inbox, runs=i.ctx.runs)
         if i.fix:
             store.close_offer(f"red:{it['id']}", "fix-pending")
             return i.fix_pending()

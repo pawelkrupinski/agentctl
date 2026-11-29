@@ -5,12 +5,12 @@ import os
 from typing import Any
 from agentctl.ids import stamp
 from agentctl.waitingdir import ChangeRecords
-from agentctl.context import Context
 from agentctl.processorlink import offer_token, spawn_waiting_processor
 from agentctl.queuesubmit import push_failure_why, queued_tail, submit_ref
 from agentctl.changesubmit import queue_change
 from agentctl.syncsteps import submit_remote
 from agentctl.changefields import change_fields
+from agentctl.ciruns import CiRuns
 
 
 def submit_to_server(repo, d, fields, store, note="", after_queued=None, waits=False):
@@ -43,9 +43,9 @@ def submit_to_server(repo, d, fields, store, note="", after_queued=None, waits=F
     return 0
 
 
-def queue_here(repo: Any, main_ref: Any, head: Any, d: Any, a: Any, store: Any, waits: Any, after_queued: Any, *, ctx: Context) -> Any:
+def queue_here(repo: Any, main_ref: Any, head: Any, d: Any, a: Any, store: Any, waits: Any, after_queued: Any, *, fix_replay_proofs: dict[Any, Any], runs: CiRuns) -> Any:
     """Queue the change in this checkout's own store (no server): QUEUED line, its processor started. Returns 0."""
-    fields = change_fields(repo, main_ref, head, a, store, ctx=ctx)
+    fields = change_fields(repo, main_ref, head, a, store, fix_replay_proofs=fix_replay_proofs, runs=runs)
     e, ahead = queue_change(store, d, fields)
     if submit_ref(repo, d, e):
         ChangeRecords(store, d).save(e)

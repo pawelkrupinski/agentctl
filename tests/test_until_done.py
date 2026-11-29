@@ -36,7 +36,7 @@ class UntilDoneTest(test_queue.QueueTest):
             hook()
         for e in A.ChangeRecords(A.process_store(), self.d).every():
             if e["status"] in ("queued", "checking"):
-                A.check_entry(self.r.path, e["id"], *on_clock(self.clock), ctx=case_context())
+                A.check_entry(self.r.path, e["id"], *on_clock(self.clock), machine=case_context().machine, missing_row_said=case_context().caches.missing_row_said, policy_said=case_context().caches.policy_said, production=case_context().caches.production, runs=case_context().runs, tick_facts=case_context().caches.tick_facts)
             elif e["status"] == "checked":
                 A.push_change(self.r.path, self.d, e, *on_clock(A.Clock()), ctx=case_context())
 

@@ -10,7 +10,7 @@ import os, sys, unittest
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from test_agentctl import A, put_change  # noqa: E402
-from harness import case_context  # noqa: E402
+from harness import case_context, landing_reads  # noqa: E402
 from fake_clock import on_clock  # noqa: E402
 import test_queue  # noqa: E402
 
@@ -23,7 +23,7 @@ class ToolsKnownRedTest(test_queue.QueueTest):
         d, _c, _w = A.waiting_state(self.r.path)
         wt, _ = self.agent("c", path, "a\n", msg="a change")
         eid, _ = self.queued(wt)
-        A.check_entry(self.r.path, eid, *on_clock(self.clock), ctx=case_context())
+        A.check_entry(self.r.path, eid, *on_clock(self.clock), machine=case_context().machine, missing_row_said=case_context().caches.missing_row_said, policy_said=case_context().caches.policy_said, production=case_context().caches.production, runs=case_context().runs, tick_facts=case_context().caches.tick_facts)
         e = A.ChangeRecords(A.process_store(), d).get(eid)
         e["known_red"] = dict(known, base=e.get("checked_base"))
         put_change(A.CurrentStore(A.process_store), d, e)
@@ -56,9 +56,9 @@ class ToolsKnownRedTest(test_queue.QueueTest):
             self.addCleanup(setattr, A, "commit_fixes", A.commit_fixes)
             A.touches_production = lambda repo, c, known, p=prod: p
             A.commit_fixes = lambda repo, c, store, runs=None: set()
-            v = A.may_land_on_red(facts, dict(entry, commits=shas), "/repo", store=None, ctx=case_context())
+            v = A.may_land_on_red(facts, dict(entry, commits=shas), "/repo", store=None, **landing_reads())
             self.assertEqual(v.tools_only_known_red, lands, f"production={prod}")
-        v = A.may_land_on_red(A.gate_facts(set()), dict(entry, commits=["c0"]), "/repo", store=None, ctx=case_context())
+        v = A.may_land_on_red(A.gate_facts(set()), dict(entry, commits=["c0"]), "/repo", store=None, **landing_reads())
         self.assertFalse(v.tools_only_known_red, "a green gate: nothing to land past")
 
     def test_the_judge_marks_a_known_red_gate_only_when_every_key_is_main_s_gate_run(self):
@@ -68,7 +68,7 @@ class ToolsKnownRedTest(test_queue.QueueTest):
                                  ({"T": "Main #7 on main", "U": "change c-9 on the same main"}, False)):
             A.judge_failure = lambda *a, w=where, **k: ("base", w)
             e = {"id": "x", "head": "h", "worktree": "w"}
-            kr = A.judge_check_failure(None, self.r.path, self.tmp.name, e, self.r.path, "b", "", "tree", 0.0, ctx=case_context())[2]
+            kr = A.judge_check_failure(None, self.r.path, self.tmp.name, e, self.r.path, "b", "", "tree", 0.0, runs=case_context().runs)[2]
             self.assertEqual(kr["gate_only"], gate_only)
 
 

@@ -15,7 +15,7 @@ def red_run_units(o_r, n, *, ctx):
     if str(n) == "local":
         us = local_units(scan_repo_for(o_r))
         return LOCAL_FLOW, (us[0]["run"] if us else {"number": "local"}), us
-    name, r = resolve_run(o_r, n, ctx=ctx)
+    name, r = resolve_run(o_r, n, runs=ctx.runs)
     if r is None:
         return name, None, []
     if r.get("status") == "completed" and r.get("conclusion") in RED_CONCLUSIONS:
