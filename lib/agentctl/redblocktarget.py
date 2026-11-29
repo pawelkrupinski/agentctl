@@ -7,7 +7,7 @@ from agentctl.context import Context
 from agentctl.ciwhy import resolve_run
 from agentctl.redask import OWNER_CAUSES
 from agentctl.redblock import owner_cmd_unsafe, red_run_units
-from agentctl.redclaim import red_targets
+from agentctl.redtargets import red_targets
 
 
 class NotBlocked(Exception):

@@ -11,8 +11,8 @@ from agentctl.inboxentry import inbox_write
 from agentctl.redrecord import lease_is_live, red_names, red_what
 from agentctl.leases import LeaseKinds, lease_meta
 from agentctl.red import RED_CLAIM_TTL, RED_FIXER_TTL
-from agentctl.redclaim import red_joined_progress, red_wt_mark
 from agentctl.redcommits import red_commits_naming, red_fixes_red_commits
+from agentctl.redclaimprogress import red_joined_progress, red_wt_mark
 
 
 RED_PROGRESS_VERDICT = re.compile(r"^(DIAGNOSED|LANDED)\b")

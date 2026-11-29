@@ -5,8 +5,8 @@ import os
 from typing import Any
 from agentctl.core import git, remote
 from agentctl.gitrepo import is_ancestor
-from agentctl.cleanup import close_worktree
 from agentctl.syncsteps import any_exists, is_dir
+from agentctl.worktreeclose import close_worktree
 
 
 # THE ROOT CHECKOUT FOLLOWS MAIN (issue 20261119T140508-66d831: ~/projects/movies sat at fb326c38b while main had

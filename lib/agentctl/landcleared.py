@@ -6,7 +6,8 @@ from agentctl.core import git, print_error, remote
 from agentctl.paths import reds_dir
 from agentctl.hookoutput import check_passes
 from agentctl.redunits import local_red
-from agentctl.localrecheck import local_cleared, note_local_red
+from agentctl.localleftovers import local_cleared
+from agentctl.localrecord import note_local_red
 
 
 def clear_local_red(repo: str, out: str) -> None:

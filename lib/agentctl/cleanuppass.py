@@ -6,14 +6,13 @@ import sys
 from typing import Any
 from agentctl.clock import stopwatch
 from agentctl.tickknobs import knob_cleanup_remove_reserve
-from agentctl.core import PROTECTED_BRANCHES, REPOS, print_error, git, remote
-from agentctl.repos import slug
+from agentctl.core import REPOS, git, print_error, remote
 from agentctl.procs import process_cwds
-from agentctl.forge import forge_branch_sha, forge_delete_branch, gh_json
-from agentctl.deletions import log_deletion
-from agentctl.worktrees import merged_reason, worktrees
-from agentctl.cleanup import bounded_fetch, cleanup_left, plan_measure, plan_worktrees, still_in_use
 from agentctl.paths import scratch
+from agentctl.worktrees import worktrees
+from agentctl.treereview import cleanup_left, plan_worktrees
+from agentctl.boundedfetch import bounded_fetch
+from agentctl.treereview import delete_removed_branch, remove_planned_worktree
 
 
 def cmd_cleanup(a: Any) -> int:
@@ -90,8 +89,12 @@ class CleanupPass:
         if self._deadline_cut(action, path) or self._kept(action, label, why):
             return
         print(f"  {'would delete' if self.dry else 'delete'} {label}: {why}")
-        if not self.dry and self._remove_worktree(repo, name, main, path, sha, why) and branch:
-            self._delete_branch(repo, name, branch, sha, why)
+        if self.dry:
+            return
+        removed, refused = remove_planned_worktree(repo, name, main, path, sha, why)
+        self.rc = 1 if refused else self.rc
+        if removed and branch:
+            self.rc = delete_removed_branch(repo, name, branch, sha, why) or self.rc
 
     def _deadline_cut(self, action: str, path: str) -> bool:
         """The deadline stops the pass (or leaves no time to remove one): the path is left for the next one."""
@@ -104,66 +107,3 @@ class CleanupPass:
         if action == "skip" and self.a.verbose:
             print(f"  keep   {label}: {why}")
         return action == "skip"
-
-    def _remove_worktree(self, repo: str, name: str, main: str, path: str, sha: str, why: str) -> bool:
-        """Re-verified right before acting; `git worktree remove` (no --force) refuses dirty trees itself. A run over
-        many repos takes minutes (2026-11-22: 30, killed by upkeep's bound), so the plan's lock and cwd reads are
-        taken again here: a tree a process entered or locked since planning is kept. True when it was removed."""
-        if git(repo, "-C", path, "rev-parse", "HEAD").strip() != sha or not merged_reason(repo, sha, main):
-            print("    changed since planning; kept")
-            return False
-        busy_now = still_in_use(repo, path)
-        if busy_now:
-            print(f"    {busy_now} since planning; kept")
-            return False
-        r = git(repo, "worktree", "remove", path, check=False)
-        if r.returncode != 0:
-            print(f"    worktree remove refused: {r.stderr.strip()}")
-            self.rc = 1
-            return False
-        log_deletion("worktree", name, path, sha, why)
-        return True
-
-    def _delete_branch(self, repo: str, name: str, branch: str, sha: str, why: str) -> None:
-        """The removed worktree's branch deleted, unless protected or checked out in another worktree."""
-        if branch in PROTECTED_BRANCHES:
-            return
-        if f"refs/heads/{branch}" in {w.get("branch") for w in worktrees(repo)}:
-            print(f"    branch {branch} checked out elsewhere; kept")
-            return
-        r = git(repo, "update-ref", "-d", f"refs/heads/{branch}", sha, check=False)
-        if r.returncode == 0:
-            log_deletion("branch", name, branch, sha, why)
-            print(f"    deleted branch {branch} ({sha[:10]})")
-        else:
-            print(f"    branch {branch} not deleted: {r.stderr.strip()}")
-            self.rc = 1
-
-    def _measure_branches(self, repo: str, name: str) -> None:
-        o_r = slug(repo)
-        try:
-            # listing: one measure branch's runs; deleted only when every listed run finished
-            mplan = plan_measure(o_r, lambda b: gh_json(o_r, "run", "list", "--branch", b, "--limit", "20", "--json",
-                                                        "databaseId,status"))
-        except Exception as e:
-            print_error(f"{name}: measure branches not checked: {e}")
-            self.rc = 1
-            return
-        for action, bname, sha, why in mplan:
-            label = f"remote {o_r}:{bname} {sha[:10]}"
-            if self._kept(action, label, why):
-                continue
-            print(f"  {'would delete' if self.dry else 'delete'} {label}: {why}")
-            if not self.dry:
-                self._delete_remote_branch(o_r, bname, sha, why)
-
-    def _delete_remote_branch(self, o_r: str, bname: str, sha: str, why: str) -> None:
-        try:
-            if forge_branch_sha(o_r, bname) != sha:
-                print("    moved since planning; kept")
-                return
-            forge_delete_branch(o_r, bname)
-            log_deletion("remote-branch", o_r, bname, sha, why)
-        except Exception as e:
-            print(f"    delete failed: {e}")
-            self.rc = 1

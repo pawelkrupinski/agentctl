@@ -1,0 +1,91 @@
+# agentctl, part `worktreeclose`: a worktree closed or freed: removed when placed, unused and landed, its holding processes told or stopped
+# A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
+
+import os
+from agentctl.core import PROTECTED_BRANCHES, git, remote
+from agentctl.procs import process_cwds, ps
+from agentctl.deletions import log_deletion
+from agentctl.onmain import landed_state
+from agentctl.worktrees import merged_reason, worktrees
+
+
+def own_ancestry() -> set[int]:
+    """This process and its parents (the agent's shell is in the worktree it lands from)."""
+    parents = {p: pp for p, pp, _e, _c in ps()}
+    chain, pid = set(), os.getpid()
+    while pid and pid not in chain:
+        chain.add(pid)
+        pid = parents.get(pid)
+    return chain
+
+
+class WorktreeClosing:
+    """Closing the worktree land ran from, a method per stage; each returns why the worktree is KEPT, or None to go on."""
+
+    def __init__(self, wt: str) -> None:
+        self.wt = os.path.realpath(wt)
+        self.root = self.head = self.main = self.message = ""
+        self.branch: str | None = None
+
+    def placed(self) -> str | None:
+        """It is a linked worktree of a repository, unlocked, on no protected branch."""
+        try:
+            trees = worktrees(self.wt)
+        except RuntimeError as e:
+            return str(e)
+        self.root = os.path.realpath(trees[0]["worktree"])
+        if self.wt == self.root:
+            return "the root checkout is never closed"
+        me = next((t for t in trees if os.path.realpath(t["worktree"]) == self.wt), None)
+        if me is None:
+            return f"not a worktree of {self.root}"
+        if "locked" in me:
+            return "locked"
+        self.branch = (me.get("branch") or "").removeprefix("refs/heads/") or None
+        return f"on {self.branch}" if self.branch in PROTECTED_BRANCHES else None
+
+    def unused(self) -> str | None:
+        """No other process is in it and its tree is clean."""
+        mine, wt = own_ancestry(), self.wt
+        busy = [p for p, c in process_cwds().items() if p not in mine and (c == wt or c.startswith(wt + "/"))]
+        if busy:
+            return f"in use by pid {busy[:3]}"
+        dirty = git(wt, "status", "--porcelain", "--untracked-files=all", check=False)
+        if dirty.returncode or dirty.stdout.strip():
+            return f"the tree is not clean ({len(dirty.stdout.splitlines())} changed/untracked)"
+        return None
+
+    def landed(self) -> str | None:
+        """Every commit of its own is on origin's main (git cherry)."""
+        git(self.wt, "fetch", "--quiet", remote(), "main", check=False)
+        self.main = f"refs/remotes/{remote()}/main"
+        self.head = git(self.wt, "rev-parse", "HEAD").strip()
+        state = landed_state(self.wt, self.main, self.head)
+        if state.unknown:  # kept: nothing proves it landed
+            return f"git cherry could not compare it with {remote()}/main"
+        return None if state.landed else f"{len(state.left)} commit(s) not on {remote()}/main"
+
+    def removed(self) -> str | None:
+        """Remove the worktree and its branch (the message says what), unless git refuses."""
+        why = merged_reason(self.root, self.head, self.main) or "nothing of its own left"
+        r = git(self.root, "worktree", "remove", self.wt, check=False)
+        if r.returncode:
+            return f"git worktree remove refused: {r.stderr.strip()[:200]}"
+        log_deletion("worktree", os.path.basename(self.root), self.wt, self.head, f"closed after WATCH OK: {why}")
+        msg = f"closed worktree {self.wt}"
+        branch = self.branch
+        if branch and f"refs/heads/{branch}" not in {t.get("branch") for t in worktrees(self.root)}:
+            if git(self.root, "update-ref", "-d", f"refs/heads/{branch}", self.head, check=False).returncode == 0:
+                log_deletion("branch", os.path.basename(self.root), branch, self.head, f"closed after WATCH OK: {why}")
+                msg += f" and branch {branch}"
+        self.message = msg + f" ({why})"
+        return None
+
+
+def close_worktree(wt: str) -> str:
+    """Remove the worktree land ran from and its local branch, when proven merged. Returns one line saying what."""
+    closing = WorktreeClosing(wt)
+    kept = closing.placed() or closing.unused() or closing.landed() or closing.removed()
+    return f"worktree {closing.wt} kept: {kept}" if kept else closing.message
+
+

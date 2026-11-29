@@ -18,6 +18,14 @@ from test_agentctl import A  # noqa: E402,F401 (puts lib on the path)
 from harness import case_context  # noqa: E402
 
 
+PIECES = ("redclaimone", "redclaimprogress", "redfixerclaim", "redrelease", "redrootcheckout", "redtargets")
+
+
+def _homes(module):
+    """The module and the pieces split off it (redclaim's, the names its code reads are patched where they are read)."""
+    return [module] + [importlib.import_module(f"agentctl.{piece}") for piece in PIECES]
+
+
 def _harness(module, script, log, tmp, stack):
     def shown(x):
         return str(x).replace(tmp, "TMP")
@@ -61,15 +69,20 @@ def _harness(module, script, log, tmp, stack):
         "claimant": lambda here=None: script.get("who", "me"), "root_checkout": lambda wt, o_r: script.get("root", False),
         "red_wt_mark": lambda wt: "MARK", "red_noted": rec("red_noted"),
     }
-    for name, fake in patches.items():
-        stack.enter_context(mock.patch.object(module, name, fake))
+    for home in _homes(module):  # the claim's code lives in module and the pieces it imports its names from
+        for name, fake in patches.items():
+            if hasattr(home, name):
+                stack.enter_context(mock.patch.object(home, name, fake))
     stack.enter_context(mock.patch.object(importlib.import_module("agentctl.paths"), "HOME", tmp))  # paths.tilde's home
     stack.enter_context(mock.patch.dict(os.environ, {"CLAUDE_CODE_SESSION_ID": "SESSION", "TZ": "UTC"}))
     time.tzset()
     clock = type("Clock", (), {"time": staticmethod(lambda: 1000.0), "strftime": staticmethod(time.strftime),
                                "localtime": staticmethod(time.localtime)})
-    stack.enter_context(mock.patch.object(module, "time", clock))
-    stack.enter_context(mock.patch.object(module, "epoch_now", clock.time, create=True))
+    for home in _homes(module):
+        if hasattr(home, "time"):
+            stack.enter_context(mock.patch.object(home, "time", clock))
+        if hasattr(home, "epoch_now"):
+            stack.enter_context(mock.patch.object(home, "epoch_now", clock.time))
     return Store(), shown
 
 
@@ -91,7 +104,7 @@ def run_release(module, script):
     with tempfile.TemporaryDirectory() as tmp0, contextlib.ExitStack() as stack:
         tmp = os.path.realpath(tmp0)
         store, shown = _harness(module, script, log, tmp, stack)
-        return shown(module.red_release(store, "R", script.get("target", "7"), script.get("any", False), ctx=case_context())), log
+        return shown(importlib.import_module("agentctl.redrelease").red_release(store, "R", script.get("target", "7"), script.get("any", False), ctx=case_context())), log
 
 
 def item(key, ident=None, gate=False):

@@ -5,13 +5,13 @@ from typing import Any
 from agentctl.conditionregistry import ConditionRegistry
 from agentctl.context import Context
 from agentctl.redblock import owner_details
-from agentctl.redclaim import red_targets
 from agentctl.redvault import red_vault_block
 from agentctl.redvaultask import vault_ask_ns
 from agentctl.redblocktarget import NotBlocked, block_target_units, check_blockable
 from agentctl.redblockhanded import handed_leases, refuse_live_fixer
 from agentctl.redblockprobe import unclear_probe
 from agentctl.redblockopen import BlockPlan, existing_block, join_block, open_block
+from agentctl.redtargets import red_targets
 
 
 def block_on_vault(st: Any, items: list[Any], handed: list[str], ns: str, a: Any) -> int:

@@ -13,14 +13,13 @@ from agentctl.timefmt import ts
 from agentctl.tickknobs import knob_upkeep_every
 from agentctl.govknobs import DISK_MIN_GB, knob_disk_min_gb, knob_disk_path
 from agentctl.core import HOME, print_error, run_bounded
-
-from agentctl.fixerrecords import fixer_records
 from agentctl.machine import MachineProbe
-from agentctl.cleanup import close_worktree
+from agentctl.paths import state_root
+from agentctl.fixerrecords import fixer_records
 from agentctl.testtmp import TEST_TMP_MAX_AGE, sweep_test_temp
 from agentctl.conditions import open_condition, run_probe
 from agentctl.redrecord import red_active
-from agentctl.paths import state_root
+from agentctl.worktreeclose import close_worktree
 
 
 RUN_QUEUE_ESCALATE = 3.0         # x the cores: the 5-min load over it ...

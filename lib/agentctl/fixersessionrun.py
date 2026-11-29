@@ -2,12 +2,12 @@
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
 from agentctl.clock import wall_epoch
-from agentctl.agewords import fmt_age
-from agentctl.claudefiles import bg_transcript
-from agentctl.fixerknobs import knob_fixer_claim_within
 from agentctl.redknobs import knob_red_fixer_wall
-from agentctl.redclaim import bind_fixer_session
+from agentctl.fixerknobs import knob_fixer_claim_within
+from agentctl.claudefiles import bg_transcript
+from agentctl.agewords import fmt_age
 from agentctl.fixersession import bg_final_text, bg_row_brief, bg_session, bg_start, bg_stop, bg_turn_over
+from agentctl.redfixerclaim import bind_fixer_session
 import os
 import signal
 from typing import Any

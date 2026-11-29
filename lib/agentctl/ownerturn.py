@@ -5,8 +5,8 @@ from agentctl.statefile import write_json
 from agentctl.redknobs import knob_red_fixer_wall, knob_red_stall
 from agentctl.fixerknobs import knob_owner_idle
 from agentctl.sessionroll import session_seen
-from agentctl.redclaim import bind_fixer_session
 from agentctl.heldlease import TurnProgress
+from agentctl.redfixerclaim import bind_fixer_session
 from typing import Any
 
 

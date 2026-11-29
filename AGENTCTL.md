@@ -1719,7 +1719,7 @@ The reconciler then takes it, a step per tick:
   push, OLDER ones too (2026-11-19: ratchet-diff, queued before 08010c, pushed at 10:11Z under the fix's 09:34-10:18Z
   round; the fix verified again until 10:36Z, with 100213 and 102400 held behind it), and NO PUSH BATCH forms while a
   red fix is in flight (queued..pushing: batch #48 formed 13 s before 08010c pushed, and its passed verify round was
-  thrown away). queuepush.py `older_verifying`, batch.py `push_candidates`. With two or more changes owing a round,
+  thrown away). queueverifying.py `older_verifying`, batch.py `push_candidates`. With two or more changes owing a round,
   THE PUSH BATCH (below) checks and pushes them together instead -- also while a head's own round runs (A LONE
   VERIFICATION HOLDS NO BATCH): the hold above is only for a change no batch takes. Pushing a disjoint checked change first is
   NOT done: any push moves main, and THE RULE then sends the verification round again (queue simulator, 50 seeds of
@@ -2053,7 +2053,7 @@ The reconciler then takes it, a step per tick:
   seven members left out for a FULL round each -- main had changed what selects their checks -- were checked alone,
   then verified one at a time behind each other, `batch: 0` for hours): a member THE RULE sends to a full round, a
   queued member with no check of its own, or a conflict resolved in the assembly makes the batch's one round the FULL
-  landing check (depth `full`, the backlog batch's); nobody is left out (batch.py `push_batch_full_round`). A LONE
+  landing check (depth `full`, the backlog batch's); nobody is left out (batchrounds.py `push_batch_full_round`). A LONE
   VERIFICATION HOLDS NO BATCH (2026-11-23: ~8 checked tools-only changes each `held: its push waits for X's
   combined-tree verification`, one head after another; no push batch formed while any change's own verify round
   ran): a change whose own round runs (its checker alive) is no member, and the others form the batch beside it; THE
@@ -2087,7 +2087,7 @@ The reconciler then takes it, a step per tick:
   same measure: production changes joining `waiting` UNCHECKED, the batch's one tree doing every check (p90 274: the
   red's idle trees went unused), and batches of any size (21-31 members at green, one failure bisected across them). A
   red fix keeps its own lane and lands alone first: 2026-11-17..20 a red fix landed in a median 14 min, a batch member
-  in 56. batch.py `red_precheck`, `red_prechecked`, `green_batch_depth`, `waiting_batch_max`; tests:
+  in 56. batchprecheck.py `red_precheck`, batchrounds.py `green_batch_depth`, `waiting_batch_max`; tests:
   `tests/test_backlog_batch.py` RedPrecheckTest, `tests/test_waiting.py` (the in-process land's red batch).
 - **checked → waiting** while main is red and the change must wait (a production path, no `Fixes-Red:` naming any red
   run of the current episode): `WAITING <sha> (entry <id>, n in batch)`. Tools-only changes and Fixes-Red changes land while red.
@@ -2220,7 +2220,7 @@ hook after the suite (`--base <the remote's sha>`) and as tests.yml's `sim-gate`
 the registry, `--json F` keeps every scenario's result. Its baseline at its introduction (master 2ab61bf): one scenario
 (chaos-19-t1) breaks I3, a red fix made a member of a backlog batch; every other kind 0; mean landing latency 7.75 ticks.
 That I3 was real: a fix of a red OUTSIDE the gate waits on `waiting` while the gate is red, and at green the waiting
-batch took it with the rest. A RED FIX IS NEVER A BATCH MEMBER, AT GREEN TOO (batch.py `release_red_fixes`): at green,
+batch took it with the rest. A RED FIX IS NEVER A BATCH MEMBER, AT GREEN TOO (batchredfixes.py `release_red_fixes`): at green,
 before a waiting batch forms, each waiting change that fixes an open red goes back to the queue, where it goes first,
 alone. I3: 1 -> 0 of the gate's scenarios (4 -> 0 of a 700-scenario sweep beyond them); latency 7.72 -> 7.89 ticks.
 
@@ -2279,7 +2279,7 @@ ancestry). `land --until-done` (movies, the queue) owns the tail, bounded by `--
 4. `LANDED <sha>`, then the proof and the cleanup: every local commit's patch on origin/main (`git cherry` plus content
    twins, cherry_landed), the worktree not the root checkout, not another session's change (its item's `session`),
    no other process working in it, clean (untracked files included). Then the worktree is removed and its branch
-   deleted -- a force delete, but only after that patch check (cleanup.py `close_worktree`) -- and the last line is
+   deleted -- a force delete, but only after that patch check (worktreeclose.py `close_worktree`) -- and the last line is
    `DONE <sha> (queued <id>): every local commit's patch is on origin/main; worktree removed (...)`, exit 0.
    `--keep-worktree`: `DONE ... worktree kept`. Anything unproven: `LANDED <sha> ...; NOT DONE: the worktree <wt> is
    kept: <why>`, exit 3 -- a dirty or foreign worktree is never removed. Before the removal, processes still working
@@ -2287,7 +2287,7 @@ ancestry). `land --until-done` (movies, the queue) owns the tail, bounded by `--
    checkout's `scripts/sbt-warm --stop`, then a SIGTERM, by pid, to each process in it whose environment carries the
    caller's `CLAUDE_CODE_SESSION_ID` (never an agent session or terminal, never another session's or a session-less
    one), and a wait of up to 30 s (`$AGENTCTL_FREE_WAIT`). Still held: `LANDED <sha> ...; NOT DONE: ... still held`,
-   one `pid <pid>: <command>` line per holder and `next:` the command to finish, exit 4 (cleanup.py `free_worktree`).
+   one `pid <pid>: <command>` line per holder and `next:` the command to finish, exit 4 (worktreefree.py `free_worktree`).
 
 5. Its output is its own (2026-11-18): two subagents of one session each ran `land --until-done > $SCRATCH/land.log`
    -- one scratchpad, one file -- and one read the other's `NOT LANDED: the fast precheck refused <their id>` there

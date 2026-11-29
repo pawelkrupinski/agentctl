@@ -8,9 +8,9 @@ from agentctl.fixerdispatchblock import dispatch_blocker
 from agentctl.context import Context
 from agentctl.redrecord import red_what
 from agentctl.red import red_put_offer
-from agentctl.redclaim import red_targets
-from agentctl.offerdispatch import red_dispatcher
 from agentctl.redoffer import red_offer
+from agentctl.offerdispatch import red_dispatcher
+from agentctl.redtargets import red_targets
 
 
 def red_cmd_dispatch(a: Any, st: Any, o_r: Any, *, ctx: Context) -> Any:

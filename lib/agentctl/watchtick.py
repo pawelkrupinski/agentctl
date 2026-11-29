@@ -17,12 +17,12 @@ from agentctl.clones import main_clone
 from agentctl.paths import claude_session_id
 from agentctl.owned import Owned, backoff, restart_if_changed
 from agentctl.context import Context
-from agentctl.landwatch import WATCH, start_watch, watch_clone, watch_eval, watch_event, watch_outcome, watch_verdict
-from agentctl.cleanup import close_worktree
 from agentctl.redfixes import fixes_of
+from agentctl.landwatchlook import watch_look
+from agentctl.landwatch import WATCH, start_watch, watch_clone, watch_eval, watch_event, watch_outcome, watch_verdict
 from agentctl.redopen import red_attach
 from agentctl.cireport import ci_why, ci_why_reads
-from agentctl.landwatchlook import watch_look
+from agentctl.worktreeclose import close_worktree
 
 
 def landed_fixes(repo: str, sha: str, fixes: Sequence[str], store: Any, *, ctx: Context) -> list[str]:

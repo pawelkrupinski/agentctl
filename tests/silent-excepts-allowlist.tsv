@@ -27,8 +27,8 @@ lib/agentctl/redheldidle.py	red_owned_progress_at	ValueError, TypeError	a malfor
 lib/agentctl/storemetrics.py	unreaped_leases	KeyError, TypeError	a malformed line, field or entry is skipped; the rest still count
 lib/agentctl/landrefusals.py	output_file_shared	BlockingIOError	a non-blocking lock another process holds: this one yields to it by design
 lib/agentctl/statusagents.py	status_transcript_last	ValueError	a torn or foreign line / field of a log or state text is skipped; the rest still count
-lib/agentctl/statuspage.py	StatusPageEndpoint.do_GET	BrokenPipeError, ConnectionResetError	the status page's client went away mid-response: nothing left to answer
-lib/agentctl/statuspage.py	StatusPageEndpoint.stream	ConnectionError, TimeoutError	the status stream's client is gone or too slow to take a frame: its connection ends
+lib/agentctl/statusendpoint.py	StatusPageEndpoint.do_GET	BrokenPipeError, ConnectionResetError	the status page's client went away mid-response: nothing left to answer
+lib/agentctl/statusendpoint.py	StatusPageEndpoint.stream	ConnectionError, TimeoutError	the status stream's client is gone or too slow to take a frame: its connection ends
 lib/agentctl/storeauth.py	store_secret	FileExistsError	another process made the secret first: the one made is read next
 lib/agentctl/testtmp.py	_suite_root_in_use	FileNotFoundError, ProcessLookupError, ValueError	no owner file, a dead runner or a torn pid: the root's newest mtime decides
 devtools/stats.py	part_lists	ValueError, KeyError, TypeError	a malformed line, field or entry is skipped; the rest still count

@@ -1,0 +1,54 @@
+# agentctl, part `batchplan`: the open batch's plan: whether a batch forms now, which changes it takes, and what it is (BatchTick)
+# A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
+
+from typing import Any, NamedTuple
+from agentctl.context import Context
+from agentctl.batchitem import new_batch
+from agentctl.batchrun import unread_note
+from agentctl.batchwaiting import batch_ready_now, gate_fix_waits, waiting_after_release
+from agentctl.batchformed import batch_formed, batch_forming
+from agentctl.waitingdir import ChangeRecords
+from agentctl.batchitem import current_batch
+from agentctl.batchselect import backlog_min
+
+
+class BatchTick(NamedTuple):
+    """What one pass of batch_step read and decided before it acts on the open batch `it`'s state."""
+    repo: str
+    d: str
+    st: Any
+    t: float
+    it: dict[str, Any]
+    waiting: list[dict[str, Any]]
+    reds: set[str]
+    ready: list[dict[str, Any]]
+    depth: str
+    fix_waits: bool
+
+
+def batch_plan(repo: str, d: str, st: Any, t: float, it: Any, reds: Any, *, ctx: Context) -> tuple[BatchTick | None, list[str]]:
+    """(the tick, []) once the batch to act on is chosen -- the open one, or a new one made for what may go now; (None,
+    acts) when nothing is to be done: the acts say what the pass did instead."""
+    waiting = waiting_after_release(repo, d, st, t, it, reds, ctx=ctx)
+    depth = (it or {}).get("data", {}).get("depth") or "fast"
+    fix_waits = gate_fix_waits(repo, st, reds, waiting, ctx=ctx)
+    if batch_forming(it, depth, waiting):
+        it, ready, depth, acts = batch_formed(repo, d, st, t, it, reds, depth, ctx=ctx)
+        if it is None:
+            return None, acts
+    else:
+        unread_note(d, reds, waiting, st)
+        ready = batch_ready_now(repo, st, it, waiting, reds, fix_waits, ctx=ctx)
+    if not it:  # red: a fix waits AND something may land on red now (see BLOCKED BY WHAT MUST WAIT)
+        it = new_batch(st, d, "assembling" if ready else "blocked-red")
+    return BatchTick(repo, d, st, t, it, waiting, reds, ready, depth, fix_waits), []
+
+
+def batch_work(st: Any, d: str) -> tuple[Any, bool]:
+    """(the open batch, whether there is anything for the tick to do): a change waiting, a batch open, or enough queued
+    or checked ones for a backlog batch."""
+    waiting = ChangeRecords(st, d).waiting()
+    it = current_batch(st, d)
+    backlog = not waiting and not it and \
+        sum(1 for e in ChangeRecords(st, d).queued() if e.get("status") in ("queued", "checked")) >= backlog_min()
+    return it, bool(waiting or it or backlog)

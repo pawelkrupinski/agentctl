@@ -5,7 +5,7 @@ import os
 from contextlib import suppress
 from typing import Any
 from agentctl.paths import reds_dir
-from agentctl.localrecheck import write_baseline_out
+from agentctl.localbaselineout import write_baseline_out
 
 
 def baseline_cached(rec: Any, main: Any) -> Any:

@@ -7,11 +7,12 @@ from typing import Any
 from agentctl.statemachines import change_state_of, machine_state
 from agentctl.queueknobs import knob_free_wait
 from agentctl.core import attempt, git, remote
+from agentctl.paths import claude_session_id
 from agentctl.waitingdir import ChangeRecords, waiting_state
 from agentctl.onmain import landed_state
 from agentctl.worktrees import worktrees
-from agentctl.cleanup import close_worktree, free_worktree
-from agentctl.paths import claude_session_id
+from agentctl.worktreeclose import close_worktree
+from agentctl.worktreefree import free_worktree
 
 
 UNTIL_DONE_AGAIN = "~/bin/agentctl land --until-done"

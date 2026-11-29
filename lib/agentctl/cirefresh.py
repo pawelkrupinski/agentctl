@@ -51,11 +51,11 @@ def latest_decided(o_r: str, *, ctx: Context) -> dict[str, Any]:
     """Each workflow's newest decided run on main: what workflow_green probes read."""
     latest = {}
     for name, runs in list(ctx.runs.main_runs_of(o_r).outside.items()) + list(ctx.runs.main_runs_of(o_r).gate.items()):
-        d = next((r for r in runs if decided_on_main(o_r, name, r, ctx=ctx)), None)
+        d = next((r for r in runs if decided_on_main(o_r, name, r, ctx.runs)), None)
         if d:
             latest[name] = {k: d.get(k) for k in ("number", "databaseId", "conclusion", "headSha", "updatedAt")}
     return latest
 
 
-def decided_on_main(o_r: str, name: str, r: dict[str, Any], *, ctx: Context) -> bool:
-    return r.get("status") == "completed" and not is_cancelled(r) and not (name in NO_VERDICT_FLOWS and run_no_verdict(o_r, r, runs=ctx.runs))
+def decided_on_main(o_r: str, name: str, r: dict[str, Any], runs: Any) -> bool:
+    return r.get("status") == "completed" and not is_cancelled(r) and not (name in NO_VERDICT_FLOWS and run_no_verdict(o_r, r, runs=runs))

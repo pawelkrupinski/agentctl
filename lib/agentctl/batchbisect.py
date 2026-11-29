@@ -8,10 +8,10 @@ from agentctl.waitingdir import ChangeRecords, wlog
 from agentctl.batchitem import batch_fail, batch_move
 from agentctl.queueslots import queue_verdict
 from agentctl.waiting import tail_of
-from agentctl.batchrun import bisect
-from agentctl.queuepush import DEEP_BATCHES
 from agentctl.batchinfra import culprit_own_failure
 from agentctl.batchround import BatchRound
+from agentctl.batchrun import bisect
+from agentctl.queuebatchfirst import DEEP_BATCHES
 
 
 class BatchBisect:

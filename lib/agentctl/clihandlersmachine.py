@@ -4,16 +4,16 @@
 import argparse
 from functools import partial
 from typing import Any
-from agentctl.machine import MachineProbe
 from agentctl.procrunner import ProcessRunner
+from agentctl.machine import MachineProbe
 from agentctl.clihandler import Handler, with_store
-from agentctl.suitecmd import cmd_suite
-from agentctl.govcmd import gov_handlers
 from agentctl.maint import cmd_orphans
-from agentctl.cleanup import cmd_sweep
+from agentctl.dispatchcmd import cmd_dispatch
+from agentctl.govcmd import gov_handlers
+from agentctl.suitecmd import cmd_suite
 from agentctl.cleanuppass import cmd_cleanup
 from agentctl.maintain import cmd_maintain
-from agentctl.dispatchcmd import cmd_dispatch
+from agentctl.sweepcmd import cmd_sweep
 
 
 def machine_handlers(store: Any, machine: MachineProbe, clock: Any, runner: ProcessRunner) -> dict[str, Handler]:

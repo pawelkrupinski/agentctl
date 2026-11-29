@@ -10,9 +10,9 @@ from agentctl.redrecord import red_closed_of, red_what
 from agentctl.leases import red_block_of
 from agentctl.redask import red_ask
 from agentctl.alerts import alert_close_naming
-from agentctl.redclaim import red_targets
 from agentctl.redvault import red_vault_decide
 from agentctl.redvaultask import VAULT_TARGET
+from agentctl.redtargets import red_targets
 
 
 def resolved_red_reply(closed: Any, target: Any, answer: str) -> tuple[int, list[str]]:

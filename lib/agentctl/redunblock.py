@@ -9,7 +9,7 @@ from agentctl.context import Context
 from agentctl.worktrees import claimant
 from agentctl.redrecord import red_what
 from agentctl.leases import lease_meta, red_block_of
-from agentctl.redclaim import red_targets
+from agentctl.redtargets import red_targets
 
 
 # A BLOCK NOBODY CAN SEE CLEAR (2026-11-07: Verify scrape recording #14's reds read "BLOCKED ON OWNER: ... re-pin movies

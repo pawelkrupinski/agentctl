@@ -8,9 +8,10 @@ from agentctl.core import git, print_error, remote
 from agentctl.networksignatures import network_failure
 from agentctl.paths import reds_dir
 from agentctl.hookoutput import check_failures, check_passes
-from agentctl.localrecheck import note_local_red, write_baseline_out
-from agentctl.landbaselinecache import baseline_cached
 from agentctl.landbaselinerun import run_on_baseline_tree
+from agentctl.localrecord import note_local_red
+from agentctl.landbaselinecache import baseline_cached
+from agentctl.localbaselineout import write_baseline_out
 
 
 # NETWORK-SHAPED CHECK FAILURES ARE INFRA, NOT A KNOWN RED (2026-10-29 ~18:50: during ci-runner packet loss #823's land

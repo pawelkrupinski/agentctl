@@ -4,15 +4,15 @@
 from functools import partial
 from typing import Any, Callable
 from agentctl.context import Context
-from agentctl.redblockcmd import red_block
+from agentctl.redprobe import cmd_red_probe
+from agentctl.redcli import red_cmd_auto
+from agentctl.reddispatchcmd import red_cmd_dispatch
+from agentctl.redstatus import red_status
 from agentctl.fixerlife import red_fixer
 from agentctl.ownerlaunch import red_owner
-from agentctl.redcli import red_cmd_auto
-from agentctl.redstatus import red_status
-from agentctl.redleasecmds import (
-    red_am_fixer, red_cmd_lease, red_cmd_owner_push, red_cmd_unblame, red_cmd_unblock, red_command_repo)
-from agentctl.reddispatchcmd import red_cmd_dispatch
-from agentctl.redprobe import cmd_red_probe
+from agentctl.redblockcmd import red_block
+from agentctl.redleasecmds import red_am_fixer, red_cmd_unblame, red_cmd_unblock, red_command_repo
+from agentctl.redclaimcmds import red_cmd_lease, red_cmd_owner_push
 
 
 def cmd_red(a: Any, clock: Any, st: Any, registry: Any, *, ctx: Context) -> Any:

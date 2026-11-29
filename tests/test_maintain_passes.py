@@ -19,6 +19,14 @@ from test_agentctl import A  # noqa: E402,F401 (puts lib on the path)
 NOW, DAY = 10_000_000.0, 86400
 
 
+PIECES = ("maintainguard", "maintainmachine", "maintainsweep", "maintainstate", "maintainsimulators", "maintaincache")
+
+
+def _homes(module):
+    """The module and the pieces split off it: a name is patched where the code reads it."""
+    return [module] + [__import__(f"agentctl.{piece}", fromlist=["x"]) for piece in PIECES]
+
+
 def run(module, script):
     """cmd_maintain(args, store) with the script's answers: (its rc, what it printed, the calls it made)."""
     log = []
@@ -47,8 +55,10 @@ def run(module, script):
             "orphan_duty": rec("orphan_duty", script.get("orphans", [])),
             "expire_cache": rec("expire_cache", script.get("expired", [])),
         }
-        for name, fake in patches.items():
-            stack.enter_context(mock.patch.object(module, name, fake))
+        for home in _homes(module):  # the pass's code lives in module and the pieces split off it
+            for name, fake in patches.items():
+                if hasattr(home, name):
+                    stack.enter_context(mock.patch.object(home, name, fake))
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
             rc = module.cmd_maintain(argparse.Namespace(dry_run=script.get("dry", False), sweep=script.get("force", False)), "ST", A.FixedMachine())
@@ -136,9 +146,10 @@ def build_root(tmp, spec):
 
 def run_expire(module, spec, days=None, dry=False, refuse=None):
     """expire_cache over the spec's state root: ([(path, why)] relative to it, what is left, sorted)."""
-    with tempfile.TemporaryDirectory() as tmp, mock.patch.object(module, "allowed_path", lambda p: "NOPE" not in p):
+    cache = __import__("agentctl.maintaincache", fromlist=["x"])  # expire_cache lives in its own piece of maintain
+    with tempfile.TemporaryDirectory() as tmp, mock.patch.object(cache, "allowed_path", lambda p: "NOPE" not in p):
         root = build_root(tmp, spec)
-        got = module.expire_cache(root=refuse or root, days=days, now=NOW, dry_run=dry)
+        got = cache.expire_cache(root=refuse or root, days=days, now=NOW, dry_run=dry)
         real = os.path.realpath(root)
         left = sorted(os.path.relpath(os.path.join(dp, n), root) for dp, dns, fns in os.walk(root) for n in dns + fns)
         return sorted((os.path.relpath(p, real), why) for p, why in got), left
