@@ -101,7 +101,7 @@ def probe_drift(repo, commit, run, wall):
     return _seed_checked(v, said, r)
 
 
-def cmd_red_probe(a, clock, runner):
+def cmd_red_probe(a: Any, clock: Any, runner: Any) -> Any:
     """`agentctl red probe`: one boundary's verdict on CI, written to --out (the red tick reads it)."""
     wall = knob_blame_probe_wall()
     try:

@@ -844,6 +844,4 @@ mixed	quality/tools.py:relock	6
 mixed	quality/typecheck.py:concatenate	3
 mixed	quality/typecheck.py:mypy_errors	4
 fanout	lib/agentctl/conditions.py	11
-fanout	lib/agentctl/redcommands.py	10
-fanout	lib/agentctl/storeapi.py	10
 distance	lib/agentctl	0.99

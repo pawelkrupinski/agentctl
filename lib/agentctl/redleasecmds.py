@@ -16,7 +16,7 @@ def red_command_repo(a: Any) -> str:
     return slug(a.repo) if getattr(a, "repo", None) and a.rcmd not in ("fixer", "owner") else default_repo()
 
 
-def red_am_fixer():
+def red_am_fixer() -> Any:
     """`agentctl red am-fixer`: 0 inside a dispatched red fixer -- known by its session's binding or record, else (no
     Claude session) its fixer environment (74e2ec5's in_fixer) -- printing who; 1 for anybody else."""
     if in_fixer():

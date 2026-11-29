@@ -315,7 +315,6 @@ mypy-errors	redclaimcmds	2
 mypy-errors	redclaimone	1
 mypy-errors	redclaimprogress	2
 mypy-errors	redcli	4
-mypy-errors	redcommands	2
 mypy-errors	redcrash	12
 mypy-errors	reddecision	2
 mypy-errors	reddecisionlook	2
@@ -347,7 +346,7 @@ mypy-errors	redhold	8
 mypy-errors	redholdoff	4
 mypy-errors	redland	1
 mypy-errors	redleaseattempt	1
-mypy-errors	redleasecmds	6
+mypy-errors	redleasecmds	5
 mypy-errors	redleasedefect	5
 mypy-errors	redleasedview	1
 mypy-errors	redleasefixed	8
@@ -363,7 +362,7 @@ mypy-errors	redpendingdeadline	12
 mypy-errors	redpendingended	3
 mypy-errors	redpendingfollow	4
 mypy-errors	redpendingowner	4
-mypy-errors	redprobe	17
+mypy-errors	redprobe	16
 mypy-errors	redprobechecks	4
 mypy-errors	redqueuefamily	2
 mypy-errors	redquotawaits	7
