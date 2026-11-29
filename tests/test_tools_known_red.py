@@ -55,7 +55,7 @@ class ToolsKnownRedTest(test_queue.QueueTest):
             self.addCleanup(setattr, A, "touches_production", A.touches_production)
             self.addCleanup(setattr, A, "commit_fixes", A.commit_fixes)
             A.touches_production = lambda repo, c, known, p=prod: p
-            A.commit_fixes = lambda repo, c, store, ctx=None: set()
+            A.commit_fixes = lambda repo, c, store, runs=None: set()
             v = A.may_land_on_red(facts, dict(entry, commits=shas), "/repo", store=None, ctx=case_context())
             self.assertEqual(v.tools_only_known_red, lands, f"production={prod}")
         v = A.may_land_on_red(A.gate_facts(set()), dict(entry, commits=["c0"]), "/repo", store=None, ctx=case_context())

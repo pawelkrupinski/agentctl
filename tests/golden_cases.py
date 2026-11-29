@@ -80,6 +80,9 @@ class Case:
             k.pop("known", None)  # a memo the context owns (caches.py): no more call data than the context
             if k.get("runs") is case_context().runs:  # the CI reader a function takes as `runs` once took as `ctx`
                 del k["runs"]
+            for memo in ("link_reads", "trailer_fixes"):  # the context's memos a function takes by name once read from `ctx`
+                if k.get(memo) is getattr(case_context().caches, memo):
+                    del k[memo]
             owned = owned_memos()
             k = {n: v for n, v in k.items() if id(v) not in owned}
             a = tuple(x for x in a if id(x) not in owned)

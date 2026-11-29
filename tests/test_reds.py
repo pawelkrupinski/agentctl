@@ -404,7 +404,7 @@ class FixTest(RedsBase):
         self.tick(advance=3 * A.RED_FIX_GIVEUP)  # hours in the queue behind the red gate: still its holder
         self.assertEqual(self.only()["state"], "fix-pending")
         self.assertEqual(self.unheld(), [])
-        self.assertEqual(A.red_enforce(self.st, A.red_fix_facts(self.r.path, self.st, ctx=case_context()), self.t[0], ctx=case_context()), [])
+        self.assertEqual(A.red_enforce(self.st, A.red_fix_facts(self.r.path, self.st, runs=case_context().runs, trailer_fixes=case_context().caches.trailer_fixes), self.t[0], ctx=case_context()), [])
         e = A.ChangeRecords(self.st, d).get(e["id"])
         self.r.push(at=wt, ref=f"{sha}:main")  # landed: on main (a landed sha main lacks is no fix)
         e.update(status="landed", landed_sha=sha, landed_at=A.iso_at(self.t[0]))
@@ -488,7 +488,7 @@ class FixTest(RedsBase):
         self.st.transition("change", e["id"], "checking", it["version"], event={"cause": "check-running"})
         self.st.merge_item("change", e["id"], {"record": None})
         self.t[0] += 3 * A.RED_FIX_GIVEUP
-        facts = A.red_fix_facts(self.r.path, self.st, ctx=case_context())
+        facts = A.red_fix_facts(self.r.path, self.st, runs=case_context().runs, trailer_fixes=case_context().caches.trailer_fixes)
         self.assertEqual(facts["entries"], [])
         it = self.only()
         self.assertEqual(A.red_fix_held(it, self.t[0], facts, self.st, ctx=case_context()), f"fix {e['id']} checking")
@@ -503,7 +503,7 @@ class FixTest(RedsBase):
             raise OSError("[Errno 5] Input/output error: entries")
         A.waiting_state = unreadable
         try:
-            facts = A.red_fix_facts(self.r.path, self.st, ctx=case_context())
+            facts = A.red_fix_facts(self.r.path, self.st, runs=case_context().runs, trailer_fixes=case_context().caches.trailer_fixes)
         finally:
             A.waiting_state = real
         self.assertIn("Input/output error", facts["queue_unread"])
@@ -522,7 +522,7 @@ class FixTest(RedsBase):
         self.tick(advance=60)
         self.assertEqual(self.only()["state"], "fix-pending")  # within the grace: its worktree may queue it again
         self.t[0] += A.RED_FIX_REQUEUE_GRACE  # the invariant meets it first (the red's own step raced the fixer's move)
-        acts = A.red_enforce(self.st, A.red_fix_facts(self.r.path, self.st, ctx=case_context()), self.t[0], ctx=case_context())
+        acts = A.red_enforce(self.st, A.red_fix_facts(self.r.path, self.st, runs=case_context().runs, trailer_fixes=case_context().caches.trailer_fixes), self.t[0], ctx=case_context())
         self.assertEqual(len(acts), 1, acts)
         it = self.only()
         self.assertEqual(it["state"], "offered")
@@ -2251,8 +2251,8 @@ class SetAsideByContentTest(unittest.TestCase):
 
     def test_a_rebased_copy_of_a_refuted_fix_is_no_fix(self):
         facts = {"landed": [("b" * 40, 5000.0, {"2473"}, "fix")], "patches": {"a" * 40: "p1", "b" * 40: "p1"}}
-        self.assertIsNone(A.red_fix_of(self.red(refuted=["a" * 40]), facts, ctx=case_context()))
-        self.assertIsNone(A.red_fix_of(self.red(unverified=["a" * 40]), facts, ctx=case_context()))
+        self.assertIsNone(A.red_fix_of(self.red(refuted=["a" * 40]), facts, runs=case_context().runs, link_reads=case_context().caches.link_reads))
+        self.assertIsNone(A.red_fix_of(self.red(unverified=["a" * 40]), facts, runs=case_context().runs, link_reads=case_context().caches.link_reads))
 
     def test_a_fix_an_earlier_spell_of_the_red_refuted_is_no_fix_of_the_next(self):
         # 2026-11-13, 784badc4406e.4 (Verify scrape recording #26): with the new code live it went fix-pending on
@@ -2264,14 +2264,14 @@ class SetAsideByContentTest(unittest.TestCase):
                               "created": "1970-01-01T00:10:00Z", "updated": "1970-01-01T02:00:00Z"}],
                  "landed": [(new, 9000.0, {"2473"}, "fix")], "key_runs": {"k1": ["999", "2473"]},
                  "key_aside": {"k1": [old]}}
-        self.assertEqual(A.red_fix_of(self.red(opened_at=10000.0), facts, ctx=case_context())["sha"], new)
+        self.assertEqual(A.red_fix_of(self.red(opened_at=10000.0), facts, runs=case_context().runs, link_reads=case_context().caches.link_reads)["sha"], new)
         facts["key_aside"] = {}  # unrefuted, yet landed (its commit's time) long before this spell opened
-        self.assertEqual(A.red_fix_of(self.red(opened_at=10000.0), {**facts, "landed_at": {old: 600.0}}, ctx=case_context())["sha"], new)
+        self.assertEqual(A.red_fix_of(self.red(opened_at=10000.0), {**facts, "landed_at": {old: 600.0}}, runs=case_context().runs, link_reads=case_context().caches.link_reads)["sha"], new)
 
     def test_another_change_naming_the_red_is_still_its_fix(self):
         facts = {"landed": [("c" * 40, 5000.0, {"2473"}, "fix")], "patches": {"a" * 40: "p1", "c" * 40: "p2"}}
-        self.assertEqual(A.red_fix_of(self.red(refuted=["a" * 40]), facts, ctx=case_context())["sha"], "c" * 40)
+        self.assertEqual(A.red_fix_of(self.red(refuted=["a" * 40]), facts, runs=case_context().runs, link_reads=case_context().caches.link_reads)["sha"], "c" * 40)
 
     def test_a_patch_that_cannot_be_read_falls_back_to_the_sha(self):
         facts = {"landed": [("a" * 40, 5000.0, {"2473"}, "fix")], "patches": {}}
-        self.assertIsNone(A.red_fix_of(self.red(refuted=["a" * 9]), facts, ctx=case_context()))
+        self.assertIsNone(A.red_fix_of(self.red(refuted=["a" * 9]), facts, runs=case_context().runs, link_reads=case_context().caches.link_reads))

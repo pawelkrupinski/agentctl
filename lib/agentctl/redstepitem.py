@@ -29,7 +29,7 @@ class RedStepItem:
         # THE fix on its way for this red: red_fix_of's, corrected by the store (red_fix_fresh). Each candidate is judged in
         # turn: one the red refuted or set aside never hides the next (2026-11-11, Verify scrape recording #23: a stale
         # `waiting` entry came back as the refuted 547709c1e2 every tick, offered 593 times, no fixer ever offered the red)
-        self.it, self.fix = red_linked_kept(store, it, self.row, red_fix_of(it, facts, store, ctx=self.ctx), self.live)
+        self.it, self.fix = red_linked_kept(store, it, self.row, red_fix_of(it, facts, store, runs=self.ctx.runs, link_reads=self.ctx.caches.link_reads), self.live)
         self.block = red_block_of(self.it, store)
         self.acts = []
 

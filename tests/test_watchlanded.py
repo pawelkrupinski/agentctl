@@ -54,7 +54,7 @@ def run_landed(module, script):
         def release(self):
             log.append("release owned")
 
-    def fixes_of(repo, shas, store, ctx=None):
+    def fixes_of(repo, shas, store, runs=None):
         if script.get("fixes_fail"):
             raise RuntimeError("no git")
         return set(script.get("trailers", ()))

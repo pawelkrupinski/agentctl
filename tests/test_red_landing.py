@@ -54,7 +54,7 @@ def fake_commits(test, commits):
     prod = {s: p for s, (p, _f) in zip(shas, commits)}
     fixes = {s: set(f) for s, (_p, f) in zip(shas, commits)}
     for name, fake in (("touches_production", lambda repo, c, known: prod[c]),
-                       ("commit_fixes", lambda repo, c, store, ctx=None: set(fixes[c]))):
+                       ("commit_fixes", lambda repo, c, store, runs=None: set(fixes[c]))):
         test.addCleanup(setattr, A, name, getattr(A, name))
         setattr(A, name, fake)
     return shas

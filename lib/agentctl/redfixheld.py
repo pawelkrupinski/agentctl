@@ -52,7 +52,7 @@ def _unread_queue_holder(f: dict[str, Any], facts: Any) -> Any:
 def _queue_holder(it: Any, f: dict[str, Any], facts: Any, *, ctx: Context) -> Any:
     """With facts the queue's own fix decides (None: nothing is on its way); without (the watchdog), the one recorded."""
     if facts is not None and not f.get("waited_on"):  # a waited-on fix that landed is no candidate of its own
-        fx = red_fix_of(it, facts, ctx=ctx)
+        fx = red_fix_of(it, facts, runs=ctx.runs, link_reads=ctx.caches.link_reads)
         if fx and fx["status"] in FIX_OPEN:
             return f"fix {fx.get('entry')} {fx['status']}"
         if fx is None and f.get("status") not in ("verify", "owner"):  # owner: filed with the owner (red owner-push)

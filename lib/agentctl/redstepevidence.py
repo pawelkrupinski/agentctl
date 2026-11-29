@@ -53,7 +53,7 @@ class RedEvidence:
     def run_on_way(self) -> Any:
         """A RUN ON THE WAY MAY HAVE FIXED IT (issue 20261107T224109-5c81e4): wait for it, never a fixer meanwhile."""
         i = self.item
-        way = None if i.live or i.block else red_run_on_way(i.d, i.snap, i.repo, ctx=i.ctx)
+        way = None if i.live or i.block else red_run_on_way(i.d, i.snap, i.repo, runs=i.ctx.runs)
         if not way:
             return None
         run, sha = way

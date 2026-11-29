@@ -605,7 +605,7 @@ class Sim:
                 "--coupling-plan": ratchet_plan,
                 "--quality-plan": ratchet_plan}.get(flag, lambda p: [])(paths)
 
-    def commit_fixes(self, repo, sha, store, ctx=None):
+    def commit_fixes(self, repo, sha, store, runs=None):
         pid = self.commits.get(sha, (None, None))[1]
         return set(self.patches[pid].fixes) if pid else set()
 

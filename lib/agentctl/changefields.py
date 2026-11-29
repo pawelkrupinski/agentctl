@@ -14,7 +14,7 @@ def change_fields(repo, main_ref, head, a, store, *, ctx):
     """A queue entry's fields for the change at head in repo (land's own submission)."""
     commits = waiting_commits(repo, f"{remote()}/main", head)
     return {"worktree": repo, "branch": branch_of(repo), "head": head, "commits": commits,
-            "fixes": sorted(fixes_of(repo, commits, store, ctx=ctx)), "diagnoses": sorted(diagnoses_of(repo, commits)) or None,
+            "fixes": sorted(fixes_of(repo, commits, store, runs=ctx.runs)), "diagnoses": sorted(diagnoses_of(repo, commits)) or None,
             "keep_worktree": bool(getattr(a, "keep_worktree", False)),
             "no_batch": bool(getattr(a, "no_batch", False)),
             "claude_pid": int(os.environ["CLAUDE_PID"]) if (os.environ.get("CLAUDE_PID") or "").isdigit() else None,

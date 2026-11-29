@@ -252,7 +252,7 @@ class CancelledFixFollowsNoOlderChangeTest(VerifyWaitBase):
 
         def tick():
             it = self.st.item("red", "5254bffda9d2")
-            return A.FixPending(self.st, it, A.red_fix_of(it, facts, self.st, ctx=case_context()), False, {}, {"latest": {}}, facts,
+            return A.FixPending(self.st, it, A.red_fix_of(it, facts, self.st, runs=case_context().runs, link_reads=case_context().caches.link_reads), False, {}, {"latest": {}}, facts,
                                      None, A.RED_PRIMARY, self.t[0], ctx=case_context()).run() + A.red_enforce(self.st, facts, self.t[0], ctx=case_context())
 
         self.t[0] += 7  # 03:59:06Z
@@ -288,7 +288,7 @@ class CancelledFixFollowsNoOlderChangeTest(VerifyWaitBase):
                               "created": "2026-11-22T07:26:12Z"}], "landed": [], "repo": None}
         self.t[0] += A.RED_FIX_REQUEUE_GRACE + 1
         it = self.st.item("red", "9a333c1f0ccc")
-        out = A.FixPending(self.st, it, A.red_fix_of(it, facts, self.st, ctx=case_context()), False, {}, {"latest": {}}, facts,
+        out = A.FixPending(self.st, it, A.red_fix_of(it, facts, self.st, runs=case_context().runs, link_reads=case_context().caches.link_reads), False, {}, {"latest": {}}, facts,
                                 None, A.RED_PRIMARY, self.t[0], ctx=case_context()).run()
         it = self.st.item("red", "9a333c1f0ccc")
         self.assertEqual(it["state"], "offered", out)

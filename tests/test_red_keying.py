@@ -125,7 +125,7 @@ class RedKeyingTest(RedsBase):
         self.assertIn(old_key, new["data"]["merged_from"])
         self.assertIn("deadbeef00", new["data"]["refuted"])
         self.assertTrue({"2406", "3589", "2493"} <= set(new["data"]["runs"]))
-        self.assertEqual(A.red_fix_of(new, self.facts(), ctx=case_context())["entry"], FIX_ENTRY)
+        self.assertEqual(A.red_fix_of(new, self.facts(), runs=case_context().runs, link_reads=case_context().caches.link_reads)["entry"], FIX_ENTRY)
         A.red_tick(self.st, MOVIES, self.r.path, self.snap(), now_=self.t[0], dispatch=False, facts=self.facts(), registry=registry(A), ctx=case_context())
         self.assertEqual(self.only()["state"], "fix-pending")
 

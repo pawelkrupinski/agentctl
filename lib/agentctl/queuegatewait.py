@@ -33,7 +33,7 @@ class GateWait:
         if kr or (reds and must_wait(repo, commits, reds, st, ctx=ctx)):
             queue_join(st, repo, self.d, e, self.tree, head, known_red_words(kr), ctx=ctx)
             return True, landing.tools_only_known_red
-        fixes_of(repo, commits, st, ctx=ctx)  # its Fixes-Red trailers checked (fix_check caches each verdict and tells
+        fixes_of(repo, commits, st, runs=ctx.runs)  # its Fixes-Red trailers checked (fix_check caches each verdict and tells
         # the author of one that counts for nothing)
         return False, landing.tools_only_known_red
 

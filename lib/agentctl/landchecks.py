@@ -37,7 +37,7 @@ def land_claims(repo: str, a: Any, head: str, store: Any, *, ctx: Context) -> No
     """What the push carries, noted on the args: the runs its commits claim to fix (the watch verifies them) and the
     lander's keys (lander.py), so the commits are found on main again."""
     try:
-        a.fixes = sorted(fixes_of(repo, waiting_commits(repo, f"{remote()}/main", head), store, ctx=ctx))
+        a.fixes = sorted(fixes_of(repo, waiting_commits(repo, f"{remote()}/main", head), store, runs=ctx.runs))
     except Exception:
         a.fixes = []
     try:  # THE LANDER (lander.py): what this push carries, keyed so the commits are found on main again

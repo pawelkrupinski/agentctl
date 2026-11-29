@@ -247,7 +247,7 @@ class RedFailedStepsTest(unittest.TestCase):
         return (d,)
 
     def test_red_failed_steps(self):
-        check(self, "red_failed_steps", self.build, lambda A: partial(A.red_failed_steps, ctx=case_context()), 4000)
+        check(self, "red_failed_steps", self.build, lambda A: partial(A.red_failed_steps, runs=case_context().runs), 4000)
 
 
 class RedAttachObsTest(unittest.TestCase):

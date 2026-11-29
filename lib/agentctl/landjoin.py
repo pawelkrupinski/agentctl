@@ -25,7 +25,7 @@ def join(st, repo, log_path, a, head, *, ctx):
         eid = f"{stamp('entry')}-{os.path.basename(repo)}-{seq}"
         supersede_older_waiting(st, d, repo, branch, eid)
         e = {"id": eid, "seq": seq, "worktree": repo, "branch": branch, "head": head, "commits": commits,
-             "fixes": sorted(fixes_of(repo, commits, st, ctx=ctx)), "status": "waiting", "created": ts(), "tip": head,
+             "fixes": sorted(fixes_of(repo, commits, st, runs=ctx.runs)), "status": "waiting", "created": ts(), "tip": head,
              "follow": bool(getattr(a, "follow", False))}
         ChangeRecords(st, d).save(e)
     print(note_waiting(st, d, log_path, head, e["id"]), flush=True)

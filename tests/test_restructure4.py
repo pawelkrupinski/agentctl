@@ -223,7 +223,7 @@ class RedFixReadTest(unittest.TestCase):
             d = {"workflow": r.choice(["w", "w.yml", "x"]), "jobs": r.choice([["job1"], ["Job One (a)"], ["job2 / x"], []]),
                  "line": r.choice(["", "FooSpec failed"])}
             return ("repo", "sha", d)
-        check(self, A, "red_job_reads", build, lambda A: partial(A.red_job_reads, ctx=case_context()), 3000)
+        check(self, A, "red_job_reads", build, lambda A: partial(A.red_job_reads, runs=case_context().runs), 3000)
 
     def test_fix_job_steps(self):
         def build(case):
@@ -250,7 +250,7 @@ class RedFixReadTest(unittest.TestCase):
             if r.random() < 0.1:
                 store = Probe(case, "store", items=lambda rng, kind: 1 / 0)
             return ("repo", "sha", r.sample(["1", "2", "3", "local", " 5", "#2", ""], r.randint(0, 5)), store) if r.random() < 0.95 else (None, "sha", ["1"], store)
-        check(self, A, "fix_check", build, lambda A: partial(A.fix_check, ctx=case_context()), 4000)
+        check(self, A, "fix_check", build, lambda A: partial(A.fix_check, runs=case_context().runs), 4000)
 
 
 NOW = 1_795_000_000.0
@@ -294,7 +294,7 @@ class RedFixesTest(unittest.TestCase):
             return (maybe(r, "repo", 0.85), maybe(r, store, 0.9))
         def facts_of(A):  # the patches dict's order follows a set's: compared sorted
             def call(*args):
-                out = A.red_fix_facts(*args, ctx=case_context())
+                out = A.red_fix_facts(*args, runs=case_context().runs, trailer_fixes=case_context().caches.trailer_fixes)
                 return {**out, "patches": sorted(out["patches"].items())}
             return call
         check(self, A, "red_fix_facts", build, facts_of, 3000)
@@ -316,7 +316,7 @@ class RedFixesTest(unittest.TestCase):
                  "history": [{"outcome": r.choice(["LANDED abcdef12", "x", None]), "at": r.choice(["2026-11-20T10:00:00Z", None, "junk"])}
                              for _ in range(r.randint(0, 3))]}
             return (d, facts)
-        check(self, A, "red_fix_candidates", build, lambda A: lambda d, facts: list(A.red_fix_candidates(d, facts, ctx=case_context())), 4000)
+        check(self, A, "red_fix_candidates", build, lambda A: lambda d, facts: list(A.red_fix_candidates(d, facts, runs=case_context().runs, link_reads=case_context().caches.link_reads)), 4000)
 
     def test_red_run_on_way(self):
         import types
@@ -332,7 +332,7 @@ class RedFixesTest(unittest.TestCase):
             d = {"last_run": r.choice([None, {"headSha": "base", "databaseId": r.randint(0, 5)}, {"headSha": "base", "databaseId": 2}, {"databaseId": 2}]),
                  "workflow": "w"}
             return (d, snap, r.choice([None, "repo"]))
-        check(self, A, "red_run_on_way", build, lambda A: partial(A.red_run_on_way, ctx=case_context()), 3000)
+        check(self, A, "red_run_on_way", build, lambda A: partial(A.red_run_on_way, runs=case_context().runs), 3000)
 
 
 class ConflictsTest(unittest.TestCase):

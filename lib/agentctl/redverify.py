@@ -48,7 +48,7 @@ def red_main_verify(store: Any, it: Any, repo: Any, o_r: Any, t: Any, *, ctx: Co
     if not moved:
         return []
     main, shas = moved
-    reach = next((x for x in shas if fix_reaches_red(repo, x, d, ctx=ctx)), None)
+    reach = next((x for x in shas if fix_reaches_red(repo, x, d, runs=ctx.runs)), None)
     if not reach:
         return []
     line = red_verify_dispatch(o_r, repo, d.get("workflow"), main, (d.get("last_run") or {}).get("databaseId"))

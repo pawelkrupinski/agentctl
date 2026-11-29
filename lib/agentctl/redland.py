@@ -132,7 +132,7 @@ def commit_rows(entry: dict[str, Any] | None, repo: str | None, commits: list[st
         prod = entry_commit_production(repo, entry, c, ctx.caches.production)
         if prod is None:
             return None  # unread: the change is judged by its recorded names, never a dead tick
-        rows.append((c, prod, set(commit_fixes(repo, c, store, ctx=ctx))))
+        rows.append((c, prod, set(commit_fixes(repo, c, store, runs=ctx.runs))))
     return rows
 
 

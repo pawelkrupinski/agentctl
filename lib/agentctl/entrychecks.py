@@ -50,7 +50,7 @@ def queue_join(st, repo, d, e, tree, head, why=None, *, ctx):
     supersede_older_waiting(st, d, e["worktree"], e.get("branch") or "", e["id"])
     for k in QUEUE_ONLY_FIELDS:
         e.pop(k, None)
-    e.update(tip=head, commits=commits, fixes=sorted(fixes_of(repo, commits, st, ctx=ctx)))
+    e.update(tip=head, commits=commits, fixes=sorted(fixes_of(repo, commits, st, runs=ctx.runs)))
     line = note_waiting(st, d, os.path.join(d, f"check-{e['id']}"), head, e["id"]) + (f": {why}" if why else "")
     # policy: red-gate
     set_change(st, d, e, "waiting", cause="gate-red", event=change_event(e, line, code=None, final=False), decided=ts())

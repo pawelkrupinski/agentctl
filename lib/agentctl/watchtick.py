@@ -28,7 +28,7 @@ from agentctl.landwatchlook import watch_look
 def landed_fixes(repo: str, sha: str, fixes: Sequence[str], store: Any, *, ctx: Context) -> list[str]:
     """The runs named to verify: the caller's and the sha's own Fixes-Red trailers (those alone when they cannot be read)."""
     try:
-        return sorted(set(fixes) | fixes_of(repo, [sha], store, ctx=ctx))
+        return sorted(set(fixes) | fixes_of(repo, [sha], store, runs=ctx.runs))
     except Exception:
         return sorted(set(fixes))
 

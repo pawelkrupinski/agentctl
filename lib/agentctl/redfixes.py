@@ -1,7 +1,7 @@
 # agentctl, part `redfixes`: a red's candidate fixes: queued and landed Fixes-Red changes, refuted and set-aside ones, a fix on main.
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
-from agentctl.context import Context
+from agentctl.ciruns import CiRuns
 from agentctl.clock import epoch_now
 import re
 import time
@@ -22,28 +22,27 @@ from agentctl.fixchange import CHANGE_ENDED, red_change
 from agentctl.onmain import landed_state
 
 
-def commit_fixes(repo: str, sha: str, store: Any, *, ctx: Context) -> set[str]:
+def commit_fixes(repo: str, sha: str, store: Any, *, runs: CiRuns) -> set[str]:
     """The `Fixes-Red:` values of commit sha that count as fixes (fix_check)."""
     vals = commit_trailer_values(repo, sha, "Fixes-Red")
-    return fix_check(repo, sha, vals, store, ctx=ctx)[0] if vals else set()
+    return fix_check(repo, sha, vals, store, runs=runs)[0] if vals else set()
 
 
-def _commit_fixes(repo: Any, c: Any, store: Any, *, ctx: Context) -> Any:
+def _commit_fixes(repo: Any, c: Any, store: Any, *, runs: CiRuns, trailer_fixes: dict[Any, Any]) -> Any:
     """The runs commit c's Fixes-Red trailers name that count (cached per commit)."""
-    known = ctx.caches.trailer_fixes
-    if c not in known:
-        known[c] = sorted(commit_fixes(repo, c, store, ctx=ctx))  # only those that count
-    return known[c]
+    if c not in trailer_fixes:
+        trailer_fixes[c] = sorted(commit_fixes(repo, c, store, runs=runs))  # only those that count
+    return trailer_fixes[c]
 
 
-def entry_fixes(repo, e, store, *, ctx):
+def entry_fixes(repo, e, store, *, runs, trailer_fixes):
     """The runs a queued change says it fixes: its `fixes` (recorded at submission from its Fixes-Red trailers), else
     read again from its commits' trailers (cached per commit) -- an entry that lost the field still links its red."""
     if e.get("fixes"):
         return sorted(fixes_named(e))
     out = []
     for c in e.get("commits") or []:
-        out += _commit_fixes(repo, c, store, ctx=ctx)
+        out += _commit_fixes(repo, c, store, runs=runs, trailer_fixes=trailer_fixes)
     return out
 
 
@@ -59,14 +58,14 @@ def _open_untrailered(e: Any, fx: Any) -> Any:
     return not fx and e.get("status") in FIX_OPEN
 
 
-def _queue_facts(repo: Any, store: Any, *, ctx: Context) -> Any:
+def _queue_facts(repo: Any, store: Any, *, runs: CiRuns, trailer_fixes: dict[Any, Any]) -> Any:
     """(the queue's changes that name fixes, those that name none but are open, why the queue could not be read)."""
     entries: list[Any] = []
     untrailered: list[Any] = []
     try:
         d, _c, _w = waiting_state(repo)
         for e in ChangeRecords(store, d).every():
-            fx = entry_fixes(repo, e, store, ctx=ctx) if _recent_entry(e) or e.get("fixes") else None
+            fx = entry_fixes(repo, e, store, runs=runs, trailer_fixes=trailer_fixes) if _recent_entry(e) or e.get("fixes") else None
             if fx and not red_unrelated(repo, e):
                 entries.append({**e, "fixes": fx})
             elif _open_untrailered(e, fx):
@@ -122,12 +121,12 @@ def _landed_times(repo: Any, entries: Any) -> Any:
     return landed_at
 
 
-def red_fix_facts(repo, store, *, ctx):
+def red_fix_facts(repo, store, *, runs, trailer_fixes):
     """What links a red to its fix: the queue's Fixes-Red changes, the Fixes-Red commits on main, and every run any
     spell of each red key was seen in (key_runs: a red whose own item lost a run -- a duplicate spell, an import --
     still meets the change that names that run)."""
-    entries, untrailered, queue_unread = _queue_facts(repo, store, ctx=ctx)
-    landed = attempt(lambda: landed_fix_commits(store, repo, ctx=ctx), [], catch=(Exception, SystemExit))
+    entries, untrailered, queue_unread = _queue_facts(repo, store, runs=runs, trailer_fixes=trailer_fixes)
+    landed = attempt(lambda: landed_fix_commits(store, repo, runs=runs), [], catch=(Exception, SystemExit))
     keyed = KeyedReds()
     _each_red(store, keyed.add)
     # THE FIXES' CONTENT (simplification-2026-10-31 item 3): the patch-id of every fix commit a red could take and of
@@ -188,15 +187,15 @@ class FixCandidates:
     """The fixes that may be on their way for one red, best first: a method per source (the queue's changes, the
     untrailered ones editing the red's own workflow, the commits landed on main, its fixers' verdicts)."""
 
-    def __init__(self, d: Any, facts: Any, *, ctx: Context) -> None:
-        self.ctx = ctx
+    def __init__(self, d: Any, facts: Any, *, runs: CiRuns, link_reads: dict[Any, Any]) -> None:
+        self.runs, self.link_reads = runs, link_reads
         self.d, self.facts = d, facts
         self.names = red_names(d) | set((facts.get("key_runs") or {}).get(d.get("key")) or [])
         self.since = float(d.get("opened_at") or 0) - 3600
         self.repo = facts.get("repo")
 
     def its_own(self, named: Any, shas: Any) -> Any:  # PER RED: named by its key, or a fix its own failing job reads (fix_reaches_red)
-        return self.d.get("key") in named or any(fix_reaches_red(self.repo, x, self.d, ctx=self.ctx) for x in shas if x) or not any(shas)
+        return self.d.get("key") in named or any(fix_reaches_red(self.repo, x, self.d, runs=self.runs) for x in shas if x) or not any(shas)
 
     def all(self) -> Any:
         yield from self.queued()
@@ -244,7 +243,7 @@ class FixCandidates:
         for e in [] if self.d.get("gate") else self.facts.get("untrailered") or []:
             if {str(x) for x in e.get("diagnoses") or []} & {str(x) for x in self.names}:
                 continue  # DIAGNOSTICS ARE NO FIX: a `Diagnoses-Red:` change never links its red, whatever it edits
-            link = red_change_link(self.repo, self.d, e.get("commits") or [], ctx=self.ctx)  # what it changes of the failing step (redfixcheck.py)
+            link = red_change_link(self.repo, self.d, e.get("commits") or [], runs=self.runs, link_reads=self.link_reads)  # what it changes of the failing step (redfixcheck.py)
             if link:
                 yield {"entry": e["id"], "status": e["status"], "linked": link,
                        "author": {"worktree": e.get("worktree"), "session": e.get("session")}}
@@ -265,11 +264,11 @@ class FixCandidates:
                 yield {"entry": None, "status": "landed", "sha": m.group(1), "at": at, "via": "its fixer's LANDED"}
 
 
-def red_fix_candidates(d, facts, *, ctx):
+def red_fix_candidates(d, facts, *, runs, link_reads):
     """Every fix that may be on its way for red data d, best first: the queue's changes naming one of its runs (the
     newest first), the `Fixes-Red:` commits landed on main since it opened (the newest first), then its own fixers'
     `LANDED <sha>` verdicts since it opened (the newest first). Unjudged: red_fix_of drops the ones set aside."""
-    yield from FixCandidates(d, facts, ctx=ctx).all()
+    yield from FixCandidates(d, facts, runs=runs, link_reads=link_reads).all()
 
 
 def _workflow_runs(snap: Any, workflow: Any) -> Any:
@@ -284,13 +283,13 @@ def _newer_undecided(r: Any, own: Any, base: Any) -> Any:
                 or int(r.get("databaseId") or 0) <= int(own.get("databaseId") or 0) or r["headSha"] == base)
 
 
-def _reaching_commit(repo: Any, base: Any, head: Any, d: Any, *, ctx: Context) -> Any:
+def _reaching_commit(repo: Any, base: Any, head: Any, d: Any, *, runs: CiRuns) -> Any:
     """The first commit since base up to head that reaches red d's failing job (fix_reaches_red), else None."""
     got = git(repo, "rev-list", "--max-count=50", f"{base}..{head}", check=False)
-    return next((sha for sha in (got.stdout.split() if got.returncode == 0 else []) if fix_reaches_red(repo, sha, d, ctx=ctx)), None)
+    return next((sha for sha in (got.stdout.split() if got.returncode == 0 else []) if fix_reaches_red(repo, sha, d, runs=runs)), None)
 
 
-def red_run_on_way(d, snap, repo, *, ctx):
+def red_run_on_way(d, snap, repo, *, runs):
     """(run, sha): an undecided run on main of red d's workflow, newer than its failing run, containing a commit since
     that run's head that reaches its failing job (fix_reaches_red) -- a fix landed with no Fixes-Red, which that run
     will prove or refute. None when there is none (or the clone cannot tell)."""
@@ -299,7 +298,7 @@ def red_run_on_way(d, snap, repo, *, ctx):
     if not repo or not base or not snap:
         return None
     for r in _workflow_runs(snap, d.get("workflow")):
-        sha = _reaching_commit(repo, base, r["headSha"], d, ctx=ctx) if _newer_undecided(r, own, base) else None
+        sha = _reaching_commit(repo, base, r["headSha"], d, runs=runs) if _newer_undecided(r, own, base) else None
         if sha:
             return r, sha
     return None
@@ -343,7 +342,7 @@ def _counted_fix(fix: Any, facts: Any, d: Any, store: Any, since: Any) -> Any:
     return fix
 
 
-def red_fix_of(it, facts, store=None, *, ctx):
+def red_fix_of(it, facts, store=None, *, runs, link_reads):
     """The fix on its way for this red, or None: {entry, status, sha?, at?}. A refuted or unverified fix -- by sha or
     by content -- counts no more, and is never the reason a later fix is not seen. store: each candidate corrected by
     its change's store item first (red_fix_fresh). A landed fix is a commit on main (red_fix_on_main) that landed
@@ -351,7 +350,7 @@ def red_fix_of(it, facts, store=None, *, ctx):
     d = it["data"]
     aside = red_set_aside(d, facts)
     since = float(d.get("opened_at") or 0) - 3600
-    for candidate in red_fix_candidates(d, facts, ctx=ctx):
+    for candidate in red_fix_candidates(d, facts, runs=runs, link_reads=link_reads):
         fix = _counted_fix(candidate, facts, d, store, since)
         if fix and not (fix.get("sha") and red_fix_is_set_aside(fix["sha"], aside, facts)):
             return fix
@@ -362,11 +361,11 @@ def red_entry_status(facts, eid):
     return next((e.get("status") for e in facts.get("entries") or [] if e.get("id") == eid), None)
 
 
-def fixes_of(repo, commits, store, *, ctx):
+def fixes_of(repo, commits, store, *, runs):
     """The run ids/numbers the commits' Fixes-Red: trailers name -- those that count as fixes (fix_check)."""
     out = set()
     for c in commits:
-        out |= commit_fixes(repo, c, store, ctx=ctx)  # only those that count: touching what the red's job reads (fix_check)
+        out |= commit_fixes(repo, c, store, runs=runs)  # only those that count: touching what the red's job reads (fix_check)
     return out
 
 
