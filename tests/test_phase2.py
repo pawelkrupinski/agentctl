@@ -31,7 +31,7 @@ class Phase2Base(unittest.TestCase):
         self.st = A.Store(path=os.path.join(self.tmp, "state", "store.db"))
         self.repo = os.path.join(self.tmp, "movies")
         subprocess.run(["git", "init", "-q", self.repo], check=True)
-        self.api = A.StoreAPI(self.st, ["pawel"], ["ci-metrics"], user_of=USERS.get, repo=self.repo, ctx=case_context())
+        self.api = A.StoreAPI(self.st, ["pawel"], ["ci-metrics"], user_of=USERS.get, repo=self.repo, runs=case_context().runs, link_reads=case_context().caches.link_reads)
         self.srv = A.store_server(self.api, "127.0.0.1", 0)
         threading.Thread(target=self.srv.serve_forever, daemon=True).start()
         self.url = f"http://127.0.0.1:{self.srv.server_port}"
@@ -328,7 +328,7 @@ class ServerSideTest(Phase2Base):
             A.track_red_time(st, True)
         t[0] += 300  # then green for 300 s
         A.track_red_time(st, False)
-        line = [x for x in A.metrics_text(st, ctx=case_context()).splitlines() if x.startswith("agentctl_oldest_change_age_seconds ")]
+        line = [x for x in A.metrics_text(st, runs=case_context().runs, link_reads=case_context().caches.link_reads).splitlines() if x.startswith("agentctl_oldest_change_age_seconds ")]
         self.assertEqual(line, ["agentctl_oldest_change_age_seconds 300"])
 
     def test_roles_split_the_loop(self):
@@ -852,11 +852,11 @@ class RedFamilyTest(Phase2Base):
         off = self.red("c4", "Verify scrape recording", "convergence (spain)", 2532)
         self.st.offer_reason(off, "its previous fixer pid 20496 (~/x) is still at work on it: it stays the holder")
         t = A.epoch_now() + 300
-        self.assertEqual([it["id"] for it in A.red_unheld(self.st, t, ctx=case_context())], ["c4"])
+        self.assertEqual([it["id"] for it in A.red_unheld(self.st, t, runs=case_context().runs, link_reads=case_context().caches.link_reads)], ["c4"])
         acts = A.red_enforce(self.st, None, t, ctx=case_context())
         self.assertTrue(any("no live lease" in a for a in acts), acts)
         self.assertIsNone(self.st.offers("fixer")[0]["reason"])
-        self.assertEqual(A.red_unheld(self.st, t, ctx=case_context()), [])
+        self.assertEqual(A.red_unheld(self.st, t, runs=case_context().runs, link_reads=case_context().caches.link_reads), [])
 
 
 class LandAsYouGoTest(Phase2Base):
@@ -1141,7 +1141,7 @@ class StoreTokensTest(Phase2Base):
         self.saved_secret = os.environ.get("AGENTCTL_STORE_SECRET")
         os.environ["AGENTCTL_STORE_SECRET"] = os.path.join(self.tmp, "secret", "store-secret")
         self.srv.shutdown()
-        self.api = A.StoreAPI(self.st, ["pawel"], ["ci-metrics"], repo=self.repo, ctx=case_context())
+        self.api = A.StoreAPI(self.st, ["pawel"], ["ci-metrics"], repo=self.repo, runs=case_context().runs, link_reads=case_context().caches.link_reads)
         self.srv = A.store_server(self.api, "127.0.0.1", 0)
         threading.Thread(target=self.srv.serve_forever, daemon=True).start()
         self.url = f"http://127.0.0.1:{self.srv.server_port}"

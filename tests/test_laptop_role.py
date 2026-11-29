@@ -137,7 +137,7 @@ class LaptopRoleTest(unittest.TestCase):
         self.assertIsNone(A.laptop_role_refusal(self.st, "/v1/store/revoke", {"args": [7]}, None), "a name that is no string")
 
     def api(self):
-        return A.StoreAPI(self.st, ["pawel"], [], user_of={"tok": "pawel"}.get, ctx=case_context())
+        return A.StoreAPI(self.st, ["pawel"], [], user_of={"tok": "pawel"}.get, runs=case_context().runs, link_reads=case_context().caches.link_reads)
 
     def call(self, method, args, role, machine="laptop"):
         import json

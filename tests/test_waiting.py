@@ -482,7 +482,7 @@ class WaitingTest(Base):
         server_store = A.Store(path=os.path.join(srv_state, "store.db"))
         server_repo = os.path.join(srv_state, "movies")
         sh(self.tmp.name, "git", "clone", "-q", self.r.bare, server_repo)
-        api = A.StoreAPI(server_store, ["pawel"], [], user_of={"tok-pawel": "pawel"}.get, repo=server_repo, ctx=case_context())
+        api = A.StoreAPI(server_store, ["pawel"], [], user_of={"tok-pawel": "pawel"}.get, repo=server_repo, runs=case_context().runs, link_reads=case_context().caches.link_reads)
         srv = A.store_server(api, "127.0.0.1", 0)
         threading.Thread(target=srv.serve_forever, daemon=True).start()
         self.addCleanup(srv.shutdown)

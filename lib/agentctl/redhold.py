@@ -3,7 +3,8 @@
 
 import re
 from agentctl.repos import red_repo_of
-from agentctl.context import Context
+from agentctl.ciruns import CiRuns
+from agentctl.redfixcheck import LinkReadsCache
 from agentctl.redrecord import lease_is_live, red_active, red_lease
 from agentctl.leases import red_block_of
 from agentctl.redfixheld import red_fix_held
@@ -21,12 +22,12 @@ def offer_names_holder(off) -> bool:
     return bool(off and HOLDER_CLAIM.search(str(off.get("reason") or "")))
 
 
-def red_unheld(store, t = None, facts = None, *, ctx):
+def red_unheld(store, t = None, facts = None, *, runs, link_reads):
     """The non-terminal reds with NOTHING live behind them: no live lease, no open offer, no fix on its way (red_fix_held),
     no live block. The tick's invariant (never NOBODY), enforced by red_enforce; a red the tick has not looked at yet
     (state `red`) counts after 2 min."""
     t = t if t is not None else store.clock()
-    return [it for it in red_active(store).values() if not _red_held(store, it, t, facts, ctx=ctx)]
+    return [it for it in red_active(store).values() if not _red_held(store, it, t, facts, runs=runs, link_reads=link_reads)]
 
 
 def _offer_holds(store, it):
@@ -35,17 +36,17 @@ def _offer_holds(store, it):
     return bool(off) and not offer_names_holder(off)
 
 
-# what holds a red of each state, besides a live lease: (store, red item, t, facts, context) -> held
+# what holds a red of each state, besides a live lease: (store, red item, t, facts, runs, link_reads) -> held
 RED_STATE_HOLDS = {
-    "fix-pending": lambda store, it, t, facts, ctx: red_fix_held(it, t, facts, store, ctx=ctx),
-    "blocked-external": lambda store, it, t, facts, ctx: red_block_of(it, store),
+    "fix-pending": lambda store, it, t, facts, runs, link_reads: red_fix_held(it, t, facts, store, runs=runs, link_reads=link_reads),
+    "blocked-external": lambda store, it, t, facts, runs, link_reads: red_block_of(it, store),
     # its repo's dispatch is off by the owner: that holds it (red auto off --repo)
-    "dispatch-off": lambda store, it, t, facts, ctx: repo_dispatch_off(store, red_repo_of(it["data"])),
-    "offered": lambda store, it, t, facts, ctx: _offer_holds(store, it),
+    "dispatch-off": lambda store, it, t, facts, runs, link_reads: repo_dispatch_off(store, red_repo_of(it["data"])),
+    "offered": lambda store, it, t, facts, runs, link_reads: _offer_holds(store, it),
 }
 
 
-def _red_held(store, it, t, facts, *, ctx: Context) -> bool:
+def _red_held(store, it, t, facts, *, runs: CiRuns, link_reads: LinkReadsCache) -> bool:
     """Whether something live is behind the red: a young one (state `red`, under 2 min), a live lease, or its state's hold."""
     st = it["state"]
     if st == "red" and t - it["entered_at"] < 120:
@@ -53,6 +54,6 @@ def _red_held(store, it, t, facts, *, ctx: Context) -> bool:
     if lease_is_live(store.get(red_lease(it["data"]["key"])), t):
         return True
     hold = RED_STATE_HOLDS.get(st)
-    return bool(hold and hold(store, it, t, facts, ctx))
+    return bool(hold and hold(store, it, t, facts, runs, link_reads))
 
 

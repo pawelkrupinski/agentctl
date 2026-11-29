@@ -210,7 +210,7 @@ class RedUnheldTest(unittest.TestCase):
         return (st, r.choice([None, NOW]), r.choice([None, {"f": 1}]))
 
     def test_red_unheld(self):
-        check(self, "red_unheld", self.build, lambda A: partial(A.red_unheld, ctx=case_context()), 3000)
+        check(self, "red_unheld", self.build, lambda A: partial(A.red_unheld, runs=case_context().runs, link_reads=case_context().caches.link_reads), 3000)
 
 
 # ------------------------------------------------------------------------------------------------ queueslots

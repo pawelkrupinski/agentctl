@@ -101,7 +101,7 @@ class RedsBase(RedBase):
         return its[0]
 
     def unheld(self):
-        return A.red_unheld(self.st, self.t[0], ctx=case_context())
+        return A.red_unheld(self.st, self.t[0], runs=case_context().runs, link_reads=case_context().caches.link_reads)
 
     def green(self, rid, num):
         self.put("runs.json", [run(rid, num, "Main", "main.yml", self.sha)] + json.load(open(os.path.join(self.d, "runs.json"))))
@@ -491,7 +491,7 @@ class FixTest(RedsBase):
         facts = A.red_fix_facts(self.r.path, self.st, runs=case_context().runs, trailer_fixes=case_context().caches.trailer_fixes)
         self.assertEqual(facts["entries"], [])
         it = self.only()
-        self.assertEqual(A.red_fix_held(it, self.t[0], facts, self.st, ctx=case_context()), f"fix {e['id']} checking")
+        self.assertEqual(A.red_fix_held(it, self.t[0], facts, self.st, runs=case_context().runs, link_reads=case_context().caches.link_reads), f"fix {e['id']} checking")
         self.assertEqual(A.red_enforce(self.st, facts, self.t[0], ctx=case_context()), [])
         self.assertEqual(self.only()["state"], "fix-pending")
 
@@ -508,7 +508,7 @@ class FixTest(RedsBase):
             A.waiting_state = real
         self.assertIn("Input/output error", facts["queue_unread"])
         self.t[0] += 3 * A.RED_FIX_GIVEUP
-        self.assertIn(f"fix {e['id']} ", A.red_fix_held(self.only(), self.t[0], facts, self.st, ctx=case_context()) or "")
+        self.assertIn(f"fix {e['id']} ", A.red_fix_held(self.only(), self.t[0], facts, self.st, runs=case_context().runs, link_reads=case_context().caches.link_reads) or "")
         self.assertEqual(A.red_enforce(self.st, facts, self.t[0], ctx=case_context()), [])
 
     def test_a_rejected_fix_past_the_requeue_grace_is_offered_again_naming_its_rejection(self):

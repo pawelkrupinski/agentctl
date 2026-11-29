@@ -57,7 +57,7 @@ def red_enforce(store, facts, t, *, ctx):
     escalated, its dead fix set aside -- the dispatcher, next in the same tick, gives it a fixer. Runs after every red's
     own step, so it only catches what the step's own transitions left resting."""
     acts: list[str] = []
-    for it in red_unheld(store, t, facts, ctx=ctx):
+    for it in red_unheld(store, t, facts, runs=ctx.runs, link_reads=ctx.caches.link_reads):
         it = store.item("red", it["id"])
         if not it or is_terminal("red", it["state"]):
             continue

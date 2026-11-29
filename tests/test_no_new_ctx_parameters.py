@@ -48,7 +48,6 @@ CEILINGS = {
     "gatesnapshot": 1,
     "govclass": 1,
     "invariants": 1,
-    "invariantw2": 1,
     "landawait": 2,
     "landchecks": 2,
     "landdryprecheck": 1,
@@ -87,12 +86,10 @@ CEILINGS = {
     "redcommands": 2,
     "reddispatchcmd": 1,
     "redenforce": 2,
-    "redfixheld": 2,
     "redfixinvariant": 2,
     "redfixstall": 1,
     "redgate": 1,
     "redgatereds": 1,
-    "redhold": 2,
     "redland": 2,
     "redlease": 1,
     "redleaseattempt": 1,
@@ -123,9 +120,6 @@ CEILINGS = {
     "serversteps": 1,
     "slots": 1,
     "statuspage": 2,
-    "storeapi": 1,
-    "storecmd": 2,
-    "storemetrics": 2,
     "stuckruns": 1,
     "syncloop": 1,
     "tickcmd": 1,
@@ -138,7 +132,7 @@ CEILINGS = {
 
 # the SUM of the ceilings (270 before the runs-only readers took `runs`), 276 before 3eecdc3a split `cli` (its 2 became 6 module rows): a split moves ctx parameters
 # between modules, it never adds one, so the sum only falls (lower it with the ceilings it follows)
-TOTAL_CEILING = 229
+TOTAL_CEILING = 219
 
 
 def takes_ctx(fn):

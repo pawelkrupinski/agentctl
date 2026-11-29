@@ -269,14 +269,14 @@ class WatchdogTest(unittest.TestCase):
         st_.transition("change", "e1", "landed", it["version"], event={"cause": "agent"})
         self.assertTrue(A.inv_w1(FakeClock(), A.CurrentStore(A.process_store), case_context().caches.landed_looked)[0])  # W2 (step 10): a red with no live lease, open offer, fix or block -- read from the store
         st_.put_item("red", "k9", "leased", {"key": "k9", "workflow": "Main", "last_run": {"number": 9}, "runs": ["9"]})
-        self.assertTrue(A.inv_w2(FakeClock(), A.CurrentStore(A.process_store), ctx=case_context())[0])  # first seen now
+        self.assertTrue(A.inv_w2(FakeClock(), A.CurrentStore(A.process_store), runs=case_context().runs, link_reads=case_context().caches.link_reads)[0])  # first seen now
         st = A.watchdog_state()
         A.write_json(A.state_root("watchdog.json"), {**st, "w2_since": A.epoch_now() - 11 * 60})
-        ok, detail = A.inv_w2(FakeClock(), A.CurrentStore(A.process_store), ctx=case_context())
+        ok, detail = A.inv_w2(FakeClock(), A.CurrentStore(A.process_store), runs=case_context().runs, link_reads=case_context().caches.link_reads)
         self.assertFalse(ok)
         self.assertIn("Main #9", detail)
         st_.acquire("red/k9", "laptop:claim:x@/w", 600, 3600)
-        self.assertTrue(A.inv_w2(FakeClock(), A.CurrentStore(A.process_store), ctx=case_context())[0])
+        self.assertTrue(A.inv_w2(FakeClock(), A.CurrentStore(A.process_store), runs=case_context().runs, link_reads=case_context().caches.link_reads)[0])
         self.assertIsNone(A.watchdog_state().get("w2_since"))
 
     def test_maintain_and_the_watchdog_watch_each_other(self):
