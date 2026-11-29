@@ -8,7 +8,7 @@ from agentctl.context import Context
 from agentctl.redrecord import red_active, red_item_of_run, red_obs_for
 from agentctl.redunits import red_obs_of_units
 from agentctl.redopen import red_attach_obs, red_open
-from agentctl.redblock import red_run_units
+from agentctl.redrununits import red_run_units
 
 
 # -- interactive: claim, beat, release

@@ -2,11 +2,14 @@
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
 from typing import Any
+from agentctl.core import attempt
 from agentctl.classify import QUOTA_LOG
 from agentctl.context import Context
 from agentctl.ciwhy import resolve_run
+from agentctl.redrecord import red_item_of_run
 from agentctl.redask import OWNER_CAUSES
-from agentctl.redblock import owner_cmd_unsafe, red_run_units
+from agentctl.redblockvalid import owner_cmd_unsafe
+from agentctl.redrununits import red_run_units
 from agentctl.redtargets import red_targets
 
 
@@ -54,3 +57,22 @@ def check_blockable(n: str, units: list[Any], vault: Any, owner_cmd: Any, owner_
     if unsafe:
         raise NotBlocked(2, f"the owner command is unsafe -- {unsafe}. A command that deletes names each path and "
                             "checks, inside the command, that it is still unused when the owner runs it.")
+
+
+def tried_summary(its: list[Any]) -> str:
+    """What was tried on the red items `its`: the fixes refuted and the last fixers' outcomes."""
+    hist = [h for it in its for h in it["data"].get("history") or []]
+    verdicts = [f"{h.get('holder')}: {str(h.get('outcome'))[:90]}" for h in hist]
+    refuted = sorted({x[:9] for it in its for x in it["data"].get("refuted") or []})
+    return (f"{len(refuted)} fix(es) refuted ({', '.join(refuted)})" if refuted else "no fix landed") + \
+        (f"; fixers: {' | '.join(verdicts[-4:])}" if verdicts else "; no fixer dispatched")
+
+
+def owner_details(o_r, n, name, units, cmd, words, owner_cause, store):
+    """The owner's whole picture, one line each part: what fails, what was tried, why only the owner, the command, how
+    it clears (the owner, 2026-10-28: "more details in the future pls")."""
+    u = units[0] if units else {}
+    failing = f"{u.get('job') or '?'}: {str(u.get('line') or 'no error line read')[:160]}"
+    its: list[Any] = attempt(lambda: red_item_of_run(store, n, name), [], catch=(Exception,))
+    return (f"failing: {failing}. tried: {tried_summary(its)}. only the owner: {OWNER_CAUSES[owner_cause]}. run: `! {cmd}`. "
+            f"auto-clears when {words}")

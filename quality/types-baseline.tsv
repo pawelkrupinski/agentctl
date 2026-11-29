@@ -274,12 +274,13 @@ mypy-errors	red	29
 mypy-errors	redask	18
 mypy-errors	redauthors	4
 mypy-errors	redbeat	1
-mypy-errors	redblock	15
+mypy-errors	redblock	4
 mypy-errors	redblockcmd	2
 mypy-errors	redblockedview	2
 mypy-errors	redblockhanded	1
 mypy-errors	redblocklift	1
-mypy-errors	redblocktarget	2
+mypy-errors	redblocktarget	4
+mypy-errors	redblockvalid	3
 mypy-errors	redclaim	2
 mypy-errors	redclaimcmds	2
 mypy-errors	redclaimone	1
@@ -342,6 +343,7 @@ mypy-errors	redrepos	17
 mypy-errors	redretired	43
 mypy-errors	redrevert	4
 mypy-errors	redrootcheckout	2
+mypy-errors	redrununits	6
 mypy-errors	redrunview	5
 mypy-errors	redseen	12
 mypy-errors	redspawn	5
