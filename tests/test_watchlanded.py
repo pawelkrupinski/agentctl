@@ -1,4 +1,4 @@
-"""WATCH A LANDED SHA (watchtick.watch_landed), characterised with the claim, the owner lock, the watch loop and the
+"""WATCH A LANDED SHA (watchland.watch_landed), characterised with the claim, the owner lock, the watch loop and the
 worktree closing faked: nothing watched, another follower's verdict read, a claim still theirs at our bound, one taken
 over, the owner lock refused (the claim given back or not), the loop's verdict and the close that follows green."""
 import contextlib
@@ -63,12 +63,13 @@ def run_landed(module, script):
         log.append(f"_watch {pushed_at} {fixes} claim={claim is not None}")
         return script.get("rc", 0)
 
-    patches = {"WatchClaim": Claim, "Owned": FakeOwned, "fixes_of": fixes_of, "_watch": watch,
-               "close_worktree": lambda path: f"closed {path}", "slug": lambda repo: "o/r",
-               "WATCH": {"o/r": FLOWS}}
+    loop = importlib.import_module("agentctl.watchloop")  # the owned watcher: its lock and its loop
+    patches = [(module, "WatchClaim", Claim), (loop, "Owned", FakeOwned), (module, "fixes_of", fixes_of), (loop, "_watch", watch),
+               (module, "close_worktree", lambda path: f"closed {path}"), (module, "slug", lambda repo: "o/r"),
+               (module, "WATCH", {"o/r": FLOWS})]
     with contextlib.ExitStack() as stack:
-        for name, fake in patches.items():
-            stack.enter_context(mock.patch.object(module, name, fake))
+        for where, name, fake in patches:
+            stack.enter_context(mock.patch.object(where, name, fake))
         stack.enter_context(mock.patch.dict(os.environ, {"AGENTCTL_WATCH_TIMEOUT": "900"}))
         stack.enter_context(contextlib.redirect_stdout(out))
         rc = module.watch_landed("REPO", SHA, script.get("pushed_at"), Clock(), None, o_r=script.get("o_r"),
@@ -99,7 +100,7 @@ SCENARIOS = {
 
 class WatchLandedTest(unittest.TestCase):
     def test_every_scenario_does_what_it_did(self):
-        module = importlib.import_module("agentctl.watchtick")
+        module = importlib.import_module("agentctl.watchland")
         for name, script in SCENARIOS.items():
             with self.subTest(name):
                 self.assertEqual(run_landed(module, script), EXPECTED[name], name)

@@ -1,4 +1,4 @@
-"""THE FOLLOWER'S WATCH LOOP (watchtick._watch), characterised with the runs read, the verdict, ci-why and the clock faked:
+"""THE FOLLOWER'S WATCH LOOP (watchloop._watch), characterised with the runs read, the verdict, ci-why and the clock faked:
 what each ending prints and gives the claim (green, red with its ci-why, no token, unknown at the bound with GitHub
 unreachable or not, stalled), a failed read backed off and recovered, a run started late. `run_watch` takes the module so a
 copy of the code can be driven the same way."""
@@ -107,7 +107,7 @@ SCENARIOS = {
 
 class WatchLoopTest(unittest.TestCase):
     def test_every_scenario_does_what_it_did(self):
-        module = importlib.import_module("agentctl.watchtick")
+        module = importlib.import_module("agentctl.watchloop")
         for name, script in SCENARIOS.items():
             with self.subTest(name):
                 self.assertEqual(run_watch(module, script), EXPECTED[name], name)
