@@ -166,7 +166,8 @@ mypy-errors	landchecksrun	2
 mypy-errors	landcleared	2
 mypy-errors	landdryprecheck	6
 mypy-errors	landdryrun	4
-mypy-errors	landedchange	9
+mypy-errors	landedchange	5
+mypy-errors	landedmigrate	2
 mypy-errors	lander	30
 mypy-errors	landerbrief	2
 mypy-errors	landerfallback	2
@@ -421,6 +422,7 @@ mypy-errors	storecmd	9
 mypy-errors	storemetrics	3
 mypy-errors	storestate	6
 mypy-errors	storetoken	46
+mypy-errors	strandedchanges	2
 mypy-errors	stuckruns	4
 mypy-errors	suitecmd	2
 mypy-errors	superseded	20

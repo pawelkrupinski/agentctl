@@ -5,11 +5,12 @@ from typing import Any, Callable, Sequence
 from agentctl.conditionregistry import ConditionRegistry
 from agentctl.clock import Clock
 from agentctl.waitingdir import logged, wlog
-from agentctl.context import Context
 from agentctl.landhold import tick_land_hold
+from agentctl.context import Context
 from agentctl.serverclone import clone_health_lines
-from agentctl.landedchange import close_landed_changes, stranded_changes
+from agentctl.landedchange import close_landed_changes
 from agentctl.queuepush import tick_changes
+from agentctl.strandedchanges import stranded_changes
 
 
 def change_steps(repo: str, d: str, clock: Clock, store: Any, registry: ConditionRegistry,

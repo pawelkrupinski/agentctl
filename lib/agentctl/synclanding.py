@@ -4,9 +4,10 @@
 from typing import Any, Callable
 from agentctl.core import print_errors
 from agentctl.fixersession import trust_asks
-from agentctl.landedchange import close_landed_changes, migrate_local_queue
 from agentctl.regenholds import answer_regen_holds
+from agentctl.landedchange import close_landed_changes
 from agentctl.syncworktrees import close_landed_worktrees
+from agentctl.landedmigrate import migrate_local_queue
 
 
 def landing_steps(repo: str, d: str, store: Any, clock: Any, duty: Callable[[Callable[[], Any]], Callable[[], Any]], *,

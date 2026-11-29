@@ -7,11 +7,11 @@ from agentctl.selfcode import code_version
 from agentctl.clock import Clock
 from agentctl.queuestall import probe_queue_moving
 from agentctl.vendordrift import probe_vendor_drift
-from agentctl.landedchange import probe_change_source
 from agentctl.queueinfra import probe_infra_requeue, probe_push_credential
 from agentctl.rednewerprobe import probe_red_newer_verdict
 from agentctl.crashloop import probe_fixer_crash_loop
 from agentctl.orphanreleased import probe_orphan_landed
+from agentctl.strandedchanges import probe_change_source
 
 
 def store_probes(clock: Clock, store: Any) -> list[Any]:

@@ -138,7 +138,7 @@ effect	lib/agentctl/landawait.py:files	1
 effect	lib/agentctl/landbaselinecache.py:files	2
 effect	lib/agentctl/landchecksrun.py:files	1
 effect	lib/agentctl/landcleared.py:files	2
-effect	lib/agentctl/landedchange.py:files	1
+effect	lib/agentctl/landedmigrate.py:files	1
 effect	lib/agentctl/lander.py	1
 effect	lib/agentctl/lander.py:files	4
 effect	lib/agentctl/landerbrief.py	1
@@ -526,8 +526,8 @@ mixed	lib/agentctl/landawait.py:land_await	4
 mixed	lib/agentctl/landbaselinecache.py:baseline_cached	5
 mixed	lib/agentctl/landchecksrun.py:check_hook	4
 mixed	lib/agentctl/landcleared.py:clear_local_red	5
-mixed	lib/agentctl/landedchange.py:_tell_stranded	4
-mixed	lib/agentctl/landedchange.py:migrate_local_queue	6
+mixed	lib/agentctl/landedmigrate.py:_tell_stranded	4
+mixed	lib/agentctl/landedmigrate.py:migrate_local_queue	6
 mixed	lib/agentctl/lander.py:_process_ancestry_of_claude	3
 mixed	lib/agentctl/lander.py:_tail_lines	5
 mixed	lib/agentctl/lander.py:lander_record	7
@@ -848,7 +848,6 @@ fanout	lib/agentctl/fixerprompt.py	12
 fanout	lib/agentctl/fixersession.py	11
 fanout	lib/agentctl/inboxentry.py	11
 fanout	lib/agentctl/land.py	13
-fanout	lib/agentctl/landedchange.py	13
 fanout	lib/agentctl/lander.py	13
 fanout	lib/agentctl/netwatch.py	13
 fanout	lib/agentctl/processorlink.py	11
