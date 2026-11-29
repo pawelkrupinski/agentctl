@@ -13,13 +13,21 @@ from agentctl.outsidereport import OutsideReport, outside_runs
 from agentctl.branchreport import branch_lines, branch_summary
 
 
+def ci_why_reads(ctx: Context) -> dict[str, Any]:
+    """The five reads ci_why takes (its keyword arguments), unpacked from the process's context by a caller that still holds one."""
+    return {"runs": ctx.runs, "clock": ctx.clock, "retired": ctx.caches.retired, "missing_row_said": ctx.caches.missing_row_said,
+            "never_green_at": ctx.caches.never_green_at}
+
+
 def ci_why(o_r: str, tail: int = 6, run_id: Any = None, repo: Optional[str] = None, summary: bool = False,
-           snap: Optional[dict[str, Any]] = None, *, store: Any, ctx: Context) -> tuple[bool, str]:
+           snap: Optional[dict[str, Any]] = None, *, store: Any, runs: Any, clock: Any, retired: dict[Any, Any],
+           missing_row_said: set[str], never_green_at: dict[Any, Any]) -> tuple[bool, str]:
     """(red, text). run_id: explain that one run; else the gating workflows' newest decided runs on main, each red row
     followed by who holds it (`fixing: <its state, holder or offer>`; never NOBODY). summary: text is the status line's one line."""
     if run_id:
-        return True, run_report(o_r, run_id, tail, repo, runs=ctx.runs)
-    r = GateReport(o_r, tail, repo, summary, snap, store, ctx=ctx)
+        return True, run_report(o_r, run_id, tail, repo, runs=runs)
+    r = GateReport(o_r, tail, repo, summary, snap, store, runs=runs, clock=clock, retired=retired,
+                   missing_row_said=missing_row_said, never_green_at=never_green_at)
     r.gate_rows()
     r.local_rows()
     r.flake_rows()
@@ -35,16 +43,18 @@ class GateReport:
     the report's lines; parts: each gate row's word for the one-line summary."""
 
     def __init__(self, o_r: str, tail: int, repo: Optional[str], summary: bool, snap: Optional[dict[str, Any]],
-                 store: Any, *, ctx: Context) -> None:
+                 store: Any, *, runs: Any, clock: Any, retired: dict[Any, Any], missing_row_said: set[str],
+                 never_green_at: dict[Any, Any]) -> None:
         self.out: list[str] = []
         self.parts: list[str] = []
         self.red = False
-        self.gate = GateRows(o_r, tail, repo, summary, snap, ctx=ctx)
-        others, others_err = outside_runs(o_r, snap, ctx=ctx)
+        self.gate = GateRows(o_r, tail, repo, summary, snap, runs=runs, clock=clock, retired=retired, missing_row_said=missing_row_said)
+        others, others_err = outside_runs(o_r, snap, runs=runs)
         self.local = LocalReport(o_r, repo)
         self.bsnap = snap or ci_state_load(o_r)  # the branch reds come from the snapshot only (the processor writes it)
-        self.holders = ReportHolders(o_r, self.gate.gate, others, self.local.repo, self.bsnap, store, summary, ctx=ctx)
-        self.outside = OutsideReport(o_r, others, others_err, self.holders, ctx=ctx)
+        self.holders = ReportHolders(o_r, self.gate.gate, others, self.local.repo, self.bsnap, store, summary, runs=runs, clock=clock,
+                                     missing_row_said=missing_row_said, never_green_at=never_green_at)
+        self.outside = OutsideReport(o_r, others, others_err, self.holders, runs=runs, clock=clock, retired=retired)
 
     def gate_rows(self) -> None:
         self.gate.render(self.holders)

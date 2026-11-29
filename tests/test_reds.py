@@ -1513,9 +1513,9 @@ class OldRedTest(RedsBase):
         self.made_callable_only([(True, "success")])
         snap = self.snap()
         self.assertEqual([o["name"] for o in snap["outside"]], ["Report run timings"])  # still observed, never re-opened
-        summary = A.ci_why(MOVIES, summary=True, snap=snap, repo=self.r.path, store=A.process_store(), ctx=case_context())[1]
+        summary = A.ci_why(MOVIES, summary=True, snap=snap, repo=self.r.path, store=A.process_store(), **A.ci_why_reads(case_context()))[1]
         self.assertNotIn("Report run timings", summary)
-        full = A.ci_why(MOVIES, snap=snap, repo=self.r.path, store=A.process_store(), ctx=case_context())[1]
+        full = A.ci_why(MOVIES, snap=snap, repo=self.r.path, store=A.process_store(), **A.ci_why_reads(case_context()))[1]
         self.assertNotIn("offered at the next tick", full)
         self.assertIn("fixing: verified: Report run timings runs only when called", full)
 
@@ -1974,7 +1974,7 @@ class AuditTest(RedsBase):
         A.gh_json = gh
         case_context().runs.clear()
         try:
-            out = A.outside_gate(MOVIES, ctx=case_context())
+            out = A.outside_gate(MOVIES, runs=case_context().runs)
         finally:
             A.main_workflow_files, A.gh_json = saved
         self.assertIn("Nightly", [n for n, *_ in out])

@@ -33,7 +33,7 @@ class DifferentialCheckTest(test_queue.QueueTest):
         saved = {n: getattr(A, n) for n in names}
         self.addCleanup(lambda: [setattr(A, n, v) for n, v in saved.items()])
         A.fetch_failed_log = lambda o_r, rid: self.logs[int(rid)]
-        A.gate_runs = lambda o_r, flows=None, ctx=None: [(n, r, None, 1) for n, r in self.main_runs]
+        A.gate_runs = lambda o_r, flows=None, runs=None: [(n, r, None, 1) for n, r in self.main_runs]
         A.slug = lambda repo: "o/movies"
         A.GATED_REPOS = saved["GATED_REPOS"] + ("o/movies",)
         os.environ["AGENTCTL_REDS_DIR"] = tempfile.mkdtemp(dir=self.tmp.name)

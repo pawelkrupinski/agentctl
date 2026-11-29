@@ -90,7 +90,7 @@ def failed_gate_runs(o_r: str, *, ctx: Context) -> list[tuple[str, Entry]]:
     """(workflow, its newest decided run) of each gate workflow whose run did not pass; none for an ungated repo."""
     if not gated_repo(o_r):
         return []
-    return [(name, decided) for name, decided, _newer, _streak in gate_runs(o_r, ctx=ctx)
+    return [(name, decided) for name, decided, _newer, _streak in gate_runs(o_r, runs=ctx.runs)
             if decided and decided.get("conclusion") != "success" and decided.get("databaseId")]
 
 

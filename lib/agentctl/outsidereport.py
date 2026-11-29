@@ -4,7 +4,8 @@
 from typing import Any, Optional
 from agentctl.timefmt import age_since
 from agentctl.repos import gated_repo
-from agentctl.context import Context
+from agentctl.ciruns import CiRuns
+from agentctl.clock import Clock
 from agentctl.redretired import red_run_retired
 from agentctl.ciwhy import outside_from_snap
 from agentctl.outsideflows import outside_gate
@@ -13,14 +14,14 @@ from agentctl.reportholders import ReportHolders, Row
 from agentctl.redblockcauses import CRASH_LOOP_CAUSE, DECISION_CAUSE
 
 
-def outside_runs(o_r: str, snap: Optional[dict[str, Any]], *, ctx: Context) -> tuple[list[Row], Any]:
+def outside_runs(o_r: str, snap: Optional[dict[str, Any]], *, runs: CiRuns) -> tuple[list[Row], Any]:
     """(the reds outside the gate, why they could not be listed or None): from the snapshot when given."""
     if snap:
-        return outside_from_snap(snap, runs=ctx.runs), snap.get("outside_error")
+        return outside_from_snap(snap, runs=runs), snap.get("outside_error")
     if not gated_repo(o_r):
         return [], None
     try:
-        return outside_gate(o_r, ctx=ctx), None
+        return outside_gate(o_r, runs=runs), None
     except Exception as e:  # the gate's verdict stands without them
         return [], e
 
@@ -41,11 +42,11 @@ def outage_line(cause: str, until: Any, names: list[str], ask: tuple[Any, Any]) 
 class OutsideReport:
     """The runs outside the gate, sorted: proven fixed (no red), red, and never green on main (untracked)."""
 
-    def __init__(self, o_r: str, others: list[Row], others_err: Any, holders: ReportHolders, *, ctx: Context) -> None:
+    def __init__(self, o_r: str, others: list[Row], others_err: Any, holders: ReportHolders, *, runs: CiRuns, clock: Clock, retired: dict[Any, Any]) -> None:
         self.others_err = others_err
         self.holders = holders
         proven = [o for o in others if self._proven_fixed(o)]
-        reds = [o for o in others if o not in proven and not red_run_retired(o_r, o[0], o[1], ctx=ctx)]
+        reds = [o for o in others if o not in proven and not red_run_retired(o_r, o[0], o[1], runs=runs, clock=clock, retired=retired)]
         never = [o for o in reds if (o[0], o[1].get("databaseId")) in holders.untracked]  # never green on main: untracked
         self.proven, self.others, self.never = proven, [o for o in reds if o not in never], never
 

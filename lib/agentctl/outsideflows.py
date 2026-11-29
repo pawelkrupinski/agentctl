@@ -4,7 +4,7 @@
 import re
 import time
 from typing import Any
-from agentctl.context import Context
+from agentctl.ciruns import CiRuns
 from agentctl.core import print_error, git, remote
 from agentctl.forge import RED_CONCLUSIONS
 from agentctl.repos import scan_repo_for
@@ -117,17 +117,17 @@ def _outside_runs(o_r: Any, gated: set[str], *, runs: Any) -> dict[str, list[Any
     return lists
 
 
-def outside_gate(o_r: Any, *, ctx: Context) -> Any:
+def outside_gate(o_r: Any, *, runs: CiRuns) -> Any:
     """[(workflow, newest decided run, since, count)] for each workflow on main OUTSIDE the gate whose newest decided
     run is red: not blocking a push, but red, and for how long (the owner, 2026-10-27: a red nobody is shown is a red
     that gets ignored). EVERY workflow file on main is read (audit #7): those in the newest 200 runs from that list,
     the others listed on their own (at most every OUTSIDE_FLOW_RECHECK)."""
     gated = {n for n, _ in red_gate_flows(o_r)}
     out = []
-    for name, mine in _outside_runs(o_r, gated, runs=ctx.runs).items():
+    for name, mine in _outside_runs(o_r, gated, runs=runs).items():
         if name in gated:
             continue
-        ctx.runs.main_runs_of(o_r).outside[name] = mine
+        runs.main_runs_of(o_r).outside[name] = mine
         since, count = red_streak(mine)
         if count:
             decided = next(r for r in mine if r.get("status") == "completed" and r.get("conclusion") in RED_CONCLUSIONS)

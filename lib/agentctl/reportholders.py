@@ -3,7 +3,6 @@
 
 from typing import Any
 from agentctl.core import print_error
-from agentctl.context import Context
 from agentctl.ciwhy import gate_report_only
 from agentctl.redrecord import red_active, red_what
 from agentctl.redunits import gate_red_units, local_units
@@ -21,15 +20,15 @@ class ReportHolders:
     never green on main, with why. Nothing is read when the store cannot tell: the gate's verdict stands without it."""
 
     def __init__(self, o_r: str, gate: list[Row], others: list[Row], lrepo: Any, bsnap: Any, store: Any, summary: bool,
-                 *, ctx: Context) -> None:
+                 *, runs: Any, clock: Any, missing_row_said: set[str], never_green_at: dict[Any, Any]) -> None:
         self.store = store
         self.states: dict[Any, Any] = {}
         self.units_of: dict[Any, list[Any]] = {}
         self.flakes: list[Any] = []
         self.untracked: dict[Any, Any] = {}
         try:  # who holds each red: its item in the store (the tick acts; ci-why only renders)
-            mine = ctx.runs.main_runs_of(o_r)
-            rows = [(n, d, mine.gate.get(n, []), not gate_report_only(o_r, n, d, ctx=ctx)[0]) for n, d, _nw, _s in gate]
+            mine = runs.main_runs_of(o_r)
+            rows = [(n, d, mine.gate.get(n, []), not gate_report_only(o_r, n, d, runs=runs, missing_row_said=missing_row_said)[0]) for n, d, _nw, _s in gate]
             units = gate_red_units(o_r, rows, [(n, r, mine.outside.get(n, []), False) for n, r, _s, _c in others],
                                    rereads=0 if summary else None)
             units += local_units(lrepo) + predict_units(o_r, bsnap)
@@ -37,7 +36,7 @@ class ReportHolders:
                 self.units_of.setdefault((u["workflow"], u["run"].get("databaseId")), []).append(u)
             self.states = red_view_of_units(store, units)
             self.flakes = [it for it in red_active(store).values() if it["data"].get("red_kind") == "flake"]
-            self.untracked = red_untracked_runs(store, o_r, units, ctx=ctx)
+            self.untracked = red_untracked_runs(store, o_r, units, ci_runs=runs, clock=clock, never_green_at=never_green_at)
         except (Exception, SystemExit) as e:  # who is fixing is information: the gate's verdict stands without it
             print_error(f"red: could not tell who is fixing ({str(e)[:160]})")
 

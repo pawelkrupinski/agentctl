@@ -25,7 +25,7 @@ class RedEvidence:
         i = self.item
         if is_terminal("red", i.st):
             return None
-        why = red_retired(i.o_r, i.d, i.t, ctx=i.ctx)
+        why = red_retired(i.o_r, i.d, i.t, runs=i.ctx.runs, clock=i.ctx.clock, retired=i.ctx.caches.retired)
         if not why:
             return None
         red_close(i.store, i.it, "cleared", why)  # its check is gone from main: no run can ever clear it

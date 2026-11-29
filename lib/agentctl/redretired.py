@@ -1,8 +1,7 @@
 # agentctl, part `redretired`: retired checks: a red whose job or workflow no longer exists on main.
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
-from agentctl.context import Context
-from agentctl.clock import epoch_now
+from agentctl.clock import Clock, epoch_now
 import os
 import re
 from typing import Any
@@ -292,13 +291,13 @@ def _retire_fail(o_r, memo):
 class RetiredRun:
     """Why a red run's check is retired, a method per stage: its workflow gone or stale, then its failing jobs gone."""
 
-    def __init__(self, o_r: Any, workflow: Any, run: Any, rid: Any, jobs: Any, now: Any, *, ctx: Context) -> None:
-        self.ctx = ctx
+    def __init__(self, o_r: Any, workflow: Any, run: Any, rid: Any, jobs: Any, now: Any, *, runs: CiRuns, clock: Clock, retired: dict[Any, Any]) -> None:
+        self.runs, self.clock, self.retired = runs, clock, retired
         self.o_r, self.workflow, self.run, self.rid, self.jobs, self.now = o_r, workflow, run, rid, jobs, now
 
     def why(self) -> Any:
         o_r = self.o_r
-        memo = self.ctx.caches.retired
+        memo = self.retired
         self.sha, self.main_date = retire_main(o_r, memo)
         flows = retire_flows(o_r, self.sha, memo)
         self.r = retire_run(o_r, self.rid, memo)
@@ -313,10 +312,10 @@ class RetiredRun:
 
     def stale(self, cpath: Any, ctext: Any) -> Any:
         """"stale: ..." when the workflow made no run on main for RED_STALE_DAYS while main moved, else None."""
-        t = self.now if self.now is not None else self.ctx.clock.time()
+        t = self.now if self.now is not None else self.clock.time()
         if workflow_triggers(ctext) == {"workflow_call"}:
             return None
-        newest = retire_newest(self.ctx.runs, self.o_r, cpath) or self.r
+        newest = retire_newest(self.runs, self.o_r, cpath) or self.r
         at = newest.get("created_at") or self.r.get("created_at")
         days = knob_red_stale_days()
         if at and self.main_date and t - parse_time(at).timestamp() > days * 86400 \
@@ -330,9 +329,9 @@ class RetiredRun:
         if not cjobs:
             return None  # unparseable: the red stays
         head = self.r.get("head_sha") or (self.run or {}).get("headSha")
-        otext = retire_file(self.o_r, head, path, self.ctx.caches.retired) if head else None
+        otext = retire_file(self.o_r, head, path, self.retired) if head else None
         ojobs = retire_jobs_of(otext) if otext else None
-        api_jobs = retire_jobs(self.o_r, self.rid, runs=self.ctx.runs)
+        api_jobs = retire_jobs(self.o_r, self.rid, runs=self.runs)
         names = self.failing_names(api_jobs)
         whys = self.whys(names, cjobs, ojobs, api_jobs) if names else None
         return f"check retired at {self.sha[:10]}: " + "; ".join(whys) if whys else None
@@ -356,26 +355,26 @@ class RetiredRun:
         return whys
 
 
-def red_run_retired(o_r, workflow, run, jobs=None, now=None, *, ctx):
+def red_run_retired(o_r, workflow, run, jobs=None, now=None, *, runs, clock, retired):
     """Why the red run of `workflow` can never clear -- "check retired at <sha>: ..." or "stale: no run since <date>" --
     else None. jobs: its failing jobs' names (default: the run's failed jobs). Anything unread or unparseable: None."""
     rid = (run or {}).get("databaseId") or (run or {}).get("id")
     if not rid or not workflow:
         return None
-    memo = ctx.caches.retired
-    if memo.get(("fail", o_r)) and ctx.clock.time() - memo[("fail", o_r)][0] < RETIRE_FAIL_TTL:
+    memo = retired
+    if memo.get(("fail", o_r)) and clock.time() - memo[("fail", o_r)][0] < RETIRE_FAIL_TTL:
         return None
     try:
-        return RetiredRun(o_r, workflow, run, rid, jobs, now, ctx=ctx).why()
+        return RetiredRun(o_r, workflow, run, rid, jobs, now, runs=runs, clock=clock, retired=retired).why()
     except (Exception, SystemExit) as e:
         _retire_fail(o_r, memo)  # silent (the status line and ci-why call this): the red stays, the reason kept for a look
-        memo[("why", o_r)] = (ctx.clock.time(), f"{workflow} #{(run or {}).get('number')}: {str(e)[:200]}")
+        memo[("why", o_r)] = (clock.time(), f"{workflow} #{(run or {}).get('number')}: {str(e)[:200]}")
         return None
 
 
-def red_retired(o_r, d, now=None, *, ctx):
+def red_retired(o_r, d, now=None, *, runs, clock, retired):
     """red_run_retired for a red item's data (gate and outside reds only: local, stuck, predicted and flake reds have
     probes of their own)."""
     if d.get("red_kind") not in ("gate", "outside"):
         return None
-    return red_run_retired(o_r, d.get("workflow"), d.get("last_run") or {}, d.get("jobs") or [d.get("job")], now, ctx=ctx)
+    return red_run_retired(o_r, d.get("workflow"), d.get("last_run") or {}, d.get("jobs") or [d.get("job")], now, runs=runs, clock=clock, retired=retired)

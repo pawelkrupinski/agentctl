@@ -165,7 +165,7 @@ class OutsideGateTest(unittest.TestCase):
     def test_outside_gate(self):
         def run(A):
             def go(snap):
-                got = A.outside_gate("o/r", ctx=self.ctx)
+                got = A.outside_gate("o/r", runs=self.ctx.runs)
                 mem, lists = snap()
                 return got, mem, lists
             return go
@@ -203,7 +203,7 @@ class JobEverGreenTest(unittest.TestCase):
         def run(A):
             def go(st, o_r, wf, job, runs, now_, mem):
                 try:
-                    got = A.job_ever_green(st, o_r, wf, job, runs, now_, ctx=dataclasses.replace(case_context(), caches=A.Caches(never_green_at=mem)))
+                    got = A.job_ever_green(st, o_r, wf, job, runs, now_, ci_runs=dataclasses.replace(case_context(), caches=A.Caches(never_green_at=mem)).runs, clock=dataclasses.replace(case_context(), caches=A.Caches(never_green_at=mem)).clock, never_green_at=dataclasses.replace(case_context(), caches=A.Caches(never_green_at=mem)).caches.never_green_at)
                 except BaseException as e:
                     got = ("raised", type(e).__name__)
                 return got, dict(mem)

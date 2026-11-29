@@ -8,7 +8,7 @@ from agentctl.core import print_error, run_bounded
 from agentctl.repos import slug
 from agentctl.gatesummary import publish_gate_summary
 from agentctl.context import Context
-from agentctl.cireport import ci_why
+from agentctl.cireport import ci_why, ci_why_reads
 from agentctl.redtickrun import red_tick_repo
 from agentctl.branches import settle_and_route_branch_reds
 from agentctl.gatesnapshot import gate_snapshot
@@ -25,7 +25,7 @@ def gate_publish_cycle(repo: str, store: Any, registry: ConditionRegistry, *, ct
         if not run_bounded("red-tick", lambda: red_tick_repo(repo, store, registry, snap, ctx=ctx), knob_assign_bound(),
                            ctx.caches.bounded):
             print_error("red tick: still running; the gate line is published meanwhile")
-        _red, line = ci_why(o_r, summary=True, snap=snap, repo=repo, store=store, ctx=ctx)
+        _red, line = ci_why(o_r, summary=True, snap=snap, repo=repo, store=store, **ci_why_reads(ctx))
         publish_gate_summary(o_r, line.splitlines()[-1], epoch=snap["at"])
     except (Exception, SystemExit) as e:
         print_error(f"gate summary: skipped ({str(e).replace('agentctl: ', '')[:200]})")

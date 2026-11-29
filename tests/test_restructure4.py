@@ -182,7 +182,7 @@ class RedRetiredTest(unittest.TestCase):
 
         def wrapped(A):
             def call(*args):
-                out = A.red_run_retired(*args, ctx=case_context())
+                out = A.red_run_retired(*args, runs=case_context().runs, clock=case_context().clock, retired=case_context().caches.retired)
                 why = case_context().caches.retired.get(("why", args[0]))
                 return out, why and why[1], ("fail", args[0]) in case_context().caches.retired
             return call
@@ -460,15 +460,15 @@ class Round4BackfillTest(unittest.TestCase):
         try:
             case_context().caches.retired.clear()
             args = ("o/rb", "W", {"databaseId": 7}, ["build"], 1_795_000_000)
-            self.assertIsNone(A.red_run_retired(*args, ctx=case_context()))
+            self.assertIsNone(A.red_run_retired(*args, runs=case_context().runs, clock=case_context().clock, retired=case_context().caches.retired))
             self.assertEqual(len(case_context().caches.retired[("why", "o/rb")][1]), len("W #None: ") + 200)
-            self.assertIsNone(A.red_run_retired(*args, ctx=case_context()))  # within the TTL: not asked again
+            self.assertIsNone(A.red_run_retired(*args, runs=case_context().runs, clock=case_context().clock, retired=case_context().caches.retired))  # within the TTL: not asked again
             self.assertEqual(len(calls), 1)
             case_context().caches.retired[("fail", "o/rb")] = (A.epoch_now() - A.RETIRE_FAIL_TTL - 1, 0)
-            A.red_run_retired(*args, ctx=case_context())  # expired: asked again
+            A.red_run_retired(*args, runs=case_context().runs, clock=case_context().clock, retired=case_context().caches.retired)  # expired: asked again
             self.assertEqual(len(calls), 2)
             case_context().caches.retired[("fail", "o/rb")] = (A.epoch_now() - A.RETIRE_FAIL_TTL + 5, 0)
-            A.red_run_retired(*args, ctx=case_context())  # still inside
+            A.red_run_retired(*args, runs=case_context().runs, clock=case_context().clock, retired=case_context().caches.retired)  # still inside
             self.assertEqual(len(calls), 2)
         finally:
             A.retire_main = saved

@@ -21,7 +21,7 @@ from agentctl.landwatch import WATCH, start_watch, watch_clone, watch_eval, watc
 from agentctl.cleanup import close_worktree
 from agentctl.redfixes import fixes_of
 from agentctl.redopen import red_attach
-from agentctl.cireport import ci_why
+from agentctl.cireport import ci_why, ci_why_reads
 from agentctl.landwatchlook import watch_look
 
 
@@ -253,7 +253,7 @@ class WatchLoop:
         if v and v[0] == "red":
             self.verdict(3, v[1], v[2])
             try:
-                print(ci_why(self.o_r, 4, repo=self.repo, store=self.store, ctx=self.ctx)[1])
+                print(ci_why(self.o_r, 4, repo=self.repo, store=self.store, **ci_why_reads(self.ctx))[1])
             except (Exception, SystemExit) as e:
                 print(f"(agentctl ci-why failed: {e})")
             return 3

@@ -22,6 +22,6 @@ def tick_observation(store: Any, o_r: Any, repo: Any, snap: Any, t: Any, primary
     obs = early_observed(store, o_r, snap, t, obs, early)  # EARLY REDS (redearly.py): failed jobs of running runs
     untracked = {}
     if obs is not None:
-        obs, untracked = red_split_untracked(store, o_r, obs, t, ctx=ctx)
+        obs, untracked = red_split_untracked(store, o_r, obs, t, ci_runs=ctx.runs, clock=ctx.clock, never_green_at=ctx.caches.never_green_at)
         tick_stage("could not note the untracked reds", lambda: red_note_untracked(store, o_r, untracked))
     return obs, untracked

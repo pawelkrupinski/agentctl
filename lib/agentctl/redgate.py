@@ -30,7 +30,7 @@ def newest_decided_main(o_r, workflow, runs):
 def red_gate_snap(o_r, store, *, ctx):
     """Another watched repo's snapshot: its gate workflows only (red-repos.json), read once, into its own MainRuns
     (workflow names repeat across repos: movies has a `Stage NixOS closures` too)."""
-    gate = gate_runs(o_r, red_gate_flows(o_r), ctx=ctx)
+    gate = gate_runs(o_r, red_gate_flows(o_r), runs=ctx.runs)
     fields = ("number", "databaseId", "conclusion", "headSha", "updatedAt")
     latest = {n: {k: d.get(k) for k in fields} for n, d, _nw, _st in gate if d}
     for wf in red_open_flows(o_r, store):  # an open red's own workflow, outside the gate: read so it can clear

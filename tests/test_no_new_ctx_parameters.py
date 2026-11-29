@@ -32,9 +32,8 @@ CEILINGS = {
     "checkpass": 1,
     "checkround": 1,
     "cirefresh": 5,
-    "cireport": 2,
-    "ciwhy": 3,
-    "ciwhycmd": 1,
+    "cireport": 1,
+    "ciwhy": 1,
     "clihandlers": 1,
     "clihandlerslanding": 1,
     "clihandlersloop": 1,
@@ -44,7 +43,6 @@ CEILINGS = {
     "eventprojection": 2,
     "gatecycle": 1,
     "gatepublish": 1,
-    "gaterows": 1,
     "gatesnapshot": 1,
     "govclass": 1,
     "invariants": 1,
@@ -70,8 +68,6 @@ CEILINGS = {
     "landwatchlook": 3,
     "landworktree": 1,
     "notifyurl": 3,
-    "outsideflows": 1,
-    "outsidereport": 2,
     "overlapcheck": 2,
     "processorsetup": 1,
     "queuediff": 2,
@@ -96,7 +92,6 @@ CEILINGS = {
     "redleasecmds": 4,
     "redopen": 1,
     "redpendingcase": 1,
-    "redretired": 3,
     "redseen": 1,
     "redstatus": 3,
     "redstep": 1,
@@ -109,9 +104,7 @@ CEILINGS = {
     "redtickrun": 2,
     "redtickstep": 1,
     "redunblock": 1,
-    "reduntracked": 9,
     "redverify": 3,
-    "reportholders": 1,
     "runsigs": 2,
     "selfci": 2,
     "serverbatchsteps": 1,
@@ -132,7 +125,7 @@ CEILINGS = {
 
 # the SUM of the ceilings (270 before the runs-only readers took `runs`), 276 before 3eecdc3a split `cli` (its 2 became 6 module rows): a split moves ctx parameters
 # between modules, it never adds one, so the sum only falls (lower it with the ceilings it follows)
-TOTAL_CEILING = 219
+TOTAL_CEILING = 198
 
 
 def takes_ctx(fn):

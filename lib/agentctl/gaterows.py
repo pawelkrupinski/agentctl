@@ -2,7 +2,6 @@
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
 from typing import Any, Optional
-from agentctl.context import Context
 from agentctl.redretired import red_run_retired
 from agentctl.gating import GATING_CHECKS_FILE
 from agentctl.ciwhy import gate_from_snap, gate_report_only, gate_runs
@@ -18,18 +17,18 @@ class GateRows:
     explanation. render() fills out (the lines), parts (each row's word for the one-line summary) and red (a row holds a push)."""
 
     def __init__(self, o_r: str, tail: int, repo: Optional[str], summary: bool, snap: Optional[dict[str, Any]],
-                 *, ctx: Context) -> None:
-        self.ctx = ctx
+                 *, runs: Any, clock: Any, retired: dict[Any, Any], missing_row_said: set[str]) -> None:
+        self.runs, self.clock, self.retired, self.missing_row_said = runs, clock, retired, missing_row_said
         self.o_r, self.tail, self.repo, self.summary = o_r, tail, repo, summary
         self.out: list[str] = []
         self.parts: list[str] = []
         self.red = False
-        self.gate: list[Row] = gate_from_snap(snap, runs=ctx.runs) if snap else gate_runs(o_r, ctx=ctx)
+        self.gate: list[Row] = gate_from_snap(snap, runs=runs) if snap else gate_runs(o_r, runs=runs)
         self.explained = explain_reds(o_r, self.gate, summary, tail, repo)
 
     def render(self, holders: ReportHolders) -> None:
         for name, decided, newer, (since, count) in self.gate:
-            nov = self.ctx.runs.main_runs_of(self.o_r).no_verdict.get(name)
+            nov = self.runs.main_runs_of(self.o_r).no_verdict.get(name)
             if nov and not self.summary:
                 self.out.append(f"{name}: newest run {nov['databaseId']} #{nov.get('number')}: NO VERDICT (incomplete: "
                                 "only `verdict complete` failed -- a takes row skipped, cancelled or missing; no red, no "
@@ -46,12 +45,12 @@ class GateRows:
             self.out.append(f"{name}: GREEN ({run})")
             self.parts.append(f"{short_flow(name)} green")
             return
-        retired = red_run_retired(self.o_r, name, decided, ctx=self.ctx)
+        retired = red_run_retired(self.o_r, name, decided, runs=self.runs, clock=self.clock, retired=self.retired)
         if retired:  # its check is gone from main: no run can clear it, it gates nothing and no fixer is offered it
             self.out.append(f"{name}: RETIRED ({run}, {decided['conclusion']}): {retired} -- no red")
             self.parts.append(f"{short_flow(name)} retired")
             return
-        report, why = gate_report_only(self.o_r, name, decided, ctx=self.ctx)
+        report, why = gate_report_only(self.o_r, name, decided, runs=self.runs, missing_row_said=self.missing_row_said)
         if report:  # red only in checks the registry calls unproven: it reports, it holds no push
             self.out.append(f"{name}: RED, REPORT ONLY ({run}, {decided['conclusion']}): {why} ({GATING_CHECKS_FILE}) "
                             "-- holds no push")

@@ -17,7 +17,8 @@ def step_red(store: Any, o_r: Any, repo: Any, snap: Any, facts: Any, key: Any, i
     """One red's step (what it did): untracked, or its run ended or cleared, then its own step. A failure is told and
     stops only this red; a version another writer moved waits for the next tick."""
     try:
-        why = red_active_untracked(store, o_r, it, untracked, obs, t, ctx=ctx)
+        why = red_active_untracked(store, o_r, it, untracked, obs, t, ci_runs=ctx.runs, clock=ctx.clock,
+                                   never_green_at=ctx.caches.never_green_at)
         if why:
             red_untrack(store, it, why)
             return [f"untracked {red_what(it['data'])}: {why}"]

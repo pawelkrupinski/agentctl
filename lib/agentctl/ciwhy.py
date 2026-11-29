@@ -71,7 +71,7 @@ def failed_jobs_verdict(proven: dict[Any, str], failed: list[Any], missing: list
     return True, "report only, unproven: " + ", ".join(unproven) + said
 
 
-def gate_report_only(o_r, name, run, *, ctx):
+def gate_report_only(o_r, name, run, *, runs, missing_row_said):
     """(True, why) when gate workflow `name`'s red run holds no push (gate_report_only_jobs); (False, why) when it gates
     -- also when its jobs or the registry cannot be read (an unread red gates, as the hook's exit 2 does)."""
     if not gated_repo(o_r) or not run or run.get("conclusion") not in RED_CONCLUSIONS:
@@ -80,10 +80,10 @@ def gate_report_only(o_r, name, run, *, ctx):
     try:
         rows = gating_checks(o_r)
         wfile = next((f for n, f in gate_flows(o_r) if n == name), name)
-        jobs = ctx.runs.run_jobs(o_r, rid)
+        jobs = runs.run_jobs(o_r, rid)
     except (Exception, SystemExit) as e:  # SystemExit: NoToken
         return False, f"unread ({str(e)[:120]}): it gates"
-    return remember_report_only(name, rid, gate_report_only_jobs(rows, wfile, jobs), ctx.caches.missing_row_said)
+    return remember_report_only(name, rid, gate_report_only_jobs(rows, wfile, jobs), missing_row_said)
 
 
 def remember_report_only(name: str, rid: str, out: tuple[bool, str], said: set[str]) -> tuple[bool, str]:
@@ -198,21 +198,21 @@ def flows_to_read(o_r: Any, flows: Any, *, runs: Any) -> Any:
     return [(n, n) for n in dict.fromkeys(r["workflowName"] for r in recent)]
 
 
-def gate_runs(o_r, flows=None, *, ctx):
+def gate_runs(o_r, flows=None, *, runs):
     """[(workflow, newest decided run on main | None, newer unfinished run | None, red_streak of its runs)]. flows: the
     workflows to read ([(name, file)]); default a gated repo's registry (gate_flows), else every workflow with a recent
     run on main."""
     out = []
-    for name, wfile in flows_to_read(o_r, flows, runs=ctx.runs):
+    for name, wfile in flows_to_read(o_r, flows, runs=runs):
         # listing: the newest 30 of a gate workflow on main; its newest decided run is read, never an absence
-        runs = ctx.runs.main_runs(o_r, wfile)
-        nv = (lambda r: run_no_verdict(o_r, r, runs=ctx.runs)) if name in NO_VERDICT_FLOWS else (lambda r: False)
-        decided, nov = newest_decided(runs, nv)
-        newer = next((r for r in runs if r.get("status") != "completed"), None)
+        listing = runs.main_runs(o_r, wfile)
+        nv = (lambda r: run_no_verdict(o_r, r, runs=runs)) if name in NO_VERDICT_FLOWS else (lambda r: False)
+        decided, nov = newest_decided(listing, nv)
+        newer = next((r for r in listing if r.get("status") != "completed"), None)
         if newer and decided and newer["databaseId"] < decided["databaseId"]:
             newer = None
-        ctx.runs.main_runs_of(o_r).gate[name], ctx.runs.main_runs_of(o_r).no_verdict[name] = runs, nov
-        out.append((name, decided, newer, red_streak(runs, skip=nv)))
+        runs.main_runs_of(o_r).gate[name], runs.main_runs_of(o_r).no_verdict[name] = listing, nov
+        out.append((name, decided, newer, red_streak(listing, skip=nv)))
     return out
 
 

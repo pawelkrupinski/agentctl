@@ -235,7 +235,7 @@ class CiWhyTest(FakeForge):
         try:
             with contextlib.redirect_stderr(io.StringIO()):
                 self.assertEqual(A.gate_reds("/any", ctx=case_context()), {"41", "91"})
-                gate = {n: d for n, d, _nw, _s in A.gate_runs("pawelkrupinski/movies", ctx=case_context())}
+                gate = {n: d for n, d, _nw, _s in A.gate_runs("pawelkrupinski/movies", runs=case_context().runs)}
         finally:
             A.slug = saved
         takes = dict((f, n) for n, f in A.gate_flows("pawelkrupinski/movies"))["identity-takes.yml"]

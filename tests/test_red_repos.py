@@ -192,7 +192,7 @@ class TickTest(RedReposBase):
         try:
             A.red_gate_flows = lambda o_r: [("Main", "main.yml")]
             A.red_open_flows = lambda o_r, store: seen.append(A.resolve_run(MOVIES, "5", ctx=ctx)[1]["databaseId"]) or []
-            A.gate_runs(MOVIES, [("Main", "main.yml")], ctx=ctx)
+            A.gate_runs(MOVIES, [("Main", "main.yml")], runs=ctx.runs)
             A.red_gate_snap(INFRA, self.st, ctx=ctx)
         finally:
             for n, v in saved.items():
@@ -202,10 +202,10 @@ class TickTest(RedReposBase):
     def test_an_unreadable_repo_is_skipped_and_the_others_still_tick(self):
         saved = A.gate_runs
 
-        def gate_runs(o_r, flows=None, *, ctx):
+        def gate_runs(o_r, flows=None, *, runs):
             if o_r == CORE:
                 raise SystemExit("agentctl: HTTP 403 on bitcashier/core")
-            return saved(o_r, flows, ctx=ctx)
+            return saved(o_r, flows, runs=runs)
         A.gate_runs = gate_runs
         try:
             self.others()

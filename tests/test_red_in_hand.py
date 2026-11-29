@@ -52,7 +52,7 @@ class InHandBase(VerifyWaitBase):
         self.st.acquire(A.red_lease(KEY), "laptop:fixer:oi94", 4 * 3600, 48 * 3600,
                         meta={"kind": "fixer", "worktree": self.wt})
         for name, fake in (("main_workflow_files", lambda o_r: {}), ("red_callable_evidence", lambda *a: None),
-                           ("red_retired", lambda *a, ctx=None: None)):
+                           ("red_retired", lambda *a, **k: None)):
             saved = getattr(A, name)
             setattr(A, name, fake)
             self.addCleanup(setattr, A, name, saved)

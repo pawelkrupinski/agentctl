@@ -20,8 +20,8 @@ def gate_reds(repo: str, *, ctx: Context) -> set[str]:
         if not gated_repo(o_r):
             return set()
         reds = set()
-        for name, decided, _newer, _streak in gate_runs(o_r, ctx=ctx):
-            if decided and decided.get("conclusion") != "success" and not gate_report_only(o_r, name, decided, ctx=ctx)[0]:
+        for name, decided, _newer, _streak in gate_runs(o_r, runs=ctx.runs):
+            if decided and decided.get("conclusion") != "success" and not gate_report_only(o_r, name, decided, runs=ctx.runs, missing_row_said=ctx.caches.missing_row_said)[0]:
                 reds |= {str(decided.get("number")), str(decided.get("databaseId"))} | episode_names(o_r, name, decided, runs=ctx.runs)
         return reds
     except (Exception, SystemExit) as e:  # SystemExit: NoToken

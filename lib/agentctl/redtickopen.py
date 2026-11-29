@@ -27,5 +27,6 @@ def open_observed(store: Any, o_r: Any, repo: Any, t: Any, key: Any, ob: Any, ac
         active[key] = red_attach_obs(store, early_attach(store, it, ob, repo, o_r, t, acts), ob)
     elif (key, str(ob["run"].get("databaseId"))) not in settled_of() \
             and not red_retired(o_r, {"red_kind": ob["red_kind"], "workflow": ob["workflow"],
-                                      "last_run": ob["run"], "jobs": ob["jobs"]}, t, ctx=ctx):
+                                      "last_run": ob["run"], "jobs": ob["jobs"]}, t,
+                                      runs=ctx.runs, clock=ctx.clock, retired=ctx.caches.retired):
         active[key] = early_opened(red_open(store, ob, repo, t, o_r), acts)  # a retired check's run opens no red

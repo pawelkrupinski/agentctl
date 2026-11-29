@@ -16,7 +16,7 @@ def ci_state_refresh(o_r: str, write: bool = True, store: Any = None, *, ctx: Co
     """Read the gate and every other workflow on main once, write the snapshot (unless write=False: ci_state_write
     later), return it. Raises when the gate cannot be read (nothing is written: the old snapshot ages out). store: the
     change items a check/ branch run's owner is read from (none: matched by the worktree holding its commit)."""
-    gate = gate_runs(o_r, ctx=ctx)
+    gate = gate_runs(o_r, runs=ctx.runs)
     snap = {"at": ctx.clock.time(), "repo": o_r, "outside_error": None, "outside": [],
             "gate": gate_snap_rows(o_r, gate, runs=ctx.runs)}
     if gated_repo(o_r):
@@ -33,7 +33,7 @@ def ci_state_refresh(o_r: str, write: bool = True, store: Any = None, *, ctx: Co
 def outside_snap(o_r: str, *, ctx: Context) -> dict[str, Any]:
     try:
         return {"outside": [{"name": n, "decided": r, "since": since, "count": count, "runs": ctx.runs.main_runs_of(o_r).outside.get(n, [])}
-                            for n, r, since, count in outside_gate(o_r, ctx=ctx)]}
+                            for n, r, since, count in outside_gate(o_r, runs=ctx.runs)]}
     except Exception as e:
         return {"outside_error": str(e)[:200]}
 
