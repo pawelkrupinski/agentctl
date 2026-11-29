@@ -6,12 +6,12 @@ from typing import Any, Optional
 from agentctl.repos import movies_repo_path
 from agentctl.superseded import superseded_duty, worktree_change_items
 from agentctl.park import park_duty
-from agentctl.blamerecords import blame_drop_revert_worktree
+from agentctl.orphanledger import Orphan, OrphanLedger
 from agentctl.orphanlands import land_entries_once
 from agentctl.orphans import orphan_candidates
-from agentctl.orphanledger import Orphan, OrphanLedger
 from agentctl.orphanfollow import OrphanFollowUp
 from agentctl.orphanact import OrphanAct
+from agentctl.blameworktree import blame_drop_revert_worktree
 
 
 def orphan_duty(store: Any, repo: Optional[str] = None, dry_run: bool = False, now_: Optional[float] = None) -> list[str]:

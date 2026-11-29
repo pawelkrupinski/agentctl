@@ -5,12 +5,12 @@ from typing import Any, Optional
 import os
 from agentctl.clock import wall_epoch
 from agentctl.worktrees import worktrees
-from agentctl.blamerecords import blame_land_refusal, blame_records
-from agentctl.orphanlands import land_entries_once, orphan_verdict
 from agentctl.orphanrefusal import orphan_refusal
 from agentctl.orphanbusy import owned_or_set_aside, queued_worktrees, worktrees_in_use
-from agentctl.orphantree import candidate_tree, idle
 from agentctl.orphankey import orphan_key
+from agentctl.orphantree import candidate_tree, idle
+from agentctl.orphanlands import land_entries_once, orphan_verdict
+from agentctl.blamerefusal import blame_land_refusal, blame_records
 
 
 def orphan_candidates(repo: str, store: Any, now_: Optional[float] = None, dead: Optional[list[Any]] = None,

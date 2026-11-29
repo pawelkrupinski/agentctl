@@ -5,7 +5,7 @@ from typing import Any
 from agentctl.policy import policy_blocks
 from agentctl.queueslots import queue_verdict
 from agentctl.redland import fix_replay_refusal
-from agentctl.blamerecords import blame_land_refusal
+from agentctl.blamerefusal import blame_land_refusal
 
 
 def tip_refused(st: Any, repo: str, d: str, e: dict[str, Any], tree: Any, commits: Any, base: str,

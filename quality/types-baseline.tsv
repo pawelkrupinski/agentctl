@@ -39,7 +39,10 @@ mypy-errors	batchwaiting	1
 mypy-errors	beats	4
 mypy-errors	blame	39
 mypy-errors	blameopen	11
-mypy-errors	blamerecords	17
+mypy-errors	blamerecords	4
+mypy-errors	blamerefusal	6
+mypy-errors	blamewithdrawn	1
+mypy-errors	blameworktree	6
 mypy-errors	branches	17
 mypy-errors	branchinputs	14
 mypy-errors	branchreds	4

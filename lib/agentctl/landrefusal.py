@@ -5,7 +5,7 @@ from typing import Any
 from agentctl.core import branch_of, remote
 from agentctl.trailers import do_not_land, held_commit
 from agentctl.waiting import waiting_commits
-from agentctl.blamerecords import blame_land_refusal, blame_records_quiet
+from agentctl.blamerefusal import blame_land_refusal, blame_records_quiet
 
 
 def landing_refusal(repo: Any, head: Any, store: Any, release_hold: bool) -> Any:
