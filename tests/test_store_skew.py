@@ -5,7 +5,7 @@ ssh stream queued every other request behind them. Meanwhile ci-runner, pinned t
 red, answered the laptop's new `record_events` with 404 every tick, and the client re-sent its 88 KB page each time.
 These tests hold: the open reads cross filtered by the store; a call the store lacks is said once as version skew and
 not re-sent; `status` / `land status` fail fast naming the store; WU says when the tunnel listens but nothing answers."""
-import contextlib, io, os, socket, sys, time, unittest
+import contextlib, io, os, shutil, socket, subprocess, sys, tempfile, time, unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -117,6 +117,13 @@ class FailFastTest(Phase2Base):
         saved = A.STORE_WAITED_TIMEOUT
         A.STORE_WAITED_TIMEOUT = 1
         self.addCleanup(setattr, A, "STORE_WAITED_TIMEOUT", saved)
+        # `land status` resolves its clone from the cwd: the test runs inside a checkout of its own, so it never depends
+        # on where the suite was started (a git archive snapshot is no checkout, and the movies clone is a fake here)
+        checkout = tempfile.mkdtemp(prefix="skew-checkout-")
+        subprocess.run(["git", "init", "-q", checkout], check=True)
+        self.addCleanup(shutil.rmtree, checkout, True)
+        self.addCleanup(os.chdir, os.getcwd())
+        os.chdir(checkout)
 
     def run_main(self, argv):
         out, errs = io.StringIO(), io.StringIO()

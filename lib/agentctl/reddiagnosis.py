@@ -66,7 +66,7 @@ def _landed_diagnoses(store: Any, d: dict[str, Any]) -> list[Any] | None:
         return None
 
 
-def red_diagnosis_step(store, it, row, snap, repo, o_r, t):
+def red_diagnosis_step(store: Any, it: dict[str, Any], row: Any, snap: Any, repo: Any, o_r: Any, t: float) -> list[str]:
     """A leased red's landed `Diagnoses-Red:` changes: each dispatched once to collect its evidence, and the first
     decided run after that dispatch told to the holder. The lines it did."""
     d = it["data"]

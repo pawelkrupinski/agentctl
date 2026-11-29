@@ -372,7 +372,7 @@ def red_run_retired(o_r, workflow, run, jobs=None, now=None, *, runs, clock, ret
         return None
 
 
-def red_retired(o_r, d, now=None, *, runs, clock, retired):
+def red_retired(o_r: Any, d: dict[str, Any], now: Any = None, *, runs: Any, clock: Any, retired: Any) -> Any:
     """red_run_retired for a red item's data (gate and outside reds only: local, stuck, predicted and flake reds have
     probes of their own)."""
     if d.get("red_kind") not in ("gate", "outside"):

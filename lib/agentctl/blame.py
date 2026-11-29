@@ -153,7 +153,7 @@ def blame_unproven(d, b):
     return _parent_unproven(b)
 
 
-def blame_step(store, it, repo, o_r, t):
+def blame_step(store: Any, it: dict[str, Any], repo: Any, o_r: Any, t: float) -> Any:
     """One step of a probing red's culprit search (the red tick, before its offer step). Returns act lines, or None when
     the red is not probing."""
     b = it["data"].get("blame") or {}

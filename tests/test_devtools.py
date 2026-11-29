@@ -417,6 +417,20 @@ class StatsTest(unittest.TestCase):
         self.assertGreater(out["now"]["lines"], out["start"]["lines"])
 
 
+class ModulesManifestTest(unittest.TestCase):
+    def test_every_module_file_of_the_package_is_in_modules_and_nothing_else_is(self):
+        """MODULES is the manifest the tests' view and mypy read: a module file outside it is silently unmeasured."""
+        lib = os.path.join(ROOT, "lib", "agentctl")
+        files = {f[:-3] for f in os.listdir(lib) if f.endswith(".py") and f != "__init__.py"}
+        listed = partlist.module_list(lib)
+        self.assertEqual(sorted(files - set(listed)), [], "module files missing from MODULES")
+        self.assertEqual(sorted(set(listed) - files), [], "MODULES names with no file")
+        self.assertEqual(len(listed), len(set(listed)), "a module listed twice")
+        self.assertEqual(listed, partlist.import_order(lib, listed), "MODULES is not in import order")
+        empty = [f for f in sorted(files) if os.path.getsize(os.path.join(lib, f"{f}.py")) == 0]
+        self.assertEqual(empty, [], "an empty module file")
+
+
 class SelfPushTest(unittest.TestCase):
     """devtools/selfpush.py: one lock, fetch, rebase, push; the pre-push hook (a counting fake) runs once per push."""
 

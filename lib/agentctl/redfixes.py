@@ -289,7 +289,7 @@ def _reaching_commit(repo: Any, base: Any, head: Any, d: Any, *, runs: RunsReade
     return next((sha for sha in (got.stdout.split() if got.returncode == 0 else []) if fix_reaches_red(repo, sha, d, runs=runs)), None)
 
 
-def red_run_on_way(d, snap, repo, *, runs):
+def red_run_on_way(d: dict[str, Any], snap: Any, repo: Any, *, runs: Any) -> Any:
     """(run, sha): an undecided run on main of red d's workflow, newer than its failing run, containing a commit since
     that run's head that reaches its failing job (fix_reaches_red) -- a fix landed with no Fixes-Red, which that run
     will prove or refute. None when there is none (or the clone cannot tell)."""

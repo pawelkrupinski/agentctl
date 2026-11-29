@@ -48,7 +48,7 @@ def probe_red_newer_verdict(a, store):
     return True, f"{a.get('workflow')} #{last.get('number')} {last.get('conclusion')}, no longer this failure"
 
 
-def red_old_run(d, t):
+def red_old_run(d: dict[str, Any], t: float) -> float:
     """The age of an outside red's newest failing run when it is older than RED_OLD_RUN and not yet re-checked, else 0."""
     if d.get("red_kind") != "outside" or d.get("old_checked"):
         return 0
@@ -59,7 +59,7 @@ def red_old_run(d, t):
     return age if age > knob_red_old_run() else 0
 
 
-def red_resolve_old(store, it, age, o_r, repo, t):
+def red_resolve_old(store: Any, it: dict[str, Any], age: float, o_r: Any, repo: Any, t: float) -> Any:
     """A dispatchable workflow is run again on main (fix-pending: verify) -- green verifies it, the same failure makes it
     an ordinary red. One that no fresh run can check (no workflow_dispatch, its file gone from main, or the dispatch
     refused) returns None: it stays an ordinary red, offered and dispatched like any other. It is never RETIRED:

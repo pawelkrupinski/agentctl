@@ -69,7 +69,7 @@ def _callers_passed(repo: Any, first: str, callers: list[str], snap: Any) -> lis
                   if last.get("conclusion") == "success" and contains_local(repo, first, last.get("headSha")))
 
 
-def red_callable_evidence(d, snap, repo, o_r):
+def red_callable_evidence(d: dict[str, Any], snap: Any, repo: Any, o_r: Any) -> str | None:
     """For an outside red of a workflow that on main runs only when called (snap's callable_only): the line proving it
     fixed, else None. Proof is BOTH: its file changed on main since the failing run (the first such commit C), and a
     caller's newest decided run on main that contains C passed -- the forge expands the called file into the caller's

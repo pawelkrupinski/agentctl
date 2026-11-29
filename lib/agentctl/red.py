@@ -223,7 +223,7 @@ def red_picture(d):
             "early": d.get("early") or {}}
 
 
-def red_put_offer(store, it):
+def red_put_offer(store: Any, it: dict[str, Any]) -> Any:
     d = it["data"]
     pri = RED_PRIORITY["flake"] if d.get("red_kind") == "flake" else RED_PRIORITY["gate"] if d.get("gate") else \
         RED_PRIORITY["outside"]
@@ -238,7 +238,7 @@ def red_put_offer(store, it):
 # revoked: the red stays in hand until its verification run decides it (green: FIX OK, the holder released; the same
 # failure: FIX FAILED, back to that holder, leased). A gate red keeps its own enforcement (FIX REPLAY: refused
 # without a replay, or its `none — <why>`): its fix is taken as proven, as before.
-def red_fix_proven(store, d, fix):
+def red_fix_proven(store: Any, d: dict[str, Any], fix: dict[str, Any] | None) -> bool:
     """Whether red data d's fix is proven before landing: a gate red's (its own enforcement), else a change whose
     `replays` holds one agentctl ran with base=FAIL head=PASS."""
     if d.get("gate"):
@@ -258,7 +258,7 @@ def red_keep_holder(row: Any, text: str) -> None:
             pass
 
 
-def red_stop_holder(store, key, why, outcome, force=False):
+def red_stop_holder(store: Any, key: str, why: str, outcome: str, force: bool = False) -> str | None:
     """Revoke the red's lease (its holder's next renewal answers lost) and tell its worktree. A REVIVED LANDER (lease
     tier `lander`, blame.py) is spared unless force: the revert is the red's fix, and the lander's work -- its change
     re-applied with its fix -- goes on after it; only a refuted revert (the culprit was wrong) stops it."""
@@ -284,7 +284,7 @@ def write_red_stop(wt: Any, why: str) -> None:
                 f.write(f"STOP: {why} (agentctl red, {ts()}); remove this file with your worktree.\n")
 
 
-def red_close(store, it, to, text):
+def red_close(store: Any, it: dict[str, Any], to: str, text: str) -> Any:
     store.close_offer(f"red:{it['id']}", to)
     holder = red_stop_holder(store, it["data"]["key"], text, f"red {to}")
     line = f"RED {to.upper()}: {red_what(it['data'])}: {text}" + (f"; told to stop: {holder}" if holder else "")

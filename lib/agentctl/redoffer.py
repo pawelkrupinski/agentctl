@@ -59,7 +59,8 @@ def _offer_terms(d: dict[str, Any], tier: str, deadline: Any, escalate: bool, qu
     return sev, aud, verdict, data
 
 
-def red_offer(store, it, text, data=None, repo=None, escalate=False, verdict=None, tail=None, quiet=False):
+def red_offer(store: Any, it: dict[str, Any], text: str, data: dict[str, Any] | None = None, repo: Any = None,
+              escalate: bool = False, verdict: Any = None, tail: Any = None, quiet: bool = False) -> Any:
     """Into `offered`, with its tier from the ladder, its deadline and its offer (the picture a taker gets). quiet: a
     re-offer that is no escalation (its culprit decided: blame.py)."""
     d = {**it["data"], **(data or {})}

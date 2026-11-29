@@ -69,6 +69,6 @@ def red_linked_kept(store: Any, it: Any, row: Any, fix: Any, live: bool) -> tupl
 # ended lease at every tick, since the re-offer (a self-transition) keeps the item's entered_at -- and "3 launches in
 # a row" twice made a CRASH LOOP and then BLOCKED ON OWNER, with no fixer started after the first. The epoch of the
 # lease whose end the red read is kept (`ended_lease`); that end is never read again.
-def red_lease_read(d, row):
+def red_lease_read(d: dict[str, Any], row: dict[str, Any] | None) -> bool:
     """True when the red's history already holds the end of this lease (its epoch)."""
     return bool(row) and row.get("epoch") is not None and d.get("ended_lease") == row.get("epoch")
