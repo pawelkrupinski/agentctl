@@ -41,5 +41,5 @@ def offer_undispatchable_why(po: str, prepo: Any, other_repo: bool) -> str | Non
         return f"no clone of {po} on this machine (red-repos.json `clone`)"
     gap = claude_trust_gap(prepo)
     # never a launch claude refuses: said on its offer, dispatched once trusted -- the owner was asked when the repo was
-    # registered (fixersession.py trust_asks), never once per offer
+    # registered (fixertrust.py trust_asks), never once per offer
     return f"NOT DISPATCHABLE: {gap}" if gap else None

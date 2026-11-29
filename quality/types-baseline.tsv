@@ -120,10 +120,11 @@ mypy-errors	fixerleases	6
 mypy-errors	fixeroutcome	1
 mypy-errors	fixerprompt	4
 mypy-errors	fixerresume	5
-mypy-errors	fixersession	17
+mypy-errors	fixersession	15
 mypy-errors	fixersessionrun	7
 mypy-errors	fixertask	8
 mypy-errors	fixertold	2
+mypy-errors	fixertrust	2
 mypy-errors	fixerworktree	1
 mypy-errors	fixreplay	9
 mypy-errors	fixreplayrefusal	4
@@ -446,7 +447,7 @@ mypy-errors	storeauth	22
 mypy-errors	storecmd	10
 mypy-errors	storemetrics	3
 mypy-errors	storestate	6
-mypy-errors	storetoken	46
+mypy-errors	storetoken	43
 mypy-errors	strandedchanges	2
 mypy-errors	stuckruns	4
 mypy-errors	suitecmd	2
@@ -457,6 +458,7 @@ mypy-errors	syncsteps	2
 mypy-errors	tickservice	4
 mypy-errors	tickstate	1
 mypy-errors	tokenrecovery	2
+mypy-errors	tokensocket	3
 mypy-errors	tools	15
 mypy-errors	trailers	2
 mypy-errors	treereview	6

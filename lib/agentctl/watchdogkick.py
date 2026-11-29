@@ -12,7 +12,7 @@ from agentctl.launchd import SERVICE_LABEL, launchctl
 from agentctl.agewords import fmt_age
 from agentctl.paths import state_root
 from agentctl.beats import beat_age, beat_path
-from agentctl.storetoken import TOKEN_SHAPE, hand_token, processor_sock, token_request
+from agentctl.tokensocket import TOKEN_SHAPE, hand_token, processor_sock, token_request
 from agentctl.invariantw2 import watchdog_state
 
 

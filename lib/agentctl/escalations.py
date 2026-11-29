@@ -332,7 +332,7 @@ def offer_waits(store: Any, t: float, launcher: EscalationLauncher, off: dict[st
 
 def repo_waits(launcher: EscalationLauncher, route: EscalationRoute) -> Optional[str]:
     """Why no session can start in the route's repo here: no clone, or claude does not trust it (NOT DISPATCHABLE:
-    said on the offer, no try counted; the owner is asked once, fixersession.py trust_asks)."""
+    said on the offer, no try counted; the owner is asked once, fixertrust.py trust_asks)."""
     path = launcher.repo_path(route.repo)
     if not path:
         return f"no clone of {route.repo} on this machine"

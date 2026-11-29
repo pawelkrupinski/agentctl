@@ -1,11 +1,11 @@
 # agentctl, part `testtmp`: the test suite's temp leftovers: where they are, when one is old and not in use, their sweep
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
-from agentctl.clock import wall_epoch
 import glob
 import os
 from typing import Optional
-from agentctl.storetoken import token_sock_path
+from agentctl.clock import wall_epoch
+from agentctl.tokensocket import token_sock_path
 
 
 TEST_TMP_MAX_AGE = 3600

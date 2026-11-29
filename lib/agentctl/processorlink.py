@@ -11,11 +11,10 @@ from agentctl.selfcode import TOOL_PATH
 from agentctl.core import print_error, spawn_detached
 from agentctl.repos import slug
 from agentctl.waitingdir import waiting_state
-from agentctl.storetoken import (
-    TOKEN_REQUEST, TOKEN_SHAPE, detached_env, hand_token, token, token_back, token_env_name, token_ns,
-    token_sock_path)
 from agentctl.owned import Owned
 from agentctl.ports import TimeSource
+from agentctl.tokensocket import TOKEN_REQUEST, TOKEN_SHAPE, hand_token, token_sock_path
+from agentctl.storetoken import detached_env, token, token_back, token_env_name, token_ns
 
 
 def processor_owned(d: str, repo: str | None = None) -> Owned:

@@ -1177,7 +1177,7 @@ agent must be assigned to it".
   the pass it happens; the owner-decisions hook and the status line drop it with it (a blocked-external red with no
   block reads `re-offering`, never BLOCKED ON OWNER). ONE ENTRY PER ASK: an owner ask is keyed by its content too
   (alerts.py `alert_ask_digest`), so the same question under another item merges into the live entry.
-- **Workspace trust is asked when a repo is registered (fixersession.py `trust_asks`, 2026-11-19).** The laptop's sync checks
+- **Workspace trust is asked when a repo is registered (fixertrust.py `trust_asks`, 2026-11-19).** The laptop's sync checks
   every red-repos.json clone's claude trust each pass; an untrusted one is ONE `[tty-trust]` owner ask (item
   `trust:<path>`), asked once per gap, retracted once trusted -- never 21 minutes into a red, nor once per flap of its
   offer reason (the dispatcher's NOT DISPATCHABLE stays on the offer, out of the inbox).

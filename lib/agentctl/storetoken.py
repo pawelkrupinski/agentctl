@@ -5,20 +5,18 @@ import contextlib
 import os
 import re
 import sys
-import time
 from typing import Any
-from agentctl.statefile import note_failure
 from agentctl.clock import epoch_now
-from agentctl.storeknobs import TOKEN_MISSING_SUMMARY, knob_sock_dir, knob_token_summary
+from agentctl.storeknobs import TOKEN_MISSING_SUMMARY, knob_token_summary
 from agentctl.blameknobs import knob_no_secrets
 from agentctl.fixerknobs import knob_detached, knob_interactive
 from agentctl.core import HOME, _tokens, print_error, on_ci_runner, process_cache, run_cmd
 from agentctl.tokenerrors import NoReadAccess, NoToken
 from agentctl.ghapp import ghapp_config, ghapp_enabled, ghapp_token
-from agentctl.repos import movies_repo_path, slug
-from agentctl.waitingdir import waiting_state
+from agentctl.repos import slug
 from agentctl.agewords import fmt_age
 from agentctl.paths import claude_session_id
+from agentctl.tokensocket import TOKEN_SHAPE, hand_token, processor_sock, token_request
 
 
 def token_ns(o_r):
@@ -87,11 +85,6 @@ def token_from_processor(o_r: str) -> str | None:
         return None
 
 
-def processor_sock() -> str:
-    """The movies processor's token socket on this host."""
-    return token_sock_path(waiting_state(movies_repo_path())[0])
-
-
 def seed_processor(tok: str) -> None:
     """A token this process just read from the vault goes to the processor too when it listens and holds none (THE
     TOKEN HAND-OFF): any command allowed to run `secrets` -- an agent's ci-why or inbox in its Claude Code session, not
@@ -105,29 +98,6 @@ def seed_processor(tok: str) -> None:
             hand_token(path, tok)
     except (Exception, SystemExit) as e:
         print_error(f"the processor was not handed the token ({str(e)[:160]})")
-
-
-def token_request(path, timeout=3):
-    """Ask the processor's socket for the token; its answer ('' when it holds none). The processor answers as soon as
-    it has read the request and closes its end, so by the time this side half-closes, the connection may already be
-    gone: on macOS shutdown() then raises ENOTCONN (test_token flaked on it under load, and a real lookup returned
-    no token). The half-close is only a courtesy -- the answer is already in this socket's buffer -- so it may fail."""
-    import socket
-    with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as s:
-        s.settimeout(timeout)
-        s.connect(path)
-        s.sendall(TOKEN_REQUEST)
-        try:
-            s.shutdown(socket.SHUT_WR)
-        except OSError as e:
-            note_failure("token socket shutdown failed", e)
-        chunks = []
-        while True:
-            b = s.recv(4096)
-            if not b:
-                break
-            chunks.append(b)
-        return b"".join(chunks).decode().strip()
 
 
 def red_read_token(o_r):
@@ -276,38 +246,5 @@ def token_env(o_r, env=None):
             except (Exception, SystemExit) as e:
                 print_error(f"no token for {o_r} ({str(e)[:160]}); the command runs on its own auth")
     return env
-
-
-# THE TOKEN HAND-OFF. The processor as a launchd service, or detached once its land exits, gets no answer from the vault
-# (an unlock belongs to the session that made it). So it listens on a unix socket (0600, in a 0700 directory) and a
-# process that can read the vault -- every `land` that joins `waiting`, `land status` / `release`, any command whose
-# token() read the vault (seed_processor), and the watchdog's kick (kick_processor) -- hands it the token. It lives only in the processor's memory and environment (a re-exec keeps it; the push's hook and the watches it
-# starts inherit it), never on disk. Until it has one, the gate is unread: taken as red, said once in the inbox.
-def token_sock_path(d: str) -> str:
-    import hashlib
-    base = knob_sock_dir() or f"/tmp/agentctl-{os.getuid()}"  # short: a socket path is <= 104 bytes
-    return os.path.join(base, hashlib.sha1(os.path.abspath(d).encode()).hexdigest()[:12] + ".sock")
-
-
-TOKEN_SHAPE = re.compile(r"[\w.~+/=-]{8,512}")
-
-
-TOKEN_REQUEST = b"?token\n"  # a client asking the processor for its token (not shaped like one)
-
-
-def hand_token(path, tok):
-    """Ask the processor at socket `path` for the token it holds and hand it `tok` when it holds another or none: True
-    when handed over, False when it already held it, None when nothing answered."""
-    import socket
-    try:
-        if token_request(path) == tok:
-            return False
-        with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as s:
-            s.settimeout(3)
-            s.connect(path)
-            s.sendall(tok.encode())
-        return True
-    except OSError:
-        return None
 
 

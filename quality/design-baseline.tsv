@@ -274,7 +274,6 @@ effect	lib/agentctl/storeknobs.py	1
 effect	lib/agentctl/storestate.py:network	1
 effect	lib/agentctl/storetoken.py	1
 effect	lib/agentctl/storetoken.py:files	3
-effect	lib/agentctl/storetoken.py:network	2
 effect	lib/agentctl/supersedecmd.py:files	2
 effect	lib/agentctl/superseded.py:files	2
 effect	lib/agentctl/sweepcmd.py:files	2
@@ -283,6 +282,7 @@ effect	lib/agentctl/testtmp.py	1
 effect	lib/agentctl/testtmp.py:files	7
 effect	lib/agentctl/tickservice.py:files	4
 effect	lib/agentctl/timefmt.py	1
+effect	lib/agentctl/tokensocket.py:network	2
 effect	lib/agentctl/tools.py:files	6
 effect	lib/agentctl/treereview.py:files	1
 effect	lib/agentctl/tunnel.py:network	1
@@ -470,10 +470,10 @@ mixed	lib/agentctl/fixersession.py:bg_turn	3
 mixed	lib/agentctl/fixersession.py:bg_turn_over	10
 mixed	lib/agentctl/fixersession.py:claude_trust_gap	8
 mixed	lib/agentctl/fixersession.py:store_reauth	5
-mixed	lib/agentctl/fixersession.py:trust_asks	7
 mixed	lib/agentctl/fixersessionrun.py:FixerSessionRun.limit_stop	3
 mixed	lib/agentctl/fixersessionrun.py:FixerSessionRun.start	6
 mixed	lib/agentctl/fixersessionrun.py:FixerSessionRun.unclaimed_stop	7
+mixed	lib/agentctl/fixertrust.py:trust_asks	7
 mixed	lib/agentctl/fixerworktree.py:dispatch_worktree	7
 mixed	lib/agentctl/fixreplay.py:fix_replay_once	3
 mixed	lib/agentctl/forge.py:forge_workflow_names	7
@@ -771,7 +771,6 @@ mixed	lib/agentctl/storeauth.py:store_secret	4
 mixed	lib/agentctl/storecmd.py:store_alive_beat	3
 mixed	lib/agentctl/storestate.py:mirror_state	3
 mixed	lib/agentctl/storestate.py:note_store_error	4
-mixed	lib/agentctl/storetoken.py:hand_token	3
 mixed	lib/agentctl/storetoken.py:interactive_foreground	10
 mixed	lib/agentctl/storetoken.py:secrets_bin	4
 mixed	lib/agentctl/storetoken.py:seed_processor	4
@@ -779,7 +778,6 @@ mixed	lib/agentctl/storetoken.py:token	8
 mixed	lib/agentctl/storetoken.py:token_env	6
 mixed	lib/agentctl/storetoken.py:token_from_processor	6
 mixed	lib/agentctl/storetoken.py:token_missing	5
-mixed	lib/agentctl/storetoken.py:token_request	4
 mixed	lib/agentctl/supersedecmd.py:_mark_superseded	5
 mixed	lib/agentctl/supersedecmd.py:cmd_supersede	7
 mixed	lib/agentctl/supersedecmd.py:resolve_successor	4
@@ -794,6 +792,8 @@ mixed	lib/agentctl/tickservice.py:_service_status	6
 mixed	lib/agentctl/tickservice.py:waiting_service	4
 mixed	lib/agentctl/tickstate.py:write_snapshot	8
 mixed	lib/agentctl/timefmt.py:age_since	5
+mixed	lib/agentctl/tokensocket.py:hand_token	3
+mixed	lib/agentctl/tokensocket.py:token_request	4
 mixed	lib/agentctl/tools.py:check_java	7
 mixed	lib/agentctl/tools.py:cmd_state	8
 mixed	lib/agentctl/tools.py:export_lines	5
@@ -844,8 +844,6 @@ mixed	quality/tools.py:relock	6
 mixed	quality/typecheck.py:concatenate	3
 mixed	quality/typecheck.py:mypy_errors	4
 fanout	lib/agentctl/conditions.py	11
-fanout	lib/agentctl/fixersession.py	11
 fanout	lib/agentctl/redcommands.py	10
 fanout	lib/agentctl/storeapi.py	10
-fanout	lib/agentctl/storetoken.py	10
 distance	lib/agentctl	0.99

@@ -61,7 +61,7 @@ def _probe_change(st: Any, item: str, e: dict[str, Any], t: float) -> Probed:
 
 
 def _probe_trust(st: Any, item: str, e: dict[str, Any], t: float) -> Probed:
-    """The owner was asked to trust a clone (fixersession.py trust_asks)."""
+    """The owner was asked to trust a clone (fixertrust.py trust_asks)."""
     return ("claude trusts it now" if not claude_trust_gap(item[len(TRUST_ASK_PREFIX):]) else None), None
 
 
