@@ -19,12 +19,6 @@ from harness import fixed_machine  # noqa: E402,F401 (puts lib on the path)
 NOW = 1_000_000.0
 
 
-class FakeTime:
-    @staticmethod
-    def time():
-        return NOW
-
-
 def admit_row(cls, waited, at=NOW - 100):
     return {"class": cls, "waited": waited, "at": at, "end": at}
 
@@ -69,7 +63,7 @@ def run_gov(module, script):
             "gov_usage": lambda days: usage,
             "gov_measured_cores": lambda job, rows, machine_cores: None if job == "unmeasured" else 2.0,
             "gov_dir": lambda: gdir,
-            "epoch_now": FakeTime.time,
+            "epoch_now": lambda: NOW,
         }
         for name, fake in patches.items():
             for holder in bound_in(module, name):

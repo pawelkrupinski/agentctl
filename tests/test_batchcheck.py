@@ -14,6 +14,7 @@ from unittest import mock
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from test_agentctl import A  # noqa: E402,F401 (puts lib on the path)
+from fake_clock import FakeClock  # noqa: E402
 from harness import case_context  # noqa: E402
 
 REDGATE_OUT = "NOT LANDED: main is red: only a fix"
@@ -43,11 +44,6 @@ class FakeHold:
 
     def release(self):
         self.log.append(f"release {self.name}")
-
-
-class FakeClock:
-    def time(self):
-        return 1000.0
 
 
 def run_check_batch(module, script):
@@ -99,7 +95,7 @@ def run_check_batch(module, script):
             for part in BATCH_PARTS:
                 if hasattr(part, name):
                     stack.enter_context(mock.patch.object(part, name, fake))
-        result = module.check_batch("REPO", "b1", FakeClock(), FakeBatchStore(log, script), machine=case_context().machine, runs=case_context().runs)
+        result = module.check_batch("REPO", "b1", FakeClock(1000.0), FakeBatchStore(log, script), machine=case_context().machine, runs=case_context().runs)
     return result, log
 
 
