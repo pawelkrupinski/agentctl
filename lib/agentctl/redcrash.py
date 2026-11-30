@@ -43,13 +43,18 @@ def launch_failure(outcome: Any) -> str | None:
     return " ".join(m.group(1).split()) if m else None
 
 
+def last_words(h: dict[str, Any]) -> str:
+    """The last non-blank line a launch's wrapper said (its history entry's notes), or ""."""
+    lines = [line.strip() for line in str(h.get("notes") or "").splitlines() if line.strip()]
+    return lines[-1] if lines else ""
+
+
 def launch_cause(h: dict[str, Any]) -> str:
     """WHY one launch died, as a comparable line: what `claude --bg` refused, or the outcome and the last line the wrapper
     said, lowercased with every id, number and path reduced to `#` -- so two launches dying of one thing read alike."""
     out = re.sub(r"^(?:NOT STARTED: )+", "", str(h.get("outcome") or ""))
     failed = launch_failure(h.get("outcome"))
-    last = [l.strip() for l in str(h.get("notes") or "").splitlines() if l.strip()]
-    text = failed if failed is not None else f"{out} {last[-1] if last else ''}"
+    text = failed if failed is not None else f"{out} {last_words(h)}"
     return " ".join(re.sub(r"[0-9a-f]{6,}|\d+|/\S+", "#", text.lower()).split())[:300]
 
 
@@ -103,8 +108,8 @@ def red_crash_launches(streak):
         if failed is not None:
             why = f"LAUNCH FAILED: {failed[:300]}"
         else:
-            last = [l.strip() for l in str(h.get("notes") or "").splitlines() if l.strip()]
-            why = str(h.get("outcome"))[:400] + (f" -- {last[-1][:100]}" if last else "")  # a dead wrapper's last words
+            last = last_words(h)
+            why = str(h.get("outcome"))[:400] + (f" -- {last[:100]}" if last else "")
         out.append(f"{str(h.get('at'))[11:16]}Z {why}")
     return "; ".join(out)
 
