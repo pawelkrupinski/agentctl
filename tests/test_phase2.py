@@ -219,6 +219,20 @@ class SubmitTest(Phase2Base):
         texts = [str(e.get("text")) for e in A.process_store().item_events("change", r["id"])]
         self.assertTrue(any(why in t for t in texts), texts)
 
+    def test_a_failed_precheck_inbox_write_is_noted_on_the_item_over_the_remote_store(self):
+        """The laptop's `land` runs the precheck against RemoteStore, which has no merge_item (a server-only call): the
+        note of a failed inbox write raised AttributeError, was swallowed, and the verdict was "on its item only" while
+        the item said nothing (review 2026-11-30). It is a compare-and-set over the client's own calls."""
+        head = "f" * 40
+        r = self.remote.submit({"worktree": "/Users/p/projects/movies-wt-p", "branch": "p", "head": head,
+                                "commits": [head], "base": "b" * 40})
+        self.remote.update_item("change", r["id"], self.remote.item("change", r["id"])["version"],
+                                {"precheck": {"outcome": "refused", "duration_s": 3.0}})
+        a = argparse.Namespace(entry=r["id"])
+        A._inbox_failure_noted(a, self.remote, "disk full")
+        pre = self.st.item("change", r["id"])["data"]["precheck"]
+        self.assertEqual(pre, {"outcome": "refused", "duration_s": 3.0, "inbox_error": "disk full"})
+
     def test_land_keeps_a_change_in_the_outbox_while_the_store_is_down_and_the_sync_sends_it(self):
         down = A.RemoteStore("http://127.0.0.1:9", "tok-pawel", timeout=2)
         e = {"id": "20261029-0101-wt-y-0000aa", "worktree": "/w/y", "head": "d" * 40, "commits": ["d" * 40]}

@@ -6,6 +6,7 @@ import glob
 import os
 from typing import Any
 from agentctl.clock import Clock
+from agentctl.statemachines import StaleVersion
 from agentctl.core import git, print_error
 from agentctl.paths import scratch, state_root
 from agentctl.inboxentry import inbox_write
@@ -47,11 +48,21 @@ def keep_log(eid: str, out: str) -> str | None:
 
 
 def _inbox_failure_noted(a: Any, store: Any, why: str) -> None:
-    """The failed inbox write on the change's item (`precheck.inbox_error`); never fatal."""
+    """The failed inbox write on the change's item (`precheck.inbox_error`); never fatal. A compare-and-set over the
+    client's own calls (the laptop's store is RemoteStore: merge_item is the server's alone), read again when the item
+    moved meanwhile."""
     try:
-        item = store.item("change", a.entry) or {}
-        pre = dict((item.get("data") or {}).get("precheck") or {})
-        store.merge_item("change", a.entry, {"precheck": {**pre, "inbox_error": why}})
+        for _ in range(3):
+            item = store.item("change", a.entry)
+            if not item:
+                return
+            pre = dict((item.get("data") or {}).get("precheck") or {})
+            try:
+                store.update_item("change", a.entry, item["version"], {"precheck": {**pre, "inbox_error": why}})
+                return
+            except StaleVersion:
+                continue
+        print_error(f"the inbox failure of {a.entry} could not be noted on its item (it kept moving)")
     except (Exception, SystemExit) as e:
         print_error(f"the inbox failure of {a.entry} could not be noted on its item ({e})")
 
