@@ -2148,6 +2148,50 @@ class StuckLimitTest(unittest.TestCase):
         self.assertTrue(out[0].get("queued"), out)
         self.assertEqual(A.stuck_obs({"stuck": out}), {})
 
+    def held_page(self, label, running=(), run=5):
+        """A runner page with no runner serving `label` (ci-runner's scheduler starts its runners on demand) and
+        run #`run`'s job waiting on it, behind one older; `running`: (runner, its labels) of the busy runners of other lanes."""
+        runners = {n: {"capacity": 1, "state": "running", "labels": labels} for n, labels in running}
+        return {"ok": self.NOW, "limits": {"runners": runners},
+                "running": [{"runner": n, "run": "77"} for n, _ in running],
+                "waiting_jobs": [{"label": label, "repo": MOVIES, "run": str(run), "secs": str(2 * 3600)},
+                                 {"label": label, "repo": MOVIES, "run": "6", "secs": str(3 * 3600)}]}
+
+    def test_a_run_queued_by_lane_policy_behind_higher_lanes_is_held_not_stuck(self):
+        """Issue 20261121T062146-f20591 (Tool self-tests #440): its only open job, on movies-measure (lane-policy rank
+        4), waited 2 h while every heavy runner served movies-check: no runner serves its label, the scheduler holds
+        it back by lane policy. It is queued, and the line names the lanes ahead of it."""
+        name = "Tool self-tests"
+        page = self.held_page('["self-hosted", "movies-measure"]',
+                              running=[(f"movies-heavy-{i}", '["self-hosted", "movies-check"]') for i in range(5)])
+        jobs = lambda r: [{"name": "lint", "status": "completed", "startedAt": self.iso(2 * 3600)},
+                          {"name": "identity-slice old-ref compile", "status": "queued", "startedAt": self.iso(2 * 3600)}]
+        out, _ = self.stuck({name: [self.ci_run(5, 2 * 3600, event="push")]}, jobs, queue=page)
+        self.assertEqual(len(out), 1)
+        self.assertRegex(out[0].get("queued") or "", r"held by ci-runner's runner scheduler: no runner serves "
+                                                       r"movies-measure, self-hosted \(1 ahead, oldest 3 h\); "
+                                                       r"its runners serve movies-check, self-hosted \(5 busy\)")
+        self.assertEqual(A.stuck_obs({"stuck": out}), {})
+
+    def test_a_queued_jobs_start_time_is_no_start(self):
+        """Issue 20261123T055604-12805a (Landing check build cache #753): GitHub gives a queued job a startedAt from
+        its creation, so a run whose jobs sat queued from 04:07Z until a runner started at 05:54Z counted 1 h 47 min
+        'run'. Only a job that left the queue started; held by the scheduler (no runner on its label), it is queued."""
+        name = "Landing check build cache"
+        runs = [self.ci_run(740 + i, 86400 * (i + 1), dur=900) for i in range(6)]
+        jobs = lambda r: [{"name": "build", "status": "queued", "startedAt": self.iso(107 * 60)}]
+        out, _ = self.stuck({name: [self.ci_run(753, 107 * 60, event="push")] + runs}, jobs,
+                            queue=self.held_page('["self-hosted", "movies-measure"]', run=753))
+        self.assertEqual(len(out), 1)
+        self.assertIn("held by ci-runner's runner scheduler", out[0].get("queued") or "")
+        self.assertEqual(A.job_starts(jobs(None)), [], "a queued job has not started")
+
+    def test_a_label_whose_runners_are_down_is_still_stuck(self):
+        """The held rule is for a label no runner serves; a runner on the label that is down is stuck, as before."""
+        page = self.held_page('["self-hosted", "deployer"]')
+        page["limits"]["runners"]["d1"] = {"capacity": 1, "state": "stopped", "labels": '["self-hosted", "deployer"]'}
+        self.assertIsNone(A.queue_full(MOVIES, 5, page))
+
     def test_the_jobs_timeout_minutes_are_read_from_the_workflow_file(self):
         txt = ("name: Identity drift explorer\non:\n    workflow_dispatch:\njobs:\n    explore:\n"
                "        runs-on: ubuntu\n        timeout-minutes: 300\n        steps:\n"

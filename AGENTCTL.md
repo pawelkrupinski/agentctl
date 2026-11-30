@@ -1220,10 +1220,13 @@ agent must be assigned to it".
   fixer sign. The secrets-log watch that resumed on any unlock (2a8139c) never fired, and would have had a fixer raise
   a Touch ID prompt minutes later that the owner had not asked for -- the one secrets' README says never to approve.
 - **Stuck runs** (an infra red, `[stuck]`): a run undecided past max(3 x its workflow's p90, 30 min), counted from its
-  first job's start. The p90 is of the workflow's own finished runs -- its own last 30 read when the newest-200 list
-  holds fewer than 5 -- and with fewer still, its jobs' `timeout-minutes` (summed; a job setting none counts GitHub's
-  360 min, a reusable-workflow call 0) bound it. Not stuck: a run whose unfinished jobs all wait for runners whose every
-  slot is busy (`queued`), or one waiting on a workflow_dispatch run it started (`waits_on`, judged by that child).
+  first job's start (a job still queued has not started, whatever startedAt GitHub gives it). The p90 is of the
+  workflow's own finished runs -- its own last 30 read when the newest-200 list holds fewer than 5 -- and with fewer
+  still, its jobs' `timeout-minutes` (summed; a job setting none counts GitHub's 360 min, a reusable-workflow call 0)
+  bound it. Not stuck: a run whose unfinished jobs all wait for runners whose every
+  slot is busy, or on a self-hosted label no runner serves -- ci-runner's scheduler starts those on demand, by lane
+  policy and the host's CPU and memory (`queued: held by ci-runner's runner scheduler: ...`, naming the lanes whose
+  runners are busy) --, or one waiting on a workflow_dispatch run it started (`waits_on`, judged by that child).
   GitHub does not link a dispatch to its parent, so ANY undecided workflow_dispatch run on main created after the run's
   first job started counts as its child: an unrelated dispatch can delay a stuck verdict until that run decides.
 - **Refunds.** A dispatch that did nothing is not counted (`red status` says `[refunded: ...]`): `GAVE UP` / `NOT LANDED`

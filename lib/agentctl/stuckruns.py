@@ -22,7 +22,8 @@ from typing import Any, Callable
 # once one of its runs is past the floor); with fewer still, its jobs' timeout-minutes bound it (timeout_of). A run
 # waiting on a run it dispatched (a workflow_dispatch run of another workflow created after its first job started,
 # still undecided) is judged by that child: `waits_on`, no red -- the child is judged on its own. A run whose unfinished
-# jobs all wait for runners whose every slot is busy is `queued`, not stuck, whatever ran before.
+# jobs all wait for runners whose every slot is busy, or on a label no runner serves (ci-runner's scheduler holds it:
+# runqueue.label_held_says), is `queued`, not stuck, whatever ran before.
 STUCK_MIN_HISTORY = 5
 
 
@@ -151,8 +152,10 @@ def stuck_entry(lists: dict[str, Any], name: str, r: dict[str, Any], jobs: list[
 
 
 def job_starts(jobs: list[dict[str, Any]] | None) -> list[float]:
-    """The start times (epoch seconds) of the jobs that have started, earliest first."""
-    return sorted(parse_time(j["startedAt"]).timestamp() for j in jobs or [] if j.get("startedAt"))
+    """The start times (epoch seconds) of the jobs that have started, earliest first. A job still waiting (UNSTARTED)
+    has not, whatever its startedAt: GitHub gives a queued job one from its creation (issue 20261123T055604-12805a)."""
+    return sorted(parse_time(j["startedAt"]).timestamp() for j in jobs or []
+                  if j.get("startedAt") and j.get("status") not in UNSTARTED)
 
 
 def run_jobs(o_r: Any, run: dict[str, Any], *, runs: CiRuns) -> list[dict[str, Any]] | None:
