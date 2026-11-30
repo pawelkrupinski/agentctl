@@ -75,12 +75,16 @@ def cancel_submitted(st: Any, eid: str, how: str = "cancel", repo: str | None = 
 
 
 def clear_holds_on(st, eid) -> None:
-    """Every open change's recorded hold naming change eid as its blocker, cleared (eid is gone: the next tick reads
-    each one's hold again); never a phantom blocker in `land status`."""
+    """Every open change's recorded hold naming change eid as its blocker, released (eid is gone: the next tick reads
+    each one's hold again); never a phantom blocker in `land status`, and never NO hold: until that tick the change
+    waits on its `released` hold (THE SEVEN [change-unheld] ISSUES OF 2026-11-23: a cancel cleared the holds behind
+    it, and the watchdog's pass before the next tick filed each change past its deadline as unheld)."""
     for it in open_items(st, "change"):
         if ((it.get("data") or {}).get("hold") or {}).get("blocker") != eid:
             continue
+        released = {"kind": "released", "why": f"its blocker {eid} ended: the next tick decides it afresh",
+                    "blocker": None, "files": None, "batch": None, "since": st.clock()}
         try:
-            st.update_item("change", it["id"], it["version"], {"hold": None})
+            st.update_item("change", it["id"], it["version"], {"hold": released})
         except StaleVersion:
             pass  # moved meanwhile: the next tick records its hold

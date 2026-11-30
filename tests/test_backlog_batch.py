@@ -1024,8 +1024,9 @@ class OverlapTest(BacklogBatchTest):
         st = A.process_store()
         self.assertEqual(st.item("change", ey)["data"]["hold"]["blocker"], eo)
         A.cancel_submitted(A.CurrentStore(A.process_store), eo, repo=self.r.path)
-        self.assertIsNone(st.item("change", ey)["data"].get("hold"),
-                          "no hold names a cancelled change: `land status` never shows a phantom blocker")
+        hold = st.item("change", ey)["data"].get("hold")
+        self.assertIsNone(hold["blocker"], "no hold names a cancelled change: `land status` never shows a phantom blocker")
+        self.assertEqual(hold["kind"], "released", "...yet it stays held until the next tick decides it afresh")
 
     def test_land_status_of_a_checking_change_names_its_remote_run_and_jobs(self):
         """2026-11-20: five changes `checking`, and `land status <id>` said only "OPEN: checking for 25 min"."""

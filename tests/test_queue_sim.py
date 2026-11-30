@@ -328,6 +328,19 @@ class TwoHoldersTest(unittest.TestCase):
                 self.assertEqual(set(queue_sim.landing_waits(sim)), {"a", "late"})
 
 
+class CancelledBlockerTest(unittest.TestCase):
+    """THE SEVEN [change-unheld] ISSUES OF 2026-11-23 (queue_sim.CANCELLED_BLOCKER): a blocker cancelled through the
+    store API leaves each change that waited behind it held -- its hold says the blocker ended and the next tick decides
+    it afresh -- so a reader between ticks (the watchdog) never finds it unheld (Iu), and the change lands."""
+
+    def test_a_change_behind_a_cancelled_blocker_stays_held_until_the_next_tick_and_lands(self):
+        sims = [queue_sim.Sim(seed, calm=True, trees=2, script=list(queue_sim.CANCELLED_BLOCKER)).run(stop=False)
+                for seed in range(2)]
+        self.assertEqual(failures(sims), [])
+        for sim in sims:
+            self.assertEqual(set(queue_sim.landing_waits(sim)), {"b"})
+
+
 class CrashLoopsTest(unittest.TestCase):
     """THE FIXER CRASH LOOP (queue_sim.CRASH_LOOPS, 2026-11-26): launches dying at launch of the vault, of one other cause,
     or of a different cause each time -- IL (a red whose launches all died of one cause is blocked, never offered to

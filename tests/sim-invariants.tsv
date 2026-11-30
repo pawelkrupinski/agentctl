@@ -31,4 +31,4 @@ IN	2	6977f9bb91e1	0	no relaunch storm: a fixer whose CRASH_LOOP condition is ope
 IQ	2	151917730b42	0	every crash loop reaches the owner or clears within its escalation budget
 IS	4	fe2023115b42	0	a change reads one state whichever reader asks: the queue's view says its item's state, no record a status of its own
 IC	4	bbe11d984c20	0	the item carries the record: an open change's item holds its whole record (id, seq, worktree, head, commits)
-Iu	1	af899d211862	4	a change past its deadline has a recorded hold between ticks too (a reader such as the watchdog, any time)
+Iu	1	af899d211862	0	a change past its deadline has a recorded hold between ticks too (a reader such as the watchdog, any time)
