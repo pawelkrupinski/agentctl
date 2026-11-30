@@ -11,7 +11,7 @@ from agentctl.selfcode import TOOL_PATH
 from agentctl.core import spawn_detached
 from agentctl.tokenerrors import NoToken
 from agentctl.paths import state_root
-from agentctl.store import StoreUnavailable
+from agentctl.store import StoreRefused, StoreUnavailable
 from agentctl.landrun import tool_env
 
 
@@ -21,9 +21,12 @@ def sync_outbox_dir() -> str:
 
 
 def submit_remote(st, e):
-    """Submit a change to the remote store; unreachable: kept in the outbox (QUEUED-LOCAL) for the sync to send."""
+    """Submit a change to the remote store; unreachable: kept in the outbox (QUEUED-LOCAL) for the sync to send; refused
+    by the store: `refused`, its why (nothing kept: sending it again meets the same refusal)."""
     try:
         return st.submit(e)
+    except StoreRefused as ex:
+        return {"id": e["id"], "refused": str(ex)[:300]}
     except (StoreUnavailable, NoToken) as ex:  # no token here: the sync (the laptop processor) sends it with its own
         outbox_keep(e)
         return {"id": e["id"], "outbox": str(ex)[:200]}

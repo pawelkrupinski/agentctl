@@ -26,8 +26,8 @@ MUTATIONS = {
         "known-red-tools off: a tools-only change failing as main fails waits behind the red"),
     "StoreOutageTest": (
         "lib/agentctl/outboxflush.py",
-        "        try:\n            submit(e)\n        except StoreUnavailable:\n            break",
-        "        try:\n            continue\n        except StoreUnavailable:\n            break",
+        "        try:\n            submit(e)\n        except StoreRefused as ex:",
+        "        try:\n            continue\n        except StoreRefused as ex:",
         "the sync never re-submits the outbox"),
     "SkewOldClientTest": (
         "lib/agentctl/changesubmit.py",

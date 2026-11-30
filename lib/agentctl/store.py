@@ -385,6 +385,13 @@ class StoreUnavailable(RuntimeError):
     """The remote store did not answer (the tunnel, ci-runner, the service): no verdict either way."""
 
 
+class StoreRefused(StoreUnavailable):
+    """The store ANSWERED and refused the request (its 400: a bad call, a change it will not queue -- `NOT LANDED: ...`):
+    a verdict, not an outage. A StoreUnavailable for every caller that only degrades on a failed call; the change
+    submission's callers tell it apart (2026-11-30: a refused submission sat in the outbox as QUEUED-LOCAL and every
+    flush stopped at it as at an outage, holding the changes behind it for good)."""
+
+
 class StoreLacksCall(StoreUnavailable):
     """THE STORE IS OLDER THAN THIS CLIENT (2026-11-26: the laptop ran ~/bin's head, ci-runner stayed pinned to an
     older rev while agentctl's CI was red, and every sync tick re-sent its 88 KB `record_events` page to a store that

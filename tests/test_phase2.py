@@ -243,6 +243,32 @@ class SubmitTest(Phase2Base):
         self.assertEqual(os.listdir(A.sync_outbox_dir()), [])
 
 
+class RefusedSubmissionTest(Phase2Base):
+    """A change the store REFUSES (its 400: a bad submission, a do-not-land trailer, a blamed commit) is a verdict, not an
+    outage: `land` once read it as StoreUnavailable, kept it in the outbox as QUEUED-LOCAL ("the store is unreachable"),
+    and every sync flush met the same 400, stopped at it as at an outage, and held every later outboxed change behind it
+    for good (review 2026-11-30)."""
+
+    def bad(self, i):
+        return {"id": f"20261130-010{i}-wt-bad-00000{i}", "worktree": "/w/bad", "head": "not-a-sha", "commits": ["x"]}
+
+    def test_land_is_told_its_refusal_and_keeps_nothing_in_the_outbox(self):
+        r = A.submit_remote(self.remote, self.bad(1))
+        self.assertFalse(r.get("outbox"), r)
+        self.assertIn("HTTP 400", r.get("refused") or "")
+        self.assertFalse(os.path.isdir(A.sync_outbox_dir()) and os.listdir(A.sync_outbox_dir()))
+
+    def test_a_refused_outboxed_change_is_dropped_and_said_and_the_ones_behind_it_are_sent(self):
+        good = {"id": "20261130-0109-wt-good-0000aa", "worktree": "/w/good", "head": "d" * 40, "commits": ["d" * 40]}
+        A.outbox_keep(self.bad(1))
+        A.outbox_keep(good)
+        self.assertEqual(A.flush_outbox(self.remote), 2)
+        self.assertEqual(os.listdir(A.sync_outbox_dir()), [])
+        said = [e["verdict"] for e in A.inbox_entries()]
+        self.assertTrue(any(self.bad(1)["id"] in v and "refused" in v for v in said), said)
+        self.assertIsNotNone(self.st.item("change", good["id"]))
+
+
 class RetryTest(Phase2Base):
     def flaky_proxy(self, fail_first):
         """A TCP proxy to the store that resets its first `fail_first` connections after reading the request."""

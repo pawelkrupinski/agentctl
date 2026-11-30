@@ -27,6 +27,9 @@ def submit_to_server(repo, d, fields, store, note="", after_queued=None, waits=F
         return 1
     r = submit_remote(store, e)
     offer_token(repo)  # this agent's token to the laptop processor, which holds none after a restart
+    if r.get("refused"):
+        print(f"NOT LANDED: ci-runner's store refused {e['id']} ({head[:10]}): {r['refused']}", flush=True)
+        return 1
     if r.get("outbox"):
         why = ("no store token in this process (none in its environment, the processor's socket held none; land "
                "never runs `secrets`): the sync submits it with its own token" if "AGENTCTL_STORE_TOKEN" in r["outbox"]

@@ -16,7 +16,7 @@ from agentctl.clock import epoch_now
 from agentctl.storeknobs import knob_store_retries, knob_store_retry_base, knob_store_url
 from agentctl.core import SHORT, attempt, host_role
 from agentctl.paths import state_root
-from agentctl.store import StoreAuthFailed, StoreLacksCall, StoreUnavailable, store_errors
+from agentctl.store import StoreAuthFailed, StoreLacksCall, StoreRefused, StoreUnavailable, store_errors
 from agentctl.storetoken import token
 from agentctl.laptoproleholder import laptop_role_holder
 
@@ -105,6 +105,8 @@ def _raise_http_error(e: urllib.error.HTTPError, method: str, path: str, url: st
     if e.code in (500, 502, 503, 504):  # the tunnel, the service between restarts, a busy database (a 500: retried
         # only when the call is safe -- `database is locked` after the 30 s busy timeout)
         raise _StoreTransient(said, e.code == 503) from None
+    if e.code == 400:  # the store's own refusal (StoreAPI: a ValueError or TypeError of the call)
+        raise StoreRefused(said) from None
     raise StoreUnavailable(said) from None
 
 

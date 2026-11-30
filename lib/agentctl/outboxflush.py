@@ -4,7 +4,7 @@
 from typing import Any, Callable, Sequence
 from agentctl.procs import safe_cwd
 from agentctl.inboxentry import inbox_write
-from agentctl.store import StoreUnavailable
+from agentctl.store import StoreRefused, StoreUnavailable
 from agentctl.statefile import read_record
 from agentctl.syncsteps import outbox_drop, outbox_files
 
@@ -17,6 +17,8 @@ def flush_pending(pending: Sequence[tuple[str, Any]], submit: Callable[[Any], An
     for p, e in pending:
         try:
             submit(e)
+        except StoreRefused as ex:  # the store's answer, not its outage: said once, dropped
+            refuse(e, ex)
         except StoreUnavailable:
             break
         except Exception as ex:  # refused (bad request): said once, dropped
