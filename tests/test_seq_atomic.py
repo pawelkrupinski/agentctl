@@ -141,6 +141,25 @@ class LandHoldRaceTest(unittest.TestCase):
         self.assertEqual([h["id"] for h in A.land_holds(self.st)], [again["id"]])
         self.assertGreater(again["deadline"] - A.epoch_now(), 7000)
 
+    def test_a_release_whose_read_went_stale_releases_the_hold_in_force(self):
+        """A hold extended (or given its expiry by its maker) between `land release`'s read and its write: the release's
+        version is stale. It read again and released -- not swallowed StaleVersion, left the hold in force and said "no
+        hold was in force" (review 2026-11-30)."""
+        it = A.land_hold_set(self.st, 3600, "first", "h0")
+        real = A.land_holds
+
+        def read_then_the_other_extends(st):
+            got = real(st)
+            A.land_holds = real
+            A.land_hold_set(self.st, 7200, "extended", "h1")
+            return got
+        A.land_holds = read_then_the_other_extends
+        self.addCleanup(setattr, A, "land_holds", real)
+        gone = A.land_hold_release(self.st, "owner")
+        self.assertEqual(gone, [it["id"]])
+        self.assertEqual(A.land_holds(self.st), [])
+        self.assertEqual(self.st.item("hold", it["id"])["state"], "released")
+
     def test_an_expired_hold_is_no_hold_in_force(self):
         it = A.land_hold_set(self.st, 60, "short", "me")
         self.st.update_item("hold", it["id"], it["version"], {})

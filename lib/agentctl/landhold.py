@@ -82,16 +82,26 @@ def move_held(st: Any, it: dict[str, Any], data: dict[str, Any], secs: int, text
 
 
 def land_hold_release(st: Any, by: str) -> list[str]:
-    """Release every hold in force. Returns their ids."""
-    out = []
-    for it in land_holds(st):
+    """Release every hold in force. Returns their ids. A hold moved between the read and the write (extended, or given
+    its maker's expiry) is read again and released: a stale version once left it in force while `land release` said
+    "no hold was in force" (review 2026-11-30); one that ended meanwhile (expired, released) is left."""
+    return [it["id"] for it in land_holds(st) if _release_hold(st, it, by)]
+
+
+def _release_hold(st: Any, it: dict[str, Any] | None, by: str) -> bool:
+    """Whether hold `it` was released by this call (re-read on a stale version, up to three tries)."""
+    for _ in range(3):
+        if it is None or it["state"] != "held":
+            return False
         try:
             st.transition("hold", it["id"], "released", it["version"], data={"released_by": by},
                           event={"cause": "owner", "text": f"land hold {it['id']} released by {by}"})
-            out.append(it["id"])
-        except (StaleVersion, TerminalState):
-            pass
-    return out
+            return True
+        except TerminalState:
+            return False
+        except StaleVersion:
+            it = st.item("hold", it["id"])
+    raise StaleVersion(f"hold {it and it['id']}: still moving after three reads; `land release` again")
 
 
 def tick_land_hold(st: Any) -> list[str]:
