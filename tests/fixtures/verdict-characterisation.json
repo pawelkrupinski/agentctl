@@ -1210,7 +1210,7 @@
   "text": "GAVE UP: two causes; decide[policy-no-rule]: accept the 2 Titans flips; rule: identity-flip-backlog.tsv: the 2 rows",
   "claudefiles_verdict": "GAVE UP: two causes; decide[policy-no-rule]: accept the 2 Titans flips; rule: identity-flip-backlog.tsv: the 2 rows",
   "claudefiles_launch_is_limited": false,
-  "fixeroutcome_quiet": false,
+  "fixeroutcome_quiet": true,
   "ownerkeep_turn_outcomes": [
    "aaaa",
    "9314"
@@ -1220,15 +1220,23 @@
   "reddecision_cut": " ...; decide[policy-no-rule]: accept the 2 Titans flips; rule: identity-flip-backlog.tsv: the 2 rows",
   "redheldidle_progress": false,
   "redleaseattempt": {
-   "counted": true,
+   "counted": false,
    "outcome": "GAVE UP: two causes; decide[policy-no-rule]: accept the 2 Titans flips; rule: identity-flip-backlog.tsv: the 2 rows",
    "diagnosis": null,
-   "start_failures": 0
+   "start_failures": null
   },
   "redleaseattempt_quick": "GAVE UP: two causes; decide[policy-no-rule]: accept the 2 Titans flips; rule: identity-flip-backlog.tsv: the 2 rows",
   "redleaseowner": {
-   "calls": [],
-   "upd": {}
+   "calls": [
+    [
+     "block",
+     "[policy-no-rule]accept the 2 Titans flips; rule: identity-flip-backlog.tsv: the 2 rows"
+    ]
+   ],
+   "upd": {
+    "gave_up_ask": true,
+    "diagnosis": "two causes"
+   }
   },
   "redleaseowner_decided": {
    "calls": [
@@ -1237,7 +1245,10 @@
      "GAVE UP: two causes; decide[policy-no-rule]: accept the 2 Titans flips; rule: identity-flip-backlog.tsv: the 2 rows"
     ]
    ],
-   "upd": {}
+   "upd": {
+    "gave_up_ask": true,
+    "diagnosis": "two causes"
+   }
   },
   "ask_failed_decision": [
    false,

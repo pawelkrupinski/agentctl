@@ -282,6 +282,15 @@ class VerdictBugsTest(unittest.TestCase):
         upd = redleaseowner("GAVE UP: the fix needs a design call. decide: pick stage 5")["upd"]
         self.assertEqual(upd["diagnosis"], "the fix needs a design call.")
 
+    def test_a_gave_up_naming_a_decide_clause_is_the_owners_ask(self):
+        """AGENTCTL.md "Owner decision": `GAVE UP: ... decide[<category>]: ...` puts the red on an owner block, as a
+        DIAGNOSED does -- not an attempt, not a RED FIXER failure; it was one unless its words also said "owner"."""
+        v = "GAVE UP: two causes; decide[irreversible]: drop the 2 rows"
+        self.assertEqual(redleaseowner(v)["calls"], [["block", "[irreversible]drop the 2 rows"]])
+        self.assertEqual(redleaseowner(v)["upd"]["diagnosis"], "two causes")
+        self.assertTrue(A.fixer_quiet(v))
+        self.assertFalse(redleaseattempt(v)["counted"])
+
 
 if __name__ == "__main__" and sys.argv[1:] == ["--update"]:
     with open(GOLDEN, "w") as f:
