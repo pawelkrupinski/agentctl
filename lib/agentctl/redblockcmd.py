@@ -10,7 +10,8 @@ from agentctl.redtargets import red_targets
 from agentctl.redblocktarget import NotBlocked, block_target_units, check_blockable, owner_details
 from agentctl.redblockhanded import handed_leases, refuse_live_fixer
 from agentctl.redblockprobe import unclear_probe
-from agentctl.redblockopen import BlockPlan, existing_block, join_block, open_block
+from agentctl.redblockopen import BlockPlan, existing_block, open_block
+from agentctl.redblocklease import join_block
 
 
 def block_on_vault(st: Any, items: list[Any], handed: list[str], ns: str, a: Any) -> int:

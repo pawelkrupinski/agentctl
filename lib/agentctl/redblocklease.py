@@ -6,11 +6,15 @@ from agentctl.leases import block_lease, lease_meta
 from agentctl.redblock import BLOCK_TTL
 
 
+def join_block(store: Any, lname: str, row: dict[str, Any], keys: list[str]) -> None:
+    """The reds' keys added to a live block lease's."""
+    store.set_meta(lname, row["epoch"], row["secret"], {"keys": sorted(set(lease_meta(row).get("keys") or []) | set(keys))})
+
+
 def block_taken(store: Any, it: dict[str, Any], lname: str, got: dict[str, Any], key: str) -> None:
     """Red `it`'s block lease `lname` was asked for (`got`): a block already holding the red stands and the red joins its keys; the red's open offer closed as blocked."""
     if "held" in got:  # somebody's block already holds the red: it stands, the red joins it
-        row = store.get(lname)
-        store.set_meta(lname, row["epoch"], row["secret"], {"keys": sorted(set(lease_meta(row).get("keys") or []) | {key})})
+        join_block(store, lname, store.get(lname), [key])
     store.close_offer(f"red:{it['id']}", "blocked")
 
 

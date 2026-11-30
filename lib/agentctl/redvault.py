@@ -10,6 +10,7 @@ from agentctl.redask import red_decision, vault_decide_cmd
 from agentctl.red import red_move
 from agentctl.redblock import BLOCK_MAX, BLOCK_TTL
 from agentctl.redoffer import red_offer
+from agentctl.redblocklease import join_block
 
 
 def red_vault_resume(store, it, ns, answer, t):
@@ -91,7 +92,7 @@ def red_vault_block(store: Any, it: dict[str, Any], upd: dict[str, Any], ns: str
     lname = block_lease(cause=f"vault-{ns}")
     row = store.get(lname)
     if lease_is_live(row, t) and lease_meta(row).get("vault") == ns:
-        store.set_meta(lname, row["epoch"], row["secret"], {"keys": sorted(set(lease_meta(row).get("keys") or []) | {key})})
+        join_block(store, lname, row, [key])
     else:
         got = store.acquire(lname, "owner:vault", BLOCK_TTL, BLOCK_MAX, progress=f"locked@{int(t)}",
                             meta={"kind": "block", "vault": ns, "category": "vault", "cause": f"vault-{ns}",

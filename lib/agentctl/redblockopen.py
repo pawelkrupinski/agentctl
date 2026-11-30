@@ -9,11 +9,7 @@ from agentctl.leases import block_lease, lease_meta
 from agentctl.redask import OWNER_CAUSES, OWNER_CAUSE_CATEGORY
 from agentctl.redblock import BLOCK_MAX, BLOCK_TTL
 from agentctl.redblocktarget import NotBlocked
-
-
-def join_block(st: Any, lname: str, row: Any, keys: list[Any]) -> None:
-    """The reds' keys added to a live block lease's."""
-    st.set_meta(lname, row["epoch"], row["secret"], {"keys": sorted(set(lease_meta(row).get("keys") or []) | set(keys))})
+from agentctl.redblocklease import join_block
 
 
 @dataclass(frozen=True)
