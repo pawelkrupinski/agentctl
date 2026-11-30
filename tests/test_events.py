@@ -225,6 +225,26 @@ class NotifierDeliveryTest(unittest.TestCase):
     def unmarked(self):
         return [e for e in self.st.events(limit=10 ** 6) if e["severity"] == "escalate" and not e.get("notified_at")]
 
+    def test_w6_counts_an_escalation_late_only_once_a_notifier_pass_after_it_was_due_left_it_untold(self):
+        """invariant-W6.23, 2026-11-30 03:34Z: "7 escalation(s) not notified" -- the AGENTCTL ISSUE reminders the
+        server raised at 02:13Z, while the laptop's store tunnel refused connections (its notifier could not read them).
+        The tunnel back, the watchdog read them first; the notifier told them 8 s later. Lateness is the notifier's only
+        once a pass of it ran past the event's due time and left it untold."""
+        self.assertEqual(A.notify_escalations(self.st, runs=case_context().runs), 0)  # a pass before the outage
+        self.escalate("i1")
+        self.t[0] += 80 * 60  # the outage: no notifier pass
+        ok, detail = A.inv_w6(A.Clock(), self.st)
+        self.assertIsNone(ok, detail)
+        self.assertIn("the notifier has not run", detail)
+        saved = A.EscalationPass.collect
+        A.EscalationPass.collect = lambda self: None  # a pass that reads it and, a defect, leaves it untold
+        self.addCleanup(setattr, A.EscalationPass, "collect", saved)
+        A.notify_escalations(self.st, runs=case_context().runs)
+        self.assertIs(A.inv_w6(A.Clock(), self.st)[0], False, "a pass ran past its due time: it is late")
+        A.EscalationPass.collect = saved
+        A.notify_escalations(self.st, runs=case_context().runs)
+        self.assertIs(A.inv_w6(A.Clock(), self.st)[0], True)
+
     def test_notify_falls_back_to_osascript_when_terminal_notifier_is_not_allowed_and_says_whether_it_got_through(self):
         os.environ.pop("AGENTCTL_NOTIFY")
         os.environ["AGENTCTL_NOTIFIER"] = self.script(

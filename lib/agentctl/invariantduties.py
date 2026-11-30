@@ -47,11 +47,26 @@ def inv_w6(clock: Clock, st: Any) -> Any:
     try:
         if notify_failure(st):
             return None, "the notifier cannot deliver (see WN)"
-        t = st.clock()
-        late = [e for e in st.events(after=max(0, int(st.meta_get("notifier_seq", 0) or 0) - 500), limit=5000)
-                if e["severity"] == "escalate" and not e.get("notified_at") and t - e["at"] > knob_w6_max()]
+        t, ran = st.clock(), float(st.meta_get("notifier_ran_at", 0) or 0)
+        due = w6_due(st, t)
     except Exception as e:
         return None, f"cannot read the store ({str(e)[:120]})"
+    return w6_verdict(due, ran, t)
+
+
+def w6_due(st: Any, t: float) -> list[Any]:
+    """The escalations of the notifier's window left unnotified for over W6_MAX at t."""
+    return [e for e in st.events(after=max(0, int(st.meta_get("notifier_seq", 0) or 0) - 500), limit=5000)
+            if e["severity"] == "escalate" and not e.get("notified_at") and t - e["at"] > knob_w6_max()]
+
+
+def w6_verdict(due: list[Any], ran: float, t: float) -> Any:
+    """A PASS THAT LEFT IT UNTOLD IS LATE (invariant-W6.23, 2026-11-30): escalations raised while the notifier could not
+    run (the store tunnel down, the loop asleep) wait for its next pass (ran: the last one's time, 0: never stamped);
+    that silence is WU's or W5's, not W6's."""
+    late = [e for e in due if not ran or ran - e["at"] > knob_w6_max()]
+    if due and not late:
+        return None, f"the notifier has not run for {fmt_age(t - ran)}: {len(due)} escalation(s) wait for its next pass"
     return not late, (f"{len(late)} escalation(s) not notified: {str(late[0].get('text'))[:100]}" if late
                       else "every escalation was notified")
 

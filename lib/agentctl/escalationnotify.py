@@ -159,6 +159,7 @@ class EscalationPass:
         keep = knob_ask_remind_max() * 2
         told = {k: v for k, v in self.told.items() if self.t - float(v.get("at") or 0) < keep}
         st.meta_set("notify_items", json.dumps(told))
+        st.meta_set("notifier_ran_at", self.t)  # W6 judges lateness by the passes that ran (invariantduties.inv_w6)
         if self.evs and self.evs[-1]["seq"] > self.cur:
             st.meta_set("notifier_seq", self.evs[-1]["seq"])
         return shown
