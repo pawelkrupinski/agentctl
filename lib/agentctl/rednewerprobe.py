@@ -9,7 +9,7 @@ from agentctl.workflows import workflow_file_of
 from agentctl.agewords import fmt_age
 from agentctl.cistate import ci_state_load
 from agentctl.workflowdispatch import red_verify_dispatch
-from agentctl.redrecord import red_what
+from agentctl.redrecord import red_what, snap_latest
 from agentctl.red import red_move
 
 
@@ -24,7 +24,7 @@ def red_newer_probe(it, d):
 def _red_latest_run(a: Any) -> Any:
     """The newest decided run of the red's workflow on main in the CI snapshot, or None."""
     snap = ci_state_load(a.get("repo") or SHORT["movies"])
-    return ((snap or {}).get("latest") or {}).get(a.get("workflow"))
+    return snap_latest(snap, a.get("workflow"))
 
 
 def _red_still_fails(a: Any, last: Any, store: Any) -> Any:

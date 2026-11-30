@@ -3,6 +3,7 @@
 
 from typing import Any
 from agentctl.redunits import lineless_failure
+from agentctl.redrecord import snap_latest
 
 
 def red_rekeyed(d, obs):
@@ -43,7 +44,7 @@ def cleared_by_latest_run(d: dict[str, Any], snap: Any) -> bool:
     OWN run, rerun green (issue 20261112T164528-14afee: core #987's attempt 2 concluded success, same databaseId, and the
     red was re-dispatched): cleared, and red_flake_check opens its flake when no commit between can have fixed it (a
     rerun to green is a flake, never a fix)."""
-    last = ((snap or {}).get("latest") or {}).get(d.get("workflow"))
+    last = snap_latest(snap, d.get("workflow"))
     if not last or last.get("headBranch", "main") != "main":
         return False
     own, newest = int((d.get("last_run") or {}).get("databaseId") or 0), int(last.get("databaseId") or 0)

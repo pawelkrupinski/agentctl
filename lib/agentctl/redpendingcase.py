@@ -5,7 +5,7 @@ from typing import Any
 from agentctl.timefmt import iso_at, parse_time
 from agentctl.redknobs import knob_red_fix_giveup
 from agentctl.ports import InboxSink, RunsReader
-from agentctl.redrecord import red_what
+from agentctl.redrecord import red_what, snap_latest
 from agentctl.red import red_move, red_stop_holder
 from agentctl.redoffer import red_offer
 from agentctl.redverifyslot import red_fix_unverifiable
@@ -79,7 +79,7 @@ class PendingCase:
         return red_fix_unverifiable(self.store, self.it, why, self.t)
 
     def latest_run(self) -> dict[str, Any]:
-        return ((self.snap or {}).get("latest") or {}).get(self.d.get("workflow")) or {}
+        return snap_latest(self.snap, self.d.get("workflow"))
 
     def run_after_fix(self, last: dict[str, Any], slack: float = 0) -> bool:
         """The latest decided run `last` of the red's workflow is newer than its fix."""

@@ -10,6 +10,11 @@ from agentctl.classify import norm_line
 from agentctl.redrepos import red_is_other, red_repo_key
 
 
+def snap_latest(snap: dict[str, Any] | None, workflow: Any) -> dict[str, Any]:
+    """The newest decided run on main of `workflow` in a CI snapshot (ci_state_load's), or {} when it holds none."""
+    return ((snap or {}).get("latest") or {}).get(workflow) or {}
+
+
 def red_lease(key: str) -> str:
     return f"red/{key}"
 

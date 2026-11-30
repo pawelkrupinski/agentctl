@@ -4,7 +4,7 @@
 from typing import Any
 from agentctl.timefmt import parse_time
 from agentctl.workflowdispatch import red_verify_dispatch
-from agentctl.redrecord import red_names, red_what
+from agentctl.redrecord import red_names, red_what, snap_latest
 from agentctl.red import red_keep_holder
 
 
@@ -38,7 +38,7 @@ def _awaits_verdict(rec: dict[str, Any], last: dict[str, Any]) -> bool:
 
 def _tell_verdicts(done: dict[str, Any], d: dict[str, Any], row: Any, snap: Any, t: float) -> list[str]:
     """Tell the holder the first decided run after each diagnosis' dispatch (marking the diagnosis told)."""
-    last = ((snap or {}).get("latest") or {}).get(d.get("workflow")) or {}
+    last = snap_latest(snap, d.get("workflow"))
     did = []
     for cid, rec in done.items():
         if not _awaits_verdict(rec, last):

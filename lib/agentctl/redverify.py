@@ -6,7 +6,7 @@ from agentctl.redknobs import knob_red_main_verify_every
 from agentctl.core import git, remote
 from agentctl.workflowdispatch import red_verify_dispatch
 from agentctl.runsigs import name_causes
-from agentctl.redrecord import red_what
+from agentctl.redrecord import red_what, snap_latest
 from agentctl.redfixcheck import fix_reaches_red
 from agentctl.redopen import red_open
 from agentctl.redfixbetween import fix_between, run_workflows
@@ -63,7 +63,7 @@ def _flake_pass(d: Any, snap: Any) -> Any:
     """The workflow's latest run when a test red of a gate or outside workflow passed on it, else None."""
     if d.get("kind") != "test" or d.get("red_kind") not in ("gate", "outside"):
         return None
-    last = ((snap or {}).get("latest") or {}).get(d.get("workflow")) or {}
+    last = snap_latest(snap, d.get("workflow"))
     return last if last.get("conclusion") == "success" else None
 
 

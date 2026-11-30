@@ -11,7 +11,7 @@ from agentctl.paths import reds_dir
 from agentctl.forgeapi import api
 from agentctl.forge import RED_CONCLUSIONS
 from agentctl.runexplain import explain_run_jobs
-from agentctl.redrecord import red_active_of, red_obs_for
+from agentctl.redrecord import red_active_of, red_obs_for, snap_latest
 from agentctl.redunits import red_obs_of_units, red_units
 
 
@@ -207,7 +207,7 @@ def early_fate(d: dict[str, Any], snap: dict[str, Any] | None) -> tuple[str, str
 
 def early_fate_gone(d: dict[str, Any], snap: dict[str, Any] | None, e: dict[str, Any]) -> tuple[str, str]:
     """Its run no longer in the snapshot's lists: withdrawn once a newer run of the workflow decided, else kept."""
-    last = ((snap or {}).get("latest") or {}).get(d.get("workflow")) or {}
+    last = snap_latest(snap, d.get("workflow"))
     if int(last.get("databaseId") or 0) > int(e.get("run") or 0):
         return "withdraw", f"its run #{e.get('number')} is gone from main's runs and a newer one decided"
     return "keep", ""
