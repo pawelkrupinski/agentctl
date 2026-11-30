@@ -3,11 +3,16 @@ Scala's coupling and quality exemptions admit one -- each with its `added` date 
 reason lint every exemption table shares (scripts/ci/coupling_reasons.py), and a row added only in a commit carrying
 its kind's trailer.
 
-  <kind><TAB><key><TAB><added YYYY-MM-DD><TAB><role>: <what it does, and why it needs the exemption>"""
+  <kind><TAB><key><TAB><added YYYY-MM-DD><TAB><role>: <what it does, and why it needs the exemption><TAB><limit>
+
+THE LIMIT is the value the key measured when it was exempted, as the coupling exemptions' limit column: the exemption
+admits the key up to it and no further (limit_problems). A rise past it is refused, trailer or not -- cut it back, or
+raise the limit, which is a row loosened and needs the kind's trailer like a row added; a fall below it is refused
+until the limit is lowered to it (every fall is recorded), and a key within its rule again strikes its row."""
 from __future__ import annotations
 
 import os
-from typing import Dict, List, Set, Tuple
+from typing import Callable, Dict, List, Mapping, Optional, Set, Tuple
 
 import coupling_reasons
 import trailers
@@ -25,12 +30,54 @@ def parse(text: str) -> Dict[Key, Tuple[str, str]]:
     return out
 
 
-def read(root: str, table: str = TABLE) -> Dict[Key, Tuple[str, str]]:
+def limits(text: str) -> Dict[Key, Optional[float]]:
+    """Each row's limit (its fifth column), None for a row with no number there."""
+    out: Dict[Key, Optional[float]] = {}
+    for line in text.splitlines():
+        if line.strip() and not line.startswith("#"):
+            cells = (line.split("\t") + [""] * 5)[:5]
+            try:
+                out[(cells[0], cells[1])] = float(cells[4])
+            except ValueError:
+                out[(cells[0], cells[1])] = None
+    return out
+
+
+def text_of(root: str, table: str = TABLE) -> str:
     path = os.path.join(root, table)
     if not os.path.isfile(path):
-        return {}
+        return ""
     with open(path, encoding="utf-8") as f:
-        return parse(f.read())
+        return f.read()
+
+
+def show(value: float) -> str:
+    return str(int(value)) if value == int(value) else str(value)
+
+
+def limit_problems(table_limits: Mapping[Key, Optional[float]], measured: Mapping[Key, float],
+                   judged: Callable[[str], bool] = lambda _: True) -> List[str]:
+    """Why the exemptions' limits refuse the measure (`measured`: every row past a rule, exempted or not), for the keys
+    `judged` (a push measuring only some languages judges only theirs)."""
+    verdicts = {(kind, key): limit_verdict(limit, measured.get((kind, key)))
+                for (kind, key), limit in sorted(table_limits.items()) if judged(key)}
+    return [f"{kind} {key}: {verdict}" for (kind, key), verdict in verdicts.items() if verdict]
+
+
+def limit_verdict(limit: Optional[float], value: Optional[float]) -> str:
+    """Why one exempted key's measure is refused against its row's limit ("" when it is at it)."""
+    if limit is None:
+        return f"no `limit` column (the value it measured when exempted{'' if value is None else ': ' + show(value)})"
+    if value is None:
+        return "within its rule now (or gone): strike its exemption"
+    if value > limit:
+        return f"{show(value)}, past its exemption's limit {show(limit)} -- cut it back, or raise the limit with the kind's trailer"
+    if value < limit:
+        return f"fell to {show(value)}, below its exemption's limit {show(limit)} -- lower the limit to it (every fall is recorded)"
+    return ""
+
+def read(root: str, table: str = TABLE) -> Dict[Key, Tuple[str, str]]:
+    return parse(text_of(root, table))
 
 
 def keys(root: str, table: str = TABLE) -> Set[Key]:
@@ -49,9 +96,15 @@ def row_problems(rows: Dict[Key, Tuple[str, str]]) -> List[str]:
 
 def added_rows(kinds: Tuple[str, ...]):  # -> the `rose` reading trailers.unjustified_rises takes
     def rose(before: str, after: str) -> List[str]:
-        old = parse(before)
-        return [f"exemption {k} {key} added" for (k, key) in sorted(parse(after)) if k in kinds and (k, key) not in old]
+        old, new = limits(before), limits(after)
+        return [f"exemption {k} {key} added" if (k, key) not in old else f"exemption {k} {key} loosened"
+                for (k, key), limit in sorted(new.items()) if k in kinds and ((k, key) not in old or loosened(old[(k, key)], limit))]
     return rose
+
+
+def loosened(before: Optional[float], after: Optional[float]) -> bool:
+    """Whether a row's limit was raised or dropped (a limit written where there was none is no loosening)."""
+    return before is not None and (after is None or after > before)
 
 
 def problems(root: str, ranges: List[str], trailer_kinds: Dict[str, Tuple[str, ...]], table: str = TABLE) -> List[str]:
