@@ -8,10 +8,56 @@ from agentctl.ownerleases import owner_drop, owner_hand, owner_holder, owner_lea
 from agentctl.heldlease import HeldLease
 from agentctl.ownerturn import GO_ON, OwnerTurn
 from agentctl.reddecision import verdict_cut
+import re
+from agentctl.redrecord import red_active, red_what
 from typing import Any
 
 
 OWNER_HEARTBEAT_LOST = "STOPPED: the owner's heartbeat lease was lost"
+
+
+# A VERDICT ABOUT ONE RED GOES TO THAT RED (issue 20261122T154625-21f067): the outside-gate owner's turn held Alert
+# backtest #19 and Order independence #108 and ended `DIAGNOSED: scripts/ci/order-preflight.sh java_major ...` -- #108's
+# cause. The turn's one verdict was released onto every red of the turn, so Alert backtest took it as its diagnosis and
+# its next fixer was told to make that durable fix. A turn-wide verdict (LANDED, GAVE UP, ...) still ends every red's
+# lease; a DIAGNOSED or a WAITS ON is about one red: the red it names (its key, a run id, `#<run>`; a WAITS ON's
+# `(red <key>)` names the red it waits ON, not this one), else the turn's first red, whose task the prompt gave. The
+# others are RELEASED (no attempt), offered to the owner again as its next turn.
+RED_SPECIFIC_VERDICT = re.compile(r"^\W*(?:DIAGNOSED:|WAITS ON\b)")
+WAITED_ON_RED = re.compile(r"\(red [^)]*\)")
+
+
+def red_words(d: dict[str, Any]) -> tuple[list[str], list[str]]:
+    """(the words naming red d -- its key, its run ids --, its run numbers, named as `#<n>`)."""
+    runs = [str(r) for r in d.get("runs") or []]
+    return [x for x in [str(d.get("key") or "")] + [r for r in runs if len(r) > 6] if x], [r for r in runs if len(r) <= 6]
+
+
+def verdict_names_red(text: str, d: dict[str, Any]) -> bool:
+    """Does verdict text name red d: its key, a run id, or `#<run number>` (a WAITS ON's `(red ...)` clause aside)?"""
+    t = WAITED_ON_RED.sub("", text)
+    words, numbers = red_words(d)
+    patterns = [rf"\b{re.escape(w)}\b" for w in words] + [rf"#{re.escape(n)}\b" for n in numbers]
+    return any(re.search(p, t) for p in patterns)
+
+
+def turn_outcomes(names: list[str], outcome: str, reds: dict[str, Any]) -> dict[str, str]:
+    """{lease name: the outcome its lease ends with} for a turn's reds (`reds`: their data by key)."""
+    if len(names) < 2 or not RED_SPECIFIC_VERDICT.match(outcome or ""):
+        return dict.fromkeys(names, outcome)
+    datas = {n: reds.get(n.split("/", 1)[-1]) or {} for n in names}
+    about = verdict_reds(outcome, names, datas)
+    other = f"RELEASED: this turn's verdict was about {turn_reds_what(about, datas)}, not this red ({outcome[:160]})"
+    return {n: outcome if n in about else other for n in names}
+
+
+def verdict_reds(outcome: str, names: list[str], datas: dict[str, Any]) -> list[str]:
+    """The turn's reds a one-red verdict names, else its first."""
+    return [n for n in names if verdict_names_red(outcome, datas[n])] or names[:1]
+
+
+def turn_reds_what(names: list[str], datas: dict[str, Any]) -> str:
+    return ", ".join(red_what(datas[n]) if datas[n] else n for n in names)
 
 
 class OwnerLeases:
@@ -55,6 +101,16 @@ class OwnerLeases:
                 except StoreUnavailable:  # it lapses by its TTL instead: the red is offered again
                     pass
         owner_drop(self.fam, names)
+
+    def release_turn(self, names: list[str], outcome: str, notes: str = "") -> None:
+        """A turn's reds released with its verdict, each with the outcome turn_outcomes gives it."""
+        try:
+            reds = {k: it["data"] for k, it in red_active(self.st).items()}
+        except StoreUnavailable:
+            reds = {}
+        per = turn_outcomes(list(names), outcome, reds)
+        for out in dict.fromkeys(per.values()):
+            self.release([n for n in names if per[n] == out], out, notes)
 
     def renew_heartbeat(self, now: Any) -> Any:
         """THE HEARTBEAT, kept as every lease of either kind is (HeldLease): one that merely LAPSED -- the laptop

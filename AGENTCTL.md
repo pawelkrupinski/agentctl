@@ -1018,7 +1018,10 @@ agent must be assigned to it".
   lapsing 15 min after it dies; no 3 h maximum). New reds of the family are handed to it -- their leases taken for the
   owner (kind `owned`), a line in `RED-INBOX.md` -- and become the NEXT TURN of the same session (`--resume`) -- only a session whose transcript holds a conversation: one
   that failed before its first message is never resumed (claude refuses it, `source session ... not found`; 2026-11-21,
-  Order independence #99), the turn resumes the last one that spoke, else starts a fresh one. A crashed turn's verdict
+  Order independence #99), the turn resumes the last one that spoke, else starts a fresh one. A turn's verdict ends
+  every red of the turn's lease, except a ONE-RED verdict (`DIAGNOSED:`, `WAITS ON`): it goes to the red it names (its
+  key, a run id, `#<run>`), else the turn's first red, and the others are RELEASED (no attempt) to come back as the next
+  turn (21f067, 2026-11-22: Order independence #108's diagnosis became Alert backtest's). A crashed turn's verdict
   A SESSION PAST ITS CONTEXT LIMIT STARTS FRESH (2026-11-25; outside-gate had ~985k tokens by turn 134, each resume
   reloading it all): before a resume the session's context is read from its transcript (the last assistant turn's
   input + cache-read + cache-creation tokens); past `AGENTCTL_CONTEXT_FRESH` (300k) the turn is a fresh session whose

@@ -400,3 +400,67 @@ class SessionRolloverTest(OwnerBase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TurnVerdictPerRedTest(unittest.TestCase):
+    """Issue 20261122T154625-21f067: Alert backtest #19/#20 were dispatched to the outside-gate owner with 'was
+    DIAGNOSED by a diagnose-only fixer: scripts/ci/order-preflight.sh java_major...' -- Order independence #108's
+    diagnosis. The owner's turn held several reds and ended with one verdict, released onto every red of the turn: each
+    took that DIAGNOSED as its own diagnosis. A verdict about ONE red (DIAGNOSED, WAITS ON) goes to the red it names --
+    else to the turn's first red, the one its prompt's task was -- and the turn's other reds are released quietly, to
+    come back to the owner as its next turn."""
+    OI = {"key": "35460760030c", "workflow": "Order independence", "runs": ["108", "45020000001"],
+          "last_run": {"number": 108, "databaseId": 45020000001}}
+    AB = {"key": "5254bffda9d2", "workflow": "Alert backtest", "runs": ["19", "45024824456"],
+          "last_run": {"number": 19, "databaseId": 45024824456}}
+
+    def outcomes(self, outcome, *datas):
+        names = [A.red_lease(d["key"]) for d in datas]
+        return A.turn_outcomes(names, outcome, {d["key"]: d for d in datas})
+
+    def test_a_diagnosis_naming_its_red_goes_to_that_red_alone(self):
+        verdict = "DIAGNOSED: Order independence #108: scripts/ci/order-preflight.sh java_major reads the wrong JDK"
+        out = self.outcomes(verdict, self.AB, self.OI)
+        self.assertEqual(out[A.red_lease(self.OI["key"])], verdict)
+        self.assertTrue(out[A.red_lease(self.AB["key"])].startswith("RELEASED"), out)
+        self.assertNotIn("DIAGNOSED:", out[A.red_lease(self.AB["key"])][:12])
+
+    def test_a_diagnosis_naming_no_red_goes_to_the_turns_first_red(self):
+        verdict = "DIAGNOSED: scripts/ci/order-preflight.sh java_major reads the wrong JDK"
+        out = self.outcomes(verdict, self.OI, self.AB)
+        self.assertEqual(out[A.red_lease(self.OI["key"])], verdict)
+        self.assertTrue(out[A.red_lease(self.AB["key"])].startswith("RELEASED"), out)
+
+    def test_a_turn_wide_verdict_and_a_one_red_turn_are_as_before(self):
+        self.assertEqual(set(self.outcomes("GAVE UP: no reproducer", self.OI, self.AB).values()), {"GAVE UP: no reproducer"})
+        self.assertEqual(self.outcomes("DIAGNOSED: x", self.AB), {A.red_lease(self.AB["key"]): "DIAGNOSED: x"})
+
+    def test_a_wait_on_another_reds_commit_is_not_read_as_naming_that_red(self):
+        verdict = f"WAITS ON abcdef1234 (red {self.OI['key']}): its fix"
+        out = self.outcomes(verdict, self.AB, self.OI)
+        self.assertEqual(out[A.red_lease(self.AB["key"])], verdict, "the turn's first red waits; the red it names is the other")
+        self.assertTrue(out[A.red_lease(self.OI["key"])].startswith("RELEASED"), out)
+
+
+class TurnReleasePerRedTest(RedsBase):
+    """The same, through the owner's leases: OwnerTurnEnd's release puts the diagnosis on the red it names only."""
+
+    def test_the_turns_diagnosis_ends_only_its_reds_lease_with_it(self):
+        reds = (TurnVerdictPerRedTest.AB, TurnVerdictPerRedTest.OI)
+        held = {}
+        for d in reds:
+            self.st.put_item("red", d["key"], "leased", dict(d))
+            row = self.st.acquire(A.red_lease(d["key"]), A.owner_holder("outside-gate"), 1800, 3600, meta={"kind": "owned"})
+            held[A.red_lease(d["key"])] = {"epoch": row["epoch"], "secret": row["secret"]}
+        A.owner_set_leases("outside-gate", held)
+        hb = self.st.acquire(A.owner_lease("outside-gate"), A.owner_holder("outside-gate"), 1800, 3600)
+        leases = A.OwnerLeases(self.st, "outside-gate", hb, {}, me=os.getpid(), wt=self.tmp.name)
+        verdict = "DIAGNOSED: Order independence #108: order-preflight.sh java_major reads the wrong JDK"
+        turn = A.OwnerTurn({"turn": 3}, os.path.join(self.tmp.name, "owner.json"), self.t[0])
+        turn.names = list(held)
+        end = A.OwnerTurnEnd("outside-gate", turn, leases, cli=None, wt=self.tmp.name, now=lambda: self.t[0])
+        end.inbox = lambda *a, **k: None
+        end.end("", verdict)
+        out = {n: str(A.lease_meta(self.st.get(n)).get("outcome")) for n in held}
+        self.assertEqual(out[A.red_lease(TurnVerdictPerRedTest.OI["key"])], verdict)
+        self.assertTrue(out[A.red_lease(TurnVerdictPerRedTest.AB["key"])].startswith("RELEASED"), out)

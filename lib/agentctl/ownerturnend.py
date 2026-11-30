@@ -85,7 +85,7 @@ class OwnerTurnEnd:
         outcome = verdict or outcome_if_none
         line = owner_turn_line(rec, self.fam, turn.turn, outcome)  # kept: a fresh session's handover names it
         self.inbox("red fixer", line, [line], tail, 0 if outcome.startswith("LANDED") else 1, cwd=self.wt)
-        self.leases.release(turn.names, outcome, "\n".join(tail[-8:]))
+        self.leases.release_turn(turn.names, outcome, "\n".join(tail[-8:]))  # a one-red verdict to its red alone
         self.stop_session()  # THE TURN'S SESSION STOPPED (bg_spent): claude keeps its process on as a spare, and the next
         # turn's `--resume` of a running session starts a COPY -- one more per turn
         turn.bid, turn.missing, turn.idle_since = None, 0, self.now()  # OWNER_IDLE counts from the turn's END: from
