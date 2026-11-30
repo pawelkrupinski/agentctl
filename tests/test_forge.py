@@ -273,7 +273,8 @@ class GithubForgeTest(unittest.TestCase):
             {"id": 900, "name": "plan", "status": "completed", "conclusion": "success", "started_at": "2026-11-20T05:41:02Z"},
             {"id": 901, "name": "check (rest)", "status": "queued", "conclusion": None}]})
         self.gh_api(f"repos/{O_R}/actions/runs?status=queued&per_page=100&page=1", {"workflow_runs": rs if listed else []})
-        self.gh_api(f"repos/{O_R}/actions/runs?status=in_progress&per_page=100&page=1", {"workflow_runs": []})
+        for status in ("in_progress", "pending", "waiting", "requested"):  # the other undecided listings (LISTED_UNDECIDED)
+            self.gh_api(f"repos/{O_R}/actions/runs?status={status}&per_page=100&page=1", {"workflow_runs": []})
 
     # 2026-11-20, phase7-houses: run 44682642375 sat queued 90 min, its check jobs never started -- GitHub's queued-run
     # listing (what ci-runner's runner scheduler reads) left it out, so no runner was ever started for it

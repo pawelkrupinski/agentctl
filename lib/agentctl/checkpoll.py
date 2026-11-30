@@ -29,11 +29,16 @@ def _status_lists(o_r: Any, status: Any, rid: Any) -> Any:
     return None
 
 
+# the statuses GitHub lists an undecided run under: a run waiting for a runner it has not assigned is `pending`, absent
+# from queued and in_progress (issue 4ddc4a, run 46134750959: cancelled as a ghost; movies 607ea91996 reads them too)
+LISTED_UNDECIDED = ("queued", "in_progress", "pending", "waiting", "requested")
+
+
 def remote_run_listed(o_r, rid):
-    """GitHub's queued or in-progress run listing names run rid (what the runner scheduler reads); True when it cannot
-    be read (unsure: never a ghost)."""
+    """GitHub's listing of undecided runs names run rid (what the runner scheduler reads); True when it cannot be read
+    (unsure: never a ghost)."""
     try:
-        return any(_status_lists(o_r, status, rid) is not False for status in ("queued", "in_progress"))
+        return any(_status_lists(o_r, status, rid) is not False for status in LISTED_UNDECIDED)
     except (Exception, SystemExit):
         return True
 
@@ -53,7 +58,7 @@ def remote_ghost(o_r, rem, jobs, t):
     if t - float(rem["unlisted_at"]) >= knob_remote_ghost():
         rem.update(status="abandoned", ghost=True, decided_at=t,
                    out=f"{REMOTE_WORKFLOW} run {rem['run']} queued {int((t - float(rem['unlisted_at'])) // 60)} min with "
-                       f"no check job started, and GitHub's queued/in-progress listing omits it (ci-runner's runner "
+                       f"no check job started, and GitHub's undecided-run listing omits it (ci-runner's runner "
                        f"scheduler cannot see it): cancelled, checked again")
     return rem
 

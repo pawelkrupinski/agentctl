@@ -82,6 +82,15 @@ class ListingTest(unittest.TestCase):
         self.assertFalse(A.remote_run_listed("o/r", 4242), "the whole listing read, and it is not there: a ghost")
 
 
+    def test_a_run_github_lists_as_pending_is_no_ghost(self):
+        """issue 20261128T124751-4ddc4a (Landing check build cache #936, run 46134750959): GitHub lists a run waiting
+        for a runner it has not assigned as status=pending, absent from queued and in_progress; remote_ghost cancelled
+        it. The waiting statuses (pending, waiting, requested) are read too."""
+        for status in ("pending", "waiting", "requested"):
+            A.api = FakeApi(lambda p, q, s=status: {"workflow_runs": [run(4242)] if q.get("status") == s else []})
+            self.assertTrue(A.remote_run_listed("o/r", 4242), f"listed as {status}: no ghost")
+
+
 class ListingLintTest(unittest.TestCase):
     def test_every_run_listing_says_how_it_treats_a_run_it_left_out(self):
         bad = []
