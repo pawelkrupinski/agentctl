@@ -14,8 +14,8 @@ MODULES = ("caches", "procrunner", "conditionregistry", "escalationtable", "pspa
            "selfcode", "statemachines", "storecalls", "clock", "filelock", "ids", "timefmt", "livepage", "holdgraph",
            "configfile", "knobread", "watchknobs", "tickknobs", "storeknobs", "storeauth", "redknobs", "blameknobs",
            "queueknobs", "govknobs", "fixerknobs", "leasetable", "offers", "cpu", "core", "texthash", "percentile",
-           "tokenerrors", "landedtwin", "ghtally", "workflows", "claudefiles", "allowedpaths", "procs", "machine",
-           "notifier", "launchd", "sdnotify", "policy", "backfillexact", "eventtrace", "statsrecords",
+           "tokenerrors", "landedtwin", "ghtally", "workflows", "verdict", "claudefiles", "allowedpaths", "procs",
+           "machine", "notifier", "launchd", "sdnotify", "policy", "backfillexact", "eventtrace", "statsrecords",
            "statsepisodes", "timeline", "checkrows", "networksignatures", "netretry", "classify", "causes",
            "eventrows", "backfill", "workflowcron", "fixchange", "entryfiles", "agewords", "runqueue", "gitrepo",
            "trailers", "repos", "buildview", "clones", "generated", "paths", "ghapp", "config", "fixerrecords",
@@ -108,5 +108,5 @@ MODULES = ("caches", "procrunner", "conditionregistry", "escalationtable", "pspa
            "queuepush", "serverchangesteps", "landawait", "queuecommand", "landqueue", "landprecheck", "queueenter",
            "landuntil", "landqueued", "cliparserland", "landworktree", "slots", "cliparser", "clihandlerslanding",
            "serversteps", "fixertrust", "synclanding", "syncupkeep", "syncloop", "tickcmd", "processorsession",
-           "syncprocessor", "serverprocessor", "cliprocessor", "clihandlersplain", "clihandlersred",
-           "vaultretry", "clihandlersstatus", "clihandlersloop", "clihandlers", "cli")
+           "syncprocessor", "serverprocessor", "cliprocessor", "clihandlersplain", "clihandlersred", "vaultretry",
+           "clihandlersstatus", "clihandlersloop", "clihandlers", "cli")
