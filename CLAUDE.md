@@ -144,10 +144,19 @@ proves each rule's removal is caught.
   `GitRepo` (movies' `scripts/lib/tool_git` names and signatures: `SubprocessGitRepo` asks git, `InMemoryGitRepo` holds
   commits and refs in memory, `tests/test_gitrepo.py` the one contract over both) so unit tests need no temp repository; real temp git repos stay for the integration tests and `tests/e2e/`. When a function mixing decisions
   with IO is changed, split it: the decision goes up as a pure function, the IO into the adapter. The design ratchet
-  measures only the module-level half today (effect rows outside an `adapter` module); a per-FUNCTION "mixed" row (a
-  function that performs an effect and also branches past a trivial condition, frozen as a ceiling that only falls) needs
-  `python_facts.effects` to report per function and a `mixed` kind in `design_lint` -- written down for a movies
-  `scripts/design-rules` lane, never edited in the vendored copy.
+  measures both halves: `effect` rows (a module outside an `adapter` row touching the world) and `mixed` rows (a
+  FUNCTION performing an effect, directly or through an adapter module, at cyclomatic 3 or more), frozen and only falling.
+- **Compute, then commit** (the owner, 2026-11-30; the full statement is movies CLAUDE.md's rule of that name and the
+  design doc it links, like the consolidation pass below): effects live only in adapter classes behind a port (the
+  store, `RunsReader`, `InboxSink`, `TimeSource`, `GitRepo`, a process runner), and business logic is pure. A decision
+  is a function over values already read, with no IO and no clock call inside, returning a VALUE -- an outcome, a plan,
+  the changes (follow the existing `decide_*` / `plan` functions). Its orchestrator is thin and runs in a fixed order:
+  read everything, decide, then write, dispatching only on the decision (a multi-round loop does that per round).
+  A conditional write -- a compare-and-set, an expected version (`StaleVersion`, `update_fresh`) -- is part of the
+  decision's output, executed atomically by the store adapter; no re-read in the middle of deciding. Tests follow the
+  split: the decision plain unit tests with no fakes, the orchestrator the shared fakes, the adapter its contract test.
+  Exceptions: logging after the decision, the composition root (`cli`, a tool's `main`). A `mixed` row only falls; a new
+  one needs `Design: <why>`.
 - **One source of truth per concept** (movies "Extract repeated patterns at two uses"): no two pieces of code doing
   the same job differently -- deciding whether the gate is red, classifying a transient error, running `gh` / `git`
   with a timeout and retries, reading or writing a state file, formatting a time, an age or a verdict, finding a
