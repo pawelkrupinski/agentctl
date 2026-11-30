@@ -4,9 +4,8 @@
 from agentctl.core import git, remote
 from agentctl.repos import precheck_hook, waiting_supported
 from agentctl.waiting import must_wait, waiting_commits
-from agentctl.govclass import gov_class_of
 from agentctl.landsync import sync
-from agentctl.landdryrun import dry_run
+from agentctl.landchecks import classed_dry_run
 from agentctl.redgatereds import gate_reds
 from agentctl.ports import InboxSink
 
@@ -26,8 +25,10 @@ def precheck(repo, main_ref, sh, log_path, a, clock, store, *, fix_replay_proofs
     reds = gate_reds(repo, runs=runs, missing_row_said=missing_row_said) if waiting_supported(repo) else set()
     commits = waiting_commits(repo, f"{remote()}/main", head)
     joining = bool(reds) and must_wait(repo, commits, reds, store, tick_facts=tick_facts, runs=runs, production=production, inbox=inbox)
-    rc = dry_run(repo, hook, head, log_path, "before the lock", clock, store, mode="--checks-only" if joining else "--range",
-                 cls=gov_class_of(repo, commits, reds, tick_facts=tick_facts, runs=runs, production=production, inbox=inbox), a=a, fix_replay_proofs=fix_replay_proofs, machine=machine, missing_row_said=missing_row_said, never_green_at=never_green_at, retired=retired, runs=runs, inbox=inbox)
+    rc = classed_dry_run(repo, hook, head, commits, reds, log_path, "before the lock", clock, store,
+                         "--checks-only" if joining else "--range", a=a, fix_replay_proofs=fix_replay_proofs, machine=machine,
+                         missing_row_said=missing_row_said, never_green_at=never_green_at, production=production,
+                         retired=retired, runs=runs, tick_facts=tick_facts, inbox=inbox)
     if rc is not None:
         return rc
     a.prechecked = (head, git(repo, "rev-parse", main_ref).strip())

@@ -340,7 +340,9 @@ class LandUntilDoneTest(unittest.TestCase):
     def test_land_until_done(self):
         def run(A):
             def go(args, holder):
-                result = printing(holder, partial(A.land_until_done, fix_replay_proofs=case_context().caches.fix_replay_proofs, missing_row_said=case_context().caches.missing_row_said, runs=case_context().runs, inbox=case_context().inbox))(*args)
+                repo, main_ref, sh, a, clock, store = args  # enqueue_change as landqueued.land_queued makes it
+                enqueue_change = partial(A.enqueue, repo, main_ref, sh, a, clock, store, fix_replay_proofs=case_context().caches.fix_replay_proofs, missing_row_said=case_context().caches.missing_row_said, runs=case_context().runs, inbox=case_context().inbox)
+                result = printing(holder, A.land_until_done)(repo, main_ref, a, clock, store, enqueue_change)
                 holder["case"].log.append(["a", sorted(vars(args[3]).items())])
                 return result
             return go

@@ -1,26 +1,23 @@
 # agentctl, part `queuequeuedhold`: a queued change's holds before it may start: its deadline, a conflict with main, a stack parent or an older change
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
-from typing import Any
+from typing import Any, Callable
 from agentctl.core import remote
 from agentctl.conflicts import conflict_cause, conflict_paths
 from agentctl.queueslots import queue_verdict
 from agentctl.changelap import lap_change_deadline
 from agentctl.overlapcheck import main_conflict
 from agentctl.queueinfra import requeue_infra
-from agentctl.queuechangewaits import queued_waiting_on_changes
-from agentctl.ports import InboxSink, RunsReader, TimeSource
+from agentctl.ports import InboxSink
 
 
 class QueuedHold:
     """ChangePass.queued_hold's stage: what holds, or rejects, a queued change."""
 
-    def __init__(self, repo: Any, d: Any, st: Any, t: Any, todo: Any, facts: Any, stacks: Any, *, behind_said: dict[Any, Any],
-                 clock: TimeSource, identity_known: dict[Any, Any], overlap_known: dict[Any, Any],
-                 production: dict[str, bool], runs: RunsReader, inbox: InboxSink) -> None:
-        self.inbox = inbox
-        self.behind_said, self.clock, self.identity_known = behind_said, clock, identity_known
-        self.overlap_known, self.production, self.runs = overlap_known, production, runs
+    def __init__(self, repo: Any, d: Any, st: Any, t: Any, todo: Any, facts: Any, stacks: Any, *, overlap_known: dict[Any, Any],
+                 waits_on_changes: Callable[..., tuple[list[str], bool]], inbox: InboxSink) -> None:
+        """waits_on_changes: queuechangewaits.queued_waiting_on_changes over the tick's memos (wired by ChangePass)."""
+        self.inbox, self.overlap_known, self.waits_on_changes = inbox, overlap_known, waits_on_changes
         self.repo, self.d, self.st, self.t, self.todo, self.facts, self.stacks = repo, d, st, t, todo, facts, stacks
 
     def lapsed(self, e: Any, it: Any, state: Any, alive: Any, did: Any) -> Any:
@@ -44,10 +41,7 @@ class QueuedHold:
             self.reject_stale(e, gone)
             did.append(f"{e['id']}: rejected (no longer applies on main)")
             return True
-        lines, waits = queued_waiting_on_changes(
-            self.repo, self.d, self.st, self.t, e, fix, self.todo, self.facts, self.stacks, behind_said=self.behind_said,
-            clock=self.clock, identity_known=self.identity_known, overlap_known=self.overlap_known,
-            production=self.production, runs=self.runs, inbox=self.inbox)
+        lines, waits = self.waits_on_changes(self.repo, self.d, self.st, self.t, e, fix, self.todo, self.facts, self.stacks)
         did += lines
         return bool(waits)
 

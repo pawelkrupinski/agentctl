@@ -8,7 +8,7 @@ from agentctl.timefmt import ts
 from agentctl.ports import InboxSink, RunsReader, TimeSource
 from agentctl.queueslots import set_change
 from agentctl.changekind import classify_change, facts_for, kind_text
-from agentctl.waiting import must_wait_why
+from agentctl.waiting import must_wait
 
 
 # A RED FIX IS NEVER A BATCH MEMBER, AT GREEN TOO (2026-11-20; the simulator gate's chaos-19-t1, and five more chaos seeds
@@ -30,7 +30,7 @@ def release_red_fixes(repo: Any, d: Any, st: Any, reds: Any, waiting: Any, t: fl
         k = classify_change(e, facts, t, clock=clock, identity_known=identity_known, production=production, runs=runs, inbox=inbox)
         if not k["red_fix"]:
             continue
-        why = must_wait_why(repo, e["commits"], reds, st, production=production, runs=runs, tick_facts=tick_facts, inbox=inbox) if reds else None
+        why = must_wait(repo, e["commits"], reds, st, production=production, runs=runs, tick_facts=tick_facts, inbox=inbox) if reds else None
         if why:
             note_wait_rule(st, e, why)
             continue

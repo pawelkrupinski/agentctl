@@ -29,7 +29,7 @@ def run_round_checks(st: Any, repo: str, d: str, e: dict[str, Any], tree: Any, b
     failure (stalled, network, laptop, time cap) requeues."""
     reds = gate_reds(repo, runs=runs, missing_row_said=missing_row_said) if waiting_supported(repo) else set()
     hook = precheck_hook(repo)
-    mode = check_mode(d, e, tree, base, head, adopted, bool(reds) and must_wait(repo, commits, reds, st, tick_facts=tick_facts, runs=runs, production=production, inbox=inbox), hook)
+    mode = check_mode(d, e, tree, base, head, adopted, bool(reds) and must_wait(repo, commits, reds, st, tick_facts=tick_facts, runs=runs, production=production, inbox=inbox) is not None, hook)
     if not hook:
         return HookChecks(None, "no hook", None, mode)
     ok, out, where = run_entry_checks(repo, d, e, tree, base, head, mode, gov_class_of(repo, commits, reds, tick_facts=tick_facts, runs=runs, production=production, inbox=inbox),

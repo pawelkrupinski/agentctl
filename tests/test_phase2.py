@@ -1025,8 +1025,8 @@ class LandHoldTest(Phase2Base):
         with contextlib.redirect_stdout(out):
             rc = A.waiting_command(argparse.Namespace(wcmd=cmd, repo=self.repo, entry=None, **kw), *on_clock(FakeClock()), None,
                                        code_restart=case_context().caches.code_restart, machine=case_context().machine, missing_row_said=case_context().caches.missing_row_said,
-                                       never_green_at=case_context().caches.never_green_at, policy_said=case_context().caches.policy_said,
-                                       production=case_context().caches.production, retired=case_context().caches.retired,
+                                       policy_said=case_context().caches.policy_said,
+                                       production=case_context().caches.production, watch=None,
                                        runs=case_context().runs, tick_facts=case_context().caches.tick_facts, inbox=case_context().inbox)
         return rc, out.getvalue()
 

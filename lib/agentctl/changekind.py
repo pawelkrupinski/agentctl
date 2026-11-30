@@ -78,7 +78,7 @@ def queue_facts(gate: Any, st: Any) -> dict[str, Any]:
     return {"gate": {str(x) for x in gate or ()}, "open": open_, "episode_unread": dict(episode_unread)}
 
 
-# THE QUEUE FACTS ARE READ ONCE PER TICK (2026-11-26; the review found them recomputed per call: every must_wait_why,
+# THE QUEUE FACTS ARE READ ONCE PER TICK (2026-11-26; the review found them recomputed per call: every must_wait,
 # batch order, classification and push read the store's red items and each red's episode again -- per waiting entry).
 # tick_changes and tick_batch each run inside facts_tick(); facts_for(reds, st) answers from that tick's read, one per
 # database and gate reading. Outside a tick (a checker, `land`, the status page, a test) every call reads afresh. Nothing

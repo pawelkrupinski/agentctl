@@ -24,7 +24,7 @@ import functools, hashlib, json, os, random, re, shutil, subprocess, sys, tempfi
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from test_agentctl import A  # noqa: E402
-from harness import case_context  # noqa: E402
+from harness import case_check_entry, case_context  # noqa: E402
 from fake_probes import probe, registry  # noqa: E402
 from fake_clock import FakeClock, on_clock  # noqa: E402
 
@@ -795,7 +795,7 @@ class Sim:
                 c.cid for c in self.changes if (self.entry(c) or {}).get("status") == "waiting")
         if e.get("status") not in ("queued", "checking"):
             self.violate("IX", f"an executor started for {eid}, which is {e.get('status')}")
-        self._spawn(f"check-{eid}", lambda: A.check_entry(repo, eid, *on_clock(self.sim_clock), machine=case_context().machine, missing_row_said=case_context().caches.missing_row_said, policy_said=case_context().caches.policy_said, production=case_context().caches.production, runs=case_context().runs, tick_facts=case_context().caches.tick_facts, inbox=case_context().inbox))
+        self._spawn(f"check-{eid}", lambda: case_check_entry(repo, eid, *on_clock(self.sim_clock)))
 
     def spawn_batch_executor(self, repo, d, bid):
         self._spawn(f"batch-{bid}", lambda: A.check_batch(repo, bid, *on_clock(self.sim_clock), machine=case_context().machine, runs=case_context().runs, inbox=case_context().inbox))
@@ -1134,8 +1134,8 @@ class Sim:
             A.waiting_command(argparse.Namespace(wcmd="cancel", repo=self.repo, entry=ch.eid, hold_for=None,
                                                  hold_why=None), *on_clock(self.sim_clock), None, code_restart=case_context().caches.code_restart,
                               machine=case_context().machine, missing_row_said=case_context().caches.missing_row_said,
-                              never_green_at=case_context().caches.never_green_at, policy_said=case_context().caches.policy_said,
-                              production=case_context().caches.production, retired=case_context().caches.retired,
+                              policy_said=case_context().caches.policy_said,
+                              production=case_context().caches.production, watch=None,
                               runs=case_context().runs, tick_facts=case_context().caches.tick_facts, inbox=case_context().inbox)  # a cancel never waits
 
     def records(self):

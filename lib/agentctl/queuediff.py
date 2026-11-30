@@ -1,7 +1,7 @@
 # agentctl, part `queuediff`: a checked change's push under the landing lock: brought onto main as it is now (its verdict kept, a new round, or rejected), joined to `waiting` behind a red, or pushed and verified
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
-from typing import Any, Optional
+from typing import Any, Callable, Optional
 from agentctl.core import git, remote
 from agentctl.clones import fetch_main
 from agentctl.ports import InboxSink, RunsReader
@@ -19,12 +19,16 @@ def push_change(repo: str, d: str, e: dict[str, Any], clock: Any, st: Any, *, mi
     landed overlaps: a new round, queued), joined to `waiting` while main is red and it must wait, else pushed with
     the push's bounds and verified. pushing -> landed, or back to checked (a push never rejects); after
     PUSH_ATTEMPTS_MAX failures a condition on the git route, and it waits for it."""
-    return in_push_tree(st, d, e, lambda i: _push_change(
-        repo, d, e, i, clock, st, missing_row_said=missing_row_said, production=production, runs=runs, tick_facts=tick_facts, inbox=inbox))
+
+    def gate_wait(tree: Any) -> GateWait:
+        return GateWait(repo, d, e, tree, st, missing_row_said=missing_row_said, production=production, runs=runs,
+                        tick_facts=tick_facts, inbox=inbox)
+    return in_push_tree(st, d, e, lambda i: _push_change(repo, d, e, i, clock, st, gate_wait=gate_wait, inbox=inbox))
 
 
-def _push_change(repo: str, d: str, e: dict[str, Any], i: Any, clock: Any, st: Any, *, missing_row_said: set[str],
-                 production: dict[str, bool], runs: RunsReader, tick_facts: dict[str, Any], inbox: InboxSink) -> Optional[str]:
+def _push_change(repo: str, d: str, e: dict[str, Any], i: Any, clock: Any, st: Any, *, gate_wait: Callable[[Any], GateWait],
+                 inbox: InboxSink) -> Optional[str]:
+    """push_change's push from check tree i, its gate's wait (`gate_wait`, made for the tree) read before it pushes."""
     tree = check_tree_for_push(repo, e, i)
     rebase = ChangeRebase(repo, d, e, tree, clock, st)
     with land_lock_if_free(repo, st) as held:
@@ -35,5 +39,4 @@ def _push_change(repo: str, d: str, e: dict[str, Any], i: Any, clock: Any, st: A
             return status
         fetch_main(repo)  # a corrupt clone is marked for repair; a failed fetch pushes onto the last known main
         moved = git(repo, "rev-parse", f"{remote()}/main").strip()
-        return rebase.onto(moved) or ChangePush(repo, d, e, tree, rebase, clock, st, GateWait(
-            repo, d, e, tree, st, missing_row_said=missing_row_said, production=production, runs=runs, tick_facts=tick_facts, inbox=inbox), inbox=inbox).wait_or_push()
+        return rebase.onto(moved) or ChangePush(repo, d, e, tree, rebase, clock, st, gate_wait(tree), inbox=inbox).wait_or_push()

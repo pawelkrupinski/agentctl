@@ -2,6 +2,7 @@
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
 import os
+from typing import Any, Callable
 from agentctl.core import git, print_error, remote
 from agentctl.paths import scratch
 from agentctl.landstash import Stash
@@ -21,6 +22,11 @@ def land_in_worktree(repo, a, clock, store, *, code_restart, fix_replay_proofs, 
     def sh(*args):
         return runner.run(args, cwd=repo, capture_output=True, text=True, env=env)
 
+    def landing_step(step: Callable[..., Any]) -> Any:  # one of land_rounds' steps (precheck, land_loop) over this land's arguments
+        return step(repo, main_ref, sh, log_path, a, clock, store, fix_replay_proofs=fix_replay_proofs, machine=machine,
+                    missing_row_said=missing_row_said, never_green_at=never_green_at, production=production,
+                    retired=retired, runs=runs, tick_facts=tick_facts, inbox=inbox)
+
     dirty = git(repo, "status", "--porcelain", "--untracked-files=no").strip()
     stash = None
     if dirty and not a.stash:
@@ -37,7 +43,7 @@ def land_in_worktree(repo, a, clock, store, *, code_restart, fix_replay_proofs, 
         queued = land_queued(repo, main_ref, sh, a, clock, store, fix_replay_proofs=fix_replay_proofs, missing_row_said=missing_row_said, runs=runs, inbox=inbox)
         if queued is not None:
             return queued
-        rc = land_rounds(repo, main_ref, sh, log_path, a, clock, store, fix_replay_proofs=fix_replay_proofs, machine=machine, missing_row_said=missing_row_said, never_green_at=never_green_at, production=production, retired=retired, runs=runs, tick_facts=tick_facts, inbox=inbox)
+        rc = land_rounds(repo, a, clock, store, landing_step)
     finally:
         if stash and not stash.restore():
             print(f"WARNING: local changes are in stash {stash.name}, not restored")

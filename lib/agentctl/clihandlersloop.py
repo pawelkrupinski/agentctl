@@ -2,6 +2,7 @@
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
 import argparse
+from functools import partial
 from typing import Any, Callable
 from agentctl.conditionregistry import ConditionRegistry
 from agentctl.ports import InboxSink, RunsReader, TimeSource
@@ -13,6 +14,7 @@ from agentctl.watchdog import cmd_watchdog
 from agentctl.landqueue import waiting_command
 from agentctl.tickcmd import cmd_tick
 from agentctl.watchcmd import cmd_watch
+from agentctl.watchland import watch_landed
 
 
 def loop_handlers(clock: TimeSource, store: Any, registry: ConditionRegistry, inputs: InvariantInputs,
@@ -22,10 +24,13 @@ def loop_handlers(clock: TimeSource, store: Any, registry: ConditionRegistry, in
                   retired: dict[Any, Any], inbox: InboxSink) -> dict[str, Handler]:
     """The commands of the loop family, by name, with the clock, store, registry, invariant inputs and what each reads.
     run_processor: the processor of this host's role (what `waiting run` starts)."""
+    watch = partial(watch_landed, clock=clock, store=store, code_restart=code_restart, missing_row_said=missing_row_said,
+                    never_green_at=never_green_at, retired=retired, runs=runs, inbox=inbox)
+
     def waiting(a: argparse.Namespace) -> int:
         return waiting_command(a, clock, store, run_processor, code_restart=code_restart, machine=machine,
-                               missing_row_said=missing_row_said, never_green_at=never_green_at, policy_said=policy_said,
-                               production=production, retired=retired, runs=runs, tick_facts=tick_facts, inbox=inbox)
+                               missing_row_said=missing_row_said, policy_said=policy_said, production=production, runs=runs,
+                               tick_facts=tick_facts, watch=watch, inbox=inbox)
 
     return {"recover": lambda a: cmd_recover(a, store, registry, inbox=inbox),
             "watchdog": lambda a: cmd_watchdog(a, registry, inputs),

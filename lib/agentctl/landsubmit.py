@@ -2,6 +2,7 @@
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
 import os
+from contextlib import nullcontext
 from typing import Any
 from agentctl.ids import stamp
 from agentctl.waitingdir import ChangeRecords
@@ -47,18 +48,21 @@ def submit_to_server(repo, d, fields, store, note="", after_queued=None, waits=F
     return 0
 
 
-def submit_from_laptop(repo: Any, main_ref: Any, head: Any, d: Any, a: Any, store: Any, waits: Any, after_queued: Any, *,
-                       fix_replay_proofs: dict[Any, Any], runs: RunsReader, inbox: InboxSink) -> Any:
-    """THE LAPTOP'S LAND NEEDS NO VAULT (see submit_to_server): the change's fields made and submitted to the server
-    with `secrets` never run."""
-    with no_vault():
-        return submit_to_server(repo, d, change_fields(repo, main_ref, head, a, store, fix_replay_proofs=fix_replay_proofs,
-                                                       runs=runs, inbox=inbox), store, after_queued=after_queued, waits=waits)
+def submit_or_queue(repo: Any, main_ref: Any, head: Any, d: Any, a: Any, store: Any, waits: Any, after_queued: Any, *,
+                    from_laptop: bool, fix_replay_proofs: dict[Any, Any], runs: RunsReader, inbox: InboxSink) -> Any:
+    """The change's fields made and the change submitted: from the laptop (`from_laptop`: host role `sync`) to the
+    server, with `secrets` never run (THE LAPTOP'S LAND NEEDS NO VAULT, submit_to_server), else queued in this checkout's
+    own store."""
+    with no_vault() if from_laptop else nullcontext():
+        fields = change_fields(repo, main_ref, head, a, store, fix_replay_proofs=fix_replay_proofs, runs=runs, inbox=inbox)
+        if from_laptop:
+            return submit_to_server(repo, d, fields, store, after_queued=after_queued, waits=waits)
+    return queue_here(repo, d, fields, store, waits, after_queued)
 
 
-def queue_here(repo: Any, main_ref: Any, head: Any, d: Any, a: Any, store: Any, waits: Any, after_queued: Any, *, fix_replay_proofs: dict[Any, Any], runs: RunsReader, inbox: InboxSink) -> Any:
+def queue_here(repo: str, d: Any, fields: dict[str, Any], store: Any, waits: Any, after_queued: Any) -> Any:
     """Queue the change in this checkout's own store (no server): QUEUED line, its processor started. Returns 0."""
-    fields = change_fields(repo, main_ref, head, a, store, fix_replay_proofs=fix_replay_proofs, runs=runs, inbox=inbox)
+    head = fields["head"]
     e, ahead = queue_change(store, d, fields)
     if submit_ref(repo, d, e):
         ChangeRecords(store, d).save(e)

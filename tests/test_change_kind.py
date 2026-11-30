@@ -157,7 +157,7 @@ class ChangeKindTest(unittest.TestCase):
 
 class FactsPerTickTest(unittest.TestCase):
     """THE QUEUE FACTS ARE READ ONCE PER TICK (changekind.py facts_tick): the review found queue_facts recomputed per
-    call -- every must_wait_why, batch order, classification and push read the store's red items again."""
+    call -- every must_wait, batch order, classification and push read the store's red items again."""
 
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
@@ -242,7 +242,7 @@ class WatchdogKindTest(unittest.TestCase):
         self.assertIn("the gate has been red 1 h", line)
         self.assertIn("c-fix (red fix of 8 (gate)) is waiting for main to turn green: abc1234567 names 9, no run of the "
                       "open gate red", line)
-        self.assertEqual(A.with_liveness("the status line\nchanges: 1", self.st, t, clock=case_context().clock, runs=case_context().runs, tick_facts=case_context().caches.tick_facts, production=case_context().caches.production, identity_known=case_context().caches.identity_known, inbox=case_context().inbox), "the status line\nchanges: 1",
+        self.assertEqual(A.with_liveness("the status line\nchanges: 1", A.red_fix_liveness_line(self.st, t, clock=case_context().clock, runs=case_context().runs, tick_facts=case_context().caches.tick_facts, production=case_context().caches.production, identity_known=case_context().caches.identity_known, inbox=case_context().inbox)), "the status line\nchanges: 1",
                          "no snapshot read: no line")
         it = self.st.item("change", "c-fix")
         self.st.transition("change", "c-fix", "queued", it["version"], event={"cause": "agent"})

@@ -28,17 +28,16 @@ def cmd_status(a: Any, store: Any, *, clock: TimeSource, runs: RunsReader, tick_
         print(store_unreachable_text(e), file=sys.stderr)
         print(render_status(h, t))
         return 0
-    print((f"STANDBY: {standby}\n" if standby else "") + with_liveness(render_status(h, t), store, t, clock=clock, runs=runs, tick_facts=tick_facts,
-                                                                                production=production, identity_known=identity_known, inbox=inbox))
+    text = render_status(h, t)
+    line = red_fix_liveness_line(store, t, clock=clock, runs=runs, tick_facts=tick_facts, production=production,
+                                 identity_known=identity_known, inbox=inbox)
+    print((f"STANDBY: {standby}\n" if standby else "") + with_liveness(text, line))
     return 0
 
 
-def with_liveness(text: str, store: Any, t: float, *, clock: TimeSource, runs: RunsReader, tick_facts: dict[str, Any],
-                  production: dict[str, bool], identity_known: dict[Any, Any], inbox: InboxSink) -> str:
-    """`status`' text with the red-fix liveness line (redfixinvariant.py red_fix_liveness) under its first line, when
+def with_liveness(text: str, line: str | None) -> str:
+    """`status`' text with the red-fix liveness line (redfixinvariant.py red_fix_liveness_line) under its first line, when
     there is one."""
-    line = red_fix_liveness_line(store, t, clock=clock, runs=runs, tick_facts=tick_facts, production=production,
-                                 identity_known=identity_known, inbox=inbox)
     head, _, rest = text.partition("\n")
     return text if not line else f"{head}\n{line}\n{rest}"
 

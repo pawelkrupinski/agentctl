@@ -69,13 +69,13 @@ def decisions(test, gate, store_kind, change):
     entry = {"id": "e", "fixes": list(names), "commits": shas, "status": "queued"}
     facts = A.queue_facts(reds, st)
     k = A.classify_change(entry, facts, 0, "/repo", st, clock=case_context().clock, runs=case_context().runs, production=case_context().caches.production, identity_known=case_context().caches.identity_known, inbox=case_context().inbox)
-    may = not reds or A.must_wait_why("/repo", shas, reds, st, tick_facts=case_context().caches.tick_facts, runs=case_context().runs, production=case_context().caches.production, inbox=case_context().inbox) is None
+    may = not reds or A.must_wait("/repo", shas, reds, st, tick_facts=case_context().caches.tick_facts, runs=case_context().runs, production=case_context().caches.production, inbox=case_context().inbox) is None
     tree = A.may_land_on_red(facts, entry, "/repo", store=st, runs=case_context().runs, production=case_context().caches.production, inbox=case_context().inbox).red_fix  # checkround.check_entry's guard
     return (may, k["red_fix"], k["gate_fix"], tree, A.gov_class_of("/repo", shas, reds, st, tick_facts=case_context().caches.tick_facts, runs=case_context().runs, production=case_context().caches.production, inbox=case_context().inbox))
 
 
 # what every copy answered before (computed from waiting.must_wait_why, classify_change, the check_entry guard and
-# gov_class_of at the parent of the consolidation), cell by cell; "may" is not must_wait_why (the gate red) or True
+# gov_class_of at the parent of the consolidation), cell by cell; "may" is not must_wait (the gate red) or True
 MATRIX = {
     ('green', 'both', 'mixed'): (True, True, True, True, 'red'),
     ('green', 'both', 'mixed7'): (True, True, True, True, 'red'),

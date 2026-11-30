@@ -294,10 +294,10 @@ def _with_case(module, name, context_kws):
     """agentctl.<module>.<name>(*args) with each of context_kws from the running test's context (runs, machine and inbox
     its own, the rest its caches), as cli wires the call: a test names only what differs, its positional arguments. The
     function is looked up at each call, so what a test patched (`A.<name> = ...`) is what runs."""
-    def call(*args):
+    def call(*args, **wired):
         ctx = case_context()
         kws = {k: getattr(ctx if k in ("runs", "machine", "inbox") else ctx.caches, k) for k in context_kws}
-        return getattr(sys.modules[f"agentctl.{module}"], name)(*args, **kws)
+        return getattr(sys.modules[f"agentctl.{module}"], name)(*args, **kws, **wired)
     return call
 
 
@@ -305,8 +305,15 @@ case_tick = _with_case("queuepush", "tick_changes", ("behind_said", "identity_kn
                                                      "overlap_known", "policy_said", "production", "runs", "tick_facts", "inbox"))
 case_tick_batch = _with_case("batchtick", "tick_batch", ("identity_known", "kept_known", "missing_row_said",
                                                          "overlap_known", "production", "runs", "tick_facts", "inbox"))
-case_check_entry = _with_case("checkround", "check_entry", ("machine", "missing_row_said", "policy_said", "production",
-                                                            "runs", "tick_facts", "inbox"))
+_case_check_round = _with_case("checkpass", "run_check_round", ("machine", "missing_row_said", "policy_said", "production",
+                                                                "runs", "tick_facts", "inbox"))
+
+
+def case_check_entry(*args):
+    """checkround.check_entry(*args) as landqueue.waiting_command wires it: the case's context, its round
+    checkpass.run_check_round's (looked up at each call, as _with_case's)."""
+    return _with_case("checkround", "check_entry", ("missing_row_said", "production", "runs", "tick_facts", "inbox"))(
+        *args, check_round=_case_check_round)
 case_push_change = _with_case("queuediff", "push_change", ("missing_row_said", "production", "runs", "tick_facts", "inbox"))
 
 

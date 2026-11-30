@@ -53,16 +53,11 @@ def waiting_commits(repo, base, head):
 # #2898) and kept the fix on `waiting` beside a non-fix change: a batch assembles only what may land on red, so the
 # fix waited for the green only it could bring (watchdog WR).
 def must_wait(repo: str, commits: list[str], reds: set[str], store: Any, *, tick_facts: dict[str, Any], runs: RunsReader,
-              production: dict[str, bool], inbox: InboxSink) -> bool:
-    """A production commit with no Fixes-Red: naming a red run waits; tools-only and declared fixes go (the hook's rule).
-    A red run is one of the gate's (`reds`) or any name of an open gate red in the store."""
-    return must_wait_why(repo, commits, reds, store, tick_facts=tick_facts, runs=runs, production=production, inbox=inbox) is not None
-
-
-def must_wait_why(repo: str, commits: list[str], reds: set[str], store: Any, *, tick_facts: dict[str, Any], runs: RunsReader,
-                  production: dict[str, bool], inbox: InboxSink) -> str | None:
-    """None when the commits may land on the gate's red (`reds`; or it is green), else why the first that may not
-    waits, in words: THE RED-LANDING RULE (redland.may_land_on_red)."""
+              production: dict[str, bool], inbox: InboxSink) -> str | None:
+    """None when the commits may land on the gate's red (`reds`; or it is green), else why the first that may not waits,
+    in words (never empty: a caller reads it as "it must wait"): THE RED-LANDING RULE (redland.may_land_on_red). A
+    production commit with no Fixes-Red: naming a red run waits; tools-only and declared fixes go (the hook's rule). A
+    red run is one of the gate's (`reds`) or any name of an open gate red in the store."""
     return may_land_on_red(facts_for(reds, store, tick_facts), repo=repo, commits=commits, store=store, runs=runs, production=production, inbox=inbox).wait
 
 

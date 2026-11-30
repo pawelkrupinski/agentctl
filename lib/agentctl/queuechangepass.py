@@ -1,6 +1,7 @@
 # agentctl, part `queuechangepass`: one pass of the change tick over the queued entries, a method per stage of one entry's walk
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
+from functools import partial
 from typing import Any
 from agentctl.statemachines import change_state_of
 from agentctl.waitingdir import change_item_fields
@@ -9,6 +10,7 @@ from agentctl.changekind import classify_change, record_change_kind
 from agentctl.ports import InboxSink, RunsReader, TimeSource
 from agentctl.queuechangestart import ChangeStart
 from agentctl.queuequeuedhold import QueuedHold
+from agentctl.queuechangewaits import queued_waiting_on_changes
 from agentctl.queuecheckedpush import CheckedPush
 
 
@@ -27,8 +29,10 @@ class ChangePass:
         self.pushing = CheckedPush(st, t, behind_said=behind_said, missing_row_said=missing_row_said, production=production,
                                    runs=runs, tick_facts=tick_facts, inbox=inbox)
         self.starting = ChangeStart(repo, d, st, t, held, pheld, batch_seq, behind_said, policy_said)
-        self.queued = QueuedHold(repo, d, st, t, todo, facts, stacks, behind_said=behind_said, clock=clock,
-                                 identity_known=identity_known, overlap_known=overlap_known, production=production, runs=runs, inbox=inbox)
+        waits_on_changes = partial(queued_waiting_on_changes, behind_said=behind_said, clock=clock, identity_known=identity_known,
+                                   overlap_known=overlap_known, production=production, runs=runs, inbox=inbox)
+        self.queued = QueuedHold(repo, d, st, t, todo, facts, stacks, overlap_known=overlap_known,
+                                 waits_on_changes=waits_on_changes, inbox=inbox)
 
     def entries(self, mine: Any) -> list[str]:
         """The lines this pass says over the newest entries: `push` (the checked and interrupted pushes) or `check` (the

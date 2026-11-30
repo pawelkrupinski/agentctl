@@ -5,7 +5,7 @@ from agentctl.core import host_role
 from agentctl.waitingdir import waiting_state
 from agentctl.fixerblockers import in_fixer
 from agentctl.landsync import sync
-from agentctl.landsubmit import queue_here, submit_from_laptop
+from agentctl.landsubmit import submit_or_queue
 from agentctl.queuefollow import await_queued, start_fast_precheck
 from agentctl.landprecheck import foreground_precheck
 from agentctl.ports import InboxSink
@@ -26,11 +26,8 @@ def enqueue(repo, main_ref, sh, a, clock, store, *, fix_replay_proofs, missing_r
         a.queued_id = eid
         if not waits:  # one that waits runs it in the foreground (fixer_land, land_until_done)
             start_fast_precheck(repo, main_ref, head, eid, a)
-    if host_role() == "sync":
-        rc = submit_from_laptop(repo, main_ref, head, d, a, store, waits, after_queued, fix_replay_proofs=fix_replay_proofs,
-                                runs=runs, inbox=inbox)
-    else:
-        rc = queue_here(repo, main_ref, head, d, a, store, waits, after_queued, fix_replay_proofs=fix_replay_proofs, runs=runs, inbox=inbox)
+    rc = submit_or_queue(repo, main_ref, head, d, a, store, waits, after_queued, from_laptop=host_role() == "sync",
+                         fix_replay_proofs=fix_replay_proofs, runs=runs, inbox=inbox)
     if rc != 0 or not waits or not a.queued_id:
         return rc
     if not fixer:  # land --until-done: its caller waits (land_until_done)

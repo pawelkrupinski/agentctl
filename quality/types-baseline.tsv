@@ -53,7 +53,6 @@ pyright-errors	checkbranch	20
 pyright-errors	checkoutcome	1
 pyright-errors	checkpoll	20
 pyright-errors	checkregen	16
-pyright-errors	checkround	1
 pyright-errors	checkrun	31
 pyright-errors	checkrunjobs	65
 pyright-errors	checkslot	31
@@ -156,7 +155,6 @@ pyright-errors	landstash	8
 pyright-errors	landsteps	22
 pyright-errors	landsubmit	14
 pyright-errors	landsync	31
-pyright-errors	landuntil	18
 pyright-errors	landverdict	12
 pyright-errors	landwatch	67
 pyright-errors	landwatchlook	42
