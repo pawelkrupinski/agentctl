@@ -585,6 +585,14 @@ class FixTest(RedsBase):
         runs[0]["headSha"] = sha
         self.put("runs.json", runs)
 
+    def failing_run_at(self, sha):
+        """Main #20, the failing run, at commit sha."""
+        rj = json.load(open(os.path.join(self.d, "run-40.json")))
+        rj["headSha"] = sha
+        self.put("run-40.json", rj)
+        self.put("runs.json", [dict(r, headSha=sha) if r.get("databaseId") == 40 else r
+                               for r in json.load(open(os.path.join(self.d, "runs.json")))])
+
     def landed_fix_whose_entry_reads_open(self):
         """A fix landed through the queue whose entry FILE still says `waiting` (stale) while the store's change says
         landed -- what red_fix_of reads as on its way and red_fix_fresh turns into the landed sha."""
@@ -678,6 +686,7 @@ class FixTest(RedsBase):
         self.r.write("fix.txt", "old\n", at=wt)
         sha = self.r.commit("fix FooSpec (linked by its entry alone)", at=wt)
         self.r.push(at=wt, ref=f"{sha}:main")
+        self.failing_run_at(sha)  # the run opening the spell contained it
         self.t[0] -= 2 * 86400
         self.stale_entry_landed_as(sha, name="repo-wt-old")
         self.t[0] += 2 * 86400
@@ -715,12 +724,13 @@ class FixTest(RedsBase):
 
     def test_a_fix_pending_on_a_fix_that_landed_before_it_opened_is_offered_again(self):
         # b3f51c5166b0.2 as it stood: fix-pending since 2026-11-16 on a fix that landed on 2026-11-11.
-        self.tick()
-        it = self.only()
         wt = self.r.worktree("repo-wt-old", base="origin/main", branch="repo-wt-old")
         self.r.write("fix.txt", "old\n", at=wt)
         sha = self.r.commit("fix FooSpec (linked by its entry alone)", at=wt)
         self.r.push(at=wt, ref=f"{sha}:main")
+        self.failing_run_at(sha)  # the run opening the spell contained it
+        self.tick()
+        it = self.only()
         self.st.transition("red", it["id"], "fix-pending", it["version"], data={"fix": {
             "entry": None, "status": "landed", "sha": sha, "at": float(it["data"]["opened_at"]) - 5 * 86400}}, event={"cause": "agent"})
         self.tick(advance=60)
@@ -860,6 +870,52 @@ class FixTest(RedsBase):
             A.api, A.record_dispatch = saved
         self.assertIn(("POST", "actions/workflows/identity-capture.yml/dispatches"), calls)
         self.assertTrue(self.only()["data"]["fix"]["verify_dispatched"])
+
+    def test_a_fixer_waiting_on_a_commit_already_on_main_holds_its_red_on_that_landed_fix(self):
+        # Issue 20261121T225543-5f14cc (Order independence #100, red ff4d2ae057a0): its fixer ended `WAITS ON 7380cf9d7
+        # (red 2808): already on main` -- 2808 a run number of Main's red of the same failure, naming no red agentctl
+        # knows -- and the wait was not taken: the red was offered to its owner again. A commit on main that the
+        # failing run did not contain is a landed fix on its way, whatever red the verdict names.
+        it = self.outside_capture_red()
+        key = it["data"]["key"]
+        _wt, sha = self.fix_commit(2808, name="repo-wt-main-fix")  # Fixes-Red names Main's run, not this red's
+        wt = self.r.worktree("repo-wt-capture", branch="repo-wt-capture")
+        lease = self.st.acquire(A.red_lease(key), "laptop:claim:fixer@" + wt, 1800, 3600,
+                                meta={"kind": "claim", "worktree": wt})
+        self.tick(advance=5)
+        self.st.release(A.red_lease(key), lease["epoch"], lease["secret"],
+                        outcome=f"WAITS ON {sha[:9]} (red 2808): already on main; the next run verifies it")
+        self.tick(advance=5)
+        it = self.only()
+        self.assertEqual(it["state"], "fix-pending")
+        self.assertTrue(sha.startswith((it["data"].get("fix") or {}).get("sha") or "-"), it["data"].get("fix"))
+
+    def test_a_waits_on_commit_the_failing_run_already_held_is_no_fix(self):
+        """The run that opened the red contained it: it is no fix, and the verdict is read as before (no red to wait
+        on)."""
+        it = self.outside_capture_red()
+        key = it["data"]["key"]
+        wt = self.r.worktree("repo-wt-capture", branch="repo-wt-capture")
+        lease = self.st.acquire(A.red_lease(key), "laptop:claim:fixer@" + wt, 1800, 3600,
+                                meta={"kind": "claim", "worktree": wt})
+        self.tick(advance=5)
+        self.st.release(A.red_lease(key), lease["epoch"], lease["secret"],
+                        outcome=f"WAITS ON {self.sha[:9]} (red 2808): already on main")
+        self.tick(advance=5)
+        self.assertNotEqual(self.only()["state"], "fix-pending")
+
+    def test_a_fix_landed_after_the_failing_runs_head_counts_though_it_landed_before_the_spell_opened(self):
+        # Issue 20261121T225543-5f14cc: the rule "a fix landed before the red's spell opened is none" is about the run
+        # that opened it having held the fix. Judged by the failing run's head: a fix main got after that head (here
+        # two days before the spell opened) is a candidate; one the head contains is none.
+        _wt, sha = self.fix_commit(2104, name="repo-wt-early")
+        old = A.epoch_now() - 2 * 86400
+        facts = {"repo": self.r.path, "landed": [(sha, old, {"2104"}, "fix")]}
+        red = {"data": {"key": "k", "runs": ["2104"], "opened_at": A.epoch_now(), "opened_run": {"headSha": self.sha}}}
+        fix = A.red_fix_of(red, facts, runs=case_context().runs, link_reads=case_context().caches.link_reads)
+        self.assertEqual((fix or {}).get("sha"), sha)
+        red["data"]["opened_run"]["headSha"] = sha  # the run that opened it held it: no fix
+        self.assertIsNone(A.red_fix_of(red, facts, runs=case_context().runs, link_reads=case_context().caches.link_reads))
 
     def outside_capture_red(self):
         """Identity capture #2104 red on main (an outside red: no gate run ever proves its fix)."""
@@ -2324,3 +2380,14 @@ class SetAsideByContentTest(unittest.TestCase):
     def test_a_patch_that_cannot_be_read_falls_back_to_the_sha(self):
         facts = {"landed": [("a" * 40, 5000.0, {"2473"}, "fix")], "patches": {}}
         self.assertIsNone(A.red_fix_of(self.red(refuted=["a" * 9]), facts, runs=case_context().runs, link_reads=case_context().caches.link_reads))
+
+
+class RekeyedOpeningTest(unittest.TestCase):
+    """A red merged from two spells keyed apart opens at the earlier one -- and with it the run that opened it, which
+    decides whether a fix predates the red (fix_predates_red, issue 20261121T225543-5f14cc)."""
+
+    def test_the_merged_red_keeps_the_earlier_spells_opening_run(self):
+        into = {"opened_at": 2000.0, "opened_run": {"headSha": "b" * 40}}
+        other = {"opened_at": 1000.0, "opened_run": {"headSha": "a" * 40}}
+        merged = A.red_import_history(into, other)
+        self.assertEqual((merged["opened_at"], merged["opened_run"]), (1000.0, {"headSha": "a" * 40}))

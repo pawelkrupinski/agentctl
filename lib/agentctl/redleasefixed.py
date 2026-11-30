@@ -10,7 +10,7 @@ from agentctl.redleaseattempt import LeaseAttempt
 from agentctl.red import red_close, red_move
 from agentctl.rednewerprobe import probe_red_newer_verdict, red_newer_probe
 from agentctl.redwaits import RED_WAITS_ON, red_wait_cycle
-from agentctl.redfixcandidates import RED_LANDED_VERDICT, red_fix_of
+from agentctl.redfixcandidates import RED_LANDED_VERDICT, red_fix_of, waits_on_main
 
 
 RED_WAITS_ON_VERDICT = re.compile(r"^\W*WAITS ON ([0-9a-f]{7,40})\s*\(red ([0-9a-f]{12}(?:\.\d+)?|[\w.-]+)\)")
@@ -85,6 +85,9 @@ class LeaseFixedStages:
     def waits_on_fix(self) -> list[str] | None:
         """A HOLD ON ANOTHER RED'S FIX (red_waits_on_of): a state agentctl resolves itself, never a failed action."""
         e = self.ended
+        landed = self.waits_on_main()
+        if landed:
+            return landed
         waits = red_waits_on_of(e.out, e.d.get("key"), e.store)
         if not waits:
             return None
@@ -94,6 +97,20 @@ class LeaseFixedStages:
                                "cause": None, "block": None, "ask": None,
                                **({"decision": {**dec, "status": "waiting"}} if dec else {})})
         return [f"fix-pending {what} (waits on red {waits['red']}'s {sha})"]
+
+    def waits_on_main(self) -> list[str] | None:
+        """A WAIT ON A COMMIT ALREADY ON MAIN (redfixcandidates.waits_on_main): that landed fix verified, whatever red it names."""
+        e = self.ended
+        m = RED_WAITS_ON_VERDICT.match(e.out)
+        on = waits_on_main(e.repo, e.d, m.group(1)) if m else None
+        if not m or not on:
+            return None
+        what = red_what(e.d)
+        self.hold_fix_pending(f"the fix it waited on, {on[:10]}, is on main", f"{what}: the fix {on[:10]} it waits on is "
+                              f"on main: verifying", {**e.upd, "fix": {"entry": None, "status": "landed", "sha": on, "at": e.t,
+                                                                         "verify_since": e.t, "waited_on": m.group(2)},
+                                                      "cause": None, "block": None, "ask": None})
+        return [f"fix-pending {what} (the fix {on[:10]} it waits on is on main)"]
 
     def already_fixed(self) -> list[str] | None:
         """ALREADY FIXED: the red's probe decides, never the fixer's word alone."""

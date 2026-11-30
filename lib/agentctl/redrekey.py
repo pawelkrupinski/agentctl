@@ -27,11 +27,19 @@ def red_import_unions(into: dict[str, Any], other: dict[str, Any]) -> dict[str, 
             "jobs": sorted(set(into.get("jobs") or []) | set(other.get("jobs") or []))}
 
 
+def red_import_opening(into: dict[str, Any], other: dict[str, Any]) -> dict[str, Any]:
+    """{opened_at, opened_run} of the earlier spell to open; {} when neither says when."""
+    opened = [x for x in (into, other) if x.get("opened_at")]
+    if not opened:
+        return {}
+    first = min(opened, key=lambda x: float(x["opened_at"]))
+    return {"opened_at": float(first["opened_at"]), "opened_run": first.get("opened_run")}
+
+
 def red_import_history(into: dict[str, Any], other: dict[str, Any]) -> dict[str, Any]:
-    """The merged red's opening (the earlier), attempts (the most) and history (`other`'s first, then `into`'s own)."""
-    opened = [float(x) for x in (into.get("opened_at"), other.get("opened_at")) if x]
+    """The merged red's opening (the earlier, and the run that opened it), attempts (the most) and history (`other`'s first, then `into`'s own)."""
     theirs = other.get("history") or []
-    return {**({"opened_at": min(opened)} if opened else {}),
+    return {**red_import_opening(into, other),
             "attempts": max(int(into.get("attempts") or 0), int(other.get("attempts") or 0)),
             "history": theirs + [h for h in into.get("history") or [] if h not in theirs]}
 

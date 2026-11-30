@@ -24,7 +24,7 @@ def red_open(store, ob, repo, t, o_r=None):
         iid = f"{key}.{n}"
     data = {"key": key, "workflow": ob["workflow"], "jobs": ob["jobs"], "job": ob["job"], "kind": ob["kind"],
             "line": ob["line"], "red_kind": ob["red_kind"], "gate": ob["gate"], "predicts": ob.get("predicts"),
-            "runs": sorted(ob["names"]), "last_run": ob["run"], "opened_at": t, "attempts": 0, "history": [],
+            "runs": sorted(ob["names"]), "last_run": ob["run"], "opened_run": ob["run"], "opened_at": t, "attempts": 0, "history": [],
             "classifier": classifier_version()}
     if o_r and red_is_other(o_r):
         data["repo"] = o_r

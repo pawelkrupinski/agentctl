@@ -8,7 +8,7 @@ from agentctl.core import attempt
 from agentctl.fixchange import fixes_named, red_fix_fresh
 from agentctl.ports import RunsReader
 from agentctl.redfixread import FIX_OPEN
-from agentctl.onmain import MainContainment, patch_id
+from agentctl.onmain import MainContainment, contains_local, patch_id
 from agentctl.redrecord import red_names
 from agentctl.redfixcheck import fix_reaches_red, red_change_link
 
@@ -44,6 +44,37 @@ def red_fix_is_set_aside(sha, aside, facts):
 RED_LANDED_VERDICT = re.compile(r"^LANDED ([0-9a-f]{7,40})\b")
 
 
+# A FIX THE FAILING RUN HELD IS NONE (issue 20261121T225543-5f14cc, Order independence #100): "a fix landed before the
+# red's spell opened is none" stood for "the run that opened it already contained it", read off the clock -- the spell's
+# open time less an hour. A run's head can be older than that (a long run, a queued one): 7380cf9d7 landed after #100's
+# head cbcc93533 yet before its spell opened. Read the commits themselves: the head of the run that opened the spell
+# (`opened_run`, red_open) contains the fix -> no fix; it does not -> a fix on its way, whenever it landed. A LATER run
+# containing it and failing refutes it -- that is the verify's to record, not this rule's. Only when that cannot be read
+# (a red opened before `opened_run` was kept, or a commit not in the clone) does the clock decide, as before.
+def fix_predates_red(repo: Any, d: dict[str, Any], sha: Any, at: Any) -> bool:
+    """Did the run that opened red d's spell already hold fix `sha` (landed at `at`)? By the commits when the clone
+    has both, else by time: landed over an hour before the red opened."""
+    head = (d.get("opened_run") or {}).get("headSha")
+    held = contains_local(repo, sha, head) if repo and sha and head else None
+    if held is not None:
+        return held
+    return at is not None and float(at) < float(d.get("opened_at") or 0) - 3600
+
+
+# A WAIT ON A COMMIT ALREADY ON MAIN IS A LANDED FIX (issue 20261121T225543-5f14cc, Order independence #100): its fixer
+# ended `WAITS ON 7380cf9d7 (red 2808): already on main` -- 2808 Main's run, no red key -- and, the red named unknown,
+# the verdict was read as nothing: the red went back to its owner. Nothing is left to wait for: a commit on main that
+# the run opening the red did not hold is its fix on its way, verified against the next run like a fixer's LANDED.
+def waits_on_main(repo: Any, d: dict[str, Any], sha: str) -> str | None:
+    """The main commit carrying `sha` when main has it and the run that opened red d did not (fix_predates_red), else
+    None."""
+    main = MainContainment(repo)
+    on = main.carrying(sha)
+    if not on or main.contains(on) is not True or fix_predates_red(repo, d, on, None):
+        return None
+    return on
+
+
 class FixCandidates:
     """The fixes that may be on their way for one red, best first: a method per source (the queue's changes, the
     untrailered ones editing the red's own workflow, the commits landed on main, its fixers' verdicts)."""
@@ -52,7 +83,6 @@ class FixCandidates:
         self.runs, self.link_reads = runs, link_reads
         self.d, self.facts = d, facts
         self.names = red_names(d) | set((facts.get("key_runs") or {}).get(d.get("key")) or [])
-        self.since = float(d.get("opened_at") or 0) - 3600
         self.repo = facts.get("repo")
 
     def its_own(self, named: Any, shas: Any) -> Any:  # PER RED: named by its key, or a fix its own failing job reads (fix_reaches_red)
@@ -82,7 +112,7 @@ class FixCandidates:
             return {"entry": e["id"], "status": "landed"}  # closer by content): its item says where (red_fix_fresh)
         if e.get("status") == "landed" and e.get("landed_sha"):
             at = self.landed_at(e)
-            if at >= self.since:  # landed before this spell opened: the run that opened it already outlived it
+            if not fix_predates_red(self.repo, self.d, e["landed_sha"], at):  # the failing run held it: no fix
                 return {"entry": e["id"], "status": "landed", "sha": e["landed_sha"], "at": at}
         return None
 
@@ -112,7 +142,7 @@ class FixCandidates:
     def landed(self) -> Any:
         """The `Fixes-Red:` commits landed on main since the red opened (the newest first)."""
         for sha, ct, vals, _s in self.facts.get("landed") or []:
-            if vals & self.names and ct >= self.since and self.its_own(vals & self.names, [sha]):
+            if vals & self.names and not fix_predates_red(self.repo, self.d, sha, ct) and self.its_own(vals & self.names, [sha]):
                 yield {"entry": None, "status": "landed", "sha": sha, "at": ct}
 
     def verdicts(self) -> Any:
@@ -121,7 +151,7 @@ class FixCandidates:
             m = RED_LANDED_VERDICT.match(str(h.get("outcome") or ""))
             at = attempt(lambda: parse_time(h.get("at")).timestamp() if m and h.get("at") else None, None,
                          catch=(ValueError, TypeError))
-            if m and at is not None and at >= self.since and self.its_own(set(), [m.group(1)]):  # an owner's turn held every red
+            if m and at is not None and not fix_predates_red(self.repo, self.d, m.group(1), at) and self.its_own(set(), [m.group(1)]):  # an owner's turn held every red
                 yield {"entry": None, "status": "landed", "sha": m.group(1), "at": at, "via": "its fixer's LANDED"}
 
 
@@ -144,8 +174,8 @@ def red_fix_candidates(d, facts, *, runs, link_reads):
 # change's entry FILE still read `joined` and also named "40" (a run of an earlier spell of this key), so five days
 # later the new spell took it as a fix on its way, and the store turned it into the landed phantom. Now a landed fix's
 # sha is resolved against main (onmain.MainContainment.carrying): kept when main contains it, followed to the main commit carrying
-# its patch (a re-cut on landing), and no fix at all when main carries neither; and a fix that landed before this spell
-# opened is no fix for it (the run that opened it already contained it), however its entry reads. A red already
+# its patch (a re-cut on landing), and no fix at all when main carries neither; and a fix the red's failing run already
+# contained is no fix for it (fix_predates_red), however its entry reads. A red already
 # fix-pending on such a sha is corrected the same way (redpending.FixPending).
 def red_fix_on_main(fix, repo):
     """A landed fix with its sha on main (MainContainment.carrying: `recut` names the sha it was given), None when main
@@ -158,28 +188,27 @@ def red_fix_on_main(fix, repo):
     return fix if on == fix["sha"] else {**fix, "sha": on, "recut": fix["sha"]}
 
 
-def _counted_fix(fix: Any, facts: Any, d: Any, store: Any, since: Any) -> Any:
+def _counted_fix(fix: Any, facts: Any, d: Any, store: Any) -> Any:
     """A fix candidate as red_fix_of counts it (corrected by its store item and by main), or None when it counts no more."""
     if fix.get("via") and MainContainment(facts.get("repo"), d.get("repo")).contains(fix["sha"]) is not True:
         return None  # a fixer's LANDED counts once its commit is on main (a verdict alone proves nothing)
     if store is not None:
         fix = red_fix_fresh(store, fix)
     fix = red_fix_on_main(fix, facts.get("repo"))
-    if fix and fix.get("status") == "landed" and fix.get("at") is not None and float(fix["at"]) < since:
-        return None  # landed before this spell opened: the run that opened it already outlived it
+    if fix and fix.get("status") == "landed" and fix.get("sha") and fix_predates_red(facts.get("repo"), d, fix["sha"], fix.get("at")):
+        return None  # the failing run already held it
     return fix
 
 
 def red_fix_of(it, facts, store=None, *, runs, link_reads):
     """The fix on its way for this red, or None: {entry, status, sha?, at?}. A refuted or unverified fix -- by sha or
     by content -- counts no more, and is never the reason a later fix is not seen. store: each candidate corrected by
-    its change's store item first (red_fix_fresh). A landed fix is a commit on main (red_fix_on_main) that landed
-    since this spell opened."""
+    its change's store item first (red_fix_fresh). A landed fix is a commit on main (red_fix_on_main) that the red's
+    failing run did not hold (fix_predates_red)."""
     d = it["data"]
     aside = red_set_aside(d, facts)
-    since = float(d.get("opened_at") or 0) - 3600
     for candidate in red_fix_candidates(d, facts, runs=runs, link_reads=link_reads):
-        fix = _counted_fix(candidate, facts, d, store, since)
+        fix = _counted_fix(candidate, facts, d, store)
         if fix and not (fix.get("sha") and red_fix_is_set_aside(fix["sha"], aside, facts)):
             return fix
     return None

@@ -8,7 +8,7 @@ from agentctl.redfixcheck import fix_reaches_red
 from agentctl.red import red_move
 from agentctl.redpendingcase import PendingCase
 from agentctl.redwaits import RED_WAITS_ON, red_waits_on_step
-from agentctl.redfixcandidates import red_fix_is_set_aside, red_fix_on_main, red_set_aside
+from agentctl.redfixcandidates import fix_predates_red, red_fix_is_set_aside, red_fix_on_main, red_set_aside
 
 
 class FixFollow:
@@ -41,8 +41,8 @@ class FixFollow:
                                   f"re-offered {case.what} (its fix {f['sha'][:10]} already refuted)")
 
     def landed_on_main(self) -> list[str] | None:
-        """A LANDED FIX IS A COMMIT ON MAIN (redfixes, MainContainment.carrying): else, or if it landed before this spell opened,
-        offered again; landed as another sha, verified as that one."""
+        """A LANDED FIX IS A COMMIT ON MAIN (redfixes, MainContainment.carrying): else, or if the failing run already held
+        it, offered again; landed as another sha, verified as that one."""
         case = self.case
         f = case.f
         if not (f.get("status") == "landed" and f.get("sha")):
@@ -65,19 +65,14 @@ class FixFollow:
         return case.offered_again_with(h, f"re-offered {case.what} (its fix {f['sha'][:10]} is not on main)")
 
     def predates_spell(self, on: Any) -> list[str] | None:
-        """It landed before this spell opened: the run that opened it already contained it (red_fix_of)."""
+        """Its failing run already contained it (fix_predates_red): no fix of this red."""
         case = self.case
         f = case.f
-        if not (on is not None and self.landed_before_spell() and not case.other_fix()):
+        if not (on is not None and fix_predates_red(case.repo, case.d, on["sha"], case.f.get("at")) and not case.other_fix()):
             return None
         h = case.entry(f.get("entry") or f["sha"][:10], f"its fix {on['sha'][:10]} landed before this red opened (its "
                                                         f"failing run contained it): offered again")
         return case.offered_again_with(h, f"re-offered {case.what} (its fix {on['sha'][:10]} predates it)")
-
-    def landed_before_spell(self) -> bool:
-        case = self.case
-        at = case.f.get("at")
-        return at is not None and float(at) < float(case.d.get("opened_at") or 0) - 3600
 
     def other_reds_fix(self) -> list[str] | None:
         """PENDING ON ANOTHER RED'S FIX (PER RED, PER FAILING STEP: Order independence #74's swift red on 09e482c6a, the

@@ -109,9 +109,13 @@ moves it forward; nothing is a detached process that can die with its state in i
     turn (queue entries, then landed `Fixes-Red:` commits, then the red's own fixers' `LANDED <sha>` verdicts once that
     sha is on main): a refuted or set-aside one -- a stale `waiting` entry of an earlier spell -- never hides the next
     (784badc4406e.4, 2026-11-13). A landed fix is a commit ON MAIN: a change item's sha main lacks follows its patch
-    to the main commit carrying it (a re-cut on landing), else it is no fix; a fix landed before the red's spell opened
-    is none either, and a red already fix-pending on such a sha is corrected or offered again (b3f51c5166b0.2, the
-    phantom b6d3d8235, 2026-11-16). A red whose fix is ANOTHER red's commit not on main yet waits on it: the fixer ends
+    to the main commit carrying it (a re-cut on landing), else it is no fix; a fix the run that opened the red's spell
+    already contained is none either (read by the commits: that run's head contains it; by the clock -- landed over an
+    hour before the spell opened -- only when that cannot be read), and a red already fix-pending on such a sha is
+    corrected or offered again (b3f51c5166b0.2, the phantom b6d3d8235, 2026-11-16; 5f14cc, 2026-11-21: a fix landed
+    after the failing run's head but before the spell opened counts). A fixer's `WAITS ON <sha> (red ...)` naming a
+    commit already on main that the opening run did not hold is that landed fix, verified like a `LANDED <sha>`,
+    whatever the red it names (a run number, say). A red whose fix is ANOTHER red's commit not on main yet waits on it: the fixer ends
     `WAITS ON <sha> (red <key>): <why>` (or a NOT LANDED / GAVE UP naming `<sha> (... red <key>)`), the red goes to
     fix-pending with fix status `waits-on` -- never a failed decided action, never an owner item -- and the reconciler
     resolves it: the sha (or its copy, or that red's own landed fix) on main -> verified like any landed fix; the sha
