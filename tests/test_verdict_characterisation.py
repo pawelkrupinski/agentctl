@@ -278,6 +278,10 @@ class VerdictBugsTest(unittest.TestCase):
         text = "DIAGNOSED: " + "a long cause " * 10 + "; Decide[irreversible]: drop the run"
         self.assertEqual(A.verdict_cut(text, 90)[-38:], " ...; Decide[irreversible]: drop the run"[-38:])
 
+    def test_a_gave_up_ask_without_a_category_leaves_no_decide_word_in_its_diagnosis(self):
+        upd = redleaseowner("GAVE UP: the fix needs a design call. decide: pick stage 5")["upd"]
+        self.assertEqual(upd["diagnosis"], "the fix needs a design call.")
+
 
 if __name__ == "__main__" and sys.argv[1:] == ["--update"]:
     with open(GOLDEN, "w") as f:

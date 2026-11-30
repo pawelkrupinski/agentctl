@@ -53,6 +53,6 @@ class LeaseOwnerStages:
         upd["gave_up_ask"] = True
         if not m:
             return re.sub(r"^\W*GAVE UP:\s*", "", out).strip()
-        upd["diagnosis"] = re.sub(r"^\W*GAVE UP:\s*", "", out[:m.start(1) if m.group(1) else m.start(2)])
-        upd["diagnosis"] = re.sub(r"[;\s]*decide\s*$", "", upd["diagnosis"]).strip()[:600]
+        upd["diagnosis"] = re.sub(r"^\W*GAVE UP:\s*", "", out[:m.start(2)])
+        upd["diagnosis"] = re.sub(r"[;\s]*decide(\[[\w-]+\])?:\s*$", "", upd["diagnosis"], flags=re.I).strip()[:600]
         return (m.group(1) or "") + m.group(2).strip()

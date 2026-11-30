@@ -1284,7 +1284,7 @@
    ],
    "upd": {
     "gave_up_ask": true,
-    "diagnosis": "the fix needs a design call. decide:"
+    "diagnosis": "the fix needs a design call."
    }
   },
   "redleaseowner_decided": {
@@ -1296,7 +1296,7 @@
    ],
    "upd": {
     "gave_up_ask": true,
-    "diagnosis": "the fix needs a design call. decide:"
+    "diagnosis": "the fix needs a design call."
    }
   },
   "ask_failed_decision": [
