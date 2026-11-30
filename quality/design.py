@@ -11,6 +11,9 @@ ratchet engine every ratchet uses (devtools/design_rules/baseline_ratchet.py).
   Coupling:  fanout <file>                         the COLLABORATOR modules it imports (a module touching the world, holding
                                                    state or an interface, or using one), at most 9
              distance, unplaced, dircycle <dir>, layer <from>-><to>, databag, datafanout
+  NO PROCESS-WIDE INBOX WRITER (the owner, 2026-11-30: "just migrate"): every writer takes `inbox: InboxSink` from the
+  composition root; a module importing a process-wide writer (the removed locator's names, or a module-level
+  InboxWriter cell another module imports) BLOCKS the push -- ceiling 0, no trailer or exemption admits one.
   A `Coupling: split of <X> into <A>[, <B>]` commit may raise an importer's fan-out by the pieces it now imports, where
   the vendored splits.py proves its use of X moved into them (split_check: both sides measured from the commit's trees).
   An exemption (quality/design-exemptions.tsv: kind, key, added date, a SPECIFIC why) admits one NEW row; its row added
@@ -18,6 +21,7 @@ ratchet engine every ratchet uses (devtools/design_rules/baseline_ratchet.py).
 
   design.py rows [--root DIR]        the rows past a rule, `kind<TAB>key<TAB>value`
   design.py permutations [--root DIR] the blocked name clashes
+  design.py inbox-locators [--root DIR] the modules holding or importing a process-wide inbox writer
 The baseline's check and update are quality/ratchet.py's."""
 import ast
 import dataclasses
@@ -100,13 +104,18 @@ def edges_of(path, tree, known):
     return out
 
 
-def modules(root, added=frozenset()):
-    """{path: the language-agnostic Module} of every measured source of the checkout at `root`."""
+def source_texts(root):
+    """{path: source} of every measured source of the checkout at `root`."""
     texts = {}
     for path in sources(root):
         with open(os.path.join(root, path)) as f:
             texts[path] = f.read()
-    return modules_of(texts, added)
+    return texts
+
+
+def modules(root, added=frozenset()):
+    """{path: the language-agnostic Module} of every measured source of the checkout at `root`."""
+    return modules_of(source_texts(root), added)
 
 
 def modules_of(texts, added=frozenset()):
@@ -187,6 +196,47 @@ def permutations(root):
     return out
 
 
+# THE INBOX WRITER IS A PARAMETER (2026-11-30): the process-wide writer and its locator are gone (inboxentry's
+# `inbox_write` / `write_inbox_entry` / `wire_inbox_writer` / `_process_inbox`); a module importing one of those names,
+# or holding a module-level InboxWriter (a cell), or a `wire_*inbox*` function filling one, is refused. Ceiling 0.
+INBOX_LOCATOR_NAMES = frozenset({"inbox_write", "write_inbox_entry", "wire_inbox_writer", "_process_inbox"})
+INBOX_LOCATOR_CEILING = 0
+
+
+def module_inbox_cells(tree):
+    """The module-level names a module binds to an InboxWriter it constructs, and its `wire_*inbox*` functions."""
+    out = set()
+    for node in tree.body:
+        if isinstance(node, (ast.Assign, ast.AnnAssign)) and node.value is not None and any(
+                isinstance(n, ast.Call) and getattr(n.func, "id", getattr(n.func, "attr", "")) == "InboxWriter"
+                for n in ast.walk(node.value)):
+            targets = node.targets if isinstance(node, ast.Assign) else [node.target]
+            out.update(t.id for t in targets if isinstance(t, ast.Name))
+        if isinstance(node, ast.FunctionDef) and node.name.startswith("wire_") and "inbox" in node.name:
+            out.add(node.name)
+    return out
+
+
+def inbox_locators(root):
+    """`<path>: <names>` of every measured module of the checkout at `root` that holds or imports a process-wide inbox
+    writer."""
+    return inbox_locators_of(source_texts(root))
+
+
+def inbox_locators_of(texts):
+    """inbox_locators over the measured sources `texts` ({path: source})."""
+    trees = {p: ast.parse(text, p) for p, text in texts.items()}
+    cells = {f"agentctl.{os.path.basename(p)[:-3]}": module_inbox_cells(t) for p, t in trees.items() if p.startswith(LIBRARY)}
+    out = []
+    for p, tree in sorted(trees.items()):
+        held = set(module_inbox_cells(tree))
+        for module, names in imported(tree):
+            held.update(n for n in names if n in INBOX_LOCATOR_NAMES or n in cells.get(module, ()))
+        if held:
+            out.append(f"{p}: {', '.join(sorted(held))}")
+    return out
+
+
 def exemption_problems(root, ranges):
     """Why the exemption table is refused: a row without a date or a specific why, or a row added without its trailer."""
     out = exemptions.row_problems(exemptions_read(root))
@@ -221,6 +271,9 @@ def main(argv):
         return 0
     if argv[:1] == ["permutations"]:
         print("\n".join(permutations(root)))
+        return 0
+    if argv[:1] == ["inbox-locators"]:
+        print("\n".join(inbox_locators(root)))
         return 0
     print(__doc__)
     return 2

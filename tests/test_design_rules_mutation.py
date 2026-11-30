@@ -45,6 +45,9 @@ MUTANTS = {
     "no split credit": ("quality/ratchet.py", "split_check=design.split_check(root)", "split_check=None"),
     "the split credit trusts any read": (CORE + "splits.py", "foreign = read_from(after, piece) - (moved & read_from(before, x))", "foreign = set()"),
     "a permutation does not refuse": ("quality/ratchet.py", "            print(line)\n            ok = False", "            print(line)"),
+    "the inbox locator's names pass": ("quality/design.py", "held.update(n for n in names if n in INBOX_LOCATOR_NAMES or n in cells.get(module, ()))", "pass"),
+    "an inbox cell passes": ("quality/design.py", "        held = set(module_inbox_cells(tree))\n", "        held = set()\n"),
+    "an inbox locator does not refuse": ("quality/ratchet.py", "if len(locators) > design.INBOX_LOCATOR_CEILING:", "if False:"),
 }
 
 

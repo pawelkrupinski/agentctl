@@ -2759,8 +2759,14 @@ prints that line, or nothing.
 #### the alert model: who must act on what (2026-11-04)
 
 1524 owner-facing alerts in 7 days over 614 items; ~35 needed the owner. The cause: alerts were emitted per EVENT from
-many call sites with no model of who acts. Now every inbox entry -- `inbox_write` and the event projector alike -- goes
-through ONE router (`lib/agentctl/alerts.py`):
+many call sites with no model of who acts. Now every inbox entry -- the inbox writer's and the event projector's alike --
+goes through ONE router (`lib/agentctl/alerts.py`). THE INBOX WRITER IS A PARAMETER (2026-11-30, the owner: "just migrate"):
+cli, the composition root, builds the process's one (`cliprocess.process_inbox`: an `inboxentry.InboxWriter` routed
+through `alert_write` behind the condition rule) and hands it down as `inbox` (`ports.InboxSink`: `write`, and `ack`
+for a closed condition's entries) to every function, class and step that writes an entry -- the handler tables, the
+processors' steps, each command's main. There is no process-wide writer to import: the design ratchet refuses any
+module that imports one (`inbox-locator`, ceiling 0; quality/design.py), and a test hands its own (`tests/harness.py`:
+the case's context's, or `recording_inbox()`, the real writer recording what it was given).
 
 - every entry is keyed by an ITEM (a red, a change's worktree, a condition, a run an author watched...) and stamped with
   an AUDIENCE: `author` (NOT LANDED, WATCH RED, RED AUTHOR, FIX FAILED, a command's own crash/`ENDED`/`USAGE`; a

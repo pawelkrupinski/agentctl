@@ -62,6 +62,10 @@ movies model (movies "Code quality ratchets" and "Coupling"), on the movies repo
   baseline with the change; a fall needs no trailer). A rise lands only with the kind's
   trailer in the commit's FINAL trailer block, beside `Co-Authored-By:`; each commit growing a baseline is judged by its
   own step (one commit's trailer never excuses another's).
+- NO PROCESS-WIDE INBOX WRITER (the owner, 2026-11-30: "just migrate"): every writer takes `inbox: InboxSink`
+  (`lib/agentctl/ports.py`) from the composition root; `quality/design.py inbox_locators` refuses any module that imports
+  the removed locator's names (`inbox_write`, `write_inbox_entry`, `wire_inbox_writer`, `_process_inbox`) or holds or
+  imports a module-level InboxWriter cell -- ceiling 0, outside every baseline, no trailer or exemption admits one.
 - A function is keyed by its qualified name, so moving it to another part keeps its row; a new part split off a big
   one starts its own `file-lines` / `fanout` / `cycle` rows.
 - The tools are pinned with hashes in `quality/tools.lock` and installed by `quality/tools.py` into

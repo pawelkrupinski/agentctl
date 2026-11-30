@@ -24,6 +24,8 @@ each commit of a range is judged by its own step; one commit's trailer never exc
   design      quality/design-baseline.tsv    suffix, abbreviation                Naming:    (quality/design.py: the
                                              effect, state, import-io            Design:     movies design rules,
                                              fanout, distance, layer, ...        Coupling:   vendored)
+              (no baseline: ceiling 0)       inbox-locator                       none: a process-wide inbox writer
+                                                                                 imported or held BLOCKS the push
 """
 import contextlib
 import dataclasses
@@ -92,6 +94,10 @@ def refused_by_design(root, ranges):
     out = [f"NAMING REFUSED: two names of one package with the same words in another order -- rename one after what "
            f"makes it distinct: {clash}" for clash in design.permutations(root)]
     out += [f"DESIGN EXEMPTION REFUSED: {p}" for p in design.exemption_problems(root, ranges)]
+    locators = design.inbox_locators(root)
+    if len(locators) > design.INBOX_LOCATOR_CEILING:
+        out += [f"INBOX LOCATOR REFUSED: a process-wide inbox writer (ceiling {design.INBOX_LOCATOR_CEILING}) -- take "
+                f"`inbox: InboxSink` as a parameter, wired from the composition root: {where}" for where in locators]
     for warning in design.action_warnings(root, ranges):
         print(f"naming WARNING: a new type named for an action with at most one public def: {warning} -- fold it into "
               "the class whose data it reads, or name the one thing it is")
@@ -166,6 +172,7 @@ SEEDED_DESIGN = {
     "stateful": "CACHE = {}\n\n\ndef remember(key):\n    CACHE[key] = 1\n",  # state
     "loads_io": "import os\n\nHERE = os.listdir('.')\n",  # import-io
     "runs_each": "import subprocess\n\n\ndef run_each(items):\n    for item in items:\n        if item:\n            subprocess.run([item])\n",  # mixed
+    "inbox_cell": "from agentctl.inboxentry import inbox_write\n\n\ndef tell():\n    return inbox_write\n",  # inbox-locator
 }
 
 
@@ -190,6 +197,12 @@ def seed_tree(tmp):
             f.write(source)
 
 
+def blocked_outright(tmp):
+    """Whether the seeded tree holds the refusals no baseline, trailer or exemption admits: a name clash and a process-wide
+    inbox writer."""
+    return bool(design.permutations(tmp)) and bool(design.inbox_locators(tmp))
+
+
 def selftest():
     """Seeds every kind's violation into a scratch tree; the real measure must report each, and check must refuse."""
     with tempfile.TemporaryDirectory() as tmp:
@@ -206,7 +219,7 @@ def selftest():
                 baseline_ratchet.update(SPECS[ratchet], {k: v for k, v in rows[ratchet].items() if k[0] == "limit"})
         with contextlib.redirect_stdout(io.StringIO()):
             refused = check(tmp)
-        if refused != 1 or not design.permutations(tmp):
+        if refused != 1 or not blocked_outright(tmp):
             print("selftest: FAILED -- check passed a seeded violation")
             return 1
         print(f"selftest: OK (every kind refused: {', '.join(sorted(kinds))})")

@@ -22,7 +22,7 @@ Its fields join as the locators go, one push each:
 | field | replaces | readers (functions reaching them) |
 |---|---|---|
 | `runs: CiRuns` | `ciruns.wire_ci_runs` / `ci_runs()` / `main_runs()` / `main_runs_of()` | 257 functions, 16 classes, 61 modules |
-| the inbox writer | `inboxentry.wire_inbox_writer` | 262 functions (52 of them shared with `runs`) |
+| the inbox writer | `inboxentry.wire_inbox_writer` | 262 functions (52 of them shared with `runs`); a parameter of each since 2026-11-30, the locator gone |
 | the process runner | `procrunner.wire_runner` / `process_runner()` | 1,439 functions: nearly everything, through `core.git` |
 | the clock | `clock.wire_clock` / `epoch_now()` | 1,120 functions |
 
@@ -70,7 +70,8 @@ fall into six families, each with ONE way out, not a thread per global:
    the gh tally's thread-local kind (passed as the argument it is); a result read back from a cell is returned
    (notify's `Delivery`).
 5. **A guard flag** belongs to the object it guards: the condition rule's "opening" depth is the guarded inbox writer's.
-6. **The three locators** (`clock._PROCESS_CLOCK`, `procrunner._runner`, `inboxentry._process_inbox`) stay until
+6. **The locators** (`clock._PROCESS_CLOCK`, `procrunner._runner`; `inboxentry._process_inbox` went 2026-11-30, every
+   writer taking `inbox: InboxSink`, and the design ratchet's `inbox-locator` refuses one again) stay until
    their readers take the collaborator as a parameter (`tests/test_no_service_locators.py`'s ceilings, falling on
    visit): over 900 functions each, never a sweep.
 

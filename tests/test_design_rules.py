@@ -199,6 +199,25 @@ class RatchetTest(unittest.TestCase):
             self.freeze(root)
             self.assertEqual(1, self.check(root))
 
+    def test_a_process_wide_inbox_writer_is_refused_whatever_the_baseline_says(self):
+        """THE INBOX WRITER IS A PARAMETER (2026-11-30): importing the removed locator's names, or a module-level
+        InboxWriter cell (or a `wire_*inbox*` filling one) another module imports, BLOCKS -- ceiling 0, no trailer."""
+        taker = "def tell(inbox):\n    return inbox.write('land', 'x', [], [], 0)\n"
+        with tempfile.TemporaryDirectory() as root:
+            seed(root, {"lib/agentctl/ok.py": taker})
+            self.freeze(root)
+            self.assertEqual(([], 0), (design.inbox_locators(root), self.check(root)))
+            seed(root, {"lib/agentctl/old.py": "from agentctl.inboxentry import inbox_write\n\ndef tell():\n    return inbox_write\n"})
+            self.freeze(root)
+            self.assertEqual(["lib/agentctl/old.py: inbox_write"], design.inbox_locators(root))
+            self.assertEqual(1, self.check(root))
+        with tempfile.TemporaryDirectory() as root:
+            seed(root, {"lib/agentctl/cell.py": "from agentctl.inboxentry import InboxWriter\n\nPROCESS = InboxWriter(None, None)\n",
+                        "lib/agentctl/reader.py": "from agentctl.cell import PROCESS\n\ndef tell():\n    return PROCESS\n",
+                        "lib/agentctl/wiring.py": "def wire_the_inbox(w):\n    return w\n"})
+            self.assertEqual(["lib/agentctl/cell.py: PROCESS", "lib/agentctl/reader.py: PROCESS",
+                              "lib/agentctl/wiring.py: wire_the_inbox"], design.inbox_locators(root))
+
     def test_an_import_resolves_to_its_module_and_a_stdlib_namesake_is_no_import(self):
         with tempfile.TemporaryDirectory() as root:
             seed(root, {"lib/agentctl/queue.py": PURE, "lib/agentctl/user.py": "import queue\nfrom agentctl.queue import x\n"})
@@ -237,6 +256,7 @@ class RatchetTest(unittest.TestCase):
             kinds_found = {k for k, _ in ratchet.current_rows(root, which=("design",))["design"] if k != "limit"}
             self.assertGreaterEqual(kinds_found, {"suffix", "abbreviation", "effect", "state", "import-io", "mixed", "fanout"})
             self.assertTrue(design.permutations(root))
+            self.assertTrue(design.inbox_locators(root))
 
 
 def git(root, *args):
