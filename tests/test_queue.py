@@ -1291,6 +1291,60 @@ class FastPrecheckTest(QueueTest):
         self.assertRegex(verdicts[0]["verdict"], rf"^NOT LANDED: the fast precheck refused {eid}.*PRECHECK FAIL: lints")
         self.assertIn("precheck lints FAIL (3 s)", verdicts[0]["tail"])
 
+    def precheck_log(self, eid):
+        return os.path.join(A.state_root("land-precheck"), f"{eid}.log")
+
+    def test_a_refused_prechecks_log_is_kept_durably_and_named_on_the_item_and_in_the_reason(self):
+        """ISSUE 8d6f8c: the log lived in the session scratchpad, deleted before anyone read why `lints` refused."""
+        wt, _ = self.agent_with_precheck("a", 1, "PRECHECK FAIL: lints (3 s)")
+        eid, _ = self.queued(wt)
+        rc, out = self.run_spawned(wt)
+        self.assertEqual(rc, 1, out)
+        log = self.precheck_log(eid)
+        with open(log) as f:
+            self.assertIn("precheck lints FAIL (3 s)", f.read())
+        [v] = [e["verdict"] for e in A.inbox_entries() if "fast precheck" in (e.get("verdict") or "")]
+        self.assertIn(f"(log: {log})", v)
+        self.assertEqual(A.process_store().item("change", eid)["data"]["precheck"]["log"], log)
+
+    def test_the_precheck_logs_keep_only_the_newest(self):
+        logs = A.state_root("land-precheck")
+        os.makedirs(logs)
+        for i in range(60):
+            p = os.path.join(logs, f"old-{i}.log")
+            with open(p, "w") as f:
+                f.write("x")
+            os.utime(p, (1000 + i, 1000 + i))
+        wt, _ = self.agent_with_precheck("a", 1, "PRECHECK FAIL: lints (3 s)")
+        eid, _ = self.queued(wt)
+        self.run_spawned(wt)
+        kept = sorted(os.listdir(logs))
+        self.assertEqual(len(kept), 50, kept)
+        self.assertIn(f"{eid}.log", kept)
+        self.assertNotIn("old-0.log", kept)
+
+    def test_a_failing_inbox_write_is_retried_then_reported_and_the_verdict_still_recorded(self):
+        """ISSUE 8d6f8c: the inbox write failed, the failure killed the precheck silently, its NOT LANDED never came."""
+        wt, _ = self.agent_with_precheck("a", 1, "PRECHECK FAIL: lints (3 s)")
+        eid, _ = self.queued(wt)
+        calls, saved = [], A.inbox_write
+
+        def broken(*a, **k):
+            calls.append(a[1])
+            raise OSError("disk full")
+        A.inbox_write = broken
+        try:
+            rc, out = self.run_spawned(wt)
+        finally:
+            A.inbox_write = saved
+        self.assertEqual(rc, 1, out)
+        self.assertGreater(len(calls), 1, "retried")
+        self.assertIn("the inbox write failed", out)
+        item = A.process_store().item("change", eid)
+        self.assertEqual(item["state"], "cancelled")
+        self.assertIn("disk full", item["data"]["precheck"]["inbox_error"])
+        self.assertIn("NOT LANDED", out)
+
     def test_a_refusing_steps_own_reason_is_in_the_not_landed_line(self):
         """ISSUE 20261116T225455-04c3c1: the NOT LANDED line named only `PRECHECK FAIL: rules` while the rule's refusal
         (commit_rules.py: the commit and why) sat in the step's detail lines: the fixer re-ran the rule to learn why."""

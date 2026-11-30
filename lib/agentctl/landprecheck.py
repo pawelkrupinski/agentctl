@@ -6,7 +6,7 @@ import os
 from typing import Any
 from agentctl.clock import Clock
 from agentctl.core import git, print_error
-from agentctl.paths import scratch
+from agentctl.paths import scratch, state_root
 from agentctl.inboxentry import inbox_write
 from agentctl.hookoutput import precheck_reason
 from agentctl.ciruns import CiRuns
@@ -15,18 +15,65 @@ from agentctl.queuefollow import FAST_PRECHECK, FAST_PRECHECK_BOUND, note_preche
 from agentctl.queuecommand import queue_command
 
 
-def _refusal_told(a: Any, verdict: Any, lines: Any) -> Any:
-    """Tell the change's author the precheck's verdict (inbox and stdout); exit code 1."""
-    inbox_write("land", verdict, [verdict], [l for l in lines if l.strip()][-40:], 1, cwd=a.repo)
+LOG_KEEP = 50  # the newest precheck logs kept under <state root>/land-precheck
+INBOX_TRIES = 3
+
+
+def keep_log(eid: str, out: str | None) -> str | None:
+    """The precheck's output kept durably (state root, keyed by the queue entry, the newest LOG_KEEP logs kept; the
+    session scratchpad it once lived in is deleted with the session): its path, None when it could not be written."""
+    logs = state_root("land-precheck")
+    path = os.path.join(logs, f"{eid}.log")
+    try:
+        os.makedirs(logs, exist_ok=True)
+        with open(path, "w") as f:
+            f.write(out or "")
+        old = sorted((os.path.join(logs, n) for n in os.listdir(logs) if n.endswith(".log")),
+                     key=os.path.getmtime, reverse=True)[LOG_KEEP:]
+        for p in old:
+            os.unlink(p)
+    except OSError as e:
+        print_error(f"the precheck log of {eid} could not be kept ({e})")
+        return None if not os.path.exists(path) else path
+    return path
+
+
+def _inbox_failure_noted(a: Any, store: Any, why: str) -> None:
+    """The failed inbox write on the change's item (`precheck.inbox_error`); never fatal."""
+    try:
+        item = store.item("change", a.entry) or {}
+        pre = dict((item.get("data") or {}).get("precheck") or {})
+        store.merge_item("change", a.entry, {"precheck": {**pre, "inbox_error": why}})
+    except (Exception, SystemExit) as e:
+        print_error(f"the inbox failure of {a.entry} could not be noted on its item ({e})")
+
+
+def _refusal_told(a: Any, verdict: Any, lines: Any, store: Any, clock: Clock) -> Any:
+    """Tell the change's author the precheck's verdict (inbox and stdout); exit code 1. A failing inbox write is retried,
+    then said on stderr and on the change's item: the verdict is on stdout and recorded either way."""
+    why = ""
+    for attempt in range(INBOX_TRIES):
+        try:
+            inbox_write("land", verdict, [verdict], [l for l in lines if l.strip()][-40:], 1, cwd=a.repo)
+            why = ""
+            break
+        except (Exception, SystemExit) as e:
+            why = str(e)[:120] or type(e).__name__
+            if attempt + 1 < INBOX_TRIES:
+                clock.sleep(1)
+    if why:
+        print_error(f"the inbox write failed ({why}): the verdict of {a.entry} is here and on its item only")
+        _inbox_failure_noted(a, store, why)
     print(verdict, flush=True)
     return 1
 
 
-def _cancel_refused(a: Any, store: Any, lines: Any, last: Any, *, clock: Clock, missing_row_said: set[str], runs: CiRuns) -> Any:
+def _cancel_refused(a: Any, store: Any, lines: Any, last: Any, log: str | None, *, clock: Clock, missing_row_said: set[str], runs: CiRuns) -> Any:
     """The precheck refused change a.entry (`last`: its closing line): cancel it and tell its author. Exit code 1 when
     the verdict is NOT LANDED or the cancel failed, 0 when the change was decided already."""
+    where = f" (log: {log})" if log else ""
     cancel = argparse.Namespace(wcmd="cancel", repo=a.repo, entry=a.entry, hold_for=None, hold_why=None,
-                                why=f"the fast precheck refused it: {last}")
+                                why=f"the fast precheck refused it: {last}{where}")
     # NOT LANDED only when the cancel took: the landing check runs alongside and may have decided first (review
     # 2026-11-07: a change that LANDED was told NOT LANDED, "its queue entry is cancelled").
     try:
@@ -34,15 +81,15 @@ def _cancel_refused(a: Any, store: Any, lines: Any, last: Any, *, clock: Clock, 
     except (Exception, SystemExit) as e:  # the store unreachable: the change is still queued, its check judges it
         print_error(f"could not cancel {a.entry}: {e}")
         verdict = (f"PRECHECK REFUSED {a.entry} ({a.head[:10]}): {last}; it could not be cancelled ({str(e)[:120]}), so "
-                   f"the landing check still judges it -- `agentctl land cancel {a.entry}` to drop it, fix it in {a.repo}")
-        return _refusal_told(a, verdict, lines)
+                   f"the landing check still judges it -- `agentctl land cancel {a.entry}` to drop it, fix it in {a.repo}{where}")
+        return _refusal_told(a, verdict, lines, store, clock)
     if rc != 0:
         print(f"the fast precheck refused {a.entry}, but it is already decided (no open change to cancel): its own "
               "verdict stands", flush=True)
         return 0
-    verdict = (f"NOT LANDED: the fast precheck refused {a.entry} ({a.head[:10]}): {last}; its queue entry is cancelled. "
+    verdict = (f"NOT LANDED: the fast precheck refused {a.entry} ({a.head[:10]}): {last}; its queue entry is cancelled{where}. "
                f"Fix it in {a.repo}, then land again")
-    return _refusal_told(a, verdict, lines)
+    return _refusal_told(a, verdict, lines, store, clock)
 
 
 def cmd_land_precheck(a, store, *, clock, missing_row_said, runs):
@@ -53,10 +100,11 @@ def cmd_land_precheck(a, store, *, clock, missing_row_said, runs):
     rc, out = run_watched([os.path.join(a.repo, FAST_PRECHECK), "--base", a.base, "--head", a.head], a.repo, None,
                           os.path.join(scratch(), f"agentctl-precheck-{a.entry}"), "precheck",
                           stall=FAST_PRECHECK_BOUND, wall=FAST_PRECHECK_BOUND)
-    note_precheck(a.entry, clock.time() - t0, rc, out, store)
+    log = keep_log(a.entry, out)
+    note_precheck(a.entry, clock.time() - t0, rc, out, store, log=log)
     if rc is None:
         print(f"{out or ''}PRECHECK UNCHECKED: past its {FAST_PRECHECK_BOUND} s bound, ended with its children: "
-              "could not check, its landing check judges it", flush=True)
+              f"could not check, its landing check judges it (log: {log})", flush=True)
         return 0
     lines = (out or "").splitlines()
     print("\n".join(lines), flush=True)
@@ -65,7 +113,7 @@ def cmd_land_precheck(a, store, *, clock, missing_row_said, runs):
     last = next((l for l in reversed(lines) if l.startswith("PRECHECK ")), lines[-1] if lines else "exit 1")
     why = precheck_reason(lines)
     last = f"{last} -- {why}" if why else last
-    return _cancel_refused(a, store, lines, last, clock=clock, missing_row_said=missing_row_said, runs=runs)
+    return _cancel_refused(a, store, lines, last, log, clock=clock, missing_row_said=missing_row_said, runs=runs)
 
 
 def foreground_precheck(repo, main_ref, head, eid, a, store, *, clock, missing_row_said, runs):
