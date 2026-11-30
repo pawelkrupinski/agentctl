@@ -1,6 +1,7 @@
 #!/bin/sh
 # ~/bin's pre-commit hook (core.hooksPath=hooks; docs/simplification-2026-10.md, Agent B item 4): ONE agentctl
-# editor. A red fixer files an agentctl defect with `agentctl issue "<text>"` and never commits to ~/bin itself.
+# editor. A red fixer files an agentctl defect with `agentctl issue "<text>"` and never commits to ~/bin itself -- unless
+# it is the fixer of agentctl's OWN red (red-repos.json push `selfpush`), for which `am-fixer` answers 1.
 #
 # The fixer is known the way agentctl knows it (74e2ec5): its Claude session's binding or fixer record, else -- in a
 # process agentctl spawned without a session -- its fixer environment. `agentctl red am-fixer` exits 0 for a fixer,

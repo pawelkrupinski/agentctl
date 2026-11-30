@@ -87,6 +87,25 @@ class AmFixerTest(NoFixerBase):
         self.assertIn("2400", r.stdout)
         self.assertEqual(self.am(AGENTCTL_RED_FIXER="1").returncode, 0)
 
+    def test_a_fixer_of_agentctls_own_red_is_its_editor_not_a_fixer_to_refuse(self):
+        """Issue 20261128T184031-1bad3a: red 364 (agentctl's tests.yml) was dispatched to a red fixer, red-repos.json
+        telling it to push with selfpush, while ~/bin's pre-commit refused every commit of a red fixer: its fix sat
+        uncommitted. A fixer of a red whose repo pushes with `selfpush` (agentctl's own) edits agentctl in its worktree:
+        `am-fixer` answers 1 for it (the main checkout stays refused by the hook's own test)."""
+        rec = A.reds_dir("agentctl-364", "fixer.json")
+        os.makedirs(os.path.dirname(rec), exist_ok=True)
+        A.write_json(rec, {"run": 364, "session": "s-3", "repo": "pawelkrupinski/agentctl", "started": A.ts()})
+        r = self.am(CLAUDE_CODE_SESSION_ID="s-3")
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertIn("agentctl's own red", r.stderr)
+        A.write_json(rec, {"run": 364, "session": "s-3", "repo": "pawelkrupinski/movies", "started": A.ts()})
+        self.assertEqual(self.am(CLAUDE_CODE_SESSION_ID="s-3").returncode, 0, "a movies fixer is still refused")
+
+    def test_the_dispatch_record_names_the_reds_repo(self):
+        u = {"key": "k", "run": {"number": 364, "databaseId": 1}, "workflow": "tests", "repo": "pawelkrupinski/agentctl"}
+        rec = A.dispatch_record(u, 364, "why", None, None, "high", "red/k", {"epoch": 1}, [], "/d", 0, "/wt")
+        self.assertEqual(rec["repo"], "pawelkrupinski/agentctl")
+
 
 class PreCommitHookTest(unittest.TestCase):
     def setUp(self):

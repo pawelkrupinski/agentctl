@@ -1566,7 +1566,7 @@ and WR read the same tables.
 agentctl issue "<what is wrong, where, how to see it>"   # files it: ISSUE <id>
 agentctl issue --list [--all]                             # the open ones (--all: closed too)
 agentctl issue --close <id> [--note "fixed in <sha>"]     # the maintainer, once fixed
-agentctl red am-fixer                                     # exit 0 inside a dispatched red fixer (prints who), else 1
+agentctl red am-fixer                                     # exit 0 inside a dispatched red fixer (prints who), else 1 (also for a fixer of agentctl's own red)
 ```
 
 agentctl's code has ONE editor, its maintainer. Every other agent that meets an agentctl defect, and above all a red
@@ -1577,7 +1577,9 @@ deadline a week on; one issue per 2 min (`$AGENTCTL_ISSUE_ESCALATE_GAP`), the mo
 arrives as a summary. Every machine names the step that fires its deadline (`DEADLINE_TICKS`, test_machines).
 The fixer's prompt says so, and fixers no longer get a ~/bin worktree. `~/bin/hooks/pre-commit` (`git -C ~/bin config core.hooksPath hooks`, shared by every ~/bin worktree)
 refuses a commit made from a fixer session. It identifies the fixer the way `red` does: by the session's binding or
-fixer record, and only without a Claude session by the fixer environment. Any other exit of `agentctl red am-fixer`
+fixer record, and only without a Claude session by the fixer environment. A fixer of AGENTCTL'S OWN red (its record's
+repo pushes with `selfpush` in red-repos.json) is that red's editor: `am-fixer` answers 1 and it commits in its worktree
+(1bad3a, 2026-11-28: red 364's fix sat uncommitted, refused). Any other exit of `agentctl red am-fixer`
 (agentctl broken) lets the commit through with a warning, so a broken agentctl can always be fixed. On the laptop
 (sync role) the issue is stored in ci-runner's store, so ci-runner's pin must include `issue`.
 
