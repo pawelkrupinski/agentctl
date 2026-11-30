@@ -61,6 +61,7 @@ INVARIANT_KINDS = {
     "IQ": "every crash loop reaches the owner or clears within its escalation budget",
     "IS": "a change reads one state whichever reader asks: the queue's view says its item's state, no record a status of its own",
     "IC": "the item carries the record: an open change's item holds its whole record (id, seq, worktree, head, commits)",
+    "Iu": "a change past its deadline has a recorded hold between ticks too (a reader such as the watchdog, any time)",
 }
 MAIN_FAILS_LINE = "[info] - main already fails *** FAILED ***"  # the test the open gate red's run fails (main_fails)
 VIOLATIONS_MAX = 50  # lines one scenario keeps in the gate's count mode
@@ -1090,6 +1091,11 @@ class Sim:
             if spec.get("kind") == "learn-run":
                 self.name_older_run()
                 continue
+            if spec.get("kind") == "cancel":  # the labelled change cancelled through the store API (a wrapper's restart)
+                ch = next(c for c in self.changes if c.label == spec["label"])
+                ch.outcome, ch.cancelled = None, True
+                A.cancel_submitted(A.CurrentStore(A.process_store), ch.eid, repo=self.repo)
+                continue
             if spec.get("kind") in ("redfix-older", "redfix-other") and not self.reds:
                 self.open_red(item=True)
             if spec.get("kind") == "redfix" and not self.reds:
@@ -1474,6 +1480,7 @@ class Sim:
     # ---------------------------------------------------------------- the run
     def step(self):
         self.agents()
+        self.check_between_ticks()
         self.forge()
         self.bind_conflicts()
         for t in list(self.tasks):
@@ -1698,6 +1705,15 @@ class Sim:
             missing = [k for k in ("id", "seq", "worktree", "head", "commits") if not (rec or {}).get(k)]
             if missing:
                 self.violate("IC", f"change {it['id']} ({it['state']}): its record lacks {missing}")
+
+    def check_between_ticks(self):
+        """u. THE WATCHDOG READS BETWEEN TICKS (watchdogunheld.py, the change-unheld issues of 2026-11-23 02:05Z): what the
+        agents did since the last tick -- a cancel, a supersede -- leaves every change past its deadline with a recorded
+        hold, so a reader at any moment never finds one unheld."""
+        t = self.clock[0]
+        for it, _e in A.unheld_changes(self.store, {e["id"]: e for e in self.records()}, t):
+            self.violate("Iu", f"change {it['id']} {it['state']} {int((t - it['entered_at']) // TICK)} ticks, past its "
+                         f"deadline, found unheld between ticks (hold {(it['data'] or {}).get('hold')})")
 
     def check_hold_invariants(self, st, entries):
         """(b) EVERY CHANGE PAST ITS DEADLINE HAS A RECORDED HOLD, (c) NO CHANGE IS SILENT: every held change's
@@ -1976,6 +1992,17 @@ HOLD_ON_PARKED = [
     (0, {"label": "a", "worktree": "under-bar", "paths": ["web/src/main/A.scala"]}),
     (1, {"label": "b", "worktree": "reuse-git", "paths": ["web/src/main/B.scala"], "conflicts_with": "a"}),
     (100, {"label": "late", "worktree": "late", "paths": ["docs/late.md"]}),
+]
+# A CANCELLED BLOCKER (2026-11-23 02:04:49Z and 02:07:36Z): an outside-gate owner's land began checking, every queued
+# change overlapping it was held behind it, and its owner cancelled it a minute later; the cancel cleared the holds
+# naming it, and the watchdog's pass before the next tick filed each held change past its deadline as unheld (seven
+# [change-unheld] issues). Here the blocker `a` is parked on `waiting` (the gate red), `b`, conflicting with it, waits
+# behind it past its deadline, and `a` is cancelled through the store API (cancel_submitted, as on 2026-11-23).
+CANCELLED_BLOCKER = [
+    (0, {"kind": "open-red"}),
+    (0, {"label": "a", "worktree": "owner-outside-gate", "paths": ["web/src/main/A.scala"]}),
+    (1, {"label": "b", "worktree": "dispatch-py", "paths": ["web/src/main/B.scala"], "conflicts_with": "a"}),
+    (25, {"kind": "cancel", "label": "a"}),
 ]
 FIX_08010C_BOUND = 8  # ticks from its arrival to LANDED (a check is 2-4 ticks; nothing may hold it)
 

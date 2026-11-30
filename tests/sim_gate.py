@@ -91,6 +91,9 @@ def scenarios():
     out += [(f"crash-loops-held-{s}", {"seed": s, "calm": True, "trees": 2, "script": "CRASH_LOOPS_HELD"}) for s in range(4)]
     # v10 (2026-11-26): tools-only changes failing only as the gate red fails land on it, production ones wait (IK, IR)
     out += [(f"known-red-tools-{s}", {"seed": s, "calm": True, "trees": 2, "script": "KNOWN_RED_TOOLS"}) for s in range(4)]
+    # v12 (2026-11-30): a blocker cancelled through the store API, read between ticks (Iu; the change-unheld issues)
+    out += [(f"cancelled-blocker-{s}", {"seed": s, "calm": True, "trees": 2, "script": "CANCELLED_BLOCKER"})
+            for s in range(4)]
     return out
 
 
