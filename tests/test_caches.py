@@ -64,12 +64,12 @@ class OwnedCachesTest(unittest.TestCase):
 
     def test_a_throttle_is_its_contexts_own(self):
         ran, saved = [], A.recovery_tick
-        A.recovery_tick = lambda store, registry: ran.append(store)
+        A.recovery_tick = lambda store, registry, inbox=None: ran.append(store)
         try:
             first, second = case_context(), harness.context_with(case_context().runs)
-            A.maybe_recovery_tick("one", None, 1000.0, first.caches.ran_at)
-            A.maybe_recovery_tick("one again", None, 1001.0, first.caches.ran_at)  # within 5 s: throttled
-            A.maybe_recovery_tick("two", None, 1001.0, second.caches.ran_at)  # another context's throttle: not
+            A.maybe_recovery_tick("one", None, 1000.0, first.caches.ran_at, inbox=case_context().inbox)
+            A.maybe_recovery_tick("one again", None, 1001.0, first.caches.ran_at, inbox=case_context().inbox)  # within 5 s: throttled
+            A.maybe_recovery_tick("two", None, 1001.0, second.caches.ran_at, inbox=case_context().inbox)  # another context's throttle: not
         finally:
             A.recovery_tick = saved
         self.assertEqual(ran, ["one", "two"])

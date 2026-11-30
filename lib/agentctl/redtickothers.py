@@ -37,9 +37,9 @@ def tick_other_repo(store: Any, o_r: str, now_: Any, dispatch: bool, registry: C
         return []
 
 
-def note_no_read_access(unread: list[str], store: Any) -> None:
+def note_no_read_access(unread: list[str], store: Any, *, inbox: InboxSink) -> None:
     try:
-        red_no_read_access(unread, store)
+        red_no_read_access(unread, store, inbox=inbox)
     except (Exception, SystemExit) as e:
         print_error(f"red tick: could not note the missing read access ({str(e)[:120]})")
 
@@ -69,7 +69,7 @@ def red_tick_others(store, registry, now_=None, dispatch=False, force=True, *, b
                                 missing_row_said=missing_row_said, never_green_at=never_green_at, others_said=others_said,
                                 retired=retired, runs=runs, trailer_fixes=trailer_fixes)
     if unread:
-        note_no_read_access(unread, store)
+        note_no_read_access(unread, store, inbox=inbox)
     for line in acts:
         print_error(f"red: {line}")
     return acts

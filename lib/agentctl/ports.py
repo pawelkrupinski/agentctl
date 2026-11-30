@@ -49,6 +49,11 @@ class RunsReader(Protocol):
 
 
 class InboxSink(Protocol):
-    """What a command that reports takes of the inbox writer (inboxentry.InboxWriter): one entry written."""
+    """What a writer of the inbox takes of it (inboxentry.InboxWriter, built by the composition root; a test's records
+    what it was given): one entry written, or the entries a closed condition wrote acked. Every writer takes it as a
+    parameter, `inbox` -- there is no process-wide one."""
 
-    def write(self, command: str, verdict: Any, verdicts: Any, tail: Any, exit_code: Any) -> Any: ...
+    def write(self, command: str, verdict: Any, verdicts: Any, tail: Any, exit_code: Any, final: bool = True,
+              cwd: str | None = None, reply: bool = False, item: Any = None) -> Any: ...
+
+    def ack(self, ids: Any) -> None: ...

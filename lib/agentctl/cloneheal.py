@@ -1,23 +1,20 @@
 # agentctl, part `cloneheal`: keeping the server clone healthy: ensured and verified, probed, repaired in place and healed on the tick
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
-import contextlib
-import fcntl
 import glob
 import os
 import threading
-import time
 from typing import Any
 from agentctl.conditionregistry import ConditionRegistry
 from agentctl.statefile import read_record, unlink_file
-from agentctl.clock import stopwatch
 from agentctl.ids import stamp
 from agentctl.storeknobs import knob_clone_lock_wait, knob_clone_repair_retry, knob_movies_remote
 from agentctl.core import git, git_ok, print_error, remote
 from agentctl.repos import server_repo
-from agentctl.clones import CORRUPT_GIT, clone_gated, clone_shared, clone_side, heal_enabled
+from agentctl.clones import CORRUPT_GIT, clone_exclusive, clone_gated, clone_shared, clone_side, heal_enabled
 from agentctl.conditions import open_condition, recovery_recheck, run_probe
 from agentctl.serverclone import clean_clone_tmps, clone_into_temp, clone_verify, server_clone_remote
+from agentctl.ports import InboxSink
 
 
 def _clone_server_repo(repo: str) -> None:
@@ -33,49 +30,25 @@ def _clone_server_repo(repo: str) -> None:
     os.rename(tmp, repo)
 
 
-def _verify_server_clone(repo: str, store: Any, registry: ConditionRegistry, ran_at: dict[str, float]) -> None:
+def _verify_server_clone(repo: str, store: Any, registry: ConditionRegistry, ran_at: dict[str, float], *, inbox: InboxSink) -> None:
     server_clone_remote(repo)
     if heal_enabled(repo):  # at startup: a clone that does not verify is repaired before the first tick
         ok, detail = clone_verify(repo)
         if not ok:
-            repair_clone(repo, f"at startup the clone did not verify: {detail}", store, registry, ran_at)
+            repair_clone(repo, f"at startup the clone did not verify: {detail}", store, registry, ran_at, inbox=inbox)
 
 
-def ensure_server_clone(repo: str | None, store: Any, registry: ConditionRegistry, ran_at: dict[str, float]) -> str:
+def ensure_server_clone(repo: str | None, store: Any, registry: ConditionRegistry, ran_at: dict[str, float], *, inbox: InboxSink) -> str:
     repo = repo or server_repo()
     clean_clone_tmps(repo)
     if os.path.isdir(os.path.join(repo, ".git")):
-        _verify_server_clone(repo, store, registry, ran_at)
+        _verify_server_clone(repo, store, registry, ran_at, inbox=inbox)
     else:
         _clone_server_repo(repo)
     return repo
 
 
 _clone_repairing = threading.Lock()
-
-
-@contextlib.contextmanager
-def clone_exclusive(repo, wait=None):
-    """The swap's hold: the gate (no new user), then the lock once every user let go. Yields False after wait s."""
-    wait = knob_clone_lock_wait() if wait is None else wait
-    with clone_gated(repo) as (gate, lk):
-        try:
-            deadline = stopwatch(wait)
-            while True:
-                try:
-                    fcntl.flock(lk, fcntl.LOCK_EX | fcntl.LOCK_NB)
-                    break
-                except BlockingIOError:
-                    if deadline.expired():
-                        yield False
-                        return
-                    time.sleep(0.2)  # wall: waits on and times real processes and threads
-            try:
-                yield True
-            finally:
-                fcntl.flock(lk, fcntl.LOCK_UN)
-        finally:
-            fcntl.flock(gate, fcntl.LOCK_UN)
 
 
 def probe_clone_health(a):
@@ -148,12 +121,12 @@ def prune_broken(repo, keep):
     return gone
 
 
-def clone_condition(repo, text, probe, store, tail=()):
+def clone_condition(repo, text, probe, store, tail=(), *, inbox: InboxSink):
     return open_condition("CLONE", text, probe, [], key=f"clone-{os.path.basename(os.path.abspath(repo))}",
-                          command="tick", tail=list(tail), store=store)
+                          command="tick", tail=list(tail), store=store, inbox=inbox)
 
 
-def repair_clone(repo, why, store, registry: ConditionRegistry, ran_at):
+def repair_clone(repo, why, store, registry: ConditionRegistry, ran_at, *, inbox: InboxSink):
     """Clone afresh into a temp directory, swap it in under the clone lock, keep the broken copy (one only), re-link the
     worktrees. Opens the CLONE condition (with git's error) first; its probe, passing after the swap, closes it.
     Returns what it did, or None when another repair runs or the users never let go (tried again next tick)."""
@@ -167,7 +140,7 @@ def repair_clone(repo, why, store, registry: ConditionRegistry, ran_at):
             raise SystemExit(f"agentctl: cannot repair {repo}: no $AGENTCTL_MOVIES_REMOTE")
         try:
             clone_condition(repo, f"CLONE BROKEN: {repo}: {why.splitlines()[0][:300]}; re-cloning it from {url}",
-                            run_probe(probe_clone_health, {"repo": repo}), store, tail=why.splitlines()[-15:])
+                            run_probe(probe_clone_health, {"repo": repo}), store, tail=why.splitlines()[-15:], inbox=inbox)
         except (Exception, SystemExit) as e:
             print_error(f"clone repair: the CLONE condition could not be opened ({str(e)[:160]})")
         print_error(f"clone repair: {repo} is broken ({why.splitlines()[0][:200]}): cloning {url} afresh")
@@ -193,13 +166,13 @@ def repair_clone(repo, why, store, registry: ConditionRegistry, ran_at):
                 + (f"; {len(trees)} worktree(s) re-linked" if trees else "")
                 + (f"; removed {', '.join(os.path.basename(g) for g in gone)}" if gone else ""))
         print_error(line)
-        recovery_recheck("clone_health", store, registry)
+        recovery_recheck("clone_health", store, registry, inbox=inbox)
         return line
     finally:
         _clone_repairing.release()
 
 
-def clone_heal_tick(repo, store, registry: ConditionRegistry, ran_at):
+def clone_heal_tick(repo, store, registry: ConditionRegistry, ran_at, *, inbox: InboxSink):
     """The processor's "clone health" step: a suspect clone (a fetch failed with a corruption signature) is probed;
     broken, it is repaired (at most every CLONE_REPAIR_RETRY); healthy, the mark goes (it was something else)."""
     sus = read_record(clone_side(repo, "suspect.json"))
@@ -213,10 +186,10 @@ def clone_heal_tick(repo, store, registry: ConditionRegistry, ran_at):
         return f"clone health: {repo} is fine ({r.detail})"
     if r.ok is None:
         return None  # cannot tell now (the network): looked at again next tick
-    return repair_clone(repo, f"{r.detail}\n{sus.get('error') or ''}".strip(), store, registry, ran_at)
+    return repair_clone(repo, f"{r.detail}\n{sus.get('error') or ''}".strip(), store, registry, ran_at, inbox=inbox)
 
 
-def clone_health_lines(repo: str, store: Any, registry: ConditionRegistry, ran_at: dict[str, float]) -> list[str]:
+def clone_health_lines(repo: str, store: Any, registry: ConditionRegistry, ran_at: dict[str, float], *, inbox: InboxSink) -> list[str]:
     """The clone-health step's line (its heal tick's), none when healing is off for the repo or the tick had nothing to say."""
-    line = clone_heal_tick(repo, store, registry, ran_at) if heal_enabled(repo) else None
+    line = clone_heal_tick(repo, store, registry, ran_at, inbox=inbox) if heal_enabled(repo) else None
     return [line] if line else []

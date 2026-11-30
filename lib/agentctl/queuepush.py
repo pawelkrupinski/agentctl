@@ -4,7 +4,7 @@
 import re
 import time
 from typing import Any
-from agentctl.ports import RunsReader
+from agentctl.ports import InboxSink, RunsReader
 from agentctl.changekind import facts_tick
 from agentctl.batchselect import batch_holds
 from agentctl.queuekinds import classified_queue
@@ -13,7 +13,7 @@ from agentctl.queuechangepass import ChangePass
 
 def tick_changes(repo: str, d: str, clock: Any, st: Any, *, behind_said: dict[Any, Any], identity_known: dict[Any, Any],
                  kept_known: dict[Any, Any], missing_row_said: set[str], overlap_known: dict[Any, Any], policy_said: dict[Any, Any],
-                 production: dict[str, bool], runs: RunsReader, tick_facts: dict[str, Any]) -> list[str]:
+                 production: dict[str, bool], runs: RunsReader, tick_facts: dict[str, Any], inbox: InboxSink) -> list[str]:
     """One tick over the change items: re-queueing re-derived (only the newest entry per worktree and branch runs), an
     executor started for each queued or lease-less checking change (red fixes first, while a slot is free), a
     checking change past its deadline back to queued (infra), a queued one past its deadline escalated, and each
@@ -21,7 +21,7 @@ def tick_changes(repo: str, d: str, clock: Any, st: Any, *, behind_said: dict[An
     with facts_tick(tick_facts):
         t = clock.time()
         queue = classified_queue(repo, d, st, t, clock=clock, identity_known=identity_known, missing_row_said=missing_row_said,
-                                 production=production, runs=runs, tick_facts=tick_facts)
+                                 production=production, runs=runs, tick_facts=tick_facts, inbox=inbox)
         reds, facts, kinds, todo, did = queue.reds, queue.facts, queue.kinds, queue.todo, queue.did
         # PUSHES FIRST, THEN THE HOLDS (queue simulator, 2026-11-18): the holds below were read before this tick's pushes,
         # and a checked change's push due holds every backlog batch back (backlog_candidates) -- so the tree a finished
@@ -32,7 +32,7 @@ def tick_changes(repo: str, d: str, clock: Any, st: Any, *, behind_said: dict[An
         for phase in ("push", "check"):
             held, pheld = batch_holds(repo, d, reds, st, t, facts, clock=clock, runs=runs, identity_known=identity_known,
                                       kept_known=kept_known, overlap_known=overlap_known, production=production,
-                                      tick_facts=tick_facts)
+                                      tick_facts=tick_facts, inbox=inbox)
             # THE BATCH KEEPS ITS AGE-ORDER PLACE (review 2026-11-18): this tick runs before the batch tick, and the
             # changes held for a backlog or push batch take no tree, so a tree freed went to the next YOUNGER lone change
             # and the batch tick found none: with a steady stream of lone changes (identity changes, --no-batch) the batch
@@ -42,5 +42,5 @@ def tick_changes(repo: str, d: str, clock: Any, st: Any, *, behind_said: dict[An
             did += ChangePass(repo, d, st, clock, t, facts, kinds, phase, todo, held, pheld, batch_seq, queue.stacks,
                               behind_said=behind_said, identity_known=identity_known, missing_row_said=missing_row_said,
                               overlap_known=overlap_known, policy_said=policy_said, production=production, runs=runs,
-                              tick_facts=tick_facts).entries(queue.newest)
+                              tick_facts=tick_facts, inbox=inbox).entries(queue.newest)
         return did

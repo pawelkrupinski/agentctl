@@ -10,6 +10,7 @@ from agentctl.paths import state_root
 from agentctl.conditions import open_condition
 from agentctl.alertroute import ALERT_SELF_HEALING_INVARIANTS
 from agentctl.invariantw2 import watchdog_state
+from agentctl.ports import InboxSink
 
 
 EPISODE_ID = re.compile(r"\b\d{8}-\d{6}-[\w.-]+")
@@ -42,7 +43,7 @@ def tell_violation(st: Dict[str, Any], wid: str, detail: str, cond: object, heal
         notify(f"agentctl watchdog: {wid}", detail[:220])
 
 
-def report_violation(wid: Any, r: Any, cond: Any, st: Any, missed: Any, clock: Any, store: Any) -> Any:
+def report_violation(wid: Any, r: Any, cond: Any, st: Any, missed: Any, clock: Any, store: Any, *, inbox: InboxSink) -> Any:
     """HYSTERESIS (THE ALERT MODEL, 2026-11-04: W5/WM/W7 fired 31 times in a week on a single missed beat, each cleared
     by itself): a self-healing invariant opens its condition only at WATCHDOG_MISSES consecutive misses, and is told to
     the owner only once open past its bound (alerts.py: the notifier, ESCALATED). An open one is RE-DESCRIBED each pass
@@ -51,5 +52,5 @@ def report_violation(wid: Any, r: Any, cond: Any, st: Any, missed: Any, clock: A
     heals = wid in ALERT_SELF_HEALING_INVARIANTS
     if cond or not heals or missed >= knob_watchdog_misses():
         open_condition("INVARIANT", f"INVARIANT {wid} violated: {r.detail}", r, [], key=f"invariant-{wid}",
-                       command="watchdog", store=store)
+                       command="watchdog", store=store, inbox=inbox)
         tell_violation(st, wid, r.detail, cond, heals, clock.time())

@@ -6,6 +6,7 @@ from agentctl.statemachines import is_terminal
 from agentctl.runsigs import classifier_version
 from agentctl.redrecord import red_what
 from agentctl.red import red_close
+from agentctl.ports import InboxSink
 
 
 RED_DERIVED_FIELDS = ("holder", "fix", "block", "cause", "until", "tier", "priority")  # the tick's to set, from the state
@@ -44,7 +45,7 @@ def red_import_history(into: dict[str, Any], other: dict[str, Any]) -> dict[str,
             "history": theirs + [h for h in into.get("history") or [] if h not in theirs]}
 
 
-def red_merge_rekeyed(store, active, obs):
+def red_merge_rekeyed(store, active, obs, *, inbox: InboxSink):
     """Reds keyed apart that the classifier now reads as ONE failure: an open red keyed by an OLDER classifier (its
     `classifier`, recorded when it was opened or last observed) whose key is not observed any more,
     while a run of its own now fails the same job under another open red's key (the streak's signatures read again by
@@ -61,7 +62,7 @@ def red_merge_rekeyed(store, active, obs):
             continue  # keyed by THIS classifier: a re-read of its run under other keys clears nothing (cf. red_gone)
         into = rekey_target(active, obs, key, d)
         if into:
-            acts.append(merge_rekeyed(store, active, key, it, into))
+            acts.append(merge_rekeyed(store, active, key, it, into, inbox=inbox))
     return acts
 
 
@@ -84,7 +85,7 @@ def rekey_target(active: dict[str, Any], obs: dict[str, Any], key: str, d: dict[
     return next((o for o in into if shares_run_and_job(o, runs, jobs)), None)
 
 
-def merge_rekeyed(store: Any, active: dict[str, Any], key: str, it: dict[str, Any], into: dict[str, Any]) -> str:
+def merge_rekeyed(store: Any, active: dict[str, Any], key: str, it: dict[str, Any], into: dict[str, Any], *, inbox: InboxSink) -> str:
     """Merge red `key` (item it) into the open red of observation `into`, close it as re-keyed, update `active`; the
     line saying so."""
     d = it["data"]
@@ -99,6 +100,6 @@ def merge_rekeyed(store: Any, active: dict[str, Any], key: str, it: dict[str, An
     active[td["key"]] = store.item("red", target["id"])
     red_close(store, store.item("red", it["id"]), "cleared",
               f"re-keyed: the same failure as red {td['key']} ({red_what(td)}), merged into it with its runs "
-              f"{', '.join(sorted(runs))}")
+              f"{', '.join(sorted(runs))}", inbox=inbox)
     active.pop(key, None)
     return f"merged red {key} ({red_what(d)}) into {td['key']}: one failure, re-keyed"

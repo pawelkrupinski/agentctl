@@ -4,6 +4,7 @@ import json, os, subprocess, sys, tempfile, time, unittest
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from test_agentctl import A, Base, TOOL  # noqa: E402
+from harness import case_context  # noqa: E402
 from fake_probes import registry  # noqa: E402
 from fake_clock import FakeClock  # noqa: E402
 
@@ -145,7 +146,7 @@ class TokenResolutionTest(Base):
         for _ in range(2):
             with self.assertRaises(A.NoToken) as cm:
                 A.token(MOVIES)
-        A.note_missing_tokens(A.CurrentStore(A.process_store))  # the tick's recovery step, the end of the command
+        A.note_missing_tokens(A.CurrentStore(A.process_store), inbox=case_context().inbox)  # the tick's recovery step, the end of the command
         msg = str(cm.exception)
         self.assertIn("no `secrets` command found", msg)
         self.assertIn("processor holds none", msg)
@@ -242,7 +243,7 @@ class TokenNoteRecursionTest(unittest.TestCase):
         A.open_condition = needs_token
         try:
             A.token_missing("movies", "none", now_=0)
-            A.note_missing_tokens(A.CurrentStore(A.process_store))
+            A.note_missing_tokens(A.CurrentStore(A.process_store), inbox=case_context().inbox)
         finally:
             A.open_condition = saved
             A._token_missing.clear()
@@ -261,8 +262,8 @@ class MissingTokenNotedThroughTheStoreTest(unittest.TestCase):
         try:
             A.token_missing("movies", "locked", now_=1000)
             ran: dict[str, float] = {}
-            A.maybe_recovery_tick(st, registry(A), 0.0, ran)
-            A.maybe_recovery_tick(st, registry(A), 0.0, ran)  # taken: once
+            A.maybe_recovery_tick(st, registry(A), 0.0, ran, inbox=case_context().inbox)
+            A.maybe_recovery_tick(st, registry(A), 0.0, ran, inbox=case_context().inbox)  # taken: once
         finally:
             A.open_condition, A.recovery_tick = saved
             A._token_missing.clear()

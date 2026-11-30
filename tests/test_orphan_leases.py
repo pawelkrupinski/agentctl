@@ -7,6 +7,7 @@ from unittest import mock
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from test_agentctl import A  # noqa: E402
+from harness import case_context  # noqa: E402
 from test_owner import OwnerBase, FAM  # noqa: E402
 
 
@@ -90,7 +91,7 @@ class ReapTest(OwnerBase):
     def test_an_owner_whose_session_ended_while_its_wrapper_lives_loses_every_lease(self):
         hb, reds = self.old_owner("blocked")
         self.t[0] = self.now
-        acts = A.red_reap_orphans(self.st, self.now)
+        acts = A.red_reap_orphans(self.st, self.now, inbox=case_context().inbox)
         self.assertEqual(len(acts), 3, acts)
         for name in [A.owner_lease(FAM), "red/4c51fe998db3", "red/ec55553a8060"]:
             row = self.st.get(name)
@@ -104,29 +105,29 @@ class ReapTest(OwnerBase):
     def test_an_owner_at_work_keeps_its_leases(self):
         self.old_owner("working")
         os.utime(self.transcript, (self.now - 30, self.now - 30))
-        self.assertEqual(A.red_reap_orphans(self.st, self.now), [])
+        self.assertEqual(A.red_reap_orphans(self.st, self.now, inbox=case_context().inbox), [])
         self.assertTrue(A.lease_is_live(self.st.get("red/4c51fe998db3"), self.now))
 
     def test_an_ended_session_within_the_grace_is_not_yet_orphaned(self):
         self.old_owner("done")
         os.utime(self.transcript, (self.now - 10, self.now - 10))  # its wrapper ends the turn within a poll
-        self.assertEqual(A.red_reap_orphans(self.st, self.now), [])
+        self.assertEqual(A.red_reap_orphans(self.st, self.now, inbox=case_context().inbox), [])
 
     def test_an_owner_between_turns_is_not_orphaned(self):
         self.old_owner("done", in_turn=False)
-        self.assertEqual(A.red_reap_orphans(self.st, self.now), [])
+        self.assertEqual(A.red_reap_orphans(self.st, self.now, inbox=case_context().inbox), [])
 
     def test_a_working_session_with_no_progress_past_the_stall_is_orphaned(self):
         self.old_owner("working", in_turn=True, progress_at=self.now - 3 * 3600)
         os.utime(self.transcript, (self.now - 3 * 3600, self.now - 3 * 3600))
-        self.assertEqual(len(A.red_reap_orphans(self.st, self.now)), 3)
+        self.assertEqual(len(A.red_reap_orphans(self.st, self.now, inbox=case_context().inbox)), 3)
 
     def test_an_owner_whose_wrapper_died_is_orphaned(self):
         p = subprocess.Popen([sys.executable, "-c", "pass"])
         p.wait()
         self.old_owner("working", pid=p.pid)
         os.utime(self.transcript, (self.now, self.now))
-        acts = A.red_reap_orphans(self.st, self.now)
+        acts = A.red_reap_orphans(self.st, self.now, inbox=case_context().inbox)
         self.assertEqual(len(acts), 3, acts)
         self.assertIn("is gone", acts[0])
 
@@ -136,7 +137,7 @@ class ReapTest(OwnerBase):
         FakeSessions.row("abc46699", "working")
         self.st.acquire("red/k1", "laptop:fixer:red-k1-1", 900, 3600,
                         meta={"kind": "fixer", "pid": p.pid, "bg_id": "abc46699", "log": self.transcript})
-        acts = A.red_reap_orphans(self.st, self.now)
+        acts = A.red_reap_orphans(self.st, self.now, inbox=case_context().inbox)
         self.assertEqual(len(acts), 1, acts)
         self.assertFalse(A.lease_is_live(self.st.get("red/k1"), self.now))
         row = json.load(open(os.path.join(os.environ["FAKE_CLAUDE_OUT"], "agents", "abc46699.json")))
@@ -147,12 +148,12 @@ class ReapTest(OwnerBase):
         self.t[0] = self.now - 3600
         self.st.acquire("red/k1", "laptop:fixer:red-k1-1", 7200, 7200,
                         meta={"kind": "fixer", "pid": os.getpid(), "bg_id": "abc46699", "log": self.transcript})
-        self.assertEqual(len(A.red_reap_orphans(self.st, self.now)), 1)
+        self.assertEqual(len(A.red_reap_orphans(self.st, self.now, inbox=case_context().inbox)), 1)
 
     def test_claims_and_other_machines_holders_are_never_judged_here(self):
         self.st.acquire("red/c1", "laptop:claim:me@/wt", 900, 3600, meta={"kind": "claim", "worktree": "/wt"})
         self.st.acquire("red/c2", "ci-runner:fixer:x", 900, 3600, meta={"kind": "fixer", "pid": 999999})
-        self.assertEqual(A.red_reap_orphans(self.st, self.now), [])
+        self.assertEqual(A.red_reap_orphans(self.st, self.now, inbox=case_context().inbox), [])
 
     def test_a_record_of_another_spell_never_orphans_the_leases_of_the_wrapper_they_name(self):
         """2026-11-15 11:34:52: outside-gate's wrapper (pid 37262) in its turn on Order independence #74, and
@@ -167,18 +168,18 @@ class ReapTest(OwnerBase):
         held = [(A.owner_lease(FAM), hb)] + list(zip(["red/4c51fe998db3", "red/ec55553a8060"], reds))
         for name, x in held:
             self.st.set_meta(name, x["epoch"], x["secret"], {"pid": os.getpid()})
-        self.assertEqual(A.red_reap_orphans(self.st, self.now), [], "the leases name a live wrapper")
+        self.assertEqual(A.red_reap_orphans(self.st, self.now, inbox=case_context().inbox), [], "the leases name a live wrapper")
         self.assertTrue(A.lease_is_live(self.st.get("red/4c51fe998db3"), self.now))
         gone = dead_pid()  # the wrapper they name gone: orphaned, whatever the record says
         for name, x in held:
             self.st.set_meta(name, x["epoch"], x["secret"], {"pid": gone})
-        acts = A.red_reap_orphans(self.st, self.now)
+        acts = A.red_reap_orphans(self.st, self.now, inbox=case_context().inbox)
         self.assertEqual(len(acts), 3, acts)
         self.assertIn(f"its wrapper (pid {gone}) is gone", acts[0])
 
     def test_the_dispatcher_waits_for_an_orphaned_owners_wrapper_to_exit(self):
         self.old_owner("blocked")
-        A.red_reap_orphans(self.st, self.now)
+        A.red_reap_orphans(self.st, self.now, inbox=case_context().inbox)
         self.assertIn("is ending", A.owner_still_ending(self.st, FAM, self.now))
         rec = A.read_record(A.owner_record_path(FAM))
         A.write_json(A.owner_record_path(FAM), {**rec, "ended": "x"})
@@ -252,7 +253,7 @@ class ForeignHolderTest(ReapTest):
     def test_a_fixer_lease_of_another_host_is_never_judged_here(self):
         self.st.acquire("red/k1", "laptop:fixer:red-k1-1", 900, 3600,
                         meta={"kind": "fixer", "pid": self.dead_pid(), "host": "another-mac", "bg_id": "abc46699"})
-        self.assertEqual(A.red_reap_orphans(self.st, self.now), [])
+        self.assertEqual(A.red_reap_orphans(self.st, self.now, inbox=case_context().inbox), [])
         self.assertTrue(A.lease_is_live(self.st.get("red/k1"), self.now))
         self.assertIsNone(A.holder_work(self.st.get("red/k1"), self.now)[0])
 
@@ -261,7 +262,7 @@ class ForeignHolderTest(ReapTest):
         self.st.acquire("red/k1", "laptop:fixer:red-k1-1", 900, 3600,
                         meta={"kind": "fixer", "pid": self.dead_pid(), "bg_id": "3acddaae",
                               "worktree": os.path.join(self.tmp.name, "core-wt-red-1053")})
-        self.assertEqual(A.red_reap_orphans(self.st, self.now), [])
+        self.assertEqual(A.red_reap_orphans(self.st, self.now, inbox=case_context().inbox), [])
 
     def test_this_hosts_dead_wrapper_is_orphaned_with_its_last_words(self):
         wlog = os.path.join(self.tmp.name, "fixer.log")
@@ -271,7 +272,7 @@ class ForeignHolderTest(ReapTest):
         self.st.acquire("red/k1", "laptop:fixer:red-k1-1", 900, 3600,
                         meta={"kind": "fixer", "pid": self.dead_pid(), "host": A.socket_host(),
                               "worktree": self.tmp.name, "wrapper_log": wlog})
-        acts = A.red_reap_orphans(self.st, self.now)
+        acts = A.red_reap_orphans(self.st, self.now, inbox=case_context().inbox)
         self.assertEqual(len(acts), 1, acts)
         out = A.lease_meta(self.st.get("red/k1"))["outcome"]
         self.assertIn("is gone", out)

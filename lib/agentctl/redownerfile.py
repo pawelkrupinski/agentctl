@@ -7,6 +7,7 @@ from agentctl.paths import tilde
 from agentctl.redrecord import red_what
 from agentctl.red import red_move
 from agentctl.fixerresume import unlanded_commits
+from agentctl.ports import InboxSink
 
 
 def owner_push_ahead(wt: str) -> tuple[Any, Any]:
@@ -28,7 +29,7 @@ def owner_push_line(items: Any, o_r: Any, branch: Any, ahead: Any, wt: Any, note
             + (f" -- {note}" if note else "") + f". {o_r} is owner-only (a push is a deploy): `! {cmd}`")
 
 
-def file_owner_push(store: Any, o_r: Any, wt: str, items: Any, ahead: Any, note: Any, inbox: Any) -> Any:
+def file_owner_push(store: Any, o_r: Any, wt: str, items: Any, ahead: Any, note: Any, inbox: InboxSink) -> Any:
     """(rc, lines): each red to fix-pending with a fix of status `owner` (branch, head, the owner's one-liner), one escalation."""
     head = git(wt, "rev-parse", "HEAD").strip()
     branch = git(wt, "rev-parse", "--abbrev-ref", "HEAD", check=False).stdout.strip() or head[:10]

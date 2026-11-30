@@ -22,7 +22,7 @@ def step_red(store: Any, o_r: Any, repo: Any, snap: Any, facts: Any, key: Any, i
         if why:
             red_untrack(store, it, why)
             return [f"untracked {red_what(it['data'])}: {why}"]
-        return early_unobserved(store, it, obs, snap, repo, o_r, t) + red_step(store, it, obs, snap, facts, repo, o_r, t, clock=clock, inbox=inbox,
+        return early_unobserved(store, it, obs, snap, repo, o_r, t, inbox=inbox) + red_step(store, it, obs, snap, facts, repo, o_r, t, clock=clock, inbox=inbox,
                                                                             link_reads=link_reads, retired=retired, runs=runs)
     except StaleVersion:
         return []  # another writer moved it: the next tick
@@ -31,6 +31,6 @@ def step_red(store: Any, o_r: Any, repo: Any, snap: Any, facts: Any, key: Any, i
         return []
 
 
-def renew_and_reap(store: Any, t: Any) -> Any:
-    red_renew_holders(store, t)
-    return red_reap_orphans(store, t)
+def renew_and_reap(store: Any, t: Any, *, inbox: InboxSink) -> Any:
+    red_renew_holders(store, t, inbox=inbox)
+    return red_reap_orphans(store, t, inbox=inbox)

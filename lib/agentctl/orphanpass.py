@@ -3,7 +3,6 @@
 
 import os
 from typing import Any, Optional
-from agentctl.repos import movies_repo_path
 from agentctl.superseded import superseded_duty, worktree_change_items
 from agentctl.park import park_duty
 from agentctl.orphanledger import Orphan, OrphanLedger
@@ -12,26 +11,28 @@ from agentctl.orphans import orphan_candidates
 from agentctl.orphanfollow import OrphanFollowUp
 from agentctl.orphanact import OrphanAct
 from agentctl.blameworktree import blame_drop_revert_worktree
+from agentctl.ports import InboxSink
 
 
-def orphan_duty(store: Any, repo: Optional[str] = None, dry_run: bool = False, now_: Optional[float] = None) -> list[str]:
-    """One maintain pass over the orphans: one action each, then UNLANDED ORPHAN. Returns what it did."""
-    repo = repo or movies_repo_path()
+def orphan_duty(store: Any, repo: str, dry_run: bool = False, now_: Optional[float] = None, *, inbox: InboxSink) -> list[str]:
+    """One maintain pass over the orphans of the clone `repo`: one action each, then UNLANDED ORPHAN. Returns what it
+    did."""
     if not os.path.isdir(repo):
         return []
-    return OrphanPass(store, repo, dry_run, now_).run()
+    return OrphanPass(store, repo, dry_run, now_, inbox=inbox).run()
 
 
 class OrphanPass:
     """One maintain pass: the ledger keeps its books (the records, the fixers sent, the submits spent), the follow-up what
     an orphan gets after its action."""
 
-    def __init__(self, store: Any, repo: str, dry_run: bool, now_: Optional[float]) -> None:
+    def __init__(self, store: Any, repo: str, dry_run: bool, now_: Optional[float], *, inbox: InboxSink) -> None:
+        self.inbox = inbox
         self.store, self.repo, self.dry_run, self.now_ = store, repo, dry_run, now_
-        self.ledger = OrphanLedger(superseded_duty(repo, store, dry_run) + park_duty(repo, store, dry_run, now_))
+        self.ledger = OrphanLedger(superseded_duty(repo, store, dry_run, inbox=inbox) + park_duty(repo, store, dry_run, now_, inbox=inbox))
         self.lands = land_entries_once()  # one inbox read for the whole pass
-        follow_up = OrphanFollowUp(store, repo, self.ledger, self.lands)
-        self.action = OrphanAct(store, repo, self.ledger, self.lands, follow_up)
+        follow_up = OrphanFollowUp(store, repo, self.ledger, self.lands, inbox=inbox)
+        self.action = OrphanAct(store, repo, self.ledger, self.lands, follow_up, inbox=inbox)
 
     def run(self) -> list[str]:
         dead: list[Any] = []

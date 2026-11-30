@@ -15,6 +15,7 @@ from unittest import mock
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from test_agentctl import A  # noqa: E402,F401 (puts lib on the path)
+from harness import case_context  # noqa: E402
 
 NOW, DAY = 10_000_000.0, 86400
 
@@ -33,6 +34,7 @@ def run(module, script):
 
     def rec(name, ret=None):
         def fake(*a, **k):
+            k.pop("inbox", None)  # the inbox writer a call takes is no call data (it was process-wide when recorded)
             a = tuple("M" if isinstance(getattr(x, "__self__", x), A.MachineProbe) else x for x in a)  # the machine, or its method
             log.append(f"{name} {a} {sorted(k.items())}")
             if isinstance(ret, BaseException):
@@ -52,7 +54,7 @@ def run(module, script):
             "state_root": lambda name: "/S/" + name, "read_record": lambda p: script.get("state"),
             "write_json": rec("write_json"), "ts": lambda: "TS", "epoch_now": lambda: __import__("datetime").datetime(2026, 11, 25, script.get("hour", 10)).timestamp(),
             "cmd_sweep": rec("cmd_sweep", script.get("sweep_rc", 0)),
-            "orphan_duty": rec("orphan_duty", script.get("orphans", [])),
+            "orphan_duty": rec("orphan_duty", script.get("orphans", [])), "movies_repo_path": lambda: "REPO",
             "expire_cache": rec("expire_cache", script.get("expired", [])),
         }
         for home in _homes(module):  # the pass's code lives in module and the pieces split off it
@@ -61,7 +63,7 @@ def run(module, script):
                     stack.enter_context(mock.patch.object(home, name, fake))
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
-            rc = module.cmd_maintain(argparse.Namespace(dry_run=script.get("dry", False), sweep=script.get("force", False)), "ST", A.FixedMachine())
+            rc = module.cmd_maintain(argparse.Namespace(dry_run=script.get("dry", False), sweep=script.get("force", False)), "ST", A.FixedMachine(), inbox=case_context().inbox)
         return rc, out.getvalue(), log
 
 
@@ -252,7 +254,7 @@ EXPECTED = {'pass': {'quiet pass': (0,
                           "cmd_sweep (Namespace(repo=None, idle_days=3, dry_run=False, no_report=False), 'ST', 'M') []",
                           "write_json ('/S/maintain.json', {'sweep': '2026-11-25', 'sweep_rc': 0, 'sweep_at': 'TS'}) "
                           '[]',
-                          "orphan_duty ('ST',) [('dry_run', False)]",
+                          "orphan_duty ('ST', 'REPO') [('dry_run', False)]",
                           "expire_cache () [('dry_run', False), ('store', 'ST')]"]),
           'dry run': (0,
                       '== agentctl maintain TS (DRY RUN)\n'
@@ -270,7 +272,7 @@ EXPECTED = {'pass': {'quiet pass': (0,
                       ["cmd_orphans (Namespace(kill=False, safe=True), 'M') []",
                        "ios_simulator_sweep () [('dry_run', True)]",
                        "cmd_sweep (Namespace(repo=None, idle_days=3, dry_run=True, no_report=True), 'ST', 'M') []",
-                       "orphan_duty ('ST',) [('dry_run', True)]",
+                       "orphan_duty ('ST', 'REPO') [('dry_run', True)]",
                        "expire_cache () [('dry_run', True), ('store', 'ST')]"]),
           'watchdog never ran': (0,
                                  '== agentctl maintain TS\n'
@@ -296,7 +298,7 @@ EXPECTED = {'pass': {'quiet pass': (0,
                                   "'ST', 'M') []",
                                   "write_json ('/S/maintain.json', {'sweep': '2026-11-25', 'sweep_rc': 0, "
                                   "'sweep_at': 'TS'}) []",
-                                  "orphan_duty ('ST',) [('dry_run', False)]",
+                                  "orphan_duty ('ST', 'REPO') [('dry_run', False)]",
                                   "expire_cache () [('dry_run', False), ('store', 'ST')]"]),
           'watchdog stale': (0,
                              '== agentctl maintain TS\n'
@@ -322,7 +324,7 @@ EXPECTED = {'pass': {'quiet pass': (0,
                               '[]',
                               "write_json ('/S/maintain.json', {'sweep': '2026-11-25', 'sweep_rc': 0, 'sweep_at': "
                               "'TS'}) []",
-                              "orphan_duty ('ST',) [('dry_run', False)]",
+                              "orphan_duty ('ST', 'REPO') [('dry_run', False)]",
                               "expire_cache () [('dry_run', False), ('store', 'ST')]"]),
           'watchdog fresh': (0,
                              '== agentctl maintain TS\n'
@@ -346,7 +348,7 @@ EXPECTED = {'pass': {'quiet pass': (0,
                               '[]',
                               "write_json ('/S/maintain.json', {'sweep': '2026-11-25', 'sweep_rc': 0, 'sweep_at': "
                               "'TS'}) []",
-                              "orphan_duty ('ST',) [('dry_run', False)]",
+                              "orphan_duty ('ST', 'REPO') [('dry_run', False)]",
                               "expire_cache () [('dry_run', False), ('store', 'ST')]"]),
           'no watchdog service': (0,
                                   '== agentctl maintain TS\n'
@@ -370,7 +372,7 @@ EXPECTED = {'pass': {'quiet pass': (0,
                                    "'ST', 'M') []",
                                    "write_json ('/S/maintain.json', {'sweep': '2026-11-25', 'sweep_rc': 0, "
                                    "'sweep_at': 'TS'}) []",
-                                   "orphan_duty ('ST',) [('dry_run', False)]",
+                                   "orphan_duty ('ST', 'REPO') [('dry_run', False)]",
                                    "expire_cache () [('dry_run', False), ('store', 'ST')]"]),
           'logs rotated': (0,
                            '== agentctl maintain TS\n'
@@ -394,7 +396,7 @@ EXPECTED = {'pass': {'quiet pass': (0,
                             "cmd_sweep (Namespace(repo=None, idle_days=3, dry_run=False, no_report=False), 'ST', 'M') []",
                             "write_json ('/S/maintain.json', {'sweep': '2026-11-25', 'sweep_rc': 0, 'sweep_at': "
                             "'TS'}) []",
-                            "orphan_duty ('ST',) [('dry_run', False)]",
+                            "orphan_duty ('ST', 'REPO') [('dry_run', False)]",
                             "expire_cache () [('dry_run', False), ('store', 'ST')]"]),
           'trees marked': (0,
                            '== agentctl maintain TS\n'
@@ -417,7 +419,7 @@ EXPECTED = {'pass': {'quiet pass': (0,
                             "cmd_sweep (Namespace(repo=None, idle_days=3, dry_run=False, no_report=False), 'ST', 'M') []",
                             "write_json ('/S/maintain.json', {'sweep': '2026-11-25', 'sweep_rc': 0, 'sweep_at': "
                             "'TS'}) []",
-                            "orphan_duty ('ST',) [('dry_run', False)]",
+                            "orphan_duty ('ST', 'REPO') [('dry_run', False)]",
                             "expire_cache () [('dry_run', False), ('store', 'ST')]"]),
           'spotlight fails': (0,
                               '== agentctl maintain TS\n'
@@ -441,7 +443,7 @@ EXPECTED = {'pass': {'quiet pass': (0,
                                '[]',
                                "write_json ('/S/maintain.json', {'sweep': '2026-11-25', 'sweep_rc': 0, 'sweep_at': "
                                "'TS'}) []",
-                               "orphan_duty ('ST',) [('dry_run', False)]",
+                               "orphan_duty ('ST', 'REPO') [('dry_run', False)]",
                                "expire_cache () [('dry_run', False), ('store', 'ST')]"]),
           'spotlight exits': (0,
                               '== agentctl maintain TS\n'
@@ -465,7 +467,7 @@ EXPECTED = {'pass': {'quiet pass': (0,
                                '[]',
                                "write_json ('/S/maintain.json', {'sweep': '2026-11-25', 'sweep_rc': 0, 'sweep_at': "
                                "'TS'}) []",
-                               "orphan_duty ('ST',) [('dry_run', False)]",
+                               "orphan_duty ('ST', 'REPO') [('dry_run', False)]",
                                "expire_cache () [('dry_run', False), ('store', 'ST')]"]),
           'ios fails': (0,
                         '== agentctl maintain TS\n'
@@ -489,7 +491,7 @@ EXPECTED = {'pass': {'quiet pass': (0,
                          "cmd_sweep (Namespace(repo=None, idle_days=3, dry_run=False, no_report=False), 'ST', 'M') []",
                          "write_json ('/S/maintain.json', {'sweep': '2026-11-25', 'sweep_rc': 0, 'sweep_at': 'TS'}) "
                          '[]',
-                         "orphan_duty ('ST',) [('dry_run', False)]",
+                         "orphan_duty ('ST', 'REPO') [('dry_run', False)]",
                          "expire_cache () [('dry_run', False), ('store', 'ST')]"]),
           'sweep before the hour': (0,
                                     '== agentctl maintain TS\n'
@@ -509,7 +511,7 @@ EXPECTED = {'pass': {'quiet pass': (0,
                                      'rotate_logs () []',
                                      "spotlight_exclude (None, 'M') []",
                                      "ios_simulator_sweep () [('dry_run', False)]",
-                                     "orphan_duty ('ST',) [('dry_run', False)]",
+                                     "orphan_duty ('ST', 'REPO') [('dry_run', False)]",
                                      "expire_cache () [('dry_run', False), ('store', 'ST')]"]),
           'sweep at the hour': (0,
                                 '== agentctl maintain TS\n'
@@ -533,7 +535,7 @@ EXPECTED = {'pass': {'quiet pass': (0,
                                  "'ST', 'M') []",
                                  "write_json ('/S/maintain.json', {'sweep': '2026-11-25', 'sweep_rc': 0, 'sweep_at': "
                                  "'TS'}) []",
-                                 "orphan_duty ('ST',) [('dry_run', False)]",
+                                 "orphan_duty ('ST', 'REPO') [('dry_run', False)]",
                                  "expire_cache () [('dry_run', False), ('store', 'ST')]"]),
           'sweep done today': (0,
                                '== agentctl maintain TS\n'
@@ -553,7 +555,7 @@ EXPECTED = {'pass': {'quiet pass': (0,
                                 'rotate_logs () []',
                                 "spotlight_exclude (None, 'M') []",
                                 "ios_simulator_sweep () [('dry_run', False)]",
-                                "orphan_duty ('ST',) [('dry_run', False)]",
+                                "orphan_duty ('ST', 'REPO') [('dry_run', False)]",
                                 "expire_cache () [('dry_run', False), ('store', 'ST')]"]),
           'sweep done yesterday': (0,
                                    '== agentctl maintain TS\n'
@@ -577,7 +579,7 @@ EXPECTED = {'pass': {'quiet pass': (0,
                                     "'ST', 'M') []",
                                     "write_json ('/S/maintain.json', {'sweep': '2026-11-25', 'x': 1, 'sweep_rc': 3, "
                                     "'sweep_at': 'TS'}) []",
-                                    "orphan_duty ('ST',) [('dry_run', False)]",
+                                    "orphan_duty ('ST', 'REPO') [('dry_run', False)]",
                                     "expire_cache () [('dry_run', False), ('store', 'ST')]"]),
           'sweep forced': (0,
                            '== agentctl maintain TS\n'
@@ -600,7 +602,7 @@ EXPECTED = {'pass': {'quiet pass': (0,
                             "cmd_sweep (Namespace(repo=None, idle_days=3, dry_run=False, no_report=False), 'ST', 'M') []",
                             "write_json ('/S/maintain.json', {'sweep': '2026-11-25', 'sweep_at': 'TS', 'sweep_rc': "
                             '0}) []',
-                            "orphan_duty ('ST',) [('dry_run', False)]",
+                            "orphan_duty ('ST', 'REPO') [('dry_run', False)]",
                             "expire_cache () [('dry_run', False), ('store', 'ST')]"]),
           'sweep dry': (0,
                         '== agentctl maintain TS (DRY RUN)\n'
@@ -618,7 +620,7 @@ EXPECTED = {'pass': {'quiet pass': (0,
                         ["cmd_orphans (Namespace(kill=False, safe=True), 'M') []",
                          "ios_simulator_sweep () [('dry_run', True)]",
                          "cmd_sweep (Namespace(repo=None, idle_days=3, dry_run=True, no_report=True), 'ST', 'M') []",
-                         "orphan_duty ('ST',) [('dry_run', True)]",
+                         "orphan_duty ('ST', 'REPO') [('dry_run', True)]",
                          "expire_cache () [('dry_run', True), ('store', 'ST')]"]),
           'orphans listed': (0,
                              '== agentctl maintain TS\n'
@@ -643,7 +645,7 @@ EXPECTED = {'pass': {'quiet pass': (0,
                               '[]',
                               "write_json ('/S/maintain.json', {'sweep': '2026-11-25', 'sweep_rc': 0, 'sweep_at': "
                               "'TS'}) []",
-                              "orphan_duty ('ST',) [('dry_run', False)]",
+                              "orphan_duty ('ST', 'REPO') [('dry_run', False)]",
                               "expire_cache () [('dry_run', False), ('store', 'ST')]"]),
           'orphans fail': (0,
                            '== agentctl maintain TS\n'
@@ -666,7 +668,7 @@ EXPECTED = {'pass': {'quiet pass': (0,
                             "cmd_sweep (Namespace(repo=None, idle_days=3, dry_run=False, no_report=False), 'ST', 'M') []",
                             "write_json ('/S/maintain.json', {'sweep': '2026-11-25', 'sweep_rc': 0, 'sweep_at': "
                             "'TS'}) []",
-                            "orphan_duty ('ST',) [('dry_run', False)]",
+                            "orphan_duty ('ST', 'REPO') [('dry_run', False)]",
                             "expire_cache () [('dry_run', False), ('store', 'ST')]"]),
           'expiry one': (0,
                          '== agentctl maintain TS\n'
@@ -689,7 +691,7 @@ EXPECTED = {'pass': {'quiet pass': (0,
                           "cmd_sweep (Namespace(repo=None, idle_days=3, dry_run=False, no_report=False), 'ST', 'M') []",
                           "write_json ('/S/maintain.json', {'sweep': '2026-11-25', 'sweep_rc': 0, 'sweep_at': 'TS'}) "
                           '[]',
-                          "orphan_duty ('ST',) [('dry_run', False)]",
+                          "orphan_duty ('ST', 'REPO') [('dry_run', False)]",
                           "expire_cache () [('dry_run', False), ('store', 'ST')]"]),
           'expiry several': (0,
                              '== agentctl maintain TS\n'
@@ -713,7 +715,7 @@ EXPECTED = {'pass': {'quiet pass': (0,
                               '[]',
                               "write_json ('/S/maintain.json', {'sweep': '2026-11-25', 'sweep_rc': 0, 'sweep_at': "
                               "'TS'}) []",
-                              "orphan_duty ('ST',) [('dry_run', False)]",
+                              "orphan_duty ('ST', 'REPO') [('dry_run', False)]",
                               "expire_cache () [('dry_run', False), ('store', 'ST')]"]),
           'expiry fails': (0,
                            '== agentctl maintain TS\n'
@@ -736,7 +738,7 @@ EXPECTED = {'pass': {'quiet pass': (0,
                             "cmd_sweep (Namespace(repo=None, idle_days=3, dry_run=False, no_report=False), 'ST', 'M') []",
                             "write_json ('/S/maintain.json', {'sweep': '2026-11-25', 'sweep_rc': 0, 'sweep_at': "
                             "'TS'}) []",
-                            "orphan_duty ('ST',) [('dry_run', False)]",
+                            "orphan_duty ('ST', 'REPO') [('dry_run', False)]",
                             "expire_cache () [('dry_run', False), ('store', 'ST')]"]),
           'expiry dry': (0,
                          '== agentctl maintain TS (DRY RUN)\n'
@@ -754,7 +756,7 @@ EXPECTED = {'pass': {'quiet pass': (0,
                          ["cmd_orphans (Namespace(kill=False, safe=True), 'M') []",
                           "ios_simulator_sweep () [('dry_run', True)]",
                           "cmd_sweep (Namespace(repo=None, idle_days=3, dry_run=True, no_report=True), 'ST', 'M') []",
-                          "orphan_duty ('ST',) [('dry_run', True)]",
+                          "orphan_duty ('ST', 'REPO') [('dry_run', True)]",
                           "expire_cache () [('dry_run', True), ('store', 'ST')]"])},
  'expiry': {'empty root': ([], []),
             'old and young log': ([('agentctl-land-1.log', 'older than 7 days'),

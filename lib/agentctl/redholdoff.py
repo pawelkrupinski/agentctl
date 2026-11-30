@@ -10,16 +10,17 @@ from agentctl.redblocklift import red_lift_block
 from agentctl.redgone import red_gone_why
 from agentctl.redstepitem import RedStepItem
 from agentctl.repodispatchoff import repo_dispatch_off
+from agentctl.ports import InboxSink
 
 
-def red_hold_off(store, it, row, block, gone, obs, t):
+def red_hold_off(store, it, row, block, gone, obs, t, *, inbox: InboxSink):
     """Red `it` of a repo whose dispatch the owner turned off: recorded, never offered or asked -- its offer closed, a
     live lease released, its owner block (a vault ask included) lifted, the red held in `dispatch-off`; a newer run
     still clears it."""
     d = it["data"]
     repo, acts = red_repo_of(d), []
     if gone and obs is not None:
-        red_close(store, it, "cleared", red_gone_why(d, obs))
+        red_close(store, it, "cleared", red_gone_why(d, obs), inbox=inbox)
         return [f"cleared {red_what(d)}"]
     store.close_offer(f"red:{it['id']}", "dispatch-off")
     if lease_is_live(row, t):
@@ -42,7 +43,7 @@ def held_off(item: RedStepItem) -> Any:
     i = item
     if i.st in ("red", "offered", "leased", "blocked-external", "dispatch-off") \
             and repo_dispatch_off(i.store, red_repo_of(i.d)):
-        return red_hold_off(i.store, i.it, i.row, i.block, i.gone, i.obs, i.t)
+        return red_hold_off(i.store, i.it, i.row, i.block, i.gone, i.obs, i.t, inbox=i.inbox)
     return None
 
 

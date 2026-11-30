@@ -295,7 +295,7 @@ class BatchCheckTest(unittest.TestCase):
         case.fake("wlog", lambda rng, d, m: None)
         case.fake("ts", lambda rng: "T")
         case.fake("tool_env", lambda rng: {"E": "1"})
-        case.fake("check_slot", lambda rng, repo, label, cls: Slot(case))
+        case.fake("check_slot", lambda rng, repo, label, cls, inbox=None: Slot(case))
         case.fake("run_watched", lambda rng, argv, cwd, env, log, step, sampler=None: (rng.choice([0, 0, 1, 75, None]),
                                                                                         rng.choice(["ok", "STALLED: x", "", None])))
         case.patch(builtins, "open", lambda rng, p, mode="r": Writer(case))
@@ -308,7 +308,7 @@ class BatchCheckTest(unittest.TestCase):
         def run(A):
             def go(repo, d, tree, base, tip, clock, st, cls, depth, runs, rb):
                 return A.batch_check(repo, d, tree, base, tip, clock, st, cls=cls, depth=depth, runs=runs, range_base=rb,
-                                     machine=A.FixedMachine()), runs
+                                     machine=A.FixedMachine(), inbox=case_context().inbox), runs
             return go
         check(self, "batch_check", self.build, run, 3000)
 
@@ -452,12 +452,12 @@ class SyncStepsTest(unittest.TestCase):
                      "drain_event_log"):
             case.fake(name, lambda rng, *a, **k: rng.choice([None, 1]))
         recovery = case.recorded("maybe_recovery_tick", lambda rng, *a, **k: rng.choice([None, 1]))
-        case.put("maybe_recovery_tick", lambda store, registry, now, ran_at: recovery(store, now))  # as recorded before the registry
+        case.put("maybe_recovery_tick", lambda store, registry, now, ran_at, inbox=None: recovery(store, now))  # as recorded before the registry
         for name in ("trust_asks", "close_landed_worktrees", "migrate_local_queue", "close_landed_changes", "answer_regen_holds",
                      "revert_notes", "fixers_land_watch", "maybe_upkeep", "root_checkout_ff", "explorer_tick"):
             case.fake(name, lambda rng, *a, **k: [f"x{i}" for i in range(rng.randint(0, 2))])
-        case.fake("red_dispatcher", lambda rng, *a: rng.choice([[], ["d"]]))
-        case.fake("laptop_role_step", lambda rng, store: rng.choice([True, False, True]))
+        case.fake("red_dispatcher", lambda rng, *a, inbox=None: rng.choice([[], ["d"]]))
+        case.fake("laptop_role_step", lambda rng, store, inbox=None: rng.choice([True, False, True]))
         case.fake("refresh_pinned_recording", lambda rng, *a, **k: None)
         case.fake("write_red_status_snapshot", lambda rng, store, **reads: None)
 
@@ -488,7 +488,7 @@ class SyncStepsTest(unittest.TestCase):
                                                   ran_at=case_context().caches.ran_at, regen_answered=case_context().caches.regen_answered,
                                                   route_seen=case_context().caches.route_seen, runs=case_context().runs,
                                                   status=case_context().caches.status, tick_facts=case_context().caches.tick_facts,
-                                                  zombies_seen=case_context().caches.zombies_seen))  # not the real movies checkout's drift (the step ran the real probe)
+                                                  zombies_seen=case_context().caches.zombies_seen, inbox=case_context().inbox))  # not the real movies checkout's drift (the step ran the real probe)
                 out = [name for name, _fn in steps]
                 for k in picks:
                     name, fn = steps[k % len(steps)]
@@ -574,15 +574,15 @@ class RunLocalRecheckTest(unittest.TestCase):
         case.fake("print_error", lambda rng, m: None)
         case.fake("hook_checks", lambda rng, h: ["c0", "c1", "other"])
         case.fake("tool_env", lambda rng: {"E": "1"})
-        case.fake("check_slot", lambda rng, repo, label, cls: Slot(case))
+        case.fake("check_slot", lambda rng, repo, label, cls, inbox=None: Slot(case))
         case.fake("run_watched", lambda rng, argv, cwd, env, log, step, sampler=None: (rng.choice([0, 1, None]), "out"))
-        case.fake("apply_local_recheck", lambda rng, repo, main, rc, out: [f"applied {rc}"])
+        case.fake("apply_local_recheck", lambda rng, main, rc, out, cleared: [f"applied {rc}"])
         case.patch(os, "makedirs", lambda rng, p, exist_ok=False: None)
         case.patch(os, "getpid", lambda rng: 4242)
         return ("/repo", "main1234567890")
 
     def test_run_local_recheck(self):
-        check(self, "run_local_recheck", self.build, lambda A: partial(A.run_local_recheck, machine=A.FixedMachine()), 3000)
+        check(self, "run_local_recheck", self.build, lambda A: partial(A.run_local_recheck, machine=A.FixedMachine(), inbox=case_context().inbox), 3000)
 
 
 # ------------------------------------------------------------------------------------------------ orphanreap

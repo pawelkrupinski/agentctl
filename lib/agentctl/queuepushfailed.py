@@ -8,13 +8,15 @@ from agentctl.waitingdir import wlog
 from agentctl.queueslots import PUSH_ATTEMPTS_MAX, set_change
 from agentctl.conditions import open_condition, probe_git_fetch, run_probe
 from agentctl.waiting import tail_of
+from agentctl.ports import InboxSink
 
 
 class PushFailure:
     """One change's failed push, told: the entry back to checked with its attempt counted, and a STALLED condition on the
     git route once it failed PUSH_ATTEMPTS_MAX times."""
 
-    def __init__(self, repo: str, d: str, e: dict[str, Any], clock: Any, st: Any) -> None:
+    def __init__(self, repo: str, d: str, e: dict[str, Any], clock: Any, st: Any, *, inbox: InboxSink) -> None:
+        self.inbox = inbox
         self.repo, self.d, self.e, self.clock, self.st = repo, d, e, clock, st
 
     def told(self, rc: Optional[int], out: Optional[str]) -> str:
@@ -33,5 +35,5 @@ class PushFailure:
             open_condition("STALLED", f"STALLED: the push of {e['id']} failed {n} times ({why}); it is tried again "
                                       f"when git can read {remote()}/main", run_probe(probe_git_fetch, {"repo": self.repo}),
                            [], key=f"push-failing-{e['id']}", command="land", cwd=e.get("worktree"),
-                           tail=(out or "").splitlines()[-15:], store=self.st)
+                           tail=(out or "").splitlines()[-15:], store=self.st, inbox=self.inbox)
         return "checked"

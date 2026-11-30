@@ -383,7 +383,7 @@ class BlameStepTest(unittest.TestCase):
         for name in ("blame_probe_stop", "env_num_unused"):
             pass
         case.fake("blame_probe_stop", lambda rng, p: None)
-        case.fake("blame_finish", lambda rng, store, it_, b_, why, t: [f"finish {why}"])
+        case.fake("blame_finish", lambda rng, store, it_, b_, why, t, inbox=None: [f"finish {why}"])
         case.fake("fmt_age", lambda rng, s: f"{s:.0f}s")
         case.fake("blame_probe_result", lambda rng, p, t: rng.choice([None, {"verdict": "pass"}, {"verdict": "fail"}]))
         counter = [0]
@@ -406,7 +406,7 @@ class BlameStepTest(unittest.TestCase):
     def test_blame_step(self):
         def run(A):
             def go(store, it, repo, o_r, t):
-                return A.blame_step(store, it, repo, o_r, t)
+                return A.blame_step(store, it, repo, o_r, t, inbox=case_context().inbox)
             return go
         check(self, "blame_step", self.build, run, 8000)
 

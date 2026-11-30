@@ -83,7 +83,7 @@ class StatusModelTest(unittest.TestCase):
         t0 = time.monotonic()
         buf = io.StringIO()
         with contextlib.redirect_stdout(buf):
-            rc = A.red_status(NoStore(), now=case_context().clock.time, text_of=lambda store, verbose=False: A.red_status_text(store, verbose, clock=case_context().clock, runs=case_context().runs, tick_facts=case_context().caches.tick_facts, production=case_context().caches.production, identity_known=case_context().caches.identity_known, machine=case_context().machine, status_memos=case_context().caches.status))
+            rc = A.red_status(NoStore(), now=case_context().clock.time, text_of=lambda store, verbose=False: A.red_status_text(store, verbose, clock=case_context().clock, runs=case_context().runs, tick_facts=case_context().caches.tick_facts, production=case_context().caches.production, identity_known=case_context().caches.identity_known, machine=case_context().machine, status_memos=case_context().caches.status, inbox=case_context().inbox))
         took = time.monotonic() - t0
         self.assertEqual(rc, 0)
         self.assertIn("leased  Main #1 k: x", buf.getvalue())
@@ -117,7 +117,7 @@ class StatusModelTest(unittest.TestCase):
         try:
             buf = io.StringIO()
             with contextlib.redirect_stdout(buf):
-                A.red_status(st, now=case_context().clock.time, text_of=lambda store, verbose=False: A.red_status_text(store, verbose, clock=case_context().clock, runs=case_context().runs, tick_facts=case_context().caches.tick_facts, production=case_context().caches.production, identity_known=case_context().caches.identity_known, machine=case_context().machine, status_memos=case_context().caches.status))
+                A.red_status(st, now=case_context().clock.time, text_of=lambda store, verbose=False: A.red_status_text(store, verbose, clock=case_context().clock, runs=case_context().runs, tick_facts=case_context().caches.tick_facts, production=case_context().caches.production, identity_known=case_context().caches.identity_known, machine=case_context().machine, status_memos=case_context().caches.status, inbox=case_context().inbox))
             m = A.status_data(memos=case_context().caches.status, machine=A.machine_probe(A.knob_machine()), store=st, now_=st.clock(), only=("reds", "families", "owners", "dispatcher"))
         finally:
             A.cached_dispatch_blocker = saved

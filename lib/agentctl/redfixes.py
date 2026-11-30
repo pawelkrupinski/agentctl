@@ -13,30 +13,30 @@ from agentctl.onmain import patch_id
 from agentctl.redfixread import FIX_OPEN, red_unrelated
 from agentctl.fixchange import fixes_named
 from agentctl.redfixcheck import fix_check, fix_reaches_red, landed_fix_commits
-from agentctl.ports import RunsReader
+from agentctl.ports import InboxSink, RunsReader
 
 
-def commit_fixes(repo: str, sha: str, store: Any, *, runs: RunsReader) -> set[str]:
+def commit_fixes(repo: str, sha: str, store: Any, *, runs: RunsReader, inbox: InboxSink) -> set[str]:
     """The `Fixes-Red:` values of commit sha that count as fixes (fix_check)."""
     vals = commit_trailer_values(repo, sha, "Fixes-Red")
-    return fix_check(repo, sha, vals, store, runs=runs)[0] if vals else set()
+    return fix_check(repo, sha, vals, store, runs=runs, inbox=inbox)[0] if vals else set()
 
 
-def _commit_fixes(repo: Any, c: Any, store: Any, *, runs: RunsReader, trailer_fixes: dict[Any, Any]) -> Any:
+def _commit_fixes(repo: Any, c: Any, store: Any, *, runs: RunsReader, trailer_fixes: dict[Any, Any], inbox: InboxSink) -> Any:
     """The runs commit c's Fixes-Red trailers name that count (cached per commit)."""
     if c not in trailer_fixes:
-        trailer_fixes[c] = sorted(commit_fixes(repo, c, store, runs=runs))  # only those that count
+        trailer_fixes[c] = sorted(commit_fixes(repo, c, store, runs=runs, inbox=inbox))  # only those that count
     return trailer_fixes[c]
 
 
-def entry_fixes(repo, e, store, *, runs, trailer_fixes):
+def entry_fixes(repo, e, store, *, runs, trailer_fixes, inbox: InboxSink):
     """The runs a queued change says it fixes: its `fixes` (recorded at submission from its Fixes-Red trailers), else
     read again from its commits' trailers (cached per commit) -- an entry that lost the field still links its red."""
     if e.get("fixes"):
         return sorted(fixes_named(e))
     out = []
     for c in e.get("commits") or []:
-        out += _commit_fixes(repo, c, store, runs=runs, trailer_fixes=trailer_fixes)
+        out += _commit_fixes(repo, c, store, runs=runs, trailer_fixes=trailer_fixes, inbox=inbox)
     return out
 
 
@@ -52,14 +52,14 @@ def _open_untrailered(e: Any, fx: Any) -> Any:
     return not fx and e.get("status") in FIX_OPEN
 
 
-def _queue_facts(repo: Any, store: Any, *, runs: RunsReader, trailer_fixes: dict[Any, Any]) -> Any:
+def _queue_facts(repo: Any, store: Any, *, runs: RunsReader, trailer_fixes: dict[Any, Any], inbox: InboxSink) -> Any:
     """(the queue's changes that name fixes, those that name none but are open, why the queue could not be read)."""
     entries: list[Any] = []
     untrailered: list[Any] = []
     try:
         d, _c, _w = waiting_state(repo)
         for e in ChangeRecords(store, d).every():
-            fx = entry_fixes(repo, e, store, runs=runs, trailer_fixes=trailer_fixes) if _recent_entry(e) or e.get("fixes") else None
+            fx = entry_fixes(repo, e, store, runs=runs, trailer_fixes=trailer_fixes, inbox=inbox) if _recent_entry(e) or e.get("fixes") else None
             if fx and not red_unrelated(repo, e):
                 entries.append({**e, "fixes": fx})
             elif _open_untrailered(e, fx):
@@ -115,12 +115,12 @@ def _landed_times(repo: Any, entries: Any) -> Any:
     return landed_at
 
 
-def red_fix_facts(repo, store, *, runs, trailer_fixes):
+def red_fix_facts(repo, store, *, runs, trailer_fixes, inbox: InboxSink):
     """What links a red to its fix: the queue's Fixes-Red changes, the Fixes-Red commits on main, and every run any
     spell of each red key was seen in (key_runs: a red whose own item lost a run -- a duplicate spell, an import --
     still meets the change that names that run)."""
-    entries, untrailered, queue_unread = _queue_facts(repo, store, runs=runs, trailer_fixes=trailer_fixes)
-    landed = attempt(lambda: landed_fix_commits(store, repo, runs=runs), [], catch=(Exception, SystemExit))
+    entries, untrailered, queue_unread = _queue_facts(repo, store, runs=runs, trailer_fixes=trailer_fixes, inbox=inbox)
+    landed = attempt(lambda: landed_fix_commits(store, repo, runs=runs, inbox=inbox), [], catch=(Exception, SystemExit))
     keyed = KeyedReds()
     _each_red(store, keyed.add)
     # THE FIXES' CONTENT (simplification-2026-10-31 item 3): the patch-id of every fix commit a red could take and of
@@ -179,11 +179,11 @@ def red_run_on_way(d: dict[str, Any], snap: Any, repo: Any, *, runs: Any) -> Any
     return None
 
 
-def fixes_of(repo, commits, store, *, runs):
+def fixes_of(repo, commits, store, *, runs, inbox: InboxSink):
     """The run ids/numbers the commits' Fixes-Red: trailers name -- those that count as fixes (fix_check)."""
     out = set()
     for c in commits:
-        out |= commit_fixes(repo, c, store, runs=runs)  # only those that count: touching what the red's job reads (fix_check)
+        out |= commit_fixes(repo, c, store, runs=runs, inbox=inbox)  # only those that count: touching what the red's job reads (fix_check)
     return out
 
 

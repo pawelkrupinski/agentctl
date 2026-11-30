@@ -20,7 +20,7 @@ BEFORE_ROUND_16 = {
     "redhold": 25, "checkrunjobs": 4, "remotestore": 0, "statuspage": 9, "syncsteps": 10, "waiting": 19,
 }
 # a module folded into one of them brings its own (R2's pure moves, 2026-11-26): its count before the fold
-FOLDED_IN = {"redclaim": {"redownerpush": 17}}
+FOLDED_IN = {"redclaim": {"redownerpush": 17}, "laptoprole": {"syncplumbing's SyncRole (2026-11-30)": 1}}
 
 
 def bare_any(path):

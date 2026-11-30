@@ -220,9 +220,9 @@ class CiWhyTest(FakeForge):
         def fix(run_no):
             r.write("web/src/main/scala/A.scala", f"fix {run_no}\n")
             return r.commit(f"a fix\n\nFixes-Red: {run_no}")
-        self.assertFalse(A.must_wait(r.path, [fix(42)], reds, store, tick_facts=case_context().caches.tick_facts, runs=case_context().runs, production=case_context().caches.production), "a fix naming the episode's earlier run goes")
-        self.assertTrue(A.must_wait(r.path, [fix(39)], reds, store, tick_facts=case_context().caches.tick_facts, runs=case_context().runs, production=case_context().caches.production), "a fix naming an older episode's run waits")
-        self.assertTrue(A.must_wait(r.path, [fix(41)], reds, store, tick_facts=case_context().caches.tick_facts, runs=case_context().runs, production=case_context().caches.production), "a fix naming a run failing another way waits")
+        self.assertFalse(A.must_wait(r.path, [fix(42)], reds, store, tick_facts=case_context().caches.tick_facts, runs=case_context().runs, production=case_context().caches.production, inbox=case_context().inbox), "a fix naming the episode's earlier run goes")
+        self.assertTrue(A.must_wait(r.path, [fix(39)], reds, store, tick_facts=case_context().caches.tick_facts, runs=case_context().runs, production=case_context().caches.production, inbox=case_context().inbox), "a fix naming an older episode's run waits")
+        self.assertTrue(A.must_wait(r.path, [fix(41)], reds, store, tick_facts=case_context().caches.tick_facts, runs=case_context().runs, production=case_context().caches.production, inbox=case_context().inbox), "a fix naming a run failing another way waits")
 
     def test_a_gating_workflow_not_on_main_yet_gates_nothing_and_the_rest_is_read(self):
         # 2026-11-08 16:35-18:10: agentctl's GATING named identity-takes.yml before the movies commit adding it reached

@@ -10,22 +10,22 @@ from agentctl.queuefailure import CHECK_TIMEOUT, TIMEOUT_RETRIES, judge_failure,
 from agentctl.queueslots import queue_verdict
 from agentctl.queueinfra import INFRA_CHECK_FAILURE, STALLED_REASON, STALL_KEEP_PLACE, requeue_infra
 from agentctl.checkregen import provisional_hint, regen_hold
-from agentctl.ports import RunsReader, TimeSource
+from agentctl.ports import InboxSink, RunsReader, TimeSource
 
 NETWORK_REASON = "its checks could not reach the network"
 
 
 def requeued_for_infra(st: Any, repo: str, d: str, e: dict[str, Any], ok: Any, out: str, where: str,
-                       clock: TimeSource) -> bool:
+                       clock: TimeSource, *, inbox: InboxSink) -> bool:
     """The checks' outcome says the laptop failed, not the change (stalled; infra, network, time cap): the change
     requeued, True."""
     if ok is None:
-        requeue_stalled(st, repo, d, e, out, where, clock)
+        requeue_stalled(st, repo, d, e, out, where, clock, inbox=inbox)
         return True
-    return not ok and requeued_for_laptop_failure(st, repo, d, e, out, where, clock)
+    return not ok and requeued_for_laptop_failure(st, repo, d, e, out, where, clock, inbox=inbox)
 
 
-def requeue_stalled(st: Any, repo: str, d: str, e: dict[str, Any], out: str, where: str, clock: TimeSource) -> None:
+def requeue_stalled(st: Any, repo: str, d: str, e: dict[str, Any], out: str, where: str, clock: TimeSource, *, inbox: InboxSink) -> None:
     """A stall: the laptop's, not the change's -- and what stalled it is said (2026-11-17: two 13-s "stalls" whose
     cause no record kept). ITS PLACE KEPT (2026-11-17, ref-srp-54ebae 2 h old: a 13-s stall's 5-min backoff let
     younger changes take every check tree, and it waited 15+ min more for one): the first STALL_KEEP_PLACE stalls in a
@@ -34,24 +34,24 @@ def requeue_stalled(st: Any, repo: str, d: str, e: dict[str, Any], out: str, whe
     last = ((out or "").strip().splitlines() or [""])[-1].strip()[:240]
     same = int(e.get("infra_same") or 0) if e.get("infra_reason") == STALLED_REASON else 0
     requeue_infra(st, d, e, f"its checks stalled ({where}{': ' + last if last else ''})", clock.time(),
-                  delay=0 if same < STALL_KEEP_PLACE else None, reason=STALLED_REASON, detail=out, repo=repo)
+                  delay=0 if same < STALL_KEEP_PLACE else None, reason=STALLED_REASON, detail=out, repo=repo, inbox=inbox)
 
 
 def requeued_for_laptop_failure(st: Any, repo: str, d: str, e: dict[str, Any], out: str, where: str,
-                                clock: TimeSource) -> bool:
+                                clock: TimeSource, *, inbox: InboxSink) -> bool:
     """Failed checks that say the laptop failed (infra signature, network only, past the time cap with retries left):
     the change requeued, True."""
     if INFRA_CHECK_FAILURE.search(out or ""):
         requeue_infra(st, d, e, f"its checks failed on the laptop, not on the change "
-                         f"({INFRA_CHECK_FAILURE.search(out).group(0)})", clock.time())
+                         f"({INFRA_CHECK_FAILURE.search(out).group(0)})", clock.time(), inbox=inbox)
     elif network_only(out):  # no verdict, on its first round too (judge_failure: the change's)
         requeue_infra(st, d, e, f"{NETWORK_REASON} ({network_failure(out)})", clock.time(), reason=NETWORK_REASON,
-                      detail=out, repo=repo)
+                      detail=out, repo=repo, inbox=inbox)
     elif CHECK_TIMEOUT.search(out or "") and int(e.get("timeout_retries") or 0) < TIMEOUT_RETRIES:
         e["timeout_retries"] = int(e.get("timeout_retries") or 0) + 1
         requeue_infra(st, d, e, f"its checks ran past their time cap ({where}; retry {e['timeout_retries']} of "
                             f"{TIMEOUT_RETRIES})", clock.time(), reason="its checks ran past their time cap", detail=out,
-                      repo=repo)
+                      repo=repo, inbox=inbox)
     else:
         return False
     return True

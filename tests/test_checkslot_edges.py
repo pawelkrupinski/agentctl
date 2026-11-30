@@ -4,6 +4,7 @@ import os, sys, unittest
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from test_agentctl import A  # noqa: E402
+from harness import recording_inbox  # noqa: E402
 
 
 class CheckSlotEdgesTest(unittest.TestCase):
@@ -15,13 +16,13 @@ class CheckSlotEdgesTest(unittest.TestCase):
 
     def test_now_zero_is_a_time(self):
         seen = {}
-        saved = {n: getattr(A, n) for n in ("adjust_cap", "inbox_write", "write_json", "check_runs", "cap_state")}
+        saved = {n: getattr(A, n) for n in ("adjust_cap", "write_json", "check_runs", "cap_state")}
         os.environ.pop("AGENTCTL_MAX_CHECKS", None)
         try:
             A.cap_state = lambda: {}
             A.check_runs = lambda days, now: seen.setdefault("runs_now", now) and []
             A.adjust_cap = lambda runs, cap, mx, last, now: seen.update(now=now) or (cap, None)
-            A.maybe_adjust_cap(36.0, now=0)
+            A.maybe_adjust_cap(36.0, now=0, inbox=recording_inbox())
         finally:
             for n, v in saved.items():
                 setattr(A, n, v)

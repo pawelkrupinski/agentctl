@@ -9,9 +9,10 @@ from agentctl.redqueuefamily import red_queue_family
 from agentctl.reddispatch import red_dispatch_meta
 from agentctl.redspawn import red_spawn
 from agentctl.owner import owner_spawn
+from agentctl.ports import InboxSink
 
 
-def spawn_offer(store: Any, off: Any, offs: Any, gone: Any, acts: Any, pic: Any, fam: str, owned: bool, po: str, prepo: Any) -> None:
+def spawn_offer(store: Any, off: Any, offs: Any, gone: Any, acts: Any, pic: Any, fam: str, owned: bool, po: str, prepo: Any, *, inbox: InboxSink) -> None:
     """Take the offer for a fixer of its own (an owner's turn for an owned family), the open offers of its family with it,
     and start the session; a start that failed releases every lease it took."""
     num = (pic.get("run") or {}).get("number")
@@ -23,7 +24,7 @@ def spawn_offer(store: Any, off: Any, offs: Any, gone: Any, acts: Any, pic: Any,
     extra = []
     if off["tier"] not in ("revert", "resume", "lander"):
         extra = take_family_siblings(store, off, offs, gone, fam, (holder_id, ttl, max_, meta))
-    ok, msg = (owner_spawn if owned else red_spawn)(store, po, prepo, *((fam,) if owned else ()), off, took, extra)
+    ok, msg = (owner_spawn if owned else red_spawn)(store, po, prepo, *((fam,) if owned else ()), off, took, extra, inbox=inbox)
     if not ok:
         for x in [{"name": off["lease"], **took}] + extra:
             store.release(x["name"], x["epoch"], x["secret"], outcome=f"NOT STARTED: {str(msg)[:200]}")

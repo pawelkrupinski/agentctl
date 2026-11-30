@@ -65,7 +65,7 @@ class HeldOffInvariantTest(RepoDispatchOffTest):
         self.others(advance=60)
         self.assertEqual(self.st.item("red", it["id"])["state"], "dispatch-off")
         self.assertEqual([x["id"] for x in A.red_unheld(self.st, self.t[0] + 600, runs=case_context().runs, link_reads=case_context().caches.link_reads)], [])
-        A.red_enforce(self.st, {}, self.t[0] + 600, link_reads=case_context().caches.link_reads, runs=case_context().runs)
+        A.red_enforce(self.st, {}, self.t[0] + 600, link_reads=case_context().caches.link_reads, runs=case_context().runs, inbox=case_context().inbox)
         self.assertEqual(self.st.item("red", it["id"])["state"], "dispatch-off")
 
 

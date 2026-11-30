@@ -11,7 +11,7 @@ from agentctl.selfcode import TOOL_PATH, code_files, code_version
 from agentctl.clock import epoch_now
 from agentctl.tickknobs import knob_restart_check
 from agentctl.core import git, print_error, run_cmd
-from agentctl.inboxentry import inbox_write
+from agentctl.ports import InboxSink
 
 
 START_CODE = code_version()
@@ -70,7 +70,7 @@ def _file_holds(path: Any, data: Any) -> Any:
         return False
 
 
-def _smoke_committed(head: Any, shown: Any, smoked: dict[str, Any]) -> None:
+def _smoke_committed(head: Any, shown: Any, smoked: dict[str, Any], *, inbox: InboxSink) -> None:
     """Smoke-check the committed code (shown: part -> bytes) in a tree of its own, once per commit: a failing commit is
     refused with one inbox entry naming it."""
     import tempfile
@@ -82,10 +82,10 @@ def _smoke_committed(head: Any, shown: Any, smoked: dict[str, Any]) -> None:
         smoked[head] = smoke_check(os.path.join(t, "agentctl"))
     if not smoked[head][0]:
         line = f"CODE REFUSED: agentctl commit {head[:9]} fails its smoke check ({smoked[head][1]}); services keep running the old code"
-        inbox_write("code", line, [line], [], 1)
+        inbox.write("code", line, [line], [], 1)
 
 
-def restart_gate(smoked: dict[str, Any]):
+def restart_gate(smoked: dict[str, Any], *, inbox: InboxSink):
     """(ok, why) for a re-exec onto the code on disk: only COMMITTED code (the file equals ~/bin's HEAD version) that
     passes the smoke check. A dirty working-tree edit is never picked up; a commit that fails the smoke check is refused
     once, with one inbox entry naming it (smoked: commit -> its smoke check, the process's restart memo's). Not a git
@@ -102,7 +102,7 @@ def restart_gate(smoked: dict[str, Any]):
             return False, f"the working-tree {rel} is not ~/bin's HEAD {head[:9]} (uncommitted edit)"
         shown[rel] = r.stdout
     if head not in smoked:
-        _smoke_committed(head, shown, smoked)
+        _smoke_committed(head, shown, smoked, inbox=inbox)
     ok, why = smoked[head]
     return ok, ("" if ok else f"commit {head[:9]} fails its smoke check ({why})")
 
@@ -114,7 +114,7 @@ def _note_restart_refused(why: Any, memo: dict[str, Any]) -> None:
         print_error(f"agentctl changed on disk but not restarted: {why}")
 
 
-def restart_if_changed(memo: dict[str, Any], owned: Sequence["Owned"] = (), argv: list[str] | None = None) -> None:
+def restart_if_changed(memo: dict[str, Any], owned: Sequence["Owned"] = (), argv: list[str] | None = None, *, inbox: InboxSink) -> None:
     """Re-exec this process on agentctl's new code (same pid; argv: given, else the first owner's, else this process's)
     once the file on disk changed. memo: the process's restart memo (Caches.code_restart: when the code was last
     checked, the refusal said last, each commit's smoke check).
@@ -126,7 +126,7 @@ def restart_if_changed(memo: dict[str, Any], owned: Sequence["Owned"] = (), argv
     now_code = code_version()
     if not now_code or now_code == START_CODE:
         return
-    ok, why = restart_gate(memo.setdefault("smoked", {}))
+    ok, why = restart_gate(memo.setdefault("smoked", {}), inbox=inbox)
     if not ok:  # a dirty edit, or a commit that fails the smoke check: the old code keeps running
         _note_restart_refused(why, memo)
         return

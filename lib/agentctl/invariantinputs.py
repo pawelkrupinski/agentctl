@@ -6,12 +6,13 @@ from typing import Any
 from agentctl.ciruns import CiRuns
 from agentctl.clock import Clock
 from agentctl.machine import MachineProbe
+from agentctl.ports import InboxSink
 
 
 @dataclass(frozen=True)
 class InvariantInputs:
     """What every invariant is checked with, made once by cli (the composition root) for the process: the watchdog's
-    clock and store, the machine probe, the CI reader and the memos (the context's caches) its invariants read. Each
+    clock and store, the machine probe, the CI reader, the memos (the context's caches) and the inbox writer its invariants read. Each
     INVARIANTS entry hands its invariant the ones it reads, one parameter each."""
     clock: Clock
     store: Any
@@ -22,3 +23,4 @@ class InvariantInputs:
     link_reads: dict[Any, Any]
     production: dict[str, bool]
     identity_known: dict[Any, Any]
+    inbox: InboxSink

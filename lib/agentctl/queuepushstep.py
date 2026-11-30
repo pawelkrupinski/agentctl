@@ -4,7 +4,7 @@
 from typing import Any
 from agentctl.holdgraph import waiting_on_changes
 from agentctl.queuehold import note_hold
-from agentctl.ports import RunsReader
+from agentctl.ports import InboxSink, RunsReader
 from agentctl.changelap import lap_change_deadline
 from agentctl.queuediff import push_change
 from agentctl.queueverifying import older_verifying
@@ -46,7 +46,7 @@ def _push_holders(st: Any, d: Any, t: Any, e: Any, fix: Any, todo: Any, pheld: A
 
 def _push_checked(repo: Any, d: Any, st: Any, clock: Any, t: Any, e: Any, fix: Any, todo: Any, pheld: Any, kinds: Any = None, *,
                   behind_said: dict[Any, Any], missing_row_said: set[str], production: dict[str, bool], runs: RunsReader,
-                  tick_facts: dict[str, Any]) -> Any:
+                  tick_facts: dict[str, Any], inbox: InboxSink) -> Any:
     """The change tick's step for checked entry e: pushed, unless its push is held -- before an open batch it is not
     in (THE BATCH GOES FIRST), for the next push batch, or behind an older change's combined-tree verification; a red
     fix (fix) is held by none of them. The hold is recorded on its item (`land status` prints it) and its deadline laps
@@ -62,7 +62,7 @@ def _push_checked(repo: Any, d: Any, st: Any, clock: Any, t: Any, e: Any, fix: A
     # with nothing recorded for the seconds it ran, and the watchdog's pass filed it as unheld
     note_hold(st, e, "push", "its push is under way (re-checked first if main moved)", t)
     out = push_change(repo, d, e, clock, st, missing_row_said=missing_row_said, production=production, runs=runs,
-                      tick_facts=tick_facts)
+                      tick_facts=tick_facts, inbox=inbox)
     if out in ("checked", "busy"):  # raced, met the red gate, or the landing lock / push tree was busy: tried again
         note_hold(st, e, "push", "its push waits for the landing lock or a push tree" if out == "busy" else
                   "its last push did not land (a race or the red gate): tried again at the next tick", t)

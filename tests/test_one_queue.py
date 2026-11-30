@@ -8,7 +8,7 @@ import json, os, sys, time, unittest
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from test_agentctl import A, Base, sh, put_change  # noqa: E402
-from harness import case_context, case_push_change  # noqa: E402
+from harness import case_context, case_push_change, recording_inbox  # noqa: E402
 from fake_probes import registry  # noqa: E402
 from fake_clock import FakeClock, on_clock  # noqa: E402
 
@@ -133,7 +133,7 @@ class LocalQueueTest(OneQueueBase):
         self.entry("q-106", wb, hb, seq=2)
         self.land_rebased(hb)
         remote = FakeRemote(self.st)
-        did = A.migrate_local_queue(self.r.path, remote)
+        did = A.migrate_local_queue(self.r.path, remote, inbox=case_context().inbox)
         self.assertEqual(sorted(did), ["q-106: its commits are on main (by content): landed",
                                        "q-97: moved to ci-runner's queue"])
         self.assertEqual(self.refs, ["q-97"])
@@ -141,7 +141,7 @@ class LocalQueueTest(OneQueueBase):
         es = {e["id"]: e for e in A.waiting_entries(self.d, open_only=False)}
         self.assertEqual(sorted(es), ["q-106"], "the moved entry's file is gone: the store's item is the change")
         self.assertEqual(es["q-106"]["status"], "landed")
-        self.assertEqual(A.migrate_local_queue(self.r.path, remote), [], "moved once")
+        self.assertEqual(A.migrate_local_queue(self.r.path, remote, inbox=case_context().inbox), [], "moved once")
 
     def test_an_entry_an_older_revision_marked_migrated_is_decided_never_sent_again(self):
         """VERSION SKEW (docs/design/one-change-model.md, rule 4): a laptop that ran an older revision left the entry it
@@ -151,30 +151,25 @@ class LocalQueueTest(OneQueueBase):
         e = A.waiting_entries(self.d, open_only=False)[0]
         A.save_entry(self.d, dict(e, status="migrated"))
         remote = FakeRemote(self.st)
-        self.assertEqual(A.migrate_local_queue(self.r.path, remote), [])
+        self.assertEqual(A.migrate_local_queue(self.r.path, remote, inbox=case_context().inbox), [])
         self.assertEqual((self.refs, remote.submitted), ([], []))
         self.assertEqual([x["status"] for x in A.waiting_entries(self.d, open_only=False)], ["migrated"])
 
     def test_an_entry_that_cannot_move_is_said_loudly_and_tried_again(self):
         wa, ha = self.change("a", "a\n")
         self.entry("q-110", wa, ha)
-        told = []
-        saved = A.inbox_write
-        A.inbox_write = lambda *a, **k: told.append(a[1])
-        try:
-            did = A.migrate_local_queue(self.r.path, FakeRemote(self.st, refuse=True))
-            A.migrate_local_queue(self.r.path, FakeRemote(self.st, refuse=True))
-        finally:
-            A.inbox_write = saved
+        inbox = recording_inbox()
+        did = A.migrate_local_queue(self.r.path, FakeRemote(self.st, refuse=True), inbox=inbox)
+        A.migrate_local_queue(self.r.path, FakeRemote(self.st, refuse=True), inbox=inbox)
         self.assertIn("LOCAL QUEUE: q-110", did[0])
-        self.assertEqual(len(told), 1, "once an hour, not every cycle")
+        self.assertEqual(len(inbox.verdicts()), 1, "once an hour, not every cycle")
         self.assertEqual(A.waiting_entries(self.d, open_only=False)[0]["status"], "waiting")
 
     def test_the_server_never_migrates(self):
         os.environ["AGENTCTL_ROLE"] = "server"
         wa, ha = self.change("a", "a\n")
         self.entry("q-1", wa, ha)
-        self.assertEqual(A.migrate_local_queue(self.r.path, FakeRemote(self.st)), [])
+        self.assertEqual(A.migrate_local_queue(self.r.path, FakeRemote(self.st), inbox=case_context().inbox), [])
 
 
 class StrandedTest(OneQueueBase):
@@ -182,12 +177,12 @@ class StrandedTest(OneQueueBase):
         self.st.put_item("change", "x-101", "waiting", {"worktree": "/w", "head": "2" * 40})
         wa, ha = self.change("a", "a\n")
         self.entry("carried-1", wa, ha)
-        self.assertEqual(A.stranded_changes(self.r.path, self.d, self.st), ["x-101"])
+        self.assertEqual(A.stranded_changes(self.r.path, self.d, self.st, inbox=case_context().inbox), ["x-101"])
         [c] = [c for c in A.open_conditions(self.st) if c["key"].startswith("change-stranded")]
         self.assertIn("STRANDED CHANGE x-101", c["text"])
         A.cancel_submitted(A.CurrentStore(A.process_store), "x-101", repo=self.r.path)  # `land cancel` reaches an item no entry carries
         self.assertEqual(self.st.item("change", "x-101")["state"], "cancelled")
-        A.recovery_tick(now_=A.epoch_now() + 3600, force=True, store=self.st, registry=registry(A))
+        A.recovery_tick(now_=A.epoch_now() + 3600, force=True, store=self.st, registry=registry(A), inbox=case_context().inbox)
         self.assertEqual([c for c in A.open_conditions(self.st) if c["key"].startswith("change-stranded")], [])
 
 
@@ -280,7 +275,7 @@ class TreeSlotTest(OneQueueBase):
             saved = A.batch_members
             A.batch_members = lambda st, d, it_: [e]
             try:
-                self.assertEqual(A.push_batch_item(self.r.path, self.d, self.st, it), "batch b-1: its check tree is busy")
+                self.assertEqual(A.push_batch_item(self.r.path, self.d, self.st, it, inbox=case_context().inbox), "batch b-1: its check tree is busy")
             finally:
                 A.batch_members = saved
         finally:
@@ -292,7 +287,7 @@ class BatchLeaseTest(OneQueueBase):
     def test_the_batch_executor_holds_its_leases_through_check_and_bisect(self):
         it = self.st.put_item("batch", A.batch_key(self.d) + "#1", "checking",
                               {"tree": 1, "base": "7" * 40, "tip": "6" * 40, "members": []})
-        A.check_batch(self.r.path, it["id"], *on_clock(self.clock), machine=case_context().machine, runs=case_context().runs)
+        A.check_batch(self.r.path, it["id"], *on_clock(self.clock), machine=case_context().machine, runs=case_context().runs, inbox=case_context().inbox)
         for name in (f"check/batch-{it['id']}", f"slot/check/{A.batch_key(self.d)}/1"):
             row = self.st.get(name)
             self.assertAlmostEqual(row["max_until"] - row["acquired_at"], A.BATCH_LEASE_MAX, delta=5, msg=name)

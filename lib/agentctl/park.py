@@ -12,10 +12,10 @@ from agentctl.clock import epoch_now
 from agentctl.timefmt import ts
 from agentctl.tickknobs import knob_park_digest_days
 from agentctl.core import attempt, git
-from agentctl.inboxentry import inbox_write
 from agentctl.landedchange import change_state
 from agentctl.superseded import change_chain_end
 from agentctl.paths import recovery_dir, tilde
+from agentctl.ports import InboxSink
 
 
 PARK_DIGEST_EVERY = 7 * 86400
@@ -83,7 +83,7 @@ def drop_orphan_records(wt):
         write_json(path, keep)
 
 
-def release_parked(wt: Any, m: Any, repo: Any, store: Any, t: Any, dry_run: Any) -> Any:
+def release_parked(wt: Any, m: Any, repo: Any, store: Any, t: Any, dry_run: Any, *, inbox: InboxSink) -> Any:
     """The line saying parked mark m is released -- its worktree gone, or its condition met -- else None. Unless dry_run
     the mark is released, its orphan records dropped and the inbox told."""
     name = os.path.basename(wt)
@@ -97,12 +97,12 @@ def release_parked(wt: Any, m: Any, repo: Any, store: Any, t: Any, dry_run: Any)
     if not dry_run:
         m.update(state="released", why=why, decided=ts())
         drop_orphan_records(wt)
-        inbox_write("maintain", f"UNPARKED {tilde(wt)}: {why}; the orphan rules apply again "
+        inbox.write("maintain", f"UNPARKED {tilde(wt)}: {why}; the orphan rules apply again "
                                 f"(parked: {m['reason']})", [], [], 0, cwd=wt)
     return f"parked {name}: released ({why}); the orphan rules apply again"
 
 
-def park_digest(old: Any, t: Any, dry_run: Any) -> Any:
+def park_digest(old: Any, t: Any, dry_run: Any, *, inbox: InboxSink) -> Any:
     """The weekly digest line of the old parks (once PARK_DIGEST_EVERY has passed since the last), else None. Unless
     dry_run it is told in the inbox and stamped on the marks."""
     last = max([float(m.get("digest_at") or 0) for _w, m in old] or [0])
@@ -111,7 +111,7 @@ def park_digest(old: Any, t: Any, dry_run: Any) -> Any:
     line = "PARKED DIGEST: " + "; ".join(
         f"{os.path.basename(w)} ({int((t - float(m['at'])) // 86400)} d, {park_until_text(m)}: {m['reason']})" for w, m in old)
     if not dry_run:
-        inbox_write("maintain", line, [], [], 0)
+        inbox.write("maintain", line, [], [], 0)
         for _w, m in old:
             m["digest_at"] = t
     return line
@@ -122,7 +122,7 @@ def parked_long(m: Any, t: Any) -> bool:
     return bool(t - float(m.get("at") or t) >= knob_park_digest_days() * 86400)
 
 
-def park_duty(repo, store, dry_run=False, now_=None):
+def park_duty(repo, store, dry_run=False, now_=None, *, inbox: InboxSink):
     """One maintain pass over the parks: a met condition releases its mark; the weekly digest of the old ones."""
     t = epoch_now() if now_ is None else now_
     marks = parked_marks()
@@ -130,12 +130,12 @@ def park_duty(repo, store, dry_run=False, now_=None):
     for wt, m in sorted(marks.items()):
         if m.get("state") != "parked":
             continue
-        line = release_parked(wt, m, repo, store, t, dry_run)
+        line = release_parked(wt, m, repo, store, t, dry_run, inbox=inbox)
         if line:
             did.append(line)
         elif parked_long(m, t):
             old.append((wt, m))
-    digest = park_digest(old, t, dry_run)
+    digest = park_digest(old, t, dry_run, inbox=inbox)
     if digest:
         did.append(digest)
     if did and not dry_run:  # every line is a mark released or a digest stamped

@@ -11,6 +11,7 @@ from agentctl.tickknobs import knob_attach_poll
 from agentctl.core import print_error
 from agentctl.owned import Owned, backoff
 from agentctl.coderestart import restart_if_changed
+from agentctl.ports import InboxSink
 
 
 class Waiter:
@@ -65,7 +66,8 @@ class WaitLoop:
     the attached ones' reads of their owner's verdict, the end (every verdict in, or the timeout), the pause. Each verdict
     is printed as it lands."""
 
-    def __init__(self, waiters: list[Any], timeout: float, floor: float, cap: float, restarts: dict[str, Any]) -> None:
+    def __init__(self, waiters: list[Any], timeout: float, floor: float, cap: float, restarts: dict[str, Any], *, inbox: InboxSink) -> None:
+        self.inbox = inbox
         self.waiters, self.timeout, self.restarts = waiters, timeout, restarts  # restarts: Caches.code_restart
         self.deadline = wall_epoch() + timeout
         self.attach_poll = knob_attach_poll()
@@ -131,7 +133,7 @@ class WaitLoop:
                 pending = self.pending()
                 if not pending:
                     return self.verdict()
-                restart_if_changed(self.restarts, [w.own for w in self.waiters if w.owned])
+                restart_if_changed(self.restarts, [w.own for w in self.waiters if w.owned], inbox=self.inbox)
                 if wall_epoch() >= self.deadline:
                     return self.timeout_report(pending)
                 self.pause(pending)
@@ -140,7 +142,7 @@ class WaitLoop:
                 w.release()
 
 
-def wait_all(waiters: list[Any], timeout: float, floor: float, cap: float, restarts: dict[str, Any]) -> int:
+def wait_all(waiters: list[Any], timeout: float, floor: float, cap: float, restarts: dict[str, Any], *, inbox: InboxSink) -> int:
     """Block until every waiter has a verdict. Prints each verdict as it lands. Exit 0 all ok, 1 any failed, 2 timeout.
     restarts: the process's restart memo (Caches.code_restart)."""
-    return WaitLoop(waiters, timeout, floor, cap, restarts).run()
+    return WaitLoop(waiters, timeout, floor, cap, restarts, inbox=inbox).run()

@@ -9,9 +9,10 @@ from agentctl.queueinfra import requeue_infra
 from agentctl.queuesubmit import queued_tail, submit_ref
 from agentctl.changequeue import queue_change
 from agentctl.landsubmit import submit_to_server
+from agentctl.ports import InboxSink
 
 
-def requeue_as_infra(repo: str, head: str, out: str, why: str, reason: str, fields: dict[str, Any], clock: Any, store: Any) -> int:
+def requeue_as_infra(repo: str, head: str, out: str, why: str, reason: str, fields: dict[str, Any], clock: Any, store: Any, *, inbox: InboxSink) -> int:
     """The change (its queue entry `fields`) goes to ci-runner's queue, or to this laptop's land queue as an infra
     re-queue (requeue_infra's STALLED condition bounds it): `why` its note, `reason` the infra reason."""
     d, _clone, _wt = waiting_state(repo)
@@ -20,7 +21,7 @@ def requeue_as_infra(repo: str, head: str, out: str, why: str, reason: str, fiel
     e, _ahead = queue_change(store, d, fields)
     if submit_ref(repo, d, e):
         ChangeRecords(store, d).save(e)
-    requeue_infra(store, d, e, why, clock.time(), reason=reason, detail=out, repo=repo)
+    requeue_infra(store, d, e, why, clock.time(), reason=reason, detail=out, repo=repo, inbox=inbox)
     e = ChangeRecords(store, d).get(e["id"]) or e
     left = max(0, int((float(e.get("retry_after") or clock.time()) - clock.time()) // 60))
     print(f"QUEUED {e['id']} ({head[:10]}): infra, not a known red -- {why}; checked again in {left} min; "

@@ -11,14 +11,15 @@ from agentctl.sdnotify import SD_READY, sd_notify
 from agentctl.repos import movies_repo_path
 from agentctl.processorloop import TICK_STOP
 from agentctl.cloneheal import ensure_server_clone
+from agentctl.ports import InboxSink
 
 
 def cmd_tick(a: argparse.Namespace, store: Any, registry: ConditionRegistry, ran_at: dict[str, float],
-             waiting: Callable[[argparse.Namespace], int]) -> int:
+             waiting: Callable[[argparse.Namespace], int], *, inbox: InboxSink) -> int:
     """`agentctl tick`: the processor (the reconciler's loop of ticks); `tick service install|uninstall|status`: it as the
     launchd agent. waiting: the `waiting` command it runs as (the processor's loop, or the service's actions)."""
     if host_role() == "server":  # ci-runner: its own clone, systemd's notify protocol, a clean stop between ticks
-        repo = ensure_server_clone(a.repo, store, registry, ran_at)
+        repo = ensure_server_clone(a.repo, store, registry, ran_at, inbox=inbox)
         signal.signal(signal.SIGTERM, lambda *_: TICK_STOP.__setitem__(0, True))
         store.db().close()  # the database exists (its schema) before systemd hears READY
         sd_notify("READY=1")

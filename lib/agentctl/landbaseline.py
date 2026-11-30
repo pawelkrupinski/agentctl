@@ -1,14 +1,13 @@
 # agentctl, part `landbaseline`: a failing dry run judged against plain main's baseline
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
-import os
+from typing import Any, Callable
 from agentctl.statefile import read_record, write_json
 from agentctl.timefmt import ts
 from agentctl.core import git, print_error, remote
 from agentctl.networksignatures import network_failure
 from agentctl.paths import reds_dir
 from agentctl.hookoutput import check_failures, check_passes
-from agentctl.landbaselinerun import run_on_baseline_tree
 from agentctl.localrecord import note_local_red
 from agentctl.landbaselinecache import baseline_cached
 from agentctl.localbaselineout import write_baseline_out
@@ -22,9 +21,10 @@ from agentctl.localbaselineout import write_baseline_out
 NETWORK_SHAPED = "network-shaped"
 
 
-def baseline_failures(repo, hook, head, log_path, *, machine):
+def baseline_failures(repo, hook, head, log_path, run_baseline: Callable[..., Any]):
     """The change's checks run on plain origin/main's tree: {check: lines} failing there (cached per main tree and
-    change paths), or None when it could not be run."""
+    change paths), or None when it could not be run. run_baseline: landbaselinerun.run_on_baseline_tree, its slot's
+    machine and inbox bound."""
     import hashlib
     main = git(repo, "rev-parse", f"{remote()}/main").strip()
     paths = git(repo, "diff", "--name-only", f"{remote()}/main...{head}").split()
@@ -38,7 +38,7 @@ def baseline_failures(repo, hook, head, log_path, *, machine):
     if synth.returncode != 0:
         return None
     synth = synth.stdout.strip()
-    ran = run_on_baseline_tree(repo, hook, head, synth, main, log_path, machine=machine)
+    ran = run_baseline(repo, hook, head, synth, main, log_path)
     if ran is None:
         return None
     rc, out = ran
@@ -55,13 +55,13 @@ def baseline_failures(repo, hook, head, log_path, *, machine):
     return fails
 
 
-def judge_against_baseline(repo, hook, head, out, log_path, *, machine):
+def judge_against_baseline(repo, hook, head, out, log_path, run_baseline: Callable[..., Any]):
     """(new failures, known): the change's failures that plain origin/main does not share, and those it does.
     known is NETWORK_SHAPED when both runs failed with a network signature (infra: no verdict on either)."""
     mine = check_failures(out)
     if not mine:
         return None, {}
-    base = baseline_failures(repo, hook, head, log_path, machine=machine)
+    base = baseline_failures(repo, hook, head, log_path, run_baseline)
     if base is NETWORK_SHAPED:
         return None, (NETWORK_SHAPED if network_failure(out) else {})
     if base is None:

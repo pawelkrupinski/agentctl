@@ -92,7 +92,7 @@ class FixCheckBase(unittest.TestCase):
 
     def check(self, files, fixes=("2375",)):
         sha = self.change(files, fixes)
-        return A.fix_check(self.r.path, sha, set(fixes), self.st, runs=case_context().runs)
+        return A.fix_check(self.r.path, sha, set(fixes), self.st, runs=case_context().runs, inbox=case_context().inbox)
 
 
 class FixCheckTest(FixCheckBase):
@@ -125,8 +125,8 @@ class FixCheckTest(FixCheckBase):
 
     def test_the_author_is_told_once_and_the_verdict_is_cached(self):
         sha = self.change([SPEC + "IdentitySliceCasesSpec.scala"], ("2375",))
-        A.fix_check(self.r.path, sha, {"2375"}, self.st, runs=case_context().runs)
-        A.fix_check(self.r.path, sha, {"2375"}, self.st, runs=case_context().runs)
+        A.fix_check(self.r.path, sha, {"2375"}, self.st, runs=case_context().runs, inbox=case_context().inbox)
+        A.fix_check(self.r.path, sha, {"2375"}, self.st, runs=case_context().runs, inbox=case_context().inbox)
         told = [A.read_record(os.path.join(os.environ["AGENTCTL_INBOX_DIR"], f))
                 for f in os.listdir(os.environ["AGENTCTL_INBOX_DIR"]) if f.endswith(".json")]
         told = [e for e in told if "FIX NOT COUNTED" in e["verdict"]]
@@ -141,21 +141,21 @@ class LandingTest(FixCheckBase):
         A.is_production_path = lambda p: True
         self.addCleanup(lambda: setattr(A, "is_production_path", saved))
         bad = self.change([SPEC + "IdentitySliceCasesSpec.scala"], ("2375",))
-        self.assertTrue(A.must_wait(self.r.path, [bad], {"2375", "9375"}, self.st, tick_facts=case_context().caches.tick_facts, runs=case_context().runs, production=case_context().caches.production))
-        self.assertEqual(A.fixes_of(self.r.path, [bad], self.st, runs=case_context().runs), set())
+        self.assertTrue(A.must_wait(self.r.path, [bad], {"2375", "9375"}, self.st, tick_facts=case_context().caches.tick_facts, runs=case_context().runs, production=case_context().caches.production, inbox=case_context().inbox))
+        self.assertEqual(A.fixes_of(self.r.path, [bad], self.st, runs=case_context().runs, inbox=case_context().inbox), set())
         good = self.change([SPEC + "IdentityDriftSpec.scala"], ("2375",))
-        self.assertFalse(A.must_wait(self.r.path, [good], {"2375", "9375"}, self.st, tick_facts=case_context().caches.tick_facts, runs=case_context().runs, production=case_context().caches.production))
-        self.assertEqual(A.fixes_of(self.r.path, [good], self.st, runs=case_context().runs), {"2375"})
+        self.assertFalse(A.must_wait(self.r.path, [good], {"2375", "9375"}, self.st, tick_facts=case_context().caches.tick_facts, runs=case_context().runs, production=case_context().caches.production, inbox=case_context().inbox))
+        self.assertEqual(A.fixes_of(self.r.path, [good], self.st, runs=case_context().runs, inbox=case_context().inbox), {"2375"})
 
     def test_a_landed_commit_whose_trailer_does_not_count_is_no_landed_fix(self):
         bad = self.change([SPEC + "IdentitySliceCasesSpec.scala"], ("2375",))
         good = self.change([SPEC + "IdentityDriftSpec.scala"], ("2375",))
         self.r.push()
-        shas = [x[0] for x in A.landed_fix_commits(self.st, self.r.path, runs=case_context().runs)]
+        shas = [x[0] for x in A.landed_fix_commits(self.st, self.r.path, runs=case_context().runs, inbox=case_context().inbox)]
         self.assertIn(good, shas)
         self.assertNotIn(bad, shas)
         it = self.st.item("red", "drift")
-        self.assertEqual(A.red_fix_of(it, {"entries": [], "landed": [x for x in A.landed_fix_commits(self.st, self.r.path, runs=case_context().runs)
+        self.assertEqual(A.red_fix_of(it, {"entries": [], "landed": [x for x in A.landed_fix_commits(self.st, self.r.path, runs=case_context().runs, inbox=case_context().inbox)
                                                                      if x[0] == bad]}, runs=case_context().runs, link_reads=case_context().caches.link_reads), None)
 
 
@@ -209,7 +209,7 @@ class PerRedTest(FixCheckBase):
                                                      "opened_at": 0})
 
     def facts(self):
-        return {"entries": [], "landed": A.landed_fix_commits(self.st, self.r.path, runs=case_context().runs), "repo": self.r.path}
+        return {"entries": [], "landed": A.landed_fix_commits(self.st, self.r.path, runs=case_context().runs, inbox=case_context().inbox), "repo": self.r.path}
 
     def ios_fix(self):
         sha = self.change(["ios/KinowoUITests/CardShareMenuUITests.swift"], ("74",))
@@ -218,7 +218,7 @@ class PerRedTest(FixCheckBase):
 
     def test_a_run_level_trailer_is_the_fix_only_of_the_reds_whose_failing_step_reads_it(self):
         sha = self.ios_fix()
-        self.assertEqual(A.fix_check(self.r.path, sha, {"74"}, self.st, runs=case_context().runs)[0], {"74"}, "it fixes a red of #74: it counts")
+        self.assertEqual(A.fix_check(self.r.path, sha, {"74"}, self.st, runs=case_context().runs, inbox=case_context().inbox)[0], {"74"}, "it fixes a red of #74: it counts")
         facts = self.facts()
         self.assertEqual((A.red_fix_of(self.st.item("red", "ios74"), facts, runs=case_context().runs, link_reads=case_context().caches.link_reads) or {}).get("sha"), sha)
         self.assertIsNone(A.red_fix_of(self.st.item("red", "swift74"), facts, runs=case_context().runs, link_reads=case_context().caches.link_reads),

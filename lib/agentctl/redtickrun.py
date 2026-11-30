@@ -19,7 +19,7 @@ def red_tick_repo(repo, store, registry, snap=None, dispatch=False, *, blocker, 
         return []
     with _red_lock:
         ran_at["red tick"] = clock.time()
-        recheck_local(repo, wait=False, machine=machine, threads=bounded)
+        recheck_local(repo, wait=False, machine=machine, threads=bounded, inbox=inbox)
 
         acts = red_tick(store, o_r, repo, snap or ci_state_load(o_r), dispatch=dispatch, registry=registry, blocker=blocker, clock=clock,
                        inbox=inbox, lander_landed_at=lander_landed_at, link_reads=link_reads, main_fetched=main_fetched,
@@ -46,7 +46,7 @@ def maybe_red_tick(repo, store, registry, *, blocker, bounded, clock, inbox, lan
         except (Exception, SystemExit) as e:
             print_error(f"red tick: skipped ({str(e).replace('agentctl: ', '')[:200]})")
             try:
-                gate_unread_spell(slug(repo), str(e)[:200], store)
+                gate_unread_spell(slug(repo), str(e)[:200], store, inbox=inbox)
             except (Exception, SystemExit) as spell_error:
                 print_error(f"red tick: the gate spell was not recorded ({str(spell_error)[:160]})")
         red_tick_others(store, registry, force=False, blocker=blocker, clock=clock, inbox=inbox, lander_landed_at=lander_landed_at,

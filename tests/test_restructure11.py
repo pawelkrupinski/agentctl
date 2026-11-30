@@ -317,7 +317,7 @@ class ParkDutyTest(unittest.TestCase):
             def go(*args):
                 marks = A.parked_marks()
                 try:
-                    out = ["ok", A.park_duty(*args)]
+                    out = ["ok", A.park_duty(*args, inbox=case_context().inbox)]
                 except BaseException as e:  # noqa: BLE001
                     out = ["raised", type(e).__name__]
                 return out, marks

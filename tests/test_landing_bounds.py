@@ -302,10 +302,10 @@ class BatchRetryTest(unittest.TestCase):
         try:
             it = A.new_batch(st, d, "pushing")
             for _ in range(2):
-                it = A.batch_fail(st, d, it, "its push failed", 3)
+                it = A.batch_fail(st, d, it, "its push failed", 3, inbox=case_context().inbox)
                 self.assertEqual(it["state"], "assembling")
                 it = A.batch_move(st, it, "pushing")
-            it = A.batch_fail(st, d, it, "its push failed", 3)
+            it = A.batch_fail(st, d, it, "its push failed", 3, inbox=case_context().inbox)
         finally:
             A.open_condition, A.wlog = saved
         self.assertEqual(it["state"], "held")
@@ -323,7 +323,7 @@ class BatchRetryTest(unittest.TestCase):
         A.batch_check = lambda *a, **k: next(results)
         try:
             culprit, _out = A.bisect(d, d, batch, "base", d, FakeClock(), A.CurrentStore(A.process_store),
-                                    machine=A.FixedMachine())
+                                    machine=A.FixedMachine(), inbox=case_context().inbox)
         finally:
             A.batch_check = saved
         self.assertIsNone(culprit)  # flaky: nobody rejected
@@ -341,7 +341,7 @@ class RequeueTest(unittest.TestCase):
         try:
             waits = []
             for _ in range(4):
-                A.requeue_infra(st, d, e, "the push failed on infra (closed by remote host)", A.epoch_now())
+                A.requeue_infra(st, d, e, "the push failed on infra (closed by remote host)", A.epoch_now(), inbox=case_context().inbox)
                 waits.append(round(e["retry_after"] - A.epoch_now()))
                 self.assertEqual(e["status"], "queued")
                 st.transition("change", "e1", "checking", st.item("change", "e1")["version"], event={"cause": "agent"})
@@ -376,7 +376,7 @@ class GovBoundTest(unittest.TestCase):
         out = io.StringIO()
         try:
             with tempfile.TemporaryDirectory() as d, contextlib.redirect_stdout(out):
-                rc = A.dry_run(d, "/bin/true", "a" * 40, os.path.join(d, "log"), 1, *on_clock(A.Clock()), fix_replay_proofs=case_context().caches.fix_replay_proofs, machine=case_context().machine, missing_row_said=case_context().caches.missing_row_said, never_green_at=case_context().caches.never_green_at, retired=case_context().caches.retired, runs=case_context().runs)
+                rc = A.dry_run(d, "/bin/true", "a" * 40, os.path.join(d, "log"), 1, *on_clock(A.Clock()), fix_replay_proofs=case_context().caches.fix_replay_proofs, machine=case_context().machine, missing_row_said=case_context().caches.missing_row_said, never_green_at=case_context().caches.never_green_at, retired=case_context().caches.retired, runs=case_context().runs, inbox=case_context().inbox)
         finally:
             A.check_slot = saved
         self.assertEqual(rc, 1)

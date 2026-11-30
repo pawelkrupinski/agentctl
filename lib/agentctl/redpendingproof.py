@@ -59,7 +59,7 @@ class FixProof:
     def refuted_unproven(self, row: dict[str, Any]) -> list[str]:
         case = self.case
         d, f, sha, last = case.d, case.f, case.sha, case.last
-        line = fix_failed_said(d, sha, last)
+        line = fix_failed_said(d, sha, last, inbox=case.inbox)
         red_keep_holder(row, f"{line}: the red is still yours -- fix it again, with a `Fix-Replay:` this time")
         h = case.entry(f.get("entry") or sha[:10], f"fix {sha[:10]} refuted by #{last.get('number')} (unproven; its holder keeps it)")
         red_move(case.store, case.it, "leased", f"{line}: back to {row['holder']}",
@@ -74,7 +74,7 @@ class FixProof:
         red_stop_holder(case.store, d["key"], f"your fix {sha[:10]} is refuted by #{last.get('number')}", "fix refuted",
                         force=True)
         refuted_blame = blame_refuted(case.repo, d.get("blame"), sha)  # the red's own revert: the culprit was wrong
-        line = fix_failed_said(d, sha, last)
+        line = fix_failed_said(d, sha, last, inbox=case.inbox)
         refuted = red_refuted_with(d, sha)
         h = case.entry(f.get("entry") or sha[:10], f"fix {sha[:10]} refuted by #{last.get('number')}",
                        session=f.get("session"), worktree=f.get("worktree"))
@@ -93,5 +93,5 @@ class FixProof:
         case = self.case
         if not (case.cleared() and not case.holds):
             return None
-        red_close(case.store, case.it, "cleared", f"a run before its fix {case.sha[:10]} no longer fails this way")
+        red_close(case.store, case.it, "cleared", f"a run before its fix {case.sha[:10]} no longer fails this way", inbox=case.inbox)
         return [f"cleared {case.what}"]

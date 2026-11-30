@@ -7,6 +7,7 @@ import os, sys, unittest
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from test_agentctl import A, sh  # noqa: E402
+from harness import case_context  # noqa: E402
 from test_red import RedBase  # noqa: E402
 
 MAIN = "refs/remotes/origin/main"
@@ -75,7 +76,7 @@ class LandStateTest(RedBase):
         rec = {"path": os.path.join(self.tmp.name, "fixer-1.json"), "worktree": wt, "alive": True, "red_repo": self.r.path}
         state = rec["path"] + ".land.json"
         A.write_json(state, {"nudged_at": 1, "escalated_at": 2})
-        w = A.FixerLandWatch(rec, A.wall_epoch())
+        w = A.FixerLandWatch(rec, A.wall_epoch(), inbox=case_context().inbox)
         w._watched = lambda: True
         self.assertEqual(w.step(), [])
         self.assertTrue(os.path.exists(state))  # kept: nothing proved it landed

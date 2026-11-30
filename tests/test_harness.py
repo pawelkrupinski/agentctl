@@ -103,8 +103,8 @@ class TimeoutAndClockTest(unittest.TestCase):
                 A.main(["ci-why", "--help"], clock=FakeClock(harness._REAL_TIME["time"]() - 1000))  # wires, then argparse exits
         res = self.outcome(body)
         self.assertEqual((res.failures, res.errors), ([], []))
-        stamped = A._process_inbox[0].now()
-        self.assertLess(abs(stamped - harness.default_clock().time()), 60, "the inbox still reads the finished test's clock")
+        stamped = A.epoch_now()  # what the process's clock readers (and, then, its inbox entries) were stamped with
+        self.assertLess(abs(stamped - harness.default_clock().time()), 60, "the process still reads the finished test's clock")
 
     def test_a_thread_left_running_fails_the_test_that_started_it(self):
         """2026-11-26 (tests #289 / #285): test_real_elapsed's status reads slept on after it ended and called

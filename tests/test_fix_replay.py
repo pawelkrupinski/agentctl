@@ -264,7 +264,7 @@ class FixReplayTest(unittest.TestCase):
         with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
             rc, head = A.sync(self.r.path, "origin/main", sh, FakeClock(), self.st, None, {})
         self.assertIsNone(rc)
-        fields = A.change_fields(self.r.path, "origin/main", head, A.argparse.Namespace(), self.st, fix_replay_proofs=case_context().caches.fix_replay_proofs, runs=case_context().runs)
+        fields = A.change_fields(self.r.path, "origin/main", head, A.argparse.Namespace(), self.st, fix_replay_proofs=case_context().caches.fix_replay_proofs, runs=case_context().runs, inbox=case_context().inbox)
         self.assertEqual([(p["cmd"], p["base"], p["head"]) for p in fields["replays"]],
                          [("grep -q fixed marker.txt", "FAIL", "PASS")], "the proof rides with the submission")
         self.assertIn("replays", A.SUBMIT_FIELDS)

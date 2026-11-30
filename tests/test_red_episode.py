@@ -166,7 +166,7 @@ class RedEpisodeMatrixTest(unittest.TestCase):
         st = A.Store(path=os.path.join(self.tmp.name, "store.db"))
         facts = A.queue_facts({"8"}, st)
         self.assertIn("Main", facts["episode_unread"])
-        v = A.may_land_on_red(facts, {"fixes": ["7"]}, runs=case_context().runs, production=case_context().caches.production)
+        v = A.may_land_on_red(facts, {"fixes": ["7"]}, runs=case_context().runs, production=case_context().caches.production, inbox=case_context().inbox)
         self.assertIn("the episode of Main is unread", v.wait)
         w.states[8] = "cur-A"
         A.RedEpisode("o/r", "Main", w.runs, [0]).of_run(w.runs[0])

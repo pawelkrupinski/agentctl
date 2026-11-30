@@ -6,7 +6,7 @@ from types import SimpleNamespace as NS
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from test_agentctl import A  # noqa: E402
-from harness import case_context  # noqa: E402
+from harness import case_context, recording_inbox  # noqa: E402
 
 
 class RedDispatchLogTest(unittest.TestCase):
@@ -63,15 +63,10 @@ class BlockTakenTest(unittest.TestCase):
 
 class FixFailedTest(unittest.TestCase):
     def test_the_line_is_said_to_the_inbox(self):
-        said = []
-        saved = A.inbox_write
-        A.inbox_write = lambda *a, **k: said.append(a)
-        try:
-            line = A.fix_failed_said({"line": "L", "key": "k"}, "abcdef0123456789", {"number": 9})
-        finally:
-            A.inbox_write = saved
+        inbox = recording_inbox()
+        line = A.fix_failed_said({"line": "L", "key": "k"}, "abcdef0123456789", {"number": 9}, inbox=inbox)
         self.assertTrue(line.startswith("FIX FAILED: ") and line.endswith("#9 still fails this way (fix abcdef0123)"))
-        self.assertEqual(said, [("red", line, [line], ["L"], 1)])
+        self.assertEqual(inbox.said(), [("red", line, [line], ["L"], 1)])
 
     def test_the_fix_joins_the_refuted_once(self):
         self.assertEqual(A.red_refuted_with({"refuted": ["old", "old"]}, "new"), ["old", "new"])

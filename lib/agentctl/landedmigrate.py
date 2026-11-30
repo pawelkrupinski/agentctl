@@ -8,9 +8,9 @@ from agentctl.timefmt import ts
 from agentctl.core import host_role
 from agentctl.procs import safe_cwd
 from agentctl.waitingdir import ChangeRecords, drop_entry, waiting_state
-from agentctl.inboxentry import inbox_write
 from agentctl.queuesubmit import SUBMIT_FIELDS, submit_ref
 from agentctl.landedchange import change_state, close_item_landed
+from agentctl.ports import InboxSink
 
 
 def _migrate_landed(st: Any, d: Any, e: Any, via: Any) -> str:
@@ -32,15 +32,15 @@ def _migration_failure(repo: Any, st: Any, d: Any, e: Any) -> Any:
     return None
 
 
-def _tell_stranded(d: Any, e: Any, line: str) -> None:
+def _tell_stranded(d: Any, e: Any, line: str, *, inbox: InboxSink) -> None:
     """The unmoved entry's author hears of it once an hour."""
     if epoch_now() - float(e.get("migrate_told_at") or 0) > 3600:
         e["migrate_told_at"] = epoch_now()
         ChangeRecords(None, d).save(e)  # the laptop's outbox: no item
-        inbox_write("land", line, [line], [], 1, cwd=e.get("worktree") or safe_cwd())
+        inbox.write("land", line, [line], [], 1, cwd=e.get("worktree") or safe_cwd())
 
 
-def migrate_local_queue(repo: Any, store: Any) -> Any:
+def migrate_local_queue(repo: Any, store: Any, *, inbox: InboxSink) -> Any:
     """THE LAPTOP'S (sync role): its local waiting dir holds no queue, only an OUTBOX (a `land --follow` while main is
     red: slots.join). Each open entry there is LANDED when its commits are on main by content, else pushed to
     refs/heads/land/<id> and submitted to ci-runner's queue under its own id, and its file DELETED: the store's item is
@@ -63,5 +63,5 @@ def migrate_local_queue(repo: Any, store: Any) -> Any:
         line = (f"LOCAL QUEUE: {e['id']} ({e.get('worktree')}) is in the laptop's local queue, which nothing runs: {why}; "
                 "tried again every sync cycle")
         did.append(line)
-        _tell_stranded(d, e, line)
+        _tell_stranded(d, e, line, inbox=inbox)
     return did

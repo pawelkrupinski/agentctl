@@ -29,6 +29,7 @@ from agentctl.repos import bin_repo
 from agentctl.statefile import read_json_file, unlink_file, write_json
 from agentctl.conditions import open_condition, run_probe
 from agentctl.escalationtable import VENDOR_DRIFT_KIND
+from agentctl.ports import InboxSink
 
 CHECK_EVERY = 300        # s between the opening look's runs of the drift check (the probe closing it runs on PROBE_EVERY)
 VENDOR_DRIFT_KEY = "vendor-drift"
@@ -114,7 +115,7 @@ def vendor_drift_auto(root: str, result_path: str, clock: Callable[[], float]) -
 
 
 def vendor_drift_step(store: Any, check: Callable[[dict[str, Any]], tuple[bool | None, str]], clock: Callable[[], float], root: str,
-                      auto: AutoSync) -> None:
+                      auto: AutoSync, *, inbox: InboxSink) -> None:
     """The sync loop's look, at most every CHECK_EVERY s: while a vendored copy trails the movies checkout it first runs the
     mechanical sync (`auto`, once per drift), and only when that FAILED is the VENDOR_DRIFT condition open (once; refreshed
     while it stays so), its line saying why. check: the registry's vendor_drift probe; root: agentctl's checkout; auto: the mechanical sync."""
@@ -135,6 +136,6 @@ def vendor_drift_step(store: Any, check: Callable[[dict[str, Any]], tuple[bool |
     text = (f"VENDOR DRIFT: the movies checkout changed a file agentctl vendors, so tests/test_vendored.py fails for the next "
             f"push that touches one: {probe.detail}. The automatic sync (devtools/vendorsync.py) failed, which is a real "
             f"change to adapt: {why}")
-    c = open_condition(VENDOR_DRIFT_KIND, text, probe, [], key=VENDOR_DRIFT_KEY, inbox=False, store=store, grace=0)
+    c = open_condition(VENDOR_DRIFT_KIND, text, probe, [], key=VENDOR_DRIFT_KEY, write_entry=False, store=store, grace=0, inbox=inbox)
     if c:
         print_error(text)

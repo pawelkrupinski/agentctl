@@ -6,22 +6,19 @@ import argparse, contextlib, io, os, stat, sys, tempfile, unittest
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from test_agentctl import A  # noqa: E402
+from harness import case_context, recording_inbox  # noqa: E402
 
 
 class IosSimulatorSweepTest(unittest.TestCase):
     def setUp(self):
         self.root = tempfile.mkdtemp(prefix="movies-root-")
-        self.written = []
-        self.saved = {k: getattr(A, k) for k in ("inbox_write",)}
-        A.inbox_write = lambda command, verdict, *rest, **kw: self.written.append((command, verdict))
+        self.inbox = recording_inbox()
         self.which = mock.patch("shutil.which", lambda name: "/usr/bin/xcrun")
         self.which.start()
         self.saved_platform = sys.platform
         sys.platform = "darwin"
 
     def tearDown(self):
-        for k, v in self.saved.items():
-            setattr(A, k, v)
         sys.platform = self.saved_platform
         self.which.stop()
 
@@ -36,7 +33,7 @@ class IosSimulatorSweepTest(unittest.TestCase):
     def sweep(self, dry_run=False):
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
-            A.ios_simulator_sweep(self.root, dry_run=dry_run)
+            A.ios_simulator_sweep(self.root, dry_run=dry_run, inbox=self.inbox)
         return out.getvalue()
 
     def test_it_runs_the_sweep_and_prints_its_output_and_posts_an_info_entry_when_something_shut_down(self):
@@ -44,24 +41,24 @@ class IosSimulatorSweepTest(unittest.TestCase):
         out = self.sweep()
         self.assertIn("args: sweep", out)
         self.assertIn("2 agent Simulator(s) shut down", out)
-        self.assertEqual(len(self.written), 1)
-        self.assertEqual(self.written[0][0], "maintain")
-        self.assertIn("2 iOS Simulator(s)", self.written[0][1])
+        self.assertEqual(len(self.inbox.said()), 1)
+        self.assertEqual(self.inbox.said()[0][0], "maintain")
+        self.assertIn("2 iOS Simulator(s)", self.inbox.said()[0][1])
 
     def test_no_entry_when_nothing_was_shut_down(self):
         self.script('echo "ios-simulators: 0 agent Simulator(s) shut down"\n')
         self.sweep()
-        self.assertEqual(self.written, [])
+        self.assertEqual(self.inbox.said(), [])
 
     def test_a_dry_run_passes_dry_run_and_posts_nothing(self):
         self.script('echo "args: $*"\necho "ios-simulators: 3 agent Simulator(s) to shut down"\n')
         out = self.sweep(dry_run=True)
         self.assertIn("args: sweep --dry-run", out)
-        self.assertEqual(self.written, [])
+        self.assertEqual(self.inbox.said(), [])
 
     def test_it_is_skipped_when_the_script_is_absent(self):
         self.assertIn("no scripts/ios-simulators", self.sweep())
-        self.assertEqual(self.written, [])
+        self.assertEqual(self.inbox.said(), [])
 
     def test_it_is_skipped_without_xcrun(self):
         self.script("echo ran\n")
@@ -71,7 +68,7 @@ class IosSimulatorSweepTest(unittest.TestCase):
         out = self.sweep()
         self.assertIn("no xcrun", out)
         self.assertNotIn("ran\n", out)
-        self.assertEqual(self.written, [])
+        self.assertEqual(self.inbox.said(), [])
 
     def test_it_is_skipped_off_the_laptop(self):
         self.script("echo ran\n")
@@ -87,24 +84,24 @@ class IosSimulatorSweepTest(unittest.TestCase):
         finally:
             A.IOS_SWEEP_TIMEOUT = saved
         self.assertIn("timed out", out)
-        self.assertEqual(self.written, [])
+        self.assertEqual(self.inbox.said(), [])
 
     def test_maintain_runs_it_with_its_output_in_the_log(self):
         calls = []
         saved = {k: getattr(A, k) for k in ("cmd_orphans", "orphan_duty", "write_beat", "cmd_sweep", "expire_cache",
                                             "ios_simulator_sweep")}
         A.cmd_orphans = lambda a, machine: 0
-        A.orphan_duty = lambda store, dry_run=False: []
+        A.orphan_duty = lambda store, dry_run=False, inbox=None: []
         A.write_beat = lambda name: None
         A.cmd_sweep = lambda a, st, machine: 0
         A.expire_cache = lambda dry_run=False, store=None: []
-        A.ios_simulator_sweep = lambda root=None, dry_run=False: calls.append(dry_run) or print("SIMSWEEP")
+        A.ios_simulator_sweep = lambda root=None, dry_run=False, inbox=None: calls.append(dry_run) or print("SIMSWEEP")
         saved_root = os.environ.get("AGENTCTL_STATE_ROOT")
         os.environ["AGENTCTL_STATE_ROOT"] = tempfile.mkdtemp()
         try:
             out = io.StringIO()
             with contextlib.redirect_stdout(out), contextlib.redirect_stderr(io.StringIO()):
-                A.cmd_maintain(argparse.Namespace(dry_run=False, sweep=False), A.CurrentStore(A.process_store), A.FixedMachine())
+                A.cmd_maintain(argparse.Namespace(dry_run=False, sweep=False), A.CurrentStore(A.process_store), A.FixedMachine(), recording_inbox())
         finally:
             for k, v in saved.items():
                 setattr(A, k, v)

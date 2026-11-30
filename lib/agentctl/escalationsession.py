@@ -11,8 +11,9 @@ from agentctl.escalations import escalation_pass
 from agentctl.worktreelife import fresh_worktree, retire_worktree
 from agentctl.fixersession import SESSION_DENIED_TOOLS, bg_ended, bg_session, bg_start, bg_stop, claude_trust_gap
 from agentctl.fixerenv import fixer_env
-from agentctl.fixerprompt import FIXER_IDENTITY_ENV
+from agentctl.fixeridentity import FIXER_IDENTITY_ENV
 from agentctl.fixerdispatchblock import cached_dispatch_blocker, claude_cli, interactive_mode
+from agentctl.ports import InboxSink
 
 ESCALATION_LABEL = "escalation · "  # `claude agents` lists each session as `escalation · <kind>`
 
@@ -77,6 +78,6 @@ class SessionLauncher:
         return retire_worktree(worktree, why)
 
 
-def escalation_step(store: Any, t: float, blocker_memo: dict[Any, Any]) -> list[str]:
+def escalation_step(store: Any, t: float, blocker_memo: dict[Any, Any], *, inbox: InboxSink) -> list[str]:
     """The laptop sync's duty (syncsteps.py): one escalation dispatcher pass with the real launcher."""
-    return escalation_pass(store, t, SessionLauncher(blocker_memo))
+    return escalation_pass(store, t, SessionLauncher(blocker_memo), inbox=inbox)

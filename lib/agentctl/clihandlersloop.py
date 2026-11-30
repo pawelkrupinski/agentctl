@@ -4,7 +4,7 @@
 import argparse
 from typing import Any, Callable
 from agentctl.conditionregistry import ConditionRegistry
-from agentctl.ports import RunsReader, TimeSource
+from agentctl.ports import InboxSink, RunsReader, TimeSource
 from agentctl.clihandler import Handler
 from agentctl.invariantinputs import InvariantInputs
 from agentctl.machine import MachineProbe
@@ -19,17 +19,17 @@ def loop_handlers(clock: TimeSource, store: Any, registry: ConditionRegistry, in
                   run_processor: Callable[..., int], *, runs: RunsReader, machine: MachineProbe,
                   tick_facts: dict[str, Any], production: dict[str, bool], ran_at: dict[str, float], code_restart: dict[str, Any],
                   missing_row_said: set[str], never_green_at: dict[Any, Any], policy_said: dict[Any, Any],
-                  retired: dict[Any, Any]) -> dict[str, Handler]:
+                  retired: dict[Any, Any], inbox: InboxSink) -> dict[str, Handler]:
     """The commands of the loop family, by name, with the clock, store, registry, invariant inputs and what each reads.
     run_processor: the processor of this host's role (what `waiting run` starts)."""
     def waiting(a: argparse.Namespace) -> int:
         return waiting_command(a, clock, store, run_processor, code_restart=code_restart, machine=machine,
                                missing_row_said=missing_row_said, never_green_at=never_green_at, policy_said=policy_said,
-                               production=production, retired=retired, runs=runs, tick_facts=tick_facts)
+                               production=production, retired=retired, runs=runs, tick_facts=tick_facts, inbox=inbox)
 
-    return {"recover": lambda a: cmd_recover(a, store, registry),
+    return {"recover": lambda a: cmd_recover(a, store, registry, inbox=inbox),
             "watchdog": lambda a: cmd_watchdog(a, registry, inputs),
-            "tick": lambda a: cmd_tick(a, store, registry, ran_at, waiting),
+            "tick": lambda a: cmd_tick(a, store, registry, ran_at, waiting, inbox=inbox),
             "waiting": waiting,
             "watch": lambda a: cmd_watch(a, clock, store, code_restart=code_restart, missing_row_said=missing_row_said,
-                                         never_green_at=never_green_at, retired=retired, runs=runs)}
+                                         never_green_at=never_green_at, retired=retired, runs=runs, inbox=inbox)}

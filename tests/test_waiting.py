@@ -43,7 +43,7 @@ class WaitingTest(Base):
         self.saved_inbox = os.environ.get("AGENTCTL_INBOX_DIR")
         os.environ["AGENTCTL_INBOX_DIR"] = os.path.join(t, "inbox")
         self.awaited = []
-        A.await_entry = lambda repo, eid, clock, store, restarts, close=None: (self.awaited.append(eid), (9, None, None))[1]
+        A.await_entry = lambda repo, eid, clock, store, restarts, close=None, inbox=None: (self.awaited.append(eid), (9, None, None))[1]
         A.watch_landed = lambda repo, sha, pushed_at, clock, store, o_r=None, close=None, fixes=(), **_: 0
         os.environ.pop("PREPUSH_SKIP", None)
         self.calls, self.pushes = os.path.join(t, "hook-calls"), os.path.join(t, "pushes")
@@ -103,7 +103,7 @@ class WaitingTest(Base):
         d, _c, _w = A.waiting_state(self.r.path)
         saved = A.spawn_batch_executor
         A.spawn_batch_executor = lambda repo, d_, bid: A.check_batch(repo, bid, *on_clock(self.clock), 
-                machine=case_context().machine, runs=case_context().runs)
+                machine=case_context().machine, runs=case_context().runs, inbox=case_context().inbox)
         out = []
         try:
             for _ in range(n):
@@ -232,7 +232,7 @@ class WaitingTest(Base):
         self.land(wa)
         d, _c, wt = A.waiting_state(self.r.path)
         e = {"id": "x-9", "seq": 9, "worktree": wa, "head": "", "commits": [], "fixes": ["7"], "status": "waiting"}
-        self.assertEqual([x["id"] for x in A.batch_order(self.r.path, A.ChangeRecords(A.process_store(), d).waiting() + [e], {"7"}, A.CurrentStore(A.process_store), tick_facts=case_context().caches.tick_facts, runs=case_context().runs, production=case_context().caches.production)][0], "x-9")
+        self.assertEqual([x["id"] for x in A.batch_order(self.r.path, A.ChangeRecords(A.process_store(), d).waiting() + [e], {"7"}, A.CurrentStore(A.process_store), tick_facts=case_context().caches.tick_facts, runs=case_context().runs, production=case_context().caches.production, inbox=case_context().inbox)][0], "x-9")
 
     def test_a_conflict_is_found_when_the_batch_is_assembled_and_rejects_that_change_alone(self):
         """Step 8: waiting is no branch; a change that no longer applies is rejected when the batch is assembled."""
@@ -394,7 +394,7 @@ class WaitingTest(Base):
             A.gate_reds = saved
 
     def test_land_follow_still_waits_and_watches(self):
-        A.await_entry = lambda repo, eid, clock, store, restarts, close=None: (print("LANDED abc (with …)"), (0, "abc", 1.0))[1]
+        A.await_entry = lambda repo, eid, clock, store, restarts, close=None, inbox=None: (print("LANDED abc (with …)"), (0, "abc", 1.0))[1]
         watched = []
         A.watch_landed = lambda repo, sha, pushed_at, clock, store, o_r=None, close=None, fixes=(), **_: (watched.append(sha), 3)[1]
         wt, _ = self.agent("a", "web/src/main/A.scala", "a\n")
@@ -525,7 +525,7 @@ class WaitingTest(Base):
         self.assertEqual(json.load(open(os.path.join(A.sync_outbox_dir(), p)))["fixes"], ["7"],
                          "unchecked here (no store): the reconciler checks the trailer again at the push")
         os.environ["AGENTCTL_STORE_TOKEN"] = "tok-pawel"  # the sync's own token (the server thread's process_store() too)
-        self.assertEqual(A.flush_outbox(A.CurrentStore(A.process_store)), 1)
+        self.assertEqual(A.flush_outbox(A.CurrentStore(A.process_store), inbox=case_context().inbox), 1)
         [e] = [e for e in A.ChangeRecords(server_store, A.waiting_state(server_repo)[0]).every() if e.get("status") in A.QUEUED]
         self.assertEqual((e["worktree"], e["commits"]), (wt, [sha]))
 
@@ -626,7 +626,7 @@ class WaitingTest(Base):
             self.clock.on_sleep = decide
             buf = io.StringIO()
             with contextlib.redirect_stdout(buf):
-                got = await_entry(self.r.path, eid, *on_clock(self.clock), {})
+                got = await_entry(self.r.path, eid, *on_clock(self.clock), {}, inbox=case_context().inbox)
             self.assertEqual(ticks, [1])
             if status == "landed":
                 self.assertEqual(got, (0, "abc123", 1234.5))
@@ -649,7 +649,7 @@ class WaitingTest(Base):
         try:
             buf = io.StringIO()
             with contextlib.redirect_stdout(buf):
-                got = await_entry(self.r.path, "e-old", *on_clock(self.clock), {})
+                got = await_entry(self.r.path, "e-old", *on_clock(self.clock), {}, inbox=case_context().inbox)
         finally:
             A.cancel_entry_remote = saved
         self.assertEqual(got, (0, None, None))
@@ -688,7 +688,7 @@ class WaitingTest(Base):
         self.clock.on_sleep = tick
         buf = io.StringIO()
         with contextlib.redirect_stdout(buf), contextlib.redirect_stderr(buf):
-            got = await_entry(self.r.path, "e-blip", self.clock, Flaky(A.process_store()), {})
+            got = await_entry(self.r.path, "e-blip", self.clock, Flaky(A.process_store()), {}, inbox=case_context().inbox)
         self.assertEqual(got, (0, "abc123", 1.0))
         out = buf.getvalue()
         self.assertEqual(out.count("the store did not answer"), 1, out)

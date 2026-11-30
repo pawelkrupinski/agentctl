@@ -6,13 +6,13 @@ from agentctl.statemachines import StaleVersion, is_terminal
 from agentctl.timefmt import parse_time
 from agentctl.redknobs import knob_red_held_idle, knob_red_join_idle
 from agentctl.agewords import fmt_age
-from agentctl.inboxentry import inbox_write
 from agentctl.redrecord import lease_is_live, red_names, red_what
 from agentctl.leases import LeaseKinds, lease_meta
 from agentctl.red import RED_CLAIM_TTL, RED_FIXER_TTL
 from agentctl.redcommits import red_commits_naming, red_fixes_red_commits
 from agentctl.redclaimprogress import red_joined_progress, red_wt_mark
 from agentctl.verdict import VerdictKind, verdict_kind
+from agentctl.ports import InboxSink
 
 
 def red_owned_progress_at(row: dict[str, Any], d: dict[str, Any]) -> float:
@@ -29,7 +29,7 @@ def red_owned_progress_at(row: dict[str, Any], d: dict[str, Any]) -> float:
     return max(at)
 
 
-def red_owned_idle(store: Any, row: dict[str, Any], t: float) -> str | None:
+def red_owned_idle(store: Any, row: dict[str, Any], t: float, *, inbox: InboxSink) -> str | None:
     """None while a red under an owner's lease shows progress of its own (RED_HELD_IDLE), else the release outcome."""
     it = store.item("red", str(row.get("item") or "").split(":", 1)[-1]) if row.get("item") else None
     if not it or it["state"] != "leased":
@@ -41,17 +41,17 @@ def red_owned_idle(store: Any, row: dict[str, Any], t: float) -> str | None:
         return None
     why = (f"STALLED: no progress on {red_what(d)} for {fmt_age(t - since)} in {row['holder']}'s hand (no DIAGNOSED "
            f"line, commit naming it or note on it within {fmt_age(idle)}): released, offered again")
-    inbox_write("red", f"RED NO PROGRESS: {why}", [f"RED NO PROGRESS: {why}"], [], 1,
+    inbox.write("red", f"RED NO PROGRESS: {why}", [f"RED NO PROGRESS: {why}"], [], 1,
                 cwd=lease_meta(row).get("worktree"))
     return why
 
 
-def red_holder_idle(store: Any, row: dict[str, Any], t: float) -> str | None:
+def red_holder_idle(store: Any, row: dict[str, Any], t: float, *, inbox: InboxSink) -> str | None:
     """The release outcome of a live red lease that shows no progress on its red (a joined one's, an owner-held
     one's), else None."""
     if LeaseKinds.is_joined(row):
         return red_joined_idle(store, row, t)
-    return red_owned_idle(store, row, t) if LeaseKinds.is_owned(row) else None
+    return red_owned_idle(store, row, t, inbox=inbox) if LeaseKinds.is_owned(row) else None
 
 
 def _joined_progress(it: Any, d: dict[str, Any], m: dict[str, Any]) -> str | None:
@@ -108,14 +108,14 @@ def _renew_target(store: Any, row: Any, m: Any, t: Any) -> Any:
     return f"with {prim['renewed_at']}", RED_FIXER_TTL
 
 
-def red_renew_holders(store: Any, t: float) -> None:
+def red_renew_holders(store: Any, t: float, *, inbox: InboxSink) -> None:
     """Each live interactive claim renewed by its worktree's activity (no activity: it lapses at its TTL); each sibling
     exactly as long as its run's fixer's own lease; a joined red released when it shows no progress (red_joined_idle)."""
     for row in store.list("red/"):
         if not lease_is_live(row, t):
             continue
         m = lease_meta(row)
-        why = red_holder_idle(store, row, t)
+        why = red_holder_idle(store, row, t, inbox=inbox)
         if why:
             store.revoke(row["name"], why)
             continue

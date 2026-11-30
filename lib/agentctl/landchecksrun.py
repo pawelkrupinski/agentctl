@@ -9,28 +9,29 @@ from agentctl.machine import MachineProbe
 from agentctl.leases import lock_note
 from agentctl.landcleared import clear_local_red
 from agentctl.landrun import run_watched, tool_env
-from agentctl.govwait import GovTimeout
+from agentctl.goverrors import GovTimeout
 from agentctl.checkslot import check_slot
 from agentctl.landnotlanded import stalled
+from agentctl.ports import InboxSink
 
 
-def run_checks(repo: str, hook: str, head: str, mode: str, cls: str, log_path: str, *, machine: MachineProbe) -> tuple[int | None, str]:
+def run_checks(repo: str, hook: str, head: str, mode: str, cls: str, log_path: str, *, machine: MachineProbe, inbox: InboxSink) -> tuple[int | None, str]:
     """(rc, output) of the hook run in a check slot, watched for a stall (rc None)."""
-    with check_slot(repo, f"land {os.path.basename(repo)} {head[:10]}", cls, machine=machine) as slot:
+    with check_slot(repo, f"land {os.path.basename(repo)} {head[:10]}", cls, machine=machine, inbox=inbox) as slot:
         rc, out = run_watched([hook, mode, f"{remote()}/main..{head}"], repo, slot.env(tool_env()),
                               log_path, "checks", sampler=slot.sample)
         slot.done(rc, out)
     return rc, out
 
 
-def check_hook(repo: str, hook: str, head: str, mode: str, cls: str, log_path: str, attempt: Any, *, machine: MachineProbe) -> tuple[int | None, str | None]:
+def check_hook(repo: str, hook: str, head: str, mode: str, cls: str, log_path: str, attempt: Any, *, machine: MachineProbe, inbox: InboxSink) -> tuple[int | None, str | None]:
     """(land's rc, the failing output) of one run of the hook over origin/main..head: (rc, None) when it settled
     (too busy for a check, stalled), (None, None) when it passed (main's known red cleared), (None, output) when it
     failed."""
     print_error(f"checking {head[:10]}: {os.path.relpath(hook, repo)} {mode} {remote()}/main..HEAD (log: {log_path})")
     lock_note(f"checks of {head[:10]}")
     try:
-        rc, out = run_checks(repo, hook, head, mode, cls, log_path, machine=machine)
+        rc, out = run_checks(repo, hook, head, mode, cls, log_path, machine=machine, inbox=inbox)
     except GovTimeout as ex:  # the machine stayed too busy for a check: a verdict, never a traceback
         print(f"NOT LANDED: {ex}; nothing of the change was judged -- land again once `agentctl gov status` has room",
               flush=True)
@@ -41,5 +42,5 @@ def check_hook(repo: str, hook: str, head: str, mode: str, cls: str, log_path: s
         return stalled("checks (scripts/hooks/pre-push --range)", out, log_path), None
     if rc != 0:
         return None, out
-    clear_local_red(repo, out)
+    clear_local_red(repo, out, inbox=inbox)
     return None, None

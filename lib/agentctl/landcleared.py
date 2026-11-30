@@ -8,9 +8,10 @@ from agentctl.hookoutput import check_passes
 from agentctl.redunits import local_red
 from agentctl.localleftovers import local_cleared
 from agentctl.localrecord import note_local_red
+from agentctl.ports import InboxSink
 
 
-def clear_local_red(repo: str, out: str) -> None:
+def clear_local_red(repo: str, out: str, *, inbox: InboxSink) -> None:
     """Passing checks clear main's known red (and release it)."""
     if not os.path.exists(reds_dir("local.json")):
         return
@@ -19,6 +20,6 @@ def clear_local_red(repo: str, out: str) -> None:
     note_local_red(main_, {}, check_passes(out))
     if had and not os.path.exists(reds_dir("local.json")):
         try:
-            local_cleared(repo, main_)
+            local_cleared(repo, main_, inbox=inbox)
         except (Exception, SystemExit) as e:
             print_error(f"local red cleared, but releasing it failed ({str(e)[:120]})")

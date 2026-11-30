@@ -6,7 +6,7 @@ from agentctl.clock import epoch_now
 from agentctl.holdgraph import push_due
 from agentctl.queueknobs import knob_backlog_batch_max, knob_backlog_batch_min
 from agentctl.waitingdir import ChangeRecords
-from agentctl.ports import RunsReader, TimeSource
+from agentctl.ports import InboxSink, RunsReader, TimeSource
 from agentctl.batchitem import current_batch
 from agentctl.changekind import facts_for
 from agentctl.backlogbatchable import batchable_reader
@@ -19,7 +19,7 @@ def backlog_min():
 
 def backlog_candidates(repo: str, d: str, reds: set[str], st: Any, t: float | None = None, facts: dict[str, Any] | None = None, *,
                        runs: RunsReader, production: dict[str, bool], tick_facts: dict[str, Any], clock: TimeSource,
-                       overlap_known: dict[Any, Any], identity_known: dict[Any, Any]) -> list[dict[str, Any]]:
+                       overlap_known: dict[Any, Any], identity_known: dict[Any, Any], inbox: InboxSink) -> list[dict[str, Any]]:
     """The queued changes a backlog batch takes now, in queue order, at most BACKLOG_BATCH_MAX; [] while the gate is
     red, a change verifies its combined tree, or fewer than BACKLOG_BATCH_MIN may go. A fix of an open red (its kind
     under facts: queue_facts, read from the store when None) is checked alone."""
@@ -38,7 +38,7 @@ def backlog_candidates(repo: str, d: str, reds: set[str], st: Any, t: float | No
     if any(push_due(st, e, t) and not e.get("backlog_batch") for e in entries):  # its push is due at the next tick
         return []
     out = batch_queued(st, repo, d, entries, facts, t, clock=clock, identity_known=identity_known, overlap_known=overlap_known,
-                       production=production, runs=runs)[:batch_max()]
+                       production=production, runs=runs, inbox=inbox)[:batch_max()]
     return out if len(out) >= backlog_min() else []
 
 
@@ -48,11 +48,11 @@ def batch_max() -> int:
 
 def batch_queued(st: Any, repo: str, d: str, entries: list[dict[str, Any]], facts: dict[str, Any],
                  t: float, *, clock: TimeSource, identity_known: dict[Any, Any], overlap_known: dict[Any, Any],
-                 production: dict[str, bool], runs: RunsReader) -> list[dict[str, Any]]:
+                 production: dict[str, bool], runs: RunsReader, inbox: InboxSink) -> list[dict[str, Any]]:
     """The queued, not-yet-checked entries a batch may take now (backlog_batchable, held behind no change outside it),
     oldest first."""
     batchable = batchable_reader(st, repo, d, t, facts, clock=clock, identity_known=identity_known, production=production,
-                                 runs=runs)
+                                 runs=runs, inbox=inbox)
     return sorted((e for e in entries if batchable(e)
                    and not overlap_hold(st, repo, d, e, entries, facts, t, overlap_known=overlap_known, batchable=batchable)), key=lambda e: e["seq"])
 

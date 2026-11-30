@@ -16,10 +16,10 @@ from agentctl.redknobs import (
 from agentctl.timefmt import ts
 from agentctl.allowedpaths import allowed_path
 from agentctl.causes import red_move_cause
-from agentctl.inboxentry import inbox_write
 from agentctl.redrecord import lease_is_live, red_lease, red_names, red_what
 from agentctl.leases import lease_meta
 from agentctl.fixchange import red_change
+from agentctl.ports import InboxSink
 
 
 # ---------------------------------------------------------------- red: every red build held by a lease, or offered
@@ -287,11 +287,11 @@ def write_red_stop(wt: Any, why: str) -> None:
                 f.write(f"STOP: {why} (agentctl red, {ts()}); remove this file with your worktree.\n")
 
 
-def red_close(store: Any, it: dict[str, Any], to: str, text: str) -> Any:
+def red_close(store: Any, it: dict[str, Any], to: str, text: str, *, inbox: InboxSink) -> Any:
     store.close_offer(f"red:{it['id']}", to)
     holder = red_stop_holder(store, it["data"]["key"], text, f"red {to}")
     line = f"RED {to.upper()}: {red_what(it['data'])}: {text}" + (f"; told to stop: {holder}" if holder else "")
-    inbox_write("red", line, [line], [], 0)
+    inbox.write("red", line, [line], [], 0)
     return red_move(store, it, to, text)
 
 
@@ -303,8 +303,8 @@ def red_settled_runs(store):
             if it["state"] == "verified" and it["data"].get("settled_run") is not None}
 
 
-def fix_failed_said(d: dict[str, Any], sha: str, last: dict[str, Any]) -> str:
+def fix_failed_said(d: dict[str, Any], sha: str, last: dict[str, Any], *, inbox: InboxSink) -> str:
     """The FIX FAILED line of red data d (its fix `sha` still fails in run `last`), said to the inbox; the line."""
     line = f"FIX FAILED: {red_what(d)}: #{last.get('number')} still fails this way (fix {sha[:10]})"
-    inbox_write("red", line, [line], [d.get("line") or ""], 1)
+    inbox.write("red", line, [line], [d.get("line") or ""], 1)
     return line

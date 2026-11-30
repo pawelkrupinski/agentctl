@@ -10,13 +10,15 @@ from agentctl.batchdriftsplit import batch_drift_split
 from agentctl.batchround import BatchRound
 from agentctl.batchrun import batch_check
 from agentctl.landpatterns import REDGATE
+from agentctl.ports import InboxSink
 
 
 class BatchCheckStage:
     """The check of the assembled tip (an infra failure checked again, a stall held, a pass pushed after its drift check):
     its verdict as the run's result, or None for a failure to bisect."""
 
-    def __init__(self, r: BatchRound) -> None:
+    def __init__(self, r: BatchRound, *, inbox: InboxSink) -> None:
+        self.inbox = inbox
         self.r = r
 
     def check_once(self) -> tuple[Any, str, Any]:
@@ -25,7 +27,7 @@ class BatchCheckStage:
         for attempt in range(BATCH_INFRA_RETRIES + 1):
             ok, out, stalled = batch_check(self.r.repo, self.r.d, self.r.tree, self.r.base, self.r.tip, self.r.clock, self.r.st,
                                            data.get("cls") or "check", self.r.depth, self.r.runs, range_base=self.r.range_base,
-                                           machine=self.r.machine)
+                                           machine=self.r.machine, inbox=self.inbox)
             infra = None if ok or stalled else batch_infra_failure(out)
             if not infra or attempt == BATCH_INFRA_RETRIES:
                 break

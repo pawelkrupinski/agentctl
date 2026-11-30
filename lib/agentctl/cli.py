@@ -24,9 +24,9 @@ def main(argv: list[str] | None = None, clock: Clock | None = None, runner: Proc
     store = store if store is not None else command_store(args, clock)
     ctx = wire_process(clock, runner or ProcessRunner(), store)
     inputs = InvariantInputs(clock, store, ctx.machine, ctx.runs, ctx.caches.tick_facts, ctx.caches.landed_looked,
-                             ctx.caches.link_reads, ctx.caches.production, ctx.caches.identity_known)
+                             ctx.caches.link_reads, ctx.caches.production, ctx.caches.identity_known, ctx.inbox)
     registry = condition_registry(clock, store, ctx.machine, ctx.runs, inputs)
     if args == ["--selftest"]:
         return selftest(clock, ctx.runs, main)
     a = parser().parse_args(argv)
-    return run_command(a, command_handlers(store, registry, ctx, inputs)[a.cmd], store)
+    return run_command(a, command_handlers(store, registry, ctx, inputs)[a.cmd], store, inbox=ctx.inbox)

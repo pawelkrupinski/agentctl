@@ -336,7 +336,7 @@ class RedBlockTest(unittest.TestCase):
             return (st, r.choice([100.0, 100.0, 30.0, 60.5]))
         # the registry re-runs a block's probe through run_probe's fake, by kind: the calls recorded before the registry
         registry = types.SimpleNamespace(check=lambda kind: kind)
-        check(self, "red_renew_blocks", build, lambda A: lambda st, t: A.red_renew_blocks(st, t, registry), 8000)
+        check(self, "red_renew_blocks", build, lambda A: lambda st, t: A.red_renew_blocks(st, t, registry, inbox=case_context().inbox), 8000)
 
 
 class Stamp:

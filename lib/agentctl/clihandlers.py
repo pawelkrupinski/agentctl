@@ -18,17 +18,17 @@ def command_handlers(store: Any, registry: ConditionRegistry, ctx: Context, inpu
     """Every command's handler by name: the families', each over the lookups it reads -- the one place the process's
     context is unpacked for them."""
     clock, caches = inputs.clock, ctx.caches
-    return {**plain_handlers(store, clock, ctx.machine, ctx.runner),
+    return {**plain_handlers(store, clock, ctx.machine, ctx.runner, inbox=ctx.inbox),
             **red_handlers(clock, store, registry, identity_known=caches.identity_known, inbox=ctx.inbox, machine=ctx.machine,
                            production=caches.production, runner=ctx.runner, runs=ctx.runs, status_memos=caches.status,
                            tick_facts=caches.tick_facts),
             **loop_handlers(clock, store, registry, inputs, host_processor(clock, store, registry, ctx), runs=ctx.runs,
                             machine=ctx.machine, tick_facts=caches.tick_facts, production=caches.production,
                             ran_at=caches.ran_at, code_restart=caches.code_restart, missing_row_said=caches.missing_row_said,
-                            never_green_at=caches.never_green_at, policy_said=caches.policy_said, retired=caches.retired),
+                            never_green_at=caches.never_green_at, policy_said=caches.policy_said, retired=caches.retired, inbox=ctx.inbox),
             **landing_handlers(clock, store, code_restart=caches.code_restart, fix_replay_proofs=caches.fix_replay_proofs,
                                machine=ctx.machine, missing_row_said=caches.missing_row_said, never_green_at=caches.never_green_at,
                                production=caches.production, retired=caches.retired, runner=ctx.runner, runs=ctx.runs,
-                               tick_facts=caches.tick_facts),
-            **status_handlers(clock, store, identity_known=caches.identity_known, link_reads=caches.link_reads,
+                               tick_facts=caches.tick_facts, inbox=ctx.inbox),
+            **status_handlers(clock, store, inbox=ctx.inbox, identity_known=caches.identity_known, link_reads=caches.link_reads,
                               production=caches.production, runs=ctx.runs, tick_facts=caches.tick_facts)}

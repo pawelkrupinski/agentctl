@@ -30,11 +30,17 @@ def command_store(args: list[str], clock: Clock) -> CurrentStore:
                         actor=process_actor(args))
 
 
+def process_inbox(clock: Clock, store: Any) -> InboxWriter:
+    """THE PROCESS'S INBOX WRITER: its entries routed and merged by the alert model in `store` (alert_write), behind the
+    condition rule (condition_guarded), stamped by `clock`. The one main's context carries; a test builds its own."""
+    return InboxWriter(condition_guarded(lambda rec: alert_write(rec, store)), clock.time)
+
+
 def wire_collaborators(clock: Clock, store: Any) -> InboxWriter:
     """The process's clock and the inbox writer, wired with main's; at import, with the wall's clock and the process's
     store, for a use before any main. Returns the inbox writer wired (main's context carries it)."""
     wire_clock(clock)
-    inbox = InboxWriter(condition_guarded(lambda rec: alert_write(rec, store)), clock.time)
+    inbox = process_inbox(clock, store)
     wire_inbox_writer(inbox)
     return inbox
 
@@ -42,11 +48,11 @@ def wire_collaborators(clock: Clock, store: Any) -> InboxWriter:
 wire_collaborators(Clock(), CurrentStore(process_store))
 
 
-def run_command(a: argparse.Namespace, handler: Handler, store: Any) -> Any:
+def run_command(a: argparse.Namespace, handler: Handler, store: Any, *, inbox: InboxWriter) -> Any:
     """Runs the command's handler, inside its inbox entry when it has one; what a missing token left to note is a
     condition, noted in the command's store."""
     command = inbox_command(a)
     try:
-        return with_inbox(command, handler, a) if command else handler(a)
+        return with_inbox(command, handler, a, inbox=inbox) if command else handler(a)
     finally:
-        note_missing_tokens(store)
+        note_missing_tokens(store, inbox=inbox)

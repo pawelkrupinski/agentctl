@@ -173,9 +173,10 @@ def counts(results):
 # THE CONTEXT IS NO DEFINITION: a call passing the case's Context on (`ctx=case_context()`, docs/design/contexts.md) or a
 # fake taking it (`ctx=None`) asks and decides what it did before the context was passed; it is read out of a
 # definition before it is fingerprinted. So is the machine probe a fake takes (`machine=None`: lib/agentctl/machine.py),
+# and the inbox writer a fake takes (`inbox=None`: every writer takes it as a parameter since 2026-11-30, ports.InboxSink),
 # and a memo or reader the case's context owns, handed down by name (`looked=case_context().caches.landed_looked`,
 # `runs=case_context().runs`: lib/agentctl/caches.py).
-CONTEXT_ARGUMENT = re.compile(r", (?:ctx|machine)=(?:case_context\(\)(?!\.)|None)|,\s+\w+=case_context\(\)(?:\.caches)?\.\w+|, \*\*_(?=[:)])")
+CONTEXT_ARGUMENT = re.compile(r", (?:ctx|machine|inbox)=(?:case_context\(\)(?!\.)|None)|,\s+\w+=case_context\(\)(?:\.caches)?\.\w+|, \*\*_(?=[:)])")
 
 
 def fingerprints(src=None, gate_src=None, profiles_src=None):

@@ -9,6 +9,7 @@ from agentctl.waitingdir import wlog
 from agentctl.storetoken import detached_env
 from agentctl.checkrun import remote_check, remote_checks_supported, remote_matches
 from agentctl.entrylocalchecks import local_entry_checks
+from agentctl.ports import InboxSink
 
 
 def spawn_executor(repo, d, eid):
@@ -23,13 +24,13 @@ def checks_here():
     return host_role() != "server"
 
 
-def run_entry_checks(repo, d, e, tree, base, head, mode, cls, log_path, clock, st, own=None, *, machine):
+def run_entry_checks(repo, d, e, tree, base, head, mode, cls, log_path, clock, st, own=None, *, machine, inbox: InboxSink):
     """(ok, output, where) of the change's checks: on the CI tier when the repo has the remote check workflow (owner
     decision 1; the reconciler is ci-runner's, the laptop runs no checks since its tick went), else in the tree,
     admitted by the governor. ok None: stalled."""
     got = remote_entry_checks(repo, d, e, tree, base, head, mode, cls, clock, st, own)
     return got if got is not None else local_entry_checks(st, repo, d, e, tree, base, head, mode, cls, log_path,
-                                                                  machine=machine)
+                                                                  machine=machine, inbox=inbox)
 
 
 def remote_entry_checks(repo: Any, d: Any, e: Any, tree: Any, base: Any, head: Any, mode: Any, cls: Any, clock: Any, st: Any,

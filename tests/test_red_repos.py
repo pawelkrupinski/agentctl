@@ -252,7 +252,7 @@ class TickTest(RedReposBase):
         self.assertIn(CORE, conds[0]["text"])
         self.apps.add("reader")  # the App configured on the host
         self.assertIsNone(A.red_read_token(INFRA))
-        A.recovery_tick(A.CurrentStore(A.process_store), registry(A), force=True)
+        A.recovery_tick(A.CurrentStore(A.process_store), registry(A), force=True, inbox=case_context().inbox)
         self.assertEqual([c for c in A.open_conditions(A.CurrentStore(A.process_store)) if c["key"] == "red-read-access"], [])
         self.others(advance=60)
         self.assertIn(INFRA, self.by_repo())
@@ -274,13 +274,13 @@ class DispatchTest(RedReposBase):
     def test_an_infra_offer_is_spawned_in_the_infra_clone_and_a_movies_offer_in_movies(self):
         spawned = []
         saved = A.red_spawn, A.cached_dispatch_blocker, A.red_capacity
-        A.red_spawn = lambda store, o_r, repo, off, took, extra=(): spawned.append((o_r, repo)) or (True, "ok")
+        A.red_spawn = lambda store, o_r, repo, off, took, extra=(), inbox=None: spawned.append((o_r, repo)) or (True, "ok")
         A.cached_dispatch_blocker = lambda memo, ttl=60: None
         A.red_capacity = lambda *a, **k: (True, None)
         try:
             self.tick()
             self.others()
-            A.red_dispatcher(self.st, MOVIES, self.r.path, self.t[0], {})
+            A.red_dispatcher(self.st, MOVIES, self.r.path, self.t[0], {}, inbox=case_context().inbox)
         finally:
             A.red_spawn, A.cached_dispatch_blocker, A.red_capacity = saved
         self.assertEqual(sorted(spawned), sorted([(MOVIES, self.r.path), (INFRA, self.infra)]))
@@ -300,7 +300,7 @@ class DispatchTest(RedReposBase):
                                        "conclusion": "failure", "workflowName": "Main Pipeline"})
             self.put("run-9101.log", "test\tsbt test\t2026-10-28T07:14:00Z [info] - ApiSpec should x *** FAILED ***\n")
             self.others()
-            A.red_dispatcher(self.st, MOVIES, self.r.path, self.t[0], {})
+            A.red_dispatcher(self.st, MOVIES, self.r.path, self.t[0], {}, inbox=case_context().inbox)
         finally:
             A.red_spawn, A.cached_dispatch_blocker, A.red_capacity = saved
         (it,) = self.by_repo()[CORE]

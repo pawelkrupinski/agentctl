@@ -6,7 +6,7 @@ import json, os, signal, subprocess, sys, time, unittest
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from test_agentctl import A  # noqa: E402
-from harness import case_context  # noqa: E402
+from harness import case_context, recording_inbox  # noqa: E402
 from test_reds import RedsBase  # noqa: E402
 from test_red import FAIL_LINE  # noqa: E402
 
@@ -380,7 +380,7 @@ class SessionRolloverTest(OwnerBase):
         self.assertNotIn("--resume", argv)
         self.assertIn("A FRESH SESSION, HANDED OVER", argv[argv.index("--bg") + 1])
         self.assertEqual([(r["old"], r["new"], r["tokens"]) for r in self.rec()["rollovers"]], [(old, new, 400000)])
-        text = A.red_status_text(self.st, verbose=True, clock=case_context().clock, runs=case_context().runs, tick_facts=case_context().caches.tick_facts, production=case_context().caches.production, identity_known=case_context().caches.identity_known, machine=case_context().machine, status_memos=case_context().caches.status)
+        text = A.red_status_text(self.st, verbose=True, clock=case_context().clock, runs=case_context().runs, tick_facts=case_context().caches.tick_facts, production=case_context().caches.production, identity_known=case_context().caches.identity_known, machine=case_context().machine, status_memos=case_context().caches.status, inbox=case_context().inbox)
         self.assertIn(f"rollover {self.rec()['rollovers'][0]['at']}: {old[:8]} -> {new[:8]} (400000 tokens)", text)
 
     def test_the_owners_next_turn_below_the_limit_resumes_with_its_context_read(self):
@@ -458,8 +458,7 @@ class TurnReleasePerRedTest(RedsBase):
         verdict = "DIAGNOSED: Order independence #108: order-preflight.sh java_major reads the wrong JDK"
         turn = A.OwnerTurn({"turn": 3}, os.path.join(self.tmp.name, "owner.json"), self.t[0])
         turn.names = list(held)
-        end = A.OwnerTurnEnd("outside-gate", turn, leases, cli=None, wt=self.tmp.name, now=lambda: self.t[0])
-        end.inbox = lambda *a, **k: None
+        end = A.OwnerTurnEnd("outside-gate", turn, leases, cli=None, wt=self.tmp.name, now=lambda: self.t[0], inbox=recording_inbox())
         end.end("", verdict)
         out = {n: str(A.lease_meta(self.st.get(n)).get("outcome")) for n in held}
         self.assertEqual(out[A.red_lease(TurnVerdictPerRedTest.OI["key"])], verdict)

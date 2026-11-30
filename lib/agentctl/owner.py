@@ -6,16 +6,16 @@ from contextlib import suppress
 from agentctl.statefile import read_record, write_json
 from agentctl.timefmt import ts
 from agentctl.procs import process_start
-from agentctl.inboxentry import inbox_write
 from agentctl.owners import owner_dir, owner_lease, owner_record_path
 from agentctl.ownerleases import owner_hand
 from agentctl.ownerworktree import OWNER_NOTEBOOK, ensure_notebook, owner_worktree
 from agentctl.ownerheartbeat import owner_start_beat
 from agentctl.ownerspawn import spawn_owner_wrapper
 from agentctl.ownerspawn import owner_started_line
+from agentctl.ports import InboxSink
 
 
-def owner_spawn(store, o_r, repo, fam, off, took, extra=()):
+def owner_spawn(store, o_r, repo, fam, off, took, extra=(), *, inbox: InboxSink):
     """Start (or restart, after it died) the family's owner: its worktree and notebook kept, the taken leases handed
     to it, its heartbeat taken for it (ONE START PER FAMILY), its wrapper detached. (ok, message)."""
     rec = read_record(owner_record_path(fam)) or {"family": fam, "restarts": -1}
@@ -47,7 +47,7 @@ def owner_spawn(store, o_r, repo, fam, off, took, extra=()):
     rec.update(pid=p.pid, process_start=process_start(p.pid))
     write_json(owner_record_path(fam), rec)
     line = owner_started_line(fam, restarted, p.pid, wt, off["picture"])
-    inbox_write("red", line, [], [], 0, cwd=wt)
+    inbox.write("red", line, [], [], 0, cwd=wt)
     return True, line
 
 

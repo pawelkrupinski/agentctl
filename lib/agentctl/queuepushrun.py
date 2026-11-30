@@ -11,13 +11,15 @@ from agentctl.landpatterns import RACE, REDGATE
 from agentctl.landrun import push_argv, push_bounds, run_watched, tool_env
 from agentctl.queueslots import queue_verdict, set_change
 from agentctl.queuepushfailed import PushFailure
+from agentctl.ports import InboxSink
 
 
 class ChangePush:
     """One checked, rebased change's push: what it is pushed as (`rebase`: its base, head, where it was checked, the checks
     its hook may skip), joined to `waiting` by `gate` or pushed and verified."""
 
-    def __init__(self, repo: str, d: str, e: dict[str, Any], tree: str, rebase: Any, clock: Any, st: Any, gate: Any) -> None:
+    def __init__(self, repo: str, d: str, e: dict[str, Any], tree: str, rebase: Any, clock: Any, st: Any, gate: Any, *, inbox: InboxSink) -> None:
+        self.inbox = inbox
         self.repo, self.d, self.e, self.tree, self.clock, self.st, self.gate = repo, d, e, tree, clock, st, gate
         self.base, self.head, self.where, self.skip = rebase.base, rebase.head, rebase.where, rebase.skip
         self.log_path = os.path.join(d, f"check-{e['id']}")
@@ -43,7 +45,7 @@ class ChangePush:
             set_change(self.st, self.d, e, "checked", cause="pushing",
                        event={"text": f"{e['id']}: the push raced or met a red gate: tried again"})
             return "checked"
-        return PushFailure(self.repo, self.d, e, self.clock, self.st).told(rc, out)
+        return PushFailure(self.repo, self.d, e, self.clock, self.st, inbox=self.inbox).told(rc, out)
 
     def _push_env(self) -> dict[str, str]:
         env: dict[str, str] = tool_env()

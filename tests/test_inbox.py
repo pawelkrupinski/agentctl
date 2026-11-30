@@ -5,6 +5,7 @@ import contextlib, io, json, os, signal, subprocess, sys, tempfile, time, unitte
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from test_agentctl import A, TOOL  # noqa: E402
+from harness import case_context  # noqa: E402
 
 
 class InboxTest(unittest.TestCase):
@@ -79,7 +80,7 @@ class InboxTest(unittest.TestCase):
             print("WATCH OK: Main #5 green, convergence #6 green")
             return 0
         with contextlib.redirect_stdout(io.StringIO()):
-            A.with_inbox("land", handler, None)
+            A.with_inbox("land", handler, None, inbox=case_context().inbox)
         waiting, final = self.entries()
         self.assertEqual(waiting["verdict"], "WAITING abc123 (1 change queued on waiting; entry e1)")
         self.assertEqual(final["verdict"], "WATCH OK: Main #5 green, convergence #6 green")
@@ -88,9 +89,9 @@ class InboxTest(unittest.TestCase):
     def test_entries_stay_in_write_order_when_the_sequence_passes_ten_under_a_standing_clock(self):
         # the id's sequence was unpadded: "-10-" sorted before "-9-", so the final verdict read before its WAITING line
         # whenever a worker process had written 9 entries before this one (a flake that moved with the test partition)
-        saved_inbox, saved_seq = list(A._process_inbox), A._inbox_seq
-        self.addCleanup(lambda: (A._process_inbox.__setitem__(slice(None), saved_inbox), setattr(A, "_inbox_seq", saved_seq)))
-        A._process_inbox[:] = [A.InboxWriter(saved_inbox[0].route, lambda: 1_800_000_000.0)]
+        saved_seq = A._inbox_seq
+        self.addCleanup(setattr, A, "_inbox_seq", saved_seq)
+        standing = A.InboxWriter(case_context().inbox.route, lambda: 1_800_000_000.0)
         A._inbox_seq = __import__("itertools").count(9)
 
         def handler(a):
@@ -98,7 +99,7 @@ class InboxTest(unittest.TestCase):
             print("LANDED abc123")
             return 0
         with contextlib.redirect_stdout(io.StringIO()):
-            A.with_inbox("land", handler, None)
+            A.with_inbox("land", handler, None, inbox=standing)
         self.assertEqual([e["final"] for e in self.entries()], [False, True])
 
     def test_a_land_that_ends_at_waiting_writes_it_once(self):
@@ -106,7 +107,7 @@ class InboxTest(unittest.TestCase):
             print("WAITING abc123 (entry e1, 2 in batch)")
             return 0
         with contextlib.redirect_stdout(io.StringIO()):
-            A.with_inbox("land", handler, None)
+            A.with_inbox("land", handler, None, inbox=case_context().inbox)
         self.assertEqual([e["verdict"] for e in self.entries()], ["WAITING abc123 (entry e1, 2 in batch)"])
 
     def test_a_crash_is_a_verdict_too(self):
@@ -114,7 +115,7 @@ class InboxTest(unittest.TestCase):
             print("LANDED abc123")
             raise RuntimeError("boom")
         with contextlib.redirect_stdout(io.StringIO()), self.assertRaises(RuntimeError):
-            A.with_inbox("watch", handler, None)
+            A.with_inbox("watch", handler, None, inbox=case_context().inbox)
         [e] = self.entries()
         self.assertEqual((e["verdict"], e["exit"]), ("crashed: RuntimeError: boom", 1))
 
@@ -130,44 +131,36 @@ class InboxTest(unittest.TestCase):
         [e] = self.entries()
         self.assertEqual((e["command"], e["verdict"], e["exit"]), ("wait", "ended by signal 15", 143))
 
-    def test_the_composition_root_routes_entries_through_the_alert_model_and_unwired_none_is_written(self):
+    def test_the_composition_root_routes_entries_through_the_alert_model_and_unrouted_none_is_written(self):
         """Review 2026-11-26 (C 5.2): unwired -- a module loaded without the composition root -- an entry was written as
-        a plain file, a second write path with no routing and no merge. Now the unwired writer refuses, loudly."""
+        a plain file, a second write path with no routing and no merge. Now an unrouted writer refuses, loudly."""
         seen, saved_write = [], A.alert_write
         A.alert_write = lambda rec, st: seen.append((rec["verdict"], st))
         try:
-            A._process_inbox[0].route({"verdict": "routed"})
+            A.process_inbox(A.Clock(), A.CurrentStore(A.process_store)).route({"verdict": "routed"})
         finally:
             A.alert_write = saved_write
         self.assertEqual([v for v, _st in seen], ["routed"], "the root's writer is the alert model's")
         self.assertIsNotNone(seen[0][1], "with the process's store")
-        saved = list(A._process_inbox)
-        A._process_inbox[:] = [A.InboxWriter(None, A.epoch_now)]
-        try:
-            with self.assertRaisesRegex(RuntimeError, "no inbox writer wired"):
-                A.inbox_write("wait", "run o/r#1: success", [], [], 0)
-        finally:
-            A._process_inbox[:] = saved
+        with self.assertRaisesRegex(RuntimeError, "no inbox writer wired"):
+            A.InboxWriter(None, A.epoch_now).write("wait", "run o/r#1: success", [], [], 0)
         self.assertEqual(self.entries(), [])
 
-    def test_an_entry_is_stamped_by_the_clock_the_composition_root_wired(self):
+    def test_an_entry_is_stamped_by_the_clock_the_composition_root_gave_its_writer(self):
         from fake_clock import FakeClock
         clock = FakeClock(t=1_700_000_000.0)
-        A.wire_collaborators(clock, A.CurrentStore(A.process_store))
-        try:
-            A.inbox_write("wait", "run o/r#1: success", [], [], 0)
-            self.assertNotEqual(A.inbox_write("wait", "run o/r#2: success", [], [], 0),
-                                A.inbox_write("wait", "run o/r#3: success", [], [], 0), "a standing clock: one id each")
-        finally:
-            A.wire_collaborators(A.Clock(), A.CurrentStore(A.process_store))
+        inbox = A.process_inbox(clock, A.CurrentStore(A.process_store))
+        inbox.write("wait", "run o/r#1: success", [], [], 0)
+        self.assertNotEqual(inbox.write("wait", "run o/r#2: success", [], [], 0),
+                            inbox.write("wait", "run o/r#3: success", [], [], 0), "a standing clock: one id each")
         e = min(self.entries(), key=lambda x: x["id"])
         self.assertEqual(e["at"], 1_700_000_000.0)
         self.assertTrue(e["id"].startswith("20231114T221320"), e["id"])
         self.assertTrue(e["time"].startswith("2023-11-14"), e["time"])
 
     def test_inbox_lists_unread_and_acks(self):
-        A.inbox_write("land", "WATCH RED: Main #9 test", [], [], 3)
-        A.inbox_write("wait", "run o/r#1: success", [], [], 0)
+        case_context().inbox.write("land", "WATCH RED: Main #9 test", [], [], 3)
+        case_context().inbox.write("wait", "run o/r#1: success", [], [], 0)
         code, out = self.run_main(["inbox", "--unread"])
         self.assertEqual(code, 0)
         self.assertEqual(len(out.splitlines()), 2)
@@ -183,7 +176,7 @@ class InboxTest(unittest.TestCase):
         """The owner, 2026-11-06: "why is there always 30 unread in inbox" -- the status line counted the listing, whose
         default --limit is 30; the real count was 44."""
         for i in range(35):
-            A.inbox_write("wait", f"run o/r#{i}: success", [], [], 0)
+            case_context().inbox.write("wait", f"run o/r#{i}: success", [], [], 0)
         code, out = self.run_main(["inbox", "--unread", "--count"])
         self.assertEqual((code, out.strip()), (0, "35"))
 
@@ -196,13 +189,13 @@ class InboxTest(unittest.TestCase):
             subprocess.run(["git", "init", "-q", wt], check=True)
         try:
             os.environ["CLAUDE_CODE_SESSION_ID"] = "session-mine"
-            own = A.inbox_write("land", "LANDED aaaaaaa", [], [], 0, reply=True)
+            own = case_context().inbox.write("land", "LANDED aaaaaaa", [], [], 0, reply=True)
             os.environ["CLAUDE_CODE_SESSION_ID"] = "session-other"
-            in_my_tree = A.inbox_write("land", "WATCH RED: Main #9 test", [], [], 3, cwd=os.path.join(mine_wt, "sub"),
+            in_my_tree = case_context().inbox.write("land", "WATCH RED: Main #9 test", [], [], 3, cwd=os.path.join(mine_wt, "sub"),
                                        reply=True)
-            theirs = A.inbox_write("land", "NOT LANDED: theirs", [], [], 1, cwd=other_wt, reply=True)
+            theirs = case_context().inbox.write("land", "NOT LANDED: theirs", [], [], 1, cwd=other_wt, reply=True)
             # another item of theirs (one live alert per item: a second NOT LANDED of that worktree would merge into it)
-            named = A.inbox_write("land", "WATCH RED: Main #10 named", [], [], 1, cwd=other_wt, reply=True)
+            named = case_context().inbox.write("land", "WATCH RED: Main #10 named", [], [], 1, cwd=other_wt, reply=True)
             os.environ["CLAUDE_CODE_SESSION_ID"] = "session-mine"
             os.chdir(mine_wt)
             _, out = self.run_main(["inbox", "--unread", "--ack"])
@@ -257,7 +250,7 @@ class InboxTest(unittest.TestCase):
             raise SystemExit("agentctl: could not read the movies AGENTCTL_STORE_TOKEN from the vault")
         with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()), \
                 self.assertRaises(SystemExit):
-            A.with_inbox("watch", handler, None)
+            A.with_inbox("watch", handler, None, inbox=case_context().inbox)
         [e] = self.entries()
         self.assertEqual(e["verdict"], "exited: could not read the movies AGENTCTL_STORE_TOKEN from the vault")
         self.assertEqual((e["exit"], e["kind"]), (1, "UNKNOWN"))
@@ -267,7 +260,7 @@ class InboxTest(unittest.TestCase):
             A.print_error("watch: the runs could not be listed")
             return 1
         with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
-            A.with_inbox("watch", handler, None)
+            A.with_inbox("watch", handler, None, inbox=case_context().inbox)
         [e] = self.entries()
         self.assertEqual(e["verdict"], "exit 1 with no verdict line; it said last: watch: the runs could not be listed")
         self.assertNotIn("(no output)", e["verdict"])
@@ -285,7 +278,7 @@ class InboxTest(unittest.TestCase):
             return 0
         try:
             with contextlib.redirect_stdout(io.StringIO()):
-                A.with_inbox("watch", handler, None)
+                A.with_inbox("watch", handler, None, inbox=case_context().inbox)
         finally:
             os.chdir(here)
         [e] = self.entries()
@@ -308,8 +301,8 @@ class InboxTest(unittest.TestCase):
             del os.environ["AGENTCTL_INBOX_POLL"]
 
     def test_inbox_wait_prints_an_unread_entry_of_its_kinds(self):
-        A.inbox_write("watch", "WATCH OK: Main #5 green", [], [], 0)
-        red = A.inbox_write("watch", "WATCH RED: Main #9 test", [], [], 3)
+        case_context().inbox.write("watch", "WATCH OK: Main #5 green", [], [], 0)
+        red = case_context().inbox.write("watch", "WATCH RED: Main #9 test", [], [], 3)
         code, out = self.wait("--timeout", "5")
         self.assertEqual(code, 0)
         self.assertIn(f"{red} UNREAD watch", out)
@@ -317,8 +310,8 @@ class InboxTest(unittest.TestCase):
         self.assertFalse(any(e["read"] for e in self.entries()), "wait does not ack: the orchestrator acks once routed")
 
     def test_inbox_wait_ignores_other_kinds_and_read_entries(self):
-        A.inbox_write("watch", "WATCH OK: Main #5 green", [], [], 0)
-        eid = A.inbox_write("watch", "WATCH RED: Main #9 test", [], [], 3)
+        case_context().inbox.write("watch", "WATCH OK: Main #5 green", [], [], 0)
+        eid = case_context().inbox.write("watch", "WATCH RED: Main #9 test", [], [], 3)
         self.run_main(["inbox", eid, "--ack"])
         code, out = self.wait("--timeout", "0.2")
         self.assertEqual(code, 2, out)
@@ -330,9 +323,9 @@ class InboxTest(unittest.TestCase):
         """2026-11-19: an owner entry (issue 55799d's alert) sat unread a day -- `--since-ack` took the NEWEST ack's time
         as a floor, and the orchestrator acks one id at a time, so every later-acked entry hid the older unread one.
         Unread is per entry: an entry not acknowledged wakes the watcher whatever was acked after it."""
-        old = A.inbox_write("watch", "WATCH RED: Main #1 old", [], [], 3)
+        old = case_context().inbox.write("watch", "WATCH RED: Main #1 old", [], [], 3)
         time.sleep(0.02)
-        newer = A.inbox_write("watch", "WATCH RED: Main #2 newer", [], [], 3)
+        newer = case_context().inbox.write("watch", "WATCH RED: Main #2 newer", [], [], 3)
         self.run_main(["inbox", newer, "--ack"])
         code, out = self.wait("--since-ack", "--timeout", "5")
         self.assertEqual(code, 0, out)
@@ -342,12 +335,12 @@ class InboxTest(unittest.TestCase):
     def test_rearming_the_watcher_prints_the_backlog_at_once(self):
         """An orchestrator re-arming its watcher (after a compaction, a restart) is shown every unread entry there and
         then -- once per arming, the one-shot and the streaming one alike -- never only what arrives later."""
-        first = A.inbox_write("watch", "WATCH RED: Main #1 test", [], [], 3)
-        second = A.inbox_write("land", "NOT LANDED: the checks failed", [], [], 1)
+        first = case_context().inbox.write("watch", "WATCH RED: Main #1 test", [], [], 3)
+        second = case_context().inbox.write("land", "NOT LANDED: the checks failed", [], [], 1)
         for n in range(2):  # armed; a newer entry routed and acked; armed again: the same backlog
             if n:
                 time.sleep(0.02)
-                self.run_main(["inbox", A.inbox_write("watch", "WATCH RED: Main #3 routed", [], [], 3), "--ack"])
+                self.run_main(["inbox", case_context().inbox.write("watch", "WATCH RED: Main #3 routed", [], [], 3), "--ack"])
             code, out = self.wait("--since-ack", "--timeout", "5")
             self.assertEqual(code, 0, out)
             self.assertIn(first, out)
@@ -383,7 +376,7 @@ class InboxTest(unittest.TestCase):
 
     def test_inbox_wait_wakes_on_a_new_entry(self):
         import threading
-        t = threading.Timer(0.3, lambda: A.inbox_write("land", "NOT LANDED: the checks failed", [], [], 1))
+        t = threading.Timer(0.3, lambda: case_context().inbox.write("land", "NOT LANDED: the checks failed", [], [], 1))
         t.start()
         t0 = time.time()
         code, out = self.wait("--timeout", "10")

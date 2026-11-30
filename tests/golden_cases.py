@@ -10,9 +10,9 @@ ONLY THE CASE'S OWN THREAD IS THE CASE (2026-11-26, tests #289 / #285): a call t
 earlier test left running in the worker, reading a knob or the clock -- is not recorded and draws nothing; it reaches
 the real collaborator (a Probe's: None). Recorded, it moved park_duty's and refresh_pinned_recording's digests in one
 suite run in many."""
-import contextlib, hashlib, json, os, random, sys, threading, time
+import contextlib, dataclasses, functools, hashlib, inspect, json, os, random, sys, threading, time
 from unittest import mock
-from harness import WiredMachine, case_context  # noqa: E402
+from harness import _CASE_CONTEXT as harness_context, WiredMachine, case_context  # noqa: E402
 
 
 # The memos digests were recorded WITH, as call data (they moved to caches.py before this rule): every other memo is not
@@ -73,10 +73,26 @@ class Probe:
         return f"<{self._name}>"
 
 
+class CaseInbox:
+    """The inbox writer a case hands the function under test (ports.InboxSink): the case's own context's, unrecorded,
+    until the case fakes "inbox_write" -- then each entry is that recorded fake's call, under the name the digests were
+    recorded with when the writer was the process-wide `inbox_write`."""
+
+    def __init__(self, write, real):
+        self.write, self.real = write, real
+
+    def ack(self, ids):
+        return self.real.ack(ids)  # the entries a closed condition wrote: acked in the case's inbox directory
+
+    def __repr__(self):
+        return "<inbox>"
+
+
 class Case:
     def __init__(self, A, seed):
         self.A, self.rng, self.log, self.saved, self.attrs = A, random.Random(seed), [], {}, []
         self.thread = threading.get_ident()
+        self.inbox = CaseInbox(case_context().inbox.write, case_context().inbox)
 
     def recorded(self, name, gen, real=None):
         def fake(*a, **k):
@@ -87,6 +103,10 @@ class Case:
             # before the context was passed (docs/design/contexts.md); nor is the machine probe a call reads
             # (lib/agentctl/machine.py), by keyword or by position
             k.pop("ctx", None)
+            # nor is the inbox writer a call takes (ports.InboxSink): the digests were recorded when it was process-wide
+            if k.get("inbox") is self.inbox or k.get("inbox") is case_context().inbox:
+                del k["inbox"]
+            a = tuple(x for x in a if x is not self.inbox)
             k.pop("known", None)  # a memo the context owns (caches.py): no more call data than the context
             if k.get("runs") is case_context().runs:  # the CI reader a function takes as `runs` once took as `ctx`
                 del k["runs"]
@@ -116,6 +136,9 @@ class Case:
         return fake
 
     def fake(self, name, gen):
+        if name == "inbox_write":  # the writer is a parameter now: the case's inbox records it under its old name
+            self.inbox = CaseInbox(self.recorded(name, gen), self.inbox.real)
+            return
         self.saved.setdefault(name, getattr(self.A, name))
         setattr(self.A, name, self.recorded(name, gen, self.saved[name]))
 
@@ -141,17 +164,31 @@ class Case:
             setattr(obj, attr, value)
 
 
+def takes_inbox(fn):
+    try:
+        return "inbox" in inspect.signature(fn).parameters
+    except (TypeError, ValueError):
+        return False
+
+
 def outcome(A, seed, build, fn_of):
     """One case: build(case) fakes and returns the args; fn_of(A) the function under test. -> the digest line."""
     case = Case(A, seed)
+    context = list(harness_context)
     try:
         args = build(case)
+        # the case's inbox is its context's too: a call handed `case_context().inbox` writes through the case's fake
+        harness_context[:] = [dataclasses.replace(case_context(), inbox=case.inbox)]
         try:
-            result = ["ok", stable(fn_of(A)(*args))]
+            fn = fn_of(A)
+            if takes_inbox(fn):  # it writes the inbox: the case's writer (CaseInbox)
+                fn = functools.partial(fn, inbox=case.inbox)
+            result = ["ok", stable(fn(*args))]
         except Exception as e:  # an exception IS an outcome
             result = ["raised", type(e).__name__, str(e)[:80]]
         return json.dumps([case.log, result], sort_keys=True)
     finally:
+        harness_context[:] = context
         case.restore()
 
 

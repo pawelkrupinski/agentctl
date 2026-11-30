@@ -71,7 +71,7 @@ def run_watch(module, script):
             "watch_look": watch_look, "watch_verdict": watch_verdict,
             "print_error": lambda text: log.append(f"err {text}"),
             "ci_why": lambda o_r, n, repo=None, store=None, **_reads: log.append(f"ci_why {o_r} {n}") or (0, "THE WHY"),
-            "restart_if_changed": lambda restarts, owners: log.append(f"restart {owners}"),
+            "restart_if_changed": lambda restarts, owners, inbox=None: log.append(f"restart {owners}"),
             "iso_at": lambda t: t - 1000.0, "age_since": lambda t: f"{t:g}s after the start",
         }.items():
             stack.enter_context(mock.patch.object(module, name, fake))
@@ -79,7 +79,7 @@ def run_watch(module, script):
         stack.enter_context(contextlib.redirect_stdout(out))
         claim = FakeClaim(log) if script.get("claim") else None
         rc = module._watch("REPO", "abcdef0123456789", 900.0, "o/r", FLOWS, "OWN", clock, script.get("fixes", ()), claim,
-                           store=None, code_restart=case_context().caches.code_restart, missing_row_said=case_context().caches.missing_row_said, never_green_at=case_context().caches.never_green_at, retired=case_context().caches.retired, runs=case_context().runs)
+                           store=None, code_restart=case_context().caches.code_restart, missing_row_said=case_context().caches.missing_row_said, never_green_at=case_context().caches.never_green_at, retired=case_context().caches.retired, runs=case_context().runs, inbox=case_context().inbox)
     return rc, log, out.getvalue()
 
 

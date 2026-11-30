@@ -6,7 +6,7 @@ from agentctl.batchitem import batch_move, new_batch
 from agentctl.queuebatchfirst import DEEP_BATCHES, check_tree_slot_free
 from agentctl.batchmembers import batch_kind
 from agentctl.changekind import facts_for
-from agentctl.ports import RunsReader, TimeSource
+from agentctl.ports import InboxSink, RunsReader, TimeSource
 from agentctl.batchselect import push_candidates
 from agentctl.backlogselect import backlog_candidates
 
@@ -27,7 +27,7 @@ def batch_candidates(it: Any, depth: Any, push: Callable[[], list[dict[str, Any]
 
 def batch_formed(repo: str, d: str, st: Any, t: float, it: Any, reds: Any, depth: Any, *, runs: RunsReader,
                  clock: TimeSource, tick_facts: dict[str, Any], production: dict[str, bool], kept_known: dict[Any, Any],
-                 identity_known: dict[Any, Any], overlap_known: dict[Any, Any]) -> tuple[Any, list[dict[str, Any]], str, list[str]]:
+                 identity_known: dict[Any, Any], overlap_known: dict[Any, Any], inbox: InboxSink) -> tuple[Any, list[dict[str, Any]], str, list[str]]:
     """(the batch, its ready members, its depth, acts) for a pass with no waiting change: THE PUSH BATCH (checked changes,
     each owing a verify round) before THE BACKLOG BATCH (queued changes). A new batch is made only with a check tree free
     for it (an assembling batch waiting for one holds every solo check behind it, and is held itself past its 5-min
@@ -36,9 +36,9 @@ def batch_formed(repo: str, d: str, st: Any, t: float, it: Any, reds: Any, depth
     push, ready = batch_candidates(
         it, depth,
         lambda: push_candidates(repo, d, reds, st, t, facts, clock=clock, identity_known=identity_known, kept_known=kept_known,
-                                overlap_known=overlap_known, production=production, runs=runs, tick_facts=tick_facts),
+                                overlap_known=overlap_known, production=production, runs=runs, tick_facts=tick_facts, inbox=inbox),
         lambda: backlog_candidates(repo, d, reds, st, t, facts, clock=clock, identity_known=identity_known,
-                                   overlap_known=overlap_known, production=production, runs=runs, tick_facts=tick_facts))
+                                   overlap_known=overlap_known, production=production, runs=runs, tick_facts=tick_facts, inbox=inbox))
     if not it:
         if not ready or not check_tree_slot_free(st, repo, d):
             return None, ready, depth, []

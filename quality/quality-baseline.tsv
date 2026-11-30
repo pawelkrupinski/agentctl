@@ -8,3 +8,16 @@ limit	method-lines	50
 limit	file-lines	500
 limit	copies	0
 limit	cycle	0
+copies	checkpass|checkround	2
+copies	clihandlerslanding|slots	2
+copies	inboxentry|ports	2
+copies	landawait|watchcmd	2
+copies	landchecks|landdryprecheck	2
+copies	landloop	2
+copies	landloop|landworktree	3
+copies	landqueued|landuntil	2
+copies	landsubmit	2
+copies	queuechangewaits|queuequeuedhold	2
+copies	queuediff	2
+copies	redfixinvariant|statuspage	2
+copies	waiting	2

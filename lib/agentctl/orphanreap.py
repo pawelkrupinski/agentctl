@@ -2,16 +2,16 @@
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
 from typing import Any
-from agentctl.inboxentry import inbox_write
 from agentctl.fixersession import bg_stop
 from agentctl.fixerdispatchblock import claude_cli
 from agentctl.redrecord import lease_is_live
 from agentctl.leases import LeaseStore, lease_meta
 from agentctl.orphanspent import bg_reap_spent
 from agentctl.orphanwork import holder_work
+from agentctl.ports import InboxSink
 
 
-def red_reap_orphans(store: LeaseStore, t: float) -> list[str]:
+def red_reap_orphans(store: LeaseStore, t: float, *, inbox: InboxSink) -> list[str]:
     """The laptop's tick: every live laptop-held fixer and owner lease whose holder is not at work is revoked
     (`ORPHANED: <why>`) -- the red offered again at once, its wrapper's next renewal lost. An orphaned fixer's session,
     if any still runs, is stopped (its wrapper is gone)."""
@@ -23,13 +23,13 @@ def red_reap_orphans(store: LeaseStore, t: float) -> list[str]:
         ok, why = holder_work(row, t, cache)
         if ok is not False:
             continue
-        line = revoke_orphan(store, row, why)
+        line = revoke_orphan(store, row, why, inbox=inbox)
         if line:
             acts.append(line)
     return acts + bg_reap_spent(t)
 
 
-def revoke_orphan(store: Any, row: Any, why: str) -> str | None:
+def revoke_orphan(store: Any, row: Any, why: str, *, inbox: InboxSink) -> str | None:
     """Revoke the orphaned lease `row` (stopping its background session when its wrapper is gone) and tell the inbox;
     the line told, or None when the store did not revoke it."""
     if not store.revoke(row["name"], f"ORPHANED: {row['holder']} holds it with no work ({why})"):
@@ -38,7 +38,7 @@ def revoke_orphan(store: Any, row: Any, why: str) -> str | None:
     if "wrapper" in why and "gone" in why and m.get("bg_id"):
         bg_stop(claude_cli(), m["bg_id"])
     line = f"RED ORPHANED LEASE: {row['name']} ({row['holder']}): {why}: revoked, offered again"
-    inbox_write("red", line, [line], [], 1)
+    inbox.write("red", line, [line], [], 1)
     return line
 
 

@@ -5,7 +5,7 @@ import contextlib, io, json, os, subprocess, sys, tempfile, time, unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-from harness import fixed_machine  # noqa: E402
+from harness import case_context, fixed_machine  # noqa: E402
 from test_agentctl import A, StallSamples, TOOL  # noqa: E402
 
 DAY = 86400
@@ -58,12 +58,12 @@ class AdjustCapTest(unittest.TestCase):
                     for r in runs(6, 3, 300, pressure=85):
                         f.write(json.dumps(r) + "\n")
                 now = time.time()
-                line = A.maybe_adjust_cap(36.0, now)
+                line = A.maybe_adjust_cap(36.0, now, inbox=case_context().inbox)
                 self.assertIn("CHECK CAP 3 -> 2", line)
                 self.assertEqual(A.checks_cap(36.0), 2)
                 self.assertIn("CHECK CAP 3 -> 2", open(os.path.join(A.checks_dir(), "adjust.log")).read())
                 self.assertEqual([e["command"] for e in A.inbox_entries()], ["checks"])
-                self.assertIsNone(A.maybe_adjust_cap(36.0, now), "at most once a day")
+                self.assertIsNone(A.maybe_adjust_cap(36.0, now, inbox=case_context().inbox), "at most once a day")
                 os.environ["AGENTCTL_MAX_CHECKS"] = "4"
                 self.assertEqual(A.checks_cap(36.0), 4)
             finally:
@@ -109,7 +109,7 @@ class SlotTest(unittest.TestCase):
     def take(self):
         err = io.StringIO()
         with contextlib.redirect_stderr(err):
-            with A.check_slot("/repo", "land test", machine=self.m) as slot:
+            with A.check_slot("/repo", "land test", machine=self.m, inbox=case_context().inbox) as slot:
                 slot.done(0, "")
         return err.getvalue()
 
@@ -136,13 +136,13 @@ class SlotTest(unittest.TestCase):
     def test_a_red_fix_skips_the_check_cap(self):
         self.holder(30)
         t0 = time.time()
-        with A.check_slot("/repo", "land fix", "red", machine=self.m) as slot:
+        with A.check_slot("/repo", "land fix", "red", machine=self.m, inbox=case_context().inbox) as slot:
             self.assertEqual(slot.env({})["KINOWO_GOV_CLASS"], "red")
         self.assertLess(time.time() - t0, 5)
 
     def test_a_checks_ticket_carries_its_hooks_cores(self):
         """The hook's sbt-warm calls take no cores ticket of their own: the check's is charged them (2026-11-18)."""
-        with A.check_slot("/repo", "land x", machine=self.m) as slot:
+        with A.check_slot("/repo", "land x", machine=self.m, inbox=case_context().inbox) as slot:
             self.assertEqual(slot.env({})["KINOWO_GOV_CPU_HELD"], "1")
             self.assertEqual(slot.ticket.rec["cores"], A.GOV_JOB_CORES["check"])
 

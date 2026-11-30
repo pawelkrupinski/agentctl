@@ -13,6 +13,7 @@ import json
 import os
 import time
 from agentctl.checkcap import maybe_adjust_cap
+from agentctl.ports import InboxSink
 
 
 class Slot:
@@ -43,7 +44,7 @@ class Slot:
 
 
 @contextlib.contextmanager
-def check_slot(repo, label, cls="check", *, machine):
+def check_slot(repo, label, cls="check", *, machine, inbox: InboxSink):
     """Hold a check ticket of the governor for a pre-commit check run (waiting, with a line saying why, until it is
     admitted). Records the run in runs.jsonl and adjusts the cap afterwards."""
     slot = Slot(label, cls, machine=machine)
@@ -60,7 +61,7 @@ def check_slot(repo, label, cls="check", *, machine):
         record_check(slot, time.monotonic() - slot.t0)  # wall: waits on and times real processes and threads
         slot.ticket.release()
         try:
-            maybe_adjust_cap(machine.ram_gb(), epoch_now())
+            maybe_adjust_cap(machine.ram_gb(), epoch_now(), inbox=inbox)
         except (OSError, ValueError, KeyError) as e:  # the cap's files unreadable: kept as it was
             print_error(f"could not adjust the check cap: {e}")
 

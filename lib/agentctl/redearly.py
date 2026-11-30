@@ -6,22 +6,22 @@ from typing import Any
 from agentctl.statefile import note_failure
 from agentctl.timefmt import ts
 from agentctl.allowedpaths import allowed_path
-from agentctl.inboxentry import inbox_write
 from agentctl.redrecord import lease_is_live, red_lease, red_what
 from agentctl.leases import lease_meta
 from agentctl.red import red_close
 from agentctl.redopen import red_culprit_search
 from agentctl.redearlyread import early_fate
+from agentctl.ports import InboxSink
 
 
-def early_opened(it: dict[str, Any], acts: list[str]) -> dict[str, Any]:
+def early_opened(it: dict[str, Any], acts: list[str], *, inbox: InboxSink) -> dict[str, Any]:
     """A red just opened: when early, the owner told (the author's offer tells the lander's session)."""
     d = it["data"]
     if d.get("early"):
         line = (f"RED EARLY: {red_what(d)} failed while run #{d['early'].get('number')} is still in progress: "
                 f"{str(d.get('line') or '')[:200]} -- dispatched now; other jobs may still fail, and blame and revert "
                 "wait for the run's verdict")
-        inbox_write("red", line, [line], [], 0)
+        inbox.write("red", line, [line], [], 0)
         acts.append(line)
     return it
 
@@ -43,7 +43,7 @@ def early_attach(store: Any, it: dict[str, Any], ob: dict[str, Any], repo: str |
 
 
 def early_unobserved(store: Any, it: dict[str, Any], obs: dict[str, Any] | None, snap: dict[str, Any] | None,
-                     repo: str | None, o_r: str, t: float) -> list[str]:
+                     repo: str | None, o_r: str, t: float, *, inbox: InboxSink) -> list[str]:
     """An early red this tick does not observe: withdrawn or settled (early_fate); [] for any other red."""
     if obs is None or not it["data"].get("early") or it["data"]["key"] in obs:
         return []
@@ -52,7 +52,7 @@ def early_unobserved(store: Any, it: dict[str, Any], obs: dict[str, Any] | None,
     if fate == "settle":
         return early_settle(store, it, {}, repo, o_r, t, why)
     if fate == "withdraw":
-        red_close(store, it, "cleared", f"EARLY RED WITHDRAWN: {why}; stand down -- no blame and no revert")
+        red_close(store, it, "cleared", f"EARLY RED WITHDRAWN: {why}; stand down -- no blame and no revert", inbox=inbox)
         return [f"withdrew early red {red_what(it['data'])}: {why}"]
     return []
 

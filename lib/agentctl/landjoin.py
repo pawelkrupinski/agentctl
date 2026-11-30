@@ -2,21 +2,21 @@
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
 import os
+from typing import Any, Callable
 from agentctl.filelock import fcntl
 from agentctl.ids import stamp
 from agentctl.timefmt import ts
 from agentctl.core import branch_of, remote
 from agentctl.waitingdir import ChangeRecords, waiting_state
-from agentctl.redfixes import fixes_of
 from agentctl.waiting import note_waiting, waiting_commits
 from agentctl.processorlink import offer_token, spawn_waiting_processor
 from agentctl.waitingcancel import supersede_older_waiting
 
 
-def join(st, repo, log_path, a, head, *, runs):
+def join(st, repo, log_path, a, head, fixes: Callable[[list[str]], Any]):
     """The change (its own checks passed, synced onto main at head) waits for main to turn green: a `waiting` entry
     (design §14.1: no branch, no worktree -- the batch is computed at green, in a check tree). Prints `WAITING <head>
-    (entry <id>, n waiting)`."""
+    (entry <id>, n waiting)`. fixes: the `Fixes-Red:` values its commits name (redfixes.fixes_of)."""
     d, _clone, _wt = waiting_state(repo)
     commits = waiting_commits(repo, f"{remote()}/main", head)
     branch = branch_of(repo)
@@ -26,7 +26,7 @@ def join(st, repo, log_path, a, head, *, runs):
         eid = f"{stamp('entry')}-{os.path.basename(repo)}-{seq}"
         supersede_older_waiting(st, d, repo, branch, eid)
         e = {"id": eid, "seq": seq, "worktree": repo, "branch": branch, "head": head, "commits": commits,
-             "fixes": sorted(fixes_of(repo, commits, st, runs=runs)), "status": "waiting", "created": ts(), "tip": head,
+             "fixes": sorted(fixes(commits)), "status": "waiting", "created": ts(), "tip": head,
              "follow": bool(getattr(a, "follow", False))}
         ChangeRecords(st, d).save(e)
     print(note_waiting(st, d, log_path, head, e["id"]), flush=True)

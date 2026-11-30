@@ -62,7 +62,7 @@ class OwnedTest(unittest.TestCase):
             case.put("time", types.SimpleNamespace(time=lambda: now[0], sleep=case.recorded("sleep", sleep)))
             case.fake("env_number", lambda rng, name, default: rng.choice([3, 15]))
             case.fake("print_error", lambda rng, m: None)
-            case.fake("restart_if_changed", lambda rng, owned: None)
+            case.fake("restart_if_changed", lambda rng, owned, inbox=None: None)
             waiters = [FakeWaiter(case, f"w{i}") for i in range(r.randint(0, 3))]
             return (waiters, r.choice([2, 9, 40, 200]), r.choice([1, 5, 20]), r.choice([5, 30, 60]))
 
@@ -71,7 +71,7 @@ class OwnedTest(unittest.TestCase):
                 out = io.StringIO()
                 with contextlib.redirect_stdout(out):
                     try:
-                        rc = A.wait_all(*args, case_context().caches.code_restart)
+                        rc = A.wait_all(*args, case_context().caches.code_restart, inbox=case_context().inbox)
                     except BaseException as e:
                         rc = type(e).__name__
                 return rc, out.getvalue()
@@ -188,7 +188,7 @@ class BlameRecordsTest(unittest.TestCase):
 
             def run():
                 try:
-                    return A.blame_withdraw(st, it, r.choice(["wrong", "stale"]), r.choice([None, "/m/repo", "/m/gone"]))
+                    return A.blame_withdraw(st, it, r.choice(["wrong", "stale"]), r.choice([None, "/m/repo", "/m/gone"]), inbox=case_context().inbox)
                 finally:
                     os.path.isdir = real
             return (run,)
@@ -257,7 +257,10 @@ class NetWatchTest(unittest.TestCase):
             case.fake("launchctl_kick", lambda rng: None)
             return ("store", r.choice([None, 1000.0, 1050.0, 1200.0, 60.5, 61.0]), probe, r.choice([None, kick]), uplink)
 
-        check(self, "tunnel_watch", build, lambda A: A.tunnel_watch, 10000)
+        def watch(A):  # a None time was the process clock's (epoch_now) inside it; the cycle's time is its caller's now
+            return lambda store, now_, *rest: A.tunnel_watch(store, A.epoch_now() if now_ is None else now_, *rest,
+                                                             inbox=case_context().inbox)
+        check(self, "tunnel_watch", build, watch, 10000)
 
 
 if __name__ == "__main__":

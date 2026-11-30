@@ -6,16 +6,17 @@ from agentctl.procs import process_start
 from agentctl.fixerknobs import knob_bg_poll
 from agentctl.hostsleep import keep_awake
 from agentctl.owners import owner_record_path
-from agentctl.fixerprompt import FIXER_IDENTITY_ENV
+from agentctl.fixeridentity import FIXER_IDENTITY_ENV
 from agentctl.fixerdispatchblock import claude_cli
 from agentctl.ownerclaim import owner_claim_heartbeat
 from agentctl.ownerwrapper import OwnerWrapper
+from agentctl.ports import InboxSink
 import os
 import time
 from typing import Any
 
 
-def red_owner(a: Any, st: Any) -> int:
+def red_owner(a: Any, st: Any, *, inbox: InboxSink) -> int:
     """THE OWNER'S WRAPPER (detached; `agentctl red owner --family F`): see OwnerWrapper."""
     fam = a.family
     path = owner_record_path(fam)
@@ -29,5 +30,5 @@ def red_owner(a: Any, st: Any) -> int:
     keep_awake()  # the laptop must not idle-sleep past OWNER_TTL under a held heartbeat (host_slept)
     env = {k: v for k, v in os.environ.items() if k not in FIXER_IDENTITY_ENV and k != "AGENTCTL_DETACHED"}
     OwnerWrapper(st, fam, rec, hb, path=path, me=me, env=env, cli=claude_cli(), sleep=time.sleep,  # wall: waits on and times real processes
-                 poll=knob_bg_poll()).run()
+                 poll=knob_bg_poll(), inbox=inbox).run()
     return 0

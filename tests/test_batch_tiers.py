@@ -79,7 +79,7 @@ class TiersTest(test_generated.GeneratedQueueTest):
         facts = A.queue_facts(A.gate_reds(self.r.path, runs=case_context().runs, missing_row_said=case_context().caches.missing_row_said), st)
         batchable = lambda entry: A.backlog_batchable(st, self.r.path, self.d, entry, now, facts, clock=case_context().clock,
                 identity_known=case_context().caches.identity_known, production=case_context().caches.production,
-                runs=case_context().runs)
+                runs=case_context().runs, inbox=case_context().inbox)
         self.assertIsNone(A.overlap_hold(st, self.r.path, self.d, self.entry(ey), [self.entry(eo), self.entry(ey)], facts, now,
                                          overlap_known=case_context().caches.overlap_known, batchable=batchable),
                           "nothing holds it behind scrapers-2")

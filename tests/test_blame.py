@@ -8,6 +8,7 @@ import json, os, stat, sys, time, unittest
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from test_agentctl import A, sh  # noqa: E402
+from harness import case_context  # noqa: E402
 from test_red import run, FAIL_LINE, MOVIES  # noqa: E402
 from test_reds import RedsBase  # noqa: E402
 
@@ -466,7 +467,7 @@ class RevertTest(BlameBase):
         for row in self.st.list("red/"):  # its first holder gone
             self.st.revoke(row["name"], "test")
         took = self.st.take(off["id"], "laptop:fixer:test", 900, 3600, meta={"kind": "fixer", "tier": off["tier"]})
-        A.red_spawn(self.st, MOVIES, self.r.path, off, took)  # what the dispatcher starts for the next fixer
+        A.red_spawn(self.st, MOVIES, self.r.path, off, took, inbox=case_context().inbox)  # what the dispatcher starts for the next fixer
         [rl] = self.lands
         self.assertIn(f"Relands-Change: ch-a", sh(rl, "git", "log", "-1", "--format=%B"))
         self.assertTrue(os.path.exists(os.path.join(rl, "a.txt")))  # the change is back

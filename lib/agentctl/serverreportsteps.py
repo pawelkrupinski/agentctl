@@ -1,16 +1,17 @@
 # agentctl, part `serverreportsteps`: the server tick's closing steps: the timeline, the quiet deadlines and the stats pass
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
+from functools import partial
 from typing import Any
 from typing import Callable, Sequence
 from agentctl.statemachines import StaleVersion, TerminalState, machine_state
 from agentctl.clock import Clock
 from agentctl.repos import slug
 from agentctl.waitingdir import logged, wlog
-from agentctl.inboxentry import inbox_write
 from agentctl.timelinecmd import timeline_step
 from agentctl.stats import maybe_stats_pass
 from agentctl.checkpoll import remote_run_jobs
+from agentctl.ports import InboxSink
 
 
 # WHO MOVES EACH MACHINE PAST ITS DEADLINE (2026-11-12, issue 20261111T124954-ec04bd: `issue` and `lander` had a
@@ -53,15 +54,15 @@ def tick_quiet_deadlines(st, now_=None):
     return did
 
 
-def owner_summary(line: str, sinks: list[str]) -> None:
+def owner_summary(line: str, sinks: list[str], *, inbox: InboxSink) -> None:
     """The weekly time-sinks summary, to the owner's inbox."""
-    inbox_write("analyze", line, [line], sinks, 0)
+    inbox.write("analyze", line, [line], sinks, 0)
 
 
 def report_steps(repo: str, d: str, shared: Callable[[Callable[[], Any]], Callable[[], Any]], clock: Clock,
-                 store: Any) -> Sequence[tuple[str, Callable[[], Any]]]:
+                 store: Any, inbox: InboxSink) -> Sequence[tuple[str, Callable[[], Any]]]:
     """The tick's closing steps: the timeline, the quiet deadlines and the stats pass."""
-    return (("timeline", lambda: logged(d, timeline_step(store, clock.time(), owner_summary,
+    return (("timeline", lambda: logged(d, timeline_step(store, clock.time(), partial(owner_summary, inbox=inbox),
                                                          lambda run: remote_run_jobs(slug(repo), run), clock.sleep))),
             ("quiet deadlines", lambda: [wlog(d, f"tick: {x}") for x in tick_quiet_deadlines(store)]),
             ("stats", shared(lambda: maybe_stats_pass(repo, d, clock, store))))

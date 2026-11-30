@@ -7,7 +7,8 @@ from agentctl.fixerdispatchblock import claude_cli, interactive_mode
 from agentctl.redrepos import red_owner_only
 from agentctl.sessionroll import fixer_rollover
 from agentctl.redland import sync_brief
-from agentctl.fixerprompt import FIXER_IDENTITY_ENV, fixer_prompt
+from agentctl.fixeridentity import FIXER_IDENTITY_ENV
+from agentctl.fixerprompt import fixer_prompt
 from agentctl.fixertask import OWNER_ONLY_DENIED
 from typing import Any
 

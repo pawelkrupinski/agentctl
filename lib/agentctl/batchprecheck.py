@@ -9,6 +9,7 @@ from agentctl.waiting import batch_order, must_wait
 from agentctl.batch import waiting_batch_max
 from agentctl.batchexecutor import spawn_batch_executor
 from agentctl.batchtree import assemble
+from agentctl.ports import InboxSink
 
 
 # THE BATCH IS THE MECHANISM (the owner, 2026-11-20: "batching waiting changes ... structurally, not just now"). While
@@ -35,10 +36,10 @@ def precheck_stands(it: Any, order: Any) -> Any:
         or (it["data"].get("precheck_failed") or [None])[1:] == ids
 
 
-def red_precheck(repo, d, st, it, waiting, reds, *, production, runs, tick_facts):
+def red_precheck(repo, d, st, it, waiting, reds, *, production, runs, tick_facts, inbox: InboxSink):
     """The blocked-red waiting batch's step: pre-check every waiting change as one tree when its membership or main
     changed since the last pre-check and a check tree is free (THE BATCH IS THE MECHANISM, above)."""
-    order = [e for e in batch_order(repo, waiting, reds, st, production=production, runs=runs, tick_facts=tick_facts) if must_wait(repo, e["commits"], reds, st, production=production, runs=runs, tick_facts=tick_facts)][:waiting_batch_max()]
+    order = [e for e in batch_order(repo, waiting, reds, st, production=production, runs=runs, tick_facts=tick_facts, inbox=inbox) if must_wait(repo, e["commits"], reds, st, production=production, runs=runs, tick_facts=tick_facts, inbox=inbox)][:waiting_batch_max()]
     if not order:
         return []
     if precheck_stands(it, order):

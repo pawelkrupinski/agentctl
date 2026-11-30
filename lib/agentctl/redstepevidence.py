@@ -28,7 +28,7 @@ class RedEvidence:
         why = red_retired(i.o_r, i.d, i.t, runs=i.runs, clock=i.clock, retired=i.retired)
         if not why:
             return None
-        red_close(i.store, i.it, "cleared", why)  # its check is gone from main: no run can ever clear it
+        red_close(i.store, i.it, "cleared", why, inbox=i.inbox)  # its check is gone from main: no run can ever clear it
         return [f"cleared {red_what(i.d)}: {why}"]
 
     def proven(self) -> Any:

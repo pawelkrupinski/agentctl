@@ -5,6 +5,7 @@ import os, sys, tempfile, threading, unittest
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from test_agentctl import A  # noqa: E402
+from harness import case_context  # noqa: E402
 
 
 class NextSeqTest(unittest.TestCase):
@@ -178,7 +179,7 @@ class BatchRetryLineTest(unittest.TestCase):
         old = os.environ.get("AGENTCTL_BATCH_RETRY_MAX")
         os.environ["AGENTCTL_BATCH_RETRY_MAX"] = "5"
         try:
-            A.batch_fail(st, d, it, "boom")
+            A.batch_fail(st, d, it, "boom", inbox=case_context().inbox)
         finally:
             os.environ.pop("AGENTCTL_BATCH_RETRY_MAX") if old is None else os.environ.__setitem__("AGENTCTL_BATCH_RETRY_MAX", old)
         with open(os.path.join(d, "processor.log")) as f:

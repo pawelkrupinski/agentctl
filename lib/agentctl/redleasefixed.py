@@ -11,6 +11,7 @@ from agentctl.rednewerprobe import probe_red_newer_verdict, red_newer_probe
 from agentctl.redwaits import RED_WAITS_ON, red_wait_cycle
 from agentctl.redfixcandidates import red_fix_of, waits_on_main
 from agentctl.verdict import VerdictKind, landed_sha, parse_verdict
+from agentctl.ports import InboxSink
 
 
 def red_waits_on_of(outcome, own_key, store):
@@ -27,7 +28,7 @@ def red_waits_on_of(outcome, own_key, store):
     return {"sha": waits.sha, "red": key}
 
 
-def red_already_fixed(store, it, upd, outcome, t):
+def red_already_fixed(store, it, upd, outcome, t, *, inbox: InboxSink):
     """Its fixer found the red already fixed on main: the red's probe (a newer decided run of its workflow no longer
     failing this way) closes it when it passes; else it waits in fix-pending (verify) for the run that decides it --
     cleared by it, or offered again, the claim then counted as an attempt (redpending.FixPending)."""
@@ -39,7 +40,7 @@ def red_already_fixed(store, it, upd, outcome, t):
     store.update_item("red", it["id"], it["version"], upd)
     it = store.item("red", it["id"])
     if ok:
-        red_close(store, it, "cleared", f"its fixer found it already fixed, and {why}")
+        red_close(store, it, "cleared", f"its fixer found it already fixed, and {why}", inbox=inbox)
         return [f"cleared {red_what(d)} (already fixed: {why})"]
     store.close_offer(f"red:{it['id']}", "fix-pending")
     red_move(store, it, "fix-pending", f"{red_what(d)}: its fixer found it already fixed ({outcome[:160]}): verifying "
@@ -53,7 +54,8 @@ class LeaseFixedStages:
     its fix, it waits on another red's fix, its fixer found it already fixed. Each answers what the tick did, or None for
     the next."""
 
-    def __init__(self, ended: LeaseAttempt) -> None:
+    def __init__(self, ended: LeaseAttempt, *, inbox: InboxSink) -> None:
+        self.inbox = inbox
         self.ended = ended
 
     def hold_fix_pending(self, why: str, line: str, data: dict[str, Any]) -> None:
@@ -110,4 +112,4 @@ class LeaseFixedStages:
         """ALREADY FIXED: the red's probe decides, never the fixer's word alone."""
         e = self.ended
         verdict = parse_verdict(e.out)
-        return red_already_fixed(e.store, e.it, e.upd, e.out, e.t) if verdict is not None and verdict.claims_fixed else None
+        return red_already_fixed(e.store, e.it, e.upd, e.out, e.t, inbox=self.inbox) if verdict is not None and verdict.claims_fixed else None

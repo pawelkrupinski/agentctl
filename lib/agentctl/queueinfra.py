@@ -6,7 +6,6 @@ import re
 from functools import partial
 from typing import Any
 from agentctl.statemachines import change_event
-from agentctl.clock import epoch_now
 from agentctl.timefmt import iso_at
 from agentctl.queueknobs import knob_infra_same_max
 from agentctl.core import host_role, print_error
@@ -17,6 +16,7 @@ from agentctl.waitingdir import ChangeRecords, wlog
 from agentctl.queueslots import set_change
 from agentctl.conditions import open_condition, run_probe
 from agentctl.cloneheal import probe_clone_health
+from agentctl.ports import InboxSink
 
 
 # a backlog batch (batch.py, THE BACKLOG BATCH) is up to BACKLOG_BATCH_MAX of them checked in ONE tree.
@@ -47,7 +47,7 @@ INFRA_BACKOFF = (300, 600, 1800, 3600)  # infra re-queues back off; from the thi
 
 
 def requeue_infra(st: Any, d: str, e: dict[str, Any], why: str, now: float, delay: float | None = None,
-                  reason: str | None = None, detail: str | None = None, repo: str | None = None) -> Any:
+                  reason: str | None = None, detail: str | None = None, repo: str | None = None, *, inbox: InboxSink) -> Any:
     """Back to queued for a later look: infra NEVER rejects a change (design §5.1). The delay grows 5 -> 60 min; from
     QUEUE_INFRA_RETRIES on, each re-queue is an escalation (its event's severity). NEVER SILENTLY FOREVER (2026-10-29:
     a corrupt clone's fetch of main re-queued every change for hours, and nobody was told): re-queued for the same
@@ -68,19 +68,19 @@ def requeue_infra(st: Any, d: str, e: dict[str, Any], why: str, now: float, dela
                infra_reason=reason, infra_same=n_same, infra_reason_since=since)
     wlog(d, f"{e['id']}: {why}: queued again in {int(wait // 60)} min (infra retry {n}"
             + (", escalated" if sev == "escalate" else "") + ")")
-    requeue_condition(st, d, e, why, reason, n_same, t - since, detail, repo)
+    requeue_condition(st, d, e, why, reason, n_same, t - since, detail, repo, t, inbox=inbox)
 
 
 def requeue_condition(st: Any, d: str, e: dict[str, Any], why: str, reason: str, n_same: int, age: float, detail: str | None,
-                      repo: str | None) -> None:
+                      repo: str | None, now: float, *, inbox: InboxSink) -> None:
     """The condition a re-queue opens, if any. A push credential failure: ONE for the clone, at once (no retry brings it
     back). Any other reason: the infra one, once the same reason repeated QUEUE_INFRA_RETRIES times or for
     INFRA_SAME_MAX."""
     try:
-        if credential_failure(why) and push_credential_condition(st, d, why, detail, repo):
+        if credential_failure(why) and push_credential_condition(st, d, why, detail, repo, now, inbox=inbox):
             return
         if n_same >= QUEUE_INFRA_RETRIES or age >= knob_infra_same_max():
-            infra_requeue_condition(st, d, e, why, reason, n_same, age, detail, repo)
+            infra_requeue_condition(st, d, e, why, reason, n_same, age, detail, repo, inbox=inbox)
     except (Exception, SystemExit) as x:
         print_error(f"{e['id']}: re-queued {n_same} times for {reason}, and its condition could not be opened ({str(x)[:160]})")
 
@@ -100,7 +100,7 @@ def infra_reason_of(why: str) -> str:
 
 
 def infra_requeue_condition(st: Any, d: str, e: dict[str, Any], why: str, reason: str, n: int, age: float, detail: str | None,
-                            repo: str | None) -> Any:
+                            repo: str | None, *, inbox: InboxSink) -> Any:
     """The condition of a change re-queued n times for the same infra reason: main's fetch failing is the clone's
     (one per clone, cleared when it verifies and fetches main again); any other reason the change's own (cleared when
     it gets past it)."""
@@ -111,14 +111,15 @@ def infra_requeue_condition(st: Any, d: str, e: dict[str, Any], why: str, reason
         repo = repo or repo_of_waiting(d)
         return open_condition("STALLED", f"{text}. Every change's check fetches main: the landing is blocked",
                               run_probe(probe_clone_health, {"repo": repo}), [],
-                              key=f"main-fetch-{os.path.basename(os.path.abspath(repo))}", command="land", tail=tail, store=st)
+                              key=f"main-fetch-{os.path.basename(os.path.abspath(repo))}", command="land", tail=tail, store=st, inbox=inbox)
     return open_condition("STALLED", text, run_probe(partial(probe_infra_requeue, st=st), {"d": d, "eid": e["id"], "reason": reason}), [],
-                          key=f"infra-requeue-{e['id']}", command="land", cwd=e.get("worktree"), tail=tail, store=st)
+                          key=f"infra-requeue-{e['id']}", command="land", cwd=e.get("worktree"), tail=tail, store=st, inbox=inbox)
 
 
-def push_credential_condition(st: Any, d: str, why: str, detail: str | None, repo: str | None) -> Any:
+def push_credential_condition(st: Any, d: str, why: str, detail: str | None, repo: str | None, now: float, *,
+                              inbox: InboxSink) -> Any:
     """GitHub never got, or refused, this clone's push credential: ONE condition per clone, opened at the first such
-    re-queue and naming every change it holds, cleared by the next push that succeeds (probe_push_credential) -- not an
+    re-queue and naming every change it holds, cleared by the next push that succeeds after `now` (probe_push_credential) -- not an
     "infra failure" retried on a timer per change (2026-11-22: four changes held for hours by a dead helper)."""
     repo = repo or repo_of_waiting(d)
     held = credential_held(ChangeRecords(st, d).every())
@@ -127,9 +128,9 @@ def push_credential_condition(st: Any, d: str, why: str, detail: str | None, rep
             f"Its credential helper there must work again (the App helper on ci-runner, gh's login on the laptop). "
             f"Cleared by the next check-branch push that succeeds. Last: {redact_credentials(why)}")
     tail = redact_credentials(detail or why).strip().splitlines()[-15:]
-    probe = run_probe(partial(probe_push_credential, st=st), {"d": d, "since": epoch_now(), "host": host_role()})
+    probe = run_probe(partial(probe_push_credential, st=st), {"d": d, "since": now, "host": host_role()})
     return open_condition("STALLED", text, probe, [], key=f"push-credential-{os.path.basename(os.path.abspath(repo))}",
-                          command="land", tail=tail, grace=0, store=st)
+                          command="land", tail=tail, grace=0, store=st, inbox=inbox)
 
 
 def credential_held(entries: list[dict[str, Any]]) -> list[str]:

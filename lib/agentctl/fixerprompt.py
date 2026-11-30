@@ -60,10 +60,6 @@ def early_brief_of(u: dict[str, Any]) -> str:
     return str(dict(u.get("early") or {}).get("brief") or "")
 
 
-FIXER_IDENTITY_ENV = ("AGENTCTL_AGENT_NAME", "AGENTCTL_RED_FIXER", "AGENTCTL_FIXER_RECORD", "AGENTCTL_CLAIM_PID",
-                      "AGENTCTL_LEASE_SECRET", "AGENTCTL_LEASE_SECRETS")
-
-
 WAITS_ON_BRIEF = (" If this red's fix is ANOTHER red's commit that is not on main yet, land nothing and end "
                   "`WAITS ON <sha> (red <its key>): <why>`: agentctl waits for that commit (or its rebased copy) to reach "
                   "main and verifies this red against the next run containing it -- never a NOT LANDED for such a hold.")

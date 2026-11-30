@@ -3,11 +3,12 @@
 
 import os
 from typing import Any
-from agentctl.clock import Clock, epoch_now
+from agentctl.clock import epoch_now
 from agentctl.tickknobs import knob_cache_expire_days
 from agentctl.waitingdir import wlog
 from agentctl.store import LEASE_ARCHIVE_AFTER
 from agentctl.entryfiles import expire_entry_files
+from agentctl.ports import TimeSource
 
 
 def archive_leases_step(d: str, store: Any) -> None:
@@ -15,7 +16,7 @@ def archive_leases_step(d: str, store: Any) -> None:
     maybe_archive_leases(d, store)
 
 
-def expire_entry_files_step(d: str, clock: Clock, store: Any) -> list[str]:
+def expire_entry_files_step(d: str, clock: TimeSource, store: Any) -> list[str]:
     """The decided changes' entry files of the queue directories under d's parent, expired where they are (at most hourly):
     the lines said in the processor's log."""
     gone = expire_entry_files(os.path.dirname(d), clock.time(), knob_cache_expire_days(), store)

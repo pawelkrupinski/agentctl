@@ -2,16 +2,16 @@
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
 import sys
-from typing import Any
+from typing import Any, Callable
 from agentctl.statefile import read_record, write_json
 from agentctl.timefmt import day_hhmmz
 from agentctl.govknobs import knob_laptop_role_ttl
 from agentctl.core import print_error
 from agentctl.paths import state_root
-from agentctl.inboxentry import inbox_write
 from agentctl.leases import lease_meta
 from agentctl.laptoproleholder import (
     LAPTOP_ROLE_LEASE, laptop_role_holder, laptop_role_line, laptop_role_standby, machine_id, role_host)
+from agentctl.ports import InboxSink
 
 
 LAPTOP_ROLE_MAX = 100 * 365 * 86400
@@ -64,7 +64,7 @@ def laptop_role(store, t = None, take: bool = False):
     return _acquired_role(store, me, t, row)
 
 
-def laptop_role_step(store) -> bool:
+def laptop_role_step(store, *, inbox: InboxSink) -> bool:
     """The sync loop's first step: the role claimed or renewed. Standby: said to this machine's owner ONCE per holder
     (its inbox), then only in `agentctl status`. Returns True when this machine holds the role."""
     st = store
@@ -77,7 +77,7 @@ def laptop_role_step(store) -> bool:
         return True
     if rec.get("told") != (row or {}).get("holder"):
         line = f"LAPTOP STANDBY: {laptop_role_line(row)}"
-        inbox_write("laptop", line, [line], [], 1)
+        inbox.write("laptop", line, [line], [], 1)
         print_error(line)
         write_json(laptop_role_path(), {**rec, "told": (row or {}).get("holder")})
     return False
@@ -164,3 +164,19 @@ def laptop_role_refusal(store, path, body, role):
         return None
     why = laptop_role_speaks(store, role)
     return f"STANDBY: {holder} refused: {why}" if why else None
+
+
+class SyncRole:
+    """ONE MACHINE HOLDS THE LAPTOP ROLE: a standby machine runs none of the laptop's duties (`duty`). `held` is None
+    until the loop has claimed it (a step run on its own: a test)."""
+
+    def __init__(self, store: Any, *, inbox: InboxSink):
+        self.inbox = inbox
+        self.store = store
+        self.held: bool | None = None
+
+    def claim(self) -> None:
+        self.held = laptop_role_step(self.store, inbox=self.inbox)
+
+    def duty(self, fn: Callable[[], Any]) -> Callable[[], Any]:
+        return lambda: None if self.held is False else fn()

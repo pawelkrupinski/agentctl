@@ -4,7 +4,6 @@
 import os
 from typing import Any, Callable, Sequence
 from agentctl.statefile import write_json
-from agentctl.clock import Clock
 from agentctl.tickknobs import knob_step_join, knob_tick
 from agentctl.core import print_error, run_bounded
 from agentctl.tokenerrors import NoToken
@@ -13,15 +12,17 @@ from agentctl.beats import write_beat
 from agentctl.waitingdir import ChangeRecords
 from agentctl.conditions import open_condition, probe_waiting_ok, run_probe
 from agentctl.coderestart import restart_if_changed
+from agentctl.ports import InboxSink, TimeSource
 
 
 class ProcessorLoop:
     """The loop's state (the failed rounds in a row, whether the stall is noted) and a method per stage of a round: the
     steps, the stall note, the round's files, the pause."""
 
-    def __init__(self, repo: str, d: str, clock: Clock, store: Any, own: Any, drop: Any, steps: Sequence[Any],
+    def __init__(self, repo: str, d: str, clock: TimeSource, store: Any, own: Any, drop: Any, steps: Sequence[Any],
                  role: str, once: bool, argv: list[str], threads: dict[str, Any], errors: dict[str, Any],
-                 restarts: dict[str, Any], snapshot: Callable[[str, Any, Any], None]) -> None:
+                 restarts: dict[str, Any], snapshot: Callable[[str, Any, Any], None], *, inbox: InboxSink) -> None:
+        self.inbox = inbox
         self.snapshot = snapshot  # tickstate.write_snapshot: the round's state file
         self.repo, self.d, self.clock, self.store, self.own, self.drop = repo, d, clock, store, own, drop
         self.steps, self.role, self.once, self.argv = steps, role, once, argv
@@ -33,7 +34,7 @@ class ProcessorLoop:
         """Every step of the round, bounded; whether any failed."""
         write_beat("processor")
         if not any(t.is_alive() for k, t in self.threads.items() if k.startswith("step:")):
-            restart_if_changed(self.restarts, [self.own], self.argv)  # never under a step still at work in its thread (a push, say)
+            restart_if_changed(self.restarts, [self.own], self.argv, inbox=self.inbox)  # never under a step still at work in its thread (a push, say)
         failed = False
         for name, step in self.steps:
             failed = run_step(name, step, self.threads, self.step_errors) is False or failed
@@ -50,7 +51,7 @@ class ProcessorLoop:
             open_condition("STALLED", f"STALLED: the waiting processor's ticks failed {self.errors} times in a row; "
                                       f"see {self.d}/processor.log and service.log",
                            run_probe(probe_waiting_ok, {"d": self.d, "since": self.clock.time()}), [], key="waiting-rounds",
-                           command="waiting", store=self.store)
+                           command="waiting", store=self.store, inbox=self.inbox)
             self.stalled_noted = True
         except (Exception, SystemExit) as e:
             print_error(f"STALLED could not be noted ({str(e)[:160]}); the loop goes on")

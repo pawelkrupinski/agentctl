@@ -28,6 +28,7 @@ from agentctl.redknobs import CRASH_LOOP_LAUNCHES, CRASH_LOOP_QUICK, knob_crash_
 from agentctl.conditions import open_condition, run_probe
 from agentctl.redcrashoutcome import RED_CRASH_OUTCOME
 from agentctl.redcrash import launch_cause, launch_neutral
+from agentctl.ports import InboxSink
 
 EVIDENCE_LINES = 40       # lines of launch evidence the condition keeps for its agent's brief
 
@@ -181,7 +182,7 @@ def moved_on(a: dict[str, Any], it: dict[str, Any], code: str, red: bool) -> Opt
 MARK = "crash_loop:"
 
 
-def crash_loop_step(store: Any, check: Callable[[dict[str, Any]], tuple[bool, str]]) -> list[str]:
+def crash_loop_step(store: Any, check: Callable[[dict[str, Any]], tuple[bool, str]], *, inbox: InboxSink) -> list[str]:
     """The server tick's look: each subject newly crash-looping opens its CRASH_LOOP condition -- an alert routed by
     the escalation table, whose being open holds the fixer (escalationtable.py crash_loop_hold); its lines. check: the
     registry's probe_fixer_crash_loop, its store and code bound."""
@@ -190,20 +191,20 @@ def crash_loop_step(store: Any, check: Callable[[dict[str, Any]], tuple[bool, st
         live = subject_launches(store, subject)
         loop = crash_loop_of(live[1], n, quick) if live else None
         if loop is not None and float(store.meta_get(MARK + subject) or 0) < loop[1][-1].ended:
-            line = open_loop(store, subject, loop[1], check, {"subject": subject, "n": n, "quick": quick})
+            line = open_loop(store, subject, loop[1], check, {"subject": subject, "n": n, "quick": quick}, inbox=inbox)
             out += [line] if line else []
     return out
 
 
 def open_loop(store: Any, subject: str, launches: list[Launch], check: Callable[[dict[str, Any]], tuple[bool, str]],
-              args: dict[str, Any]) -> Optional[str]:
+              args: dict[str, Any], *, inbox: InboxSink) -> Optional[str]:
     """The loop's condition opened, with its evidence, and the newest launch marked as opened for (closed since, it opens
     again only after one more launch); its text, or None when the probe passes now."""
     probe = run_probe(check, args)
     if probe.ok is not False:
         return None
     c = open_condition(CRASH_LOOP_KIND, probe.detail, probe, [], key=crash_loop_key(subject), command="red",
-                       store=store, grace=0)
+                       store=store, grace=0, inbox=inbox)
     store.meta_set(MARK + subject, str(launches[-1].ended))
     if c:
         store.update_item("condition", c["id"], c["version"], {"evidence": evidence(launches), "subject": subject})

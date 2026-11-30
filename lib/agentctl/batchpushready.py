@@ -6,7 +6,6 @@ from typing import Any, Callable, Optional
 from agentctl.core import git, remote
 from agentctl.gitrepo import commit_known
 from agentctl.repos import precheck_hook
-from agentctl.batchitem import batch_fail
 from agentctl.leases import lock_note
 from agentctl.landrun import tool_env
 from agentctl.queueslots import set_change
@@ -37,16 +36,17 @@ def batch_stale(repo: str, tree: str, it: dict[str, Any], members: list[dict[str
 
 
 def prepare_push(st: Any, d: str, it: dict[str, Any], members: list[dict[str, Any]], tree: str, tip: str, base: str,
-                 say: Callable[..., None]) -> tuple[Optional[str], Any, Any]:
+                 say: Callable[..., None], fail: Callable[[str, int], Any]) -> tuple[Optional[str], Any, Any]:
     """(why not, the push's environment, when the push began): the tree at the tip, the environment by the batch's depth
-    and the members marked pushing; the tick's line says why not when the hook's plan for the push is unreadable."""
+    and the members marked pushing; the tick's line says why not when the hook's plan for the push is unreadable
+    (a verify batch's: `fail`ed, batchitem.batch_fail with why and its member count)."""
     git(tree, "checkout", "-q", "--force", "--detach", tip, check=False)
     pushed_at = st.clock()
     env = push_env(it["data"], tree, base, tip)
     depth = it["data"].get("depth")
     if env is None:
         if depth == "verify":
-            batch_fail(st, d, it, "the hook's plan for its push could not be read", len(members))
+            fail("the hook's plan for its push could not be read", len(members))
         else:
             say("assembling", "the hook's plan for its push could not be read: checked again", kept=None, prechecked=None)
         return f"batch {it['id']}: its plan is unreadable", None, pushed_at

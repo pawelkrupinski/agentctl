@@ -237,8 +237,8 @@ class SubmitTest(Phase2Base):
         down = A.RemoteStore("http://127.0.0.1:9", "tok-pawel", timeout=2)
         e = {"id": "20261029-0101-wt-y-0000aa", "worktree": "/w/y", "head": "d" * 40, "commits": ["d" * 40]}
         self.assertTrue(A.submit_remote(down, e).get("outbox"))
-        self.assertEqual(A.flush_outbox(down), 0)
-        self.assertEqual(A.flush_outbox(self.remote), 1)
+        self.assertEqual(A.flush_outbox(down, inbox=case_context().inbox), 0)
+        self.assertEqual(A.flush_outbox(self.remote, inbox=case_context().inbox), 1)
         self.assertEqual([x["id"] for x in [e for e in A.ChangeRecords(A.process_store(), A.waiting_state(self.repo)[0]).every() if e.get("status") in A.QUEUED]], [e["id"]])
         self.assertEqual(os.listdir(A.sync_outbox_dir()), [])
 
@@ -262,7 +262,7 @@ class RefusedSubmissionTest(Phase2Base):
         good = {"id": "20261130-0109-wt-good-0000aa", "worktree": "/w/good", "head": "d" * 40, "commits": ["d" * 40]}
         A.outbox_keep(self.bad(1))
         A.outbox_keep(good)
-        self.assertEqual(A.flush_outbox(self.remote), 2)
+        self.assertEqual(A.flush_outbox(self.remote, inbox=case_context().inbox), 2)
         self.assertEqual(os.listdir(A.sync_outbox_dir()), [])
         said = [e["verdict"] for e in A.inbox_entries()]
         self.assertTrue(any(self.bad(1)["id"] in v and "refused" in v for v in said), said)
@@ -403,7 +403,7 @@ class ServerSideTest(Phase2Base):
                 ran_at=case_context().caches.ran_at, regen_answered=case_context().caches.regen_answered,
                 route_seen=case_context().caches.route_seen, runs=case_context().runs,
                 status=case_context().caches.status, tick_facts=case_context().caches.tick_facts,
-                zombies_seen=case_context().caches.zombies_seen)]
+                zombies_seen=case_context().caches.zombies_seen, inbox=case_context().inbox)]
         self.assertEqual(names, ["laptop role", "outbox", "file events", "state mirror", "children", "events", "notifier", "alerts", "workspace trust", "landed worktrees", "local queue", "landed changes", "regen holds", "claims", "dispatcher", "escalation dispatcher", "pins", "drift explorer", "revert notes", "fixer landing",
                                  "vendor drift", "network watch", "tunnel probe", "red status snapshot", "upkeep", "root checkout", "recovery"])
         server = [n for n, _ in A.server_steps(self.repo, self.tmp, lambda f: f, *on_clock(A.Clock()), registry(A), batch_said=case_context().caches.batch_said, behind_said=case_context().caches.behind_said,
@@ -483,11 +483,11 @@ class DispatcherRemoteTest(Phase2Base):
         pic = {"key": "k1", "workflow": "Main", "job": "test", "run": {"number": 20, "databaseId": 40}, "kind": "test"}
         oid = self.st.offer("fixer", f"red:{it['id']}", A.red_lease("k1"), "fresh", 1, A.epoch_now() + 600, pic)
         spawned, saved = [], (A.red_spawn, A.cached_dispatch_blocker, A.fixer_records)
-        A.red_spawn = lambda store, o_r, repo, off, took, extra=(): spawned.append((off["id"], took["epoch"])) or (True, "ok")
+        A.red_spawn = lambda store, o_r, repo, off, took, extra=(), inbox=None: spawned.append((off["id"], took["epoch"])) or (True, "ok")
         A.cached_dispatch_blocker = lambda memo, ttl=60: None
         A.fixer_records = lambda: []
         try:
-            acts = A.red_dispatcher(self.remote, "pawelkrupinski/movies", self.repo, A.epoch_now(), {})
+            acts = A.red_dispatcher(self.remote, "pawelkrupinski/movies", self.repo, A.epoch_now(), {}, inbox=case_context().inbox)
         finally:
             A.red_spawn, A.cached_dispatch_blocker, A.fixer_records = saved
         self.assertEqual(acts, ["ok"])
@@ -569,7 +569,7 @@ class RedFamilyTest(Phase2Base):
         os.environ["AGENTCTL_INBOX_DIR"] = os.path.join(self.tmp, "inbox")
         seed_gating_checks()  # no clone, no forge: the gate's workflows as last read
         self.spawned, self.fns = [], (A.red_spawn, A.cached_dispatch_blocker)
-        A.red_spawn = lambda store, o_r, repo, off, took, extra=(): self.spawned.append((off, extra)) or (True, "ok")
+        A.red_spawn = lambda store, o_r, repo, off, took, extra=(), inbox=None: self.spawned.append((off, extra)) or (True, "ok")
         A.cached_dispatch_blocker = lambda memo, ttl=60: None
 
     def tearDown(self):
@@ -676,7 +676,7 @@ class RedFamilyTest(Phase2Base):
         owners = self.outside_gate_owned()
         claimer, wt = self.claimed_ablation()
         self.red("oi1", "Order independence", "scala (reverse)", 46)
-        acts = A.red_dispatcher(self.st, "o/r", self.repo, A.epoch_now(), {})
+        acts = A.red_dispatcher(self.st, "o/r", self.repo, A.epoch_now(), {}, inbox=case_context().inbox)
         self.assertFalse(any("joined" in a for a in acts), acts)
         self.assertEqual(len(owners), 1, "the family's owner takes the new red")
         self.assertNotEqual(self.st.get("red/oi1")["holder"], claimer)
@@ -691,7 +691,7 @@ class RedFamilyTest(Phase2Base):
         t = A.epoch_now()
         claimer, wt = self.claimed_ablation(fixer=os.path.join(self.tmp, "fixer-5.json"))
         self.red("oi1", "Order independence", "scala (reverse)", 46)
-        acts = A.red_dispatcher(self.st, "o/r", self.repo, t, {})
+        acts = A.red_dispatcher(self.st, "o/r", self.repo, t, {}, inbox=case_context().inbox)
         self.assertEqual((owners, self.spawned), ([], []), "no second session beside the live holder")
         self.assertTrue(any("joined its family outside-gate's fixer" in a for a in acts), acts)
         row = self.st.get("red/oi1")
@@ -700,13 +700,13 @@ class RedFamilyTest(Phase2Base):
         self.assertIsNone(A.lease_meta(row).get("note"))
         with open(os.path.join(wt, "RED-INBOX.md")) as f:
             self.assertIn("RED FAMILY outside-gate: Order independence #46", f.read())
-        A.red_renew_holders(self.st, t)  # renewed by the worktree's activity, like the claim it joined
+        A.red_renew_holders(self.st, t, inbox=case_context().inbox)  # renewed by the worktree's activity, like the claim it joined
         self.assertTrue(A.lease_is_live(self.st.get("red/oi1"), t))
         # with nobody holding it, the family's owner starts (one session, every red of it)
         self.st.release("red/ab1", self.st.get("red/ab1")["epoch"], self.st.get("red/ab1")["secret"], outcome="RELEASED")
         self.st.release("red/oi1", row["epoch"], row["secret"], outcome="RELEASED")
         self.red("oi2", "Order independence", "scala (shuffled)", 47)
-        A.red_dispatcher(self.st, "o/r", self.repo, t, {})
+        A.red_dispatcher(self.st, "o/r", self.repo, t, {}, inbox=case_context().inbox)
         self.assertEqual(len(owners), 1)
 
     def test_a_new_convergence_red_goes_under_the_live_family_fixers_lease_and_it_is_told(self):
@@ -718,7 +718,7 @@ class RedFamilyTest(Phase2Base):
         self.st.acquire("red/a07", "laptop:fixer:red-a07-5", 900, 3600, meta={"kind": "fixer", "worktree": wt})
         self.red("v1", "Verify scrape recording", "convergence (poland)", 2530)  # convergence work in another workflow
         self.red("v2", "Verify scrape recording", "verify (poland)", 2531)      # not convergence
-        acts = A.red_dispatcher(self.st, "o/r", self.repo, t, {})
+        acts = A.red_dispatcher(self.st, "o/r", self.repo, t, {}, inbox=case_context().inbox)
         self.assertTrue(any("joined its family convergence's fixer laptop:fixer:red-a07-5" in a for a in acts), acts)
         row = self.st.get("red/v1")
         self.assertEqual((row["holder"], A.lease_meta(row)["kind"], A.lease_meta(row)["family"]),
@@ -728,7 +728,7 @@ class RedFamilyTest(Phase2Base):
         self.assertEqual([o["picture"]["key"] for o, _x in self.spawned], ["v2"])  # the rest gets its own fixer
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
-            A.red_status(self.st, now=case_context().clock.time, text_of=lambda store, verbose=False: A.red_status_text(store, verbose, clock=case_context().clock, runs=case_context().runs, tick_facts=case_context().caches.tick_facts, production=case_context().caches.production, identity_known=case_context().caches.identity_known, machine=case_context().machine, status_memos=case_context().caches.status))
+            A.red_status(self.st, now=case_context().clock.time, text_of=lambda store, verbose=False: A.red_status_text(store, verbose, clock=case_context().clock, runs=case_context().runs, tick_facts=case_context().caches.tick_facts, production=case_context().caches.production, identity_known=case_context().caches.identity_known, machine=case_context().machine, status_memos=case_context().caches.status, inbox=case_context().inbox))
         self.assertIn("family convergence: 2 open red(s), ONE fixer: laptop:fixer:red-a07-5", out.getvalue())
         self.assertIn("[convergence]", out.getvalue())
         self.assertEqual(A.status_reds(self.st, t)[0]["family"], "convergence")
@@ -745,7 +745,7 @@ class RedFamilyTest(Phase2Base):
         self.st.acquire("red/a07", "laptop:fixer:red-a07-5", 900, 3600, meta={"kind": "fixer", "worktree": wt})
         self.red("v1", "Verify scrape recording", "convergence (poland)", 2530)
         self.st.update_item("red", "v1", self.st.item("red", "v1")["version"], {"runs": ["2530"]})
-        A.red_dispatcher(self.st, "o/r", self.repo, t, {})
+        A.red_dispatcher(self.st, "o/r", self.repo, t, {}, inbox=case_context().inbox)
         row = self.st.get("red/v1")
         self.assertEqual(row["holder"], "laptop:fixer:red-a07-5")
         self.st.set_meta("red/v1", row["epoch"], row["secret"], {"joined_at": t - idle_min * 60})
@@ -755,48 +755,48 @@ class RedFamilyTest(Phase2Base):
         """The owner, 2026-11-08: a red joined to a family holder's lease that shows no progress on it within ~30 min (no
         commit, land or note for THAT red) is released and offered again -- the holder may be deep in its own red."""
         t, wt = self.joined_to_a_family_fixer(31)
-        A.red_renew_holders(self.st, t)
+        A.red_renew_holders(self.st, t, inbox=case_context().inbox)
         row = self.st.get("red/v1")
         self.assertFalse(A.lease_is_live(row, t), row)
         self.assertRegex(A.lease_meta(row)["outcome"], r"^RELEASED: no progress on it .*laptop:fixer:red-a07-5")
         self.assertTrue(A.lease_is_live(self.st.get("red/a07"), t), "the holder keeps its own red")
         it = self.st.item("red", "v1")
         self.assertEqual(it["data"]["family_released"], ["laptop:fixer:red-a07-5"])
-        A.red_lease_ended(self.st, it, row, None, t, link_reads=case_context().caches.link_reads, runs=case_context().runs)  # the tick: offered again, no attempt counted
+        A.red_lease_ended(self.st, it, row, None, t, link_reads=case_context().caches.link_reads, runs=case_context().runs, inbox=case_context().inbox)  # the tick: offered again, no attempt counted
         self.assertEqual(self.st.item("red", "v1")["data"]["attempts"], 0)
         self.spawned.clear()
-        acts = A.red_dispatcher(self.st, "o/r", self.repo, t, {})
+        acts = A.red_dispatcher(self.st, "o/r", self.repo, t, {}, inbox=case_context().inbox)
         self.assertFalse(any("joined" in a for a in acts), "never joined to the same holder again")
         self.assertEqual([o["picture"]["key"] for o, _x in self.spawned], ["v1"], "a fixer of its own")
 
     def test_a_joined_red_within_its_30_min_or_with_progress_on_it_stays_joined(self):
         t, _wt = self.joined_to_a_family_fixer(10)
-        A.red_renew_holders(self.st, t)
+        A.red_renew_holders(self.st, t, inbox=case_context().inbox)
         self.assertTrue(A.lease_is_live(self.st.get("red/v1"), t), "within its window")
 
     def test_a_commit_for_the_joined_red_in_the_holders_worktree_is_progress(self):
         t, wt = self.joined_to_a_family_fixer(31)
         subprocess.run(["git", "-C", wt, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty",
                         "-m", "v1's step\n\nFixes-Red: 2530"], check=True)
-        A.red_renew_holders(self.st, t)
+        A.red_renew_holders(self.st, t, inbox=case_context().inbox)
         row = self.st.get("red/v1")
         self.assertTrue(A.lease_is_live(row, t), A.lease_meta(row))
         self.assertIn("commit", A.lease_meta(row)["progressed"])
         self.st.set_meta("red/v1", row["epoch"], row["secret"], {"joined_at": t - 3 * 3600})
-        A.red_renew_holders(self.st, t)  # progress once shown, the backstop is done with it
+        A.red_renew_holders(self.st, t, inbox=case_context().inbox)  # progress once shown, the backstop is done with it
         self.assertTrue(A.lease_is_live(self.st.get("red/v1"), t))
 
     def test_a_note_on_the_joined_red_is_progress(self):
         t, _wt = self.joined_to_a_family_fixer(31)
         row = self.st.get("red/v1")
         A.red_joined_progress(self.st, row, "note: the poland leg's seed")  # `red claim 2530 --note` inside the fixer
-        A.red_renew_holders(self.st, t)
+        A.red_renew_holders(self.st, t, inbox=case_context().inbox)
         self.assertTrue(A.lease_is_live(self.st.get("red/v1"), t))
 
     def test_a_fix_on_its_way_for_the_joined_red_is_progress(self):
         t, _wt = self.joined_to_a_family_fixer(31)
         self.st.update_item("red", "v1", self.st.item("red", "v1")["version"], {"fix": {"entry": "q12", "status": "queued"}})
-        A.red_renew_holders(self.st, t)
+        A.red_renew_holders(self.st, t, inbox=case_context().inbox)
         self.assertTrue(A.lease_is_live(self.st.get("red/v1"), t))
 
     def owner_held(self, held_min, history=(), key="ab21"):
@@ -822,7 +822,7 @@ class RedFamilyTest(Phase2Base):
         its own, it is released STALLED (an attempt), the reason in the inbox."""
         t, wt = self.owner_held(46, history=[{"at": "2026-11-22T13:30:48Z", "outcome": "DIAGNOSED: an older spell's"}])
         self.commit(wt, "the other red's fix\n\nFixes-Red: 488", t - 60)  # progress on its OTHER red is none of its own
-        A.red_renew_holders(self.st, t)
+        A.red_renew_holders(self.st, t, inbox=case_context().inbox)
         row = self.st.get("red/ab21")
         self.assertFalse(A.lease_is_live(row, t), A.lease_meta(row))
         self.assertRegex(A.lease_meta(row)["outcome"],
@@ -830,42 +830,42 @@ class RedFamilyTest(Phase2Base):
         said = [e["verdict"] for e in A.inbox_entries() if str(e.get("verdict")).startswith("RED NO PROGRESS")]
         self.assertEqual(len(said), 1, said)
         self.assertIn("no DIAGNOSED line, commit naming it or note on it within 45 min", said[0])
-        A.red_lease_ended(self.st, self.st.item("red", "ab21"), row, None, t, link_reads=case_context().caches.link_reads, runs=case_context().runs)
+        A.red_lease_ended(self.st, self.st.item("red", "ab21"), row, None, t, link_reads=case_context().caches.link_reads, runs=case_context().runs, inbox=case_context().inbox)
         it = self.st.item("red", "ab21")
         self.assertEqual((it["state"], it["data"]["attempts"]), ("offered", 1), "an attempt: on up the ladder")
 
     def test_a_red_in_its_owners_hand_within_45_min_or_with_its_own_progress_stays_held(self):
         t, _wt = self.owner_held(30)
-        A.red_renew_holders(self.st, t)
+        A.red_renew_holders(self.st, t, inbox=case_context().inbox)
         self.assertTrue(A.lease_is_live(self.st.get("red/ab21"), t), "within its window")
         by = time.strftime("%H:%M", time.localtime(self.st.get("red/ab21")["acquired_at"] + 45 * 60))
         self.assertIn(f"lapses {by} without progress", A.red_view(self.st, self.st.item("red", "ab21"), t)[0],
                       "its own progress deadline, never the beat-renewed expiry")
         recent = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(A.epoch_now() + 170 * 60))
         t, _wt = self.owner_held(180, history=[{"at": recent, "outcome": "DIAGNOSED: the young-alert verdict"}], key="ab22")
-        A.red_renew_holders(self.st, t)
+        A.red_renew_holders(self.st, t, inbox=case_context().inbox)
         self.assertTrue(A.lease_is_live(self.st.get("red/ab22"), t), "DIAGNOSED 10 min ago")
 
     def test_a_commit_naming_the_owner_held_red_or_a_note_on_it_is_its_progress(self):
         t, wt = self.owner_held(180)
         self.commit(wt, "the backtest's evidence\n\nDiagnoses-Red: 21", t - 600)
-        A.red_renew_holders(self.st, t)
+        A.red_renew_holders(self.st, t, inbox=case_context().inbox)
         self.assertTrue(A.lease_is_live(self.st.get("red/ab21"), t), "a Diagnoses-Red commit 10 min ago")
-        A.red_renew_holders(self.st, t + 3600)
+        A.red_renew_holders(self.st, t + 3600, inbox=case_context().inbox)
         self.assertFalse(A.lease_is_live(self.st.get("red/ab21"), t + 3600), "an hour later, nothing since")
         _t, _wt = self.owner_held(180, key="ab22")
         row = self.st.get("red/ab22")
         A.red_joined_progress(self.st, row, "note: bisecting the young alerts")  # `red claim 21 --note` in the owner
-        A.red_renew_holders(self.st, A.epoch_now() + 600)
+        A.red_renew_holders(self.st, A.epoch_now() + 600, inbox=case_context().inbox)
         self.assertTrue(A.lease_is_live(self.st.get("red/ab22"), A.epoch_now() + 600), "noted now: within its window")
-        A.red_renew_holders(self.st, A.epoch_now() + 46 * 60)
+        A.red_renew_holders(self.st, A.epoch_now() + 46 * 60, inbox=case_context().inbox)
         self.assertFalse(A.lease_is_live(self.st.get("red/ab22"), A.epoch_now() + 46 * 60), "46 min after the note")
 
     def test_with_no_family_fixer_at_work_one_fixer_takes_every_open_red_of_the_family(self):
         t = A.epoch_now()
         self.red("c1", "Identity model convergence", "leg (uk)", 2527)
         self.red("c2", "Verify scrape recording", "convergence (germany)", 2530)
-        A.red_dispatcher(self.st, "o/r", self.repo, t, {})
+        A.red_dispatcher(self.st, "o/r", self.repo, t, {}, inbox=case_context().inbox)
         self.assertEqual(len(self.spawned), 1)
         off, extra = self.spawned[0]
         self.assertEqual(sorted([off["picture"]["key"]] + [x["picture"]["key"] for x in extra]), ["c1", "c2"])
@@ -891,7 +891,7 @@ class RedFamilyTest(Phase2Base):
         self.family_fixer()
         self.own_red()
         self.red("c3", "Verify scrape recording", "convergence (spain)", 2531)
-        A.red_dispatcher(self.st, "o/r", self.repo, A.epoch_now(), {})
+        A.red_dispatcher(self.st, "o/r", self.repo, A.epoch_now(), {}, inbox=case_context().inbox)
         self.assertEqual(len(self.spawned), 1)
 
     def test_a_family_fixer_with_a_live_lease_takes_a_new_red_of_its_family(self):
@@ -900,7 +900,7 @@ class RedFamilyTest(Phase2Base):
         self.st.acquire("red/c2527", "laptop:fixer:red-c2527-5", 900, 3600, meta={"kind": "fixer"})
         self.red("c3", "Verify scrape recording", "convergence (spain)", 2531)
         t = A.epoch_now()
-        acts = A.red_dispatcher(self.st, "o/r", self.repo, t, {})
+        acts = A.red_dispatcher(self.st, "o/r", self.repo, t, {}, inbox=case_context().inbox)
         self.assertEqual(self.spawned, [])
         self.assertTrue(any("joined its family convergence's fixer" in a for a in acts), acts)
         self.assertEqual(A.lease_meta(self.st.get("red/c3"))["kind"], "sibling")
@@ -918,7 +918,7 @@ class RedFamilyTest(Phase2Base):
         self.family_fixer(alive=alive)  # its own red, c2527, is not open
         self.red("c3", "Verify scrape recording", "convergence (spain)", 2531)
         t = A.epoch_now()
-        A.red_dispatcher(self.st, "o/r", self.repo, t, {})
+        A.red_dispatcher(self.st, "o/r", self.repo, t, {}, inbox=case_context().inbox)
         self.assertEqual([o["picture"]["key"] for o, _x in self.spawned], ["c3"])
 
     def test_invariant_an_offered_red_whose_stated_holder_has_no_live_lease_is_offered_again(self):
@@ -928,7 +928,7 @@ class RedFamilyTest(Phase2Base):
         self.st.offer_reason(off, "its previous fixer pid 20496 (~/x) is still at work on it: it stays the holder")
         t = A.epoch_now() + 300
         self.assertEqual([it["id"] for it in A.red_unheld(self.st, t, runs=case_context().runs, link_reads=case_context().caches.link_reads)], ["c4"])
-        acts = A.red_enforce(self.st, None, t, link_reads=case_context().caches.link_reads, runs=case_context().runs)
+        acts = A.red_enforce(self.st, None, t, link_reads=case_context().caches.link_reads, runs=case_context().runs, inbox=case_context().inbox)
         self.assertTrue(any("no live lease" in a for a in acts), acts)
         self.assertIsNone(self.st.offers("fixer")[0]["reason"])
         self.assertEqual(A.red_unheld(self.st, t, runs=case_context().runs, link_reads=case_context().caches.link_reads), [])
@@ -945,17 +945,17 @@ class LandAsYouGoTest(Phase2Base):
         commit(wt, "a step", at=t - 30 * 60)
         A.write_json(A.reds_dir("2473", "fixer-7.json"), {"workflow": "W", "run": 2473, "worktree": wt, "job": "leg",
                                                          "pid": os.getpid(), "process_start": A.process_start(os.getpid())})
-        self.assertEqual(A.fixers_land_watch(t, force=True, pace=A.LandWatchPace()), [])  # 30 min: nothing yet
-        self.assertIn("nudged", A.fixers_land_watch(t + 20 * 60, force=True, pace=A.LandWatchPace())[0])
+        self.assertEqual(A.fixers_land_watch(t, force=True, pace=A.LandWatchPace(), inbox=case_context().inbox), [])  # 30 min: nothing yet
+        self.assertIn("nudged", A.fixers_land_watch(t + 20 * 60, force=True, pace=A.LandWatchPace(), inbox=case_context().inbox)[0])
         self.assertTrue(os.path.exists(os.path.join(wt, "RED-NUDGE.md")))
-        self.assertEqual(A.fixers_land_watch(t + 30 * 60, force=True, pace=A.LandWatchPace()), [])  # once
-        esc = A.fixers_land_watch(t + 65 * 60, force=True, pace=A.LandWatchPace())
+        self.assertEqual(A.fixers_land_watch(t + 30 * 60, force=True, pace=A.LandWatchPace(), inbox=case_context().inbox), [])  # once
+        esc = A.fixers_land_watch(t + 65 * 60, force=True, pace=A.LandWatchPace(), inbox=case_context().inbox)
         self.assertTrue(esc[0].startswith("RED ESCALATE: "), esc)
-        self.assertEqual(A.fixers_land_watch(t + 70 * 60, force=True, pace=A.LandWatchPace()), [])
+        self.assertEqual(A.fixers_land_watch(t + 70 * 60, force=True, pace=A.LandWatchPace(), inbox=case_context().inbox), [])
         subprocess.run(["git", "-C", clone, "update-ref", "refs/remotes/origin/main",
                         subprocess.run(["git", "-C", wt, "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()],
                        check=True)  # landed
-        self.assertIn("everything landed", A.fixers_land_watch(t + 75 * 60, force=True, pace=A.LandWatchPace())[0])
+        self.assertIn("everything landed", A.fixers_land_watch(t + 75 * 60, force=True, pace=A.LandWatchPace(), inbox=case_context().inbox)[0])
         self.assertFalse(os.path.exists(os.path.join(wt, "RED-NUDGE.md")))
         kinds = []
         for f in os.listdir(os.path.join(self.tmp, "inbox")):
@@ -1027,7 +1027,7 @@ class LandHoldTest(Phase2Base):
                                        code_restart=case_context().caches.code_restart, machine=case_context().machine, missing_row_said=case_context().caches.missing_row_said,
                                        never_green_at=case_context().caches.never_green_at, policy_said=case_context().caches.policy_said,
                                        production=case_context().caches.production, retired=case_context().caches.retired,
-                                       runs=case_context().runs, tick_facts=case_context().caches.tick_facts)
+                                       runs=case_context().runs, tick_facts=case_context().caches.tick_facts, inbox=case_context().inbox)
         return rc, out.getvalue()
 
     def test_a_hold_made_on_the_laptop_holds_ci_runners_batch_until_released(self):

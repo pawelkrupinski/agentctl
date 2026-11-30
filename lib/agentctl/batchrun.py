@@ -7,6 +7,7 @@ from agentctl.repos import precheck_hook
 from agentctl.queue import VERIFY_MODE
 from agentctl.checkrun import remote_check, remote_checks_supported
 from agentctl.batchlocal import local_batch_check
+from agentctl.ports import InboxSink
 
 
 def batch_mode(hook):
@@ -23,7 +24,7 @@ BATCH_FULL_MODE = "--range"  # a backlog batch's check: the full landing check a
 
 
 def batch_check(repo, d, tree, base, tip, clock, st, cls="check", depth: str = "fast", runs = None, range_base = None, *,
-                machine):
+                machine, inbox: InboxSink):
     """The hook's dry run over base..tip in `tree` (depth fast: batch_mode's; full, a backlog batch: the full landing
     check, BATCH_FULL_MODE; verify, a push batch: the combined tree's VERIFY_MODE over range_base..tip, range_base the
     oldest member's full base), on a fresh sbt server, under the stall abort. (ok, output, stalled): a stall -- land's
@@ -38,7 +39,7 @@ def batch_check(repo, d, tree, base, tip, clock, st, cls="check", depth: str = "
     rng_base = (range_base or base) if depth == "verify" else base
     if host_role() == "server" and remote_checks_supported(tree):  # ci-runner: the CI check tier (owner decision 1)
         return _remote_batch_check(repo, tip, base, rng_base, mode, depth, cls, clock, st, runs)
-    return local_batch_check(repo, d, tree, base, tip, rng_base, hook, mode, cls, machine=machine)
+    return local_batch_check(repo, d, tree, base, tip, rng_base, hook, mode, cls, machine=machine, inbox=inbox)
 
 
 def _remote_batch_check(repo, tip, base, rng_base, mode, depth, cls, clock, st, runs):

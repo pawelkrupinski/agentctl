@@ -2,7 +2,7 @@
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
 from typing import Any
-from agentctl.ports import RunsReader, TimeSource
+from agentctl.ports import InboxSink, RunsReader, TimeSource
 from agentctl.queueknobs import knob_push_batch_min
 from agentctl.core import git, remote
 from agentctl.batchitem import current_batch
@@ -16,7 +16,7 @@ from agentctl.backlogselect import batch_round
 
 def push_candidates(repo: str, d: str, reds: set[str], st: Any, t: float | None = None, facts: dict[str, Any] | None = None, *,
                     clock: TimeSource, identity_known: dict[Any, Any], kept_known: dict[Any, Any], overlap_known: dict[Any, Any],
-                    production: dict[str, bool], runs: RunsReader, tick_facts: dict[str, Any]) -> list[dict[str, Any]]:
+                    production: dict[str, bool], runs: RunsReader, tick_facts: dict[str, Any], inbox: InboxSink) -> list[dict[str, Any]]:
     """The changes a push batch takes now, oldest first, at most BACKLOG_BATCH_MAX: every change owing a round on main
     (push_batchable) and, with one at least, the queued ones a backlog batch would take (batch_queued); [] at red,
     under a red fix in flight (a fix of an open red, its kind under facts, pushes alone), or below PUSH_BATCH_MIN."""
@@ -24,16 +24,16 @@ def push_candidates(repo: str, d: str, reds: set[str], st: Any, t: float | None 
     if not rnd:
         return []
     t, facts, entries = rnd
-    if red_fix_in_flight(entries, facts, t, clock=clock, identity_known=identity_known, production=production, runs=runs):
+    if red_fix_in_flight(entries, facts, t, clock=clock, identity_known=identity_known, production=production, runs=runs, inbox=inbox):
         return []
     main = git(repo, "rev-parse", f"{remote()}/main", check=False).stdout.strip()
     owing = [e for e in entries if push_batchable(st, repo, d, e, t, main, facts, clock=clock, identity_known=identity_known,
-                                                  kept_known=kept_known, production=production, runs=runs)]
+                                                  kept_known=kept_known, production=production, runs=runs, inbox=inbox)]
     if not owing:
         return []
     ids = {e["id"] for e in owing}
     out = sorted(owing + [e for e in batch_queued(st, repo, d, entries, facts, t, clock=clock, identity_known=identity_known,
-                                                     overlap_known=overlap_known, production=production, runs=runs)
+                                                     overlap_known=overlap_known, production=production, runs=runs, inbox=inbox)
                          if e["id"] not in ids],
                  key=lambda e: e["seq"])
     out = drift_serialize(repo, out)[:batch_max()]
@@ -57,13 +57,13 @@ def drift_serialize(repo: str, batch: list[dict[str, Any]]) -> list[dict[str, An
 
 def batch_holds(repo: str, d: str, reds: Any, st: Any, t: float, facts: Any, *, clock: Any, runs: Any,
                 identity_known: dict[Any, Any], kept_known: dict[Any, Any], overlap_known: dict[Any, Any],
-                production: dict[str, bool], tick_facts: dict[str, Any]) -> tuple[set[str], set[str]]:
+                production: dict[str, bool], tick_facts: dict[str, Any], inbox: InboxSink) -> tuple[set[str], set[str]]:
     """The ids of the queued changes held back for the next backlog batch and for the next push batch: with no batch
     open, the candidates each would take now."""
     if current_batch(st, d):
         return set(), set()
     backlog = backlog_candidates(repo, d, reds, st, t, facts, clock=clock, identity_known=identity_known,
-                                 overlap_known=overlap_known, production=production, runs=runs, tick_facts=tick_facts)
+                                 overlap_known=overlap_known, production=production, runs=runs, tick_facts=tick_facts, inbox=inbox)
     push = push_candidates(repo, d, reds, st, t, facts, clock=clock, identity_known=identity_known, kept_known=kept_known,
-                           overlap_known=overlap_known, production=production, runs=runs, tick_facts=tick_facts)
+                           overlap_known=overlap_known, production=production, runs=runs, tick_facts=tick_facts, inbox=inbox)
     return {c["id"] for c in backlog}, {c["id"] for c in push}

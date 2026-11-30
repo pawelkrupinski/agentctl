@@ -58,13 +58,13 @@ class CrashLoopConditionBase(unittest.TestCase):
         it = self.st.item("red", it["id"])
         if it["state"] != "leased":
             it = A.red_move(self.st, it, "leased", "taken again")
-        A.red_lease_ended(self.st, it, self.st.get(A.red_lease(key)), None, self.t[0], link_reads=case_context().caches.link_reads, runs=case_context().runs)
+        A.red_lease_ended(self.st, it, self.st.get(A.red_lease(key)), None, self.t[0], link_reads=case_context().caches.link_reads, runs=case_context().runs, inbox=case_context().inbox)
         self.t[0] += 60
         return self.st.item("red", it["id"])
 
     def step(self):
         check = partial(A.probe_fixer_crash_loop, store=self.st, code=lambda: self.code[0])
-        return A.crash_loop_step(self.st, check)
+        return A.crash_loop_step(self.st, check, inbox=case_context().inbox)
 
     def loops(self):
         return [it for it in self.st.items("condition", ["open"]) if it["data"]["kind"] == "CRASH_LOOP"]

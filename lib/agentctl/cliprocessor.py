@@ -34,5 +34,5 @@ def host_processor(clock: Clock, store: Any, registry: ConditionRegistry, ctx: C
             detached=ctx.runner.detached, identity_known=caches.identity_known, landed_looked=caches.landed_looked,
             machine=ctx.machine, production=caches.production, ran_at=caches.ran_at, regen_answered=caches.regen_answered,
             route_seen=caches.route_seen, runs=ctx.runs, status=caches.status, status_page=caches.status_page,
-            step_errors=caches.step_errors, tick_facts=caches.tick_facts, zombies_seen=caches.zombies_seen)
+            step_errors=caches.step_errors, tick_facts=caches.tick_facts, zombies_seen=caches.zombies_seen, inbox=ctx.inbox)
     return run_sync

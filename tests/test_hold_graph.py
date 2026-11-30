@@ -123,7 +123,7 @@ class StackedQueueTest(test_backlog_batch.BacklogBatchTest):
         self.assertEqual([c["id"] for c in A.backlog_candidates(self.r.path, self.d, set(), A.CurrentStore(A.process_store), 
                 clock=case_context().clock, identity_known=case_context().caches.identity_known,
                 overlap_known=case_context().caches.overlap_known, production=case_context().caches.production,
-                runs=case_context().runs, tick_facts=case_context().caches.tick_facts)], [ea, eb])
+                runs=case_context().runs, tick_facts=case_context().caches.tick_facts, inbox=case_context().inbox)], [ea, eb])
 
     def test_the_exact_cycle_a_stack_unseen_closes_is_broken_by_its_oldest_change(self):
         """With no stack seen (an entry from before the rule, a parent's commits re-cut), the three holds close the

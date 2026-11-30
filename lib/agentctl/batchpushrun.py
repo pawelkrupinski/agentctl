@@ -7,7 +7,6 @@ from agentctl.timefmt import ts
 from agentctl.core import git, remote
 from agentctl.owned import Owned
 from agentctl.onmain import landed_state
-from agentctl.batchitem import batch_fail
 from agentctl.landwatch import start_watch
 from agentctl.landpatterns import RACE, REDGATE
 from agentctl.landrun import push_argv, push_bounds, run_watched
@@ -16,8 +15,9 @@ from agentctl.waiting import tail_of
 
 
 def push_tip(st: Any, repo: str, d: str, it: dict[str, Any], tree: str, tip: str, env: Any, n: int,
-             say: Callable[..., None]) -> Optional[str]:
-    """Push the tip (n members); why it did not land, else None."""
+             say: Callable[..., None], fail: Callable[[str, int], Any]) -> Optional[str]:
+    """Push the tip (n members); why it did not land, else None. A push that failed or stalled is `fail`ed
+    (batchitem.batch_fail with why and n)."""
     bid = it["id"]
     rc, out = run_watched(push_argv(remote(), tip), tree, env, os.path.join(d, f"push-{tip[:10]}"), "push", **push_bounds())
     with open(os.path.join(d, "checks.log"), "a") as f:
@@ -32,7 +32,7 @@ def push_tip(st: Any, repo: str, d: str, it: dict[str, Any], tree: str, tip: str
         say("assembling", "raced: assembled again")
         return f"batch {bid}: raced"
     why = "its push stalled" if rc is None else f"its push failed: {tail_of(out or '', 3)[:160]}"
-    batch_fail(st, d, it, why, n)
+    fail(why, n)
     return f"batch {bid}: {why}"
 
 

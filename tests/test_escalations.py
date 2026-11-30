@@ -8,6 +8,7 @@ import ast, glob, json, os, subprocess, sys, tempfile, unittest
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from test_agentctl import A  # noqa: E402
+from harness import case_context  # noqa: E402
 from fake_probes import probe, registry  # noqa: E402
 ROOT = os.path.dirname(HERE)
 
@@ -79,16 +80,16 @@ class EscalationBase(unittest.TestCase):
 
     def open(self, kind, key, text):
         self.failing.add(key)
-        return A.open_condition(kind, text, A.run_probe(self.probe, {"key": key}), [], key=key, store=self.st, grace=0)
+        return A.open_condition(kind, text, A.run_probe(self.probe, {"key": key}), [], key=key, store=self.st, grace=0, inbox=case_context().inbox)
 
     def clear(self, key):
         self.failing.discard(key)
         c = next(c for c in A.open_conditions(self.st) if c["key"] == key)
-        A.close_condition(c, A.run_probe(self.probe, {"key": key}), self.st, registry(A))
+        A.close_condition(c, A.run_probe(self.probe, {"key": key}), self.st, registry(A), inbox=case_context().inbox)
 
     def run_pass(self, advance=0):
         self.t[0] += advance
-        return A.escalation_pass(self.st, self.t[0], self.launcher)
+        return A.escalation_pass(self.st, self.t[0], self.launcher, inbox=case_context().inbox)
 
     def live(self):
         return [r for r in self.st.list("escalation/") if r["holder"] and r["expires_at"] > self.t[0]]
@@ -321,7 +322,7 @@ class OwnerEscalationTest(EscalationBase):
 
     def server_tick(self, advance=0):
         self.t[0] += advance
-        A.recovery_tick(self.st, registry(A, escprobe=self.probe), self.t[0])
+        A.recovery_tick(self.st, registry(A, escprobe=self.probe), self.t[0], inbox=case_context().inbox)
 
     def escalations(self, c):
         return [e["text"] for e in self.st.item_events("condition", c["id"]) if e.get("cause") == "timeout"]
@@ -428,8 +429,8 @@ class TrustAskTest(unittest.TestCase):
             saved = {k: os.environ.get(k) for k in env}
             os.environ.update(env)
             try:
-                self.assertEqual(len(A.trust_asks()), 1)
-                self.assertEqual(A.trust_asks(), [])
+                self.assertEqual(len(A.trust_asks(inbox=case_context().inbox)), 1)
+                self.assertEqual(A.trust_asks(inbox=case_context().inbox), [])
                 asks = [e for e in A.inbox_entries() if "tty-trust" in str(e.get("verdict"))]
                 self.assertEqual(len(asks), 1)
                 self.assertIn("every escalation fixer of bin", asks[0]["verdict"])

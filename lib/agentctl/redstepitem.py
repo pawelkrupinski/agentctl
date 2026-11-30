@@ -39,7 +39,7 @@ class RedStepItem:
         self.d = self.it["data"]
 
     def cleared(self) -> Any:
-        red_close(self.store, self.it, "cleared", red_gone_why(self.d, self.obs))
+        red_close(self.store, self.it, "cleared", red_gone_why(self.d, self.obs), inbox=self.inbox)
         return [f"cleared {red_what(self.d)}"]
 
     def fix_name(self) -> Any:

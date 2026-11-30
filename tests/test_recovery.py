@@ -57,7 +57,7 @@ class RegistryBase(unittest.TestCase):
 
     def tick(self, *a, **k):
         """recovery_tick with cli's registry, built now (on the test's fakes)."""
-        return A.recovery_tick(A.CurrentStore(A.process_store) if not a else a[0], registry(A), *a[1:], **k)
+        return A.recovery_tick(A.CurrentStore(A.process_store) if not a else a[0], registry(A), *a[1:], **k, inbox=case_context().inbox)
 
 
 class WiredRegistryTest(unittest.TestCase):
@@ -91,7 +91,7 @@ class SameProbeTest(RegistryBase):
         for kind in sorted(A.PROBE_EVERY):
             rec = self.fake(kind, Recorder())
             args = {"x": kind}
-            c = A.open_condition("UNKNOWN", f"UNKNOWN: {kind} is down", A.run_probe(rec, args), [], key=f"k-{kind}", store=A.CurrentStore(A.process_store))
+            c = A.open_condition("UNKNOWN", f"UNKNOWN: {kind} is down", A.run_probe(rec, args), [], key=f"k-{kind}", store=A.CurrentStore(A.process_store), inbox=case_context().inbox)
             self.assertIsNotNone(c, kind)
             self.assertEqual(self.tick(force=True)[0][:10], "RECOVERED:", kind)
             self.assertEqual(rec.calls, [args, args], kind)  # the opening check and the closing check: one function
@@ -103,7 +103,7 @@ class SameProbeTest(RegistryBase):
 
     def test_a_failing_probe_backs_off_and_a_passing_one_opens_nothing(self):
         tcp = self.fake("tcp", Recorder(fails=3))
-        A.open_condition("UNKNOWN", "UNKNOWN: port", A.run_probe(tcp, {"host": "h", "port": 1}), [], key="p", store=A.CurrentStore(A.process_store))
+        A.open_condition("UNKNOWN", "UNKNOWN: port", A.run_probe(tcp, {"host": "h", "port": 1}), [], key="p", store=A.CurrentStore(A.process_store), inbox=case_context().inbox)
         t = A.epoch_now()
         self.assertEqual(self.tick(A.CurrentStore(A.process_store), t + 1000), [])
         c = A.open_conditions(A.CurrentStore(A.process_store))[0]
@@ -112,16 +112,16 @@ class SameProbeTest(RegistryBase):
         self.assertEqual(self.tick(A.CurrentStore(A.process_store), t + 1001), [])  # not due: not probed
         self.assertEqual(len(tcp.calls), 2)
         http = self.fake("http", Recorder(fails=0))
-        self.assertIsNone(A.open_condition("UNKNOWN", "UNKNOWN: x", A.run_probe(http, {"url": "u"}), [], store=A.CurrentStore(A.process_store)))
+        self.assertIsNone(A.open_condition("UNKNOWN", "UNKNOWN: x", A.run_probe(http, {"url": "u"}), [], store=A.CurrentStore(A.process_store), inbox=case_context().inbox))
         self.assertEqual(self.entries("UNKNOWN")[-1]["verdict"], "UNKNOWN: port")
 
     def test_on_recover_actions_run_once(self):
         ran = []
         reg = registry(A, route=probe("route", Recorder()))
         reg.actions["tunnel_reset"] = lambda c, a, st: ran.append(a) or "kicked"
-        A.open_condition("NETWORK", "NETWORK: offline", A.run_probe(reg.checks["route"]), [("tunnel_reset", {"n": 1})], key="net", store=A.CurrentStore(A.process_store))
-        lines = (A.recovery_tick(A.CurrentStore(A.process_store), reg, force=True)
-                 + A.recovery_tick(A.CurrentStore(A.process_store), reg, force=True))
+        A.open_condition("NETWORK", "NETWORK: offline", A.run_probe(reg.checks["route"]), [("tunnel_reset", {"n": 1})], key="net", store=A.CurrentStore(A.process_store), inbox=case_context().inbox)
+        lines = (A.recovery_tick(A.CurrentStore(A.process_store), reg, force=True, inbox=case_context().inbox)
+                 + A.recovery_tick(A.CurrentStore(A.process_store), reg, force=True, inbox=case_context().inbox))
         self.assertEqual(ran, [{"n": 1}])
         self.assertEqual(len(lines), 1)
         self.assertIn("kicked", lines[0])
@@ -142,7 +142,7 @@ class BlipTest(RegistryBase):
     def sighting(self, after):
         self.t[0] += after
         return A.open_condition("UNKNOWN", "UNKNOWN: token unavailable", A.run_probe(self.token, {"ns": "movies"}), [],
-                                key="token-movies", store=self.st)
+                                key="token-movies", store=self.st, inbox=case_context().inbox)
 
     def test_a_failure_that_clears_inside_the_grace_opens_nothing(self):
         self.assertIsNone(self.sighting(0))
@@ -163,8 +163,8 @@ class BlipTest(RegistryBase):
         self.assertEqual(A.open_conditions(A.CurrentStore(A.process_store)), [])
 
     def test_other_kinds_and_a_zero_grace_open_at_once(self):
-        self.assertIsNotNone(A.open_condition("STALLED", "STALLED: x", A.run_probe(self.token, {}), [], key="s", store=A.CurrentStore(A.process_store)))
-        self.assertIsNotNone(A.open_condition("UNKNOWN", "UNKNOWN: y", A.run_probe(self.token, {}), [], key="u", grace=0, store=A.CurrentStore(A.process_store)))
+        self.assertIsNotNone(A.open_condition("STALLED", "STALLED: x", A.run_probe(self.token, {}), [], key="s", store=A.CurrentStore(A.process_store), inbox=case_context().inbox))
+        self.assertIsNotNone(A.open_condition("UNKNOWN", "UNKNOWN: y", A.run_probe(self.token, {}), [], key="u", grace=0, store=A.CurrentStore(A.process_store), inbox=case_context().inbox))
 
 
 class HostTest(RegistryBase):
@@ -181,7 +181,7 @@ class HostTest(RegistryBase):
         rec = self.fake("tcp", Recorder(fails=1))
         self.role("sync-test")
         c = A.open_condition("WATCHDOG", "W5: the processor is down", A.run_probe(rec, {}), [], key="w5",
-                             store=st)
+                             store=st, inbox=case_context().inbox)
         self.assertEqual(c["host"], "sync")
         self.role("server")
         t = A.epoch_now() + 3 * 3600
@@ -197,7 +197,7 @@ class HostTest(RegistryBase):
         rec = self.fake("token", Recorder(fails=1))
         self.role("server")
         c = A.open_condition("UNKNOWN", "UNKNOWN: token unavailable", A.run_probe(rec, {"ns": "movies"}), [],
-                             key="token-movies", store=st)
+                             key="token-movies", store=st, inbox=case_context().inbox)
         self.assertEqual(c["host"], "server")
         self.role("sync-test")  # only the laptop has the processor's socket
         self.assertEqual(self.tick(st, A.epoch_now() + 1, force=True)[0][:10], "RECOVERED:")
@@ -210,7 +210,7 @@ class ConditionItemTest(RegistryBase):
     def test_open_escalate_by_deadline_close_by_its_probe_and_old_files_migrate(self):
         ok = [False]
         tunnel = self.fake("tunnel", lambda a: (ok[0], "down" if not ok[0] else "up"))
-        A.open_condition("NETWORK", "NETWORK: x", A.run_probe(tunnel), [], key="k1", store=A.CurrentStore(A.process_store))
+        A.open_condition("NETWORK", "NETWORK: x", A.run_probe(tunnel), [], key="k1", store=A.CurrentStore(A.process_store), inbox=case_context().inbox)
         st = A.process_store()
         it = st.item("condition", "k1")
         self.assertEqual((it["state"], it["level"]), ("open", 0))
@@ -235,7 +235,7 @@ class NoBypassTest(RegistryBase):
     def test_no_condition_without_its_probe(self):
         for bad in (None, {"kind": "tunnel"}, True, "tunnel"):
             with self.assertRaises(A.ConditionBypass):
-                A.open_condition("STALLED", "STALLED: x", bad, [], store=A.CurrentStore(A.process_store))
+                A.open_condition("STALLED", "STALLED: x", bad, [], store=A.CurrentStore(A.process_store), inbox=case_context().inbox)
         with self.assertRaises(TypeError):
             A.open_condition("STALLED", "STALLED: x", store=A.CurrentStore(A.process_store))  # no default: the probe is required
         with self.assertRaises(A.ConditionBypass):
@@ -244,14 +244,14 @@ class NoBypassTest(RegistryBase):
             registry(A).check("no-such-probe")
         tunnel = self.fake("tunnel", Recorder())
         with self.assertRaises(A.ConditionBypass):
-            A.open_condition("STALLED", "STALLED: x", A.run_probe(tunnel), [("no-such-action", {})], store=A.CurrentStore(A.process_store))
+            A.open_condition("STALLED", "STALLED: x", A.run_probe(tunnel), [("no-such-action", {})], store=A.CurrentStore(A.process_store), inbox=case_context().inbox)
 
     def test_a_condition_kind_inbox_entry_is_refused_outside_open_condition(self):
         for v in ("STALLED: tunnel", "UNKNOWN: gate", "NETWORK: uplink", "NOT LANDED: stalled push"):
             with self.assertRaises(A.ConditionBypass, msg=v):
-                A.inbox_write("x", v, [v], [], 1)
-        self.assertTrue(A.inbox_write("land", "WATCH UNKNOWN: a command's own verdict", [], [], 2, reply=True))
-        self.assertTrue(A.inbox_write("land", "NOT LANDED: the pre-push checks failed", [], [], 1))
+                case_context().inbox.write("x", v, [v], [], 1)
+        self.assertTrue(case_context().inbox.write("land", "WATCH UNKNOWN: a command's own verdict", [], [], 2, reply=True))
+        self.assertTrue(case_context().inbox.write("land", "NOT LANDED: the pre-push checks failed", [], [], 1))
 
     def test_the_guard_stands_in_front_of_the_writer_it_wraps(self):
         """The rule lives in conditions, not in the entry builder: the wrapped writer never sees a bypass."""
@@ -271,12 +271,12 @@ class NoBypassTest(RegistryBase):
         self.assertEqual(seen, ["STALLED: x"] * 3)
 
     def test_lint_no_condition_written_around_the_registry(self):
-        """The source: an inbox_write whose verdict is a condition kind, a blocked red_claim, a ProbeResult or an
+        """The source: an inbox write (`inbox.write`) whose verdict is a condition kind, a blocked red_claim, a ProbeResult or an
         open_condition without a probe argument, anywhere but the registry's own functions, fails this test."""
         tree = ast.parse(code_source())
         prefix = re.compile(r"^(STALLED:|UNKNOWN:|NETWORK:|"
                             r"WATCH STALLED|WATCH UNKNOWN|HELD:)")
-        allowed = {"open_condition", "inbox_write", "run_probe", "with_inbox"}
+        allowed = {"open_condition", "run_probe", "with_inbox"}
 
         def text_of(node):
             if isinstance(node, ast.Constant) and isinstance(node.value, str):
@@ -289,6 +289,8 @@ class NoBypassTest(RegistryBase):
 
         def name_of(call):
             f = call.func
+            if isinstance(f, ast.Attribute) and f.attr == "write" and ast.unparse(f.value).endswith("inbox"):
+                return "inbox.write"  # the sink a writer takes (ports.InboxSink): `inbox`, `self.inbox`, `i.inbox`
             return f.id if isinstance(f, ast.Name) else f.attr if isinstance(f, ast.Attribute) else ""
 
         bad = []
@@ -303,7 +305,7 @@ class NoBypassTest(RegistryBase):
                             assigned.setdefault(t.id, []).append((n.lineno, text_of(n.value)))
             for call in [n for n in ast.walk(fn) if isinstance(n, ast.Call)]:
                 nm = name_of(call)
-                if nm == "inbox_write" and len(call.args) >= 2:
+                if nm == "inbox.write" and len(call.args) >= 2:
                     v = call.args[1]
                     if isinstance(v, ast.Name):
                         before = [x for x in assigned.get(v.id, []) if x[0] <= call.lineno]
@@ -311,7 +313,7 @@ class NoBypassTest(RegistryBase):
                     else:
                         texts = [text_of(v)]
                     if any(prefix.match(t) for t in texts):
-                        bad.append(f"{fn.name}:{call.lineno} inbox_write of a condition kind")
+                        bad.append(f"{fn.name}:{call.lineno} an inbox write of a condition kind")
                 if nm == "ProbeResult" and fn.name not in ("run_probe", "close_condition", "_close_result"):  # a manual close: a reason
                     bad.append(f"{fn.name}:{call.lineno} a ProbeResult not from run_probe")
                 if nm == "open_condition" and len(call.args) < 4:
@@ -339,7 +341,7 @@ class DetectorsTest(RegistryBase):
         saved = A.uplink_loss, A.launchctl_kick
         A.uplink_loss, A.launchctl_kick = (lambda: 0.9), (lambda: None)
         try:
-            self.assertEqual(A.tunnel_watch(A.CurrentStore(A.process_store)), "network")
+            self.assertEqual(A.tunnel_watch(A.CurrentStore(A.process_store), A.epoch_now(), inbox=case_context().inbox), "network")
         finally:
             A.uplink_loss, A.launchctl_kick = saved
         self.assertEqual([c["probe"]["kind"] for c in A.open_conditions(A.CurrentStore(A.process_store))], ["tunnel"])
@@ -352,7 +354,7 @@ class DetectorsTest(RegistryBase):
 
     def test_network_offline_clears_on_the_route_probe(self):
         self.fake("route", Recorder())
-        self.assertEqual(A.network_watch(A.CurrentStore(A.process_store), {"route": ("en0", "10.0.0.1")}, route=lambda: None, kick=lambda: None), "offline")
+        self.assertEqual(A.network_watch(A.CurrentStore(A.process_store), {"route": ("en0", "10.0.0.1")}, route=lambda: None, kick=lambda: None, inbox=case_context().inbox), "offline")
         self.assertEqual(A.open_conditions(A.CurrentStore(A.process_store))[0]["probe"]["kind"], "route")
         self.tick(force=True)
         self.assertEqual(A.open_conditions(A.CurrentStore(A.process_store)), [])

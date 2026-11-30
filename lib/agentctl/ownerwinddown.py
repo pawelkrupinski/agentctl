@@ -51,7 +51,7 @@ class OwnerWindDown:
         if (read_record(turn.path) or {}).get("pid") in (None, self.me):  # a restarted owner's record is its own
             turn.save()
         if stop.startswith("store auth failed"):
-            self.end.inbox("red", f"RED OWNER {fam}: {stop[:300]} (its reds offered again; the next owner starts with a "
+            self.end.inbox.write("red", f"RED OWNER {fam}: {stop[:300]} (its reds offered again; the next owner starts with a "
                         "fresh store token)", [], [], 1, cwd=self.wt)
         print(f"RED OWNER {fam}: {stop}")
 

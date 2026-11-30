@@ -47,8 +47,8 @@ effect	lib/agentctl/cistate.py:files	1
 effect	lib/agentctl/claudefiles.py:files	1
 effect	lib/agentctl/cleanup.py:files	1
 effect	lib/agentctl/cleanuppass.py:files	1
-effect	lib/agentctl/cloneheal.py	1
 effect	lib/agentctl/cloneheal.py:files	23
+effect	lib/agentctl/clones.py	1
 effect	lib/agentctl/clones.py:files	6
 effect	lib/agentctl/coderestart.py	1
 effect	lib/agentctl/coderestart.py:files	4
@@ -365,13 +365,13 @@ mixed	lib/agentctl/cleanuppass.py:CleanupPass.__init__	3
 mixed	lib/agentctl/cleanuppass.py:CleanupPass._repo	7
 mixed	lib/agentctl/cloneheal.py:_clone_server_repo	5
 mixed	lib/agentctl/cloneheal.py:_relink_worktree	6
-mixed	lib/agentctl/cloneheal.py:clone_exclusive	5
 mixed	lib/agentctl/cloneheal.py:ensure_server_clone	3
 mixed	lib/agentctl/cloneheal.py:probe_clone_health	8
 mixed	lib/agentctl/cloneheal.py:prune_broken	3
 mixed	lib/agentctl/cloneheal.py:relink_worktrees	7
 mixed	lib/agentctl/cloneheal.py:repair_clone	9
 mixed	lib/agentctl/clones.py:_clone_of_existing	4
+mixed	lib/agentctl/clones.py:clone_exclusive	5
 mixed	lib/agentctl/clones.py:main_clone	6
 mixed	lib/agentctl/clones.py:note_clone_suspect	5
 mixed	lib/agentctl/coderestart.py:_smoke_committed	3
@@ -595,7 +595,6 @@ mixed	lib/agentctl/orphanfixer.py:orphan_dispatch	3
 mixed	lib/agentctl/orphanfollow.py:OrphanFollowUp._infra_retry	6
 mixed	lib/agentctl/orphanfollow.py:OrphanFollowUp.after_action	5
 mixed	lib/agentctl/orphankey.py:orphan_key	4
-mixed	lib/agentctl/orphanpass.py:orphan_duty	3
 mixed	lib/agentctl/orphanreleased.py:probe_orphan_landed	6
 mixed	lib/agentctl/orphans.py:orphan_candidates	8
 mixed	lib/agentctl/orphanspent.py:bg_live_turns	10
@@ -632,7 +631,6 @@ mixed	lib/agentctl/queue.py:local_test_lines	6
 mixed	lib/agentctl/queue.py:share_selection	5
 mixed	lib/agentctl/queuechangewaits.py:retry_hold	10
 mixed	lib/agentctl/queuefollow.py:start_fast_precheck	4
-mixed	lib/agentctl/queueinfra.py:push_credential_condition	3
 mixed	lib/agentctl/queuepushrun.py:ChangePush._landed	4
 mixed	lib/agentctl/queuepushtree.py:check_tree_for_push	3
 mixed	lib/agentctl/queuerecheck.py:hook_text_modes	5

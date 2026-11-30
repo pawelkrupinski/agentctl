@@ -8,13 +8,14 @@ from agentctl.lander import commit_keys, lander_record
 from agentctl.redfixes import fixes_of
 from agentctl.waiting import diagnoses_of, waiting_commits
 from agentctl.landsteps import fix_replay_proofs as replay_proofs_of
+from agentctl.ports import InboxSink
 
 
-def change_fields(repo, main_ref, head, a, store, *, fix_replay_proofs, runs):
+def change_fields(repo, main_ref, head, a, store, *, fix_replay_proofs, runs, inbox: InboxSink):
     """A queue entry's fields for the change at head in repo (land's own submission)."""
     commits = waiting_commits(repo, f"{remote()}/main", head)
     return {"worktree": repo, "branch": branch_of(repo), "head": head, "commits": commits,
-            "fixes": sorted(fixes_of(repo, commits, store, runs=runs)), "diagnoses": sorted(diagnoses_of(repo, commits)) or None,
+            "fixes": sorted(fixes_of(repo, commits, store, runs=runs, inbox=inbox)), "diagnoses": sorted(diagnoses_of(repo, commits)) or None,
             "keep_worktree": bool(getattr(a, "keep_worktree", False)),
             "no_batch": bool(getattr(a, "no_batch", False)),
             "claude_pid": int(os.environ["CLAUDE_PID"]) if (os.environ.get("CLAUDE_PID") or "").isdigit() else None,

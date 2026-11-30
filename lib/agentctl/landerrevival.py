@@ -9,6 +9,7 @@ from agentctl.landerfallback import lander_fallback
 from agentctl.landerbrief import lander_brief
 from agentctl.landerplace import lander_worktree, launch_cwd, revived_transcript
 from agentctl.landerrevived import announce_revived, record_revived
+from agentctl.ports import InboxSink
 
 
 class LanderRevival:
@@ -16,7 +17,7 @@ class LanderRevival:
     launch (red_dispatch), the red's record and the inbox line. A stage that cannot go on hands the red to a fresh
     fixer (lander_fallback), saying why."""
 
-    def __init__(self, store: Any, o_r: Any, repo: Any, off: Any, took: Any, u: Any, b: Any, inbox: Any) -> None:
+    def __init__(self, store: Any, o_r: Any, repo: Any, off: Any, took: Any, u: Any, b: Any, inbox: InboxSink) -> None:
         self.inbox = inbox
         self.store, self.o_r, self.repo, self.off, self.took, self.u, self.b = store, o_r, repo, off, took, u, b
         self.g = blame_culprit(b)
@@ -24,7 +25,7 @@ class LanderRevival:
 
     def fall_back(self, failed: Any, why: str) -> Any:
         return lander_fallback(self.store, self.o_r, self.repo, self.off, self.took, self.u,
-                               dict(self.b, revive_failed=failed), why)
+                               dict(self.b, revive_failed=failed), why, inbox=self.inbox)
 
     def dispatch(self, brief: dict[str, Any], wt: Any, cwd: Any) -> tuple[bool, str]:
         resume = {"worktree": wt, "note": None, "launch_cwd": cwd}
@@ -32,7 +33,7 @@ class LanderRevival:
             resume["session"] = brief["session"]
         return red_dispatch(self.o_r, self.repo, dict(self.u, lander=brief, blame_note=None),
                             why=f"tier lander: {lander_name(self.lander)} revived", resume=resume,
-                            lease=self.off["lease"], took=self.took)
+                            lease=self.off["lease"], took=self.took, inbox=self.inbox)
 
     def revive(self) -> Any:
         sid = self.lander.get("session")

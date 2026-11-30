@@ -11,9 +11,10 @@ from agentctl.redqueuefamily import red_queue_family
 from agentctl.offerspawn import spawn_offer
 from agentctl.offerwaits import offer_undispatchable_why, offer_waits_why
 from agentctl.offerfamily import join_family_fixer, offer_family_holder, offer_for_owner, offer_says
+from agentctl.ports import InboxSink
 
 
-def red_dispatcher(store: Any, o_r: str, repo: str, t: float, blocker_memo: dict[Any, Any]) -> list[str]:
+def red_dispatcher(store: Any, o_r: str, repo: str, t: float, blocker_memo: dict[Any, Any], *, inbox: InboxSink) -> list[str]:
     """THE QUEUE (see ONE RED MODEL above): the open fixer offers, highest priority first; per queue family exactly one
     fixer -- a new red of a family at work joins its fixer, a family with none is dispatched once (its other open
     offers taken with it) while a slot is free and dispatch can run. An offer that cannot be taken says why (its
@@ -27,11 +28,11 @@ def red_dispatcher(store: Any, o_r: str, repo: str, t: float, blocker_memo: dict
     gone: set[str] = set()
     for off in offs:
         if off["id"] not in gone:
-            dispatch_offer(store, o_r, repo, t, off, offs, gone, blocker, acts)
+            dispatch_offer(store, o_r, repo, t, off, offs, gone, blocker, acts, inbox=inbox)
     return acts
 
 
-def dispatch_offer(store: Any, o_r: str, repo: str, t: float, off: Any, offs: Any, gone: Any, blocker: Any, acts: Any) -> None:
+def dispatch_offer(store: Any, o_r: str, repo: str, t: float, off: Any, offs: Any, gone: Any, blocker: Any, acts: Any, *, inbox: InboxSink) -> None:
     """One open offer: handed to its family's live owner, joined to its family's fixer, left waiting with its reason, or
     taken by a fixer of its own (the siblings of its family taken with it, into `gone`); what it did goes to `acts`."""
     pic = off["picture"]
@@ -57,6 +58,6 @@ def dispatch_offer(store: Any, o_r: str, repo: str, t: float, off: Any, offs: An
     if why:
         offer_says(store, off, why)
         return
-    spawn_offer(store, off, offs, gone, acts, pic, fam, owned, po, prepo)
+    spawn_offer(store, off, offs, gone, acts, pic, fam, owned, po, prepo, inbox=inbox)
 
 

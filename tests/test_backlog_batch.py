@@ -237,7 +237,7 @@ class BacklogBatchTest(test_queue.QueueTest):
                 clock=case_context().clock, identity_known=case_context().caches.identity_known,
                 kept_known=case_context().caches.kept_known, overlap_known=case_context().caches.overlap_known,
                 production=case_context().caches.production, runs=case_context().runs,
-                tick_facts=case_context().caches.tick_facts)], [ev, ea, eb])
+                tick_facts=case_context().caches.tick_facts, inbox=case_context().inbox)], [ev, ea, eb])
         os.remove(self.calls)
         self.drive()
         st = A.process_store()
@@ -284,7 +284,7 @@ class PushBatchTest(test_queue.QueueTest):
             self.addCleanup(setattr, A, name, getattr(A, name))
         A.spawn_executor = lambda repo, d_, eid: case_check_entry(repo, eid, *on_clock(self.clock))  # the executors run in-process
         A.spawn_batch_executor = lambda repo, d_, bid: A.check_batch(repo, bid, *on_clock(self.clock), 
-                machine=case_context().machine, runs=case_context().runs)
+                machine=case_context().machine, runs=case_context().runs, inbox=case_context().inbox)
 
     def entry(self, eid):
         return A.ChangeRecords(A.process_store(), self.d).get(eid)
@@ -576,7 +576,7 @@ class PushBatchTest(test_queue.QueueTest):
                 clock=case_context().clock, identity_known=case_context().caches.identity_known,
                 kept_known=case_context().caches.kept_known, overlap_known=case_context().caches.overlap_known,
                 production=case_context().caches.production, runs=case_context().runs,
-                tick_facts=case_context().caches.tick_facts), [], "the red fix goes first")
+                tick_facts=case_context().caches.tick_facts, inbox=case_context().inbox), [], "the red fix goes first")
         e = self.entry(ef)
         e["status"] = "landed"
         put_change(A.CurrentStore(A.process_store), self.d, e)
@@ -584,13 +584,13 @@ class PushBatchTest(test_queue.QueueTest):
                 clock=case_context().clock, identity_known=case_context().caches.identity_known,
                 kept_known=case_context().caches.kept_known, overlap_known=case_context().caches.overlap_known,
                 production=case_context().caches.production, runs=case_context().runs,
-                tick_facts=case_context().caches.tick_facts)],
+                tick_facts=case_context().caches.tick_facts, inbox=case_context().inbox)],
                          [ea, eb])
         self.assertEqual([e["id"] for e in A.push_candidates(self.r.path, self.d, set(), A.CurrentStore(A.process_store), 
                 clock=case_context().clock, identity_known=case_context().caches.identity_known,
                 kept_known=case_context().caches.kept_known, overlap_known=case_context().caches.overlap_known,
                 production=case_context().caches.production, runs=case_context().runs,
-                tick_facts=case_context().caches.tick_facts)], [ea, eb],
+                tick_facts=case_context().caches.tick_facts, inbox=case_context().inbox)], [ea, eb],
                          "the open reds read from the store when not given")
 
     def test_a_checked_change_held_behind_a_batch_says_so_and_its_deadline_laps_quietly(self):

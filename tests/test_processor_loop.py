@@ -41,6 +41,7 @@ def run(script):
     def rec(name, ret=None):
         def fake(*a, **k):
             k.pop("ctx", None)  # the Context is no call data (tests/golden_cases.py), nor the machine a call reads
+            k.pop("inbox", None)  # nor the inbox writer a call takes (it was process-wide when these were recorded)
             a = tuple(x for x in a if not issubclass(type(x), (A.MachineProbe, WiredMachine)))
             log.append(f"{name} {a} {sorted(k.items())}")
             if isinstance(ret, BaseException):
@@ -131,7 +132,7 @@ def run(script):
                                             regen_answered=case_context().caches.regen_answered, route_seen=case_context().caches.route_seen,
                                             runs=case_context().runs, status=case_context().caches.status,
                                             status_page=case_context().caches.status_page, step_errors=case_context().caches.step_errors,
-                                            tick_facts=case_context().caches.tick_facts, zombies_seen=case_context().caches.zombies_seen)
+                                            tick_facts=case_context().caches.tick_facts, zombies_seen=case_context().caches.zombies_seen, inbox=case_context().inbox)
             else:
                 got = server.server_processor("REPO", Clock(), "ST", "REGISTRY", once, service,
                                               batch_said=case_context().caches.batch_said, behind_said=case_context().caches.behind_said,

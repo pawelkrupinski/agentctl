@@ -6,7 +6,7 @@ import sys
 from agentctl.statefile import read_record
 from agentctl.repos import default_repo, red_repo_conf, red_repo_of, scan_repo_for, slug
 from agentctl.fixerrecords import agent_name, own_fixer_record_path
-from agentctl.ports import RunsReader
+from agentctl.ports import InboxSink, RunsReader
 from agentctl.fixerblockers import in_fixer
 from agentctl.redtargets import red_targets
 from agentctl.redunblock import red_unblock
@@ -51,14 +51,14 @@ def red_cmd_unblock(a: Any, st: Any, o_r: Any, *, runs: RunsReader) -> Any:
     return rc
 
 
-def red_cmd_unblame(a: Any, st: Any, o_r: Any, *, runs: RunsReader) -> Any:
+def red_cmd_unblame(a: Any, st: Any, o_r: Any, *, runs: RunsReader, inbox: InboxSink) -> Any:
     items = red_targets(st, o_r, a.run, create=False, runs=runs)
     if not items:
         print(f"NOT WITHDRAWN: #{a.run} names no red")
         return 1
     rc = 0
     for it in items:
-        ok, line = blame_withdraw(st, it, a.why, scan_repo_for(o_r, None))
+        ok, line = blame_withdraw(st, it, a.why, scan_repo_for(o_r, None), inbox=inbox)
         print(line)
         rc = rc or (0 if ok else 1)
     return rc

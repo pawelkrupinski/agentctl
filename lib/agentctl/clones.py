@@ -2,14 +2,15 @@
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
 import os
-from typing import IO, Any, Iterator
+from typing import IO, Any, Generator, Iterator
 import re
 import contextlib
 import fcntl
 import threading
+import time
 from agentctl.statefile import write_json
-from agentctl.clock import epoch_now
-from agentctl.storeknobs import knob_movies_remote
+from agentctl.clock import epoch_now, stopwatch
+from agentctl.storeknobs import knob_clone_lock_wait, knob_movies_remote
 from agentctl.core import git, git_ok, remote
 from agentctl.repos import server_repo
 
@@ -96,6 +97,30 @@ def clone_gated(repo: str) -> Iterator[tuple[IO[str], IO[str]]]:
     with open(clone_side(repo, "clone-gate.lock"), "a+") as gate, open(clone_side(repo, "clone.lock"), "a+") as lk:
         fcntl.flock(gate, fcntl.LOCK_EX)
         yield gate, lk
+
+
+@contextlib.contextmanager
+def clone_exclusive(repo: str, wait: float | None = None) -> Generator[bool, None, None]:
+    """The swap's hold: the gate (no new user), then the lock once every user let go. Yields False after wait s."""
+    wait = knob_clone_lock_wait() if wait is None else wait
+    with clone_gated(repo) as (gate, lk):
+        try:
+            deadline = stopwatch(wait)
+            while True:
+                try:
+                    fcntl.flock(lk, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                    break
+                except BlockingIOError:
+                    if deadline.expired():
+                        yield False
+                        return
+                    time.sleep(0.2)  # wall: waits on and times real processes and threads
+            try:
+                yield True
+            finally:
+                fcntl.flock(lk, fcntl.LOCK_UN)
+        finally:
+            fcntl.flock(gate, fcntl.LOCK_UN)
 
 
 @contextlib.contextmanager

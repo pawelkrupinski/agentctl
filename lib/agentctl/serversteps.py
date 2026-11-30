@@ -30,14 +30,14 @@ def server_steps(repo: str, d: str, shared: Callable[[Callable[[], Any]], Callab
     return (*change_steps(repo, d, clock, store, registry, shared, behind_said=behind_said, identity_known=identity_known,
                           kept_known=kept_known, landed_looked=landed_looked, missing_row_said=missing_row_said,
                           overlap_known=overlap_known, policy_said=policy_said, production=production, ran_at=ran_at, runs=runs,
-                          tick_facts=tick_facts),
+                          tick_facts=tick_facts, inbox=inbox),
             *batch_steps(repo, d, shared, clock, store, batch_said=batch_said, identity_known=identity_known, kept_known=kept_known,
                          missing_row_said=missing_row_said, overlap_known=overlap_known, production=production, ran_at=ran_at,
-                         runs=runs, tick_facts=tick_facts),
+                         runs=runs, tick_facts=tick_facts, inbox=inbox),
             *lease_steps(d, clock, store, zombies_seen, detached),
             *gate_steps(repo, store, registry, clock, blocker=blocker, bounded=bounded, flow_bounds=flow_bounds, inbox=inbox,
                         lander_landed_at=lander_landed_at, link_reads=link_reads, machine=machine, main_fetched=main_fetched,
                         missing_row_said=missing_row_said, never_green_at=never_green_at, others_said=others_said, ran_at=ran_at,
                         retired=retired, runs=runs, trailer_fixes=trailer_fixes),
-            *event_steps(repo, d, clock, store, registry),
-            *report_steps(repo, d, shared, clock, store))
+            *event_steps(repo, d, clock, store, registry, inbox=inbox),
+            *report_steps(repo, d, shared, clock, store, inbox=inbox))

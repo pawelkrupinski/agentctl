@@ -65,7 +65,7 @@ pyright-errors	classify	1
 pyright-errors	cleanuppass	2
 pyright-errors	cliops	2
 pyright-errors	cliprocess	1
-pyright-errors	cloneheal	44
+pyright-errors	cloneheal	41
 pyright-errors	clones	3
 pyright-errors	coderestart	5
 pyright-errors	conditions	3
@@ -133,7 +133,7 @@ pyright-errors	joblog	100
 pyright-errors	jvmreap	4
 pyright-errors	land	5
 pyright-errors	landawait	1
-pyright-errors	landbaseline	26
+pyright-errors	landbaseline	21
 pyright-errors	landbeat	6
 pyright-errors	landdryprecheck	30
 pyright-errors	landdryrun	1
@@ -145,7 +145,7 @@ pyright-errors	landerindex	25
 pyright-errors	landerrevival	17
 pyright-errors	landertranscript	23
 pyright-errors	landinfra	1
-pyright-errors	landjoin	12
+pyright-errors	landjoin	10
 pyright-errors	landloop	33
 pyright-errors	landnetwork	24
 pyright-errors	landnotlanded	26
@@ -171,8 +171,8 @@ pyright-errors	livepage	2
 pyright-errors	livestream	34
 pyright-errors	localbaselineout	4
 pyright-errors	localleftovers	7
-pyright-errors	localrecheck	23
-pyright-errors	localrecord	14
+pyright-errors	localrecheck	21
+pyright-errors	localrecord	6
 pyright-errors	localrun	18
 pyright-errors	logrotate	8
 pyright-errors	maint	33

@@ -4,13 +4,13 @@
 import contextlib
 from collections.abc import Iterator
 from typing import Any, Callable, NamedTuple
-from agentctl.clock import Clock
 from agentctl.clones import clone_shared
 from agentctl.core import SHORT, attempt
 from agentctl.repos import slug
 from agentctl.waitingdir import waiting_state
 from agentctl.storetoken import _IN_PROCESSOR
 from agentctl.processorlink import TokenDrop, processor_owned
+from agentctl.ports import TimeSource
 
 
 class ProcessorSession(NamedTuple):
@@ -24,7 +24,7 @@ class ProcessorSession(NamedTuple):
 
 
 @contextlib.contextmanager
-def processor_session(repo: str, clock: Clock, once: bool, service: bool) -> Iterator[ProcessorSession | None]:
+def processor_session(repo: str, clock: TimeSource, once: bool, service: bool) -> Iterator[ProcessorSession | None]:
     """The processor's ownership of `repo` and its token drop, held for the loop and released after it; None when another
     processor owns it."""
     d, _c, _wt = waiting_state(repo)

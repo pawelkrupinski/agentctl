@@ -84,7 +84,7 @@ class RoutingTest(AlertBase):
         other = os.path.join(self.root, "movies-wt-b")
         os.makedirs(other)
         for wt in (self.wt, self.wt, self.wt, other):  # every commit in the red's range, two authors
-            A.inbox_write("land", "WATCH RED: Main #2711 failed (your commit is in its range)", [], [], 3, cwd=wt)
+            case_context().inbox.write("land", "WATCH RED: Main #2711 failed (your commit is in its range)", [], [], 3, cwd=wt)
         es = self.unread()
         self.assertEqual(sorted((os.path.basename(e["cwd"]), e["count"]) for e in es), [("movies-wt-a", 3), ("movies-wt-b", 1)])
         self.assertEqual({e["audience"] for e in es}, {"author"})
@@ -94,18 +94,18 @@ class RoutingTest(AlertBase):
         self.assertEqual(A.inbox_kind("ended by signal 15"), "ENDED")
         self.assertEqual(A.inbox_kind("exited: wait run needs numeric run ids (action_run.id, the GITHUB_RUN_ID)"), "USAGE")
         for v in ("ended by signal 15", "exited: wait run needs numeric run ids (x)", "crashed: StoreUnavailable: POST"):
-            A.inbox_write("land", v, [], [], 1, cwd=self.wt, reply=True)
+            case_context().inbox.write("land", v, [], [], 1, cwd=self.wt, reply=True)
         self.assertEqual({A.alert_audience(e) for e in self.unread()}, {"author"})
         self.assertEqual(self.owner_wait()[0], 2)
 
     def test_fixer_failures_and_dispatches_are_the_fixers(self):
-        A.inbox_write("red fixer", "RED FIXER Main #764 [x]: STOPPED: the red's lease was lost", [], [], 1)
-        A.inbox_write("red", "RED DISPATCHED: Main Pipeline #764 [x] -> fixer session 'red fixer #764'", [], [], 0)
+        case_context().inbox.write("red fixer", "RED FIXER Main #764 [x]: STOPPED: the red's lease was lost", [], [], 1)
+        case_context().inbox.write("red", "RED DISPATCHED: Main Pipeline #764 [x] -> fixer session 'red fixer #764'", [], [], 0)
         self.assertEqual({A.alert_audience(e) for e in self.unread()}, {"fixer"})
         self.assertEqual(self.owner_wait()[0], 2)
 
     def test_a_decision_is_the_owners_at_once(self):
-        A.inbox_write("red", "RED BLOCKED ON OWNER: Conv #728 WAITING ON YOU: baseline the flips? -- `agentctl decide`",
+        case_context().inbox.write("red", "RED BLOCKED ON OWNER: Conv #728 WAITING ON YOU: baseline the flips? -- `agentctl decide`",
                       [], [], 1)
         code, out = self.owner_wait()
         self.assertEqual(code, 0)
@@ -178,20 +178,20 @@ class SelfCloseTest(AlertBase):
         self.assertIn("taken", A.read_record(os.path.join(self.inbox, e["id"] + ".json"))["closed"]["why"])
 
     def test_a_landed_verdict_closes_its_worktrees_not_landed(self):
-        A.inbox_write("land", "NOT LANDED: the pre-push checks failed", [], [], 1, cwd=self.wt)
-        A.inbox_write("land", "LANDED abc1234 (queued e9)", [], [], 0, cwd=self.wt)
+        case_context().inbox.write("land", "NOT LANDED: the pre-push checks failed", [], [], 1, cwd=self.wt)
+        case_context().inbox.write("land", "LANDED abc1234 (queued e9)", [], [], 0, cwd=self.wt)
         self.assertEqual([e["kind"] for e in self.unread()], ["LANDED"])
 
     def test_a_removed_worktree_closes_its_alerts(self):
-        A.inbox_write("land", "NOT LANDED: the pre-push checks failed", [], [], 1, cwd=self.wt)
+        case_context().inbox.write("land", "NOT LANDED: the pre-push checks failed", [], [], 1, cwd=self.wt)
         os.rmdir(self.wt)
         A.reconcile_alerts(self.st, force=True)
         self.assertEqual(self.unread(), [])
 
     def test_an_authors_read_alert_is_shown_again_with_each_new_verdict(self):
-        a = A.inbox_write("land", "NOT LANDED: one", [], [], 1, cwd=self.wt)
+        a = case_context().inbox.write("land", "NOT LANDED: one", [], [], 1, cwd=self.wt)
         A.alert_ack(self.inbox, a)
-        b = A.inbox_write("land", "NOT LANDED: two", [], [], 1, cwd=self.wt)
+        b = case_context().inbox.write("land", "NOT LANDED: two", [], [], 1, cwd=self.wt)
         self.assertEqual(a, b)
         [e] = self.unread()
         self.assertEqual((e["verdict"], e["count"]), ("NOT LANDED: two", 2))
@@ -217,7 +217,7 @@ class HysteresisTest(AlertBase):
         try:
             p = A.run_probe(partial(A.probe_invariant, inputs=case_inputs(A.Clock(), self.st)), {"id": "W5"})
             A.open_condition("INVARIANT", "INVARIANT W5 violated: the processor has not beaten", p, [],
-                             key="invariant-W5", command="watchdog", store=self.st)
+                             key="invariant-W5", command="watchdog", store=self.st, inbox=case_context().inbox)
         finally:
             A.INVARIANTS["W5"] = saved
         [e] = self.unread()

@@ -35,4 +35,4 @@ def gate_publish_cycle(repo: str, store: Any, registry: ConditionRegistry, *, cl
     except (Exception, SystemExit) as e:
         gate_skipped(e)
         return
-    settle_and_route_branch_reds(o_r, snap, store)
+    settle_and_route_branch_reds(o_r, snap, store, inbox=inbox)

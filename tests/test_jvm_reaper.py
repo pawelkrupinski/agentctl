@@ -5,6 +5,7 @@ import argparse, contextlib, io, os, subprocess, sys, tempfile, unittest
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from test_agentctl import A  # noqa: E402
+from harness import case_context  # noqa: E402
 
 SERVER = "/usr/bin/java -jar /x/sbt-launch.jar --detach-stdio"
 ONESHOT = "/usr/bin/java -jar /x/sbt-launch.jar -batch test"
@@ -140,7 +141,7 @@ class MaintainTest(unittest.TestCase):
         try:
             with contextlib.redirect_stdout(io.StringIO()):
                 for _ in range(3):
-                    A.cmd_maintain(argparse.Namespace(dry_run=False, sweep=False), A.CurrentStore(A.process_store), A.FixedMachine())
+                    A.cmd_maintain(argparse.Namespace(dry_run=False, sweep=False), A.CurrentStore(A.process_store), A.FixedMachine(), inbox=case_context().inbox)
         finally:
             A.cmd_orphans, A.cmd_sweep, A.HOME = saved
             os.environ.pop("AGENTCTL_SWEEP_HOUR")

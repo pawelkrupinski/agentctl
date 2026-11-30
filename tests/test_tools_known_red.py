@@ -55,10 +55,10 @@ class ToolsKnownRedTest(test_queue.QueueTest):
             self.addCleanup(setattr, A, "touches_production", A.touches_production)
             self.addCleanup(setattr, A, "commit_fixes", A.commit_fixes)
             A.touches_production = lambda repo, c, known, p=prod: p
-            A.commit_fixes = lambda repo, c, store, runs=None: set()
-            v = A.may_land_on_red(facts, dict(entry, commits=shas), "/repo", store=None, runs=case_context().runs, production=case_context().caches.production)
+            A.commit_fixes = lambda repo, c, store, runs=None, inbox=None: set()
+            v = A.may_land_on_red(facts, dict(entry, commits=shas), "/repo", store=None, runs=case_context().runs, production=case_context().caches.production, inbox=case_context().inbox)
             self.assertEqual(v.tools_only_known_red, lands, f"production={prod}")
-        v = A.may_land_on_red(A.gate_facts(set()), dict(entry, commits=["c0"]), "/repo", store=None, runs=case_context().runs, production=case_context().caches.production)
+        v = A.may_land_on_red(A.gate_facts(set()), dict(entry, commits=["c0"]), "/repo", store=None, runs=case_context().runs, production=case_context().caches.production, inbox=case_context().inbox)
         self.assertFalse(v.tools_only_known_red, "a green gate: nothing to land past")
 
     def test_the_judge_marks_a_known_red_gate_only_when_every_key_is_main_s_gate_run(self):

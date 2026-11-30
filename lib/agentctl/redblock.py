@@ -4,12 +4,12 @@
 from typing import Any
 from agentctl.conditionregistry import ConditionRegistry, PROBE_EVERY
 from agentctl.clock import epoch_now
-from agentctl.inboxentry import inbox_write
 from agentctl.forgeapi import GH_CLI
 from agentctl.conditions import condition_item_of, open_condition, probe_gate_read, run_probe
 from agentctl.redrecord import lease_is_live, red_active, red_what
 from agentctl.leases import lease_meta
 from agentctl.redblockvalid import block_invalid
+from agentctl.ports import InboxSink
 
 
 # -- an unreadable gate: no dispatch, one UNKNOWN per spell, an infra check
@@ -18,7 +18,7 @@ def infra_check(o_r):
     return f"read with {GH_CLI} (`gh auth status` names its auth; https://www.githubstatus.com for an outage)"
 
 
-def gate_unread_spell(o_r, why, store):
+def gate_unread_spell(o_r, why, store, *, inbox: InboxSink):
     """The patrol could not read the gate: no dispatch, ONE `UNKNOWN:` condition per spell, with an infra check; the
     gate_read probe (a snapshot written after it opened) clears it."""
     if why is None or condition_item_of(store, "gate-unread"):
@@ -26,7 +26,7 @@ def gate_unread_spell(o_r, why, store):
     line = (f"UNKNOWN: the red patrol cannot read the gate ({why[:200]}): nothing dispatched, pushes fail closed. "
             f"Infra check: {infra_check(o_r)}")
     c = open_condition("UNKNOWN", line, run_probe(probe_gate_read, {"repo": o_r, "since": epoch_now()}), [],
-                       key="gate-unread", command="red", exit_code=2, store=store)
+                       key="gate-unread", command="red", exit_code=2, store=store, inbox=inbox)
     return line if c else None
 
 
@@ -43,7 +43,8 @@ class BlockRenewal:
     """The tick's look at every live block, a method per step: which of its reds are still justified (justified), the
     renewal that follows (tend) and its probe (probe). `out` collects the lines the tick reports."""
 
-    def __init__(self, store: Any, t: float, registry: ConditionRegistry) -> None:
+    def __init__(self, store: Any, t: float, registry: ConditionRegistry, *, inbox: InboxSink) -> None:
+        self.inbox = inbox
         self.store, self.t, self.registry, self.out = store, t, registry, []
         self.active = {it["data"]["key"]: it for it in red_active(store).values()}
 
@@ -100,13 +101,13 @@ class BlockRenewal:
             self.store.revoke(row["name"], f"PROBE PASSED: {r.detail}")
             self.out.append(f"RECOVERED: {m.get('until')} ({r.detail}): the block {row['name']} lapsed")
             line = f"RECOVERED: {m.get('until')} ({r.detail}): {m.get('text', '')[:200]}"
-            inbox_write("recover", line, [line], [], 0)
+            self.inbox.write("recover", line, [line], [], 0)
             return
         self._renew(row, f"{r.detail if r else 'cannot tell'}@{int(self.t)}")
 
 
-def red_renew_blocks(store: Any, t: float, registry: ConditionRegistry) -> list[str]:
+def red_renew_blocks(store: Any, t: float, registry: ConditionRegistry, *, inbox: InboxSink) -> list[str]:
     """The tick's look at every live block: its probe (at most every BLOCK_PROBE_EVERY s) and its justification per red.
     Still failing and still justified: renewed (the probe's fresh failing result is its progress). Otherwise it lapses
     now (revoked, the reason in its outcome) or a red that lost its justification is detached from it."""
-    return BlockRenewal(store, t, registry).run()
+    return BlockRenewal(store, t, registry, inbox=inbox).run()

@@ -1,12 +1,13 @@
 # agentctl, part `outboxflush`: the sync's outbox flush: the changes `land` kept while the store was down, sent oldest first
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
+from functools import partial
 from typing import Any, Callable, Sequence
 from agentctl.procs import safe_cwd
-from agentctl.inboxentry import inbox_write
 from agentctl.store import StoreRefused, StoreUnavailable
 from agentctl.statefile import read_record
 from agentctl.syncsteps import outbox_drop, outbox_files
+from agentctl.ports import InboxSink
 
 
 def flush_pending(pending: Sequence[tuple[str, Any]], submit: Callable[[Any], Any], refuse: Callable[[Any, Exception], None],
@@ -33,12 +34,12 @@ def outbox_pending() -> list[tuple[str, Any]]:
     return [(p, e) for p in outbox_files() if (e := read_record(p))]
 
 
-def refuse_outbox_change(e: dict[str, Any], ex: Exception) -> None:
+def refuse_outbox_change(e: dict[str, Any], ex: Exception, *, inbox: InboxSink) -> None:
     """The inbox's NOT LANDED line for a change the store refused."""
-    inbox_write("land", f"NOT LANDED: {e.get('id')}: the store refused it ({str(ex)[:200]})", [], [], 1,
+    inbox.write("land", f"NOT LANDED: {e.get('id')}: the store refused it ({str(ex)[:200]})", [], [], 1,
                 cwd=e.get("worktree") or safe_cwd())
 
 
-def flush_outbox(st: Any) -> int:
+def flush_outbox(st: Any, *, inbox: InboxSink) -> int:
     """The changes `land` could not submit (the store down): sent now, oldest first. Returns how many went."""
-    return flush_pending(outbox_pending(), st.submit, refuse_outbox_change, outbox_drop)
+    return flush_pending(outbox_pending(), st.submit, partial(refuse_outbox_change, inbox=inbox), outbox_drop)

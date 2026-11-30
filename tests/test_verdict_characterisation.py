@@ -15,6 +15,7 @@ from unittest import mock
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from test_agentctl import A  # noqa: E402
+from harness import recording_inbox  # noqa: E402
 
 GOLDEN = os.path.join(HERE, "fixtures", "verdict-characterisation.json")
 AT = "2026-11-30T00:00:00Z"
@@ -185,7 +186,7 @@ def redleasefixed_waits_on(t):
 def fixed_stages(t):
     ended = types.SimpleNamespace(out=t, d=red(), upd={}, h={"holder": "h", "outcome": t}, repo=None, runs=None,
                                   link_reads={}, store=None, it={"data": red()}, t=0.0)
-    stages = A.LeaseFixedStages(ended)
+    stages = A.LeaseFixedStages(ended, inbox=recording_inbox())
     held = []
     stages.hold_fix_pending = lambda why, line, data: held.append(data["fix"])
     return stages, held
@@ -207,7 +208,7 @@ def redleasefixed_fixer_landed(t):
 
 def redleasefixed_already_fixed(t):
     stages, _ = fixed_stages(t)
-    with mock.patch.object(A, "red_already_fixed", lambda *a: ["verifying"]):
+    with mock.patch.object(A, "red_already_fixed", lambda *a, inbox=None: ["verifying"]):
         return stages.already_fixed() is not None
 
 

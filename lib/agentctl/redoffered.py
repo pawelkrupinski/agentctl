@@ -27,7 +27,7 @@ class RedOffered:
         i.it = red_offer(i.store, i.it, f"{red_what(i.d)} is red: offered")
         acts = [f"offered {red_what(i.d)} ({i.it['data']['tier']})"]
         if i.it["data"]["tier"] == "blame":  # a culprit decided by what is known already (Main's green parent): now
-            acts += blame_step(i.store, i.it, i.repo, i.o_r, i.t) or []
+            acts += blame_step(i.store, i.it, i.repo, i.o_r, i.t, inbox=i.inbox) or []
         return acts
 
     def offered_taken(self) -> Any:
@@ -55,7 +55,7 @@ class RedOffered:
         store, it, d, row = i.store, i.it, i.d, i.row
         if row and float(lease_meta(row).get("released_at") or 0) > it["entered_at"] and \
                 float(row.get("acquired_at") or 0) >= it["entered_at"] and not red_lease_read(d, row):
-            return red_lease_ended(store, it, row, i.block, i.t, i.repo, link_reads=i.link_reads, runs=i.runs)
+            return red_lease_ended(store, it, row, i.block, i.t, i.repo, link_reads=i.link_reads, runs=i.runs, inbox=i.inbox)
         if i.block:
             store.close_offer(f"red:{it['id']}", "blocked")
             red_move(store, it, "blocked-external", f"{red_what(d)}: {i.block['text']}",
@@ -72,5 +72,5 @@ class RedOffered:
         if (d.get("blame") or {}).get("state") == "probing":  # its culprit is being decided: no escalation meanwhile
             if not store.offer_of(f"red:{it['id']}"):
                 red_put_offer(store, it)
-            return blame_step(store, it, i.repo, i.o_r, i.t) or []
+            return blame_step(store, it, i.repo, i.o_r, i.t, inbox=i.inbox) or []
         return RedOfferWait(i).offered_waiting()

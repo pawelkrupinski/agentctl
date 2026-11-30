@@ -59,7 +59,7 @@ class CloseAfterWatchTest(Base):
         import contextlib, io
         out = io.StringIO()
         with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
-            rc = A.watch_landed(wt, sha, A.epoch_now(), *on_clock(FakeClock()), o_r=MOVIES, close=wt, code_restart=case_context().caches.code_restart, missing_row_said=case_context().caches.missing_row_said, never_green_at=case_context().caches.never_green_at, retired=case_context().caches.retired, runs=case_context().runs)
+            rc = A.watch_landed(wt, sha, A.epoch_now(), *on_clock(FakeClock()), o_r=MOVIES, close=wt, code_restart=case_context().caches.code_restart, missing_row_said=case_context().caches.missing_row_said, never_green_at=case_context().caches.never_green_at, retired=case_context().caches.retired, runs=case_context().runs, inbox=case_context().inbox)
         return rc, out.getvalue()
 
     def branches(self):

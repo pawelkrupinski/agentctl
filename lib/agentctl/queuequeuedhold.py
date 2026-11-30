@@ -9,7 +9,7 @@ from agentctl.changelap import lap_change_deadline
 from agentctl.overlapcheck import main_conflict
 from agentctl.queueinfra import requeue_infra
 from agentctl.queuechangewaits import queued_waiting_on_changes
-from agentctl.ports import RunsReader, TimeSource
+from agentctl.ports import InboxSink, RunsReader, TimeSource
 
 
 class QueuedHold:
@@ -17,7 +17,8 @@ class QueuedHold:
 
     def __init__(self, repo: Any, d: Any, st: Any, t: Any, todo: Any, facts: Any, stacks: Any, *, behind_said: dict[Any, Any],
                  clock: TimeSource, identity_known: dict[Any, Any], overlap_known: dict[Any, Any],
-                 production: dict[str, bool], runs: RunsReader) -> None:
+                 production: dict[str, bool], runs: RunsReader, inbox: InboxSink) -> None:
+        self.inbox = inbox
         self.behind_said, self.clock, self.identity_known = behind_said, clock, identity_known
         self.overlap_known, self.production, self.runs = overlap_known, production, runs
         self.repo, self.d, self.st, self.t, self.todo, self.facts, self.stacks = repo, d, st, t, todo, facts, stacks
@@ -25,7 +26,7 @@ class QueuedHold:
     def lapsed(self, e: Any, it: Any, state: Any, alive: Any, did: Any) -> Any:
         """Checking past its deadline with no live checker: back to the queue (infra)."""
         if state == "checking" and not alive and self.t > it["deadline"]:
-            requeue_infra(self.st, self.d, e, "its check passed its deadline with no live checker", self.t)
+            requeue_infra(self.st, self.d, e, "its check passed its deadline with no live checker", self.t, inbox=self.inbox)
             did.append(f"{e['id']}: re-queued (checking past its deadline)")
             return True
         return False
@@ -46,7 +47,7 @@ class QueuedHold:
         lines, waits = queued_waiting_on_changes(
             self.repo, self.d, self.st, self.t, e, fix, self.todo, self.facts, self.stacks, behind_said=self.behind_said,
             clock=self.clock, identity_known=self.identity_known, overlap_known=self.overlap_known,
-            production=self.production, runs=self.runs)
+            production=self.production, runs=self.runs, inbox=self.inbox)
         did += lines
         return bool(waits)
 

@@ -6,6 +6,7 @@ from agentctl.timefmt import ts
 from agentctl.paths import tilde
 from agentctl.lander import lander_name
 from agentctl.redrecord import red_what
+from agentctl.ports import InboxSink
 
 
 def record_revived(store: Any, off: Any, b: Any, brief: dict[str, Any], wt: Any) -> None:
@@ -16,11 +17,11 @@ def record_revived(store: Any, off: Any, b: Any, brief: dict[str, Any], wt: Any)
             b, revived={"at": ts(), "how": brief["mode"], "worktree": wt})})
 
 
-def announce_revived(inbox: Any, u: Any, lander: Any, brief: dict[str, Any], wt: Any) -> str:
+def announce_revived(inbox: InboxSink, u: Any, lander: Any, brief: dict[str, Any], wt: Any) -> str:
     """The inbox line saying the lander was revived (written under the worktree), returned as the verdict."""
     reverted = "was reverted" if brief["reverted"] else "could not be reverted (it fixes forward)"
     line = (f"LANDER REVIVED: {red_what(u)}: {lander_name(lander)} -- its change {brief['change']} {reverted} -- "
             f"{'resumed' if brief['mode'] == 'resume' else 'continued from its transcript'} in {tilde(wt)} "
             "to fix it and land it again (`claude agents`)")
-    inbox("red", line, [line], [], 0, cwd=wt)
+    inbox.write("red", line, [line], [], 0, cwd=wt)
     return line

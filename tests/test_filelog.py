@@ -7,6 +7,7 @@ from contextlib import redirect_stdout
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from test_agentctl import A  # noqa: E402
+from harness import case_context  # noqa: E402
 
 
 class DownStore:
@@ -73,7 +74,7 @@ class FileLogTest(unittest.TestCase):
         self.assertEqual(os.path.getsize(A.log_path()), 0, "a log ending in refused lines rotates too")
 
     def test_the_inbox_and_the_waiting_entries_write_their_moves(self):
-        eid = A.inbox_write("land", "LANDED abc", [], [], 0)
+        eid = case_context().inbox.write("land", "LANDED abc", [], [], 0)
         A.inbox_acknowledge(argparse.Namespace(all=False, ids=[eid]), [{"id": eid}])
         d = os.path.join(self.root, "w")
         os.makedirs(os.path.join(d, "entries"))

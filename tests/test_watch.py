@@ -59,7 +59,7 @@ class WatchTest(Base):
         import contextlib, io
         out = io.StringIO()
         with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
-            rc = A.watch_landed(self.r.path, self.sha, self.pushed_at, *on_clock(self.clock), o_r=MOVIES, code_restart=case_context().caches.code_restart, missing_row_said=case_context().caches.missing_row_said, never_green_at=case_context().caches.never_green_at, retired=case_context().caches.retired, runs=case_context().runs)
+            rc = A.watch_landed(self.r.path, self.sha, self.pushed_at, *on_clock(self.clock), o_r=MOVIES, code_restart=case_context().caches.code_restart, missing_row_said=case_context().caches.missing_row_said, never_green_at=case_context().caches.never_green_at, retired=case_context().caches.retired, runs=case_context().runs, inbox=case_context().inbox)
         return rc, out.getvalue()
 
     def test_green_main_and_convergence(self):
@@ -313,7 +313,7 @@ class WatchTest(Base):
         import contextlib, io
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
-            rc = A.watch_landed(self.r.path, self.sha, self.pushed_at, *on_clock(self.clock), o_r="bitcashier/infra", code_restart=case_context().caches.code_restart, missing_row_said=case_context().caches.missing_row_said, never_green_at=case_context().caches.never_green_at, retired=case_context().caches.retired, runs=case_context().runs)
+            rc = A.watch_landed(self.r.path, self.sha, self.pushed_at, *on_clock(self.clock), o_r="bitcashier/infra", code_restart=case_context().caches.code_restart, missing_row_said=case_context().caches.missing_row_said, never_green_at=case_context().caches.never_green_at, retired=case_context().caches.retired, runs=case_context().runs, inbox=case_context().inbox)
         self.assertEqual(rc, 0)
         self.assertEqual(self.listed, [])
 

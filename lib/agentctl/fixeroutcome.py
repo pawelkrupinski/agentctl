@@ -6,6 +6,7 @@ from agentctl.claudefiles import bg_transcript, fixer_verdict
 from agentctl.inbox import INBOX_TAIL
 from agentctl.worktreelife import end_fixer_tree
 from agentctl.fixersession import bg_failure, bg_turn
+from agentctl.ports import InboxSink
 from typing import Any
 from agentctl.verdict import VerdictKind, parse_verdict, verdict_kind
 
@@ -34,7 +35,7 @@ def fixer_quiet(verdict: Any) -> bool:
 class FixerOutcome:
     """The end of one fixer run: its verdict told, its leases released with it, its worktree retired or kept."""
 
-    def __init__(self, record: Any, leases: Any, inbox: Any) -> None:
+    def __init__(self, record: Any, leases: Any, inbox: InboxSink) -> None:
         self.record, self.leases, self.inbox = record, leases, inbox
         self.rec, self.wt, self.num = record.rec, leases.wt, leases.num
 
@@ -56,7 +57,7 @@ class FixerOutcome:
         tail = [l[:300] for l in text.splitlines()[-INBOX_TAIL:]]
         if not fixer_quiet(verdict):  # the red ended under it, already fixed, or the owner's decision: the reconciler's
             landed = verdict_kind(verdict) == VerdictKind.LANDED
-            self.inbox("red fixer", line, [line], tail, 0 if landed else 1, cwd=self.wt)
+            self.inbox.write("red fixer", line, [line], tail, 0 if landed else 1, cwd=self.wt)
         self.leases.flush_meta()
         self.leases.release_all(verdict, tail)
         rc = 0 if verdict_kind(verdict) == VerdictKind.LANDED else 1

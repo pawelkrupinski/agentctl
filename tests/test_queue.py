@@ -343,12 +343,12 @@ class QueueTest(WaitingTest):
         eid, _ = self.queued(wt)
         real, n = A.run_entry_checks, []
 
-        def moving(repo, d, e, tree, base, head, mode, cls, log_path, clock, st, own=None, machine=None):
+        def moving(repo, d, e, tree, base, head, mode, cls, log_path, clock, st, own=None, machine=None, inbox=None):
             n.append(1)
             if len(n) <= 2:  # the same sbt module (web): an overlap, so each move means a new round
                 other, _ = self.agent(f"m{len(n)}", f"web/src/main/M{len(n)}.scala", "m\n", msg=f"main moves {len(n)}")
                 sh(other, "git", "push", "-q", "origin", "HEAD:main")
-            return real(repo, d, e, tree, base, head, mode, cls, log_path, clock, st, own, machine=machine)
+            return real(repo, d, e, tree, base, head, mode, cls, log_path, clock, st, own, machine=machine, inbox=inbox)
         A.run_entry_checks = moving
         self.addCleanup(setattr, A, "run_entry_checks", real)
         self.assertEqual(self.check(eid), 0)
@@ -361,13 +361,13 @@ class QueueTest(WaitingTest):
         """Main moves during the first round's checks: one commit per (path, text) landed by another agent."""
         real, n = A.run_entry_checks, []
 
-        def moving(repo, d, e, tree, base, head, mode, cls, log_path, clock, st, own=None, machine=None):
+        def moving(repo, d, e, tree, base, head, mode, cls, log_path, clock, st, own=None, machine=None, inbox=None):
             n.append(1)
             if len(n) == 1:
                 for i, (path, text) in enumerate(moves):
                     other, _ = self.agent(f"m{i}", path, text, msg=f"main moves {i}")
                     sh(other, "git", "push", "-q", "origin", "HEAD:main")
-            return real(repo, d, e, tree, base, head, mode, cls, log_path, clock, st, own, machine=machine)
+            return real(repo, d, e, tree, base, head, mode, cls, log_path, clock, st, own, machine=machine, inbox=inbox)
         A.run_entry_checks = moving
         self.addCleanup(setattr, A, "run_entry_checks", real)
         return n
@@ -473,14 +473,14 @@ class QueueTest(WaitingTest):
         eid, _ = self.queued(wt)
         real, n = A.run_entry_checks, []
 
-        def moving(repo, d, e, tree, base, head, mode, cls, log_path, clock, st, own=None, machine=None):
+        def moving(repo, d, e, tree, base, head, mode, cls, log_path, clock, st, own=None, machine=None, inbox=None):
             n.append(1)
             if len(n) == 1:
                 other = self.r.worktree("wt-del", branch="del")
                 sh(other, "git", "rm", "-q", "scripts/data/venues.tsv")
                 sh(other, "git", "commit", "-q", "-m", "venues gone")
                 sh(other, "git", "push", "-q", "origin", "HEAD:main")
-            return real(repo, d, e, tree, base, head, mode, cls, log_path, clock, st, own, machine=machine)
+            return real(repo, d, e, tree, base, head, mode, cls, log_path, clock, st, own, machine=machine, inbox=inbox)
         A.run_entry_checks = moving
         self.addCleanup(setattr, A, "run_entry_checks", real)
         self.assertEqual(self.check(eid), 0)
@@ -760,9 +760,9 @@ class QueueTest(WaitingTest):
         seen = []
         real = A.run_entry_checks
 
-        def recording(repo, d, e, tree, base, head, mode, cls, log_path, clock, st, own=None, *, machine):
+        def recording(repo, d, e, tree, base, head, mode, cls, log_path, clock, st, own=None, *, machine, inbox=None):
             seen.append((mode, e.get("verify_areas")))
-            return real(repo, d, e, tree, base, head, mode, cls, log_path, clock, st, own, machine=machine)
+            return real(repo, d, e, tree, base, head, mode, cls, log_path, clock, st, own, machine=machine, inbox=inbox)
         A.run_entry_checks = recording
         self.addCleanup(setattr, A, "run_entry_checks", real)
         self.moves_once(("worker/src/test/scala/BSpec.scala", "b\n"), ("docs/n.md", "n\n"))
@@ -778,9 +778,9 @@ class QueueTest(WaitingTest):
         seen = []
         real = A.run_entry_checks
 
-        def recording(repo, d, e, tree, base, head, mode, cls, log_path, clock, st, own=None, *, machine):
+        def recording(repo, d, e, tree, base, head, mode, cls, log_path, clock, st, own=None, *, machine, inbox=None):
             seen.append((mode, e.get("verify_areas")))
-            return real(repo, d, e, tree, base, head, mode, cls, log_path, clock, st, own, machine=machine)
+            return real(repo, d, e, tree, base, head, mode, cls, log_path, clock, st, own, machine=machine, inbox=inbox)
         A.run_entry_checks = recording
         self.addCleanup(setattr, A, "run_entry_checks", real)
         self.moves_once(("worker/src/main/W.scala", "w\n"))
@@ -1004,8 +1004,8 @@ class QueueTest(WaitingTest):
         self.assertEqual(entry(ea)["status"], "waiting", "before the red is open in the store, nothing says it fixes one")
         A.process_store().put_item("red", "k7", "leased", {"key": "k7", "workflow": "Main", "gate": True,
                                                            "runs": ["7", "8"], "last_run": {"number": 8}})
-        self.assertFalse(A.must_wait(self.r.path, entry(ea)["commits"], self.reds, A.process_store(), tick_facts=case_context().caches.tick_facts, runs=case_context().runs, production=case_context().caches.production))
-        self.assertTrue(A.must_wait(self.r.path, entry(eb)["commits"], self.reds, A.process_store(), tick_facts=case_context().caches.tick_facts, runs=case_context().runs, production=case_context().caches.production))
+        self.assertFalse(A.must_wait(self.r.path, entry(ea)["commits"], self.reds, A.process_store(), tick_facts=case_context().caches.tick_facts, runs=case_context().runs, production=case_context().caches.production, inbox=case_context().inbox))
+        self.assertTrue(A.must_wait(self.r.path, entry(eb)["commits"], self.reds, A.process_store(), tick_facts=case_context().caches.tick_facts, runs=case_context().runs, production=case_context().caches.production, inbox=case_context().inbox))
         did = self.drive()
         self.check(ea)  # the heal sent it back to the queue (release_red_fixes): its own check and push, first and alone
         self.assertEqual(entry(ea)["status"], "landed", f"the fix goes ahead alone: {did} {self.batch()} {entry(ea).get('why')}")
@@ -1036,7 +1036,7 @@ class QueueTest(WaitingTest):
                                 
                                         clock=case_context().clock, identity_known=case_context().caches.identity_known,
                                         production=case_context().caches.production, runs=case_context().runs,
-                                        tick_facts=case_context().caches.tick_facts)
+                                        tick_facts=case_context().caches.tick_facts, inbox=case_context().inbox)
         self.assertEqual(entry(fixes["gate"])["status"], "queued", "the open red names it: back to the queue, red or not")
         self.assertEqual(entry(fixes["out"])["status"], "waiting", "no gate red names it: the rule holds it")
         why = (st.item("change", fixes["out"])["data"] or {}).get("wait_rule") or ""
@@ -1054,7 +1054,7 @@ class QueueTest(WaitingTest):
         A.precheck_hook = lambda tree: "/hook"
         A.batch_mode = lambda hook: "--fast-only"
         try:  # the server role (the harness's): its batch check goes to the CI tier
-            self.assertEqual(A.batch_check(self.r.path, self.r.path, self.r.path, "b" * 40, "c" * 40, self.clock, A.CurrentStore(A.process_store), machine=A.FixedMachine()), (True, "ok", False))
+            self.assertEqual(A.batch_check(self.r.path, self.r.path, self.r.path, "b" * 40, "c" * 40, self.clock, A.CurrentStore(A.process_store), machine=A.FixedMachine(), inbox=case_context().inbox), (True, "ok", False))
         finally:
             A.remote_check, A.remote_checks_supported, A.precheck_hook, A.batch_mode = saved
         self.assertEqual(seen, [("batch-cccccccccc", "--fast-only")])
@@ -1071,15 +1071,15 @@ class QueueTest(WaitingTest):
         A.precheck_hook = lambda tree: "/hook"
         A.batch_mode = lambda hook: "--fast-only"
         A.batch_check(self.r.path, self.r.path, self.r.path, "b" * 40, "c" * 40, self.clock, A.CurrentStore(A.process_store), cls="red",
-                      machine=A.FixedMachine())
+                      machine=A.FixedMachine(), inbox=case_context().inbox)
         A.batch_check(self.r.path, self.r.path, self.r.path, "b" * 40, "d" * 40, self.clock, A.CurrentStore(A.process_store),
-                      machine=A.FixedMachine())
+                      machine=A.FixedMachine(), inbox=case_context().inbox)
         self.assertEqual(seen, [("batch-cccccccccc", True), ("batch-dddddddddd", False)])
         lanes, real = [], A.batch_check
         self.addCleanup(setattr, A, "batch_check", real)
         A.batch_check = lambda *a, cls="check", **k: lanes.append(cls) or (False, "boom", False)
         A.bisect(self.r.path, self.r.path, [{"id": "a", "tip": "a" * 40}, {"id": "b", "tip": "b" * 40}], "c" * 40,
-                 self.r.path, self.clock, A.CurrentStore(A.process_store), cls="red", machine=A.FixedMachine())
+                 self.r.path, self.clock, A.CurrentStore(A.process_store), cls="red", machine=A.FixedMachine(), inbox=case_context().inbox)
         self.assertEqual(set(lanes), {"red"}, "and so is each check of its bisect")
 
     def test_a_check_the_laptop_failed_is_queued_again_not_rejected(self):
@@ -1299,16 +1299,16 @@ class FastPrecheckTest(QueueTest):
         """ISSUE 8d6f8c: the inbox write failed, the failure killed the precheck silently, its NOT LANDED never came."""
         wt, _ = self.agent_with_precheck("a", 1, "PRECHECK FAIL: lints (3 s)")
         eid, _ = self.queued(wt)
-        calls, saved = [], A.inbox_write
+        calls, saved = [], A.alert_write
 
-        def broken(*a, **k):
-            calls.append(a[1])
-            raise OSError("disk full")
-        A.inbox_write = broken
+        def broken(rec, store):  # the inbox writer's route (cliprocess.process_inbox): the entry never reaches the inbox
+            calls.append(rec["verdict"])
+            raise RuntimeError("disk full")
+        A.alert_write = broken
         try:
             rc, out = self.run_spawned(wt)
         finally:
-            A.inbox_write = saved
+            A.alert_write = saved
         self.assertEqual(rc, 1, out)
         self.assertGreater(len(calls), 1, "retried")
         self.assertIn("the inbox write failed", out)

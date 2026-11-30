@@ -4,18 +4,17 @@
 import sys
 from typing import Any
 from agentctl.core import on_ci_runner
-from agentctl.ciruns import CiRuns
-from agentctl.clock import Clock
 from agentctl.redfixinvariant import red_fix_liveness_line
 from agentctl.statusrender import render_status
 from agentctl.laptoproleholder import LAPTOP_ROLE_LEASE, standby_of
 from agentctl.remotestore import store_unreachable_text
 from agentctl.statusheader import status_header
 from agentctl.statusopen import status_page_open
+from agentctl.ports import InboxSink, RunsReader, TimeSource
 
 
-def cmd_status(a: Any, store: Any, *, clock: Clock, runs: CiRuns, tick_facts: dict[str, Any], production: dict[str, bool],
-               identity_known: dict[Any, Any]) -> Any:
+def cmd_status(a: Any, store: Any, *, clock: TimeSource, runs: RunsReader, tick_facts: dict[str, Any], production: dict[str, bool],
+               identity_known: dict[Any, Any], inbox: InboxSink) -> Any:
     if getattr(a, "open", False):
         return status_page_open()
     t = clock.time()
@@ -30,16 +29,16 @@ def cmd_status(a: Any, store: Any, *, clock: Clock, runs: CiRuns, tick_facts: di
         print(render_status(h, t))
         return 0
     print((f"STANDBY: {standby}\n" if standby else "") + with_liveness(render_status(h, t), store, t, clock=clock, runs=runs, tick_facts=tick_facts,
-                                                                                production=production, identity_known=identity_known))
+                                                                                production=production, identity_known=identity_known, inbox=inbox))
     return 0
 
 
-def with_liveness(text: str, store: Any, t: float, *, clock: Clock, runs: CiRuns, tick_facts: dict[str, Any],
-                  production: dict[str, bool], identity_known: dict[Any, Any]) -> str:
+def with_liveness(text: str, store: Any, t: float, *, clock: TimeSource, runs: RunsReader, tick_facts: dict[str, Any],
+                  production: dict[str, bool], identity_known: dict[Any, Any], inbox: InboxSink) -> str:
     """`status`' text with the red-fix liveness line (redfixinvariant.py red_fix_liveness) under its first line, when
     there is one."""
     line = red_fix_liveness_line(store, t, clock=clock, runs=runs, tick_facts=tick_facts, production=production,
-                                 identity_known=identity_known)
+                                 identity_known=identity_known, inbox=inbox)
     head, _, rest = text.partition("\n")
     return text if not line else f"{head}\n{line}\n{rest}"
 

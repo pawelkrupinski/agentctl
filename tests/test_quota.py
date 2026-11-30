@@ -31,7 +31,7 @@ class QuotaTest(unittest.TestCase):
         it = self.red("q1", SPENT)
         self.red("k1", INVALID)
         t = self.t[0]
-        out = A.red_quota_waits(self.st, "o/movies", None, t)
+        out = A.red_quota_waits(self.st, "o/movies", None, t, inbox=case_context().inbox)
         self.assertEqual(len(out), 1)
         row = self.st.get(A.block_lease(cause="quota-omdb"))
         m = A.lease_meta(row)
@@ -44,14 +44,14 @@ class QuotaTest(unittest.TestCase):
         A.red_verify_dispatch = lambda o_r, repo, wf, sha: sent.append(wf) or f"dispatched {wf}"
         try:
             self.t[0] = t + 300
-            A.red_quota_waits(self.st, "o/movies", None, self.t[0])          # the window has not reset yet
+            A.red_quota_waits(self.st, "o/movies", None, self.t[0], inbox=case_context().inbox)          # the window has not reset yet
             self.assertEqual(sent, [])
             row = self.st.get(A.block_lease(cause="quota-omdb"))  # (the tick renews the wait every minute while it lasts)
             self.assertEqual(self.st.renew(row["name"], row["epoch"], row["secret"], "still", 2 * 86400), "ok")
             reset = A.next_quota_reset(t)
             self.t[0] = reset + 600
-            A.red_quota_waits(self.st, "o/movies", None, self.t[0])          # past midnight UTC: re-run once
-            A.red_quota_waits(self.st, "o/movies", None, self.t[0] + 600)
+            A.red_quota_waits(self.st, "o/movies", None, self.t[0], inbox=case_context().inbox)          # past midnight UTC: re-run once
+            A.red_quota_waits(self.st, "o/movies", None, self.t[0] + 600, inbox=case_context().inbox)
             self.assertEqual(sent, ["Record scrape fixtures"])
         finally:
             A.red_verify_dispatch = saved

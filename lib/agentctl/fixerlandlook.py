@@ -13,13 +13,15 @@ from agentctl.paths import tilde
 from agentctl.fixersession import fixer_label
 from agentctl.fixerresume import unlanded_commits
 from agentctl.fixertold import told_unlanded
+from agentctl.ports import InboxSink
 
 
 class FixerLandWatch:
     """One fixer's worktree under LAND AS YOU GO: its unlanded commits, the RED-NUDGE.md at FIXER_UNLANDED_NUDGE, the
     escalation at FIXER_UNLANDED_ESCALATE, the state (`<record>.land.json`) both clear once the commits are on main."""
 
-    def __init__(self, rec: Any, t: Any) -> None:
+    def __init__(self, rec: Any, t: Any, *, inbox: InboxSink) -> None:
+        self.inbox = inbox
         self.rec, self.t, self.wt = rec, t, rec.get("worktree")
         self.state_path, self.state, self.label = rec["path"] + ".land.json", {}, ""
 
@@ -45,7 +47,7 @@ class FixerLandWatch:
             with suppress(OSError):
                 os.unlink(x)
         if self.state.get("escalated_at"):
-            told_unlanded(f"RECOVERED: {self.label}: its commits are on main ({tilde(self.wt)})", self.wt, urgent=False)
+            told_unlanded(f"RECOVERED: {self.label}: its commits are on main ({tilde(self.wt)})", self.wt, urgent=False, inbox=self.inbox)
         return [f"{self.label}: everything landed"]
 
     def _due(self, count: Any, mins: Any, shas: Any, age: Any) -> Any:
@@ -70,6 +72,6 @@ class FixerLandWatch:
     def _escalate(self, count: Any, mins: Any, shas: Any) -> Any:
         line = (f"RED ESCALATE: {self.label}: {count} commit(s) unlanded for {mins} min in {tilde(self.wt)} "
                 f"({shas}), nudged at {time.strftime('%H:%M', time.localtime(self.state['nudged_at']))}: land them or stop it")
-        told_unlanded(line, self.wt, urgent=True)
+        told_unlanded(line, self.wt, urgent=True, inbox=self.inbox)
         self.state["escalated_at"] = self.t
         return line

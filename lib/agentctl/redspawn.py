@@ -8,6 +8,7 @@ from agentctl.culpritfix import lander_spawn
 from agentctl.culpritnote import blame_note
 from agentctl.redtierrevert import spawn_revert
 from agentctl.culpritfix import reland_before_fixer
+from agentctl.ports import InboxSink
 
 
 def _spawn_facts(o_r: str, pic: dict[str, Any], extra: Any) -> dict[str, Any]:
@@ -23,7 +24,7 @@ def _spawn_facts(o_r: str, pic: dict[str, Any], extra: Any) -> dict[str, Any]:
     return u
 
 
-def _spawn_fixer(store: Any, o_r: str, repo: str, off: dict[str, Any], took: dict[str, Any], u: dict[str, Any], extra: Any) -> Any:
+def _spawn_fixer(store: Any, o_r: str, repo: str, off: dict[str, Any], took: dict[str, Any], u: dict[str, Any], extra: Any, *, inbox: InboxSink) -> Any:
     """A headless fixer of the tier: `resume` continues the last attempt's session and worktree, `deep` investigates."""
     pic, tier = off["picture"], off["tier"]
     last = (pic.get("history") or [{}])[-1]
@@ -35,21 +36,21 @@ def _spawn_fixer(store: Any, o_r: str, repo: str, off: dict[str, Any], took: dic
     if tier == "deep":
         u["diagnosis"] = red_investigation_brief(pic)
     return red_dispatch(o_r, repo, u, why=f"tier {tier}", resume=resume, effort=effort, lease=off["lease"], took=took,
-                        extra=extra, store=store)
+                        extra=extra, store=store, inbox=inbox)
 
 
-def red_spawn(store, o_r, repo, off, took, extra=()):
+def red_spawn(store, o_r, repo, off, took, extra=(), *, inbox: InboxSink):
     """Start what the tier says, under the taken lease: the revert fallback, or a headless fixer (fresh worktree; the
     same session and worktree for `resume`)."""
     u = _spawn_facts(o_r, off["picture"], extra)
     if off["tier"] == "lander":  # THE DECISION RULE's determined culprit: reverted, its lander revived (blame.py)
-        return lander_spawn(store, o_r, repo, off, took, u)
-    b = reland_before_fixer(store, o_r, repo, off, u)
+        return lander_spawn(store, o_r, repo, off, took, u, inbox=inbox)
+    b = reland_before_fixer(store, o_r, repo, off, u, inbox=inbox)
     if b.get("culprit") is not None:
         u["blame_note"] = blame_note(b)
     if off["tier"] == "revert":
         return spawn_revert(store, o_r, repo, off, took, u)
-    return _spawn_fixer(store, o_r, repo, off, took, u, extra)
+    return _spawn_fixer(store, o_r, repo, off, took, u, extra, inbox=inbox)
 
 
 def red_investigation_brief(pic):

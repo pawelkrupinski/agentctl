@@ -45,7 +45,7 @@ class ReapTest(unittest.TestCase):
                 ran_at=case_context().caches.ran_at, regen_answered=case_context().caches.regen_answered,
                 route_seen=case_context().caches.route_seen, runs=case_context().runs,
                 status=case_context().caches.status, tick_facts=case_context().caches.tick_facts,
-                zombies_seen=case_context().caches.zombies_seen)])
+                zombies_seen=case_context().caches.zombies_seen, inbox=case_context().inbox)])
 
 
 if __name__ == "__main__":

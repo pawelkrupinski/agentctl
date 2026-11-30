@@ -3,7 +3,6 @@
 
 from typing import Any
 from agentctl.statefile import read_json_file, write_json_file
-from agentctl.clock import epoch_now
 from agentctl.core import print_error
 from agentctl.gating import mark_gate_dirty
 from agentctl.conditions import run_probe
@@ -11,6 +10,7 @@ from agentctl.tunnel import tunnel_ports, tunnel_state_path
 from agentctl.recoveryprobes import probe_tunnel
 from agentctl.netwatch import TUNNEL_LABEL, TUNNEL_LOG, launchctl_kick, open_outage
 from agentctl.uplink import UPLINK_LOSS_CLEAR, UPLINK_LOSS_MAX, clear_network_note, note_network, uplink_loss
+from agentctl.ports import InboxSink
 
 
 TUNNEL_KICK_MIN_GAP = 60
@@ -24,7 +24,8 @@ class TunnelCycle:
     uplink is at fault (`network_fault`), or the tunnel is (`kickstart`, then `escalate`). The tunnel's state file is
     read once and written back by whichever outcome changed it."""
 
-    def __init__(self, store: Any, t: float, probe: Any, kick: Any, uplink: Any) -> None:
+    def __init__(self, store: Any, t: float, probe: Any, kick: Any, uplink: Any, *, inbox: InboxSink) -> None:
+        self.inbox = inbox
         self.store, self.t, self.probe, self.kick, self.uplink = store, t, probe, kick, uplink
         self.res = run_probe(probe_tunnel) if probe is None else None  # the registry's probe: the one that will clear what it opens
         self.r = (self.res.detail.rsplit(" ", 1)[-1] if self.res else probe())
@@ -63,7 +64,7 @@ class TunnelCycle:
                    f"{self.r}s; not a tunnel fault, nothing to restart -- the gate reads come back with the network")
             print_error(msg)
             open_outage(self.store, "NETWORK", msg, self.res or run_probe(probe_tunnel), [("tunnel_reset", {})], key="tunnel",
-                        command="tunnel")
+                        command="tunnel", inbox=self.inbox)
         st.update(network=True, pending_since=None, escalated=False)  # the kick/escalation clock starts on a good uplink
         write_json_file(tunnel_state_path(), st)
         note_network(loss, self.t, self.r)  # the status line says NETWORK, not a bare UNREAD
@@ -88,14 +89,13 @@ class TunnelCycle:
         msg = (f"STALLED: the tunnel (localhost:{tunnel_ports()[0][0]}) still {self.r} {int((self.t - st['pending_since']) // 60)} min after a "
                f"kickstart; run `launchctl kickstart -k gui/$(id -u)/{TUNNEL_LABEL}` and check {TUNNEL_LOG}")
         open_outage(self.store, "STALLED", msg, self.res or run_probe(probe_tunnel), [("tunnel_reset", {})], key="tunnel-stalled",
-                    command="tunnel", exit_code=2)
+                    command="tunnel", exit_code=2, inbox=self.inbox)
         st["escalated"] = True
         return "escalated"
 
 
-def tunnel_watch(store: Any, now_: float | None = None, probe: Any = None, kick: Any = None, uplink: Any = None) -> str:
+def tunnel_watch(store: Any, now_: float, probe: Any = None, kick: Any = None, uplink: Any = None, *, inbox: InboxSink) -> str:
     """One processor cycle of the health probe. Returns what it did: ok, down, kicked, restored, escalated, network, or
     ''. A tunnel that fails while the laptop's own uplink loses packets is the network's fault: no kickstart (it only
-    churns the tunnel), no STALLED escalation, one NETWORK note per outage."""
-    t = now_ if now_ is not None else epoch_now()
-    return TunnelCycle(store, t, probe, kick, uplink).run()
+    churns the tunnel), no STALLED escalation, one NETWORK note per outage. now_: the cycle's time."""
+    return TunnelCycle(store, now_, probe, kick, uplink, inbox=inbox).run()

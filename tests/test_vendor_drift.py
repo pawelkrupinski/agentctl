@@ -7,6 +7,7 @@ import json, os, shutil, sys, tempfile, unittest
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from test_agentctl import A  # noqa: E402
+from harness import case_context  # noqa: E402
 
 ROOT = os.path.dirname(HERE)
 sys.path.insert(0, os.path.join(ROOT, "devtools"))
@@ -48,7 +49,7 @@ class VendorDriftTest(unittest.TestCase):
         said = []
         saved, A.print_error = A.print_error, said.append
         try:
-            A.vendor_drift_step(self.st, A.probe_vendor_drift, lambda: self.t[0], self.root, self.auto)
+            A.vendor_drift_step(self.st, A.probe_vendor_drift, lambda: self.t[0], self.root, self.auto, inbox=case_context().inbox)
         finally:
             A.print_error = saved
         return said

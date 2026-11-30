@@ -3,7 +3,7 @@
 
 import os
 from typing import Any, Callable
-from agentctl.ports import RunsReader, TimeSource
+from agentctl.ports import InboxSink, RunsReader, TimeSource
 import re
 from agentctl.timefmt import day_hhmmz, hhmmz
 from agentctl.holdgraph import OPEN_PARENT_STATES
@@ -26,7 +26,7 @@ def stacked_wait(st, t, e, parent, said_to):
 def queued_waiting_on_changes(repo: str, d: str, st: Any, t: float, e: dict[str, Any], fix: bool, todo: list[dict[str, Any]],
                               facts: dict[str, Any], stacks: dict[str, dict[str, Any]], *, behind_said: dict[Any, Any],
                               clock: TimeSource, identity_known: dict[Any, Any], overlap_known: dict[Any, Any],
-                              production: dict[str, bool], runs: RunsReader) -> tuple[list[str], bool]:
+                              production: dict[str, bool], runs: RunsReader, inbox: InboxSink) -> tuple[list[str], bool]:
     """(the tick's lines, whether queued change e waits for its stack parent or an older change it overlaps), its hold
     recorded; a red fix waits for neither (told of a conflict all the same)."""
     parent = None if fix else stacks.get(e["id"])
@@ -36,7 +36,7 @@ def queued_waiting_on_changes(repo: str, d: str, st: Any, t: float, e: dict[str,
     hold, did = live_overlap_hold(
         repo, d, st, t, e, fix, todo, facts, stacks, overlap_known=overlap_known,
         batchable=batchable_reader(st, repo, d, t, facts, clock=clock, identity_known=identity_known, production=production,
-                                   runs=runs))
+                                   runs=runs, inbox=inbox))
     if hold and fix:  # a red fix never waits: its author is told of a conflict, and it goes on
         return hold_for_overlap(st, d, e, *hold, behind_said, waits=False, repo=repo), False
     if not hold:

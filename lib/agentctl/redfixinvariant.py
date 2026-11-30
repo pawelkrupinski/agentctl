@@ -7,10 +7,9 @@ from agentctl.redknobs import knob_red_liveness_max
 from agentctl.core import SHORT
 from agentctl.agewords import fmt_age
 from agentctl.cistate import ci_state_load, snapshot_gate_reds
-from agentctl.clock import Clock
-from agentctl.ciruns import CiRuns
 from agentctl.changekind import facts_for
 from agentctl.redfixstall import red_fix_stalls
+from agentctl.ports import InboxSink, RunsReader, TimeSource
 
 
 def _red_streak_names(g: Any) -> Any:
@@ -36,7 +35,7 @@ def snap_reds(snap):
     return out - {"None"}
 
 
-def inv_wr(clock, st, reds = None, *, runs, tick_facts, production, identity_known):
+def inv_wr(clock, st, reds = None, *, runs, tick_facts, production, identity_known, inbox: InboxSink):
     """WR: A RED FIX NEVER WAITS FOR GREEN (the owner, 2026-11-16). No open change whose KIND (changekind.py: its
     `Fixes-Red:` against the gate's reds and every red the store has open) is a gate red's fix is on `waiting`, and no
     fix of any open red -- the gate's or one outside it (08010c, 2026-11-19) -- is still unlanded WR_MAX after it was
@@ -48,14 +47,14 @@ def inv_wr(clock, st, reds = None, *, runs, tick_facts, production, identity_kno
     if not reds and not facts["open"]:
         return True, "main green (or its gate unread) and no red open: no red fix to hold"
     bad = red_fix_stalls(st, clock.time(), facts, clock=clock, runs=runs, production=production,
-                           identity_known=identity_known)
+                           identity_known=identity_known, inbox=inbox)
     if not bad:
         return True, "no red fix waits"
     return False, "a red fix waits: " + "; ".join(bad[:3]) + " -- `agentctl land status`, `agentctl ci-why`"
 
 
-def red_fix_liveness(st: Any, t: float, snap: Any = None, *, clock: Clock, runs: CiRuns, tick_facts: dict[str, Any],
-                      production: dict[str, bool], identity_known: dict[Any, Any]) -> str | None:
+def red_fix_liveness(st: Any, t: float, snap: Any = None, *, clock: TimeSource, runs: RunsReader, tick_facts: dict[str, Any],
+                      production: dict[str, bool], identity_known: dict[Any, Any], inbox: InboxSink) -> str | None:
     """THE LIVENESS LINE (the owner, 2026-11-25: the gate sat red for hours with its fix waiting and nothing said): ONE line
     when the gate has been red for over RED_LIVENESS_MAX while a red-fix change is not progressing -- the change and the
     exact rule blocking it (red_fix_stalls) -- else None. `agentctl status` and `red status` print it."""
@@ -67,19 +66,19 @@ def red_fix_liveness(st: Any, t: float, snap: Any = None, *, clock: Clock, runs:
     if age_since <= knob_red_liveness_max():
         return None
     stalls = red_fix_stalls(st, t, facts_for(snap_reds(snap), st, tick_facts), clock=clock, runs=runs,
-                            production=production, identity_known=identity_known)
+                            production=production, identity_known=identity_known, inbox=inbox)
     if not stalls:
         return None
     return (f"RED FIX STALLED: the gate has been red {fmt_age(age_since)}; {stalls[0]}"
             + (f" (and {len(stalls) - 1} more)" if len(stalls) > 1 else ""))
 
 
-def red_fix_liveness_line(st: Any, t: float, *, clock: Clock, runs: CiRuns, tick_facts: dict[str, Any],
-                          production: dict[str, bool], identity_known: dict[Any, Any]) -> str | None:
+def red_fix_liveness_line(st: Any, t: float, *, clock: TimeSource, runs: RunsReader, tick_facts: dict[str, Any],
+                          production: dict[str, bool], identity_known: dict[Any, Any], inbox: InboxSink) -> str | None:
     """red_fix_liveness for a status text (`status`, `red status`): None too when it cannot be read (a store down: the
     status says so itself)."""
     try:
         return red_fix_liveness(st, t, clock=clock, runs=runs, tick_facts=tick_facts, production=production,
-                                identity_known=identity_known)
+                                identity_known=identity_known, inbox=inbox)
     except (Exception, SystemExit):
         return None

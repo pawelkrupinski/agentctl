@@ -12,27 +12,29 @@ from agentctl.batchinfra import culprit_own_failure
 from agentctl.batchround import BatchRound
 from agentctl.queuebatchfirst import DEEP_BATCHES
 from agentctl.batchrun import batch_check
+from agentctl.ports import InboxSink
 
 
 class BatchBisect:
     """The bisect of a failed batch check and what its culprit's judgement does: the culprit rejected or checked alone, the
     prefix before it pushed (or pre-checked), the rest joining the next batch."""
 
-    def __init__(self, r: BatchRound) -> None:
+    def __init__(self, r: BatchRound, *, inbox: InboxSink) -> None:
+        self.inbox = inbox
         self.r = r
 
     def bisect_failed(self) -> int:
         data = self.r.it["data"]
         culprit, cout = bisect(self.r.repo, self.r.d, self.r.members, self.r.base, self.r.tree, self.r.clock, self.r.st, self.r.depth,
                                self.r.runs, data.get("failed_out"), range_base=self.r.range_base,
-                               cls=data.get("cls") or "check", machine=self.r.machine)
+                               cls=data.get("cls") or "check", machine=self.r.machine, inbox=self.inbox)
         self.r.reread()
         if culprit is None and self.r.depth == "red":  # every prefix passed: no verdict, pre-checked again at the next change
             return self.r.prechecked([], None, "its red pre-check failed, then every prefix passed (flaky or infra)",
                                    failed=self.r.everyone())
         if culprit is None:
             batch_fail(self.r.st, self.r.d, self.r.it, "it failed, then every prefix passed on its own (flaky or infra)",
-                       len(self.r.members))
+                       len(self.r.members), inbox=self.inbox)
             return 0
         return self.judge(culprit, cout)
 
@@ -119,14 +121,14 @@ def _first_failing_prefix(check: Any, batch: Any, out_hi: Any) -> Any:
 
 
 def bisect(repo, d, batch, base, bwt, clock, st, depth: str = "fast", runs = None, failed_out = None, range_base = None, cls="check",
-           *, machine):
+           *, machine, inbox: InboxSink):
     """The batch failed: the first entry whose prefix fails (binary search over the prefixes' tips, in the batch's tree
     bwt). (index, output) of the culprit; (None, output) when the whole batch passes on its own again (flaky or infra).
     A backlog or push batch (failed_out: its check's output) is not checked whole again first: each check is a landing
     check's 30-40 min or a verify round's ~10, and the culprit's confirmation below still clears a flaky failure."""
     hi, out_hi = len(batch) - 1, ""
     check = lambda tip: batch_check(repo, d, bwt, base, tip, clock, st, cls=cls, depth=depth, runs=runs, range_base=range_base,
-                                    machine=machine)
+                                    machine=machine, inbox=inbox)
     if depth in ("full", "verify") and failed_out is not None:
         out_hi = failed_out
     else:

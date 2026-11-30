@@ -101,6 +101,10 @@ class InboxWriter:
                    text=str(rec.get("verdict") or "")[:160], key="opened")
         return got
 
+    def ack(self, ids: Any) -> None:
+        """Entries `ids` read (ack_inbox_entries): a condition that closed acks the entries it wrote."""
+        ack_inbox_entries(ids)
+
     def write(self, command: str, verdict: Any, verdicts: Any, tail: Any, exit_code: Any, final: bool = True,
               cwd: str | None = None, reply: bool = False, item: Any = None) -> Any:
         """One inbox entry, written atomically; returns its id (None when the inbox cannot be written: never fatal).

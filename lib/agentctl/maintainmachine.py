@@ -8,6 +8,7 @@ from agentctl.logrotate import rotate_logs
 from agentctl.maint import cmd_orphans, spotlight_exclude
 from agentctl.maintainsimulators import ios_simulator_sweep
 from agentctl.maintainguard import guarded
+from agentctl.ports import InboxSink
 
 
 def reap_section(a: Any, store: Any, machine: MachineProbe) -> None:
@@ -30,6 +31,6 @@ def spotlight_section(a: Any, store: Any, machine: MachineProbe) -> None:
     guarded("mark", mark)
 
 
-def ios_section(a: Any, store: Any, machine: MachineProbe) -> None:
+def ios_section(a: Any, store: Any, machine: MachineProbe, *, inbox: InboxSink) -> None:
     print("== ios simulators")
-    guarded("sweep", lambda: ios_simulator_sweep(dry_run=a.dry_run))
+    guarded("sweep", lambda: ios_simulator_sweep(dry_run=a.dry_run, inbox=inbox))

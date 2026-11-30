@@ -10,6 +10,7 @@ from agentctl.repos import red_repo_of
 from agentctl.fixerrecords import fixer_records
 from agentctl.redrepos import red_owner_only
 from agentctl.fixerlandlook import FixerLandWatch
+from agentctl.ports import InboxSink
 
 
 class LandWatchPace:
@@ -46,12 +47,12 @@ def watched_fixer_records() -> Iterator[dict[str, Any]]:
             yield r
 
 
-def fixers_land_watch(now_: Any = None, force: Any = False, *, pace: LandWatchPace) -> Any:
+def fixers_land_watch(now_: Any = None, force: Any = False, *, pace: LandWatchPace, inbox: InboxSink) -> Any:
     t = now_ if now_ is not None else wall_epoch()  # against git author times
     if not force and not pace.due(t, knob_fixer_land_watch()):
         return []
     pace.last = t
     out = []
     for r in watched_fixer_records():
-        out += FixerLandWatch(r, t).step()
+        out += FixerLandWatch(r, t, inbox=inbox).step()
     return out

@@ -1,16 +1,15 @@
 # agentctl, part `localrecheck`: main's local checks run again: their lock, the recheck and its record of what failed and passed, the leftovers released
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
-import time
 from agentctl.core import git, print_error, remote
 from agentctl.repos import precheck_hook
-from agentctl.worktrees import worktrees
 from agentctl.redunits import local_red, local_stale
-from agentctl.localleftovers import release_local_leftovers
+from agentctl.localleftovers import local_cleared, release_local_leftovers
 from agentctl.localrecord import apply_local_recheck
 from agentctl.locallock import recheck_lock
 from agentctl.localrun import recheck_base, recheck_in_tree
 from agentctl.localtree import add_recheck_tree
+from agentctl.ports import InboxSink
 
 
 # A STALE LOCAL RED (2026-10-27: `Local checks: RED on plain origin/main ac65cbbd7e` outlived the commit that fixed it).
@@ -19,32 +18,32 @@ from agentctl.localtree import add_recheck_tree
 # processor's patrol (the governor's check class), synchronously by `red patrol`, or by the next land's dry run. A pass
 # clears the red, releases its claims, stops its dispatched fixer (process groups) and puts FIX OK in the inbox; the
 # fixer's worktrees whose commits are patch-equivalent on main are removed, any other is listed in the inbox.
-def recheck_local(repo, wait: bool = True, *, machine, threads):
+def recheck_local(repo, wait: bool = True, *, machine, threads, inbox: InboxSink):
     """Recompute a stale local red on the current origin/main. Returns action lines (when it ran synchronously).
     threads: the process's bounded threads (Caches.bounded), where a background recheck still at work is found."""
     main = local_stale(repo)
     if not main:
-        return release_local_leftovers(repo)
+        return release_local_leftovers(repo, inbox=inbox)
     if not wait:
         import threading
         t = threads.get("local-recheck")
         if t and t.is_alive():
             return []
-        t = threading.Thread(target=lambda: _recheck_guarded(repo, main, machine), name="local-recheck", daemon=True)
+        t = threading.Thread(target=lambda: _recheck_guarded(repo, main, machine, inbox=inbox), name="local-recheck", daemon=True)
         threads["local-recheck"] = t
         t.start()
         return []
-    return _recheck_guarded(repo, main, machine)
+    return _recheck_guarded(repo, main, machine, inbox=inbox)
 
 
-def _recheck_guarded(repo, main, machine):
+def _recheck_guarded(repo, main, machine, *, inbox: InboxSink):
     """One recheck at a time across processes (the processor's and a `red patrol`): the second one leaves it."""
     try:
         lock = recheck_lock()
         if not lock.try_acquire():
             return []
         try:
-            return run_local_recheck(repo, main, machine)
+            return run_local_recheck(repo, main, machine, inbox=inbox)
         finally:
             lock.release()
     except (Exception, SystemExit) as e:
@@ -52,7 +51,7 @@ def _recheck_guarded(repo, main, machine):
         return []
 
 
-def run_local_recheck(repo, main, machine):
+def run_local_recheck(repo, main, machine, *, inbox: InboxSink):
     """Run the recorded failing checks on main's tree (the hook over <recorded main>..main, every other check skipped)."""
     failing = sorted(local_red().get("checks") or {})
     hook = precheck_hook(repo)
@@ -64,12 +63,12 @@ def run_local_recheck(repo, main, machine):
     if not tree:
         return []
     try:
-        rc, out = recheck_in_tree(repo, main, hook, tree, base, synth, failing, machine)
+        rc, out = recheck_in_tree(repo, main, hook, tree, base, synth, failing, machine, inbox=inbox)
     finally:
         git(repo, "worktree", "remove", "--force", tree, check=False)
         git(repo, "gc", "--auto", "--quiet", check=False)
     if rc is None:
         return []  # stalled: stays stale, rechecked next time
-    return apply_local_recheck(repo, main, rc, out)
+    return apply_local_recheck(main, rc, out, lambda: local_cleared(repo, main, inbox=inbox))
 
 

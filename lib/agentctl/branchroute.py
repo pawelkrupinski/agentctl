@@ -7,13 +7,13 @@ import datetime as dt
 from agentctl.statefile import read_record, write_json
 from agentctl.clock import epoch_now
 from agentctl.timefmt import ts
-from agentctl.inboxentry import inbox_write
 from agentctl.inbox import INBOX_TAIL
 from agentctl.runowners import owner_text
 from agentctl.runexplain import explain_run_jobs
 from agentctl.runsigs import save_run_sigs
 from agentctl.branchreds import routed_path
 from agentctl.branchreds import entry_predicts
+from agentctl.ports import InboxSink
 
 
 BRANCH_ROUTE_MAX_AGE = 24 * 3600  # a failure first seen older than this is recorded, not routed (no flood on upgrade)
@@ -49,7 +49,7 @@ def branch_red_unrouted(e: Any, t: Any) -> Any:
     return True
 
 
-def route_branch_red(o_r: Any, e: Any) -> Any:
+def route_branch_red(o_r: Any, e: Any, *, inbox: InboxSink) -> Any:
     """Write the inbox entry of one failed branch run, ci-why's first error lines under it, its signatures saved."""
     r = e["run"]
     try:
@@ -63,14 +63,14 @@ def route_branch_red(o_r: Any, e: Any) -> Any:
     write_json(routed_path(r["databaseId"]), rec)
     line = branch_red_line(e)
     tail = [l for l in lines if l.startswith("      ") or l.startswith("  [")][:INBOX_TAIL] or lines[:INBOX_TAIL]
-    inbox_write("branch", line, [line], tail, 1, cwd=(e.get("owner") or {}).get("worktree"))
+    inbox.write("branch", line, [line], tail, 1, cwd=(e.get("owner") or {}).get("worktree"))
     return line
 
 
-def route_branch_reds(o_r, snap, now_=None):
+def route_branch_reds(o_r, snap, now_=None, *, inbox: InboxSink):
     """ONE inbox entry per failed branch run (BRANCH RED) whose branch still exists, with ci-why's first error lines;
     signatures saved, so a PREDICTS MAIN RED run is a red unit. Returns the lines written."""
     t = now_ if now_ is not None else epoch_now()
-    return [route_branch_red(o_r, e) for e in (snap or {}).get("branches") or [] if branch_red_unrouted(e, t)]
+    return [route_branch_red(o_r, e, inbox=inbox) for e in (snap or {}).get("branches") or [] if branch_red_unrouted(e, t)]
 
 

@@ -7,6 +7,7 @@ import json, os, shutil, signal, subprocess, sys, tempfile, time, unittest
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from test_agentctl import A, TOOL  # noqa: E402
+from harness import case_context  # noqa: E402
 
 FAKE = os.path.join(HERE, "fake_gh.py")
 
@@ -197,14 +198,14 @@ class OwnedTest(unittest.TestCase):
         execs = []
         saved = A.os.execv, A.START_CODE, A.sys.argv
         A.os.execv = lambda exe, args: execs.append(args)
-        gate, A.restart_gate = A.restart_gate, lambda smoked: (True, "")
+        gate, A.restart_gate = A.restart_gate, lambda smoked, inbox=None: (True, "")
         self.addCleanup(setattr, A, "restart_gate", gate)
         A.START_CODE, A.sys.argv = "an-older-agentctl", ["agentctl", "land"]
         restarts: dict = {}  # the process's restart memo (Caches.code_restart): never checked
         try:
             o = A.Owned("watch", "o_r-sha", ["watch", "--sha", "abc"])
             self.assertTrue(o.acquire())
-            A.restart_if_changed(restarts, [o])
+            A.restart_if_changed(restarts, [o], inbox=case_context().inbox)
         finally:
             A.os.execv, A.START_CODE, A.sys.argv = saved
             o.release()

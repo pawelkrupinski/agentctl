@@ -12,6 +12,7 @@ from agentctl.fixerspawn import spawn_fixer
 from agentctl.fixerdispatchrecord import dispatch_env, dispatch_record
 from agentctl.fixerworktree import dispatch_worktree
 from agentctl.fixertold import announce, name_wrapper
+from agentctl.ports import InboxSink
 
 
 # HOW A FIXER LANDS (2026-11-16, Main #2515: the fixer wrapped `agentctl land` in `timeout -s KILL` twice, then ran
@@ -25,14 +26,14 @@ LAND_BRIEF = (" `~/bin/agentctl land` QUEUES your fix like every change (red fix
 
 
 def red_dispatch(o_r: Any, repo: Any, u: Any, why: Any = "by hand", resume: Any = None, effort: Any = None, lease: Any = None,
-                 took: Any = None, extra: Any = (), store: Any = None) -> Any:
+                 took: Any = None, extra: Any = (), store: Any = None, *, inbox: InboxSink) -> Any:
     """Start a headless fixer for red u under its taken lease: a fresh worktree <clone>-wt-red-<run> off origin/main
     (resume: the same worktree and session), then a detached `agentctl red fixer` that runs `claude -p` there, renews
     the lease by its progress, and releases it with its verdict. (ok, message)."""
     standby = None if on_ci_runner() else laptop_role_standby(store)
     if standby:  # ONE MACHINE HOLDS THE LAPTOP ROLE (storeapi.py): a standby machine starts no fixer
         return False, f"NOT DISPATCHED: {standby}"
-    return RedDispatch(o_r, repo, u, why, resume, effort, lease, took, extra, store).run()
+    return RedDispatch(o_r, repo, u, why, resume, effort, lease, took, extra, store, inbox=inbox).run()
 
 
 class RedDispatch:
@@ -40,7 +41,8 @@ class RedDispatch:
     resumed one, the previous fixer's, or a fresh one), the lease it carries and the wrapper that is told of it."""
 
     def __init__(self, o_r: Any, repo: Any, u: Any, why: Any, resume: Any, effort: Any, lease: Any, took: Any, extra: Any,
-                 store: Any) -> None:
+                 store: Any, *, inbox: InboxSink) -> None:
+        self.inbox = inbox
         self.o_r, self.repo, self.u, self.why, self.resume = u.get("repo") or o_r, repo, u, why, resume
         self.effort, self.lease, self.took, self.extra, self.store = effort, lease, took or {}, extra, store
         self.num = u["run"].get("number")
@@ -59,4 +61,4 @@ class RedDispatch:
             rec["repo"] = self.o_r
         p = spawn_fixer(self.repo, d, rec_path, rec, tree.worktree, dispatch_env(self.o_r, self.num, self.took, self.extra))
         name_wrapper(self.store, self.lease, self.took, p, d, tree.worktree)
-        return True, announce(self.u, self.num, self.why, tree.cont, rec, p, tree.worktree)
+        return True, announce(self.u, self.num, self.why, tree.cont, rec, p, tree.worktree, inbox=self.inbox)

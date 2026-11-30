@@ -1,10 +1,10 @@
 # agentctl, part `batchstarted`: what an assembled batch comes to: its one member left alone, kept on its red pre-check, or its checking started and watched
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
-from typing import Any
+from typing import Any, Callable
 from agentctl.timefmt import ts
 from agentctl.waitingdir import ChangeRecords
-from agentctl.batchitem import batch_fail, batch_move
+from agentctl.batchitem import batch_move
 from agentctl.leases import lease_live
 from agentctl.queueslots import set_change
 from agentctl.queuerecheck import recheck_logged
@@ -68,13 +68,13 @@ def member_checking(st: Any, d: str, it: Any, e: Any, n: Any, tip: str, depth: A
                backlog_batch=it["id"], since=ts(), round_since=ts(), **verify)
 
 
-def batch_executor_alive(tick: BatchTick) -> list[str]:
+def batch_executor_alive(tick: BatchTick, fail: Callable[[dict[str, Any], str], dict[str, Any]]) -> list[str]:
     """A checking or bisecting batch: left to its executor while it holds its lease; started again when it does not (or,
-    past the batch's deadline, failed)."""
+    past the batch's deadline, `fail`ed: batchitem.batch_fail with the batch and why)."""
     it = tick.it
     if lease_live(f"check/batch-{it['id']}", tick.st):
         return []
     if tick.t > it["deadline"]:
-        return [batch_fail(tick.st, tick.d, it, "its check passed its deadline with no live checker")["state"]]
+        return [fail(it, "its check passed its deadline with no live checker")["state"]]
     spawn_batch_executor(tick.repo, tick.d, it["id"])
     return [f"batch {it['id']}: its executor started again"]

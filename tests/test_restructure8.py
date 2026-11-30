@@ -179,7 +179,7 @@ class FixersLandWatchTest(unittest.TestCase):
         return args[:r.choice([0, 1, 2, 2, 2])]  # none: both defaults
 
     def test_fixers_land_watch(self):
-        check(self, "fixers_land_watch", self.build, lambda A: lambda *a: A.fixers_land_watch(*a, pace=self.pace), 4000)
+        check(self, "fixers_land_watch", self.build, lambda A: lambda *a: A.fixers_land_watch(*a, pace=self.pace, inbox=case_context().inbox), 4000)
 
 
 # ------------------------------------------------------------------------------------------------ classify
@@ -377,7 +377,7 @@ class SupersedeOneTest(unittest.TestCase):
     def test_supersede_one(self):
         def run(A):
             def inner(args, did):
-                result = A._supersede_one(*args)
+                result = A._supersede_one(*args, inbox=case_context().inbox)
                 return result, did, args[3]
             return lambda packed: inner(*packed)
         check(self, "_supersede_one", lambda case: (self.build(case),), run, 4000)
@@ -522,10 +522,10 @@ class DryRunTest(unittest.TestCase):
         case.fake("local_red", lambda rng: rng.choice([{}, {"checks": ["c"]}]))
         case.fake("check_passes", lambda rng, out: ["p"])
         case.fake("note_local_red", lambda rng, *a: None)
-        case.fake("local_cleared", lambda rng, repo, main: raising(rng, 0.3, None, rng.choice([RuntimeError, SystemExit])))
+        case.fake("local_cleared", lambda rng, repo, main, inbox=None: raising(rng, 0.3, None, rng.choice([RuntimeError, SystemExit])))
         case.fake("stalled", lambda rng, *a: 1)
         case.fake("refused", lambda rng, *a: 1)
-        case.fake("network_requeue", lambda rng, *a: rng.choice([0, 1]))
+        case.fake("network_requeue", lambda rng, *a, inbox=None: rng.choice([0, 1]))
 
         def git_(rng, repo, *a, **k):
             main = rng.choice(["m1", "m2"])
@@ -549,7 +549,7 @@ class DryRunTest(unittest.TestCase):
 
             def __exit__(self, *exc):
                 return False
-        case.fake("check_slot", lambda rng, repo, label, cls: Held())
+        case.fake("check_slot", lambda rng, repo, label, cls, inbox=None: Held())
         case.fake("run_watched", lambda rng, *a, **k: (rng.choice([0, 0, 1, 1, None]), rng.choice(self.OUTS)))
         args = ("/repo", "/repo/scripts/hooks/pre-push", "h" * 40, "/log", "before the lock", Probe(case, "clock"), Probe(case, "store"),
                 r.choice(["--range", "--checks-only"]), r.choice([False, 0, 1, 2, 3]), r.choice(["check", "red"]), r.choice([None, "a"]),
@@ -567,7 +567,7 @@ class DryRunTest(unittest.TestCase):
                 try:
                     with contextlib.redirect_stdout(io.StringIO()) as out, contextlib.redirect_stderr(io.StringIO()):
                         try:
-                            return A.dry_run(*args, fix_replay_proofs=case_context().caches.fix_replay_proofs, machine=case_context().machine, missing_row_said=case_context().caches.missing_row_said, never_green_at=case_context().caches.never_green_at, retired=case_context().caches.retired, runs=case_context().runs)
+                            return A.dry_run(*args, fix_replay_proofs=case_context().caches.fix_replay_proofs, machine=case_context().machine, missing_row_said=case_context().caches.missing_row_said, never_green_at=case_context().caches.never_green_at, retired=case_context().caches.retired, runs=case_context().runs, inbox=case_context().inbox)
                         finally:
                             holder["case"].log.append(["output", out.getvalue()])
                 finally:

@@ -14,6 +14,7 @@ from unittest import mock
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from test_agentctl import A  # noqa: E402,F401 (puts lib on the path)
+from harness import case_context  # noqa: E402
 
 TIP, BASE = "t" * 40, "b" * 40
 
@@ -43,6 +44,7 @@ def run_push(module, script):
 
         def rec(name, ret=None):
             def fake(*a, **k):
+                k.pop("inbox", None)  # the inbox writer a call takes is no call data (it was process-wide when recorded)
                 log.append(shown(f"{name} {a} {sorted((x, v) for x, v in k.items() if x != 'cause')}"))  # causes: test_causes
                 return ret(*a, **k) if callable(ret) else ret
             return fake
@@ -108,7 +110,7 @@ def run_push(module, script):
                     stack.enter_context(mock.patch.object(part, name, fake))
         it = {"id": "b1", "state": "pushing", "data": {"tip": TIP, "base": BASE, "tree": "7", "members": script.get("listed", ["a", "b"]),
                                                        **script.get("data", {})}}
-        got = module.push_batch_item("REPO", d, Store(), it)
+        got = module.push_batch_item("REPO", d, Store(), it, inbox=case_context().inbox)
         checks = os.path.join(d, "checks.log")
         return shown(got), log, shown(open(checks).read()) if os.path.exists(checks) else None
 

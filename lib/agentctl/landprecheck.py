@@ -9,12 +9,12 @@ from agentctl.clock import Clock
 from agentctl.statemachines import StaleVersion, update_fresh
 from agentctl.core import git, print_error
 from agentctl.paths import scratch, state_root
-from agentctl.inboxentry import inbox_write
 from agentctl.hookoutput import precheck_reason
 from agentctl.ciruns import CiRuns
 from agentctl.landrun import run_watched
 from agentctl.queuefollow import FAST_PRECHECK, FAST_PRECHECK_BOUND, note_precheck
 from agentctl.queuecommand import queue_command
+from agentctl.ports import InboxSink
 
 
 LOG_KEEP = 50  # the newest precheck logs kept under <state root>/land-precheck
@@ -60,13 +60,13 @@ def _inbox_failure_noted(a: Any, store: Any, why: str) -> None:
         print_error(f"the inbox failure of {a.entry} could not be noted on its item ({e})")
 
 
-def _refusal_told(a: Any, verdict: Any, lines: Any, store: Any, clock: Clock) -> Any:
+def _refusal_told(a: Any, verdict: Any, lines: Any, store: Any, clock: Clock, *, inbox: InboxSink) -> Any:
     """Tell the change's author the precheck's verdict (inbox and stdout); exit code 1. A failing inbox write is retried,
     then said on stderr and on the change's item: the verdict is on stdout and recorded either way."""
     why = ""
     for attempt in range(INBOX_TRIES):
         try:
-            inbox_write("land", verdict, [verdict], [l for l in lines if l.strip()][-40:], 1, cwd=a.repo)
+            inbox.write("land", verdict, [verdict], [l for l in lines if l.strip()][-40:], 1, cwd=a.repo)
             why = ""
             break
         except (Exception, SystemExit) as e:
@@ -80,7 +80,7 @@ def _refusal_told(a: Any, verdict: Any, lines: Any, store: Any, clock: Clock) ->
     return 1
 
 
-def _cancel_refused(a: Any, store: Any, lines: Any, last: Any, log: str | None, *, clock: Clock, missing_row_said: set[str], runs: CiRuns) -> Any:
+def _cancel_refused(a: Any, store: Any, lines: Any, last: Any, log: str | None, *, clock: Clock, missing_row_said: set[str], runs: CiRuns, inbox: InboxSink) -> Any:
     """The precheck refused change a.entry (`last`: its closing line): cancel it and tell its author. Exit code 1 when
     the verdict is NOT LANDED or the cancel failed, 0 when the change was decided already."""
     where = f" (log: {log})" if log else ""
@@ -94,17 +94,17 @@ def _cancel_refused(a: Any, store: Any, lines: Any, last: Any, log: str | None, 
         print_error(f"could not cancel {a.entry}: {e}")
         verdict = (f"PRECHECK REFUSED {a.entry} ({a.head[:10]}): {last}; it could not be cancelled ({str(e)[:120]}), so "
                    f"the landing check still judges it -- `agentctl land cancel {a.entry}` to drop it, fix it in {a.repo}{where}")
-        return _refusal_told(a, verdict, lines, store, clock)
+        return _refusal_told(a, verdict, lines, store, clock, inbox=inbox)
     if rc != 0:
         print(f"the fast precheck refused {a.entry}, but it is already decided (no open change to cancel): its own "
               "verdict stands", flush=True)
         return 0
     verdict = (f"NOT LANDED: the fast precheck refused {a.entry} ({a.head[:10]}): {last}; its queue entry is cancelled{where}. "
                f"Fix it in {a.repo}, then land again")
-    return _refusal_told(a, verdict, lines, store, clock)
+    return _refusal_told(a, verdict, lines, store, clock, inbox=inbox)
 
 
-def cmd_land_precheck(a, store, *, clock, missing_row_said, runs):
+def cmd_land_precheck(a, store, *, clock, missing_row_said, runs, inbox: InboxSink):
     """The detached half of start_fast_precheck: run the repo's precheck, and on a refusal cancel the queued change."""
     # Its own process group, ended WHOLE at the bound (review 2026-11-07: subprocess.run killed only the script, so what
     # it started -- sbt, a test JVM -- lived on, and kept the output pipe, and so this wait, open): run_watched.
@@ -125,14 +125,14 @@ def cmd_land_precheck(a, store, *, clock, missing_row_said, runs):
     last = next((l for l in reversed(lines) if l.startswith("PRECHECK ")), lines[-1] if lines else "exit 1")
     why = precheck_reason(lines)
     last = f"{last} -- {why}" if why else last
-    return _cancel_refused(a, store, lines, last, log, clock=clock, missing_row_said=missing_row_said, runs=runs)
+    return _cancel_refused(a, store, lines, last, log, clock=clock, missing_row_said=missing_row_said, runs=runs, inbox=inbox)
 
 
-def foreground_precheck(repo, main_ref, head, eid, a, store, *, clock, missing_row_said, runs):
+def foreground_precheck(repo, main_ref, head, eid, a, store, *, clock, missing_row_said, runs, inbox: InboxSink):
     """The fast precheck of queued change eid in THIS process (a land that waits for its verdict): 1 when it refused
     (its NOT LANDED or PRECHECK REFUSED line the last printed), else 0."""
     if not getattr(a, "no_fast_precheck", False) and os.access(os.path.join(repo, FAST_PRECHECK), os.X_OK):
         base = git(repo, "rev-parse", main_ref).strip()
-        if cmd_land_precheck(argparse.Namespace(entry=eid, repo=repo, base=base, head=head), store, clock=clock, missing_row_said=missing_row_said, runs=runs) == 1:
+        if cmd_land_precheck(argparse.Namespace(entry=eid, repo=repo, base=base, head=head), store, clock=clock, missing_row_said=missing_row_said, runs=runs, inbox=inbox) == 1:
             return 1
     return 0

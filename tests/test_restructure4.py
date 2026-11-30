@@ -37,15 +37,15 @@ class TickChangesPassTest(unittest.TestCase):
         batch = lambda rng, *a: maybe(rng, {"id": "bt", "state": "assembling"}, 0.3)  # noqa: E731
         for name, gen in (
                 ("change_item_fields", lambda rng, e: {"f": e["id"]}), ("set_change", lambda rng, *a, **k: None),
-                ("classify_change", lambda rng, *a: {"red_fix": rng.random() < 0.3}),
+                ("classify_change", lambda rng, *a, inbox=None: {"red_fix": rng.random() < 0.3}),
                 ("record_change_kind", lambda rng, *a: None), ("note_hold", lambda rng, *a, **k: None),
-                ("_push_checked", lambda rng, *a: [f"pushed{rng.randint(0, 9)}"] * rng.randint(0, 2)),
-                ("checker_alive", lambda rng, *a: rng.random() < 0.3), ("requeue_infra", lambda rng, *a: None),
+                ("_push_checked", lambda rng, *a, inbox=None: [f"pushed{rng.randint(0, 9)}"] * rng.randint(0, 2)),
+                ("checker_alive", lambda rng, *a: rng.random() < 0.3), ("requeue_infra", lambda rng, *a, inbox=None: None),
                 ("lap_change_deadline", lambda rng, *a: None),
                 ("main_conflict", lambda rng, *a: maybe(rng, ("a" * 12, ["p"]), 0.25)),
                 ("queue_verdict", lambda rng, *a, **k: None), ("conflict_cause", lambda rng, *a: " c"),
                 ("conflict_paths", lambda rng, *a: ["p"]), ("remote", lambda rng: "origin"),
-                ("queued_waiting_on_changes", lambda rng, *a: ([f"w{rng.randint(0, 3)}"] * rng.randint(0, 1), rng.random() < 0.4)),
+                ("queued_waiting_on_changes", lambda rng, *a, inbox=None: ([f"w{rng.randint(0, 3)}"] * rng.randint(0, 1), rng.random() < 0.4)),
                 ("regen_hold_overdue", lambda rng, *a: rng.random() < 0.5),
                 ("retry_hold", lambda rng, e: ("retry", "why")), ("batch_goes_first", batch),
                 ("behind_batch", lambda rng, *a: [f"bb{rng.randint(0, 3)}"] * rng.randint(0, 1)),
@@ -65,7 +65,7 @@ class TickChangesPassTest(unittest.TestCase):
                                 behind_said=case_context().caches.behind_said, identity_known=case_context().caches.identity_known,
                                 missing_row_said=case_context().caches.missing_row_said, overlap_known=case_context().caches.overlap_known,
                                 policy_said=case_context().caches.policy_said, production=case_context().caches.production,
-                                runs=case_context().runs, tick_facts=case_context().caches.tick_facts).entries(mine)
+                                runs=case_context().runs, tick_facts=case_context().caches.tick_facts, inbox=case_context().inbox).entries(mine)
         check(self, A, "_tick_changes_pass", self.build, lambda A: tick_pass)
 
 
@@ -248,7 +248,7 @@ class RedFixReadTest(unittest.TestCase):
             case.fake("fix_changed", lambda rng, repo, sha: ["p"])
             case.fake("fix_red_verdict", lambda rng, repo, sha, d: rng.choice([{"ok": True}, {"ok": False, "why": "no"}]))
             case.fake("fix_cache_put", lambda rng, *a: None)
-            case.fake("fix_not_counted_tell", lambda rng, *a: None)
+            case.fake("fix_not_counted_tell", lambda rng, *a, inbox=None: None)
             items = [{"data": {"key": f"k{i}", "runs": r.sample(["1", "2", "3", 4], r.randint(0, 3)),
                                "workflow": r.choice(["w", "Local checks"])}} for i in range(r.randint(0, 3))]
             items += [{"data": {}}] * r.randint(0, 1)
@@ -256,7 +256,7 @@ class RedFixReadTest(unittest.TestCase):
             if r.random() < 0.1:
                 store = Probe(case, "store", items=lambda rng, kind: 1 / 0)
             return ("repo", "sha", r.sample(["1", "2", "3", "local", " 5", "#2", ""], r.randint(0, 5)), store) if r.random() < 0.95 else (None, "sha", ["1"], store)
-        check(self, A, "fix_check", build, lambda A: partial(A.fix_check, runs=case_context().runs), 4000)
+        check(self, A, "fix_check", build, lambda A: partial(A.fix_check, runs=case_context().runs, inbox=case_context().inbox), 4000)
 
 
 NOW = 1_795_000_000.0
@@ -291,16 +291,16 @@ class RedFixesTest(unittest.TestCase):
                 return ("d", "c", "w")
             case.fake("waiting_state", state)
             case.fake("waiting_entries", lambda rng, d, open_only=True: entries)
-            case.fake("entry_fixes", lambda rng, repo, e, store: rng.choice([[], ["1"], ["2", "3"]]))
+            case.fake("entry_fixes", lambda rng, repo, e, store, inbox=None: rng.choice([[], ["1"], ["2", "3"]]))
             case.fake("red_unrelated", lambda rng, repo, e: rng.random() < 0.3)
-            case.fake("landed_fix_commits", lambda rng, store, repo: raising(rng, 0.15, [("sx", 5.0, {"1"}, "s")] * rng.randint(0, 2)))
+            case.fake("landed_fix_commits", lambda rng, store, repo, inbox=None: raising(rng, 0.15, [("sx", 5.0, {"1"}, "s")] * rng.randint(0, 2)))
             case.put("patch_id", lambda repo, sha: None if sha.endswith("b") else 1 / 0 if sha.endswith("c") else f"p{sha}")
             case.fake("git", lambda rng, repo, *a, **k: types.SimpleNamespace(returncode=rng.choice([0, 0, 1]), stdout=rng.choice(["123\n", "x", ""])))
             store = Probe(case, "store", items=lambda rng, kind: raising(rng, 0.1, reds))
             return (maybe(r, "repo", 0.85), maybe(r, store, 0.9))
         def facts_of(A):  # the patches dict's order follows a set's: compared sorted
             def call(*args):
-                out = A.red_fix_facts(*args, runs=case_context().runs, trailer_fixes=case_context().caches.trailer_fixes)
+                out = A.red_fix_facts(*args, runs=case_context().runs, trailer_fixes=case_context().caches.trailer_fixes, inbox=case_context().inbox)
                 return {**out, "patches": sorted(out["patches"].items())}
             return call
         check(self, A, "red_fix_facts", build, facts_of, 3000)

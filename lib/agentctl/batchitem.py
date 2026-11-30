@@ -10,6 +10,7 @@ from agentctl.repos import repo_of_waiting
 from agentctl.waitingdir import ChangeRecords, entry_final, wlog
 from agentctl.conditions import open_condition, run_probe
 from agentctl.conditions import probe_git_fetch
+from agentctl.ports import InboxSink
 
 
 def status_batch(st: Any, d: str) -> Any:
@@ -23,7 +24,7 @@ def new_batch(st, d, state, depth=None):
     return st.put_item("batch", f"{key}#{n}", state, {"retries": 0, **({"depth": depth} if depth else {})})
 
 
-def batch_fail(st, d, it, why, n_changes=0):
+def batch_fail(st, d, it, why, n_changes=0, *, inbox: InboxSink):
     """A batch that did not land: assembled again, or after BATCH_RETRY_MAX tries held (with a condition on the git
     route, cleared by git answering)."""
     n = int(it["data"].get("retries") or 0) + 1
@@ -37,7 +38,7 @@ def batch_fail(st, d, it, why, n_changes=0):
     it = batch_move(st, it, "held", {"retries": 0, "why": why}, text=text, severity="escalate")
     open_condition("STALLED", text, run_probe(probe_git_fetch, {"repo": repo_of_waiting(d)}),
                    [("clear_hold", {"d": d})], key=f"batch-retry-{it['id'].replace('#', '-')}", command="waiting",
-                   store=st)
+                   store=st, inbox=inbox)
     return it
 
 

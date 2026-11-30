@@ -263,7 +263,7 @@ class MigrateLocalQueueTest(unittest.TestCase):
     def test_migrate_local_queue(self):
         def run(A):
             def go(repo, st, entries):
-                return with_state(A.migrate_local_queue, lambda repo, st: entries)(repo, st)
+                return with_state(partial(A.migrate_local_queue, inbox=case_context().inbox), lambda repo, st: entries)(repo, st)
             return go
         check(self, "migrate_local_queue", self.build, run, 8000)
 
@@ -308,7 +308,7 @@ class RecoveryTickTest(unittest.TestCase):
         items = [an_open_condition(r, i) for i in range(r.randint(0, 4))]
         case.fake("run_probe", lambda rng, kind, args: StableResult(kind, rng.choice([True, False, None]), "d"))
         closed = case.recorded("close_condition", lambda rng, c, res, store=None: rng.choice([None, "RECOVERED " + c["key"]]))
-        case.put("close_condition", lambda c, res, store, registry: closed(c, res, store=store))  # as recorded before the registry
+        case.put("close_condition", lambda c, res, store, registry, inbox=None: closed(c, res, store=store))  # as recorded before the registry
         case.fake("env_number", lambda rng, n, d: rng.choice([d, 7, 10 ** 9]))
 
         def update(rng, kind, iid, version, data):
@@ -323,7 +323,7 @@ class RecoveryTickTest(unittest.TestCase):
         # the registry re-runs a stored probe through run_probe's fake, by kind: the calls recorded before the registry
         registry = types.SimpleNamespace(check=lambda kind: kind)
         check(self, "recovery_tick", self.build,
-              lambda A: lambda st, now_, force: A.recovery_tick(st, registry, now_, force), 8000)
+              lambda A: lambda st, now_, force: A.recovery_tick(st, registry, now_, force, inbox=case_context().inbox), 8000)
 
 
 class CloseConditionTest(unittest.TestCase):
@@ -363,7 +363,7 @@ class CloseConditionTest(unittest.TestCase):
         def run(A):
             def go(cond, result, st):
                 try:
-                    out = ["ok", A.close_condition(cond, result, st, self.registry)]
+                    out = ["ok", A.close_condition(cond, result, st, self.registry, inbox=case_context().inbox)]
                 except BaseException as e:  # noqa: BLE001
                     out = ["raised", type(e).__name__]
                 acked = os.path.join(self.root, "acked")
@@ -403,7 +403,7 @@ class OpenConditionTest(unittest.TestCase):
         recover = r.choice([[], [("a1", {"p": 1})], [("a2", {"z": 1}), ("a1", {"p": 1})], [("nope", {})]])
         effect = r.choice([None, lambda: {"e": 1}, lambda: None, lambda: {}])
         text = r.choice(["plain", lambda extra: f"called {sorted(extra)}"])
-        kwargs = dict(key=r.choice([None, "ck", "custom"]), inbox=r.choice([True, False]), command=r.choice(["recover", "land"]),
+        kwargs = dict(key=r.choice([None, "ck", "custom"]), write_entry=r.choice([True, False]), command=r.choice(["recover", "land"]),
                       exit_code=r.choice([1, 0]), cwd=r.choice([None, "/wt"]), tail=r.choice([(), ("l1",)]), effect=effect,
                       grace=r.choice([None, 0, 5]))
         return (r.choice(["TOKEN", "OTHER"]), text, probe, recover, kwargs, st)
@@ -412,7 +412,7 @@ class OpenConditionTest(unittest.TestCase):
         def run(A):
             def go(kind, text, probe, recover, kwargs, st):
                 try:
-                    out = ["ok", A.open_condition(kind, text, probe, recover, store=st, **kwargs), A._OPENING[0]]
+                    out = ["ok", A.open_condition(kind, text, probe, recover, store=st, inbox=case_context().inbox, **kwargs), A._OPENING[0]]
                 except BaseException as e:  # noqa: BLE001
                     out = ["raised", type(e).__name__, A._OPENING[0]]
                 return out
@@ -430,7 +430,7 @@ class CmdRecoverTest(unittest.TestCase):
                   "on_recover": r.choice([None, [], [("a1", {}), ("a2", {})]])} for i in range(r.randint(0, 3))]
         case.fake("open_conditions", lambda rng, st: conds)
         ticked = case.recorded("recovery_tick", lambda rng, st, force=False: r.choice([[], ["L1", "L2"]]))
-        case.put("recovery_tick", lambda st, registry, force=False: ticked(st, force=force))  # as recorded before the registry
+        case.put("recovery_tick", lambda st, registry, force=False, inbox=None: ticked(st, force=force))  # as recorded before the registry
         case.fake("epoch_now", lambda rng: NOW)
         return (types.SimpleNamespace(rcmd=r.choice(["tick", "list", None])), Probe(case, "st"))
 
@@ -439,7 +439,7 @@ class CmdRecoverTest(unittest.TestCase):
             def go(a, st):
                 out = io.StringIO()
                 with contextlib.redirect_stdout(out):
-                    rc = A.cmd_recover(a, st, types.SimpleNamespace())
+                    rc = A.cmd_recover(a, st, types.SimpleNamespace(), inbox=case_context().inbox)
                 return rc, out.getvalue()
             return go
         check(self, "cmd_recover", self.build, run, 3000)

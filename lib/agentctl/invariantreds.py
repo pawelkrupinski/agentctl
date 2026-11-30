@@ -12,4 +12,4 @@ from agentctl.invariantw2 import inv_w2
 RED_INVARIANTS: dict[str, Callable[[InvariantInputs], Any]] = {
     "W1": lambda i: inv_w1(i.clock, i.store, i.landed_looked),
     "WR": lambda i: inv_wr(i.clock, i.store, runs=i.runs, tick_facts=i.tick_facts, production=i.production,
-                                       identity_known=i.identity_known), "W2": lambda i: inv_w2(i.clock, i.store, runs=i.runs, link_reads=i.link_reads)}
+                                       identity_known=i.identity_known, inbox=i.inbox), "W2": lambda i: inv_w2(i.clock, i.store, runs=i.runs, link_reads=i.link_reads)}

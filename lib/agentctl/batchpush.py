@@ -4,14 +4,15 @@
 from typing import Any
 from agentctl.waitingdir import waiting_state, wlog
 from agentctl.gating import mark_gate_dirty
-from agentctl.batchitem import batch_members, batch_move
+from agentctl.batchitem import batch_fail, batch_members, batch_move
 from agentctl.land import land_lock_if_free
 from agentctl.queueslots import tree_slot
 from agentctl.batchpushready import batch_stale, prepare_push
 from agentctl.batchpushrun import land_members, push_tip
+from agentctl.ports import InboxSink
 
 
-def push_batch_item(repo, d, st, it):
+def push_batch_item(repo, d, st, it, *, inbox: InboxSink):
     """The tick's push of a passing batch, under the landing lease: main moved -> assembled again; else the tip pushed
     (the batch's fast pass stands for the push: PREPUSH_REUSE_FAST) and verified on main -> every change LANDED."""
     members = batch_members(st, d, it)
@@ -23,7 +24,7 @@ def push_batch_item(repo, d, st, it):
     if not slot.acquire():
         return f"batch {it['id']}: its check tree is busy"
     try:
-        return BatchPush(repo, d, st, it, members, tip, base, i).run()
+        return BatchPush(repo, d, st, it, members, tip, base, i, inbox=inbox).run()
     finally:
         slot.release()
 
@@ -33,11 +34,16 @@ class BatchPush:
     no member was decided, its tree is there), the push in the environment its depth earns, and each member's verdict."""
 
     def __init__(self, repo: str, d: str, st: Any, it: dict[str, Any], members: list[dict[str, Any]], tip: str, base: str,
-                 i: Any) -> None:
+                 i: Any, *, inbox: InboxSink) -> None:
+        self.inbox = inbox
         self.repo, self.d, self.st, self.it, self.members, self.tip, self.base = repo, d, st, it, members, tip, base
         _d, clone, _w = waiting_state(repo)
         self.tree = f"{clone}-wt-check-{i}"
         self.bid = it["id"]
+
+    def fail(self, why: str, n: int) -> Any:
+        """The batch did not land (batchitem.batch_fail: assembled again, or held with its condition)."""
+        return batch_fail(self.st, self.d, self.it, why, n, inbox=self.inbox)
 
     def say(self, to: str, text: str, **data: Any) -> None:
         said = f"batch {self.bid}: {text}"
@@ -54,10 +60,10 @@ class BatchPush:
             if stale:
                 return stale
             unready, env, pushed_at = prepare_push(self.st, self.d, self.it, self.members, self.tree, self.tip, self.base,
-                                                   self.say)
+                                                   self.say, self.fail)
             if unready:
                 return unready
-            refused = push_tip(self.st, self.repo, self.d, self.it, self.tree, self.tip, env, len(self.members), self.say)
+            refused = push_tip(self.st, self.repo, self.d, self.it, self.tree, self.tip, env, len(self.members), self.say, self.fail)
             if refused:
                 return refused
         mark_gate_dirty()

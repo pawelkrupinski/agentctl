@@ -14,6 +14,7 @@ from agentctl.agewords import fmt_age
 from agentctl.paths import recovery_dir
 from agentctl.conditions import close_condition, condition_dict, condition_item_of, probed_here, run_probe
 from agentctl.clock import epoch_now
+from agentctl.ports import InboxSink
 
 
 # -- conditions are items (design §5.4; phase 1 step 12): the store's "condition" machine, open -> closed
@@ -37,12 +38,12 @@ def migrate_condition_files(store: Any) -> Any:
     return out
 
 
-def _reprobe(st: Any, it: Any, c: Any, t: Any, out: list[str], registry: ConditionRegistry) -> Any:
+def _reprobe(st: Any, it: Any, c: Any, t: Any, out: list[str], registry: ConditionRegistry, *, inbox: InboxSink) -> Any:
     """A due condition's probe run again: a pass closes it (its line to out), a failure backs its next check off. The
     item to go on with, or None when it closed or its version moved."""
     r = run_probe(registry.check(c["probe"]["kind"]), c["probe"]["args"])
     if r.ok:
-        line = close_condition(c, r, st, registry)
+        line = close_condition(c, r, st, registry, inbox=inbox)
         if line:
             out.append(line)
         return None
@@ -82,12 +83,12 @@ def _escalate_overdue(st: Any, it: Any, t: Any, why: str = "") -> None:
 
 
 def _tick_condition(st: Any, it: Any, t: Any, force: bool, server: bool, out: list[str],
-                    registry: ConditionRegistry) -> None:
+                    registry: ConditionRegistry, *, inbox: InboxSink) -> None:
     """One open condition's look: its probe re-run when due (on the host that opened it), then, on the server, its
     escalation when overdue."""
     c = condition_dict(it)
     if probed_here(c) and (force or float(c.get("next_check") or 0) <= t):
-        it = _reprobe(st, it, c, t, out, registry)
+        it = _reprobe(st, it, c, t, out, registry, inbox=inbox)
         if it is None:
             return
     if server:
@@ -103,7 +104,7 @@ def escalate_if_due(st: Any, it: Any, t: float) -> None:
             _escalate_overdue(st, it, t, why)
 
 
-def recovery_tick(store: Any, registry: ConditionRegistry, now_: Any = None, force: bool = False) -> Any:
+def recovery_tick(store: Any, registry: ConditionRegistry, now_: Any = None, force: bool = False, *, inbox: InboxSink) -> Any:
     """Each host's look (the server's tick and the laptop's sync both run it): each open condition OPENED ON THIS HOST
     whose next check is due re-runs ITS probe; a pass closes it. Backoff: PROBE_EVERY x 2^fails, at most
     RECOVER_BACKOFF_MAX. Past its deadline (10 min after opening, then every 2 h) an open condition escalates -- on the
@@ -117,5 +118,5 @@ def recovery_tick(store: Any, registry: ConditionRegistry, now_: Any = None, for
     out += attempt(lambda: migrate_condition_files(st), [], catch=(Exception, SystemExit),
                    what="recover: could not migrate the condition files")
     for it in st.items("condition", ["open"]):
-        _tick_condition(st, it, t, force, server, out, registry)
+        _tick_condition(st, it, t, force, server, out, registry, inbox=inbox)
     return out

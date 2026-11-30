@@ -149,7 +149,7 @@ class AwaitEntryTest(unittest.TestCase):
             clock["now"] += secs
         case.fake("env_number", lambda rng, name, default: rng.choice([15, 30, 200, 900]))
         case.fake("spawn_waiting_processor", lambda rng, repo: None)
-        case.fake("restart_if_changed", lambda rng, owned: None)
+        case.fake("restart_if_changed", lambda rng, owned, inbox=None: None)
         case.fake("print_error", lambda rng, m: None)
         states = ["queued", "checking", "checked", "waiting", "pushing", "landed", "rejected", "superseded", "cancelled", "bogus"]
 
@@ -172,7 +172,7 @@ class AwaitEntryTest(unittest.TestCase):
         def run(A):
             def inner(packed):
                 args, holder = packed
-                return captured(holder, A._await_entry)(*args, case_context().caches.code_restart)
+                return captured(holder, partial(A._await_entry, inbox=case_context().inbox))(*args, case_context().caches.code_restart)
             return inner
         check(self, "_await_entry", lambda case: (self.build(case),), run, 1500)
 
@@ -264,7 +264,7 @@ class ClassifyChangeTest(unittest.TestCase):
         return args[:r.choice([2, 3, 4, 4])]
 
     def test_classify_change(self):
-        check(self, "classify_change", self.build, lambda A: partial(A.classify_change, clock=case_context().clock, runs=case_context().runs, production=case_context().caches.production, identity_known=case_context().caches.identity_known), 6000)
+        check(self, "classify_change", self.build, lambda A: partial(A.classify_change, clock=case_context().clock, runs=case_context().runs, production=case_context().caches.production, identity_known=case_context().caches.identity_known, inbox=case_context().inbox), 6000)
 
 
 # ------------------------------------------------------------------------------------------------ reddispatch
@@ -297,7 +297,7 @@ class RedSpawnTest(unittest.TestCase):
         r = case.rng
         fixed_time(case)
         case.fake("red_repo_note", lambda rng, o_r, run: "note")
-        case.fake("lander_spawn", lambda rng, *a: (True, "lander spawned"))
+        case.fake("lander_spawn", lambda rng, *a, inbox=None: (True, "lander spawned"))
         case.fake("blame_reland", lambda rng, o_r, repo, u, b: {"ok": rng.random() < 0.5, "msg": "relanded"})
         case.fake("inbox_write", lambda rng, *a, **k: None)
         case.fake("blame_note", lambda rng, b: "bn")

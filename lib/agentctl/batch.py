@@ -8,6 +8,7 @@ from agentctl.core import print_error
 from agentctl.waitingdir import wlog
 from agentctl.waiting import batch_order, must_wait
 from agentctl.batchselect import drift_serialize
+from agentctl.ports import InboxSink
 
 
 def say_batch(d, lines, said):
@@ -29,11 +30,11 @@ def say_batch(d, lines, said):
 # assembling again every 5 min -- and an assembling batch goes first, so three checked changes that could land on red
 # waited behind it for over an hour. Now red, a batch assembles only when something in it may land now (batch_ready);
 # otherwise it is blocked-red, which holds no solo change, until the gate turns or a change that may go joins.
-def batch_ready(repo, waiting, reds, st, *, production, runs, tick_facts):
+def batch_ready(repo, waiting, reds, st, *, production, runs, tick_facts, inbox: InboxSink):
     """The changes a batch takes now, in batch order: red, only those that may land on red; after a drift-red batch at
     most one identity-model change (drift_serialize)."""
-    order = batch_order(repo, waiting, reds, st, production=production, runs=runs, tick_facts=tick_facts)
-    return drift_serialize(repo, [e for e in order if not reds or not must_wait(repo, e["commits"], reds, st, production=production, runs=runs, tick_facts=tick_facts)]
+    order = batch_order(repo, waiting, reds, st, production=production, runs=runs, tick_facts=tick_facts, inbox=inbox)
+    return drift_serialize(repo, [e for e in order if not reds or not must_wait(repo, e["commits"], reds, st, production=production, runs=runs, tick_facts=tick_facts, inbox=inbox)]
                            )[:waiting_batch_max()]
 
 

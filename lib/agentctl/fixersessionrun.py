@@ -8,6 +8,7 @@ from agentctl.claudefiles import bg_transcript
 from agentctl.agewords import fmt_age
 from agentctl.fixersession import bg_final_text, bg_row_brief, bg_session, bg_start, bg_stop, bg_turn_over
 from agentctl.redfixerclaim import bind_fixer_session
+from agentctl.ports import InboxSink
 import os
 import signal
 from typing import Any
@@ -17,7 +18,7 @@ class FixerSessionRun:
     """One fixer run's session: `start()` launches it and watches it; `verdict` says why it did not start or was stopped
     (None: it ended its turn). The leases (FixerLeases) are read for the meta and stopped by the keeper (LeaseKeeper)."""
 
-    def __init__(self, record: Any, leases: Any, keeper: Any, launch: Any, sleep: Any, inbox: Any) -> None:
+    def __init__(self, record: Any, leases: Any, keeper: Any, launch: Any, sleep: Any, inbox: InboxSink) -> None:
         self.record, self.leases, self.keeper, self.launch, self.poll = record, leases, keeper, launch, leases.poll
         self.sleep, self.inbox = sleep, inbox  # the wall sleep and the inbox writer, from the composer
         self.rec, self.wt, self.num = record.rec, leases.wt, leases.num
@@ -43,7 +44,7 @@ class FixerSessionRun:
             if rec.get("lander"):  # said, never looped: the red's next dispatch is a fresh fixer (red_lease_ended)
                 line = (f"LAUNCH FAILED: {why[:400]} (reviving the lander of {rec['lander'].get('change')}, "
                         f"{rec['workflow']} #{self.num})")
-                self.inbox("red fixer", line, [line], [], 1, cwd=self.wt)
+                self.inbox.write("red fixer", line, [line], [], 1, cwd=self.wt)
             return
         self.bid = bid
         rec.update(bg_id=bid, label=self.launch.label)
@@ -106,7 +107,7 @@ class FixerSessionRun:
             tail = " | ".join(l.strip() for l in bg_final_text(rec.get("transcript")).splitlines()[-3:] if l.strip())
             line = (f"RED FIXER {rec['workflow']} #{self.num}: session {self.bid} has not claimed in "
                     f"{fmt_age(claim_within)} (`claude agents`: {bg_row_brief(ent)}); its last words: {tail[:300]}")
-            self.inbox("red fixer", line, [line], [], 1, cwd=self.wt)
+            self.inbox.write("red fixer", line, [line], [], 1, cwd=self.wt)
             self.leases.note(line[:300])
         return None
 

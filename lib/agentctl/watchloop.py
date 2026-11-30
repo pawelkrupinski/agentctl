@@ -14,7 +14,7 @@ from agentctl.landwatch import watch_verdict
 from agentctl.coderestart import restart_if_changed
 from agentctl.cireport import ci_why
 from agentctl.owned import Owned
-from agentctl.ports import RunsReader, TimeSource
+from agentctl.ports import InboxSink, RunsReader, TimeSource
 
 
 class WatchLoop:
@@ -22,7 +22,8 @@ class WatchLoop:
     with a named verdict (green, red with its ci-why, unknown at the bound, stalled) printed and given to the claim."""
 
     def __init__(self, repo, sha, pushed_at, o_r, flows, own, clock, claim, store, *, runs, retired, missing_row_said, never_green_at,
-                 code_restart):
+                 code_restart, inbox: InboxSink):
+        self.inbox = inbox
         self.runs, self.retired, self.missing_row_said, self.never_green_at = runs, retired, missing_row_said, never_green_at
         self.code_restart = code_restart
         self.repo, self.sha, self.o_r, self.flows, self.own = repo, sha, o_r, flows, own
@@ -127,21 +128,21 @@ class WatchLoop:
                     return rc
             if self.claim:
                 self.claim.renew()
-            restart_if_changed(self.code_restart, [self.own])
+            restart_if_changed(self.code_restart, [self.own], inbox=self.inbox)
             self.clock.sleep(next(self.err_delays) if self.unreachable is not None else next(self.delays))
 
 
-def _watch(repo, sha, pushed_at, o_r, flows, own, clock, fixes=(), claim=None, *, store, code_restart, missing_row_said, never_green_at, retired, runs):
+def _watch(repo, sha, pushed_at, o_r, flows, own, clock, fixes=(), claim=None, *, store, code_restart, missing_row_said, never_green_at, retired, runs, inbox: InboxSink):
     print_error(f"watching Main and the convergence for {sha[:10]} (up to "
         f"{int(knob_watch_timeout() // 60)} min; `--no-watch` skips this)"
         + (f"; its Fixes-Red {', '.join(fixes)} is verified by the red's own item (`agentctl red status`)" if fixes else ""))
     return WatchLoop(repo, sha, pushed_at, o_r, flows, own, clock, claim, store, runs=runs, retired=retired,
                      missing_row_said=missing_row_said, never_green_at=never_green_at,
-                     code_restart=code_restart).run()
+                     code_restart=code_restart, inbox=inbox).run()
 
 
 def watch_unclaimed(repo: str, sha: str, pushed_at: float, clock: TimeSource, store: Any, o_r: str, flows: Any, how: Any,
-                    claim: "WatchClaim", close: Optional[str], fixes: Sequence[str], *, code_restart: dict[str, Any], missing_row_said: set[str], never_green_at: dict[Any, Any], retired: dict[Any, Any], runs: RunsReader) -> int:
+                    claim: "WatchClaim", close: Optional[str], fixes: Sequence[str], *, code_restart: dict[str, Any], missing_row_said: set[str], never_green_at: dict[Any, Any], retired: dict[Any, Any], runs: RunsReader, inbox: InboxSink) -> int:
     """The watch run here: owned (one watcher per sha; on agentctl's new code it re-execs as `agentctl watch`), the claim
     kept when it is ours ("mine"), none when the store did not answer."""
     own = Owned("watch", f"{o_r}-{sha}", ["watch", "--repo", repo, "--sha", sha, "--pushed-at", str(pushed_at)]
@@ -154,6 +155,6 @@ def watch_unclaimed(repo: str, sha: str, pushed_at: float, clock: TimeSource, st
               "its verdict is its own (`agentctl orphans` lists owners)")
         return 2
     try:
-        return _watch(repo, sha, pushed_at, o_r, flows, own, clock, fixes, claim if how == "mine" else None, store=store, code_restart=code_restart, missing_row_said=missing_row_said, never_green_at=never_green_at, retired=retired, runs=runs)
+        return _watch(repo, sha, pushed_at, o_r, flows, own, clock, fixes, claim if how == "mine" else None, store=store, code_restart=code_restart, missing_row_said=missing_row_said, never_green_at=never_green_at, retired=retired, runs=runs, inbox=inbox)
     finally:
         own.release()

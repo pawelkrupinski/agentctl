@@ -54,7 +54,7 @@ def run_landed(module, script):
         def release(self):
             log.append("release owned")
 
-    def fixes_of(repo, shas, store, runs=None):
+    def fixes_of(repo, shas, store, runs=None, inbox=None):
         if script.get("fixes_fail"):
             raise RuntimeError("no git")
         return set(script.get("trailers", ()))
@@ -73,7 +73,7 @@ def run_landed(module, script):
         stack.enter_context(mock.patch.dict(os.environ, {"AGENTCTL_WATCH_TIMEOUT": "900"}))
         stack.enter_context(contextlib.redirect_stdout(out))
         rc = module.watch_landed("REPO", SHA, script.get("pushed_at"), Clock(), None, o_r=script.get("o_r"),
-                                 close=script.get("close"), fixes=script.get("fixes", ()), code_restart=case_context().caches.code_restart, missing_row_said=case_context().caches.missing_row_said, never_green_at=case_context().caches.never_green_at, retired=case_context().caches.retired, runs=case_context().runs)
+                                 close=script.get("close"), fixes=script.get("fixes", ()), code_restart=case_context().caches.code_restart, missing_row_said=case_context().caches.missing_row_said, never_green_at=case_context().caches.never_green_at, retired=case_context().caches.retired, runs=case_context().runs, inbox=case_context().inbox)
     return rc, log, out.getvalue()
 
 

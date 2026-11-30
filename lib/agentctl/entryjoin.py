@@ -10,6 +10,7 @@ from agentctl.queueslots import set_change
 from agentctl.redfixes import fixes_of
 from agentctl.waiting import note_waiting, waiting_commits
 from agentctl.waitingcancel import supersede_older_waiting
+from agentctl.ports import InboxSink
 
 
 # ONE CHANGE, ONE ITEM (2026-11-18 07:15Z: `waiting: 6 — movies-sentry, movies-tg-inapp, flapmem, movies-sentry, ...`
@@ -23,14 +24,14 @@ from agentctl.waitingcancel import supersede_older_waiting
 QUEUE_ONLY_FIELDS = ("backlog_batch", "batch_alone", "push_alone", "drift_split", "remote_run")  # a check's, not a wait's
 
 
-def queue_join(st, repo, d, e, tree, head, why=None, *, runs):
+def queue_join(st, repo, d, e, tree, head, why=None, *, runs, inbox: InboxSink):
     """Under the landing lock, main red (or its checks failing only as its base fails, why): the checked change waits
     for green at `head` (ONE CHANGE, ONE ITEM, above); its WAITING note says why."""
     commits = waiting_commits(repo, f"{remote()}/main", head)
     supersede_older_waiting(st, d, e["worktree"], e.get("branch") or "", e["id"])
     for k in QUEUE_ONLY_FIELDS:
         e.pop(k, None)
-    e.update(tip=head, commits=commits, fixes=sorted(fixes_of(repo, commits, st, runs=runs)))
+    e.update(tip=head, commits=commits, fixes=sorted(fixes_of(repo, commits, st, runs=runs, inbox=inbox)))
     line = note_waiting(st, d, os.path.join(d, f"check-{e['id']}"), head, e["id"]) + (f": {why}" if why else "")
     # policy: red-gate
     set_change(st, d, e, "waiting", cause="gate-red", event=change_event(e, line, code=None, final=False), decided=ts())

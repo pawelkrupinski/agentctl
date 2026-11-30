@@ -54,7 +54,7 @@ def fake_commits(test, commits):
     prod = {s: p for s, (p, _f) in zip(shas, commits)}
     fixes = {s: set(f) for s, (_p, f) in zip(shas, commits)}
     for name, fake in (("touches_production", lambda repo, c, known: prod[c]),
-                       ("commit_fixes", lambda repo, c, store, runs=None: set(fixes[c]))):
+                       ("commit_fixes", lambda repo, c, store, runs=None, inbox=None: set(fixes[c]))):
         test.addCleanup(setattr, A, name, getattr(A, name))
         setattr(A, name, fake)
     return shas
@@ -68,10 +68,10 @@ def decisions(test, gate, store_kind, change):
     shas = fake_commits(test, commits)
     entry = {"id": "e", "fixes": list(names), "commits": shas, "status": "queued"}
     facts = A.queue_facts(reds, st)
-    k = A.classify_change(entry, facts, 0, "/repo", st, clock=case_context().clock, runs=case_context().runs, production=case_context().caches.production, identity_known=case_context().caches.identity_known)
-    may = not reds or A.must_wait_why("/repo", shas, reds, st, tick_facts=case_context().caches.tick_facts, runs=case_context().runs, production=case_context().caches.production) is None
-    tree = A.may_land_on_red(facts, entry, "/repo", store=st, runs=case_context().runs, production=case_context().caches.production).red_fix  # checkround.check_entry's guard
-    return (may, k["red_fix"], k["gate_fix"], tree, A.gov_class_of("/repo", shas, reds, st, tick_facts=case_context().caches.tick_facts, runs=case_context().runs, production=case_context().caches.production))
+    k = A.classify_change(entry, facts, 0, "/repo", st, clock=case_context().clock, runs=case_context().runs, production=case_context().caches.production, identity_known=case_context().caches.identity_known, inbox=case_context().inbox)
+    may = not reds or A.must_wait_why("/repo", shas, reds, st, tick_facts=case_context().caches.tick_facts, runs=case_context().runs, production=case_context().caches.production, inbox=case_context().inbox) is None
+    tree = A.may_land_on_red(facts, entry, "/repo", store=st, runs=case_context().runs, production=case_context().caches.production, inbox=case_context().inbox).red_fix  # checkround.check_entry's guard
+    return (may, k["red_fix"], k["gate_fix"], tree, A.gov_class_of("/repo", shas, reds, st, tick_facts=case_context().caches.tick_facts, runs=case_context().runs, production=case_context().caches.production, inbox=case_context().inbox))
 
 
 # what every copy answered before (computed from waiting.must_wait_why, classify_change, the check_entry guard and
@@ -306,9 +306,9 @@ class RedLandingMatrixTest(unittest.TestCase):
     def test_without_the_commits_an_item_is_judged_by_its_recorded_names(self):
         """An item's data read without git (WR's pass, the governor's class of a lone entry): its names alone."""
         st = world(self, "gate-item")
-        v = A.may_land_on_red(A.queue_facts({"8"}, st), {"fixes": ["7"]}, runs=case_context().runs, production=case_context().caches.production)
+        v = A.may_land_on_red(A.queue_facts({"8"}, st), {"fixes": ["7"]}, runs=case_context().runs, production=case_context().caches.production, inbox=case_context().inbox)
         self.assertEqual((v.red_fix, v.gate_fix, v.wait), (True, True, None))
-        v = A.may_land_on_red(A.queue_facts({"8"}, st), {"fixes": ["404"]}, runs=case_context().runs, production=case_context().caches.production)
+        v = A.may_land_on_red(A.queue_facts({"8"}, st), {"fixes": ["404"]}, runs=case_context().runs, production=case_context().caches.production, inbox=case_context().inbox)
         self.assertEqual((v.red_fix, v.gate_fix), (False, False))
         self.assertIn("no run of the open gate red", v.wait)
 
@@ -342,15 +342,15 @@ class UnfetchedCommitTest(unittest.TestCase):
 
     def test_a_commit_the_clone_lacks_is_fetched_from_its_land_ref(self):
         entry = {"id": "c-1", "head": self.sha, "commits": [self.sha]}
-        rows = A.commit_rows(entry, self.server, None, self.st, runs=case_context().runs, production=case_context().caches.production)
+        rows = A.commit_rows(entry, self.server, None, self.st, runs=case_context().runs, production=case_context().caches.production, inbox=case_context().inbox)
         self.assertEqual([(c, p) for c, p, _f in rows], [(self.sha, True)])
 
     def test_a_commit_nowhere_to_be_read_leaves_the_change_unread_never_raises(self):
         gone = "0" * 40
         self.assertIsNone(A.touches_production(self.server, gone, {}))
-        self.assertIsNone(A.commit_rows({"id": "c-2", "head": gone, "commits": [gone]}, self.server, None, self.st, runs=case_context().runs, production=case_context().caches.production))
+        self.assertIsNone(A.commit_rows({"id": "c-2", "head": gone, "commits": [gone]}, self.server, None, self.st, runs=case_context().runs, production=case_context().caches.production, inbox=case_context().inbox))
         v = A.may_land_on_red({"gate": set(), "open": {}}, {"id": "c-2", "head": gone, "commits": [gone]}, self.server,
-                              store=self.st, runs=case_context().runs, production=case_context().caches.production)
+                              store=self.st, runs=case_context().runs, production=case_context().caches.production, inbox=case_context().inbox)
         self.assertIsNone(v.wait, "no gate red: nothing to wait for, judged by its recorded names")
 
 

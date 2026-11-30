@@ -10,9 +10,9 @@ from agentctl.timefmt import iso_at, ts
 from agentctl.blameknobs import knob_condition_pending_lapse, knob_unknown_grace
 from agentctl.core import SHORT, git, host_role, print_error, remote
 from agentctl.repos import movies_repo_path
-from agentctl.inboxentry import ack_inbox_entries, inbox_write
 from agentctl.gating import mark_gate_dirty
 from agentctl.cistate import ci_state_load
+from agentctl.ports import InboxSink
 import json
 import os
 import re
@@ -171,8 +171,8 @@ def condition_pending(st: Any, key: Any, grace: Any, t: Any) -> Any:
     return False
 
 
-def _opened_text(text: Any, effect: Any, cur: Any, inbox: bool, command: str, exit_code: int, cwd: Any, tail: Any,
-                 key: str) -> Any:
+def _opened_text(text: Any, effect: Any, cur: Any, write_entry: bool, command: str, exit_code: int, cwd: Any, tail: Any,
+                 key: str, inbox: InboxSink) -> Any:
     """The condition's effect run and its text made (_OPENING held, so the inbox writes of an opening are allowed), and its one
     inbox entry per spell written. (the effect's dict, the text, the inbox entry ids)"""
     _OPENING[0] += 1
@@ -180,8 +180,8 @@ def _opened_text(text: Any, effect: Any, cur: Any, inbox: bool, command: str, ex
         extra = (effect() if effect else None) or {}
         text = text(extra) if callable(text) else text
         ids = []
-        if inbox and not cur:
-            eid = inbox_write(command, text, [text], list(tail), exit_code, cwd=cwd, item=f"condition:{key}")
+        if write_entry and not cur:
+            eid = inbox.write(command, text, [text], list(tail), exit_code, cwd=cwd, item=f"condition:{key}")
             ids = [eid] if eid else []
     finally:
         _OPENING[0] -= 1
@@ -219,9 +219,9 @@ def _require_recovery(kind: str, probe: Any, on_recover: Any) -> None:
             raise ConditionBypass(f"unknown on_recover action {name!r}")
 
 
-def open_condition(kind: str, text: str, probe: Any, on_recover: Any, key: str | None = None, inbox: bool = True,
+def open_condition(kind: str, text: str, probe: Any, on_recover: Any, key: str | None = None, write_entry: bool = True,
                    command: str = "recover", exit_code: int = 1, cwd: str | None = None, tail: Any = (), effect: Any = None,
-                   *, store: Any, grace: float | None = None) -> Any:
+                   *, store: Any, inbox: InboxSink, grace: float | None = None) -> Any:
     """Open (or refresh) a non-green condition: an item of the "condition" machine. probe: the FAILED ProbeResult of the
     check that found it (required: the same probe, passing, closes it); on_recover: [(action, args)] from
     RECOVER_ACTION_NAMES. effect: a callable run inside; its dict result is merged into every on_recover args. Writes ONE
@@ -236,7 +236,7 @@ def open_condition(kind: str, text: str, probe: Any, on_recover: Any, key: str |
     cur = condition_item_of(st, key)
     if not cur and condition_pending(st, key, condition_grace(kind) if grace is None else grace, st.clock()):
         return None
-    extra, text, ids = _opened_text(text, effect, cur, inbox, command, exit_code, cwd, tail, key)
+    extra, text, ids = _opened_text(text, effect, cur, write_entry, command, exit_code, cwd, tail, key, inbox)
     t = st.clock()
     new = [[n, {**x, **extra}] for n, x in on_recover]
     if cur:
@@ -281,7 +281,7 @@ def _closed_line(cond: Any, result: Any, reason: str, manual: bool, did: list[st
     return f"CLOSED: {reason[len('closed by hand: '):]}: {text}"
 
 
-def close_condition(cond: Any, result: Any, store: Any, registry: ConditionRegistry) -> Any:
+def close_condition(cond: Any, result: Any, store: Any, registry: ConditionRegistry, inbox: InboxSink) -> Any:
     """The probe passed (result: its ProbeResult, or a reason string for a manual close): the item moves to closed (a
     compare-and-set: one closer), its inbox entries are acked, its on_recover actions run, one RECOVERED note."""
     st = store
@@ -297,12 +297,12 @@ def close_condition(cond: Any, result: Any, store: Any, registry: ConditionRegis
                       event={"cause": "probe", "text": f"{cond.get('kind')} closed: {reason[:200]}", "refs": {"key": cond.get("key")}})
     except (StaleVersion, TerminalState):
         return None  # another closer won
-    ack_inbox_entries(it["data"].get("inbox"))
+    inbox.ack(it["data"].get("inbox"))
     did = _recovery_done(cond, it, st, registry)
     mark_gate_dirty()
     line = _closed_line(cond, result, reason, manual, did)
     print_error(line)
-    inbox_write("recover", line, [line], [], 0)
+    inbox.write("recover", line, [line], [], 0)
     return line
 
 
@@ -316,14 +316,14 @@ def probed_here(c: Any) -> Any:
     return c.get("host", "server") == host_role()
 
 
-def recovery_recheck(kind: str, store: Any, registry: ConditionRegistry) -> None:
+def recovery_recheck(kind: str, store: Any, registry: ConditionRegistry, inbox: InboxSink) -> None:
     """An event that may have cleared conditions of probe `kind`: probe those now."""
     try:
         for c in open_conditions(store):
             if c["probe"]["kind"] == kind and probed_here(c):
                 r = run_probe(registry.check(kind), c["probe"]["args"])
                 if r.ok:
-                    close_condition(c, r, store, registry)
+                    close_condition(c, r, store, registry, inbox)
     except (Exception, SystemExit) as e:
         print_error(f"recover: recheck of {kind} failed ({str(e)[:120]})")
 
@@ -334,7 +334,7 @@ def recovery_recheck(kind: str, store: Any, registry: ConditionRegistry) -> None
 # recovery_dir(). Every non-green state the status line or the inbox shows -- an escalation-kind inbox entry
 # (CONDITION_KINDS: RED UNCLAIMED / BUDGET / ESCALATE, RED BLOCKED ON OWNER, STALLED, UNKNOWN, NETWORK), an owner block
 # (`red block`), the gate UNREAD, an infra NOT LANDED -- is opened by open_condition(kind, text, probe, on_recover) and
-# ONLY there: inbox_write refuses those kinds anywhere else (ConditionBypass), a blocked claim cannot be written outside
+# ONLY there: the inbox writer refuses those kinds anywhere else (ConditionBypass), a blocked claim cannot be written outside
 # it, and test_recovery's lint fails on a bypass in the source.
 # THE RULE: the probe is the check that found the problem -- a FAILED ProbeResult, which only run_probe makes -- so the
 # check that turned it red is the check that turns it green. The duties thread re-runs each open condition's probe

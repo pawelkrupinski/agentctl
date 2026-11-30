@@ -7,12 +7,14 @@ from agentctl.orphancovered import orphan_covered_by
 from agentctl.orphansubmit import submit_orphan
 from agentctl.orphanledger import Orphan, OrphanLedger
 from agentctl.orphanfollow import OrphanFollowUp
+from agentctl.ports import InboxSink
 
 
 class OrphanAct:
     """The pass's first half for one orphan; its second half, once it was acted on, is the follow-up's."""
 
-    def __init__(self, store: Any, repo: str, ledger: OrphanLedger, lands: Any, follow_up: OrphanFollowUp) -> None:
+    def __init__(self, store: Any, repo: str, ledger: OrphanLedger, lands: Any, follow_up: OrphanFollowUp, *, inbox: InboxSink) -> None:
+        self.inbox = inbox
         self.store, self.repo, self.ledger, self.lands, self.follow_up = store, repo, ledger, lands, follow_up
 
     def act(self, o: Orphan) -> bool:
@@ -45,6 +47,6 @@ class OrphanAct:
             return True
         if not self.ledger.spend():  # a few a pass: the queue is shared
             return False
-        submit_orphan(self.store, self.repo, o, 1)  # SUBMITTED ONCE (design §11 I9): its checks then decide; a rejection is its red's to rescue
+        submit_orphan(self.store, self.repo, o, 1, inbox=self.inbox)  # SUBMITTED ONCE (design §11 I9): its checks then decide; a rejection is its red's to rescue
         self.ledger.did.append(f"orphan {o.name}: submit ({o.verdict or 'never landed'})")
         return True

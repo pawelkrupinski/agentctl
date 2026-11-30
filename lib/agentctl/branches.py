@@ -11,6 +11,7 @@ from agentctl.dispatchrecords import dispatch_records, tracked_branch
 from agentctl.runowners import branch_base, orphan_why, owner_gone, owner_of
 from agentctl.branchsettle import settle_branch_reds
 from agentctl.branchroute import route_branch_reds
+from agentctl.ports import InboxSink
 
 
 BRANCH_RUNS_LIMIT = 150
@@ -94,11 +95,11 @@ def red_branch_facts(o_r: Any, repo: Any, b: Any, r: Any, rec: Any, m: Any, inpu
             "newer_recording": newer_recording(mine, theirs) if mine is not None and theirs is not None else None}
 
 
-def settle_and_route_branch_reds(o_r: str, snap: Any, store: Any) -> None:
+def settle_and_route_branch_reds(o_r: str, snap: Any, store: Any, *, inbox: InboxSink) -> None:
     """A fresh snapshot's branch reds settled (orphans closed, owned ones reopened, gone ones retired), then routed to
     their owners; each failure is told, never fatal."""
     for failed, lines in (("not settled", lambda: settle_branch_reds(o_r, snap, store)),
-                          ("not routed", lambda: route_branch_reds(o_r, snap))):
+                          ("not routed", lambda: route_branch_reds(o_r, snap, inbox=inbox))):
         try:
             for text in lines():
                 print_error(f"branch reds: {text}")

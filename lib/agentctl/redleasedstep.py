@@ -26,7 +26,7 @@ def leased_step(i: RedStepItem) -> Any:
     if i.gone:
         return i.cleared()
     if not i.live:
-        return red_lease_ended(store, it, row, i.block, i.t, i.repo, link_reads=i.link_reads, runs=i.runs)
+        return red_lease_ended(store, it, row, i.block, i.t, i.repo, link_reads=i.link_reads, runs=i.runs, inbox=i.inbox)
     if row["holder"] != d.get("holder"):
         store.update_item("red", it["id"], it["version"], {"holder": row["holder"]})
     return i.acts + red_diagnosis_step(store, store.item("red", it["id"]), row, i.snap, i.repo, i.o_r, i.t)

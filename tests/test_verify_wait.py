@@ -124,7 +124,7 @@ class ScheduledFixWaitsForItsSlotTest(VerifyWaitBase):
         self.assertEqual(self.step("2026-11-19T12:00:00Z"), [])
         it = self.item()
         self.assertEqual((it["state"], it["level"]), ("fix-pending", 0))
-        self.assertEqual(A.red_enforce(self.st, self.facts(), self.t[0], link_reads=case_context().caches.link_reads, runs=case_context().runs), [],
+        self.assertEqual(A.red_enforce(self.st, self.facts(), self.t[0], link_reads=case_context().caches.link_reads, runs=case_context().runs, inbox=case_context().inbox), [],
                          "a fix waiting for its slot is a fix on its way: no INVARIANT")
         self.assertEqual({e["severity"] for e in self.st.item_events("red", it["id"])}, {"info"})
 
@@ -253,7 +253,7 @@ class CancelledFixFollowsNoOlderChangeTest(VerifyWaitBase):
         def tick():
             it = self.st.item("red", "5254bffda9d2")
             return A.FixPending(self.st, it, A.red_fix_of(it, facts, self.st, runs=case_context().runs, link_reads=case_context().caches.link_reads), False, {}, {"latest": {}}, facts,
-                                     None, A.RED_PRIMARY, self.t[0], inbox=case_context().inbox, runs=case_context().runs).run() + A.red_enforce(self.st, facts, self.t[0], link_reads=case_context().caches.link_reads, runs=case_context().runs)
+                                     None, A.RED_PRIMARY, self.t[0], inbox=case_context().inbox, runs=case_context().runs).run() + A.red_enforce(self.st, facts, self.t[0], link_reads=case_context().caches.link_reads, runs=case_context().runs, inbox=case_context().inbox)
 
         self.t[0] += 7  # 03:59:06Z
         self.assertEqual(tick(), [], "no follow to the 11-11 change, no INVARIANT inside the re-queue grace")

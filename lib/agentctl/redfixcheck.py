@@ -9,7 +9,6 @@ import re
 from agentctl.statefile import note_failure, read_record, write_json
 from agentctl.core import attempt, print_error, git, remote
 from agentctl.trailers import trailer_format, trailer_values
-from agentctl.inboxentry import inbox_write
 from agentctl.redfixread import (
     FIX_REPO_PATH, FIX_SPEC_FILE, FIX_UNREAD_DOC, FIX_UNREAD_TOP, FIX_WORKFLOW_FILE, fix_job_steps, fix_show,
     fix_show_many, fix_step_failed, fix_tree_files, red_failed_steps, red_failing_jobs, red_job_reads,
@@ -17,10 +16,10 @@ from agentctl.redfixread import (
 from agentctl.redrecord import red_names, red_what
 from agentctl.gitrepo import commit_files, commit_known
 from agentctl.paths import reds_dir
-from agentctl.ports import RunsReader
+from agentctl.ports import InboxSink, RunsReader
 
 
-def landed_fix_commits(store, repo, *, runs):
+def landed_fix_commits(store, repo, *, runs, inbox: InboxSink):
     """[(sha, commit time, {values}, subject)]: Fixes-Red commits on origin/main in the last 3 days -- but for one whose
     `Red-Unrelated:` trailer says it names the red only to pass the gate (`red_unrelated`): landed, it is no more a fix
     than queued. Identity model convergence #2432 (2026-10-28): four CI speed-ups carrying `Fixes-Red: 2392` beside one
@@ -33,7 +32,7 @@ def landed_fix_commits(store, repo, *, runs):
     for line in (r.stdout if r.returncode == 0 else "").splitlines():
         sha, ct, unrelated, vals, subj = (line.split("\t", 4) + ["", "", "", "", ""])[:5]
         if trailer_values(vals) and not unrelated.strip():
-            counted = fix_check(repo, sha, trailer_values(vals), store, runs=runs)[0]  # a trailer touching nothing the red reads: no fix
+            counted = fix_check(repo, sha, trailer_values(vals), store, runs=runs, inbox=inbox)[0]  # a trailer touching nothing the red reads: no fix
             if counted:
                 out.append((sha, float(ct or 0), counted, subj))
     return out
@@ -117,7 +116,8 @@ class FixValues:
     """The `Fixes-Red:` values of one commit judged against the reds they name: the values that count (ok), those that
     do not (bad: value -> why), and the verdicts to cache (fresh)."""
 
-    def __init__(self, repo: Any, sha: Any, items: Any, ok: Any, bad: Any, *, runs: RunsReader) -> None:
+    def __init__(self, repo: Any, sha: Any, items: Any, ok: Any, bad: Any, *, runs: RunsReader, inbox: InboxSink) -> None:
+        self.inbox = inbox
         self.runs = runs
         self.repo, self.sha, self.items, self.ok, self.bad = repo, sha, items, ok, bad
         self.fresh: dict[str, Any] = {}
@@ -144,7 +144,7 @@ class FixValues:
         fix_cache_put(path, cache, self.fresh)
         for v, c in self.fresh.items():
             if not v.startswith("red:") and not c.get("ok"):
-                fix_not_counted_tell(self.repo, self.sha, v, c["why"])
+                fix_not_counted_tell(self.repo, self.sha, v, c["why"], inbox=self.inbox)
 
     def red_verdicts(self, its: Any) -> Any:
         """The value's verdict: the first red's, until one refuses (a value counts when any red it names reads the
@@ -174,7 +174,7 @@ def _cached_verdicts(values: Any, cache: Any) -> Any:
     return ok, bad, todo
 
 
-def fix_check(repo, sha, values, store, *, runs):
+def fix_check(repo, sha, values, store, *, runs, inbox: InboxSink):
     """(the values that count as fixes, {value: why not} for those that do not): each `Fixes-Red:` value of commit sha
     against the reds it names (see above): a value counts when any red it names reads the commit. Cached per sha; a
     value naming no known red counts (unsure) and is not cached, so a red opened later is still checked."""
@@ -187,14 +187,14 @@ def fix_check(repo, sha, values, store, *, runs):
         return ok, bad
     # SystemExit: NoToken (the laptop's land with no token: the server checks again)
     items = attempt(lambda: [it for it in store.items("red") if it["data"].get("key")], [], catch=(Exception, SystemExit))
-    judged = FixValues(repo, sha, items, ok, bad, runs=runs)
+    judged = FixValues(repo, sha, items, ok, bad, runs=runs, inbox=inbox)
     for v in todo:
         judged.judge(v)
     judged.record(path, cache)
     return ok, bad
 
 
-def fix_not_counted_tell(repo, sha, v, why):
+def fix_not_counted_tell(repo, sha, v, why, *, inbox: InboxSink):
     """The author is told, once per (sha, value): the trailer does not count, and what that means for the change."""
     line = (f"FIX NOT COUNTED: {sha[:10]}'s `Fixes-Red: {v}`: {why}. The red stays where it is (its fixer keeps it); "
             f"the change lands as an ordinary one (it waits while the gate is red). Name the red only in a commit that "
@@ -202,7 +202,7 @@ def fix_not_counted_tell(repo, sha, v, why):
     print_error(line)
     try:
         cwd = repo if repo and os.path.isdir(repo) else None
-        inbox_write("land", line, [line], [], 1, cwd=cwd)
+        inbox.write("land", line, [line], [], 1, cwd=cwd)
     except Exception as e:  # the line was told on stderr above; the inbox is a second place
         print_error(f"red fix check: the inbox entry was not written ({str(e)[:160]})")
 

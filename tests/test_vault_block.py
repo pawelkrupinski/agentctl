@@ -31,7 +31,7 @@ class VaultBase(AskBase):
 
     def tick_blocks(self):
         self.t[0] += A.BLOCK_PROBE_EVERY + 1
-        return A.red_renew_blocks(self.st, self.t[0], registry(A))
+        return A.red_renew_blocks(self.st, self.t[0], registry(A), inbox=case_context().inbox)
 
     def step(self, it):
         return A.red_step(self.st, self.st.item("red", it["id"]), None, None, {}, None, "pawelkrupinski/movies",

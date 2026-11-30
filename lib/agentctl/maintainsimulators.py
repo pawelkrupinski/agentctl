@@ -8,8 +8,8 @@ from typing import Any
 from agentctl.procrunner import process_runner
 import re
 from agentctl.core import REPOS
+from agentctl.ports import InboxSink
 import shutil
-from agentctl.inboxentry import inbox_write
 
 
 IOS_SWEEP_TIMEOUT = 120  # seconds: one `scripts/ios-simulators sweep` (it calls xcrun simctl, which can hang)
@@ -32,7 +32,7 @@ def swept_for_real(r: Any, dry_run: bool, count: int) -> bool:
     return not dry_run and r.returncode == 0 and count > 0
 
 
-def ios_simulator_sweep(root=None, dry_run=False):
+def ios_simulator_sweep(root=None, dry_run=False, *, inbox: InboxSink):
     """Shut down the iOS Simulators agents left booted (2026-11-07: three booted for days pushed the laptop to load 368):
     movies' `scripts/ios-simulators sweep`, run from the movies root checkout, bounded, laptop only, skipped when the
     script is absent or xcrun is missing. Its output goes to the maintain log; an inbox info entry when it shut any down."""
@@ -52,5 +52,5 @@ def ios_simulator_sweep(root=None, dry_run=False):
         print(f"  {line}")
     m = IOS_SWEPT.search(r.stdout)
     if m and swept_for_real(r, dry_run, int(m.group(1))):
-        inbox_write("maintain", f"INFO: shut down {m.group(1)} iOS Simulator(s) agents left booted "
+        inbox.write("maintain", f"INFO: shut down {m.group(1)} iOS Simulator(s) agents left booted "
                                 "(scripts/ios-simulators sweep)", [], [], 0)

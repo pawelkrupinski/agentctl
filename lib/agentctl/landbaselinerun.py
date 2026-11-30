@@ -8,9 +8,10 @@ from agentctl.waitingdir import waiting_state
 from agentctl.worktrees import mark_internal
 from agentctl.landrun import run_watched, tool_env
 from agentctl.checkslot import check_slot
+from agentctl.ports import InboxSink
 
 
-def run_on_baseline_tree(repo: str, hook: str, head: str, synth: str, main: str, log_path: str, *, machine: MachineProbe) -> tuple[int | None, str] | None:
+def run_on_baseline_tree(repo: str, hook: str, head: str, synth: str, main: str, log_path: str, *, machine: MachineProbe, inbox: InboxSink) -> tuple[int | None, str] | None:
     """(rc, output) of the hook's checks run on a detached worktree of `synth` (plain main's tree with the change's
     paths), rc None when it stalled; None when the worktree could not be made."""
     _d, clone, _w = waiting_state(repo)
@@ -19,7 +20,7 @@ def run_on_baseline_tree(repo: str, hook: str, head: str, synth: str, main: str,
         return None
     try:
         print_error(f"the change's checks failed: running them on plain {remote()}/main {main[:10]} (the known-red baseline)")
-        with check_slot(repo, f"baseline {main[:10]}", machine=machine) as slot:
+        with check_slot(repo, f"baseline {main[:10]}", machine=machine, inbox=inbox) as slot:
             rc, out = run_watched([os.path.join(tree, os.path.relpath(hook, repo)), "--checks-only", f"{head}..{synth}"],
                                   tree, {**slot.env(tool_env()), "PREPUSH_BASELINE_DIR": ""}, log_path, "baseline",
                                   sampler=slot.sample)

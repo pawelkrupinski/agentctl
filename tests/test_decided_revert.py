@@ -7,6 +7,7 @@ import os, sys, unittest
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from test_agentctl import A  # noqa: E402
+from harness import case_context  # noqa: E402
 from test_red_crash_loop import CrashLoopBase  # noqa: E402
 
 ANSWER = "revert f64d8a73a (the house-production banner guard): it drops the two right Lichfield takes"
@@ -37,7 +38,7 @@ class DecidedRevertTest(CrashLoopBase):
         off = {"picture": A.red_picture(it["data"]), "tier": "revert", "lease": A.red_lease("takes349"),
                "item": f"red:{it['id']}"}
         took = self.st.acquire(off["lease"], "laptop:revert", A.RED_FIXER_TTL, A.RED_FIXER_MAX)
-        ok, msg = A.red_spawn(self.st, A.RED_PRIMARY, None, off, took)
+        ok, msg = A.red_spawn(self.st, A.RED_PRIMARY, None, off, took, inbox=case_context().inbox)
         self.assertTrue(ok, msg)
         self.assertEqual(seen[0][0], "f64d8a73a")
         self.assertIn("the owner decided Identity takes #349 is fixed by this revert", seen[0][1])

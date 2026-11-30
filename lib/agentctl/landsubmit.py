@@ -5,12 +5,13 @@ import os
 from typing import Any
 from agentctl.ids import stamp
 from agentctl.waitingdir import ChangeRecords
-from agentctl.ciruns import CiRuns
 from agentctl.processorlink import offer_token, spawn_waiting_processor
 from agentctl.syncsteps import submit_remote
 from agentctl.queuesubmit import push_failure_why, queued_tail, submit_ref
 from agentctl.changefields import change_fields
 from agentctl.changequeue import queue_change
+from agentctl.ports import InboxSink, RunsReader
+from agentctl.storetoken import no_vault
 
 
 def submit_to_server(repo, d, fields, store, note="", after_queued=None, waits=False):
@@ -46,9 +47,18 @@ def submit_to_server(repo, d, fields, store, note="", after_queued=None, waits=F
     return 0
 
 
-def queue_here(repo: Any, main_ref: Any, head: Any, d: Any, a: Any, store: Any, waits: Any, after_queued: Any, *, fix_replay_proofs: dict[Any, Any], runs: CiRuns) -> Any:
+def submit_from_laptop(repo: Any, main_ref: Any, head: Any, d: Any, a: Any, store: Any, waits: Any, after_queued: Any, *,
+                       fix_replay_proofs: dict[Any, Any], runs: RunsReader, inbox: InboxSink) -> Any:
+    """THE LAPTOP'S LAND NEEDS NO VAULT (see submit_to_server): the change's fields made and submitted to the server
+    with `secrets` never run."""
+    with no_vault():
+        return submit_to_server(repo, d, change_fields(repo, main_ref, head, a, store, fix_replay_proofs=fix_replay_proofs,
+                                                       runs=runs, inbox=inbox), store, after_queued=after_queued, waits=waits)
+
+
+def queue_here(repo: Any, main_ref: Any, head: Any, d: Any, a: Any, store: Any, waits: Any, after_queued: Any, *, fix_replay_proofs: dict[Any, Any], runs: RunsReader, inbox: InboxSink) -> Any:
     """Queue the change in this checkout's own store (no server): QUEUED line, its processor started. Returns 0."""
-    fields = change_fields(repo, main_ref, head, a, store, fix_replay_proofs=fix_replay_proofs, runs=runs)
+    fields = change_fields(repo, main_ref, head, a, store, fix_replay_proofs=fix_replay_proofs, runs=runs, inbox=inbox)
     e, ahead = queue_change(store, d, fields)
     if submit_ref(repo, d, e):
         ChangeRecords(store, d).save(e)

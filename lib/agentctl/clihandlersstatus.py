@@ -10,13 +10,14 @@ from agentctl.ask import cmd_decide
 from agentctl.statuspage import cmd_status
 from agentctl.storecmd import cmd_store
 from agentctl.vaultretry import cmd_vault_retry
+from agentctl.ports import InboxSink
 
 
 def status_handlers(clock: Clock, store: Any, *, identity_known: dict[Any, Any], link_reads: dict[Any, Any],
-                    production: dict[str, bool], runs: CiRuns, tick_facts: dict[str, Any]) -> dict[str, Handler]:
+                    production: dict[str, bool], runs: CiRuns, tick_facts: dict[str, Any], inbox: InboxSink) -> dict[str, Handler]:
     """The commands that read the store and CI runs for the owner, by name, with the clock and store and what each reads."""
     return {"status": with_store(partial(cmd_status, clock=clock, runs=runs, tick_facts=tick_facts, production=production,
-                                         identity_known=identity_known), store),
+                                         identity_known=identity_known, inbox=inbox), store),
             "store": lambda a: cmd_store(a, runs=runs, link_reads=link_reads),
             "decide": with_store(partial(cmd_decide, runs=runs), store),
             "vault-retry": with_store(cmd_vault_retry, store)}

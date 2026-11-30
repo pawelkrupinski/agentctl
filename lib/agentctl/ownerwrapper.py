@@ -9,6 +9,7 @@ from agentctl.ownerkeep import OwnerLeases
 from agentctl.ownerturnend import OwnerTurnEnd
 from agentctl.ownerturnstart import OwnerTurnStart
 from agentctl.ownerwinddown import OwnerWindDown
+from agentctl.ports import InboxSink
 import signal
 from typing import Any, Callable
 
@@ -23,12 +24,13 @@ class OwnerWrapper:
     and the environment reach it from red_owner, the composition root."""
 
     def __init__(self, st: Any, fam: str, rec: dict[str, Any], hb: dict[str, Any], *, path: str, me: int,
-                 env: dict[str, str], cli: Any, sleep: Callable[[float], None], poll: float) -> None:
+                 env: dict[str, str], cli: Any, sleep: Callable[[float], None], poll: float, inbox: InboxSink) -> None:
+        self.inbox = inbox
         self.env, self.sleep, self.poll = env, sleep, poll
         wt = rec.get("worktree")
         self.turn = OwnerTurn(rec, path, epoch_now())
         self.leases = OwnerLeases(st, fam, hb, rec, me=me, wt=wt)
-        self.end = OwnerTurnEnd(fam, self.turn, self.leases, cli=cli, wt=wt, now=epoch_now)
+        self.end = OwnerTurnEnd(fam, self.turn, self.leases, cli=cli, wt=wt, now=epoch_now, inbox=inbox)
         self.start = OwnerTurnStart(st, fam, self.turn, self.leases, cli=cli, env=env, wt=wt, now=epoch_now)
         self.down = OwnerWindDown(fam, self.turn, self.leases, self.end, me=me, wt=wt)
 

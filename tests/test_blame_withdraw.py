@@ -8,6 +8,7 @@ import os, sys, unittest
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from test_agentctl import A, sh  # noqa: E402
+from harness import case_context  # noqa: E402
 import test_orphans  # noqa: E402
 import test_land  # noqa: E402
 import test_queue  # noqa: E402
@@ -53,7 +54,7 @@ class WithdrawnRevertOrphanTest(test_orphans.OrphanTest):
     def test_629_a_withdrawn_reverts_worktree_is_never_submitted_and_is_removed(self):
         wt, sha = self.worktree_commit("repo-wt-revert-629", revert_msg())
         self.put_red("red-629.6", blame(None, wt=wt, sha=sha, withdrawn=True))
-        did = A.orphan_duty(A.CurrentStore(A.process_store), self.r.path)
+        did = A.orphan_duty(A.CurrentStore(A.process_store), self.r.path, inbox=case_context().inbox)
         self.assertEqual(self.relands, [], "never submitted")
         self.assertEqual(len(did), 1, did)
         self.assertIn("orphan repo-wt-revert-629: not submitted", did[0])
@@ -61,14 +62,14 @@ class WithdrawnRevertOrphanTest(test_orphans.OrphanTest):
         self.assertIn("removed revert worktree", did[0])
         self.assertFalse(os.path.isdir(wt))
         self.assertIn("blame revert never landing", self.deleted_log())
-        self.assertEqual(A.orphan_duty(A.CurrentStore(A.process_store), self.r.path), [])
+        self.assertEqual(A.orphan_duty(A.CurrentStore(A.process_store), self.r.path, inbox=case_context().inbox), [])
 
     def test_a_refuted_changes_revert_is_skipped_but_other_work_beside_it_is_kept(self):
         wt, _sha = self.worktree_commit("repo-wt-mine", revert_msg(run=700))
         self.r.write("more.txt", "mine\n", at=wt)
         self.r.commit("my own work beside it", at=wt)
         self.put_red("red-700.1", blame("refuted", run=700))
-        did = A.orphan_duty(A.CurrentStore(A.process_store), self.r.path)
+        did = A.orphan_duty(A.CurrentStore(A.process_store), self.r.path, inbox=case_context().inbox)
         self.assertEqual(self.relands, [])
         self.assertIn("kept: it holds commits that are not blame's revert", did[0])
         self.assertTrue(os.path.isdir(wt), "somebody's other commit: never removed")
@@ -78,7 +79,7 @@ class WithdrawnRevertOrphanTest(test_orphans.OrphanTest):
         by the precheck -- stood as an orphan and escalated. A red that is over has nothing left for its revert to fix."""
         wt, sha = self.worktree_commit("repo-wt-revert-2409", revert_msg(run=2409))
         self.put_red("red-2409.1", blame("confirmed", run=2409, wt=wt, sha=sha), state="verified")
-        did = A.orphan_duty(A.CurrentStore(A.process_store), self.r.path)
+        did = A.orphan_duty(A.CurrentStore(A.process_store), self.r.path, inbox=case_context().inbox)
         self.assertEqual(self.relands, [], "never submitted")
         self.assertEqual(len(did), 1, did)
         self.assertIn("OBSOLETE for #2409", did[0])
@@ -95,7 +96,7 @@ class WithdrawnRevertOrphanTest(test_orphans.OrphanTest):
     def test_an_ordinary_orphan_is_still_submitted(self):
         self.put_red("red-629.6", blame(None, withdrawn=True))
         wt, _sha = self.worktree_commit("repo-wt-other", "other: a change nobody landed")
-        self.assertEqual(A.orphan_duty(A.CurrentStore(A.process_store), self.r.path), ["orphan repo-wt-other: submit (never landed)"])
+        self.assertEqual(A.orphan_duty(A.CurrentStore(A.process_store), self.r.path, inbox=case_context().inbox), ["orphan repo-wt-other: submit (never landed)"])
         self.assertEqual(self.relands, [wt])
 
     def test_the_refusal_spares_a_newer_reds_confirmed_revert_of_the_same_change(self):
@@ -126,7 +127,7 @@ class WithdrawnRevertOrphanTest(test_orphans.OrphanTest):
         wt, sha = self.worktree_commit("repo-wt-revert-629", revert_msg())
         self.put_red("red-629.5", blame("confirmed", wt=wt, sha=sha), state="offered")
         st = A.process_store()
-        ok, line = A.blame_withdraw(st, st.item("red", "red-629.5"), "the parent fails with seed 42", self.r.path)
+        ok, line = A.blame_withdraw(st, st.item("red", "red-629.5"), "the parent fails with seed 42", self.r.path, inbox=case_context().inbox)
         self.assertTrue(ok, line)
         self.assertIn("RED BLAME WITHDRAWN", line)
         self.assertIn("removed revert worktree", line)
@@ -137,14 +138,14 @@ class WithdrawnRevertOrphanTest(test_orphans.OrphanTest):
         self.assertEqual(b["withdrawn"]["change"], CHANGE)
         self.assertIn("NOT THE CULPRIT", A.blame_land_refusal(self.r.path, [sha], self.st))
         self.assertEqual(A.blame_decision(b)[0], "fixer")
-        self.assertFalse(A.blame_withdraw(st, st.item("red", "red-629.5"), "again", self.r.path)[0])
+        self.assertFalse(A.blame_withdraw(st, st.item("red", "red-629.5"), "again", self.r.path, inbox=case_context().inbox)[0])
 
     def test_a_landed_revert_is_not_withdrawn(self):
         wt, sha = self.worktree_commit("repo-wt-revert-629", revert_msg())
         sh(wt, "git", "push", "-q", "origin", "HEAD:main")
         self.put_red("red-629.5", blame("confirmed", wt=wt, sha=sha), state="offered")
         st = A.process_store()
-        ok, line = A.blame_withdraw(st, st.item("red", "red-629.5"), "x", self.r.path)
+        ok, line = A.blame_withdraw(st, st.item("red", "red-629.5"), "x", self.r.path, inbox=case_context().inbox)
         self.assertFalse(ok)
         self.assertIn("is on origin/main", line)
         self.assertTrue(os.path.isdir(wt))

@@ -29,7 +29,7 @@ from agentctl.escalationtable import (
 from agentctl.statefile import json_object
 from agentctl.statemachines import StaleVersion, update_fresh
 from agentctl.filelog import file_event, note_events
-from agentctl.inboxentry import inbox_write
+from agentctl.ports import InboxSink
 
 LEASE_PREFIX = "escalation/"
 OFFER_KIND = "escalation"
@@ -59,12 +59,12 @@ class EscalationLauncher(Protocol):
     def retire(self, worktree: str, why: str) -> str: ...
 
 
-def escalation_pass(store: Any, t: float, launcher: EscalationLauncher) -> list[str]:
+def escalation_pass(store: Any, t: float, launcher: EscalationLauncher, *, inbox: InboxSink) -> list[str]:
     """ONE PASS of the escalation dispatcher: the fixers watched (cleared, failed, renewed), the escalations offered or
     handed to the owner, the offers dispatched. Returns what it did."""
     acts = watch_fixers(store, t, launcher, open_conditions_by_id(store))
     conditions = open_conditions_by_id(store)  # read again: a try that just ended wrote its record
-    acts += offer_escalations(store, t, conditions)
+    acts += offer_escalations(store, t, conditions, inbox=inbox)
     acts += dispatch_offers(store, t, launcher, conditions)
     return acts
 
@@ -206,7 +206,7 @@ def escalated(it: dict[str, Any], route: EscalationRoute, t: float) -> bool:
     return t - float(d.get("opened_at") or it.get("entered_at") or t) >= route.after
 
 
-def offer_escalations(store: Any, t: float, conditions: dict[str, Any]) -> list[str]:
+def offer_escalations(store: Any, t: float, conditions: dict[str, Any], *, inbox: InboxSink) -> list[str]:
     """Every escalated condition an agent may take gets its one open offer (or, its tries spent, goes to the owner);
     an offer whose condition closed or turned the owner's is closed."""
     acts: list[str] = []
@@ -222,20 +222,20 @@ def offer_escalations(store: Any, t: float, conditions: dict[str, Any]) -> list[
         elif escalation_route(it["data"]).mode != TO_AGENT:
             store.close_offer(item, "owner-only")
     for cid, it in conditions.items():
-        line = offer_one(store, t, it, offers.get(escalation_offer_item(cid)))
+        line = offer_one(store, t, it, offers.get(escalation_offer_item(cid)), inbox=inbox)
         if line:
             acts.append(line)
     return acts
 
 
-def offer_one(store: Any, t: float, it: dict[str, Any], offer: Optional[dict[str, Any]]) -> Optional[str]:
+def offer_one(store: Any, t: float, it: dict[str, Any], offer: Optional[dict[str, Any]], *, inbox: InboxSink) -> Optional[str]:
     d, cid = it.get("data") or {}, it["id"]
     route, kind, rec = escalation_route(d), escalation_kind(d), record_of(it)
     if not offerable(store, t, it, route, rec):
         return None
     tries = rec.get("tries") or []
     if len(tries) >= route.tries:
-        return give_to_owner(store, t, it, route, kind, rec, offer)
+        return give_to_owner(store, t, it, route, kind, rec, offer, inbox=inbox)
     picture = {"kind": kind, "key": d.get("key"), "condition": cid, "try": len(tries) + 1,
                "next_after": rec.get("next_after"), "state": rec.get("state") or "offered"}
     if not offer or offer.get("picture") != picture:
@@ -264,7 +264,7 @@ def held_for(store: Any, kind: str, cid: str, t: float) -> bool:
 
 
 def give_to_owner(store: Any, t: float, it: dict[str, Any], route: EscalationRoute, kind: str, rec: dict[str, Any],
-                  offer: Optional[dict[str, Any]]) -> str:
+                  offer: Optional[dict[str, Any]], *, inbox: InboxSink) -> str:
     """The tries are spent: ONE owner entry saying what was tried, under the condition's own alert item (it closes
     with the condition), the offer closed, never dispatched again this spell."""
     d, cid = it.get("data") or {}, it["id"]
@@ -272,7 +272,7 @@ def give_to_owner(store: Any, t: float, it: dict[str, Any], route: EscalationRou
                       for x in rec.get("tries") or [])
     line = (f"ESCALATION GAVE UP: {kind} {d.get('key')}: WAITING ON YOU: {route.tries} agent tries did not clear it "
             f"-- {tried}. The condition: {str(d.get('text'))[:300]}")
-    inbox_write("escalation", line, [line], [], 1, item=f"condition:{d.get('key')}")
+    inbox.write("escalation", line, [line], [], 1, item=f"condition:{d.get('key')}")
     if offer:
         store.close_offer(offer["item"], "owner")
     write_record(store, cid, moved_to("owner", owner_told=t))

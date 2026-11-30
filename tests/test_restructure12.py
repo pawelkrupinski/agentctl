@@ -245,7 +245,7 @@ class LanderReviveTest(unittest.TestCase):
         case.fake("blame_change_key", lambda rng, g_: "chg-key")
         case.fake("lander_name", lambda rng, l: "the lander")
         case.fake("lander_ci_why", lambda rng, rid: "ci why text")
-        case.fake("lander_fallback", lambda rng, store, o_r, repo, off_, took, u_, b_, why: (False, f"fb: {why} {sorted(b_)}"))
+        case.fake("lander_fallback", lambda rng, store, o_r, repo, off_, took, u_, b_, why, inbox=None: (False, f"fb: {why} {sorted(b_)}"))
         case.fake("red_dispatch", lambda rng, o_r, repo, u_, **k: (rng.random() < 0.6, "dispatch msg " + "x" * rng.choice([0, 150])))
         case.fake("red_what", lambda rng, u_: "RED w")
         case.fake("tilde", lambda rng, p: "~" + str(p))
@@ -255,7 +255,7 @@ class LanderReviveTest(unittest.TestCase):
         return (store, "o/r", "/repo", off, 3, u, b)
 
     def test_lander_revive(self):
-        check(self, "lander_revive", self.build, lambda A: lambda *a: A.lander_revive(*a, A.inbox_write), 8000)
+        check(self, "lander_revive", self.build, lambda A: A.lander_revive, 8000)
 
 
 # ------------------------------------------------------------------------------------------------ redreplay

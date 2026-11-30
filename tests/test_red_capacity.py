@@ -7,7 +7,7 @@ import os, sys, tempfile, time, unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-from harness import fixed_machine  # noqa: E402
+from harness import case_context, fixed_machine  # noqa: E402
 from test_agentctl import A  # noqa: E402
 from test_reds import RedsBase  # noqa: E402
 
@@ -21,7 +21,7 @@ class CapacityBase(unittest.TestCase):
         self.st = A.Store(path=os.path.join(self.tmp.name, "store.db"), clock=lambda: self.t[0])
         self.saved = (A.red_spawn, A.cached_dispatch_blocker, A.fixer_records)
         self.spawned = []
-        A.red_spawn = lambda store, o_r, repo, off, took, extra=(): self.spawned.append(off["picture"]["key"]) or (True, "ok")
+        A.red_spawn = lambda store, o_r, repo, off, took, extra=(), inbox=None: self.spawned.append(off["picture"]["key"]) or (True, "ok")
         A.cached_dispatch_blocker = lambda memo, ttl=60: None
         A.fixer_records = lambda: []
         self.envs = {}
@@ -52,7 +52,7 @@ class CapacityBase(unittest.TestCase):
 
     def dispatch(self, advance=0):
         self.t[0] += advance
-        return A.red_dispatcher(self.st, "o/r", None, self.t[0], {})
+        return A.red_dispatcher(self.st, "o/r", None, self.t[0], {}, inbox=case_context().inbox)
 
     def reason(self, key):
         return (self.st.offer_of(f"red:{key}") or {}).get("reason") or ""

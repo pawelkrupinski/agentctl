@@ -9,9 +9,10 @@ from agentctl.landrun import tool_env
 from agentctl.landloop import land_rounds
 from agentctl.landfollow import land_followed
 from agentctl.landqueued import land_on_branch, land_queued
+from agentctl.ports import InboxSink
 
 
-def land_in_worktree(repo, a, clock, store, *, code_restart, fix_replay_proofs, machine, missing_row_said, never_green_at, production, retired, runner, runs, tick_facts):
+def land_in_worktree(repo, a, clock, store, *, code_restart, fix_replay_proofs, machine, missing_row_said, never_green_at, production, retired, runner, runs, tick_facts, inbox: InboxSink):
     """cmd_land's work in the worktree (stash, rebase, checks, push, watch), under its exit guards."""
     main_ref = f"refs/remotes/{remote()}/main"
     env = tool_env()
@@ -33,11 +34,11 @@ def land_in_worktree(repo, a, clock, store, *, code_restart, fix_replay_proofs, 
             stash = Stash(repo)
             stash.save()
             print_error(f"stashed local changes as {stash.name} ({stash.sha[:10]})")
-        queued = land_queued(repo, main_ref, sh, a, clock, store, fix_replay_proofs=fix_replay_proofs, missing_row_said=missing_row_said, runs=runs)
+        queued = land_queued(repo, main_ref, sh, a, clock, store, fix_replay_proofs=fix_replay_proofs, missing_row_said=missing_row_said, runs=runs, inbox=inbox)
         if queued is not None:
             return queued
-        rc = land_rounds(repo, main_ref, sh, log_path, a, clock, store, fix_replay_proofs=fix_replay_proofs, machine=machine, missing_row_said=missing_row_said, never_green_at=never_green_at, production=production, retired=retired, runs=runs, tick_facts=tick_facts)
+        rc = land_rounds(repo, main_ref, sh, log_path, a, clock, store, fix_replay_proofs=fix_replay_proofs, machine=machine, missing_row_said=missing_row_said, never_green_at=never_green_at, production=production, retired=retired, runs=runs, tick_facts=tick_facts, inbox=inbox)
     finally:
         if stash and not stash.restore():
             print(f"WARNING: local changes are in stash {stash.name}, not restored")
-    return land_followed(repo, a, rc, clock, store, code_restart=code_restart, missing_row_said=missing_row_said, never_green_at=never_green_at, retired=retired, runs=runs)
+    return land_followed(repo, a, rc, clock, store, code_restart=code_restart, missing_row_said=missing_row_said, never_green_at=never_green_at, retired=retired, runs=runs, inbox=inbox)

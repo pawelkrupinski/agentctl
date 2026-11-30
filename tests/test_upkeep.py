@@ -67,7 +67,7 @@ class UpkeepTest(unittest.TestCase):
                 ran_at=case_context().caches.ran_at, regen_answered=case_context().caches.regen_answered,
                 route_seen=case_context().caches.route_seen, runs=case_context().runs,
                 status=case_context().caches.status, tick_facts=case_context().caches.tick_facts,
-                zombies_seen=case_context().caches.zombies_seen)])  # the laptop's, never ci-runner's
+                zombies_seen=case_context().caches.zombies_seen, inbox=case_context().inbox)])  # the laptop's, never ci-runner's
         self.assertNotIn("upkeep", [n for n, _ in A.server_steps("/r", utmp, lambda f: f, *on_clock(A.Clock()), registry(A), batch_said=case_context().caches.batch_said, behind_said=case_context().caches.behind_said,
                 blocker=case_context().caches.status.blocker, bounded=case_context().caches.bounded,
                 detached=case_context().runner.detached, flow_bounds=case_context().caches.flow_bounds,
@@ -90,9 +90,9 @@ class UpkeepTest(unittest.TestCase):
         ran: dict[str, float] = {}
         threads: dict = {}  # the process's Caches.bounded
         try:
-            self.assertTrue(A.maybe_upkeep(A.CurrentStore(A.process_store), now_=10_000.0, machine=fixed_machine(), ran_at=ran, threads=threads))
+            self.assertTrue(A.maybe_upkeep(A.CurrentStore(A.process_store), now_=10_000.0, machine=fixed_machine(), ran_at=ran, threads=threads, inbox=case_context().inbox))
             threads["upkeep"].join(5)
-            self.assertEqual(A.maybe_upkeep(A.CurrentStore(A.process_store), now_=10_000.0 + 60, machine=fixed_machine(), ran_at=ran, threads=threads), [])
+            self.assertEqual(A.maybe_upkeep(A.CurrentStore(A.process_store), now_=10_000.0 + 60, machine=fixed_machine(), ran_at=ran, threads=threads, inbox=case_context().inbox), [])
             self.assertEqual(runs, [1])
         finally:
             A.run_upkeep = saved
@@ -106,10 +106,10 @@ class DiskTest(unittest.TestCase):
         ran, threads = {"upkeep": 10_000.0}, {}  # an upkeep ran a minute ago: not hourly yet
         try:
             # low, an upkeep just ran (the 10-min floor) and it is done: WD opens
-            self.assertTrue(A.maybe_upkeep(A.CurrentStore(A.process_store), now_=10_060.0, machine=fixed_machine(), ran_at=ran, threads=threads)[0].startswith("WD: "))
+            self.assertTrue(A.maybe_upkeep(A.CurrentStore(A.process_store), now_=10_060.0, machine=fixed_machine(), ran_at=ran, threads=threads, inbox=case_context().inbox)[0].startswith("WD: "))
             self.assertEqual([c for c in A.open_conditions(A.CurrentStore(A.process_store)) if c["key"] == "disk-free"][0]["kind"], "INVARIANT")
             ran["upkeep"] = 0.0
-            out = A.maybe_upkeep(A.CurrentStore(A.process_store), now_=20_000.0, machine=fixed_machine(), ran_at=ran, threads=threads)  # low: the upkeep runs at once
+            out = A.maybe_upkeep(A.CurrentStore(A.process_store), now_=20_000.0, machine=fixed_machine(), ran_at=ran, threads=threads, inbox=case_context().inbox)  # low: the upkeep runs at once
             threads["upkeep"].join(5)
             self.assertIn("the disk is low", out[0])
             self.assertEqual(runs, [1])
@@ -141,14 +141,14 @@ class RunQueueTest(unittest.TestCase):
     def test_wl_opens_only_after_ten_minutes_and_is_an_invariant(self):
         store = A.CurrentStore(A.process_store)
         self.assertEqual(A.RUN_QUEUE_ESCALATE_AFTER, 600)
-        self.assertEqual(A.run_queue_invariant(store, self.m), [], "the first sighting: pending, a burst opens nothing")
+        self.assertEqual(A.run_queue_invariant(store, self.m, inbox=case_context().inbox), [], "the first sighting: pending, a burst opens nothing")
         saved, A.RUN_QUEUE_ESCALATE_AFTER = A.RUN_QUEUE_ESCALATE_AFTER, 0
         try:
-            self.assertTrue(A.run_queue_invariant(store, self.m)[0].startswith("WL: "))
+            self.assertTrue(A.run_queue_invariant(store, self.m, inbox=case_context().inbox)[0].startswith("WL: "))
         finally:
             A.RUN_QUEUE_ESCALATE_AFTER = saved
         [c] = [c for c in A.open_conditions(store) if c["key"] == "run-queue"]
-        self.addCleanup(A.close_condition, c, "closed by hand: the test's own WL leaves no open condition for a repeat", store, registry(A))
+        self.addCleanup(A.close_condition, c, "closed by hand: the test's own WL leaves no open condition for a repeat", store, registry(A), case_context().inbox)
         self.assertEqual((c["kind"], c["probe"]["kind"]), ("INVARIANT", "run_queue"))
 
 

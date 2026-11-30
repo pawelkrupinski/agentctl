@@ -5,11 +5,11 @@ from typing import Any
 from agentctl.escalationtable import re
 from agentctl.ids import dt
 from agentctl.classify import QUOTA_LOG
-from agentctl.inboxentry import inbox_write
 from agentctl.workflowdispatch import red_verify_dispatch
 from agentctl.redrecord import lease_is_live, red_active_of, red_lease, red_what
 from agentctl.leases import block_lease, lease_meta, red_block_of
 from agentctl.redblock import BLOCK_MAX, BLOCK_TTL
+from agentctl.ports import InboxSink
 
 
 QUOTA_RESET_HOUR_UTC = 0
@@ -36,7 +36,7 @@ def waits_on_quota(store: Any, it: Any, t: float) -> bool:
         and not lease_is_live(store.get(red_lease(d["key"])), t) and not red_block_of(it, store)
 
 
-def open_quota_wait(store: Any, o_r: str, d: Any, svc: str, lname: str, t: float) -> None:
+def open_quota_wait(store: Any, o_r: str, d: Any, svc: str, lname: str, t: float, *, inbox: InboxSink) -> None:
     """The WAIT lease of a service's spent quota, opened for the red `d`, and the owner-visible line that says it waits."""
     job = d.get("job") if d.get("job") else "preflight"
     probe = {"kind": "quota_reset", "args": {"repo": o_r, "workflow": d["workflow"], "since": t, "job": job}}
@@ -48,10 +48,10 @@ def open_quota_wait(store: Any, o_r: str, d: Any, svc: str, lname: str, t: float
                                 f"(auto-clears when {until})"})
     line = f"RED WAITING: {red_what(d)}: {svc}'s quota is spent -- an external wait, not the owner's; " \
            f"{d['workflow']} is dispatched again after the reset"
-    inbox_write("red", line, [line], [], 0)
+    inbox.write("red", line, [line], [], 0)
 
 
-def put_on_quota_wait(store: Any, o_r: str, it: Any, t: float) -> str:
+def put_on_quota_wait(store: Any, o_r: str, it: Any, t: float, *, inbox: InboxSink) -> str:
     """Puts one red on the WAIT lease of its service's quota (joining it when live, else opening it)."""
     d = it["data"]
     svc = quota_service(d.get("line"))
@@ -61,7 +61,7 @@ def put_on_quota_wait(store: Any, o_r: str, it: Any, t: float) -> str:
         m = lease_meta(row)
         store.set_meta(lname, row["epoch"], row["secret"], {"keys": sorted(set(m.get("keys") or []) | {d["key"]})})
     else:
-        open_quota_wait(store, o_r, d, svc, lname, t)
+        open_quota_wait(store, o_r, d, svc, lname, t, inbox=inbox)
     cur = store.item("red", it["id"])
     store.update_item("red", it["id"], cur["version"], {"block": lname})
     return f"{red_what(d)}: waits on {svc}'s quota ({lname})"
@@ -83,9 +83,9 @@ def redispatch_quota_waits(store: Any, o_r: str, repo: Any, t: float) -> list[st
     return out
 
 
-def red_quota_waits(store, o_r, repo, t):
+def red_quota_waits(store, o_r, repo, t, *, inbox: InboxSink):
     """Each open red whose line says a quota is spent, held by nobody (no fixer lease, no block): put on the WAIT lease
     of its service; each wait past its window's reset with no run since: its workflow dispatched once per window."""
-    out = [put_on_quota_wait(store, o_r, it, t) for it in red_active_of(store, o_r).values()
+    out = [put_on_quota_wait(store, o_r, it, t, inbox=inbox) for it in red_active_of(store, o_r).values()
            if waits_on_quota(store, it, t)]
     return out + redispatch_quota_waits(store, o_r, repo, t)

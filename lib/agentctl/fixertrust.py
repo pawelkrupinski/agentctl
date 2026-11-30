@@ -8,8 +8,8 @@ from agentctl.statefile import read_record, write_json
 from agentctl.clock import epoch_now
 from agentctl.repos import escalation_repo_path, red_repo_clone, red_repos
 from agentctl.paths import state_root, tilde
-from agentctl.inboxentry import inbox_write
 from agentctl.fixersession import TRUST_ASK_PREFIX, claude_trust_gap
+from agentctl.ports import InboxSink
 
 
 def trust_ask_line(path: str, gap: str, waits: str = "every red of that repo") -> str:
@@ -34,7 +34,7 @@ def trusted_clones() -> dict[str, str]:
     return out
 
 
-def trust_asks() -> list[str]:
+def trust_asks(*, inbox: InboxSink) -> list[str]:
     """The sync's pass: each checkout a session launches in (trusted_clones) checked for claude's workspace trust; an
     untrusted one asked once."""
     path = state_root("trust-asks.json")
@@ -46,7 +46,7 @@ def trust_asks() -> list[str]:
             continue
         now_asked[clone] = asked.get(clone) or epoch_now()
         if clone not in asked:
-            inbox_write("red", trust_ask_line(clone, gap, waits), [], [], 1, item=TRUST_ASK_PREFIX + os.path.realpath(clone))
+            inbox.write("red", trust_ask_line(clone, gap, waits), [], [], 1, item=TRUST_ASK_PREFIX + os.path.realpath(clone))
             out.append(f"asked the owner to trust {tilde(clone)} ({waits})")
     if now_asked != asked:
         write_json(path, now_asked)

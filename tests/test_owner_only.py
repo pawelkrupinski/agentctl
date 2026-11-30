@@ -76,7 +76,7 @@ class HarnessFaultTest(OwnerOnlyBase):
                             meta={"kind": "block", "keys": [key], "text": "BLOCKED ON OWNER", **meta})
             it = A.red_move(self.st, it, "blocked-external", "blocked", data={"block": A.block_lease(key)})
             self.assertIsNotNone(A.block_invalid(self.st, it, A.red_block_of(it, self.st)["meta"], self.t[0]))
-        out = A.red_renew_blocks(self.st, self.t[0], registry(A))
+        out = A.red_renew_blocks(self.st, self.t[0], registry(A), inbox=case_context().inbox)
         self.assertEqual(len([x for x in out if "lapsed" in x]), 2, out)
 
 
@@ -215,7 +215,7 @@ class StaleVaultAskTest(OwnerOnlyBase):
         def revoke_then_tick(name, *a, **k):  # the tick's invariant, in the same second as the decide's revoke
             r = real(name, *a, **k)
             if name == "block/cause/vault-bitcashier":
-                A.red_enforce(self.st, None, self.t[0], link_reads=case_context().caches.link_reads, runs=case_context().runs)
+                A.red_enforce(self.st, None, self.t[0], link_reads=case_context().caches.link_reads, runs=case_context().runs, inbox=case_context().inbox)
             return r
         self.st.revoke = revoke_then_tick
         rc, out = A.red_decide(self.st, "pawelkrupinski/movies", "vault-bitcashier", "here", runs=case_context().runs)
@@ -258,10 +258,10 @@ class TrustAskTest(OwnerOnlyBase):
             json.dump({"projects": {os.path.realpath(self.clone): {"hasTrustDialogAccepted": ok}}}, f)
 
     def test_an_untrusted_clone_is_asked_once_when_registered_and_retracted_once_trusted(self):
-        out = A.trust_asks()
+        out = A.trust_asks(inbox=case_context().inbox)
         self.assertEqual(len(out), 1, out)
         for _ in range(5):  # every later pass, and every flap of a red's offer reason: no new entry
-            self.assertEqual(A.trust_asks(), [])
+            self.assertEqual(A.trust_asks(inbox=case_context().inbox), [])
         asks = self.unread_owner()
         self.assertEqual(len(asks), 1, [e["verdict"] for e in asks])
         self.assertTrue(asks[0]["verdict"].startswith("RED BLOCKED ON OWNER [tty-trust]: WAITING ON YOU:"))

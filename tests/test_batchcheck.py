@@ -54,6 +54,7 @@ def run_check_batch(module, script):
 
     def record(name, ret=None, show=lambda *a, **k: (a, k)):
         def fake(*a, **k):
+            k.pop("inbox", None)  # the inbox writer a call takes is no call data (it was process-wide when recorded)
             k.pop("ctx", None)  # the Context is no call data (tests/golden_cases.py)
             log.append(f"{name} {show(*a, **k)}")
             return ret(*a, **k) if callable(ret) else ret
@@ -66,7 +67,7 @@ def run_check_batch(module, script):
         out["data"].update(data or {})
         return out
 
-    def batch_check(repo, d, tree, base, tip, clock, st, cls, depth, runs, range_base=None, machine=None):
+    def batch_check(repo, d, tree, base, tip, clock, st, cls, depth, runs, range_base=None, machine=None, inbox=None):
         log.append(f"batch_check {tree} {base} {tip} {cls} {depth} {runs} {range_base}")
         return next(checks)
 
@@ -80,7 +81,7 @@ def run_check_batch(module, script):
         "batch_move": batch_move,
         "batch_drift_check": lambda repo, d, tree, base, tip, red: (log.append(f"drift {red}"), (script["drift"], "dout"))[1],
         "batch_drift_split": lambda repo, d, st, it, mem, tree, out: log.append(f"drift_split {out!r}") or 1,
-        "bisect": lambda repo, d, mem, base, tree, clock, st, depth, runs, failed, range_base=None, cls=None, machine=None:
+        "bisect": lambda repo, d, mem, base, tree, clock, st, depth, runs, failed, range_base=None, cls=None, machine=None, inbox=None:
             log.append(f"bisect {depth} {failed!r} {range_base} {cls}") or script["bisect"],
         "culprit_own_failure": lambda st, repo, d, e, base, out, now, **_: log.append(f"own {e['id']} {out!r} {now}") or script["own"],
         "queue_verdict": record("verdict", show=lambda st, d, e, kind, text, lines: (e["id"], kind, text, lines)),
@@ -95,7 +96,7 @@ def run_check_batch(module, script):
             for part in BATCH_PARTS:
                 if hasattr(part, name):
                     stack.enter_context(mock.patch.object(part, name, fake))
-        result = module.check_batch("REPO", "b1", FakeClock(1000.0), FakeBatchStore(log, script), machine=case_context().machine, runs=case_context().runs)
+        result = module.check_batch("REPO", "b1", FakeClock(1000.0), FakeBatchStore(log, script), machine=case_context().machine, runs=case_context().runs, inbox=case_context().inbox)
     return result, log
 
 

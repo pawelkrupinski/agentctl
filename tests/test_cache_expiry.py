@@ -5,6 +5,7 @@ import argparse, io, contextlib, json, os, sys, tempfile, time, unittest
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from test_agentctl import A  # noqa: E402
+from harness import case_context  # noqa: E402
 
 DAY = 86400
 
@@ -121,13 +122,13 @@ class CacheExpiryTest(unittest.TestCase):
         saved_root = os.environ.get("AGENTCTL_STATE_ROOT")
         os.environ["AGENTCTL_STATE_ROOT"] = self.root
         A.cmd_orphans = lambda a, machine: 0
-        A.orphan_duty = lambda store, dry_run=False: []
+        A.orphan_duty = lambda store, dry_run=False, inbox=None: []
         A.write_beat = lambda name: None
         A.cmd_sweep = lambda a, st, machine: 0
         try:
             out = io.StringIO()
             with contextlib.redirect_stdout(out), contextlib.redirect_stderr(io.StringIO()):
-                A.cmd_maintain(argparse.Namespace(dry_run=False, sweep=False), A.CurrentStore(A.process_store), A.FixedMachine())
+                A.cmd_maintain(argparse.Namespace(dry_run=False, sweep=False), A.CurrentStore(A.process_store), A.FixedMachine(), inbox=case_context().inbox)
         finally:
             for k, v in saved.items():
                 setattr(A, k, v)

@@ -439,7 +439,7 @@ class EscalationsTest(unittest.TestCase):
         self.assertIn("IO", {k for sim in self.run_all() for k in sim.kinds_seen})
 
     def test_tries_never_handed_to_the_owner_break_ig(self):
-        self.mutant("give_to_owner", lambda *a: None)
+        self.mutant("give_to_owner", lambda *a, inbox=None: None)
         self.assertIn("IG", {k for sim in self.run_all() for k in sim.kinds_seen})
 
 
@@ -490,10 +490,10 @@ MUTATIONS = {
         '        for phase in ("push", "check"):\n'
         '            held, pheld = batch_holds(repo, d, reds, st, t, facts, clock=clock, runs=runs, identity_known=identity_known,\n'
         '                                      kept_known=kept_known, overlap_known=overlap_known, production=production,\n'
-        '                                      tick_facts=tick_facts)\n',
+        '                                      tick_facts=tick_facts, inbox=inbox)\n',
         '        held, pheld = batch_holds(repo, d, reds, st, t, facts, clock=clock, runs=runs, identity_known=identity_known,\n'
         '                                  kept_known=kept_known, overlap_known=overlap_known, production=production,\n'
-        '                                  tick_facts=tick_facts)\n'
+        '                                  tick_facts=tick_facts, inbox=inbox)\n'
         '        for phase in ("push", "check"):\n', "load"),
     # (a) ONE CLASSIFIER: a fix of a red outside the gate counted as ordinary again (c74b64f's bug, now in one place)
     "changekind.py: a fix of any open red is a red fix": (

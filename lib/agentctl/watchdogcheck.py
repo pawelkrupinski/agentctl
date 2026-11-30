@@ -26,13 +26,13 @@ def check_invariant(wid: Any, st: Any, misses: Any, woke: Any, registry: Conditi
     print(f"{wid}: {probe_word(r.ok)} -- {r.detail}")
     if r.ok is False:
         misses[wid] = int(misses.get(wid) or 0) + 1
-        report_violation(wid, r, cond, st, misses[wid], clock, store)
+        report_violation(wid, r, cond, st, misses[wid], clock, store, inbox=inputs.inbox)
         if wid == "W5":
             kick_silent_processor(st, woke, clock)
     elif r.ok:
         misses.pop(wid, None)
         if cond:
-            close_condition(cond, r, store, registry)
+            close_condition(cond, r, store, registry, inbox=inputs.inbox)
     return r.ok is False
 
 

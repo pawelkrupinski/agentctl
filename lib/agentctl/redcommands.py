@@ -23,5 +23,5 @@ def cmd_red(a: Any, clock: Any, st: Any, registry: Any, *, runner: ProcessRunner
     handlers = red_subcommands(registry, now=clock.time, runs=runs, inbox=inbox, blocker=status_memos.blocker,
                                 status_text=lambda store, verbose: red_status_text(
                                     store, verbose, clock=clock, runs=runs, machine=machine, status_memos=status_memos,
-                                    tick_facts=tick_facts, production=production, identity_known=identity_known))
+                                    tick_facts=tick_facts, production=production, identity_known=identity_known, inbox=inbox))
     return handlers[a.rcmd](a, st, o_r) if a.rcmd in handlers else 2

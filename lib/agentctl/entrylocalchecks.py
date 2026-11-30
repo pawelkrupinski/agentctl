@@ -9,12 +9,13 @@ from agentctl.machine import MachineProbe
 from agentctl.waitingdir import ChangeRecords
 from agentctl.landrun import run_watched, tool_env
 from agentctl.queue import VERIFY_MODE
-from agentctl.govwait import GovTimeout
+from agentctl.goverrors import GovTimeout
 from agentctl.checkslot import check_slot
+from agentctl.ports import InboxSink
 
 
 def local_entry_checks(st: Any, repo: Any, d: Any, e: Any, tree: Any, base: Any, head: Any, mode: Any, cls: Any, log_path: Any,
-                       *, machine: MachineProbe) -> Any:
+                       *, machine: MachineProbe, inbox: InboxSink) -> Any:
     """run_entry_checks' answer from the pre-push hook in the tree, admitted by the governor."""
     # the range through the remote's ref (origin/main is `base` now, fetched just before): the hook finds the remote, and
     # with it the forge's red gate, from it -- given bare shas it fell back to the wrong forge: the gate unread
@@ -24,7 +25,7 @@ def local_entry_checks(st: Any, repo: Any, d: Any, e: Any, tree: Any, base: Any,
     e["waiting_on"] = "the governor (a check slot)"
     ChangeRecords(st, d).save(e)
     try:
-        with check_slot(repo, f"queued {e['id']} {head[:10]}", cls, machine=machine) as slot:
+        with check_slot(repo, f"queued {e['id']} {head[:10]}", cls, machine=machine, inbox=inbox) as slot:
             e["waiting_on"] = None
             ChangeRecords(st, d).save(e)
             rc, out = run_watched([os.path.join(tree, "scripts", "hooks", "pre-push"), mode, rng], tree,

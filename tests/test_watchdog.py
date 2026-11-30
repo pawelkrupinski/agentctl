@@ -391,12 +391,12 @@ class TableJudgedInvariantsTest(unittest.TestCase):
         self.st.put_item("red", "r7", "offered", {"key": "r7", "runs": ["7"], "gate": True})
         self.st.put_item("change", "fix-run", "checking", {"fixes": ["7"], "submitted_at": A.epoch_now() - 53 * 60})
         self.checker("fix-run")
-        ok, why = A.inv_wr(FakeClock(), st=self.st, reds={"7"}, runs=case_context().runs, tick_facts=case_context().caches.tick_facts, production=case_context().caches.production, identity_known=case_context().caches.identity_known)
+        ok, why = A.inv_wr(FakeClock(), st=self.st, reds={"7"}, runs=case_context().runs, tick_facts=case_context().caches.tick_facts, production=case_context().caches.production, identity_known=case_context().caches.identity_known, inbox=case_context().inbox)
         self.assertTrue(ok, why)
         self.st.put_item("change", "fix-held", "queued", {
             "fixes": ["7"], "submitted_at": A.epoch_now() - 60,
             "hold": {"kind": "overlap", "why": "its check waits for older", "blocker": "older", "since": A.epoch_now()}})
-        ok, why = A.inv_wr(FakeClock(), st=self.st, reds={"7"}, runs=case_context().runs, tick_facts=case_context().caches.tick_facts, production=case_context().caches.production, identity_known=case_context().caches.identity_known)
+        ok, why = A.inv_wr(FakeClock(), st=self.st, reds={"7"}, runs=case_context().runs, tick_facts=case_context().caches.tick_facts, production=case_context().caches.production, identity_known=case_context().caches.identity_known, inbox=case_context().inbox)
         self.assertFalse(ok, why)
         self.assertIn("fix-held", why)
         self.assertIn("held behind other work", why)

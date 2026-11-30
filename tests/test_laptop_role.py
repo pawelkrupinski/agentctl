@@ -6,7 +6,7 @@ import os, sys, tempfile, unittest
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from test_agentctl import A  # noqa: E402
-from harness import case_context  # noqa: E402
+from harness import case_context, recording_inbox  # noqa: E402
 from fake_probes import registry  # noqa: E402
 from fake_clock import on_clock  # noqa: E402
 
@@ -25,9 +25,7 @@ class LaptopRoleTest(unittest.TestCase):
         self.addCleanup(lambda: [os.environ.pop(k, None) if v is None else os.environ.__setitem__(k, v)
                                  for k, v in saved.items()])
         self.told = []
-        saved_inbox = A.inbox_write
-        A.inbox_write = lambda cmd, line, *a, **k: self.told.append((os.environ["AGENTCTL_HOSTNAME"], line))
-        self.addCleanup(setattr, A, "inbox_write", saved_inbox)
+        self.inbox = recording_inbox(route=lambda rec: self.told.append((os.environ["AGENTCTL_HOSTNAME"], rec["verdict"])))
 
     def on(self, machine):
         """Act as that machine: its own identity and its own state root (the record of its lease's secret)."""
@@ -37,7 +35,7 @@ class LaptopRoleTest(unittest.TestCase):
 
     def step(self, machine):
         self.on(machine)
-        return A.laptop_role_step(self.st)
+        return A.laptop_role_step(self.st, inbox=self.inbox)
 
     def test_both_start_one_holds_the_other_is_standby_and_told_once(self):
         self.assertTrue(self.step(PRO2))
@@ -93,7 +91,7 @@ class LaptopRoleTest(unittest.TestCase):
         self.on(MBP)
         u = {"workflow": "Main Pipeline", "run": {"number": 1053, "databaseId": 1}, "job": "build-and-test",
              "key": "0c8eea91b712", "repo": "pawelkrupinski/core"}
-        ok, msg = A.red_dispatch("pawelkrupinski/core", None, u, store=self.st)
+        ok, msg = A.red_dispatch("pawelkrupinski/core", None, u, store=self.st, inbox=case_context().inbox)
         self.assertFalse(ok)
         self.assertIn("NOT DISPATCHED: laptop role held by Pawes-MacBook-Pro-2", msg)
         ran = []
@@ -108,7 +106,7 @@ class LaptopRoleTest(unittest.TestCase):
                 ran_at=case_context().caches.ran_at, regen_answered=case_context().caches.regen_answered,
                 route_seen=case_context().caches.route_seen, runs=case_context().runs,
                 status=case_context().caches.status, tick_facts=case_context().caches.tick_facts,
-                zombies_seen=case_context().caches.zombies_seen))
+                zombies_seen=case_context().caches.zombies_seen, inbox=case_context().inbox))
         for name in ("laptop role", "notifier", "alerts", "claims", "dispatcher", "pins", "drift explorer"):
             steps[name]()
         self.assertEqual(ran, [], "standby: none of the laptop's duties")

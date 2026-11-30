@@ -9,6 +9,7 @@ from agentctl.paths import reds_dir
 from agentctl.redunits import local_red
 from agentctl.landrun import run_watched, tool_env
 from agentctl.checkslot import check_slot
+from agentctl.ports import InboxSink
 
 
 def recheck_base(repo):
@@ -23,13 +24,13 @@ def recheck_base(repo):
     return git(repo, "commit-tree", empty, "-m", "agentctl recheck base").strip()
 
 
-def recheck_in_tree(repo, main, hook, tree, base, synth, failing, machine):
+def recheck_in_tree(repo, main, hook, tree, base, synth, failing, machine, *, inbox: InboxSink):
     """The hook of the recheck tree over base..synth with every check but the failing ones skipped: (rc, output)."""
     log_path = reds_dir("local", "recheck.log")
     os.makedirs(os.path.dirname(log_path), exist_ok=True)
     tree_hook = os.path.join(tree, os.path.relpath(hook, repo))
     print_error(f"local checks were recorded on an older main: rechecking {', '.join(failing)} on {remote()}/main {main[:10]}")
-    with check_slot(repo, f"local recheck {main[:10]}", "check", machine=machine) as slot:
+    with check_slot(repo, f"local recheck {main[:10]}", "check", machine=machine, inbox=inbox) as slot:
         env = {**slot.env(tool_env()), "PREPUSH_BASELINE_DIR": "",
                "PREPUSH_SKIP": " ".join(c for c in hook_checks(tree_hook) if c not in failing)}
         rc, out = run_watched([tree_hook, "--checks-only", f"{base}..{synth}"],

@@ -22,6 +22,6 @@ def red_subcommands(registry: Any, *, now: Callable[[], float], runs: RunsReader
             "claim": partial(red_cmd_lease, runs=runs), "beat": partial(red_cmd_lease, runs=runs),
             "release": partial(red_cmd_lease, runs=runs),
             "status": lambda a, st, o_r: red_status(st, getattr(a, "verbose", False), getattr(a, "live", False), now=now, text_of=status_text),
-            "auto": red_cmd_auto, "owner": lambda a, st, o_r: red_owner(a, st),
-            "fixer": lambda a, st, o_r: red_fixer(a, st), "unblame": partial(red_cmd_unblame, runs=runs),
-            "dispatch": partial(red_cmd_dispatch, runs=runs, blocker=blocker)}
+            "auto": red_cmd_auto, "owner": lambda a, st, o_r: red_owner(a, st, inbox=inbox),
+            "fixer": lambda a, st, o_r: red_fixer(a, st, inbox=inbox), "unblame": partial(red_cmd_unblame, runs=runs, inbox=inbox),
+            "dispatch": partial(red_cmd_dispatch, runs=runs, blocker=blocker, inbox=inbox)}

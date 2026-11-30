@@ -13,13 +13,10 @@ from agentctl.govknobs import knob_gov_evict_settle, knob_gov_idle_max, knob_gov
 from agentctl.pressure import gov_machine
 from agentctl.goveviction import gov_evict
 from agentctl.govwaiters import gov_waiters
+from agentctl.goverrors import GovTimeout
 
 
 GOV_REPORT = 600
-
-
-class GovTimeout(RuntimeError):
-    """The governor did not admit the work within its bound (audit #12: an unbounded wait hid a stuck queue entry)."""
 
 
 class GovWait:

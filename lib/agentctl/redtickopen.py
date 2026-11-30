@@ -9,20 +9,19 @@ from agentctl.red import red_settled_runs
 from agentctl.redopen import red_attach_obs, red_open
 from agentctl.redearly import early_attach, early_opened
 from agentctl.redtickstage import tick_stage
-from agentctl.clock import Clock
-from agentctl.ciruns import CiRuns
+from agentctl.ports import InboxSink, RunsReader, TimeSource
 
 
-def tick_open_reds(store: Any, o_r: Any, repo: Any, t: Any, obs: Any, acts: Any, *, clock: Clock, retired: dict[Any, Any], runs: CiRuns) -> Any:
+def tick_open_reds(store: Any, o_r: Any, repo: Any, t: Any, obs: Any, acts: Any, *, clock: TimeSource, retired: dict[Any, Any], runs: RunsReader, inbox: InboxSink) -> Any:
     """The store's active reds of the repo, each observed red attached to its red or opened as one (acts told)."""
     active = red_active_of(store, o_r)
     settled_of = functools.cache(lambda: red_settled_runs(store))
     for key, ob in (obs or {}).items():
-        tick_stage(key, lambda: open_observed(store, o_r, repo, t, key, ob, active, settled_of, acts, clock=clock, retired=retired, runs=runs))
+        tick_stage(key, lambda: open_observed(store, o_r, repo, t, key, ob, active, settled_of, acts, clock=clock, retired=retired, runs=runs, inbox=inbox))
     return active
 
 
-def open_observed(store: Any, o_r: Any, repo: Any, t: Any, key: Any, ob: Any, active: Any, settled_of: Any, acts: Any, *, clock: Clock, retired: dict[Any, Any], runs: CiRuns) -> Any:
+def open_observed(store: Any, o_r: Any, repo: Any, t: Any, key: Any, ob: Any, active: Any, settled_of: Any, acts: Any, *, clock: TimeSource, retired: dict[Any, Any], runs: RunsReader, inbox: InboxSink) -> Any:
     it = active.get(key)
     if it:
         active[key] = red_attach_obs(store, early_attach(store, it, ob, repo, o_r, t, acts), ob)
@@ -30,4 +29,4 @@ def open_observed(store: Any, o_r: Any, repo: Any, t: Any, key: Any, ob: Any, ac
             and not red_retired(o_r, {"red_kind": ob["red_kind"], "workflow": ob["workflow"],
                                       "last_run": ob["run"], "jobs": ob["jobs"]}, t,
                                       runs=runs, clock=clock, retired=retired):
-        active[key] = early_opened(red_open(store, ob, repo, t, o_r), acts)  # a retired check's run opens no red
+        active[key] = early_opened(red_open(store, ob, repo, t, o_r), acts, inbox=inbox)  # a retired check's run opens no red

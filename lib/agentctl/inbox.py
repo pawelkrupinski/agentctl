@@ -4,8 +4,9 @@
 import re
 import sys
 from typing import Any, Callable, List, Optional
-from agentctl.inboxentry import INBOX_COMMANDS, inbox_write
+from agentctl.inboxentry import INBOX_COMMANDS
 from agentctl.paths import tilde
+from agentctl.ports import InboxSink
 
 
 VERDICT_LINE = re.compile(r"^(LANDED \S+|NOT LANDED|WAITING \S+|QUEUED \S+|WATCH (OK|RED|UNKNOWN|STALLED)\b|run \S+#\d+: |file \S+: )")
@@ -83,7 +84,8 @@ def last_line(lines: List[str]) -> Optional[str]:
 class InboxRun:
     """One command run with its stdout and stderr teed: its verdict, however it ended, is written to the inbox once."""
 
-    def __init__(self, command: str, a: Any) -> None:
+    def __init__(self, command: str, a: Any, *, inbox: InboxSink) -> None:
+        self.inbox = inbox
         self.command, self.a = command, a
         self.waiting_line: List[str] = []
         self.tee = VerdictTee(sys.stdout, self.on_line)
@@ -93,7 +95,7 @@ class InboxRun:
 
     def on_line(self, line: str) -> None:
         if line.startswith(("WAITING ", "QUEUED ")):
-            inbox_write(self.command, line, [line], self.tee.tail, None, final=False)
+            self.inbox.write(self.command, line, [line], self.tee.tail, None, final=False)
             self.waiting_line.append(line)
 
     def run(self, handler: Callable[[Any], Any]) -> Any:
@@ -131,13 +133,13 @@ class InboxRun:
         verdict = self.verdict()
         if not (self.code == 0 and self.waiting_line and verdict == self.waiting_line[-1]):
             # land ended AT WAITING: its entry is written once
-            inbox_write(self.command, verdict, self.tee.verdicts, self.tee.tail, self.code,
+            self.inbox.write(self.command, verdict, self.tee.verdicts, self.tee.tail, self.code,
                         cwd=getattr(self.a, "inbox_cwd", None), reply=True)
 
 
-def with_inbox(command: str, handler: Callable[[Any], Any], a: Any) -> Any:
+def with_inbox(command: str, handler: Callable[[Any], Any], a: Any, *, inbox: InboxSink) -> Any:
     """Run handler(a) with its stdout teed; whatever way it ends, write its verdict to the inbox."""
-    return InboxRun(command, a).run(handler)
+    return InboxRun(command, a, inbox=inbox).run(handler)
 
 
 def entry_line(e):

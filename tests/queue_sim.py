@@ -606,7 +606,7 @@ class Sim:
                 "--coupling-plan": ratchet_plan,
                 "--quality-plan": ratchet_plan}.get(flag, lambda p: [])(paths)
 
-    def commit_fixes(self, repo, sha, store, runs=None):
+    def commit_fixes(self, repo, sha, store, runs=None, inbox=None):
         pid = self.commits.get(sha, (None, None))[1]
         return set(self.patches[pid].fixes) if pid else set()
 
@@ -695,7 +695,7 @@ class Sim:
         """What fails on the change's base: the open gate red's own test, in the gate's newest run (queuefailure)."""
         return {k: f"Main #{self.red_run}{A.GATE_RUN_WHERE}" for k in A.test_keys([MAIN_FAILS_LINE])} if self.reds else {}
 
-    def run_entry_checks(self, repo, d, e, tree, base, head, mode, cls, log_path, clock, st, own=None, machine=None):
+    def run_entry_checks(self, repo, d, e, tree, base, head, mode, cls, log_path, clock, st, own=None, machine=None, inbox=None):
         open_ = set(self.reds) | set(self.outside)
         red_fix = lambda x: bool({str(f) for f in x.get("fixes") or []} & open_)  # the simulation's truth
         if red_fix(e) and not tree.endswith("-wt-check-redfix"):
@@ -714,7 +714,7 @@ class Sim:
         ok, out = self.verdict(head, f"{mode} {head[:8]}")
         return ok, out, "in the simulation"
 
-    def batch_check(self, repo, d, tree, base, tip, clock, st, cls="check", depth="fast", runs=None, range_base=None, machine=None):
+    def batch_check(self, repo, d, tree, base, tip, clock, st, cls="check", depth="fast", runs=None, range_base=None, machine=None, inbox=None):
         self.batch_checks += 1
         self.local.task.block(self.rng.randint(*self.profile.get("verify_ticks", (1, 2))) if depth == "verify"
                               else self.rng.randint(*self.profile.get("batch_ticks", (2, 5))))
@@ -726,7 +726,7 @@ class Sim:
             raise Violation(f"(sim) run_watched step {step} is not modelled")
         sha = argv[3].split(":", 1)[0]
         commits = self.chain(self.main, sha)
-        if self.reds and A.must_wait(self.repo, commits, self.reds, self.store, tick_facts=case_context().caches.tick_facts, runs=case_context().runs, production=case_context().caches.production):
+        if self.reds and A.must_wait(self.repo, commits, self.reds, self.store, tick_facts=case_context().caches.tick_facts, runs=case_context().runs, production=case_context().caches.production, inbox=case_context().inbox):
             return 1, "pre-push: main is red: only a fix may land\n"
         if self.main not in self.anc(sha):
             return 1, " ! [rejected] main -> main (non-fast-forward)\n"
@@ -795,10 +795,10 @@ class Sim:
                 c.cid for c in self.changes if (self.entry(c) or {}).get("status") == "waiting")
         if e.get("status") not in ("queued", "checking"):
             self.violate("IX", f"an executor started for {eid}, which is {e.get('status')}")
-        self._spawn(f"check-{eid}", lambda: A.check_entry(repo, eid, *on_clock(self.sim_clock), machine=case_context().machine, missing_row_said=case_context().caches.missing_row_said, policy_said=case_context().caches.policy_said, production=case_context().caches.production, runs=case_context().runs, tick_facts=case_context().caches.tick_facts))
+        self._spawn(f"check-{eid}", lambda: A.check_entry(repo, eid, *on_clock(self.sim_clock), machine=case_context().machine, missing_row_said=case_context().caches.missing_row_said, policy_said=case_context().caches.policy_said, production=case_context().caches.production, runs=case_context().runs, tick_facts=case_context().caches.tick_facts, inbox=case_context().inbox))
 
     def spawn_batch_executor(self, repo, d, bid):
-        self._spawn(f"batch-{bid}", lambda: A.check_batch(repo, bid, *on_clock(self.sim_clock), machine=case_context().machine, runs=case_context().runs))
+        self._spawn(f"batch-{bid}", lambda: A.check_batch(repo, bid, *on_clock(self.sim_clock), machine=case_context().machine, runs=case_context().runs, inbox=case_context().inbox))
 
     def _spawn(self, name, fn):
         t = Task(self, name, fn)
@@ -1136,7 +1136,7 @@ class Sim:
                               machine=case_context().machine, missing_row_said=case_context().caches.missing_row_said,
                               never_green_at=case_context().caches.never_green_at, policy_said=case_context().caches.policy_said,
                               production=case_context().caches.production, retired=case_context().caches.retired,
-                              runs=case_context().runs, tick_facts=case_context().caches.tick_facts)  # a cancel never waits
+                              runs=case_context().runs, tick_facts=case_context().caches.tick_facts, inbox=case_context().inbox)  # a cancel never waits
 
     def records(self):
         """The queue's changes, as its readers see them (waitingdir.ChangeRecords: each change item's record, its state
@@ -1273,7 +1273,7 @@ class Sim:
             it = st.item("red", it["id"])
             if it["state"] != "leased":
                 it = A.red_move(st, it, "leased", "taken again")
-            A.red_lease_ended(st, it, st.get(A.red_lease(key)), None, self.clock[0], link_reads=case_context().caches.link_reads, runs=case_context().runs)
+            A.red_lease_ended(st, it, st.get(A.red_lease(key)), None, self.clock[0], link_reads=case_context().caches.link_reads, runs=case_context().runs, inbox=case_context().inbox)
 
     def check_launch_deaths(self):
         """L. IL: the launches of a red all died at launch of one cause: the red waits blocked (on the vault's lease for an
@@ -1305,7 +1305,7 @@ class Sim:
         real offer check (offerdispatch.offer_waits_why) asked for each of its offers -- a launch it lets through dies --,
         the open CRASH_LOOP conditions re-probed; then IN and IQ."""
         st, check = A.process_store(), self.crash_loop_check()
-        A.crash_loop_step(st, check)
+        A.crash_loop_step(st, check, inbox=case_context().inbox)
         for key, x in self.crash_loops.items():
             it = st.item("red", key)
             if it["state"] == "blocked-external" and x["lifts"] and self.tick - x["since"] >= x["lift_every"]:
@@ -1321,7 +1321,7 @@ class Sim:
             self.escalations.adopt(c)
             r = A.run_probe(check, c["probe"]["args"])
             if r.ok:
-                A.close_condition(c, r, st, registry(A))
+                A.close_condition(c, r, st, registry(A), inbox=case_context().inbox)
         self.check_crash_loops(st)
 
     def crash_loop_launch(self, st, key, off, x):
@@ -1338,7 +1338,7 @@ class Sim:
         it = st.item("red", key)
         if it["state"] != "leased":
             it = A.red_move(st, it, "leased", "taken again")
-        A.red_lease_ended(st, it, st.get(A.red_lease(key)), None, self.clock[0], link_reads=case_context().caches.link_reads, runs=case_context().runs)
+        A.red_lease_ended(st, it, st.get(A.red_lease(key)), None, self.clock[0], link_reads=case_context().caches.link_reads, runs=case_context().runs, inbox=case_context().inbox)
 
     def check_crash_loops(self, st):
         """IQ: every CRASH_LOOP condition is the owner's at once (an owner-only route: its inbox entry is his ask), or
@@ -1495,12 +1495,12 @@ class Sim:
                                 missing_row_said=case_context().caches.missing_row_said,
                                 overlap_known=case_context().caches.overlap_known, policy_said=case_context().caches.policy_said,
                                 production=case_context().caches.production, runs=case_context().runs,
-                                tick_facts=case_context().caches.tick_facts):
+                                tick_facts=case_context().caches.tick_facts, inbox=case_context().inbox):
             A.wlog(self.d, f"tick {self.tick}: {x}")
         for x in A.tick_batch(self.repo, self.d, *on_clock(self.sim_clock), identity_known=case_context().caches.identity_known,
                               kept_known=case_context().caches.kept_known, missing_row_said=case_context().caches.missing_row_said,
                               overlap_known=case_context().caches.overlap_known, production=case_context().caches.production,
-                              runs=case_context().runs, tick_facts=case_context().caches.tick_facts):
+                              runs=case_context().runs, tick_facts=case_context().caches.tick_facts, inbox=case_context().inbox):
             A.wlog(self.d, f"tick {self.tick}: {x}")
         if self.tick % 10 == 0:
             A.stats_pass(self.sim_clock, self.store, self.repo, self.d)
@@ -2040,7 +2040,7 @@ class SimEscalations:
         key = spec["key"]
         self.failing.add(key)
         c = A.open_condition(spec["condition"], spec["text"], A.run_probe(self.probe, {"key": key}), [], key=key,
-                             store=self.sim.store, grace=0)
+                             store=self.sim.store, grace=0, inbox=case_context().inbox)
         self.conditions[key] = {"id": c["id"], "kind": A.escalation_kind(c), "route": A.escalation_route(c),
                                 "agent": spec.get("agent", "clears"), "clears_on": spec.get("clears_on", 1),
                                 "owner": bool(spec.get("owner")),
@@ -2069,7 +2069,7 @@ class SimEscalations:
     def tick(self):
         """The dispatcher's pass, each live agent's work this tick, then the server's condition look (its owner
         escalations: conditiontick.py escalate_if_due)."""
-        A.escalation_pass(self.sim.store, self.sim.clock[0], self)
+        A.escalation_pass(self.sim.store, self.sim.clock[0], self, inbox=case_context().inbox)
         self.agents_work()
         for it in self.sim.store.items("condition", ["open"]):  # the server's escalation, as its recovery tick runs it
             A.escalate_if_due(self.sim.store, it, self.sim.clock[0])
@@ -2090,7 +2090,7 @@ class SimEscalations:
             if x["behaviour"] == "clears" and x["key"] in self.failing:
                 self.failing.discard(x["key"])
                 c = next(c for c in A.open_conditions(self.sim.store) if c["key"] == x["key"])
-                A.close_condition(c, A.run_probe(self.probe, {"key": x["key"]}), self.sim.store, registry(A))
+                A.close_condition(c, A.run_probe(self.probe, {"key": x["key"]}), self.sim.store, registry(A), inbox=case_context().inbox)
             x["over"] = True
 
     # the launcher (escalations.py EscalationLauncher)

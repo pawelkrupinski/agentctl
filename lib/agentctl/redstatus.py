@@ -7,11 +7,10 @@ from agentctl.repos import RED_PRIMARY, red_repo_short
 from agentctl.paths import state_root, tilde
 from agentctl.caches import StatusMemos
 from agentctl.machine import MachineProbe
-from agentctl.ciruns import CiRuns
-from agentctl.clock import Clock
 from agentctl.redfixinvariant import red_fix_liveness_line
 from agentctl.status import status_data
 from agentctl.revertnotes import revert_line
+from agentctl.ports import InboxSink, RunsReader, TimeSource
 
 
 def red_lines(reds: list[dict[str, Any]], verbose: bool) -> list[str]:
@@ -110,12 +109,12 @@ def owner_context_lines(o: dict[str, Any]) -> list[str]:
                f"({r.get('tokens')} tokens)" for r in (o.get("rollovers") or [])[-3:]])
 
 
-def red_status_text(store: Any, verbose: bool = False, *, clock: Clock, runs: CiRuns, machine: MachineProbe, status_memos: StatusMemos,
-                    tick_facts: dict[str, Any], production: dict[str, bool], identity_known: dict[Any, Any]) -> str:
+def red_status_text(store: Any, verbose: bool = False, *, clock: TimeSource, runs: RunsReader, machine: MachineProbe, status_memos: StatusMemos,
+                    tick_facts: dict[str, Any], production: dict[str, bool], identity_known: dict[Any, Any], inbox: InboxSink) -> str:
     """`agentctl red status`'s text, from the status model (its reds, families and dispatcher sections)."""
     t = store.clock() if hasattr(store, "clock") else clock.time()
     stalled = red_fix_liveness_line(store, t, clock=clock, runs=runs, tick_facts=tick_facts, production=production,
-                                    identity_known=identity_known)
+                                    identity_known=identity_known, inbox=inbox)
     return (f"{stalled}\n" if stalled else "") + render_red_status(status_data(store=store, now_=t, only=("reds", "families", "owners", "dispatcher",
                                                                     "untracked", "reverts"), machine=machine, memos=status_memos), verbose)
 

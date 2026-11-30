@@ -200,7 +200,7 @@ class WithInboxTest(unittest.TestCase):
                     raise value
                 try:
                     try:
-                        result = ["ok", A.with_inbox(command, handler, a)]
+                        result = ["ok", A.with_inbox(command, handler, a, inbox=case_context().inbox)]
                     except BaseException as e:
                         result = ["raised", type(e).__name__, str(e.code) if isinstance(e, SystemExit) else str(e)]
                     return [result, outer.getvalue(), errors.getvalue(), sys.stdout is outer, sys.stderr is errors]
@@ -324,7 +324,7 @@ class LandUntilDoneTest(unittest.TestCase):
         case.fake("landed_state", lambda rng, repo, main, head: cherry_state(A, rng.choice([(None, None), ([], []), (["c"], []), (["c"], ["d"])])))
         case.fake("until_done_finish", lambda rng, *a: rng.choice([0, 1]))
 
-        def enqueue(rng, repo, main_ref, sh, a, clock, store):
+        def enqueue(rng, repo, main_ref, sh, a, clock, store, inbox=None):
             a.queued_id = rng.choice([None, "e5", "e5"])
             return rng.choice([0, 0, 1])
         case.fake("enqueue", enqueue)
@@ -340,7 +340,7 @@ class LandUntilDoneTest(unittest.TestCase):
     def test_land_until_done(self):
         def run(A):
             def go(args, holder):
-                result = printing(holder, partial(A.land_until_done, fix_replay_proofs=case_context().caches.fix_replay_proofs, missing_row_said=case_context().caches.missing_row_said, runs=case_context().runs))(*args)
+                result = printing(holder, partial(A.land_until_done, fix_replay_proofs=case_context().caches.fix_replay_proofs, missing_row_said=case_context().caches.missing_row_said, runs=case_context().runs, inbox=case_context().inbox))(*args)
                 holder["case"].log.append(["a", sorted(vars(args[3]).items())])
                 return result
             return go
@@ -385,7 +385,7 @@ class OverlapHoldTest(unittest.TestCase):
             return shared, rng.choice([None, None, ["c.py"]]), rng.choice([None, None, ["r.py"], []])
         case.fake("overlap_of", overlap_of)
         case.fake("ordered_overlap", lambda rng, repo, theirs, mine: rng.choice([[], [], ["o.tsv"]]))
-        case.fake("backlog_batchable", lambda rng, st, repo, d, x, t, facts: rng.random() < 0.6)
+        case.fake("backlog_batchable", lambda rng, st, repo, d, x, t, facts, inbox=None: rng.random() < 0.6)
         return (Probe(case, "st"), "/repo", "/d", e, entries, {"f": 1}, 5.0, r.choice([None, {}, {"e1": "e2"}]))
 
     def test_overlap_hold(self):
@@ -394,7 +394,7 @@ class OverlapHoldTest(unittest.TestCase):
                                   batchable=lambda entry: A.backlog_batchable(
                                       st, repo, d, entry, t, facts, clock=case_context().clock,
                                       identity_known=case_context().caches.identity_known,
-                                      production=case_context().caches.production, runs=case_context().runs))
+                                      production=case_context().caches.production, runs=case_context().runs, inbox=case_context().inbox))
         check(self, "overlap_hold", self.build, lambda A: overlap_hold, 6000)
 
 

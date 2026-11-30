@@ -8,11 +8,11 @@ from agentctl.statemachines import machine_state
 from agentctl.timefmt import ts
 from agentctl.core import PROTECTED_BRANCHES, attempt, git
 from agentctl.procs import process_cwds
-from agentctl.inboxentry import inbox_write
 from agentctl.deletions import log_deletion
 from agentctl.worktrees import worktrees
 from agentctl.landedchange import change_state
 from agentctl.paths import recovery_dir, tilde
+from agentctl.ports import InboxSink
 
 
 # SUPERSEDED (the owner, 2026-10-31: movies-wt-ci-1/2/3 and -review were carried into ci-5 on 2026-10-30 -- rebased
@@ -178,7 +178,7 @@ def _drop_branch(repo: Any, branch: Any, head: Any, why: Any) -> Any:
     return f" and branch {branch} ({head[:10]})"
 
 
-def _supersede_one(repo: Any, store: Any, wt: Any, m: Any, dry_run: Any, did: Any) -> Any:
+def _supersede_one(repo: Any, store: Any, wt: Any, m: Any, dry_run: Any, did: Any, *, inbox: InboxSink) -> Any:
     """One open or landed mark's pass (see superseded_duty): what it did is appended to `did`; True when the mark changed."""
     name = os.path.basename(wt)
     try:
@@ -202,7 +202,7 @@ def _supersede_one(repo: Any, store: Any, wt: Any, m: Any, dry_run: Any, did: An
     if closed:
         m.update(state="closed", closed=ts(), why=why)
         did.append(f"superseded {name}: {m['by']} landed ({why}): {line}")
-        inbox_write("maintain", f"CLOSED {tilde(wt)}: superseded by {m['by']}, which landed ({why})",
+        inbox.write("maintain", f"CLOSED {tilde(wt)}: superseded by {m['by']}, which landed ({why})",
                     [], [line], 0, cwd=wt)
         return True
     if m.get("said") != line:
@@ -212,12 +212,12 @@ def _supersede_one(repo: Any, store: Any, wt: Any, m: Any, dry_run: Any, did: An
     return changed
 
 
-def superseded_duty(repo, store, dry_run=False):
+def superseded_duty(repo, store, dry_run=False, *, inbox: InboxSink):
     """One maintain pass over the marks: each successor read again; a landed one's worktree closed, a lapsed mark said
     (the orphan rules take it back). Returns what it did."""
     marks = superseded_marks()
     did: list[str] = []
-    changes = [_supersede_one(repo, store, wt, m, dry_run, did) for wt, m in sorted(marks.items())
+    changes = [_supersede_one(repo, store, wt, m, dry_run, did, inbox=inbox) for wt, m in sorted(marks.items())
                if m.get("state") in ("open", "landed")]
     if any(changes):
         write_json(superseded_path(), marks)

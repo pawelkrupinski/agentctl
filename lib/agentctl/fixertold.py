@@ -6,9 +6,9 @@ from typing import Any
 from agentctl.core import attempt
 from agentctl.procs import socket_host
 from agentctl.paths import tilde
-from agentctl.inboxentry import inbox_write
 from agentctl.fixersession import fixer_label
 from agentctl.fixerdispatchlog import dispatch_log
+from agentctl.ports import InboxSink
 
 
 def name_wrapper(store: Any, lease: Any, took: Any, p: Any, d: Any, wt: Any) -> Any:
@@ -22,17 +22,17 @@ def name_wrapper(store: Any, lease: Any, took: Any, p: Any, d: Any, wt: Any) -> 
                 None, catch=(Exception,), what="red dispatch: the lease's meta was not written")
 
 
-def announce(u: Any, num: Any, why: Any, cont: Any, rec: Any, p: Any, wt: Any) -> Any:
+def announce(u: Any, num: Any, why: Any, cont: Any, rec: Any, p: Any, wt: Any, *, inbox: InboxSink) -> Any:
     """The dispatch line of reds/dispatch.log, told to the inbox; returns it."""
     how = " (resumed)" if rec["resume"] else " (continuing)" if cont else ""
     line = dispatch_log(u, f"DISPATCHED{how} pid {p.pid} in {wt} ({why}); log {rec['log']}")
-    inbox_write("red", f"RED DISPATCHED: {u['workflow']} #{num} [{u.get('job')}] -> fixer session "
+    inbox.write("red", f"RED DISPATCHED: {u['workflow']} #{num} [{u.get('job')}] -> fixer session "
                        f"'{fixer_label({**rec, 'run': num})}' (`claude agents`) in {tilde(wt)} ({why})",
                 [], [], 0, cwd=wt)
     return line
 
 
-def told_unlanded(line: str, wt: Any, *, urgent: bool) -> None:
+def told_unlanded(line: str, wt: Any, *, urgent: bool, inbox: InboxSink) -> None:
     """What a fixer's worktree under LAND AS YOU GO tells the owner's inbox: its commits escalated (urgent: the line is its
     own report) or landed at last (the recovery), under the fixer's worktree."""
-    inbox_write("red fixer", line, [line] if urgent else [], [], 1 if urgent else 0, cwd=wt)
+    inbox.write("red fixer", line, [line] if urgent else [], [], 1 if urgent else 0, cwd=wt)

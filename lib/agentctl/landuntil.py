@@ -12,6 +12,7 @@ from agentctl.queuesubmit import take_delivery
 from agentctl.queuefollow import await_verdict, change_decided, landed_sha_of, verdict_still_holds
 from agentctl.queueenter import enqueue
 from agentctl.ciruns import CiRuns
+from agentctl.ports import InboxSink
 
 
 def print_not_landed(why: str) -> None:
@@ -28,7 +29,7 @@ def decided_while_away(repo: Any, main_ref: Any, head: Any, it: Any, store: Any)
     return 1
 
 
-def enqueue_until_done(repo: Any, main_ref: Any, sh: Any, a: Any, clock: Any, store: Any, *, fix_replay_proofs: dict[Any, Any], missing_row_said: set[str], runs: CiRuns) -> Any:
+def enqueue_until_done(repo: Any, main_ref: Any, sh: Any, a: Any, clock: Any, store: Any, *, fix_replay_proofs: dict[Any, Any], missing_row_said: set[str], runs: CiRuns, inbox: InboxSink) -> Any:
     """(None, rc) when the change needs no queue entry or none could be made, else (its new entry's id, None)."""
     git(repo, "fetch", "--quiet", remote(), "main", check=False)
     state = landed_state(repo, main_ref, "HEAD")
@@ -37,7 +38,7 @@ def enqueue_until_done(repo: Any, main_ref: Any, sh: Any, a: Any, clock: Any, st
         # nothing of its own left to land (it reached main another way, or there never was a commit)
         return None, until_done_finish(repo, "-", git(repo, "rev-parse", main_ref).strip(), a)
     a.until_done = True
-    rc = enqueue(repo, main_ref, sh, a, clock, store, fix_replay_proofs=fix_replay_proofs, missing_row_said=missing_row_said, runs=runs)
+    rc = enqueue(repo, main_ref, sh, a, clock, store, fix_replay_proofs=fix_replay_proofs, missing_row_said=missing_row_said, runs=runs, inbox=inbox)
     eid = getattr(a, "queued_id", None)
     if rc != 0 or not eid:
         print(next_command(repo, ""), flush=True)
@@ -45,7 +46,7 @@ def enqueue_until_done(repo: Any, main_ref: Any, sh: Any, a: Any, clock: Any, st
     return eid, None
 
 
-def until_done_entry(repo: Any, main_ref: Any, sh: Any, a: Any, clock: Any, store: Any, head: Any, it: Any, *, fix_replay_proofs: dict[Any, Any], missing_row_said: set[str], runs: CiRuns) -> Any:
+def until_done_entry(repo: Any, main_ref: Any, sh: Any, a: Any, clock: Any, store: Any, head: Any, it: Any, *, fix_replay_proofs: dict[Any, Any], missing_row_said: set[str], runs: CiRuns, inbox: InboxSink) -> Any:
     """The queue entry `land --until-done` waits on: (its id, None), or (None, rc) when land is decided here."""
     if it and it["state"] == "landed":
         return it["id"], None
@@ -54,7 +55,7 @@ def until_done_entry(repo: Any, main_ref: Any, sh: Any, a: Any, clock: Any, stor
     if it and not machine_state("change", it["state"]).terminal:
         print(f"RESUMING {it['id']} ({head[:10]}, {it['state']}): waiting for its verdict", flush=True)
         return it["id"], None
-    return enqueue_until_done(repo, main_ref, sh, a, clock, store, fix_replay_proofs=fix_replay_proofs, missing_row_said=missing_row_said, runs=runs)
+    return enqueue_until_done(repo, main_ref, sh, a, clock, store, fix_replay_proofs=fix_replay_proofs, missing_row_said=missing_row_said, runs=runs, inbox=inbox)
 
 
 def until_done_verdict(repo: Any, a: Any, clock: Any, store: Any, eid: Any, it: Any, t0: float, bound: float) -> Any:
@@ -75,13 +76,13 @@ def until_done_verdict(repo: Any, a: Any, clock: Any, store: Any, eid: Any, it: 
     return 2
 
 
-def land_until_done(repo, main_ref, sh, a, clock, store, *, fix_replay_proofs, missing_row_said, runs):
+def land_until_done(repo, main_ref, sh, a, clock, store, *, fix_replay_proofs, missing_row_said, runs, inbox: InboxSink):
     """`land --until-done` (LAND --UNTIL-DONE above)."""
     t0 = clock.time()
     bound = a.deadline if a.deadline is not None else knob_until_done_deadline()
     head = git(repo, "rev-parse", "HEAD").strip()
     it = own_change_item(repo, head, store)
-    eid, rc = until_done_entry(repo, main_ref, sh, a, clock, store, head, it, fix_replay_proofs=fix_replay_proofs, missing_row_said=missing_row_said, runs=runs)
+    eid, rc = until_done_entry(repo, main_ref, sh, a, clock, store, head, it, fix_replay_proofs=fix_replay_proofs, missing_row_said=missing_row_said, runs=runs, inbox=inbox)
     if rc is not None:
         return rc
     return until_done_verdict(repo, a, clock, store, eid, it, t0, bound)

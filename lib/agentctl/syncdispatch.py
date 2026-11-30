@@ -7,10 +7,10 @@ from agentctl.core import print_error, print_errors, run_bounded
 from agentctl.fixerdispatchblock import dispatch_off
 from agentctl.recordingpins import refresh_pinned_recording
 from agentctl.explorer import explorer_tick
-from agentctl.orphanreap import red_reap_orphans
 from agentctl.escalationsession import escalation_step
 from agentctl.offerdispatch import red_dispatcher
-from agentctl.redheldidle import red_renew_holders
+from agentctl.redtickstep import renew_and_reap
+from agentctl.ports import InboxSink
 
 
 class DispatchSteps:
@@ -18,22 +18,22 @@ class DispatchSteps:
     the process's bounded threads (Caches.bounded), `blocker_memo`: Caches.status.blocker."""
 
     def __init__(self, repo: str, o_r: str, store: Any, now: Callable[[], float], ran_at: dict[str, float],
-                 threads: dict[str, Any], blocker_memo: dict[Any, Any]):
+                 threads: dict[str, Any], blocker_memo: dict[Any, Any], *, inbox: InboxSink):
+        self.inbox = inbox
         self.repo, self.o_r, self.store, self.now = repo, o_r, store, now
         self.ran_at, self.threads, self.blocker_memo = ran_at, threads, blocker_memo
 
     def claims(self) -> None:
         """Every claim renewed by its worktree's activity; every fixer and owner lease held by no work revoked (red_reap_orphans)."""
-        red_renew_holders(self.store, self.now())
-        red_reap_orphans(self.store, self.now())
+        renew_and_reap(self.store, self.now(), inbox=self.inbox)
 
     def dispatch(self) -> list[str]:
         if dispatch_off():
             return []
-        return red_dispatcher(self.store, self.o_r, self.repo, self.now(), self.blocker_memo)
+        return red_dispatcher(self.store, self.o_r, self.repo, self.now(), self.blocker_memo, inbox=self.inbox)
 
     def escalations(self) -> None:
-        for x in escalation_step(self.store, self.now(), self.blocker_memo):
+        for x in escalation_step(self.store, self.now(), self.blocker_memo, inbox=self.inbox):
             print_error(f"escalation: {x}")
 
     def pins(self) -> None:

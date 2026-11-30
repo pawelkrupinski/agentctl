@@ -14,6 +14,7 @@ from agentctl.conditions import open_conditions
 from agentctl.batchitem import batch_move, current_batch
 from agentctl.tokenrecovery import note_missing_tokens
 from agentctl.conditiontick import recovery_tick
+from agentctl.ports import InboxSink
 
 
 def recover_tunnel_reset(cond, a, store):
@@ -36,15 +37,15 @@ def recover_clear_hold(cond: dict[str, Any] | None, a: dict[str, Any], st: Any) 
     return "the batch hold is lifted"
 
 
-def maybe_recovery_tick(store: Any, registry: ConditionRegistry, now: float, ran_at: dict[str, float]) -> None:
+def maybe_recovery_tick(store: Any, registry: ConditionRegistry, now: float, ran_at: dict[str, float], *, inbox: InboxSink) -> None:
     """A tick's recovery step at now (the tick's clock): the missing tokens' notes, then the condition machine's
     recheck at most every 5 s (ran_at: the process's throttles, Caches.ran_at)."""
-    note_missing_tokens(store)
+    note_missing_tokens(store, inbox=inbox)
     if now - ran_at.get("recovery", 0.0) < 5:
         return
     ran_at["recovery"] = now
 
-    recovery_tick(store, registry)
+    recovery_tick(store, registry, inbox=inbox)
 
 
 def _probe_report(c: Any) -> str:
@@ -68,9 +69,9 @@ def _condition_report(c: Any, t: Any) -> str:
             + f"  on recover: {', '.join(n for n, _x in c.get('on_recover') or []) or 'ack + gate dirty'}")
 
 
-def cmd_recover(a, store, registry: ConditionRegistry):
+def cmd_recover(a, store, registry: ConditionRegistry, *, inbox: InboxSink):
     if a.rcmd == "tick":
-        lines = recovery_tick(store, registry, force=True)
+        lines = recovery_tick(store, registry, force=True, inbox=inbox)
         print("\n".join(lines) if lines else "recover: nothing cleared")
         return 0
     cs = open_conditions(store)

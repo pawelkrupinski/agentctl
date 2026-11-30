@@ -39,4 +39,4 @@ def server_processor(repo: str, clock: Clock, store: Any, registry: ConditionReg
                              retired=retired, runs=runs, tick_facts=tick_facts, trailer_fixes=trailer_fixes,
                              zombies_seen=zombies_seen)
         return ProcessorLoop(repo, session.d, clock, store, session.own, session.drop, steps, "server", once, session.argv, bounded,
-                             step_errors, code_restart, write_snapshot).run()
+                             step_errors, code_restart, write_snapshot, inbox=inbox).run()

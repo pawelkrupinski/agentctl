@@ -3,7 +3,6 @@
 
 from agentctl.timefmt import ts
 from agentctl.agewords import fmt_age
-from agentctl.inboxentry import inbox_write
 from agentctl.inbox import INBOX_TAIL
 from agentctl.claudefiles import bg_transcript, fixer_verdict
 from agentctl.fixersession import bg_failure, bg_session, bg_stop, bg_turn, bg_turn_over
@@ -11,6 +10,7 @@ from agentctl.sessionroll import owner_turn_line
 from agentctl.ownerturn import GO_ON, OwnerTurn
 from agentctl.ownerkeep import OwnerLeases
 from agentctl.verdict import VerdictKind, verdict_kind
+from agentctl.ports import InboxSink
 from typing import Any, Callable
 
 
@@ -23,9 +23,9 @@ class OwnerTurnEnd:
     releases the turn's reds with it and stops the session."""
 
     def __init__(self, fam: str, turn: OwnerTurn, leases: OwnerLeases, *, cli: Any, wt: Any,
-                 now: Callable[[], float]) -> None:
+                 now: Callable[[], float], inbox: InboxSink) -> None:
         self.fam, self.turn, self.leases, self.cli, self.wt, self.now = fam, turn, leases, cli, wt, now
-        self.inbox = inbox_write  # also the wind-down's way to tell the owner
+        self.inbox = inbox  # also the wind-down's way to tell the owner
 
     def stop_session(self) -> None:
         """The turn's session stopped, if one is at work."""
@@ -86,7 +86,7 @@ class OwnerTurnEnd:
         outcome = verdict or outcome_if_none
         line = owner_turn_line(rec, self.fam, turn.turn, outcome)  # kept: a fresh session's handover names it
         landed = verdict_kind(outcome) == VerdictKind.LANDED
-        self.inbox("red fixer", line, [line], tail, 0 if landed else 1, cwd=self.wt)
+        self.inbox.write("red fixer", line, [line], tail, 0 if landed else 1, cwd=self.wt)
         self.leases.release_turn(turn.names, outcome, "\n".join(tail[-8:]))  # a one-red verdict to its red alone
         self.stop_session()  # THE TURN'S SESSION STOPPED (bg_spent): claude keeps its process on as a spare, and the next
         # turn's `--resume` of a running session starts a COPY -- one more per turn

@@ -214,7 +214,7 @@ class RedFixLandsFastTest(test_queue.QueueTest):
     def test_watchdog_wr_escalates_a_red_fix_waiting_on_green_or_queued_too_long(self):
         st = A.process_store()
         st.put_item("change", "c-fix", "waiting", {"fixes": ["7"], "submitted_at": A.epoch_now()})
-        ok, why = A.inv_wr(A.Clock(), st=st, reds={"7"}, runs=case_context().runs, tick_facts=case_context().caches.tick_facts, production=case_context().caches.production, identity_known=case_context().caches.identity_known)
+        ok, why = A.inv_wr(A.Clock(), st=st, reds={"7"}, runs=case_context().runs, tick_facts=case_context().caches.tick_facts, production=case_context().caches.production, identity_known=case_context().caches.identity_known, inbox=case_context().inbox)
         self.assertFalse(ok, why)
         self.assertIn("c-fix", why)
         self.assertIn("waiting for main to turn green", why)
@@ -223,11 +223,11 @@ class RedFixLandsFastTest(test_queue.QueueTest):
         st2 = A.Store(path=os.path.join(self.tmp.name, "store2.db"))
         st2.put_item("change", "c-slow", "queued", {"fixes": ["7"], "submitted_at": A.epoch_now() - 3600})
         st2.put_item("change", "c-plain", "waiting", {"submitted_at": A.epoch_now() - 3600})
-        ok, why = A.inv_wr(A.Clock(), st=st2, reds={"7"}, runs=case_context().runs, tick_facts=case_context().caches.tick_facts, production=case_context().caches.production, identity_known=case_context().caches.identity_known)
+        ok, why = A.inv_wr(A.Clock(), st=st2, reds={"7"}, runs=case_context().runs, tick_facts=case_context().caches.tick_facts, production=case_context().caches.production, identity_known=case_context().caches.identity_known, inbox=case_context().inbox)
         self.assertFalse(ok, why)
         self.assertIn("c-slow", why)
         self.assertNotIn("c-plain", why, "an ordinary change may wait for green")
-        ok, why = A.inv_wr(A.Clock(), st=st2, reds=set(), runs=case_context().runs, tick_facts=case_context().caches.tick_facts, production=case_context().caches.production, identity_known=case_context().caches.identity_known)
+        ok, why = A.inv_wr(A.Clock(), st=st2, reds=set(), runs=case_context().runs, tick_facts=case_context().caches.tick_facts, production=case_context().caches.production, identity_known=case_context().caches.identity_known, inbox=case_context().inbox)
         self.assertTrue(ok, "main green: no red fix to hold")
 
 

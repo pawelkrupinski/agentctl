@@ -2,13 +2,13 @@
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
 import os
+from typing import Any, Callable
 from agentctl.statefile import write_json
 from agentctl.timefmt import ts
 from agentctl.core import remote
 from agentctl.paths import reds_dir
 from agentctl.hookoutput import check_failures, check_passes
 from agentctl.redunits import local_red
-from agentctl.localleftovers import local_cleared
 from agentctl.locallock import local_lock
 from agentctl.localbaselineout import write_baseline_out
 
@@ -30,9 +30,9 @@ def note_local_red(main, fails, passes) -> None:
             os.unlink(reds_dir("local.json"))
 
 
-def apply_local_recheck(repo, main, rc, out):
+def apply_local_recheck(main: str, rc: Any, out: Any, cleared: Callable[[], Any]) -> Any:
     """Record a recheck's outcome (also what land's passing dry run does): still failing -> re-keyed to main; passed ->
-    cleared and released."""
+    `cleared` (localleftovers.local_cleared: released, FIX OK told)."""
     failing = dict(local_red().get("checks") or {})
     passes = check_passes(out)
     fails = check_failures(out) if rc else {}
@@ -43,6 +43,6 @@ def apply_local_recheck(repo, main, rc, out):
     note_local_red(main, fails, passes)
     if os.path.exists(reds_dir("local.json")):
         return [f"local checks still fail on {remote()}/main {main[:10]}: {', '.join(sorted(fails))}"]
-    return local_cleared(repo, main)
+    return cleared()
 
 

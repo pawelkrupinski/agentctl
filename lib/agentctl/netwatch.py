@@ -12,6 +12,7 @@ from agentctl.conditions import open_condition, run_probe
 from agentctl.tunnel import default_route
 from agentctl.recovery import recover_tunnel_reset
 from agentctl.recoveryprobes import probe_route
+from agentctl.ports import InboxSink
 
 
 # The laptop tunnel's launchd agent and its log: names it got before Forgejo was switched off (infra's plist; it now
@@ -37,19 +38,19 @@ def launchctl_kick():
         print_error(f"launchctl kickstart {TUNNEL_LABEL}: no answer in 30 s")
 
 
-def open_outage(store, kind, text, probe, on_recover, **kw):
+def open_outage(store, kind, text, probe, on_recover, *, inbox: InboxSink, **kw):
     """open_condition for the laptop's own network or tunnel outage -- which is also the store's (ci-runner's, through
     the tunnel): its inbox entry and this host's state are written whether the store answers or not, so the watch's
     state moves on (one note per outage) instead of raising out of it every cycle. The status line says the rest
     (NETWORK, STORE UNREACHABLE)."""
     try:
-        return open_condition(kind, text, probe, on_recover, store=store, **kw)
+        return open_condition(kind, text, probe, on_recover, store=store, inbox=inbox, **kw)
     except StoreUnavailable as e:
         print_error(f"{kind}: the store did not answer, the condition is not recorded there ({str(e)[:120]})")
         return None
 
 
-def network_watch(store: Any, seen: dict[str, Any], route: Any = None, kick: Any = None) -> str:
+def network_watch(store: Any, seen: dict[str, Any], route: Any = None, kick: Any = None, *, inbox: InboxSink) -> str:
     """React to the laptop's network changing (another Wi-Fi, a hotspot, back online): the tunnel's ssh rides the old
     route and would take ServerAlive's 30 s to notice, the gate line says UNREAD until the next read. A changed default
     route kickstarts the tunnel at once and marks the gate dirty. Returns 'changed', 'offline' or ''. seen: the
@@ -62,7 +63,7 @@ def network_watch(store: Any, seen: dict[str, Any], route: Any = None, kick: Any
     if r is None:
         print_error(f"the network went away (was {prev[0]} via {prev[1]})")
         open_outage(store, "NETWORK", f"NETWORK: offline (no default route; was {prev[0]} via {prev[1]})", run_probe(probe_route),
-                       [("tunnel_reset", {})], key="network-offline", inbox=False)  # the kick: below, on the way back
+                       [("tunnel_reset", {})], key="network-offline", write_entry=False, inbox=inbox)  # the kick: below, on the way back
         return "offline"
     print_error(f"the network {'is back' if prev is None else 'changed'} ({prev[0] if prev else '-'} via {prev[1] if prev else '-'} -> "
         f"{r[0]} via {r[1]}): "

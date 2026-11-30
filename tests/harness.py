@@ -237,12 +237,34 @@ class WiredRunner:
         return sys.modules["agentctl.procrunner"].process_runner().detached
 
 
-class WiredInbox:
-    """The case's inbox writer: inboxentry's inbox_write, looked up at each call, so what a test wired or faked
-    (`A.inbox_write = ...`) takes a context writer's entries as it takes every ambient writer's."""
+def case_inbox():
+    """The case's inbox writer: the composition root's (cliprocess.process_inbox) over the case's clock and the process's
+    store, as main builds it -- what a test hands as `inbox=` to what it calls directly (its context carries it)."""
+    return case_context().inbox
 
-    def write(self, *args, **kw):
-        return sys.modules["agentctl.inboxentry"].inbox_write(*args, **kw)
+
+def process_inbox():
+    mods = sys.modules
+    return mods["agentctl.cliprocess"].process_inbox(WiredClock(), mods["agentctl.store"].CurrentStore(
+        mods["agentctl.processstore"].process_store))
+
+
+def recording_inbox(route=None):
+    """THE IN-MEMORY INBOX (one fake for every test): the real InboxWriter -- the entry built, stamped and held to the
+    condition rule exactly as the process's -- whose route records each entry in `.entries` (then hands it to `route`,
+    when given) instead of the store; `.verdicts()` lists the verdicts written, `.said()` each entry's (command, verdict,
+    verdicts, tail, exit code)."""
+    mods = sys.modules
+    entries = []
+
+    def record(rec):
+        entries.append(rec)
+        return route(rec) if route else rec["id"]
+    inbox = mods["agentctl.inboxentry"].InboxWriter(mods["agentctl.conditions"].condition_guarded(record), WiredClock().time)
+    inbox.entries = entries
+    inbox.verdicts = lambda: [e["verdict"] for e in entries]
+    inbox.said = lambda: [(e["command"], e["verdict"], e["verdicts"], e["tail"], e["exit"]) for e in entries]
+    return inbox
 
 
 class WiredMachine:
@@ -257,7 +279,7 @@ class WiredMachine:
 def context_with(runs):
     """A Context over `runs` (a test's own CI reader, or a fake of it) and the case's wired collaborators."""
     return sys.modules["agentctl.context"].Context(runs=runs, clock=WiredClock(), runner=WiredRunner(),
-                                                   inbox=WiredInbox(), machine=WiredMachine(),
+                                                   inbox=process_inbox(), machine=WiredMachine(),
                                                    caches=sys.modules["agentctl.caches"].Caches())
 
 
@@ -269,23 +291,23 @@ def case_context():
 
 
 def _with_case(module, name, context_kws):
-    """agentctl.<module>.<name>(*args) with each of context_kws from the running test's context (runs and machine its
-    own, the rest its caches), as cli wires the call: a test names only what differs, its positional arguments. The
+    """agentctl.<module>.<name>(*args) with each of context_kws from the running test's context (runs, machine and inbox
+    its own, the rest its caches), as cli wires the call: a test names only what differs, its positional arguments. The
     function is looked up at each call, so what a test patched (`A.<name> = ...`) is what runs."""
     def call(*args):
         ctx = case_context()
-        kws = {k: getattr(ctx if k in ("runs", "machine") else ctx.caches, k) for k in context_kws}
+        kws = {k: getattr(ctx if k in ("runs", "machine", "inbox") else ctx.caches, k) for k in context_kws}
         return getattr(sys.modules[f"agentctl.{module}"], name)(*args, **kws)
     return call
 
 
 case_tick = _with_case("queuepush", "tick_changes", ("behind_said", "identity_known", "kept_known", "missing_row_said",
-                                                     "overlap_known", "policy_said", "production", "runs", "tick_facts"))
+                                                     "overlap_known", "policy_said", "production", "runs", "tick_facts", "inbox"))
 case_tick_batch = _with_case("batchtick", "tick_batch", ("identity_known", "kept_known", "missing_row_said",
-                                                         "overlap_known", "production", "runs", "tick_facts"))
+                                                         "overlap_known", "production", "runs", "tick_facts", "inbox"))
 case_check_entry = _with_case("checkround", "check_entry", ("machine", "missing_row_said", "policy_said", "production",
-                                                            "runs", "tick_facts"))
-case_push_change = _with_case("queuediff", "push_change", ("missing_row_said", "production", "runs", "tick_facts"))
+                                                            "runs", "tick_facts", "inbox"))
+case_push_change = _with_case("queuediff", "push_change", ("missing_row_said", "production", "runs", "tick_facts", "inbox"))
 
 
 def case_inputs(clock, store):
@@ -293,7 +315,7 @@ def case_inputs(clock, store):
     ctx, caches = case_context(), case_context().caches
     return sys.modules["agentctl.invariantinputs"].InvariantInputs(
         clock, store, ctx.machine, ctx.runs, caches.tick_facts, caches.landed_looked, caches.link_reads, caches.production,
-        caches.identity_known)
+        caches.identity_known, ctx.inbox)
 
 
 def _reset_process_state():

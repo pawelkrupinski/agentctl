@@ -46,4 +46,4 @@ def gate_steps(repo: str, store: Any, registry: ConditionRegistry, clock: Clock,
                 link_reads=link_reads, machine=machine, main_fetched=main_fetched, missing_row_said=missing_row_said,
                 never_green_at=never_green_at, others_said=others_said, ran_at=ran_at, retired=retired, runs=runs,
                 trailer_fixes=trailer_fixes)),
-            ("recovery", lambda: maybe_recovery_tick(store, registry, clock.time(), ran_at)))
+            ("recovery", lambda: maybe_recovery_tick(store, registry, clock.time(), ran_at, inbox=inbox)))

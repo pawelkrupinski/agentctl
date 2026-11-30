@@ -3,7 +3,6 @@
 
 from agentctl.blameknobs import knob_blame_max, knob_blame_probes
 from agentctl.agewords import fmt_age
-from agentctl.inboxentry import inbox_write
 from agentctl.lander import blame_change_name, blame_decision
 from agentctl.blameopen import CONVERGENCE_FLOWS
 from agentctl.redrecord import red_what
@@ -13,6 +12,7 @@ import re
 from typing import Any
 from agentctl.blameprobe import blame_boundary, blame_probe_start
 from agentctl.blameverdict import blame_probe_result, blame_probe_stop
+from agentctl.ports import InboxSink
 
 
 def blame_next(b):
@@ -71,7 +71,7 @@ def blame_apply(b, i, v):
     return b, None
 
 
-def _blame_confirmed(store: Any, it: Any, b: Any, k: Any, t: Any) -> Any:
+def _blame_confirmed(store: Any, it: Any, b: Any, k: Any, t: Any, *, inbox: InboxSink) -> Any:
     """The culprit is group k: recorded, announced, and the red offered again with the tier its decision gives."""
     d, g = it["data"], b["groups"][k]
     b = dict(b, state="confirmed", culprit=k, parent=blame_boundary(b, k), decided_at=t,
@@ -80,13 +80,13 @@ def _blame_confirmed(store: Any, it: Any, b: Any, k: Any, t: Any) -> Any:
     line = (f"RED BLAME: {red_what(d)}: the culprit is {blame_change_name(g)} "
             f"({', '.join(c[:10] for c in g['commits'][:5])}, {g.get('subject') or ''!s:.80}), {text}: its parent "
             f"{b['parent'][:10]} passes the same check, its end fails ({b['evidence'][:200]})")
-    inbox_write("red", line, [line], [], 0)
+    inbox.write("red", line, [line], [], 0)
     red_dispatch_log(d, line)
     red_offer(store, it, line, data={"blame": b}, quiet=True)
     return [line]
 
 
-def blame_finish(store, it, b, why, t):
+def blame_finish(store, it, b, why, t, *, inbox: InboxSink):
     """The search decided: confirmed (lo and hi adjacent), or undetermined with why. The red is offered again with the
     tier the decision gives (red_offer). Returns the act lines."""
     d = it["data"]
@@ -98,7 +98,7 @@ def blame_finish(store, it, b, why, t):
         if g.get("bot"):
             why = f"the culprit {g['commits'][0][:10]} is a bot's change ({g.get('author')}): never reverted"
         else:
-            return _blame_confirmed(store, it, b, k, t)
+            return _blame_confirmed(store, it, b, k, t, inbox=inbox)
     b = dict(b, state="undetermined", why=why, decided_at=t)
     line = f"RED BLAME: {red_what(d)}: no culprit determined ({why}): the normal fixer flow"
     red_dispatch_log(d, line)
@@ -139,7 +139,7 @@ def blame_unproven(d, b):
     return _parent_unproven(b)
 
 
-def blame_step(store: Any, it: dict[str, Any], repo: Any, o_r: Any, t: float) -> Any:
+def blame_step(store: Any, it: dict[str, Any], repo: Any, o_r: Any, t: float, *, inbox: InboxSink) -> Any:
     """One step of a probing red's culprit search (the red tick, before its offer step). Returns act lines, or None when
     the red is not probing."""
     b = it["data"].get("blame") or {}
@@ -147,7 +147,7 @@ def blame_step(store: Any, it: dict[str, Any], repo: Any, o_r: Any, t: float) ->
         return None
     if t - float(b.get("since") or t) > knob_blame_max():
         blame_probe_stop(b.get("probe"))
-        return blame_finish(store, it, b, f"no decision in {fmt_age(t - float(b['since']))}", t)
+        return blame_finish(store, it, b, f"no decision in {fmt_age(t - float(b['since']))}", t, inbox=inbox)
     p = b.get("probe")
     if p:
         v = blame_probe_result(p, t)
@@ -155,27 +155,27 @@ def blame_step(store: Any, it: dict[str, Any], repo: Any, o_r: Any, t: float) ->
             return []
         b, why = blame_apply(b, p["boundary"], v)
         if why:
-            return blame_finish(store, it, b, why, t)
-    return _blame_search(store, it, repo, o_r, t, b)
+            return blame_finish(store, it, b, why, t, inbox=inbox)
+    return _blame_search(store, it, repo, o_r, t, b, inbox=inbox)
 
 
-def _blame_search(store: Any, it: Any, repo: Any, o_r: Any, t: Any, b: Any) -> Any:
+def _blame_search(store: Any, it: Any, repo: Any, o_r: Any, t: Any, b: Any, *, inbox: InboxSink) -> Any:
     """The search from boundary to boundary: each one a stored run decides (blame_free), else a CI probe is started (the
     step's lines) or the search ends (blame_finish)."""
     d = it["data"]
     while True:
         i = blame_next(b)
         if i is None:
-            return blame_finish(store, it, b, None, t)
+            return blame_finish(store, it, b, None, t, inbox=inbox)
         v = blame_free(o_r, d, b, i, b.get("runs"))
         if v:
             b, why = blame_apply(b, i, v)
             if why:
-                return blame_finish(store, it, b, why, t)
+                return blame_finish(store, it, b, why, t, inbox=inbox)
             continue
         why = _blame_unprobeable(d, b, i)
         if why:
-            return blame_finish(store, it, b, why, t)
+            return blame_finish(store, it, b, why, t, inbox=inbox)
         return _blame_probe_line(store, it, repo, o_r, b, i)
 
 

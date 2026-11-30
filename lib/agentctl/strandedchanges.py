@@ -6,9 +6,10 @@ from agentctl.statemachines import machine_state, open_items
 from agentctl.repos import movies_repo_path
 from agentctl.waitingdir import ChangeRecords, waiting_state
 from agentctl.conditions import open_condition, run_probe
+from agentctl.ports import InboxSink
 
 
-def stranded_changes(repo, d, store, now_ = None):
+def stranded_changes(repo, d, store, now_ = None, *, inbox: InboxSink):
     """THE SERVER'S: each open store change item its queue (d) has no entry for -- no source, nothing will ever check,
     push or close it -- opens a STRANDED CHANGE condition naming it; its probe (the item closed, or an entry for it)
     closes it. Returns the ids."""
@@ -25,7 +26,7 @@ def stranded_changes(repo, d, store, now_ = None):
                            f"{str(dd.get('head') or '?')[:10]}, {dd.get('worktree') or '?'}): no queue entry carries it, "
                            "so nothing checks, pushes or closes it. Landed: it closes itself once a clone with its "
                            f"commits sees them on main. Else `agentctl land cancel {it['id']}`, and land it again.",
-                           r, [], key=f"change-stranded-{it['id']}", store=st)
+                           r, [], key=f"change-stranded-{it['id']}", store=st, inbox=inbox)
             out.append(it["id"])
     return out
 

@@ -13,18 +13,20 @@ from agentctl.orphanalert import orphan_escalate
 from agentctl.orphansubmit import submit_orphan
 from agentctl.orphanledger import Orphan, OrphanLedger
 from agentctl.orphanalert import orphan_fixer_told
+from agentctl.ports import InboxSink
 
 
 class OrphanFollowUp:
     """The pass's second half: an orphan that was acted on, or that goes straight to a person (escalate)."""
 
-    def __init__(self, store: Any, repo: str, ledger: OrphanLedger, lands: Any) -> None:
+    def __init__(self, store: Any, repo: str, ledger: OrphanLedger, lands: Any, *, inbox: InboxSink) -> None:
+        self.inbox = inbox
         self.store, self.repo, self.ledger, self.lands = store, repo, ledger, lands
 
     def escalate(self, o: Orphan, what: str, verdict: Optional[str]) -> None:
         """No action taken (what says why): UNLANDED ORPHAN, to a person."""
         o.rec["actions"].append({"at": ts(), "what": what})
-        self.ledger.did += orphan_escalate(self.store, self.repo, o.wt, o.name, o.commits, o.key, o.rec, verdict)
+        self.ledger.did += orphan_escalate(self.store, self.repo, o.wt, o.name, o.commits, o.key, o.rec, verdict, inbox=self.inbox)
 
     def after_action(self, o: Orphan) -> None:
         """Its action had its verdict: infra (submitted again), else, its time up, one fixer, then a person."""
@@ -55,7 +57,7 @@ class OrphanFollowUp:
         if not self.ledger.spend():
             return
         o.rec["infra_retries"] = n + 1
-        submit_orphan(self.store, self.repo, o, n + 2, infra=after[:200])
+        submit_orphan(self.store, self.repo, o, n + 2, infra=after[:200], inbox=self.inbox)
         self.ledger.did.append(f"orphan {o.name}: submit again (its last try failed on infra: {after[:120]})")
 
     def _fixer_or_person(self, o: Orphan, real: Optional[str]) -> None:
@@ -66,14 +68,14 @@ class OrphanFollowUp:
             return
         if rw in self.ledger.fixers and o.rec["actions"][-1]["what"] != "fixer":
             o.rec["actions"].append({"at": ts(), "what": "fixer (ended unlanded)", "msg": self.ledger.fixers[rw].get("msg")})
-        self.ledger.did += orphan_escalate(self.store, self.repo, o.wt, o.name, o.commits, o.key, o.rec, real)
+        self.ledger.did += orphan_escalate(self.store, self.repo, o.wt, o.name, o.commits, o.key, o.rec, real, inbox=self.inbox)
 
     def _fixer(self, o: Orphan, rw: str, real: str) -> None:
         if self.ledger.fixer_sent or len(orphan_fixers_alive()) >= knob_orphan_fixers():
             self.ledger.did.append(f"orphan {o.name}: a fixer waits for a free slot ({real[:80]})")
             return
         _ok, line = orphan_dispatch(self.repo, o.wt, o.name, real)
-        orphan_fixer_told(o.wt, o.name, real)
+        orphan_fixer_told(o.wt, o.name, real, inbox=self.inbox)
         o.rec["actions"].append({"at": ts(), "what": "fixer", "msg": line})
         self.ledger.fixers[rw] = {"at": ts(), "key": o.key, "msg": line, "verdict": real[:300]}
         self.ledger.fixers_changed = self.ledger.fixer_sent = True
