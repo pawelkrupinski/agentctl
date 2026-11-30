@@ -64,7 +64,6 @@ pyright-errors	ciwhy	49
 pyright-errors	classify	1
 pyright-errors	cleanuppass	2
 pyright-errors	cliops	2
-pyright-errors	cliprocess	1
 pyright-errors	cloneheal	41
 pyright-errors	clones	3
 pyright-errors	coderestart	5
@@ -122,7 +121,6 @@ pyright-errors	identitychange	16
 pyright-errors	inbox	14
 pyright-errors	inboxacknowledge	4
 pyright-errors	inboxcli	8
-pyright-errors	inboxentry	1
 pyright-errors	inboxwait	7
 pyright-errors	invariantduties	1
 pyright-errors	invariantmachine	3

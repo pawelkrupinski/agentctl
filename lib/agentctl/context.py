@@ -16,8 +16,8 @@ from agentctl.machine import MachineProbe
 class Context:
     """The collaborators a call tree reaches that are no parameter of their own: runs, the process's one reader of CI
     runs and jobs (what it read is kept for the process: every reader in a tick or a command sees one listing); clock,
-    the process's clock, runner, its process runner, and inbox, its inbox writer (the ones clock.wire_clock,
-    procrunner.wire_runner and inboxentry.wire_inbox_writer wire for the readers no context reaches yet), machine,
+    the process's clock, runner, its process runner (the ones clock.wire_clock and procrunner.wire_runner wire for
+    the readers no context reaches yet), and inbox, its inbox writer (no locator: every writer takes it), machine,
     the machine it runs on, and caches, the process's memos (caches.py)."""
     runs: CiRuns
     clock: Clock

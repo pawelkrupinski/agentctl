@@ -22,7 +22,7 @@ from typing import Any
 # ~930 noise ("fix root causes, make structural fixes"). THE ROOT CAUSE: alerts were emitted per EVENT, from many call
 # sites (queue, slots, red, fixer, watchdog...), with no single model of WHO must act on WHAT -- so every retry, offer
 # deadline, watch fan-out or tick re-alerted the owner. NOW every inbox entry goes through ONE router (alert_route) on
-# its way in -- inbox_write and the event projector both call alert_write -- and:
+# its way in -- the inbox writer (inboxentry.InboxWriter) and the event projector both call alert_write -- and:
 #   1. every alert is keyed by an ITEM (a red, a change's worktree, a condition, a run an author watched...) and has an
 #      AUDIENCE: `author` (the change's/worktree's session), `fixer` (the red's holder, the machinery that self-repairs),
 #      `owner`, or `info` (no alert). Only owner-audience alerts reach the owner's `inbox wait`, the notifier and the

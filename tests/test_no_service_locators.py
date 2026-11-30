@@ -3,7 +3,7 @@ through constructors and parameters; no module keeps a collaborator in a global 
 a getter reads. This test finds every `def wire_*` and holds them to FROZEN, the ones still to be removed: a NEW
 one fails, and so does a name left in FROZEN after its code is gone (the list only falls). Each one left has its
 AMBIENT READERS -- the modules and functions calling its getter instead of taking the collaborator (a `ctx.clock`,
-`ctx.runner`, `ctx.inbox`, or a parameter) -- held to READER_CEILINGS, which only fall: a new ambient reader fails, and
+`ctx.runner`, or a parameter) -- held to READER_CEILINGS, which only fall: a new ambient reader fails, and
 so does a ceiling left above its count (lower it). A module-level cell some
 other function writes is the design rules' `state` row (quality/design-baseline.tsv), frozen there."""
 import ast, os, sys, unittest
@@ -21,22 +21,19 @@ COMPOSITION_ROOT = ("cli", "cliprocess", "cliwiring")
 FROZEN = {
     "clock.wire_clock": "281 `epoch_now()` readers take the clock (the clock migration)",
     "procrunner.wire_runner": "72 `process_runner()` readers take the runner",
-    "inboxentry.wire_inbox_writer": "36 modules that write an inbox entry take the writer",
 }
 
 # locator -> (its module, the getters that read its cell)
 GETTERS = {
     "clock.wire_clock": ("clock", ("epoch_now",)),
     "procrunner.wire_runner": ("procrunner", ("process_runner",)),
-    "inboxentry.wire_inbox_writer": ("inboxentry", ("inbox_write", "write_inbox_entry")),
 }
 
 # locator -> (modules, functions) reading it ambiently: frozen ceilings, which only fall (2026-11-27: the Context fold,
 # docs/design/contexts.md -- every reader holding a `ctx` reads its field instead)
 READER_CEILINGS = {
-    "clock.wire_clock": (83, 117),
+    "clock.wire_clock": (82, 116),
     "procrunner.wire_runner": (39, 52),
-    "inboxentry.wire_inbox_writer": (0, 0),
 }
 
 
@@ -109,9 +106,9 @@ class NoServiceLocators(unittest.TestCase):
     def test_a_new_ambient_reader_is_counted(self):
         sources = library_sources()
         before = reader_counts(sources)
-        sources["newreader"] = ("from agentctl.clock import epoch_now\nfrom agentctl.inboxentry import inbox_write\n"
+        sources["newreader"] = ("from agentctl.clock import epoch_now\n"
                                 "from agentctl.procrunner import process_runner\n\n\ndef reads():\n"
-                                "    return epoch_now(), process_runner(), inbox_write\n")
+                                "    return epoch_now(), process_runner()\n")
         after = reader_counts(sources)
         for locator, (modules, functions) in before.items():
             self.assertEqual(after[locator], (modules + 1, functions + 1), locator)

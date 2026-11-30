@@ -1,4 +1,4 @@
-# agentctl, part `inboxentry`: the inbox entry: its directory, the kinds a verdict names, who wrote it, and inbox_write, which hands a built entry to the writer the composition root wired (the alert router).
+# agentctl, part `inboxentry`: the inbox entry: its directory, the kinds a verdict names, who wrote it, and the InboxWriter that builds one and hands it to its route (the alert router the composition root gives it).
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
 import datetime as dt
@@ -6,9 +6,7 @@ import itertools
 import os
 import re
 import sys
-import time
 from typing import Any, Callable
-from agentctl.clock import epoch_now
 from agentctl.ids import stamp
 from agentctl.timefmt import iso_at
 from agentctl.core import print_error
@@ -83,10 +81,11 @@ _inbox_seq = itertools.count()  # a clock that stands still (a test's) must not 
 class InboxWriter:
     """THE INBOX WRITER: an entry built here is routed and merged by the alert model (`route`: alerts.py alert_write,
     which reads the store, the reds and their owners -- far above this module) and stamped with `now`, the process's
-    clock. cli, the composition root, builds the one a process uses: the process's Context carries it (`ctx.inbox`), and
-    wire_inbox_writer makes it the one inbox_write reaches for the writers no context reaches yet. Unrouted -- a module
-    loaded on its own -- nothing is written (review 2026-11-26: it was written as a plain file, a second write path with
-    no routing and no merge): a RuntimeError says the root was skipped."""
+    clock. cli, the composition root, builds the one a process uses (cliprocess.process_inbox) and hands it down as a
+    parameter, `inbox` (ports.InboxSink), to every writer -- there is no process-wide one (2026-11-30). A test's is the
+    same class over a recording route (tests/harness.py recording_inbox). Unrouted, nothing is written (review
+    2026-11-26: it was written as a plain file, a second write path with no routing and no merge): a RuntimeError says
+    the root was skipped."""
 
     def __init__(self, route: Callable[[dict[str, Any]], Any] | None, now: Callable[[], float]) -> None:
         self.route, self.now = route, now
@@ -129,25 +128,3 @@ class InboxWriter:
         except OSError as e:
             print_error(f"could not write the inbox entry ({e})")
             return None
-
-
-# The process's inbox writer, for a writer no context reaches: unrouted, stamped by the process's clock, until wired.
-_process_inbox: list[InboxWriter] = [InboxWriter(None, epoch_now)]
-
-
-def wire_inbox_writer(inbox: InboxWriter) -> None:
-    _process_inbox[:] = [inbox]
-
-
-def write_inbox_entry(rec: dict[str, Any]) -> Any:
-    """rec into the inbox through the process's writer (InboxWriter.deliver)."""
-    return _process_inbox[0].deliver(rec)
-
-
-def inbox_write(command: str, verdict: Any, verdicts: Any, tail: Any, exit_code: Any, final: bool = True,
-                cwd: str | None = None, reply: bool = False, item: Any = None) -> Any:
-    """One inbox entry through the process's writer (InboxWriter.write)."""
-    return _process_inbox[0].write(command, verdict, verdicts, tail, exit_code, final=final, cwd=cwd, reply=reply,
-                                   item=item)
-
-

@@ -1,13 +1,12 @@
-# agentctl, part `cliprocess`: what a process wires about its own store and clock around a command: the command's store (bounded for a command someone waits on), the inbox writer and the clock, and the command's run inside its inbox entry
+# agentctl, part `cliprocess`: what a process wires about its own store and clock around a command: the command's store (bounded for a command someone waits on), the clock it wires and the inbox writer it builds, and the command's run inside its inbox entry
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
 import argparse
-import time
 from functools import partial
 from typing import Any
 from agentctl.clock import Clock, wire_clock
 from agentctl.actors import process_actor
-from agentctl.inboxentry import InboxWriter, wire_inbox_writer
+from agentctl.inboxentry import InboxWriter
 from agentctl.conditions import condition_guarded
 from agentctl.store import CurrentStore
 from agentctl.processstore import process_store
@@ -37,12 +36,10 @@ def process_inbox(clock: Clock, store: Any) -> InboxWriter:
 
 
 def wire_collaborators(clock: Clock, store: Any) -> InboxWriter:
-    """The process's clock and the inbox writer, wired with main's; at import, with the wall's clock and the process's
-    store, for a use before any main. Returns the inbox writer wired (main's context carries it)."""
+    """The process's clock, wired with main's (at import, the wall's, for a use before any main), and the process's
+    inbox writer over it and the store, which main's context carries and hands down (no locator keeps it)."""
     wire_clock(clock)
-    inbox = process_inbox(clock, store)
-    wire_inbox_writer(inbox)
-    return inbox
+    return process_inbox(clock, store)
 
 
 wire_collaborators(Clock(), CurrentStore(process_store))

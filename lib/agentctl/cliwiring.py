@@ -19,7 +19,7 @@ def process_context(clock: Clock, runner: ProcessRunner, inbox: InboxWriter, mac
 
 
 def wire_process(clock: Clock, runner: ProcessRunner, store: Any) -> Context:
-    """Wires the process's clock, inbox writer and process runner, and returns the Context carrying them."""
+    """Wires the process's clock and process runner, builds its inbox writer, and returns the Context carrying them."""
     inbox = wire_collaborators(clock, store)
     wire_runner(runner)
     return process_context(clock, runner, inbox, process_machine())
