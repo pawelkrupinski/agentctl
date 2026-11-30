@@ -342,13 +342,18 @@ def check(spec: Spec, current: Rows, ranges: List[str]) -> bool:
     return ok
 
 
-def update(spec: Spec, current: Rows) -> None:
+def baseline_text(spec: Spec, current: Rows) -> str:
+    """The baseline `update` writes: the header, each kind's limit, then its held rows, sorted."""
     lines = [spec.header] + [f"limit\t{kind}\t{show(limit_of(current, kind))}" for kind in spec.kinds]
     for kind in spec.kinds:
         lines += [f"{kind}\t{key}\t{show(value)}" for key, value in sorted(of_kind(spec, current, kind).items())]
+    return "\n".join(lines) + "\n"
+
+
+def update(spec: Spec, current: Rows) -> None:
     os.makedirs(os.path.dirname(spec.baseline) or ".", exist_ok=True)
     with open(spec.baseline, "w") as f:
-        f.write("\n".join(lines) + "\n")
+        f.write(baseline_text(spec, current))
     print(f"{spec.tool}: wrote {spec.baseline} -- a rise is committed with its kind's trailer")
 
 
