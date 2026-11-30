@@ -71,6 +71,15 @@ def claude_limit(text: object) -> str | None:
     return " ".join(m.group(0).split())[:200] if m else None
 
 
+def launch_limit(outcome: object, notes: object) -> str | None:
+    """claude_limit of an ended launch's outcome and notes -- None when the outcome is a fixer's verdict (FIXER_VERDICT):
+    a fixer that ended LANDED / DIAGNOSED / GAVE UP ran, whatever limit its words name (an external API's `rate limit
+    exceeded` is a common red's cause)."""
+    if FIXER_VERDICT.match(str(outcome or "")):
+        return None
+    return claude_limit(f"{outcome or ''}\n{notes or ''}")
+
+
 def limit_zone(name: str | None) -> dt.tzinfo | None:
     """The zone a limit line names (`(Europe/Warsaw)`, `(UTC)`), None for none or one unknown here (local time)."""
     try:

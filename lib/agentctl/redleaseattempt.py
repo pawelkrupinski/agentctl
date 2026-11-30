@@ -5,7 +5,7 @@ import os
 import re
 from typing import Any
 from agentctl.core import remote
-from agentctl.claudefiles import claude_limit, claude_limit_reset
+from agentctl.claudefiles import claude_limit_reset, launch_limit
 from agentctl.allowedpaths import allowed_path
 from agentctl.ports import RunsReader
 from agentctl.onmain import landed_state
@@ -27,7 +27,7 @@ def red_end_outcome(h: dict[str, Any], m: dict[str, Any], row: Any, t: float) ->
     """The ended lease's outcome `h` as the ladder reads it: a launch on claude's spent usage limit is LIMITED (no
     attempt, no crash: the time it resets is returned, the red's next dispatch), a quick end with no verdict NOT STARTED."""
     end = float(m.get("released_at") or t)
-    limit = claude_limit(f"{h['outcome']}\n{h.get('notes') or ''}")
+    limit = launch_limit(h["outcome"], h.get("notes"))
     if limit:  # THE ACCOUNT'S USAGE LIMIT IS SPENT: dispatched again once it resets
         h["outcome"] = f"LIMITED: claude's usage limit is spent ({limit}); the fixer launches again when it resets"
         return claude_limit_reset(limit, end)

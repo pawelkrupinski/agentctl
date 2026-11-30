@@ -507,6 +507,19 @@ class UsageLimitTest(CrashLoopBase):
         self.assertTrue(it["data"]["history"][-1]["outcome"].startswith("LIMITED: "), it["data"]["history"][-1])
         self.assertEqual(len(A.red_crash_streak(it["data"])), 0)
 
+    def test_a_fixers_verdict_naming_a_rate_limit_is_kept(self):
+        """86a4eda7 read the limit in any outcome or notes: a fixer's `DIAGNOSED: TMDB rate limit exceeded ...` (an
+        external API's limit, a common red here) or a LANDED whose notes said so became LIMITED -- the verdict lost, no
+        attempt counted, the landed fix never verified."""
+        for h in ({"outcome": "DIAGNOSED: the scraper's TMDB rate limit exceeded at 40 req/s", "notes": ""},
+                  {"outcome": "LANDED 8d06b1a5ab", "notes": "the probe saw: rate limit exceeded, retried with backoff"},
+                  {"outcome": "GAVE UP: no reproducer", "notes": LIMIT}):
+            before = h["outcome"]
+            self.assertIsNone(A.red_end_outcome(h, {"released_at": 1_800_000_000.0}, {"acquired_at": 1_799_990_000.0},
+                                                1_800_000_000.0), h)
+            self.assertEqual(h["outcome"], before)
+            self.assertFalse(A.launch_neutral(h), h)
+
     def test_an_older_history_of_limit_launches_is_no_streak(self):
         h = {"outcome": f"NOT STARTED: {CRASH} (session e34ac4f8: blocked)", "notes": LIMIT, "dispatched": True}
         self.assertEqual(A.red_crash_streak({"history": [h] * 3}), [])

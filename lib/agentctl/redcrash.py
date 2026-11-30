@@ -6,7 +6,7 @@ import os
 import re
 from typing import Any
 from agentctl.redknobs import knob_red_crash_block_max
-from agentctl.claudefiles import claude_limit
+from agentctl.claudefiles import launch_limit
 from agentctl.agewords import fmt_age
 from agentctl.paths import tilde
 from agentctl.redrecord import red_what
@@ -144,5 +144,5 @@ def launch_neutral(h: dict[str, Any]) -> bool:
     """True for a history entry that is no launch for the crash streak: a neutral end (a release by hand, a stopped
     wrapper, LIMITED), a launch on claude's spent usage limit, or a lease lapse while the host slept."""
     o = str(h.get("outcome") or "")
-    return bool(RED_CRASH_NEUTRAL.match(o) or claude_limit(f"{o}\n{h.get('notes') or ''}")
+    return bool(RED_CRASH_NEUTRAL.match(o) or launch_limit(o, h.get("notes"))
                 or (h.get("dispatched") and lapse_in_sleep(h)))
