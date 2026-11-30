@@ -8,7 +8,7 @@ import contextlib, fcntl, os, subprocess, sys, unittest
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from test_agentctl import A, sh  # noqa: E402
-from harness import case_context  # noqa: E402
+from harness import case_check_entry, case_push_change  # noqa: E402
 from fake_clock import on_clock  # noqa: E402
 import test_queue  # noqa: E402 (a module, so the loader runs QueueTest's own tests there only)
 
@@ -36,11 +36,9 @@ class UntilDoneTest(test_queue.QueueTest):
             hook()
         for e in A.ChangeRecords(A.process_store(), self.d).every():
             if e["status"] in ("queued", "checking"):
-                A.check_entry(self.r.path, e["id"], *on_clock(self.clock), machine=case_context().machine, missing_row_said=case_context().caches.missing_row_said, policy_said=case_context().caches.policy_said, production=case_context().caches.production, runs=case_context().runs, tick_facts=case_context().caches.tick_facts)
+                case_check_entry(self.r.path, e["id"], *on_clock(self.clock))
             elif e["status"] == "checked":
-                A.push_change(self.r.path, self.d, e, *on_clock(A.Clock()), 
-                        missing_row_said=case_context().caches.missing_row_said, production=case_context().caches.production,
-                        runs=case_context().runs, tick_facts=case_context().caches.tick_facts)
+                case_push_change(self.r.path, self.d, e, *on_clock(A.Clock()))
 
     def until_done(self, wt, *extra):
         return self.land(wt, "--until-done", *extra)

@@ -8,7 +8,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from test_agentctl import A, Base, StallSamples, sh  # noqa: E402
 from status_helpers import status_line  # noqa: E402
-from harness import case_context  # noqa: E402
+from harness import case_context, case_tick_batch  # noqa: E402
 from fake_clock import FakeClock, lagging_clock, on_clock  # noqa: E402
 
 REPO_HOOK = """#!/bin/sh
@@ -107,11 +107,7 @@ class WaitingTest(Base):
         out = []
         try:
             for _ in range(n):
-                did = A.close_landed_changes(self.r.path, self.clock, A.CurrentStore(A.process_store), d, looked=case_context().caches.landed_looked) + A.tick_batch(self.r.path, d, *on_clock(self.clock), 
-                        identity_known=case_context().caches.identity_known, kept_known=case_context().caches.kept_known,
-                        missing_row_said=case_context().caches.missing_row_said,
-                        overlap_known=case_context().caches.overlap_known, production=case_context().caches.production,
-                        runs=case_context().runs, tick_facts=case_context().caches.tick_facts)  # the server's order
+                did = A.close_landed_changes(self.r.path, self.clock, A.CurrentStore(A.process_store), d, looked=case_context().caches.landed_looked) + case_tick_batch(self.r.path, d, *on_clock(self.clock))  # the server's order
                 out += did
                 if not did or did == ["held"]:
                     break
@@ -358,11 +354,7 @@ class WaitingTest(Base):
         A.check_tree_slot = lambda st, repo, d_: None  # every check tree busy: the batch cannot be assembled
         try:
             for _ in range(3):
-                A.tick_batch(self.r.path, d, *on_clock(self.clock), 
-                        identity_known=case_context().caches.identity_known, kept_known=case_context().caches.kept_known,
-                        missing_row_said=case_context().caches.missing_row_said,
-                        overlap_known=case_context().caches.overlap_known, production=case_context().caches.production,
-                        runs=case_context().runs, tick_facts=case_context().caches.tick_facts)
+                case_tick_batch(self.r.path, d, *on_clock(self.clock))
         finally:
             A.check_tree_slot = saved
         st = A.CurrentStore(A.process_store)
@@ -397,11 +389,7 @@ class WaitingTest(Base):
         saved = A.gate_reds
         A.gate_reds = lambda repo, **_: self.fail("an empty batch reads no gate")
         try:
-            self.assertEqual(A.tick_batch(self.r.path, d, *on_clock(self.clock), 
-                    identity_known=case_context().caches.identity_known, kept_known=case_context().caches.kept_known,
-                    missing_row_said=case_context().caches.missing_row_said,
-                    overlap_known=case_context().caches.overlap_known, production=case_context().caches.production,
-                    runs=case_context().runs, tick_facts=case_context().caches.tick_facts), [])
+            self.assertEqual(case_tick_batch(self.r.path, d, *on_clock(self.clock)), [])
         finally:
             A.gate_reds = saved
 

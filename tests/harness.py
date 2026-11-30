@@ -268,6 +268,26 @@ def case_context():
     return _CASE_CONTEXT[0]
 
 
+def _with_case(module, name, context_kws):
+    """agentctl.<module>.<name>(*args) with each of context_kws from the running test's context (runs and machine its
+    own, the rest its caches), as cli wires the call: a test names only what differs, its positional arguments. The
+    function is looked up at each call, so what a test patched (`A.<name> = ...`) is what runs."""
+    def call(*args):
+        ctx = case_context()
+        kws = {k: getattr(ctx if k in ("runs", "machine") else ctx.caches, k) for k in context_kws}
+        return getattr(sys.modules[f"agentctl.{module}"], name)(*args, **kws)
+    return call
+
+
+case_tick = _with_case("queuepush", "tick_changes", ("behind_said", "identity_known", "kept_known", "missing_row_said",
+                                                     "overlap_known", "policy_said", "production", "runs", "tick_facts"))
+case_tick_batch = _with_case("batchtick", "tick_batch", ("identity_known", "kept_known", "missing_row_said",
+                                                         "overlap_known", "production", "runs", "tick_facts"))
+case_check_entry = _with_case("checkround", "check_entry", ("machine", "missing_row_said", "policy_said", "production",
+                                                            "runs", "tick_facts"))
+case_push_change = _with_case("queuediff", "push_change", ("missing_row_said", "production", "runs", "tick_facts"))
+
+
 def case_inputs(clock, store):
     """The watchdog's InvariantInputs for the running test's context, on `clock` and `store` (what cli builds)."""
     ctx, caches = case_context(), case_context().caches

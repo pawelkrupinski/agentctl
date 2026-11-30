@@ -10,7 +10,7 @@ import json, os, sys, time, unittest
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from test_agentctl import A, sh, approved, put_change  # noqa: E402
-from harness import case_context  # noqa: E402
+from harness import case_check_entry, case_tick  # noqa: E402
 from fake_clock import FakeClock, on_clock  # noqa: E402
 import test_backlog_batch  # noqa: E402
 
@@ -204,12 +204,7 @@ class GeneratedQueueTest(test_backlog_batch.BacklogBatchTest):
     def test_a_change_sharing_only_the_baseline_with_one_in_flight_is_not_held(self):
         eo = self.change("older", {"ce\tservices": 6}, {"identity/src/main/I.scala": "i\n"})
         ey = self.change("younger", {"ce\ttools": 1}, {"identity/src/main/J.scala": "j\n"})
-        did = A.tick_changes(self.r.path, self.d, *on_clock(A.Clock()), 
-                behind_said=case_context().caches.behind_said, identity_known=case_context().caches.identity_known,
-                kept_known=case_context().caches.kept_known, missing_row_said=case_context().caches.missing_row_said,
-                overlap_known=case_context().caches.overlap_known, policy_said=case_context().caches.policy_said,
-                production=case_context().caches.production, runs=case_context().runs,
-                tick_facts=case_context().caches.tick_facts)
+        did = case_tick(self.r.path, self.d, *on_clock(A.Clock()))
         self.assertEqual(self.started, [], f"both wait for the backlog batch, none for the other: {did}")
         self.assertEqual([x for x in self.inbox() if "CONFLICTS" in json.dumps(x)], [], "no conflict to tell")
         hold = (A.process_store().item("change", ey)["data"] or {}).get("hold") or {}
@@ -220,12 +215,7 @@ class GeneratedQueueTest(test_backlog_batch.BacklogBatchTest):
                                                         "worker/src/fixtures/scala/tools/TestWiring.scala": "o\n"})
         ey = self.change("younger", {"ce\ttools": 1}, {"identity/src/main/J.scala": "j\n",
                                                        "worker/src/fixtures/scala/tools/TestWiring.scala": "y\n"})
-        A.tick_changes(self.r.path, self.d, *on_clock(A.Clock()), 
-                behind_said=case_context().caches.behind_said, identity_known=case_context().caches.identity_known,
-                kept_known=case_context().caches.kept_known, missing_row_said=case_context().caches.missing_row_said,
-                overlap_known=case_context().caches.overlap_known, policy_said=case_context().caches.policy_said,
-                production=case_context().caches.production, runs=case_context().runs,
-                tick_facts=case_context().caches.tick_facts)
+        case_tick(self.r.path, self.d, *on_clock(A.Clock()))
         self.assertEqual(self.started, [eo], "the younger waits for the older")
         hold = A.process_store().item("change", ey)["data"]["hold"]
         self.assertEqual((hold["kind"], hold["blocker"], hold["files"]),
@@ -238,12 +228,7 @@ class GeneratedQueueTest(test_backlog_batch.BacklogBatchTest):
                          msg="a: cut a dependency\n\nCoupling: the seam belongs here")
         eb = self.change("b", {"ce\ttools": 1}, {"worker/src/main/C.scala": "c\n"})
         self.assertTrue(A.pair_conflict(self.r.path, self.entry(ea), self.entry(eb)), "git alone conflicts here")
-        A.tick_changes(self.r.path, self.d, *on_clock(A.Clock()), 
-                behind_said=case_context().caches.behind_said, identity_known=case_context().caches.identity_known,
-                kept_known=case_context().caches.kept_known, missing_row_said=case_context().caches.missing_row_said,
-                overlap_known=case_context().caches.overlap_known, policy_said=case_context().caches.policy_said,
-                production=case_context().caches.production, runs=case_context().runs,
-                tick_facts=case_context().caches.tick_facts)
+        case_tick(self.r.path, self.d, *on_clock(A.Clock()))
         self.assertEqual(self.started, [], "both wait for the backlog batch")
         self.drive()
         self.assertEqual([self.entry(x)["status"] for x in (ea, eb)], ["landed", "landed"])
@@ -258,12 +243,7 @@ class GeneratedQueueTest(test_backlog_batch.BacklogBatchTest):
     def test_one_row_both_change_is_regenerated_over_the_combined_tree(self):
         ea = self.change("a", {"fanout\tA": 13}, {"web/src/main/A.scala": "a\na2\n"})
         eb = self.change("b", {"fanout\tA": 14}, {"worker/src/main/C.scala": "c\n"})
-        A.tick_changes(self.r.path, self.d, *on_clock(A.Clock()), 
-                behind_said=case_context().caches.behind_said, identity_known=case_context().caches.identity_known,
-                kept_known=case_context().caches.kept_known, missing_row_said=case_context().caches.missing_row_said,
-                overlap_known=case_context().caches.overlap_known, policy_said=case_context().caches.policy_said,
-                production=case_context().caches.production, runs=case_context().runs,
-                tick_facts=case_context().caches.tick_facts)
+        case_tick(self.r.path, self.d, *on_clock(A.Clock()))
         self.drive_as("sync")
         self.assertEqual([self.entry(x)["status"] for x in (ea, eb)], ["landed", "landed"])
         self.assertEqual(self.regen_runs(), 1, "the repo's regen command, once")
@@ -272,12 +252,7 @@ class GeneratedQueueTest(test_backlog_batch.BacklogBatchTest):
     def test_a_failed_regeneration_leaves_the_member_out_and_holds_it_as_before(self):
         ea = self.change("a", {"fanout\tA": 13}, {"web/src/main/A.scala": "a\na2\n", "FAIL_REGEN": "x\n"})
         eb = self.change("b", {"fanout\tA": 14}, {"worker/src/main/C.scala": "c\n"})
-        A.tick_changes(self.r.path, self.d, *on_clock(A.Clock()), 
-                behind_said=case_context().caches.behind_said, identity_known=case_context().caches.identity_known,
-                kept_known=case_context().caches.kept_known, missing_row_said=case_context().caches.missing_row_said,
-                overlap_known=case_context().caches.overlap_known, policy_said=case_context().caches.policy_said,
-                production=case_context().caches.production, runs=case_context().runs,
-                tick_facts=case_context().caches.tick_facts)
+        case_tick(self.r.path, self.d, *on_clock(A.Clock()))
         self.drive_as("sync")
         b = self.entry(eb)
         self.assertEqual(b["batch_alone"], "regen")
@@ -285,12 +260,7 @@ class GeneratedQueueTest(test_backlog_batch.BacklogBatchTest):
         self.assertIn("generated: a row both sides changed, and `scripts/regen` exited 2: sbt couplingReport failed",
                       log)
         self.assertEqual(self.entry(ea)["status"], "queued", "the batch is gone: a is checked alone")
-        A.tick_changes(self.r.path, self.d, *on_clock(A.Clock()), 
-                behind_said=case_context().caches.behind_said, identity_known=case_context().caches.identity_known,
-                kept_known=case_context().caches.kept_known, missing_row_said=case_context().caches.missing_row_said,
-                overlap_known=case_context().caches.overlap_known, policy_said=case_context().caches.policy_said,
-                production=case_context().caches.production, runs=case_context().runs,
-                tick_facts=case_context().caches.tick_facts)
+        case_tick(self.r.path, self.d, *on_clock(A.Clock()))
         self.assertEqual(self.started, [ea], "b waits behind a, as before")
         self.assertEqual(A.process_store().item("change", eb)["data"]["hold"]["files"], [BASELINE])
 
@@ -299,12 +269,7 @@ class GeneratedQueueTest(test_backlog_batch.BacklogBatchTest):
         minutes in a tick, and the batch's checks (the ratchet over the combined tree) judge it."""
         ea = self.change("a", {"fanout\tA": 13}, {"web/src/main/A.scala": "a\na2\n"})
         eb = self.change("b", {"fanout\tA": 14}, {"worker/src/main/C.scala": "c\n"})
-        A.tick_changes(self.r.path, self.d, *on_clock(A.Clock()), 
-                behind_said=case_context().caches.behind_said, identity_known=case_context().caches.identity_known,
-                kept_known=case_context().caches.kept_known, missing_row_said=case_context().caches.missing_row_said,
-                overlap_known=case_context().caches.overlap_known, policy_said=case_context().caches.policy_said,
-                production=case_context().caches.production, runs=case_context().runs,
-                tick_facts=case_context().caches.tick_facts)
+        case_tick(self.r.path, self.d, *on_clock(A.Clock()))
         self.drive_as("server")
         self.assertEqual(self.regen_runs(), 0)
         self.assertEqual([self.entry(x)["status"] for x in (ea, eb)], ["landed", "landed"])
@@ -314,7 +279,7 @@ class GeneratedQueueTest(test_backlog_batch.BacklogBatchTest):
     # ------------------------------------------------------------------------------------------- the push's rebase
     def test_main_moving_by_a_generated_conflict_is_a_new_round_never_a_rejection(self):
         ey = self.change("younger", {"ce\ttools": 1}, {"identity/src/main/J.scala": "j\n"})
-        A.check_entry(self.r.path, ey, *on_clock(self.clock), machine=case_context().machine, missing_row_said=case_context().caches.missing_row_said, policy_said=case_context().caches.policy_said, production=case_context().caches.production, runs=case_context().runs, tick_facts=case_context().caches.tick_facts)
+        case_check_entry(self.r.path, ey, *on_clock(self.clock))
         self.assertEqual(self.entry(ey)["status"], "checked")
         other = self.r.worktree("wt-other", branch="other")  # lands meanwhile, on the next row
         with open(os.path.join(other, BASELINE)) as f:
@@ -322,21 +287,11 @@ class GeneratedQueueTest(test_backlog_batch.BacklogBatchTest):
         self.r.write(BASELINE, text.replace("ce\tservices\t7", "ce\tservices\t5"), at=other)
         self.r.commit("other: a row next to it", at=other)
         self.r.push(at=other)
-        A.tick_changes(self.r.path, self.d, *on_clock(A.Clock()), 
-                behind_said=case_context().caches.behind_said, identity_known=case_context().caches.identity_known,
-                kept_known=case_context().caches.kept_known, missing_row_said=case_context().caches.missing_row_said,
-                overlap_known=case_context().caches.overlap_known, policy_said=case_context().caches.policy_said,
-                production=case_context().caches.production, runs=case_context().runs,
-                tick_facts=case_context().caches.tick_facts)
+        case_tick(self.r.path, self.d, *on_clock(A.Clock()))
         e = self.entry(ey)
         self.assertEqual((e["status"], e.get("verify")), ("queued", True), "a new round, not NOT LANDED")
-        A.check_entry(self.r.path, ey, *on_clock(self.clock), machine=case_context().machine, missing_row_said=case_context().caches.missing_row_said, policy_said=case_context().caches.policy_said, production=case_context().caches.production, runs=case_context().runs, tick_facts=case_context().caches.tick_facts)
-        A.tick_changes(self.r.path, self.d, *on_clock(A.Clock()), 
-                behind_said=case_context().caches.behind_said, identity_known=case_context().caches.identity_known,
-                kept_known=case_context().caches.kept_known, missing_row_said=case_context().caches.missing_row_said,
-                overlap_known=case_context().caches.overlap_known, policy_said=case_context().caches.policy_said,
-                production=case_context().caches.production, runs=case_context().runs,
-                tick_facts=case_context().caches.tick_facts)
+        case_check_entry(self.r.path, ey, *on_clock(self.clock))
+        case_tick(self.r.path, self.d, *on_clock(A.Clock()))
         self.assertEqual(self.entry(ey)["status"], "landed")
         self.assertIn("ce\tservices\t5\nce\ttools\t1\n", self.baseline_on_main())
 
@@ -364,18 +319,13 @@ class GeneratedQueueTest(test_backlog_batch.BacklogBatchTest):
         self.r.commit("Coupling: a file's imports are charged to the classes using them\n\nCoupling: a measurement fix",
                       at=main)
         self.r.push(at=main)
-        A.check_entry(self.r.path, eid, *on_clock(self.clock), machine=case_context().machine, missing_row_said=case_context().caches.missing_row_said, policy_said=case_context().caches.policy_said, production=case_context().caches.production, runs=case_context().runs, tick_facts=case_context().caches.tick_facts)
+        case_check_entry(self.r.path, eid, *on_clock(self.clock))
         e = self.entry(eid)
         self.assertEqual(e["status"], "checked", e.get("why"))
         tip_file = lambda path: sh(self.r.path, "git", "show", f"{e['tip']}:{path}") + "\n"
         self.assertIn("fanout\tA\t15\n", tip_file(BASELINE), "main's re-measured row, for the ratchet to judge")
         self.assertEqual(tip_file(REFS), "A\tmodels.X\nA\tmodels.V\nA\ttools.Z\nB\tmodels.X\n", "both sides' lines")
-        A.tick_changes(self.r.path, self.d, *on_clock(A.Clock()), 
-                behind_said=case_context().caches.behind_said, identity_known=case_context().caches.identity_known,
-                kept_known=case_context().caches.kept_known, missing_row_said=case_context().caches.missing_row_said,
-                overlap_known=case_context().caches.overlap_known, policy_said=case_context().caches.policy_said,
-                production=case_context().caches.production, runs=case_context().runs,
-                tick_facts=case_context().caches.tick_facts)
+        case_tick(self.r.path, self.d, *on_clock(A.Clock()))
         self.assertEqual(self.entry(eid)["status"], "landed")
 
     def test_a_change_failing_its_checks_over_mains_rows_is_told_to_regenerate(self):
@@ -390,7 +340,7 @@ class GeneratedQueueTest(test_backlog_batch.BacklogBatchTest):
         self.r.write(BASELINE, text.replace("fanout\tA\t12", "fanout\tA\t11"), at=main)
         self.r.commit("main: a fall", at=main)
         self.r.push(at=main)
-        A.check_entry(self.r.path, eid, *on_clock(self.clock), machine=case_context().machine, missing_row_said=case_context().caches.missing_row_said, policy_said=case_context().caches.policy_said, production=case_context().caches.production, runs=case_context().runs, tick_facts=case_context().caches.tick_facts)
+        case_check_entry(self.r.path, eid, *on_clock(self.clock))
         e = self.entry(eid)
         # A ROW ONLY A REGEN DECIDES IS NO BOUNCE: held in its place, its agent told ONE command
         self.assertEqual(e["status"], "queued")
@@ -398,12 +348,7 @@ class GeneratedQueueTest(test_backlog_batch.BacklogBatchTest):
         self.assertIn(f"REGEN NEEDED {eid}: its {BASELINE} kept origin/main's rows where both sides changed them", e["why"])
         self.assertIn(f"it keeps its place in the queue: run `cd {wt} && ~/bin/agentctl land`", e["why"])
         self.assertIn("runs `scripts/regen` on this machine", e["why"])
-        A.tick_changes(self.r.path, self.d, *on_clock(A.Clock()), 
-                behind_said=case_context().caches.behind_said, identity_known=case_context().caches.identity_known,
-                kept_known=case_context().caches.kept_known, missing_row_said=case_context().caches.missing_row_said,
-                overlap_known=case_context().caches.overlap_known, policy_said=case_context().caches.policy_said,
-                production=case_context().caches.production, runs=case_context().runs,
-                tick_facts=case_context().caches.tick_facts)  # held: not checked again, not rejected
+        case_tick(self.r.path, self.d, *on_clock(A.Clock()))  # held: not checked again, not rejected
         self.assertEqual(self.entry(eid)["status"], "queued")
         hold = A.process_store().item("change", eid)["data"]["hold"]  # 2026-11-20, phase8-units: it read "an infra failure"
         self.assertEqual(hold["kind"], "regen", hold)
@@ -443,28 +388,18 @@ class GeneratedQueueTest(test_backlog_batch.BacklogBatchTest):
         self.r.write(BASELINE, text.replace("fanout\tA\t12", "fanout\tA\t11"), at=main)
         self.r.commit("main: a fall", at=main)
         self.r.push(at=main)
-        A.check_entry(self.r.path, eid, *on_clock(self.clock), machine=case_context().machine, missing_row_said=case_context().caches.missing_row_said, policy_said=case_context().caches.policy_said, production=case_context().caches.production, runs=case_context().runs, tick_facts=case_context().caches.tick_facts)
+        case_check_entry(self.r.path, eid, *on_clock(self.clock))
         self.assertEqual(self.entry(eid)["status"], "queued")
         started = []
         saved = A.spawn_detached
         A.spawn_detached = lambda argv, **kw: started.append((argv[-1], kw.get("cwd")))
         self.addCleanup(setattr, A, "spawn_detached", saved)
-        A.tick_changes(self.r.path, self.d, *on_clock(A.Clock()), 
-                behind_said=case_context().caches.behind_said, identity_known=case_context().caches.identity_known,
-                kept_known=case_context().caches.kept_known, missing_row_said=case_context().caches.missing_row_said,
-                overlap_known=case_context().caches.overlap_known, policy_said=case_context().caches.policy_said,
-                production=case_context().caches.production, runs=case_context().runs,
-                tick_facts=case_context().caches.tick_facts)
+        case_tick(self.r.path, self.d, *on_clock(A.Clock()))
         A.answer_regen_holds(self.d, A.CurrentStore(A.process_store), self.answered)
         self.assertEqual(started, [("land", wt)], "the laptop answers it once")
         t0 = time.time() + A.CONFLICT_PLACE_KEPT + 60
         for t in (t0, t0 + 60):  # overdue: recovered, once, never rejected
-            A.tick_changes(self.r.path, self.d, *on_clock(FakeClock(t)), 
-                    behind_said=case_context().caches.behind_said, identity_known=case_context().caches.identity_known,
-                    kept_known=case_context().caches.kept_known, missing_row_said=case_context().caches.missing_row_said,
-                    overlap_known=case_context().caches.overlap_known, policy_said=case_context().caches.policy_said,
-                    production=case_context().caches.production, runs=case_context().runs,
-                    tick_facts=case_context().caches.tick_facts)
+            case_tick(self.r.path, self.d, *on_clock(FakeClock(t)))
             self.assertEqual(self.entry(eid)["status"], "queued", self.entry(eid).get("why"))
         evs = A.process_store().item_events("change", eid)
         self.assertEqual(len([ev for ev in evs if ev["kind"] == "regen.recover"]), 1, [ev["kind"] for ev in evs])
@@ -475,12 +410,7 @@ class GeneratedQueueTest(test_backlog_batch.BacklogBatchTest):
         self.assertEqual(A.process_store().item("change", eid)["data"]["regen_answered"], 1, "the laptop says it answered")
         later = t0 + A.REGEN_RECOVERY_WAIT + 60
         for t in (later, later + 60, later + A.CONFLICT_PLACE_KEPT):  # still held: the owner is told once
-            A.tick_changes(self.r.path, self.d, *on_clock(FakeClock(t)), 
-                    behind_said=case_context().caches.behind_said, identity_known=case_context().caches.identity_known,
-                    kept_known=case_context().caches.kept_known, missing_row_said=case_context().caches.missing_row_said,
-                    overlap_known=case_context().caches.overlap_known, policy_said=case_context().caches.policy_said,
-                    production=case_context().caches.production, runs=case_context().runs,
-                    tick_facts=case_context().caches.tick_facts)
+            case_tick(self.r.path, self.d, *on_clock(FakeClock(t)))
             self.assertEqual(self.entry(eid)["status"], "queued")
         told = [ev for ev in A.process_store().item_events("change", eid) if ev["kind"] == "regen.escalate"]
         self.assertEqual(len(told), 1, "escalated once")
@@ -504,13 +434,8 @@ class GeneratedQueueTest(test_backlog_batch.BacklogBatchTest):
         self.r.write(wiring, "".join(["wire 0 theirs\n"] + lines[1:]), at=other)
         self.r.commit("other: rewire the first", at=other)
         self.r.push(at=other)
-        A.check_entry(self.r.path, eid, *on_clock(self.clock), machine=case_context().machine, missing_row_said=case_context().caches.missing_row_said, policy_said=case_context().caches.policy_said, production=case_context().caches.production, runs=case_context().runs, tick_facts=case_context().caches.tick_facts)
-        A.tick_changes(self.r.path, self.d, *on_clock(A.Clock()), 
-                behind_said=case_context().caches.behind_said, identity_known=case_context().caches.identity_known,
-                kept_known=case_context().caches.kept_known, missing_row_said=case_context().caches.missing_row_said,
-                overlap_known=case_context().caches.overlap_known, policy_said=case_context().caches.policy_said,
-                production=case_context().caches.production, runs=case_context().runs,
-                tick_facts=case_context().caches.tick_facts)
+        case_check_entry(self.r.path, eid, *on_clock(self.clock))
+        case_tick(self.r.path, self.d, *on_clock(A.Clock()))
         self.assertEqual(self.entry(eid)["status"], "landed", self.entry(eid).get("why"))
         on_main = sh(self.r.root, "git", "--git-dir", self.r.bare, "show", f"main:{wiring}")
         self.assertIn("wire 0 theirs", on_main)
@@ -547,7 +472,7 @@ class GeneratedQueueTest(test_backlog_batch.BacklogBatchTest):
         self.r.write(wiring, "theirs\n", at=other)
         culprit = self.r.commit("other: rewire differently", at=other)
         self.r.push(at=other)
-        A.check_entry(self.r.path, eid, *on_clock(self.clock), machine=case_context().machine, missing_row_said=case_context().caches.missing_row_said, policy_said=case_context().caches.policy_said, production=case_context().caches.production, runs=case_context().runs, tick_facts=case_context().caches.tick_facts)
+        case_check_entry(self.r.path, eid, *on_clock(self.clock))
         e = self.entry(eid)
         self.assertEqual(e["status"], "rejected")
         self.assertIn(f"it conflicts in {wiring} (changed on main by {culprit[:10]} other: rewire differently)", e["why"])
@@ -565,7 +490,7 @@ class GeneratedQueueTest(test_backlog_batch.BacklogBatchTest):
         self.r.write(wiring, "theirs\n", at=other)
         self.r.commit("other: rewire differently", at=other)
         self.r.push(at=other)
-        A.check_entry(self.r.path, first, *on_clock(self.clock), machine=case_context().machine, missing_row_said=case_context().caches.missing_row_said, policy_said=case_context().caches.policy_said, production=case_context().caches.production, runs=case_context().runs, tick_facts=case_context().caches.tick_facts)
+        case_check_entry(self.r.path, first, *on_clock(self.clock))
         self.assertEqual(self.entry(first)["status"], "rejected")
         later = self.change("later", files={"web/src/main/L.scala": "l\n"})
         sh(wt, "git", "fetch", "-q", "origin")
@@ -593,12 +518,7 @@ class HandWrittenTableTest(GeneratedQueueTest):
     def test_disjoint_rows_are_no_hold_and_merge_in_the_batch(self):
         ea = self.change("a", {"ce\tservices": 6}, {"web/src/main/B.scala": "b\n"})
         eb = self.change("b", {"ce\ttools": 1}, {"worker/src/main/C.scala": "c\n"})
-        A.tick_changes(self.r.path, self.d, *on_clock(A.Clock()), 
-                behind_said=case_context().caches.behind_said, identity_known=case_context().caches.identity_known,
-                kept_known=case_context().caches.kept_known, missing_row_said=case_context().caches.missing_row_said,
-                overlap_known=case_context().caches.overlap_known, policy_said=case_context().caches.policy_said,
-                production=case_context().caches.production, runs=case_context().runs,
-                tick_facts=case_context().caches.tick_facts)
+        case_tick(self.r.path, self.d, *on_clock(A.Clock()))
         self.assertEqual(self.started, [], "both wait for the backlog batch: no overlap hold")
         self.drive_as("server")
         self.assertEqual([self.entry(x)["status"] for x in (ea, eb)], ["landed", "landed"])
@@ -608,12 +528,7 @@ class HandWrittenTableTest(GeneratedQueueTest):
     def test_a_row_both_change_is_never_kept_provisionally(self):
         ea = self.change("a", {"fanout\tA": 13}, {"web/src/main/A.scala": "a\na2\n"})
         eb = self.change("b", {"fanout\tA": 14}, {"worker/src/main/C.scala": "c\n"})
-        A.tick_changes(self.r.path, self.d, *on_clock(A.Clock()), 
-                behind_said=case_context().caches.behind_said, identity_known=case_context().caches.identity_known,
-                kept_known=case_context().caches.kept_known, missing_row_said=case_context().caches.missing_row_said,
-                overlap_known=case_context().caches.overlap_known, policy_said=case_context().caches.policy_said,
-                production=case_context().caches.production, runs=case_context().runs,
-                tick_facts=case_context().caches.tick_facts)
+        case_tick(self.r.path, self.d, *on_clock(A.Clock()))
         self.drive_as("server")
         self.assertEqual(self.regen_runs(), 0)
         self.assertEqual(self.entry(eb)["batch_alone"], "regen", "b falls out of the stack, its why in the log")

@@ -15,7 +15,7 @@ import os, sys, unittest
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from test_agentctl import A, put_change  # noqa: E402
-from harness import case_context  # noqa: E402
+from harness import case_context, case_check_entry, case_push_change, case_tick  # noqa: E402
 from fake_clock import on_clock  # noqa: E402
 import test_queue  # noqa: E402
 from test_waiting import assert_queued_line_names_no_verdict  # noqa: E402
@@ -63,11 +63,9 @@ class RedFixLandsFastTest(test_queue.QueueTest):
             d, _c, _w = A.waiting_state(self.r.path)
             for e in A.ChangeRecords(A.process_store(), d).every():
                 if e["status"] in ("queued", "checking"):
-                    A.check_entry(self.r.path, e["id"], *on_clock(self.clock), machine=case_context().machine, missing_row_said=case_context().caches.missing_row_said, policy_said=case_context().caches.policy_said, production=case_context().caches.production, runs=case_context().runs, tick_facts=case_context().caches.tick_facts)
+                    case_check_entry(self.r.path, e["id"], *on_clock(self.clock))
                 elif e["status"] == "checked":
-                    A.push_change(self.r.path, d, e, *on_clock(A.Clock()), 
-                            missing_row_said=case_context().caches.missing_row_said, production=case_context().caches.production,
-                            runs=case_context().runs, tick_facts=case_context().caches.tick_facts)
+                    case_push_change(self.r.path, d, e, *on_clock(A.Clock()))
         self.clock.on_sleep = sleep
 
     # -- the fixer's land ---------------------------------------------------------------------------------------------
@@ -148,12 +146,7 @@ class RedFixLandsFastTest(test_queue.QueueTest):
         saved = A.spawn_executor
         A.spawn_executor = lambda repo, d_, eid: started.append(eid)
         try:
-            return A.tick_changes(self.r.path, d, *on_clock(A.Clock()), 
-                    behind_said=case_context().caches.behind_said, identity_known=case_context().caches.identity_known,
-                    kept_known=case_context().caches.kept_known, missing_row_said=case_context().caches.missing_row_said,
-                    overlap_known=case_context().caches.overlap_known, policy_said=case_context().caches.policy_said,
-                    production=case_context().caches.production, runs=case_context().runs,
-                    tick_facts=case_context().caches.tick_facts), started
+            return case_tick(self.r.path, d, *on_clock(A.Clock())), started
         finally:
             A.spawn_executor = saved
 
@@ -169,9 +162,9 @@ class RedFixLandsFastTest(test_queue.QueueTest):
             ef, _ = self.queued(wf)
             _did, started = self.tick(d)
             self.assertEqual(started, [ef], "the fix starts in the red-fix slot; the ordinary change waits")
-            A.check_entry(self.r.path, eo, *on_clock(self.clock), machine=case_context().machine, missing_row_said=case_context().caches.missing_row_said, policy_said=case_context().caches.policy_said, production=case_context().caches.production, runs=case_context().runs, tick_facts=case_context().caches.tick_facts)
+            case_check_entry(self.r.path, eo, *on_clock(self.clock))
             self.assertEqual(self.entry(eo)["status"], "queued", "an ordinary change never takes the red-fix slot")
-            A.check_entry(self.r.path, ef, *on_clock(self.clock), machine=case_context().machine, missing_row_said=case_context().caches.missing_row_said, policy_said=case_context().caches.policy_said, production=case_context().caches.production, runs=case_context().runs, tick_facts=case_context().caches.tick_facts)
+            case_check_entry(self.r.path, ef, *on_clock(self.clock))
             self.assertEqual(self.entry(ef)["status"], "checked", "the fix's executor took the red-fix slot")
         finally:
             for h in held:
@@ -187,7 +180,7 @@ class RedFixLandsFastTest(test_queue.QueueTest):
         A.new_batch(st, d, "checking")
         wf, _ = self.agent("fix", "web/src/main/A.scala", "a\n", msg="the fix\n\nFixes-Red: 7")
         ef, _ = self.queued(wf)
-        A.check_entry(self.r.path, ef, *on_clock(self.clock), machine=case_context().machine, missing_row_said=case_context().caches.missing_row_said, policy_said=case_context().caches.policy_said, production=case_context().caches.production, runs=case_context().runs, tick_facts=case_context().caches.tick_facts)
+        case_check_entry(self.r.path, ef, *on_clock(self.clock))
         self.assertEqual(self.entry(ef)["status"], "checked")
         did, _ = self.tick(d)
         self.assertNotIn("waits for batch", " ".join(did))
@@ -198,13 +191,11 @@ class RedFixLandsFastTest(test_queue.QueueTest):
         d, _c, _w = A.waiting_state(self.r.path)
         wf, _ = self.agent("fix", "web/src/main/A.scala", "a\n", msg="the fix\n\nFixes-Red: 7")
         ef, _ = self.queued(wf)
-        A.check_entry(self.r.path, ef, *on_clock(self.clock), machine=case_context().machine, missing_row_said=case_context().caches.missing_row_said, policy_said=case_context().caches.policy_said, production=case_context().caches.production, runs=case_context().runs, tick_facts=case_context().caches.tick_facts)
+        case_check_entry(self.r.path, ef, *on_clock(self.clock))
         e = self.entry(ef)
         e["known_red"] = {"keys": ["Local checks"], "where": ["plain main"], "base": e.get("checked_base")}
         put_change(A.CurrentStore(A.process_store), d, e)
-        A.push_change(self.r.path, d, e, *on_clock(A.Clock()), 
-                missing_row_said=case_context().caches.missing_row_said, production=case_context().caches.production,
-                runs=case_context().runs, tick_facts=case_context().caches.tick_facts)
+        case_push_change(self.r.path, d, e, *on_clock(A.Clock()))
         self.assertEqual(self.entry(ef)["status"], "landed", "a red fix is never parked on `waiting` for green")
 
     def test_an_ordinary_change_failing_only_as_main_fails_still_waits(self):
@@ -212,13 +203,11 @@ class RedFixLandsFastTest(test_queue.QueueTest):
         d, _c, _w = A.waiting_state(self.r.path)
         wo, _ = self.agent("plain", "web/src/main/A.scala", "a\n", msg="an ordinary change")
         eo, _ = self.queued(wo)
-        A.check_entry(self.r.path, eo, *on_clock(self.clock), machine=case_context().machine, missing_row_said=case_context().caches.missing_row_said, policy_said=case_context().caches.policy_said, production=case_context().caches.production, runs=case_context().runs, tick_facts=case_context().caches.tick_facts)
+        case_check_entry(self.r.path, eo, *on_clock(self.clock))
         e = self.entry(eo)
         e["known_red"] = {"keys": ["Local checks"], "where": ["plain main"], "base": e.get("checked_base")}
         put_change(A.CurrentStore(A.process_store), d, e)
-        A.push_change(self.r.path, d, e, *on_clock(A.Clock()), 
-                missing_row_said=case_context().caches.missing_row_said, production=case_context().caches.production,
-                runs=case_context().runs, tick_facts=case_context().caches.tick_facts)
+        case_push_change(self.r.path, d, e, *on_clock(A.Clock()))
         self.assertEqual(self.entry(eo)["status"], "waiting")
 
     # -- the invariant ------------------------------------------------------------------------------------------------
