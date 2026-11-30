@@ -2242,6 +2242,13 @@ class StuckLimitTest(unittest.TestCase):
         self.assertIn("held by ci-runner's runner scheduler", out[0].get("queued") or "")
         self.assertEqual(A.job_starts(jobs(None)), [], "a queued job has not started")
 
+    def test_a_runner_page_whose_labels_cannot_be_read_holds_nothing(self):
+        """2b1bfd0e read a runner's unreadable `labels` as "no runner serves it", so a malformed page called every
+        waiting run held by the scheduler, never stuck: anything unread keeps the run judged (stuck), as before."""
+        page = self.held_page('["self-hosted", "movies-measure"]', running=[("movies-heavy-0", "not json")])
+        self.assertIsNone(A.label_full_says(page, page["waiting_jobs"], page["waiting_jobs"][:1],
+                                            '["self-hosted", "movies-measure"]'))
+
     def test_a_label_whose_runners_are_down_is_still_stuck(self):
         """The held rule is for a label no runner serves; a runner on the label that is down is stuck, as before."""
         page = self.held_page('["self-hosted", "deployer"]')

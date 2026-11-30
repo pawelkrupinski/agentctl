@@ -7,11 +7,12 @@ from agentctl.core import attempt
 from agentctl.agewords import fmt_age
 
 
-def serving_runners(q: dict[str, Any], want: set[str]) -> dict[str, Any]:
-    """{name: runner} of the queue snapshot's runners whose labels include all of `want`; {} when a label cannot be read."""
+def serving_runners(q: dict[str, Any], want: set[str]) -> dict[str, Any] | None:
+    """{name: runner} of the queue snapshot's runners whose labels include all of `want`; None when a label cannot be
+    read (unknown: never "no runner serves it", which reads as held by the scheduler)."""
     runners = ((q.get("limits") or {}).get("runners") or {}).items()
     return attempt(lambda: {n: r for n, r in runners if want <= set(json.loads(r.get("labels") or "[]"))},
-                   {}, catch=(ValueError, TypeError))
+                   None, catch=(ValueError, TypeError))
 
 
 def slot_usage(q: dict[str, Any], serving: dict[str, Any]) -> tuple[int, int]:
@@ -61,6 +62,8 @@ def label_full_says(q: dict[str, Any], waits: list[dict[str, Any]], mine: list[d
     if want is None:
         return None
     serving = serving_runners(q, want)
+    if serving is None:
+        return None
     if not serving:
         return label_held_says(waits, mine, label, want, q)
     if not all(r.get("state") == "running" for r in serving.values()):
