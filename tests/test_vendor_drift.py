@@ -80,6 +80,17 @@ class VendorDriftTest(unittest.TestCase):
         self.assertEqual(len(self.step()), 1)
         self.assertIn("pushed (synced: x) but the drift persists", self.loops()[0]["data"]["text"])
 
+    def test_a_sync_that_only_had_to_wait_for_movies_main_is_tried_again_never_the_agents(self):
+        """issue 20261128T170207-dd4c4f: vendorsync's `waiting: the movies checkout ... is not origin/main's` is a
+        done verdict, so past DONE_GRACE it read "pushed but the drift persists" and an agent was dispatched for a sync
+        that only had to wait. A waiting verdict is no push: the next look runs the sync again, and nothing opens."""
+        self.drift()
+        self.step()
+        self.finish("done", "waiting: the movies checkout's scripts/ci/trailers.py is not origin/main's (landed) file")
+        self.t[0] += A.CHECK_EVERY + A.DONE_GRACE
+        self.assertEqual((self.step(), self.loops()), ([], []))
+        self.assertEqual(len(self.spawned), 2, "tried again")
+
     def test_a_sync_process_that_died_without_a_verdict_fails_at_once(self):
         self.drift()
         self.step()

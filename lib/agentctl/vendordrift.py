@@ -34,6 +34,7 @@ CHECK_EVERY = 300        # s between the opening look's runs of the drift check 
 VENDOR_DRIFT_KEY = "vendor-drift"
 MARK = "vendor_drift:checked"
 AUTO_BOUND = 45 * 60     # s the detached sync may take (copy, scoped tests, the push lock) before it counts as failed
+WAITING = "waiting:"     # devtools/vendorsync.py's verdict when the movies checkout is not origin/main: nothing pushed
 DONE_GRACE = 15 * 60     # s after a pushed sync for ~/bin's checkout to take it before "drift persists" is a failure
 
 
@@ -81,8 +82,11 @@ class AutoSync:
         return state, why
 
     def judged(self, verdict: dict[str, Any]) -> tuple[str, str]:
-        """The script's verdict; a pushed one whose drift still shows after DONE_GRACE is a failure (the push did not close it)."""
+        """The script's verdict; a waiting one (nothing pushed) is idle, to be run again; a pushed one whose drift still shows
+        after DONE_GRACE is a failure (the push did not close it)."""
         state, why = str(verdict["state"]), str(verdict.get("why") or "")
+        if state == "done" and why.startswith(WAITING):  # it pushed nothing: the next look syncs again (issue dd4c4f)
+            return "idle", why
         if state == "done" and self.clock() - float(verdict.get("at") or 0) > DONE_GRACE:
             return "failed", f"the automatic sync pushed ({why}) but the drift persists"
         return state, why
