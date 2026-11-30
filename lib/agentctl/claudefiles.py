@@ -16,7 +16,7 @@ def claude_projects_root() -> str:
     return knob_claude_projects() or os.path.join(HOME, ".claude", "projects")
 
 
-FIXER_VERDICT = re.compile(r"^\W*(LANDED [0-9a-f]{7,40}|WAITS ON [0-9a-f]{7,40}.*|NOT LANDED\b.*|GAVE UP:.*|"
+FIXER_VERDICT = re.compile(r"^\W*(LANDED [0-9a-f]{7,40}\b|WAITS ON [0-9a-f]{7,40}\b.*|NOT LANDED\b.*|GAVE UP:.*|"
                            r"BLOCKED ON OWNER:.*|DIAGNOSED:.*)", re.M)
 
 

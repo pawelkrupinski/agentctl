@@ -166,7 +166,7 @@ def owner_asks(store):
 def failed_decision_question(why: str, dec: Any) -> tuple[Any, Any, Any]:
     """(own, category, asked) of a failed decision: `own` the DIAGNOSED's own owner-only `decide[<category>]` match, else
     the category the decision was asked in and what was asked."""
-    diagnosed = why.startswith("DIAGNOSED")
+    diagnosed = bool(re.match(r"\W*DIAGNOSED\b", why))
     own = RED_DECIDE.search(why) if diagnosed else None
     if own:
         return own, ask_split(own.group(1) or "")[0], own.group(2)
@@ -185,7 +185,7 @@ def red_decision_failed(store, it, upd, why, t):
     if ask_refusal(category, asked):
         done = {**upd, "decision": {**dec, "status": "done", "failure": why, "failed_at": t}}
         return red_ask_route(store, it, done, "the decided action's new cause is ordinary: the standing rules decide it"
-                             if why.startswith("DIAGNOSED") else ask_refusal(category, asked), why, t)
+                             if re.match(r"\W*DIAGNOSED\b", why) else ask_refusal(category, asked), why, t)
     upd = {**upd, "decision": {**dec, "status": "failed", "failure": why, "failed_at": t}}
     if own:  # its own owner-only question, asked as it is
         return red_decision_block(store, it, upd, f"[{category}] {own.group(2).strip()}", t)

@@ -22,11 +22,11 @@ from typing import Any
 #   - "GAVE UP: needs the owner's decision / a design change", or a `decide[<category>]:` clause in it: the red goes onto
 #     the owner ONCE, as the existing WAITING ON YOU (red_decision_block) with the fixer's words as its diagnosis -- never
 #     offered again meanwhile.
-GAVE_UP_FIXED = re.compile(r"\W*GAVE UP:.*?(\balready (?:fixed|fixes|landed|on (?:origin/)?main)\b|\bfixed upstream\b|"
+GAVE_UP_FIXED = re.compile(r"\W*(?-i:GAVE UP):.*?(\balready (?:fixed|fixes|landed|on (?:origin/)?main)\b|\bfixed upstream\b|"
                            r"\bno fix needed\b|\bnothing (?:left )?to (?:fix|land)\b)", re.I | re.S)
 
 
-GAVE_UP_DECIDE = re.compile(r"\W*GAVE UP:.*?(\bneeds? (?:the |an? )?owner|\bowner'?s (?:choice|decision|call|approval)|"
+GAVE_UP_DECIDE = re.compile(r"\W*(?-i:GAVE UP):.*?(\bneeds? (?:the |an? )?owner|\bowner'?s (?:choice|decision|call|approval)|"
                             r"\boutside red fixing\b|\bdesign (?:change|call|decision)\b|\bresolver (?:rule|design)\b|"
                             r"\bdecide(?:\[[\w-]+\])?:)",
                             re.I | re.S)

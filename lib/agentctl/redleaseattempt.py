@@ -67,8 +67,8 @@ class LeaseAttempt:
                "attempts": int(d.get("attempts") or 0) + (1 if self.counted else 0),
                "ended_lease": (row or {}).get("epoch")}
         upd.update(self.dispatch_update(reset))
-        if out.startswith("DIAGNOSED:"):
-            upd["diagnosis"] = h["outcome"][len("DIAGNOSED:"):].strip()[:600]
+        if re.match(r"\W*DIAGNOSED:", out):
+            upd["diagnosis"] = re.sub(r"^\W*DIAGNOSED:[*_]*", "", out).strip()[:600]
         prior = self.prior_work(h.get("worktree"))
         if prior:
             upd["prior_work"] = prior

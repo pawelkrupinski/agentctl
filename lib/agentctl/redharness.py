@@ -38,7 +38,7 @@ RED_ISSUE_BLAME = re.compile(r"\bagentctl\b.*\b(defect|bug|issue)\b|\b(defect|bu
 
 def red_blamed_issue(store, out):
     """The open agentctl issue a fixer's verdict blames its red on, or None."""
-    if not RED_ISSUE_BLAME.search(out) or not re.match(r"\W*(GAVE UP|DIAGNOSED|BLOCKED)", out):
+    if not RED_ISSUE_BLAME.search(out) or not re.match(r"\W*(GAVE UP|DIAGNOSED|BLOCKED ON OWNER)\b", out):
         return None
     for iid in RED_ISSUE_ID.findall(out):
         iss = store.item("issue", iid)

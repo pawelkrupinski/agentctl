@@ -35,10 +35,10 @@ class LeaseOwnerStages:
         action failed (told), or a decision (one WAITING ON YOU, never offered to the next fixer meanwhile)."""
         e = self.ended
         h, out, d = e.h, e.out, e.d
-        decide = red_decision_needed(d, h) if out.startswith("DIAGNOSED:") else None
+        decide = red_decision_needed(d, h) if re.match(r"\W*DIAGNOSED:", out) else None
         if not decide and GAVE_UP_DECIDE.match(out):
             decide = self.gave_up_ask()
-        vault = vault_ask_ns(decide or (out if out.startswith("BLOCKED ON OWNER") else ""))
+        vault = vault_ask_ns(decide or (out if re.match(r"\W*BLOCKED ON OWNER\b", out) else ""))
         if vault:  # ITS ONE ASK IS A VAULT UNLOCK
             return red_vault_ask(e.store, e.it, e.upd, vault, out, e.t, d.get("repo"))
         if red_decision(d) and DECISION_FAILED.match(str(h["outcome"])):  # THE OWNER'S DECIDED ACTION FAILED: told

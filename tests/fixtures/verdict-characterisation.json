@@ -103,7 +103,7 @@
   "redharness_blamed_issue": null,
   "reddecision_needed": null,
   "reddecision_cut": "**LANDED 8d06b1a5ab**",
-  "redheldidle_progress": false,
+  "redheldidle_progress": true,
   "redleaseattempt": {
    "counted": true,
    "outcome": "**LANDED 8d06b1a5ab**",
@@ -126,9 +126,11 @@
   ],
   "redleasefixed_waits_on": null,
   "redleasefixed_waits_on_main": [],
-  "redleasefixed_fixer_landed": false,
+  "redleasefixed_fixer_landed": true,
   "redleasefixed_already_fixed": false,
-  "redfixcandidates_verdicts": [],
+  "redfixcandidates_verdicts": [
+   "8d06b1a5ab"
+  ],
   "redownerblock_details": "**LANDED 8d06b1a5ab**",
   "redcrash_launch_failure": null,
   "redcrash_launch_cause": "**landed #** wrapper: gone",
@@ -137,8 +139,8 @@
  },
  {
   "text": "LANDED 8d06b1a5abz",
-  "claudefiles_verdict": "LANDED 8d06b1a5ab",
-  "claudefiles_launch_is_limited": false,
+  "claudefiles_verdict": null,
+  "claudefiles_launch_is_limited": true,
   "fixeroutcome_quiet": false,
   "ownerkeep_turn_outcomes": [
    "aaaa",
@@ -1050,7 +1052,7 @@
   "text": "gave up: already fixed",
   "claudefiles_verdict": null,
   "claudefiles_launch_is_limited": true,
-  "fixeroutcome_quiet": true,
+  "fixeroutcome_quiet": false,
   "ownerkeep_turn_outcomes": [
    "aaaa",
    "9314"
@@ -1060,10 +1062,10 @@
   "reddecision_cut": "gave up: already fixed",
   "redheldidle_progress": false,
   "redleaseattempt": {
-   "counted": false,
+   "counted": true,
    "outcome": "gave up: already fixed",
    "diagnosis": null,
-   "start_failures": null
+   "start_failures": 0
   },
   "redleaseattempt_quick": "gave up: already fixed",
   "redleaseowner": {
@@ -1082,7 +1084,7 @@
   "redleasefixed_waits_on": null,
   "redleasefixed_waits_on_main": [],
   "redleasefixed_fixer_landed": false,
-  "redleasefixed_already_fixed": true,
+  "redleasefixed_already_fixed": false,
   "redfixcandidates_verdicts": [],
   "redownerblock_details": "gave up: already fixed",
   "redcrash_launch_failure": null,
@@ -1544,7 +1546,7 @@
    "aaaa",
    "9314"
   ],
-  "redharness_blamed_issue": "20261128T184031-1bad3a",
+  "redharness_blamed_issue": null,
   "reddecision_needed": null,
   "reddecision_cut": "BLOCKED: agentctl bug 20261128T184031-1bad3a holds it",
   "redheldidle_progress": false,
@@ -1840,11 +1842,11 @@
   "redharness_blamed_issue": null,
   "reddecision_needed": null,
   "reddecision_cut": "**DIAGNOSED:** the cause, in bold",
-  "redheldidle_progress": false,
+  "redheldidle_progress": true,
   "redleaseattempt": {
    "counted": true,
    "outcome": "**DIAGNOSED:** the cause, in bold",
-   "diagnosis": null,
+   "diagnosis": "the cause, in bold",
    "start_failures": 0
   },
   "redleaseattempt_quick": "**DIAGNOSED:** the cause, in bold",
@@ -1863,7 +1865,7 @@
   },
   "ask_failed_decision": [
    false,
-   "vault",
+   null,
    "**DIAGNOSED:** the cause, in bold (asked: q)"
   ],
   "redleasefixed_waits_on": null,

@@ -5,7 +5,7 @@ import re
 from agentctl.redcrashoutcome import RED_CRASH_NEUTRAL, RED_CRASH_OUTCOME
 
 
-RED_DECIDE = re.compile(r"(?:;|^\W*GAVE UP:.*?)\s*decide(\[[\w-]+\])?:\s*(.+)$", re.S | re.I)
+RED_DECIDE = re.compile(r"(?:;|^\W*(?-i:GAVE UP):.*?)\s*decide(\[[\w-]+\])?:\s*(.+)$", re.S | re.I)
 
 
 VERDICT_MAX = 600  # chars of a fixer's or owner's verdict kept as its lease's outcome
@@ -34,7 +34,7 @@ def red_decision_needed(d, h):
         o = str(p.get("outcome") or "")
         if RED_CRASH_OUTCOME.match(o) or RED_CRASH_NEUTRAL.match(o):
             continue
-        if o.startswith("DIAGNOSED:"):
+        if re.match(r"\W*DIAGNOSED:", o):
             return ("it was DIAGNOSED twice in a row and its fixers cannot fix it within the red rules: decide how it "
                     "is fixed (a design change, a known flip to accept, or the fix a fixer may make)")
         return None

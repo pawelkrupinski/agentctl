@@ -291,6 +291,18 @@ class VerdictBugsTest(unittest.TestCase):
         self.assertTrue(A.fixer_quiet(v))
         self.assertFalse(redleaseattempt(v)["counted"])
 
+    def test_every_reader_reads_a_verdicts_kind_alike(self):
+        """One reading of the kind: uppercase, after any leading markdown, a sha ending at a word boundary, BLOCKED ON
+        OWNER whole. Before, `**LANDED <sha>**` was a verdict to fixer_verdict and no landed fix to the red's fix
+        candidates; `gave up: already fixed` closed a red that no other reader saw give up; `LANDED 8d06b1a5abz` was
+        cut to a sha; `BLOCKED:` blamed an agentctl issue as `BLOCKED ON OWNER:` does."""
+        self.assertEqual(redfixcandidates_verdicts("**LANDED 8d06b1a5ab**"), ["8d06b1a5ab"])
+        self.assertTrue(redheldidle_progress("**DIAGNOSED:** the cause"))
+        self.assertEqual(redleaseattempt("**DIAGNOSED:** the cause")["diagnosis"], "the cause")
+        self.assertIsNone(A.fixer_verdict("LANDED 8d06b1a5abz"))
+        self.assertFalse(A.fixer_quiet("gave up: already fixed"))
+        self.assertIsNone(redharness_blamed_issue("BLOCKED: agentctl bug 20261128T184031-1bad3a holds it"))
+
 
 if __name__ == "__main__" and sys.argv[1:] == ["--update"]:
     with open(GOLDEN, "w") as f:

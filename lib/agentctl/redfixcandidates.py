@@ -41,7 +41,7 @@ def red_fix_is_set_aside(sha, aside, facts):
     return patches.get(sha) in pids
 
 
-RED_LANDED_VERDICT = re.compile(r"^LANDED ([0-9a-f]{7,40})\b")
+RED_LANDED_VERDICT = re.compile(r"^\W*LANDED ([0-9a-f]{7,40})\b")
 
 
 # A FIX THE FAILING RUN HELD IS NONE (issue 20261121T225543-5f14cc, Order independence #100): "a fix landed before the

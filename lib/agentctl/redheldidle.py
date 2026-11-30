@@ -15,7 +15,7 @@ from agentctl.redcommits import red_commits_naming, red_fixes_red_commits
 from agentctl.redclaimprogress import red_joined_progress, red_wt_mark
 
 
-RED_PROGRESS_VERDICT = re.compile(r"^(DIAGNOSED|LANDED)\b")
+RED_PROGRESS_VERDICT = re.compile(r"^\W*(DIAGNOSED|LANDED)\b")
 
 
 def red_owned_progress_at(row: dict[str, Any], d: dict[str, Any]) -> float:
