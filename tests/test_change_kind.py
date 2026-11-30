@@ -285,6 +285,19 @@ class WatchdogKindTest(unittest.TestCase):
         self.assertEqual([e for e in self.st.events(0) if e.get("severity") == "escalate"], [],
                          "the owner is not paged")
 
+    def test_no_change_is_filed_unheld_while_the_processors_ticks_fail(self):
+        """2026-11-26 14:57-19:17Z: every change tick on ci-runner died (32bc48ae: a commit its clone lacked), so no
+        tick recorded a hold, and the watchdog filed each change past its deadline as unheld -- seven issues for the one
+        stall its own STALLED condition (waiting-rounds) named already. While that condition is open nothing is filed."""
+        t = A.epoch_now()
+        self.st.put_item("change", "c-stalled", "queued", {"worktree": "/w/stalled"})
+        self.st.put_item("condition", "waiting-rounds.26", "open",
+                         {"key": "waiting-rounds", "kind": "STALLED", "text": "STALLED: the waiting processor's ticks failed"})
+        lines = A.watchdog_unheld(self.st, entries={}, now_=t + 20 * 60)
+        self.assertEqual(self.st.items("issue", ("open",)), [], lines)
+        self.assertEqual(len(lines), 1, lines)
+        self.assertIn("waiting-rounds.26", lines[0])
+
     def test_a_batch_member_or_a_retry_is_a_visible_hold(self):
         t = A.epoch_now()
         it = self.st.put_item("change", "c-m", "queued", {})
