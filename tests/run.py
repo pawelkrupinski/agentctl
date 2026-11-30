@@ -188,8 +188,9 @@ def save_durations(d):
     save_json(DURATIONS, d)
 
 
-def run_workers(drive, jobs, suite_timeout, procs):
-    """Run `jobs` drivers to the end or the suite's bound (started once the pool is admitted); True when cut short."""
+def run_workers(drive, jobs, suite_timeout, procs, bound):
+    """Run `jobs` drivers to the end or the suite's bound (started once the pool is admitted); True when cut short.
+    `bound` is set before the workers are ended, so a driver reads its worker's end as the bound's, not a death."""
     threads = [threading.Thread(target=drive, args=(i,), daemon=True) for i in range(jobs)]
     deadline = time.monotonic() + suite_timeout
     try:
@@ -199,7 +200,10 @@ def run_workers(drive, jobs, suite_timeout, procs):
             t.join(max(0, deadline - time.monotonic()))
         return any(t.is_alive() for t in threads)
     finally:
-        for p in list(procs):
+        bound.set()
+        with bound.lock:  # no driver starts a worker past this point (each checks `bound` under the lock)
+            ending = list(procs)
+        for p in ending:
             end_worker(p)
 
 
@@ -250,6 +254,8 @@ def main():
     print(f"seed: {a.seed} (replay this order: {replay_command(a)})", flush=True)
     lock, todo, results, t0 = threading.Lock(), list(order), [], time.monotonic()
     procs = []
+    bound = threading.Event()  # THE SUITE'S BOUND PASSED: its cut tests are not run, never failed (issue 7a62c1)
+    bound.lock = lock
 
     quiet = None if os.environ.get("AGENTCTL_TEST_VERBOSE") else subprocess.DEVNULL
 
@@ -258,19 +264,26 @@ def main():
         procs.append(p)
         while True:
             with lock:
-                if not todo or (a.budget and time.monotonic() - t0 > a.budget):
+                if bound.is_set() or not todo or (a.budget and time.monotonic() - t0 > a.budget):
                     break
                 cid = todo.pop(0)
-            p.stdin.write(cid + "\n")
-            p.stdin.flush()
-            line = p.stdout.readline()
+            try:
+                p.stdin.write(cid + "\n")
+                p.stdin.flush()
+                line = p.stdout.readline()
+            except (BrokenPipeError, ValueError):
+                line = ""
             if not line:  # the worker died: the hard timeout, or a crash; report it and start a fresh one
-                results.append({"cls": cid, "run": 0, "secs": 0, "times": {}, "skipped": 0,
-                                "failures": [(cid, f"WORKER DIED (exit {p.wait()}): a test past the per-test timeout "
-                                                   f"+ {GRACE} s, or a crash; rerun with AGENTCTL_TEST_VERBOSE=1")]})
-                end_worker(p)
-                p = start_worker(a.timeout, env, quiet)
-                procs.append(p)
+                with lock:
+                    if bound.is_set():  # ended by the suite's bound: the test is not run
+                        todo.insert(0, cid)
+                        return
+                    results.append({"cls": cid, "run": 0, "secs": 0, "times": {}, "skipped": 0,
+                                    "failures": [(cid, f"WORKER DIED (exit {p.wait()}): a test past the per-test timeout "
+                                                       f"+ {GRACE} s, or a crash; rerun with AGENTCTL_TEST_VERBOSE=1")]})
+                    end_worker(p)
+                    p = start_worker(a.timeout, env, quiet)
+                    procs.append(p)
                 continue
             r = json.loads(line)
             with lock:
@@ -287,7 +300,7 @@ def main():
     with governed("suite", a.jobs, f"tests/run.py {os.path.dirname(HERE)}") as pool:
         a.jobs, env = pool.width, pool.env(env)  # each worker one core of the ticket: a pool inside a test runs one wide
         t0 = time.monotonic()  # the suite's wall time starts once it is admitted
-        timed_out = run_workers(drive, a.jobs, a.suite_timeout, procs)
+        timed_out = run_workers(drive, a.jobs, a.suite_timeout, procs, bound)
     leaked = surviving(procs)
     print()
     nrun = sum(r["run"] for r in results)

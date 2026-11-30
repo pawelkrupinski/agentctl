@@ -1,7 +1,7 @@
 """tests/run.py's own behaviour. --shard K/N (2026-11-19: on GitHub's 4-cpu runner the whole suite took 290-420 s
 against its 420 s bound, and two of eight runs on main ended SUITE TIMEOUT with no test failed -- a red that blocks the
 auto-pin): N jobs each run a disjoint 1/N of the tests, together every one."""
-import os, subprocess, sys, tempfile, unittest
+import os, subprocess, sys, tempfile, time, unittest
 
 RUN = os.path.join(os.path.dirname(os.path.abspath(__file__)), "run.py")
 
@@ -81,6 +81,36 @@ class TempRootTest(unittest.TestCase):
         finally:
             os.rmdir(p.root)
 
+
+
+class SlowFixture(unittest.TestCase):
+    """Tests that outlast a short suite bound when SuiteBoundTest asks (instant otherwise)."""
+
+    def test_slow_one(self):
+        time.sleep(float(os.environ.get("AGENTCTL_TEST_SLOW_FIXTURE") or 0))
+
+    def test_slow_two(self):
+        time.sleep(float(os.environ.get("AGENTCTL_TEST_SLOW_FIXTURE") or 0))
+
+    def test_slow_three(self):
+        time.sleep(float(os.environ.get("AGENTCTL_TEST_SLOW_FIXTURE") or 0))
+
+
+class SuiteBoundTest(unittest.TestCase):
+    """issue 20261128T112820-7a62c1 (the push of 1f35bc46): past --suite-timeout the runner killed its workers, and
+    each driver thread read the dead worker's empty line as "WORKER DIED: a test past the per-test timeout" for a test
+    the BOUND killed, started a new worker and took the next test: 8 false FAILs hid that no test failed. The tests the
+    bound cut are not run, never failed, and no worker starts after it."""
+
+    def test_the_suite_bound_reports_the_cut_tests_as_not_run_never_as_dead_workers(self):
+        r = subprocess.run([sys.executable, RUN, "-j", "2", "--suite-timeout", "3", "test_suite_runner.SlowFixture"],
+                           capture_output=True, text=True, timeout=120,
+                           env={**os.environ, "AGENTCTL_TEST_SLOW_FIXTURE": "20", "AGENTCTL_GOV_WIDTH": "2"})
+        self.assertNotIn("WORKER DIED", r.stdout)
+        self.assertIn("SUITE TIMEOUT after 3 s; not run:", r.stdout)
+        cut = r.stdout.split("not run:")[1].splitlines()[0]
+        self.assertEqual(sum(f"test_slow_{n}" in cut for n in ("one", "two", "three")), 3, r.stdout)
+        self.assertNotEqual(r.returncode, 0)
 
 
 class SuiteTicketTest(unittest.TestCase):
