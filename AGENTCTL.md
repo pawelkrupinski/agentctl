@@ -1226,6 +1226,18 @@ agent must be assigned to it".
   (`~/projects/secrets` README, "Session pinning"), so the owner's `secrets unlock` in his own session never lets a
   fixer sign. The secrets-log watch that resumed on any unlock (2a8139c) never fired, and would have had a fixer raise
   a Touch ID prompt minutes later that the owner had not asked for -- the one secrets' README says never to approve.
+- **The vault retry: the ONE prompt agentctl raises (issue 20261122T155226-a54db9; the owner, 2026-11-30).** In a repo
+  that does not sign, the resumed fixer's probe was "run again the command that needed the vault" -- but no `secrets
+  get | run | status` prompts (a namespace stays locked for a session until that session's own `secrets unlock`), so
+  each retry read `locked` and ended BLOCKED ON OWNER again with nothing for the owner to answer (Alert backtest #20,
+  Tool self-tests #482). The decision now names its vault and the brief says FIRST `~/bin/agentctl vault-retry <red
+  key>` (vaultretry.py): it runs `secrets unlock <ns>` -- the owner's own mechanism, pinned by secrets to the fixer's
+  session; no secret is read, logged or put in argv -- ONCE per decision: only for a red whose in-progress decision
+  is the owner's `decide vault-<ns>` answer, only from a foreground session (never the processor, a tick, a watchdog
+  or a detached child: `NO PROMPT: ...`, exit 2), the decision marked tried BEFORE the prompt, so a second call, a
+  crash or a loop never prompts again. A prompt refused or unanswered in 120 s says `NOT UNLOCKED: <why>` (exit 1);
+  the decision stays pending and the fixer ends `BLOCKED ON OWNER: ! secrets unlock <ns>`, back on the vault's lease
+  for the owner's next `decide`, which allows one more prompt. Nothing else in agentctl runs `secrets unlock`.
 - **Stuck runs** (an infra red, `[stuck]`): a run undecided past max(3 x its workflow's p90, 30 min), counted from its
   first job's start (a job still queued has not started, whatever startedAt GitHub gives it). The p90 is of the
   workflow's own finished runs -- its own last 30 read when the newest-200 list holds fewer than 5 -- and with fewer

@@ -18,19 +18,22 @@ def red_vault_resume(store, it, ns, answer, t):
     d = it["data"]
     q = (d.get("ask") or {}).get("q") or f"agents' work waits on the {ns} vault"
     # a repo whose main is unsigned (fixer_env commits unsigned there): no signing probe, which would itself sign and
-    # raise a prompt for nothing; the vault was for a secret, so the probe is the command that needed it
+    # raise a prompt for nothing; the vault was for a secret, so the probe is the command that needed it -- after the
+    # ONE prompt `vault-retry` raises (vaultretry.py: no `secrets get | run | status` ever prompts)
     probe = ("run `git commit-tree -S HEAD^{tree} -m 'signing probe' < /dev/null` in your worktree"
              if repo_signs(d.get("repo") or RED_PRIMARY) else
-             "run again the one command that needed the vault -- a `secrets run` of the secret your fix uses, never "
+             f"run `~/bin/agentctl vault-retry {d.get('key')}` -- it raises your session's ONE Touch ID prompt "
+             "(`secrets unlock`), which the owner answers now -- then run again the one command that needed the vault "
+             "-- a `secrets run` of the secret your fix uses, never "
              "`agentctl env --check` or `secrets status` (they only read the vault's state, raise no Touch ID prompt, "
              "and a fixer's land needs no vault: its credentials are in its environment); your commits here are "
              "unsigned: never sign one. A fix needing no secret just lands")
     dec = {"answer": f"the owner is at the machine (`decide vault-{ns}`: {answer}). No other session's unlock lets "
-                     "yours use the vault: your first use raises a Touch ID prompt for YOUR session, which the owner "
-                     f"answers now. So FIRST {probe}; if it fails, end `BLOCKED ON OWNER: ! secrets unlock {ns}` at "
+                     "yours use the vault, and no read of it prompts: only YOUR session's own unlock does, whose Touch ID "
+                     f"prompt the owner answers now. So FIRST {probe}; if it fails, end `BLOCKED ON OWNER: ! secrets unlock {ns}` at "
                      "once, and in it name the command that failed and its error (no secret's value). Then go on "
                      "with the fix and land it.", "question": str(q)[:600], "at": t,
-           "status": "in-progress", "category": "vault"}
+           "status": "in-progress", "category": "vault", "vault": ns}
     store.close_offer(f"red:{it['id']}", "resumed")
     red_offer(store, it, f"{red_what(d)}: the owner resumed it (the {ns} vault): offered again",
               data={"cause": None, "block": None, "ask": None, "decision": dec, "dispatch_after": 0})

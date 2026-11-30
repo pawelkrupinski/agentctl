@@ -128,6 +128,12 @@ def add_decide(sub: Subparsers) -> None:
     dc.add_argument("--repo", help="the red's repo when it is not the primary's (a run number is per repo)")
 
 
+def add_vault_retry(sub: Subparsers) -> None:
+    vr = sub.add_parser("vault-retry", help="a fixer the owner's `decide vault-<ns> here` resumed: raise its session's "
+                        "ONE Touch ID prompt (`secrets unlock <ns>`), once per decision")
+    vr.add_argument("red", help="the red's key (the decision's brief names it)")
+
+
 def add_red_claims(rds: Subparsers) -> list[argparse.ArgumentParser]:
     """`red claim | beat | block | unblock | owner-push`: the parsers taking --repo."""
     rc_ = rds.add_parser("claim", help="take a red's lease (a run number or id, `local`, or its key): you are fixing it")

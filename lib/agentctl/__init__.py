@@ -109,4 +109,4 @@ MODULES = ("caches", "procrunner", "conditionregistry", "escalationtable", "pspa
            "landuntil", "landqueued", "cliparserland", "landworktree", "slots", "cliparser", "clihandlerslanding",
            "serversteps", "fixertrust", "synclanding", "syncupkeep", "syncloop", "tickcmd", "processorsession",
            "syncprocessor", "serverprocessor", "cliprocessor", "clihandlersplain", "clihandlersred",
-           "clihandlersstatus", "clihandlersloop", "clihandlers", "cli")
+           "vaultretry", "clihandlersstatus", "clihandlersloop", "clihandlers", "cli")

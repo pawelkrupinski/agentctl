@@ -5,7 +5,7 @@ decision until the owner hand-ran `agentctl decide` at 05:01Z. Now such a red wa
 `agentctl decide vault-<ns> here`. No unlock resumes them by itself (review round 3): an unlock is pinned to ONE session
 anchor and signing asks Touch ID per anchor, so the owner's unlock in his own session never lets a fixer sign; the
 resumed fixer probes its own signing first, while the owner is at the machine."""
-import json, os, sys, unittest
+import argparse, contextlib, io, json, os, sys, unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -169,6 +169,99 @@ class OneItemTest(VaultBase):
         self.assertEqual((rc, len(out)), (0, 4), out)
         for r in reds + [late]:
             self.assertEqual(self.st.item("red", r["id"])["state"], "offered")
+
+
+class VaultRetryTest(VaultBase):
+    """Issue 20261122T155226-a54db9 (Alert backtest #20, Tool self-tests #482: three owner turns on 2026-11-22): after
+    `decide vault-movies here` the resumed fixer ran again the command that needed the vault, and every `secrets get |
+    run | status` read `locked` -- only a session's own `secrets unlock` raises Touch ID -- so it ended BLOCKED ON OWNER
+    again, with nothing for the owner to answer. Now `agentctl vault-retry <red>` raises that one prompt (the owner's
+    decision, 2026-11-30): once per decision, only for a red the owner's vault answer resumed, only in the foreground."""
+
+    def setUp(self):
+        super().setUp()
+        self.bin = os.path.join(self.tmp.name, "secrets-bin")
+        os.makedirs(self.bin)
+        self.calls = os.path.join(self.tmp.name, "secrets.calls")
+        p = os.path.join(self.bin, "secrets")
+        with open(p, "w") as f:
+            f.write(f'#!/bin/sh\necho "$*" >> {self.calls}\n'
+                    'case "$1" in unlock) [ -n "$UNLOCK_REFUSED" ] && { echo "user cancelled" >&2; exit 1; } ;; '
+                    'status) echo locked ;; esac\nexit 0\n')
+        os.chmod(p, 0o755)
+        for k in ("PATH", "AGENTCTL_INTERACTIVE", "UNLOCK_REFUSED", "AGENTCTL_DETACHED", "AGENTCTL_NO_SECRETS"):
+            self.saved_env.setdefault(k, os.environ.get(k))
+        os.environ["PATH"] = self.bin + ":" + os.environ["PATH"]
+        os.environ["AGENTCTL_INTERACTIVE"] = "1"
+
+    def unlocks(self):
+        if not os.path.exists(self.calls):
+            return []
+        with open(self.calls) as f:
+            return [l for l in f.read().splitlines() if l.startswith("unlock")]
+
+    def retry(self, key="oi77"):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            rc = A.cmd_vault_retry(argparse.Namespace(red=key), self.st)
+        return rc, out.getvalue()
+
+    def decided(self, key="oi77"):
+        it, _acts = self.launch(self.ios_red(key=key), outcome=DIAG)
+        rc, out = A.red_decide(self.st, "pawelkrupinski/movies", "vault-movies", "here", runs=case_context().runs)
+        self.assertEqual(rc, 0, out)
+        return self.st.item("red", it["id"])
+
+    def test_the_resumed_fixer_is_told_to_raise_its_one_prompt(self):
+        it = self.decided()
+        dec = it["data"]["decision"]
+        self.assertEqual(dec.get("vault"), "movies")
+        self.assertIn("~/bin/agentctl vault-retry oi77", dec["answer"])
+        self.assertEqual(A.parser().parse_args(["vault-retry", "oi77"]).red, "oi77")
+
+    def test_the_retry_raises_the_prompt_once_and_never_again(self):
+        self.decided()
+        rc, out = self.retry()
+        self.assertEqual((rc, self.unlocks()), (0, ["unlock movies"]), out)
+        self.assertIn("vault movies unlocked for this session", out)
+        rc, out = self.retry()
+        self.assertEqual(rc, 2)
+        self.assertIn("already raised for this decision", out)
+        self.assertEqual(self.unlocks(), ["unlock movies"], "one prompt per decide, never a loop")
+
+    def test_a_refused_prompt_is_said_and_the_decision_stays_pending(self):
+        it = self.decided()
+        os.environ["UNLOCK_REFUSED"] = "1"
+        rc, out = self.retry()
+        self.assertEqual(rc, 1)
+        self.assertIn("NOT UNLOCKED", out)
+        self.assertIn("user cancelled", out)
+        self.assertIn("BLOCKED ON OWNER: ! secrets unlock movies", out)
+        self.assertEqual(self.st.item("red", it["id"])["data"]["decision"]["status"], "in-progress")
+        self.assertEqual(self.retry()[0], 2, "no second prompt after a refusal")
+        self.assertEqual(len(self.unlocks()), 1)
+
+    def test_a_timed_out_prompt_is_said(self):
+        rc, line = A.unlock_verdict("movies", 124, "")
+        self.assertEqual(rc, 1)
+        self.assertIn("not answered in 120 s", line)
+
+    def test_no_prompt_without_the_owners_vault_decision(self):
+        self.launch(self.ios_red(), outcome=DIAG)  # waits on the vault: the owner has not said he is at the machine
+        rc, out = self.retry()
+        self.assertEqual(rc, 2)
+        self.assertIn("NO PROMPT", out)
+        self.assertEqual(self.retry("nosuchred")[0], 2)
+        self.assertEqual(self.unlocks(), [])
+
+    def test_no_prompt_from_a_background_process(self):
+        self.decided()
+        os.environ.pop("AGENTCTL_INTERACTIVE")
+        os.environ["AGENTCTL_DETACHED"] = "1"
+        rc, out = self.retry()
+        self.assertEqual(rc, 2)
+        self.assertIn("not a foreground session", out)
+        self.assertEqual(self.unlocks(), [])
 
 
 if __name__ == "__main__":

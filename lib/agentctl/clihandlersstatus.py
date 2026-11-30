@@ -1,4 +1,4 @@
-# agentctl, part `clihandlersstatus`: the status family's command handlers (status, store, decide), by name
+# agentctl, part `clihandlersstatus`: the status family's command handlers (status, store, decide, vault-retry), by name
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
 from functools import partial
@@ -9,6 +9,7 @@ from agentctl.clock import Clock
 from agentctl.ask import cmd_decide
 from agentctl.statuspage import cmd_status
 from agentctl.storecmd import cmd_store
+from agentctl.vaultretry import cmd_vault_retry
 
 
 def status_handlers(clock: Clock, store: Any, *, identity_known: dict[Any, Any], link_reads: dict[Any, Any],
@@ -17,4 +18,5 @@ def status_handlers(clock: Clock, store: Any, *, identity_known: dict[Any, Any],
     return {"status": with_store(partial(cmd_status, clock=clock, runs=runs, tick_facts=tick_facts, production=production,
                                          identity_known=identity_known), store),
             "store": lambda a: cmd_store(a, runs=runs, link_reads=link_reads),
-            "decide": with_store(partial(cmd_decide, runs=runs), store)}
+            "decide": with_store(partial(cmd_decide, runs=runs), store),
+            "vault-retry": with_store(cmd_vault_retry, store)}
