@@ -8,6 +8,7 @@ from agentctl.red import red_move
 from agentctl.issues import issue_open
 from agentctl.rednewerprobe import red_newer_probe
 from agentctl.redblocklease import acquire_block
+from agentctl.verdict import VerdictKind, verdict_kind
 
 
 def red_harness_block(store, it, upd, issue, cause, cmd, until, text, t, tail=None):
@@ -38,7 +39,8 @@ RED_ISSUE_BLAME = re.compile(r"\bagentctl\b.*\b(defect|bug|issue)\b|\b(defect|bu
 
 def red_blamed_issue(store, out):
     """The open agentctl issue a fixer's verdict blames its red on, or None."""
-    if not RED_ISSUE_BLAME.search(out) or not re.match(r"\W*(GAVE UP|DIAGNOSED|BLOCKED ON OWNER)\b", out):
+    blaming = (VerdictKind.GAVE_UP, VerdictKind.DIAGNOSED, VerdictKind.BLOCKED_ON_OWNER)
+    if not RED_ISSUE_BLAME.search(out) or verdict_kind(out) not in blaming:
         return None
     for iid in RED_ISSUE_ID.findall(out):
         iss = store.item("issue", iid)

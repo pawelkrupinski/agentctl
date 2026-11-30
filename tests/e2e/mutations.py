@@ -72,7 +72,7 @@ MUTATIONS = {
         "a store call bounded per socket read, not in all"),
     "RedFixerLandedTest": (
         "lib/agentctl/fixeroutcome.py",
-        'rc = 0 if verdict.startswith("LANDED") else 1',
+        'rc = 0 if verdict_kind(verdict) == VerdictKind.LANDED else 1',
         "rc = 1",
         "a fixer that landed is judged a give-up: its worktree is archived and retired"),
     "RedFixerGaveUpTest": (

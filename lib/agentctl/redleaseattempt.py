@@ -10,7 +10,7 @@ from agentctl.allowedpaths import allowed_path
 from agentctl.ports import RunsReader
 from agentctl.onmain import landed_state
 from agentctl.leases import lease_meta
-from agentctl.fixeroutcome import GAVE_UP_DECIDE, GAVE_UP_FIXED
+from agentctl.verdict import VerdictKind, not_started_words, parse_verdict
 from agentctl.redhistory import red_history
 
 
@@ -32,9 +32,12 @@ def red_end_outcome(h: dict[str, Any], m: dict[str, Any], row: Any, t: float) ->
         h["outcome"] = f"LIMITED: claude's usage limit is spent ({limit}); the fixer launches again when it resets"
         return claude_limit_reset(limit, end)
     quick = end - float((row or {}).get("acquired_at") or 0) < RED_QUICK_EXIT
-    if quick and re.match(r"(exit -?\d+|ended) with no|NOT STARTED", str(h["outcome"])):  # it never got going (a crash at
-        h["outcome"] = re.sub(r"^(NOT STARTED: )*", "NOT STARTED: ", str(h["outcome"]))  # start): not an attempt, nor an
-    return None  # instant re-dispatch
+    words = not_started_words(h["outcome"])
+    if words is None and re.match(r"(exit -?\d+|ended) with no", str(h["outcome"])):  # no verdict line
+        words = str(h["outcome"])
+    if quick and words is not None:  # it never got going (a crash at start): not an attempt, nor an instant re-dispatch
+        h["outcome"] = f"{VerdictKind.NOT_STARTED}: {words}"
+    return None
 
 
 class LeaseAttempt:
@@ -55,20 +58,22 @@ class LeaseAttempt:
         # a wrapper's lease renews by its beat: a lapse is the wrapper or its machine gone (an interactive claim lapses
         # by its own inactivity: that one counts)
         infra = bool(self.h.get("dispatched") and LEASE_INFRA.match(self.out))
-        self.counted = not (self.out.startswith(("NOT STARTED", "RELEASED", "LIMITED")) or infra
-                            or GAVE_UP_FIXED.match(self.out) or GAVE_UP_DECIDE.match(self.out))
+        self.verdict = v = parse_verdict(self.out)
+        self.counted = not (self.out.startswith(("RELEASED", "LIMITED")) or infra
+                            or (v is not None and (v.kind == VerdictKind.NOT_STARTED or v.claims_fixed
+                                                   or v.asks_owner)))
         self.upd = self.attempt_update(row, reset)
 
     def attempt_update(self, row: Any, reset: float | None) -> dict[str, Any]:
         """What the ended lease changes on the red: its history, the attempt counted, the next dispatch, the diagnosis,
         the work its worktree left."""
-        d, h, out = self.d, self.h, self.out
+        d, h = self.d, self.h
         upd = {"history": (d.get("history") or []) + [h], "holder": None,
                "attempts": int(d.get("attempts") or 0) + (1 if self.counted else 0),
                "ended_lease": (row or {}).get("epoch")}
         upd.update(self.dispatch_update(reset))
-        if re.match(r"\W*DIAGNOSED:", out):
-            upd["diagnosis"] = re.sub(r"^\W*DIAGNOSED:[*_]*", "", out).strip()[:600]
+        if self.verdict and self.verdict.kind == VerdictKind.DIAGNOSED:
+            upd["diagnosis"] = self.verdict.body[:600]
         prior = self.prior_work(h.get("worktree"))
         if prior:
             upd["prior_work"] = prior
@@ -80,10 +85,11 @@ class LeaseAttempt:
         d, out = self.d, self.out
         if reset is not None:
             return {"dispatch_after": reset}
-        if out.startswith("NOT STARTED") and self.m.get("tier") == "lander" and d.get("blame"):
+        started = self.verdict is not None and self.verdict.kind == VerdictKind.NOT_STARTED
+        if started and self.m.get("tier") == "lander" and d.get("blame"):
             # THE LANDER COULD NOT BE REVIVED (LAUNCH FAILED): a fresh fixer at once, briefed with the change -- no backoff
             return {"blame": dict(d["blame"], revive_failed=out[:300])}
-        if out.startswith("NOT STARTED"):
+        if started:
             fails = int(d.get("start_failures") or 0) + 1
             return {"start_failures": fails, "dispatch_after": self.t + min(RED_START_BACKOFF * 2 ** (fails - 1), 3600)}
         return {"start_failures": 0, "dispatch_after": 0} if self.counted else {}

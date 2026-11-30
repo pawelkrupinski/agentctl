@@ -9,15 +9,12 @@ import re
 from zoneinfo import ZoneInfo
 from agentctl.core import HOME
 from agentctl.fixerknobs import knob_claude_jobs, knob_claude_projects
+from agentctl.verdict import last_verdict_line, parse_verdict
 
 
 # -- 1. the lander: who ran `agentctl land`
 def claude_projects_root() -> str:
     return knob_claude_projects() or os.path.join(HOME, ".claude", "projects")
-
-
-FIXER_VERDICT = re.compile(r"^\W*(LANDED [0-9a-f]{7,40}\b|WAITS ON [0-9a-f]{7,40}\b.*|NOT LANDED\b.*|GAVE UP:.*|"
-                           r"BLOCKED ON OWNER:.*|DIAGNOSED:.*)", re.M)
 
 
 def _stream_result(text: str) -> str | None:
@@ -38,9 +35,9 @@ def fixer_verdict(text: str) -> str | None:
     """The fixer's verdict: the last verdict line of its final answer (stream-json's `result`), else of its output."""
     final = _stream_result(text)
     for t in ([final] if final else []) + [text]:
-        found = FIXER_VERDICT.findall(t)
+        found = last_verdict_line(t)
         if found:
-            return str(found[-1]).strip()
+            return found
     return None
 
 
@@ -72,10 +69,11 @@ def claude_limit(text: object) -> str | None:
 
 
 def launch_limit(outcome: object, notes: object) -> str | None:
-    """claude_limit of an ended launch's outcome and notes -- None when the outcome is a fixer's verdict (FIXER_VERDICT):
+    """claude_limit of an ended launch's outcome and notes -- None when the outcome is a fixer's verdict line:
     a fixer that ended LANDED / DIAGNOSED / GAVE UP ran, whatever limit its words name (an external API's `rate limit
     exceeded` is a common red's cause)."""
-    if FIXER_VERDICT.match(str(outcome or "")):
+    verdict = parse_verdict(outcome)
+    if verdict and verdict.line:
         return None
     return claude_limit(f"{outcome or ''}\n{notes or ''}")
 

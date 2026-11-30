@@ -954,7 +954,8 @@ agent must be assigned to it".
   says who it is first (`red claim N --fixer <its record>`, in its prompt: that binds its session; background sessions
   inherit the claude daemon's environment, so a fixer is never known by its environment), notes what it does on its
   lease (`red claim` of its own red or a sibling under its lease), claims any OTHER red with `red claim <M>`, keeps its record under `~/.cache/agentctl/reds/<run>/`, ends at `LANDED` (or `GAVE UP:` /
-  `BLOCKED ON OWNER:` / `DIAGNOSED:`), and its verdict reaches the inbox (`RED FIXER <workflow> #N: ...`, kind
+  `BLOCKED ON OWNER:` / `DIAGNOSED:`; every reader parses that line once, `lib/agentctl/verdict.py` parse_verdict:
+  its kind, sha, the red it waits on, its decide clause, its words), and its verdict reaches the inbox (`RED FIXER <workflow> #N: ...`, kind
   FIXER_LANDED or FIXER_FAILED; `RED DISPATCHED` when it starts). Caps: one fixer per red; 3 h wall time each
   (`$AGENTCTL_RED_FIXER_WALL`). A red still failing after 2 dispatched fixers: one `RED ESCALATE` entry, never
   dispatched again. Every decision is a line of `~/.cache/agentctl/reds/dispatch.log` with its reason.

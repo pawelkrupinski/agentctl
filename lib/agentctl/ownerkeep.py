@@ -8,6 +8,7 @@ from agentctl.ownerleases import owner_drop, owner_hand, owner_holder, owner_lea
 from agentctl.heldlease import HeldLease
 from agentctl.ownerturn import GO_ON, OwnerTurn
 from agentctl.reddecision import verdict_cut
+from agentctl.verdict import parse_verdict
 import re
 from agentctl.redrecord import red_active, red_what
 from typing import Any
@@ -23,7 +24,6 @@ OWNER_HEARTBEAT_LOST = "STOPPED: the owner's heartbeat lease was lost"
 # lease; a DIAGNOSED or a WAITS ON is about one red: the red it names (its key, a run id, `#<run>`; a WAITS ON's
 # `(red <key>)` names the red it waits ON, not this one), else the turn's first red, whose task the prompt gave. The
 # others are RELEASED (no attempt), offered to the owner again as its next turn.
-RED_SPECIFIC_VERDICT = re.compile(r"^\W*(?:DIAGNOSED:|WAITS ON\b)")
 WAITED_ON_RED = re.compile(r"\(red [^)]*\)")
 
 
@@ -43,7 +43,8 @@ def verdict_names_red(text: str, d: dict[str, Any]) -> bool:
 
 def turn_outcomes(names: list[str], outcome: str, reds: dict[str, Any]) -> dict[str, str]:
     """{lease name: the outcome its lease ends with} for a turn's reds (`reds`: their data by key)."""
-    if len(names) < 2 or not RED_SPECIFIC_VERDICT.match(outcome or ""):
+    verdict = parse_verdict(outcome)
+    if len(names) < 2 or not (verdict and verdict.about_one_red):
         return dict.fromkeys(names, outcome)
     datas = {n: reds.get(n.split("/", 1)[-1]) or {} for n in names}
     about = verdict_reds(outcome, names, datas)

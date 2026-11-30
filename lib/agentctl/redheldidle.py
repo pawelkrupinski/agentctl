@@ -2,7 +2,6 @@
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
 from typing import Any
-import re
 from agentctl.statemachines import StaleVersion, is_terminal
 from agentctl.timefmt import parse_time
 from agentctl.redknobs import knob_red_held_idle, knob_red_join_idle
@@ -13,9 +12,7 @@ from agentctl.leases import LeaseKinds, lease_meta
 from agentctl.red import RED_CLAIM_TTL, RED_FIXER_TTL
 from agentctl.redcommits import red_commits_naming, red_fixes_red_commits
 from agentctl.redclaimprogress import red_joined_progress, red_wt_mark
-
-
-RED_PROGRESS_VERDICT = re.compile(r"^\W*(DIAGNOSED|LANDED)\b")
+from agentctl.verdict import VerdictKind, verdict_kind
 
 
 def red_owned_progress_at(row: dict[str, Any], d: dict[str, Any]) -> float:
@@ -23,7 +20,7 @@ def red_owned_progress_at(row: dict[str, Any], d: dict[str, Any]) -> float:
     m = lease_meta(row)
     at = [float(m.get("progressed_at") or 0)]
     for h in d.get("history") or []:
-        if RED_PROGRESS_VERDICT.match(str(h.get("outcome") or "")) and h.get("at"):
+        if verdict_kind(h.get("outcome")) in (VerdictKind.DIAGNOSED, VerdictKind.LANDED) and h.get("at"):
             try:
                 at.append(parse_time(h["at"]).timestamp())
             except (ValueError, TypeError):

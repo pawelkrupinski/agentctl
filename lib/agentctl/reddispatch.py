@@ -1,7 +1,6 @@
 # agentctl, part `reddispatch`: the dispatcher's capacity: the fixers alive, the family holder, the lease meta and the backoff a red waits out
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
-import re
 import time
 from typing import Any
 from agentctl.statemachines import StaleVersion, open_items
@@ -12,6 +11,7 @@ from agentctl.redrepos import red_identity
 from agentctl.redrecord import lease_is_live, red_active
 from agentctl.leases import LeaseKinds
 from agentctl.redqueuefamily import red_queue_family
+from agentctl.verdict import not_started_words
 
 
 # -- the dispatcher (the phase-2 shape: offers and leases only)
@@ -93,8 +93,7 @@ def red_backoff_why(d: dict[str, Any], after: float) -> str:
     at, hist = time.strftime('%H:%M', time.localtime(after)), d.get("history") or []
     if hist and str(hist[-1].get("outcome")).startswith("LIMITED"):
         return f"claude's usage limit is spent: the next fixer at {at}"
-    last = re.sub(r"^(NOT STARTED: )+", "", next((str(h.get("outcome") or "") for h in reversed(hist)
-                                                  if str(h.get("outcome") or "").startswith("NOT STARTED")), ""))
+    last = next((w for w in (not_started_words(h.get("outcome")) for h in reversed(hist)) if w is not None), "")
     return f"its last {d.get('start_failures')} fixer(s) never got going; the next at {at}" + (
         f"; launch error: {last[:240]}" if last else "")
 

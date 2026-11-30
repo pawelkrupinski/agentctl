@@ -9,7 +9,7 @@ from agentctl.redrecord import red_what
 from agentctl.redask import ask_refusal, ask_split, decide_cmd
 from agentctl.redoffer import red_offer
 from agentctl.rednewerprobe import red_newer_probe
-from agentctl.reddecision import RED_DECIDE
+from agentctl.verdict import without_decide
 from agentctl.redownerask import red_owner_block
 from agentctl.reddecisionlook import decision_look_command
 from agentctl.redblocklease import acquire_block
@@ -28,7 +28,7 @@ def red_decision_block(store, it, upd, decide, t, category=None):
     upd = {k: v for k, v in upd.items() if k != "gave_up_ask"}
     d = {**it["data"], **upd}
     key, run = d["key"], (d.get("last_run") or {}).get("number")
-    diag = RED_DECIDE.sub("", str(d.get("diagnosis") or "")).strip()
+    diag = without_decide(str(d.get("diagnosis") or "")).strip()
     cmd = decision_look_command(d)
     until = f"a newer {d.get('workflow')} run than #{run} no longer fails this way"
     maxh = knob_red_decision_block_max()

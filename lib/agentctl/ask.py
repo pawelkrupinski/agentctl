@@ -1,7 +1,6 @@
 # agentctl, part `ask`: what a red waiting on the owner asks, how the owner is reminded, and the owner's answer.
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
-import re
 from typing import Any
 from contextlib import suppress
 from agentctl.statemachines import StaleVersion
@@ -11,13 +10,10 @@ from agentctl.redrecord import red_what
 from agentctl.leases import red_block_of
 from agentctl.redask import ask_held_until, ask_interval, ask_refusal, ask_split, red_ask, red_decision
 from agentctl.red import red_move, red_refs
-from agentctl.reddecision import RED_DECIDE
+from agentctl.verdict import VerdictKind, parse_verdict, verdict_kind
 from agentctl.redownerblock import red_ask_route, red_decision_block
 from agentctl.askreddecide import red_decide
 from agentctl.ports import RunsReader
-
-
-DECISION_FAILED = re.compile(r"\W*(NOT LANDED|GAVE UP|DIAGNOSED)\b")
 
 
 def clean_cut(text, n=60):
@@ -164,12 +160,13 @@ def owner_asks(store):
 
 
 def failed_decision_question(why: str, dec: Any) -> tuple[Any, Any, Any]:
-    """(own, category, asked) of a failed decision: `own` the DIAGNOSED's own owner-only `decide[<category>]` match, else
-    the category the decision was asked in and what was asked."""
-    diagnosed = bool(re.match(r"\W*DIAGNOSED\b", why))
-    own = RED_DECIDE.search(why) if diagnosed else None
+    """(own, category, asked) of a failed decision: `own` the DIAGNOSED's own owner-only `decide[<category>]` clause,
+    else the category the decision was asked in and what was asked."""
+    verdict = parse_verdict(why)
+    diagnosed = verdict is not None and verdict.kind == VerdictKind.DIAGNOSED
+    own = verdict.decide if verdict is not None and diagnosed else None
     if own:
-        return own, ask_split(own.group(1) or "")[0], own.group(2)
+        return own, ask_split(own.category)[0], own.words
     return None, None if diagnosed else dec.get("category"), f"{why} (asked: {dec.get('question') or ''})"
 
 
@@ -185,10 +182,10 @@ def red_decision_failed(store, it, upd, why, t):
     if ask_refusal(category, asked):
         done = {**upd, "decision": {**dec, "status": "done", "failure": why, "failed_at": t}}
         return red_ask_route(store, it, done, "the decided action's new cause is ordinary: the standing rules decide it"
-                             if re.match(r"\W*DIAGNOSED\b", why) else ask_refusal(category, asked), why, t)
+                             if verdict_kind(why) == VerdictKind.DIAGNOSED else ask_refusal(category, asked), why, t)
     upd = {**upd, "decision": {**dec, "status": "failed", "failure": why, "failed_at": t}}
     if own:  # its own owner-only question, asked as it is
-        return red_decision_block(store, it, upd, f"[{category}] {own.group(2).strip()}", t)
+        return red_decision_block(store, it, upd, f"[{category}] {own.words.strip()}", t)
     said = (f"agentctl resumed it ({str(dec.get('answer'))[:200]!r})" if dec.get("by") == "agentctl"
             else f"you decided {str(dec.get('answer'))[:200]!r}")
     decide = (f"{said}; the action failed: {why}. Decide again (the same answer once its cause is fixed, or another; "

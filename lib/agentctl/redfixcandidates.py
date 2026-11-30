@@ -1,7 +1,6 @@
 # agentctl, part `redfixcandidates`: the commits that could fix a red: its candidates, those landed on main, set aside or refuted
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
-import re
 from typing import Any
 from agentctl.timefmt import parse_time, ts
 from agentctl.core import attempt
@@ -11,6 +10,7 @@ from agentctl.redfixread import FIX_OPEN
 from agentctl.onmain import MainContainment, contains_local, patch_id
 from agentctl.redrecord import red_names
 from agentctl.redfixcheck import fix_reaches_red, red_change_link
+from agentctl.verdict import landed_sha
 
 
 def red_set_aside(d, facts):
@@ -39,9 +39,6 @@ def red_fix_is_set_aside(sha, aside, facts):
         except (Exception, SystemExit):
             patches[sha] = None
     return patches.get(sha) in pids
-
-
-RED_LANDED_VERDICT = re.compile(r"^\W*LANDED ([0-9a-f]{7,40})\b")
 
 
 # A FIX THE FAILING RUN HELD IS NONE (issue 20261121T225543-5f14cc, Order independence #100): "a fix landed before the
@@ -148,11 +145,11 @@ class FixCandidates:
     def verdicts(self) -> Any:
         """Its own fixers' `LANDED <sha>` verdicts since it opened (the newest first)."""
         for h in reversed(self.d.get("history") or []):
-            m = RED_LANDED_VERDICT.match(str(h.get("outcome") or ""))
-            at = attempt(lambda: parse_time(h.get("at")).timestamp() if m and h.get("at") else None, None,
+            sha = landed_sha(h.get("outcome"))
+            at = attempt(lambda: parse_time(h.get("at")).timestamp() if sha and h.get("at") else None, None,
                          catch=(ValueError, TypeError))
-            if m and at is not None and not fix_predates_red(self.repo, self.d, m.group(1), at) and self.its_own(set(), [m.group(1)]):  # an owner's turn held every red
-                yield {"entry": None, "status": "landed", "sha": m.group(1), "at": at, "via": "its fixer's LANDED"}
+            if sha and at is not None and not fix_predates_red(self.repo, self.d, sha, at) and self.its_own(set(), [sha]):  # an owner's turn held every red
+                yield {"entry": None, "status": "landed", "sha": sha, "at": at, "via": "its fixer's LANDED"}
 
 
 def red_fix_candidates(d, facts, *, runs, link_reads):

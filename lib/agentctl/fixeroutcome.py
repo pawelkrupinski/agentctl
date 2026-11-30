@@ -6,8 +6,8 @@ from agentctl.claudefiles import bg_transcript, fixer_verdict
 from agentctl.inbox import INBOX_TAIL
 from agentctl.worktreelife import end_fixer_tree
 from agentctl.fixersession import bg_failure, bg_turn
-import re
 from typing import Any
+from agentctl.verdict import VerdictKind, parse_verdict, verdict_kind
 
 
 # AN ATTEMPT IS A FIXER THAT TRIED AND FAILED TO FIX (2026-11-04: RED ESCALATE 261 and FIXER FAILED 204 in a week; #728
@@ -22,22 +22,13 @@ from typing import Any
 #   - "GAVE UP: needs the owner's decision / a design change", or a `decide[<category>]:` clause in it: the red goes onto
 #     the owner ONCE, as the existing WAITING ON YOU (red_decision_block) with the fixer's words as its diagnosis -- never
 #     offered again meanwhile.
-GAVE_UP_FIXED = re.compile(r"\W*(?-i:GAVE UP):.*?(\balready (?:fixed|fixes|landed|on (?:origin/)?main)\b|\bfixed upstream\b|"
-                           r"\bno fix needed\b|\bnothing (?:left )?to (?:fix|land)\b)", re.I | re.S)
-
-
-GAVE_UP_DECIDE = re.compile(r"\W*(?-i:GAVE UP):.*?(\bneeds? (?:the |an? )?owner|\bowner'?s (?:choice|decision|call|approval)|"
-                            r"\boutside red fixing\b|\bdesign (?:change|call|decision)\b|\bresolver (?:rule|design)\b|"
-                            r"\bdecide(?:\[[\w-]+\])?:)",
-                            re.I | re.S)
-
-
+# (FixerVerdict.claims_fixed and .asks_owner read those words.)
 def fixer_quiet(verdict: Any) -> bool:
     """A verdict the reconciler acts on itself (red_lease_ended), never a RED FIXER failure in the owner's inbox: the red
     ended under the fixer (ENDED), it is already fixed (verified by its probe), or it needs the owner's decision (one
     WAITING ON YOU, from the reconciler)."""
-    v = str(verdict or "")
-    return v.startswith("ENDED: ") or bool(GAVE_UP_FIXED.match(v) or GAVE_UP_DECIDE.match(v))
+    v = parse_verdict(verdict)
+    return str(verdict or "").startswith("ENDED: ") or bool(v and (v.claims_fixed or v.asks_owner))
 
 
 class FixerOutcome:
@@ -64,10 +55,11 @@ class FixerOutcome:
         line = f"RED FIXER {rec['workflow']} #{self.num}: {verdict[:300]}"
         tail = [l[:300] for l in text.splitlines()[-INBOX_TAIL:]]
         if not fixer_quiet(verdict):  # the red ended under it, already fixed, or the owner's decision: the reconciler's
-            self.inbox("red fixer", line, [line], tail, 0 if verdict.startswith("LANDED") else 1, cwd=self.wt)
+            landed = verdict_kind(verdict) == VerdictKind.LANDED
+            self.inbox("red fixer", line, [line], tail, 0 if landed else 1, cwd=self.wt)
         self.leases.flush_meta()
         self.leases.release_all(verdict, tail)
-        rc = 0 if verdict.startswith("LANDED") else 1
+        rc = 0 if verdict_kind(verdict) == VerdictKind.LANDED else 1
         rec.update(ended=ts(), rc=rc, verdict=verdict)
         self.record.save()
         if not rec.get("orphan"):  # an orphan's tree is its author's, never litter

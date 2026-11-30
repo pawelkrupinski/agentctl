@@ -10,6 +10,7 @@ from agentctl.fixersession import bg_failure, bg_session, bg_stop, bg_turn, bg_t
 from agentctl.sessionroll import owner_turn_line
 from agentctl.ownerturn import GO_ON, OwnerTurn
 from agentctl.ownerkeep import OwnerLeases
+from agentctl.verdict import VerdictKind, verdict_kind
 from typing import Any, Callable
 
 
@@ -84,7 +85,8 @@ class OwnerTurnEnd:
         turn.empty = 0 if verdict else turn.empty + 1
         outcome = verdict or outcome_if_none
         line = owner_turn_line(rec, self.fam, turn.turn, outcome)  # kept: a fresh session's handover names it
-        self.inbox("red fixer", line, [line], tail, 0 if outcome.startswith("LANDED") else 1, cwd=self.wt)
+        landed = verdict_kind(outcome) == VerdictKind.LANDED
+        self.inbox("red fixer", line, [line], tail, 0 if landed else 1, cwd=self.wt)
         self.leases.release_turn(turn.names, outcome, "\n".join(tail[-8:]))  # a one-red verdict to its red alone
         self.stop_session()  # THE TURN'S SESSION STOPPED (bg_spent): claude keeps its process on as a spare, and the next
         # turn's `--resume` of a running session starts a COPY -- one more per turn

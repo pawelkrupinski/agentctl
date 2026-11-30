@@ -310,7 +310,7 @@ class LongVerdictTest(OwnerBase):
         self.assertTrue(self.wait(lambda: str(A.lease_meta(self.st.get(row["name"])).get("outcome") or "")
                                   .startswith("DIAGNOSED")))
         outcome = str(A.lease_meta(self.st.get(row["name"])).get("outcome"))
-        self.assertIsNotNone(A.RED_DECIDE.search(outcome), f"the decision survives the stored outcome ({len(outcome)} chars)")
+        self.assertIsNotNone(A.decide_clause(outcome), f"the decision survives the stored outcome ({len(outcome)} chars)")
         self.assertTrue(outcome.endswith("decide[deploy]: re-pin ci-runner's scheduler and deploy it"), outcome)
         gave = "GAVE UP: " + "x " * 400 + "decide[deploy]: do it"
-        self.assertEqual(A.RED_DECIDE.search(A.verdict_cut(gave)).group(2), "do it")
+        self.assertEqual(A.decide_clause(A.verdict_cut(gave)).words, "do it")

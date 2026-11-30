@@ -4,34 +4,27 @@
 import re
 from typing import Any
 from agentctl.redrecord import red_closed_of, red_what
-from agentctl.fixeroutcome import GAVE_UP_FIXED
 from agentctl.redblocklift import red_lift_block
 from agentctl.redleaseattempt import LeaseAttempt
 from agentctl.red import red_close, red_move
 from agentctl.rednewerprobe import probe_red_newer_verdict, red_newer_probe
 from agentctl.redwaits import RED_WAITS_ON, red_wait_cycle
-from agentctl.redfixcandidates import RED_LANDED_VERDICT, red_fix_of, waits_on_main
-
-
-RED_WAITS_ON_VERDICT = re.compile(r"^\W*WAITS ON ([0-9a-f]{7,40})\s*\(red ([0-9a-f]{12}(?:\.\d+)?|[\w.-]+)\)")
-
-
-RED_WAITS_ON_WORDS = re.compile(r"^\W*(?:NOT LANDED|GAVE UP)\b.*?\b([0-9a-f]{7,40})\s*\([^()]*?\bred ([\w.-]+)\)",
-                                re.S)
+from agentctl.redfixcandidates import red_fix_of, waits_on_main
+from agentctl.verdict import VerdictKind, landed_sha, parse_verdict
 
 
 def red_waits_on_of(outcome, own_key, store):
     """{sha, red} when a fixer's verdict says this red waits on another red's commit, else None."""
-    out = str(outcome or "")
-    m = RED_WAITS_ON_VERDICT.match(out) or RED_WAITS_ON_WORDS.match(out)
-    if not m or m.group(2) == own_key:
+    verdict = parse_verdict(outcome)
+    waits = verdict.waits_on if verdict is not None else None
+    if not waits or waits.red == own_key:
         return None
-    key = re.sub(r"\.\d+$", "", m.group(2))
+    key = re.sub(r"\.\d+$", "", waits.red)
     if key == own_key or not (red_closed_of(store, key) or store.item("red", key)):
         return None  # names no red agentctl knows: no state to wait on
     if red_wait_cycle(store, own_key, key):
         return None  # that red waits on this one in turn: no wait, a fixer's work (red_wait_cycle)
-    return {"sha": m.group(1), "red": key}
+    return {"sha": waits.sha, "red": key}
 
 
 def red_already_fixed(store, it, upd, outcome, t):
@@ -74,7 +67,7 @@ class LeaseFixedStages:
         """ITS FIXER LANDED ITS FIX (784badc4406e.4, 2026-11-13: `LANDED 8d06b1a5ab` was offered again, then put on the
         owner): the red waits for the run that proves it."""
         e = self.ended
-        fix = red_fix_of({"data": {**e.d, **e.upd}}, {"repo": e.repo}, runs=e.runs, link_reads=e.link_reads) if RED_LANDED_VERDICT.match(e.out) else None
+        fix = red_fix_of({"data": {**e.d, **e.upd}}, {"repo": e.repo}, runs=e.runs, link_reads=e.link_reads) if landed_sha(e.out) else None
         if not fix:
             return None
         sha, what = fix["sha"][:10], red_what(e.d)
@@ -101,18 +94,20 @@ class LeaseFixedStages:
     def waits_on_main(self) -> list[str] | None:
         """A WAIT ON A COMMIT ALREADY ON MAIN (redfixcandidates.waits_on_main): that landed fix verified, whatever red it names."""
         e = self.ended
-        m = RED_WAITS_ON_VERDICT.match(e.out)
-        on = waits_on_main(e.repo, e.d, m.group(1)) if m else None
-        if not m or not on:
+        verdict = parse_verdict(e.out)
+        waits = verdict.waits_on if verdict is not None and verdict.kind == VerdictKind.WAITS_ON else None
+        on = waits_on_main(e.repo, e.d, waits.sha) if waits else None
+        if not waits or not on:
             return None
         what = red_what(e.d)
         self.hold_fix_pending(f"the fix it waited on, {on[:10]}, is on main", f"{what}: the fix {on[:10]} it waits on is "
                               f"on main: verifying", {**e.upd, "fix": {"entry": None, "status": "landed", "sha": on, "at": e.t,
-                                                                         "verify_since": e.t, "waited_on": m.group(2)},
+                                                                         "verify_since": e.t, "waited_on": waits.red},
                                                       "cause": None, "block": None, "ask": None})
         return [f"fix-pending {what} (the fix {on[:10]} it waits on is on main)"]
 
     def already_fixed(self) -> list[str] | None:
         """ALREADY FIXED: the red's probe decides, never the fixer's word alone."""
         e = self.ended
-        return red_already_fixed(e.store, e.it, e.upd, e.out, e.t) if GAVE_UP_FIXED.match(e.out) else None
+        verdict = parse_verdict(e.out)
+        return red_already_fixed(e.store, e.it, e.upd, e.out, e.t) if verdict is not None and verdict.claims_fixed else None

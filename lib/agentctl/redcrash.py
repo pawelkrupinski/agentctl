@@ -15,6 +15,7 @@ from agentctl.redoffer import red_offer
 from agentctl.redcrashoutcome import RED_CRASH_NEUTRAL, RED_CRASH_OUTCOME
 from agentctl.redharness import red_harness_block, red_harness_issue
 from agentctl.redblockcauses import CRASH_LOOP_CAUSE
+from agentctl.verdict import not_started_words
 
 
 def red_crash_streak(d):
@@ -33,14 +34,14 @@ def red_crash_streak(d):
     return out
 
 
-LAUNCH_FAILURE = re.compile(r"^(?:NOT STARTED: )+`claude --bg` (.*)$", re.S)
+LAUNCH_REFUSED = "`claude --bg` "
 
 
 def launch_failure(outcome: Any) -> str | None:
     """A launch `claude --bg` refused (fixer.bg_start: `exit N: <its stderr>`, or `failed (<error>)`): that text, which
     is the whole story -- the session never started, so there is no log to read. None for any other outcome."""
-    m = LAUNCH_FAILURE.match(str(outcome or ""))
-    return " ".join(m.group(1).split()) if m else None
+    words = not_started_words(outcome)
+    return " ".join(words[len(LAUNCH_REFUSED):].split()) if words and words.startswith(LAUNCH_REFUSED) else None
 
 
 def last_words(h: dict[str, Any]) -> str:
@@ -52,7 +53,8 @@ def last_words(h: dict[str, Any]) -> str:
 def launch_cause(h: dict[str, Any]) -> str:
     """WHY one launch died, as a comparable line: what `claude --bg` refused, or the outcome and the last line the wrapper
     said, lowercased with every id, number and path reduced to `#` -- so two launches dying of one thing read alike."""
-    out = re.sub(r"^(?:NOT STARTED: )+", "", str(h.get("outcome") or ""))
+    out = not_started_words(h.get("outcome"))
+    out = str(h.get("outcome") or "") if out is None else out
     failed = launch_failure(h.get("outcome"))
     text = failed if failed is not None else f"{out} {last_words(h)}"
     return " ".join(re.sub(r"[0-9a-f]{6,}|\d+|/\S+", "#", text.lower()).split())[:300]
@@ -61,7 +63,7 @@ def launch_cause(h: dict[str, Any]) -> str:
 def crash_cause(streak: list[dict[str, Any]]) -> str | None:
     """The one cause a streak of launches that all DIED AT LAUNCH (NOT STARTED: within RED_QUICK_EXIT of their lease,
     redlease.red_end_outcome) share, else None: a loop of one cause is no tier's to climb out of, it is the cause's to fix."""
-    if not streak or not all(str(h.get("outcome") or "").startswith("NOT STARTED") for h in streak):
+    if not streak or not all(not_started_words(h.get("outcome")) is not None for h in streak):
         return None
     causes = {launch_cause(h) for h in streak}
     return causes.pop() if len(causes) == 1 else None
