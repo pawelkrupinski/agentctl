@@ -130,12 +130,12 @@ def run_fix_replays(repo, base, head, commits):
 
 def fix_replay_once(repo, sha, cmd, side):
     """`cmd` run (bash) in a throwaway detached worktree of repo at sha: PASS, FAIL or TIMEOUT; its log kept under the
-    state root (fix-replay/<sha>-<side>.log)."""
-    import shutil, tempfile
+    state root (fix-replay/<sha>-<command digest>-<side>.log: two replays of one push never share a log)."""
+    import hashlib, shutil, tempfile
     logs = state_root("fix-replay")
     os.makedirs(logs, exist_ok=True)
     wt = tempfile.mkdtemp(prefix=f"replay-{side}-", dir=logs)
-    log = os.path.join(logs, f"{sha[:12]}-{side}.log")
+    log = os.path.join(logs, f"{sha[:12]}-{hashlib.sha1(cmd.encode()).hexdigest()[:8]}-{side}.log")
     try:
         git(repo, "worktree", "add", "-q", "--detach", wt, sha)
         print_error(f"fix replay: `{cmd}` at {side} {sha[:10]} (log: {log})")

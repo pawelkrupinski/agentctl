@@ -235,6 +235,19 @@ class FixReplayTest(unittest.TestCase):
         self.assertEqual(pid, "fix-replay")
         self.assertIn("agentctl ran `grep -q fixed marker.txt`: base=PASS head=PASS", why)
 
+    def test_each_replay_of_one_push_keeps_its_own_log(self):
+        """issue 20261122T185304-d2fe02: the logs were keyed by the commit alone, so a second Fix-Replay line of the
+        same push overwrote the first's (its base=PASS head=FAIL output gone). Each command keeps its own."""
+        self.gate_red()
+        base = A.git(self.r.path, "rev-parse", "HEAD").strip()
+        self.r.write("marker.txt", "fixed\n")
+        self.r.commit("the fix\n\nFixes-Red: 2600\nFix-Replay: echo first-replay; false\nFix-Replay: echo second-replay")
+        head = A.git(self.r.path, "rev-parse", "HEAD").strip()
+        A.run_fix_replays(self.r.path, base, head, A.waiting_commits(self.r.path, base, head))
+        logs = A.state_root("fix-replay")
+        heads = [open(os.path.join(logs, f)).read() for f in os.listdir(logs) if f.startswith(head[:12]) and f.endswith("-head.log")]
+        self.assertEqual(sorted(x.strip() for x in heads), ["first-replay", "second-replay"])
+
     def test_land_refuses_a_gate_fix_without_its_replay_and_lands_a_proven_one(self):
         self.gate_red()
         sh = lambda *args: A.subprocess.run(args, cwd=self.r.path, capture_output=True, text=True)  # noqa: E731
