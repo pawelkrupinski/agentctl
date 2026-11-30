@@ -29,8 +29,7 @@ def git(*args: str, check: bool = False, capture: bool = False) -> subprocess.Co
 
 def rebase_in_progress() -> bool:
     """A rebase stopped on a conflict (and so can be aborted); a rebase git refused to start has nothing to abort."""
-    paths = [subprocess.run(["git", "rev-parse", "--git-path", p], capture_output=True, text=True).stdout.strip()
-             for p in ("rebase-merge", "rebase-apply")]
+    paths = [git("rev-parse", "--git-path", p, capture=True).stdout.strip() for p in ("rebase-merge", "rebase-apply")]
     return any(os.path.isdir(p) for p in paths)
 
 
@@ -70,8 +69,7 @@ def push_under_lock() -> int:
         print("selfpush: NOT PUSHED -- the push was refused (the hook, or main moved under the lock: a push that "
               "skipped this tool). Not retried; read the output above, then run this again")
         return 1
-    print("selfpush: PUSHED " + subprocess.run(["git", "rev-parse", "--short", "HEAD"], capture_output=True,
-                                              text=True).stdout.strip())
+    print("selfpush: PUSHED " + git("rev-parse", "--short", "HEAD", capture=True).stdout.strip())
     return 0
 
 
