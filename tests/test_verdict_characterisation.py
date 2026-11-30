@@ -271,6 +271,14 @@ class VerdictCharacterisationTest(unittest.TestCase):
                     self.assertEqual(g[site], w.get(site))
 
 
+class VerdictBugsTest(unittest.TestCase):
+    """The readers' bugs the characterisation found, each fixed in its own commit."""
+
+    def test_a_cut_verdict_keeps_a_capitalised_decide_clause_whole(self):
+        text = "DIAGNOSED: " + "a long cause " * 10 + "; Decide[irreversible]: drop the run"
+        self.assertEqual(A.verdict_cut(text, 90)[-38:], " ...; Decide[irreversible]: drop the run"[-38:])
+
+
 if __name__ == "__main__" and sys.argv[1:] == ["--update"]:
     with open(GOLDEN, "w") as f:
         json.dump(table(), f, indent=1, ensure_ascii=False)

@@ -19,7 +19,7 @@ def verdict_cut(text, n=VERDICT_MAX):
     m = RED_DECIDE.search(text) if len(text) > n else None
     if not m:
         return text[:n]
-    at = text.rfind("decide", 0, m.start(2))
+    at = text.lower().rfind("decide", 0, m.start(2))  # RED_DECIDE ignores case: `Decide[...]:` is a clause too
     clause = "; " + text[at:]
     head = text[:at].rstrip().rstrip(";").rstrip()
     return (head[:max(0, n - len(clause) - 4)].rstrip() + " ..." + clause)[:max(n, len(clause) + 40)]

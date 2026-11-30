@@ -1727,7 +1727,7 @@
   ],
   "redharness_blamed_issue": "20261128T184031-1bad3a",
   "reddecision_needed": "[irreversible]drop the run",
-  "reddecision_cut": "DIAGNOSED: an agentctl defect, issue 20261128T184031-1bad3a, misreads the run; Deci ...; n",
+  "reddecision_cut": "DIAGNOSED: an agentctl defect, issue 20261128T1840 ...; Decide[irreversible]: drop the run",
   "redheldidle_progress": true,
   "redleaseattempt": {
    "counted": true,
