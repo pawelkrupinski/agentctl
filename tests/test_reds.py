@@ -112,6 +112,50 @@ class RedsBase(RedBase):
         self.put("runs.json", [run(rid, num, "Main", "main.yml", self.sha)] + json.load(open(os.path.join(self.d, "runs.json"))))
 
 
+class ReOfferBase(RedsBase):
+    """A fix landed or queued beside a red, and an outside red to fix: the re-offer scenarios' setup."""
+    def land(self, msg, name="repo-wt-fix"):
+        wt = self.r.worktree(name, branch=name)
+        self.r.write("fix.txt", f"{name}\n", at=wt)
+        sha = self.r.commit(msg, at=wt)
+        self.r.push(at=wt, ref=f"{sha}:main")
+        return wt, sha
+
+    def queue_run(self, sha, status="queued"):
+        self.put("runs.json", [run(50, 23, "Main", "main.yml", sha, status=status, created=A.iso_at(self.t[0]))]
+                 + json.load(open(os.path.join(self.d, "runs.json"))))
+
+    def outside_capture_red(self, red_workflows=None):
+        """Identity capture #2104 red on main (an outside red: no gate run ever proves its fix); `red_workflows`: the
+        repo's red-workflows file, committed with the workflow."""
+        self.put("runs.json", [run(40, 20, "Main", "main.yml", self.sha), run(39, 19, "Identity model convergence",
+                                                                             "identity-model-convergence.yml", self.sha),
+                               run(70, 2104, "Identity capture", "identity-capture.yml", self.sha, conclusion="failure")])
+        self.put("run-70.json", {"jobs": [{"name": "capture (uk)", "status": "completed", "conclusion": "failure",
+                                           "steps": [{"name": "Run", "conclusion": "failure"}]}], "headSha": self.sha,
+                                 "url": "u", "number": 2104, "status": "completed", "conclusion": "failure",
+                                 "workflowName": "Identity capture"})
+        self.put("run-70.log", "capture (uk)\tRun\t2026-10-27T08:00:00Z [info] - CaptureSpec *** FAILED ***\n")
+        self.r.write(".github/workflows/identity-capture.yml",
+                     "name: Identity capture\non:\n  schedule:\n    - cron: '0 3 * * 1'\n  workflow_dispatch:\n")
+        if red_workflows is not None:
+            self.r.write(A.RED_WORKFLOWS_FILE, red_workflows)
+        self.r.commit("the workflow")
+        self.r.push()
+        self.tick()
+        return self.only()
+
+    def queued_entry(self, fixes_msg, status, path="capture.txt"):
+        wt = self.r.worktree("repo-wt-queued", branch="repo-wt-queued")
+        self.r.write(path, "queued\n", at=wt)
+        sha = self.r.commit(fixes_msg, at=wt)
+        d = A.waiting_state(self.r.path)[0]
+        e, _ = A.queue_change(A.CurrentStore(A.process_store), d, {"worktree": wt, "branch": "repo-wt-queued", "head": sha, "commits": [sha]})
+        e["status"] = status
+        put_change(A.CurrentStore(A.process_store), d, e)
+        return e
+
+
 class IdentityTest(RedsBase):
     def test_jobs_failing_at_the_same_step_with_no_error_line_are_one_red(self):
         self.put("run-40.json", {"jobs": [{"name": f"leg ({c})", "status": "completed", "conclusion": "failure",
@@ -258,7 +302,7 @@ class ClaimTest(RedsBase):
 
 
 
-class FixTest(RedsBase):
+class FixTest(ReOfferBase):
     def fix_commit(self, num, name="repo-wt-fix"):
         wt = self.r.worktree(name, branch=name)
         self.r.write("fix.txt", f"{name}\n", at=wt)
@@ -842,20 +886,7 @@ class FixTest(RedsBase):
     def test_an_outside_reds_landed_fix_gets_its_listed_workflow_dispatched_to_verify_it(self):
         # a scheduled workflow is dispatched to verify only when the repo lists it (A VERIFY DISPATCH IS PER WORKFLOW;
         # unlisted, it waits for its slot: test_verify_wait.py)
-        self.put("runs.json", [run(40, 20, "Main", "main.yml", self.sha), run(39, 19, "Identity model convergence",
-                                                                             "identity-model-convergence.yml", self.sha),
-                               run(70, 2104, "Identity capture", "identity-capture.yml", self.sha, conclusion="failure")])
-        self.put("run-70.json", {"jobs": [{"name": "capture (uk)", "status": "completed", "conclusion": "failure",
-                                           "steps": [{"name": "Run", "conclusion": "failure"}]}], "headSha": self.sha,
-                                 "url": "u", "number": 2104, "status": "completed", "conclusion": "failure",
-                                 "workflowName": "Identity capture"})
-        self.put("run-70.log", "capture (uk)\tRun\t2026-10-27T08:00:00Z [info] - CaptureSpec *** FAILED ***\n")
-        self.r.write(".github/workflows/identity-capture.yml",
-                     "name: Identity capture\non:\n  schedule:\n    - cron: '0 3 * * 1'\n  workflow_dispatch:\n")
-        self.r.write(A.RED_WORKFLOWS_FILE, "Identity capture\tyes\t-\tcheap: dispatched to verify a fix\n")
-        self.r.commit("the workflow")
-        self.r.push()
-        self.tick()
+        self.outside_capture_red(red_workflows="Identity capture\tyes\t-\tcheap: dispatched to verify a fix\n")
         self.fix_commit(2104)
         self.tick()
         it = self.only()
@@ -916,23 +947,6 @@ class FixTest(RedsBase):
         self.assertEqual((fix or {}).get("sha"), sha)
         red["data"]["opened_run"]["headSha"] = sha  # the run that opened it held it: no fix
         self.assertIsNone(A.red_fix_of(red, facts, runs=case_context().runs, link_reads=case_context().caches.link_reads))
-
-    def outside_capture_red(self):
-        """Identity capture #2104 red on main (an outside red: no gate run ever proves its fix)."""
-        self.put("runs.json", [run(40, 20, "Main", "main.yml", self.sha), run(39, 19, "Identity model convergence",
-                                                                             "identity-model-convergence.yml", self.sha),
-                               run(70, 2104, "Identity capture", "identity-capture.yml", self.sha, conclusion="failure")])
-        self.put("run-70.json", {"jobs": [{"name": "capture (uk)", "status": "completed", "conclusion": "failure",
-                                           "steps": [{"name": "Run", "conclusion": "failure"}]}], "headSha": self.sha,
-                                 "url": "u", "number": 2104, "status": "completed", "conclusion": "failure",
-                                 "workflowName": "Identity capture"})
-        self.put("run-70.log", "capture (uk)\tRun\t2026-10-27T08:00:00Z [info] - CaptureSpec *** FAILED ***\n")
-        self.r.write(".github/workflows/identity-capture.yml",
-                     "name: Identity capture\non:\n  schedule:\n    - cron: '0 3 * * 1'\n  workflow_dispatch:\n")
-        self.r.commit("the workflow")
-        self.r.push()
-        self.tick()
-        return self.only()
 
     def test_a_fixers_own_landed_fix_holds_its_red_in_fix_pending_until_its_workflows_next_run(self):
         # 2026-11-13, Verify scrape recording #26 (784badc4406e.4): its fixer ended `LANDED 8d06b1a5ab`, and the red was

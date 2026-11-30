@@ -6,25 +6,13 @@ sys.path.insert(0, HERE)
 from test_agentctl import A, put_change  # noqa: E402
 from harness import case_context  # noqa: E402
 from test_red import run  # noqa: E402
-from test_reds import RedsBase  # noqa: E402
+from test_reds import ReOfferBase  # noqa: E402
 from test_agentctl import sh  # noqa: E402
 from test_red import RedBase  # noqa: E402
 from test_red_repos import RedReposBase, CORE  # noqa: E402
 
 
-class ReOfferLoopTest(RedsBase):
-    def land(self, msg, name="repo-wt-fix"):
-        wt = self.r.worktree(name, branch=name)
-        self.r.write("fix.txt", f"{name}\n", at=wt)
-        sha = self.r.commit(msg, at=wt)
-        self.r.push(at=wt, ref=f"{sha}:main")
-        return wt, sha
-
-    def queue_run(self, sha, status="queued"):
-        self.put("runs.json", [run(50, 23, "Main", "main.yml", sha, status=status, created=A.iso_at(self.t[0]))]
-                 + json.load(open(os.path.join(self.d, "runs.json"))))
-
-
+class ReOfferLoopTest(ReOfferBase):
     def test_20261107T224109_5c81e4_an_untrailered_fix_on_main_with_its_proving_run_queued_holds_the_red(self):
         self.tick()
         _wt, sha = self.land("fix FooSpec, no trailer")  # landed by another agent; no Fixes-Red, no fixer verdict
@@ -33,34 +21,6 @@ class ReOfferLoopTest(RedsBase):
             self.tick(advance=120)
         it = self.only()
         self.assertEqual(it["state"], "fix-pending", it["data"].get("history")[-1:])
-
-    def outside_capture_red(self):
-        """Identity capture #2104 red on main (an outside red: no gate run ever proves its fix)."""
-        self.put("runs.json", [run(40, 20, "Main", "main.yml", self.sha), run(39, 19, "Identity model convergence",
-                                                                             "identity-model-convergence.yml", self.sha),
-                               run(70, 2104, "Identity capture", "identity-capture.yml", self.sha, conclusion="failure")])
-        self.put("run-70.json", {"jobs": [{"name": "capture (uk)", "status": "completed", "conclusion": "failure",
-                                           "steps": [{"name": "Run", "conclusion": "failure"}]}], "headSha": self.sha,
-                                 "url": "u", "number": 2104, "status": "completed", "conclusion": "failure",
-                                 "workflowName": "Identity capture"})
-        self.put("run-70.log", "capture (uk)\tRun\t2026-10-27T08:00:00Z [info] - CaptureSpec *** FAILED ***\n")
-        self.r.write(".github/workflows/identity-capture.yml",
-                     "name: Identity capture\non:\n  schedule:\n    - cron: '0 3 * * 1'\n  workflow_dispatch:\n")
-        self.r.commit("the workflow")
-        self.r.push()
-        self.tick()
-        return self.only()
-
-    def queued_entry(self, fixes_msg, status, path="capture.txt"):
-        wt = self.r.worktree("repo-wt-queued", branch="repo-wt-queued")
-        self.r.write(path, "queued\n", at=wt)
-        sha = self.r.commit(fixes_msg, at=wt)
-        d = A.waiting_state(self.r.path)[0]
-        e, _ = A.queue_change(A.CurrentStore(A.process_store), d, {"worktree": wt, "branch": "repo-wt-queued", "head": sha, "commits": [sha]})
-        e["status"] = status
-        put_change(A.CurrentStore(A.process_store), d, e)
-        return e
-
 
     BACKTEST_WF = ("name: Alert backtest\non:\n  schedule:\n    - cron: '0 13 * * *'\n  workflow_dispatch:\njobs:\n"
                    "  backtest:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v5\n"
