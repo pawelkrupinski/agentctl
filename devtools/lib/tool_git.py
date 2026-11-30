@@ -366,6 +366,8 @@ class InMemoryGitRepo(GitRepo):
         if suffix == "^{commit}":
             return sha
         count = int(suffix[1:] or 1)
+        if count == 0:  # `x^0` and `x~0`: the commit itself
+            return sha
         if suffix[0] == "^":
             parents = self.objects[sha].parents
             return parents[count - 1] if count <= len(parents) else None
