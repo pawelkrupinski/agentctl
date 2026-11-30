@@ -2,7 +2,6 @@
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
 import os
-import time
 from contextlib import suppress
 from typing import Any
 from agentctl.statefile import read_record, write_json
@@ -14,6 +13,7 @@ from agentctl.fixersession import fixer_label
 from agentctl.fixerresume import unlanded_commits
 from agentctl.fixertold import told_unlanded
 from agentctl.ports import InboxSink
+from agentctl.timefmt import local_hhmm
 
 
 class FixerLandWatch:
@@ -71,7 +71,7 @@ class FixerLandWatch:
 
     def _escalate(self, count: Any, mins: Any, shas: Any) -> Any:
         line = (f"RED ESCALATE: {self.label}: {count} commit(s) unlanded for {mins} min in {tilde(self.wt)} "
-                f"({shas}), nudged at {time.strftime('%H:%M', time.localtime(self.state['nudged_at']))}: land them or stop it")
+                f"({shas}), nudged at {local_hhmm(self.state['nudged_at'])}: land them or stop it")
         told_unlanded(line, self.wt, urgent=True, inbox=self.inbox)
         self.state["escalated_at"] = self.t
         return line

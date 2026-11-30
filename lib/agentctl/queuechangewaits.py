@@ -64,13 +64,21 @@ def live_overlap_hold(repo: str, d: str, st: Any, t: float, e: dict[str, Any], f
 
 
 def retry_hold(e):
+    """(kind, why) of a queued change waiting for its retry_after (retry_hold_words), its worktree looked at first."""
+    wt = e.get("worktree") or ""
+    return retry_hold_words(e, os.path.isdir(wt) if wt else False, host_role())
+
+
+def retry_hold_words(e: dict[str, Any], worktree_there: bool, role: str) -> tuple[str, str]:
     """(kind, why) of a queued change waiting for its retry_after: an infra re-queue's retry, or -- a REGEN NEEDED
     hold (regen_hold) -- its agent's regeneration, which no time brings (2026-11-20, phase8-units: `held: its check is
-    retried at 12:03Z (an infra failure)`, read as a retry long overdue: it was the regen hold's end, the next day)."""
+    retried at 12:03Z (an infra failure)`, read as a retry long overdue: it was the regen hold's end, the next day).
+    worktree_there: its worktree is a directory here; role: this host's (the server holds none of the laptop's
+    worktrees, so it never calls one gone). Pure."""
     hold = e.get("regen_hold") or {}
     if hold:
         wt = e.get("worktree") or ""
-        gone = "" if not wt or os.path.isdir(wt) or host_role() == "server" else f"; its worktree {wt} is gone"
+        gone = "" if not wt or worktree_there or role == "server" else f"; its worktree {wt} is gone"
         return "regen", (f"its check waits for its agent's regeneration of {', '.join(hold.get('files') or [])}: "
                          f"`{hold.get('cmd')}` (run again at {day_hhmmz(e['retry_after'])} "
                          f"if unanswered; never rejected for it){gone}")

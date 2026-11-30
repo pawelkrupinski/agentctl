@@ -2,7 +2,6 @@
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
 from typing import Any
-from agentctl.clock import epoch_now
 from agentctl.core import host_role
 from agentctl.waitingdir import ChangeRecords
 from agentctl.waiting import GATE_UNREAD, unread_why
@@ -12,11 +11,12 @@ from agentctl.batchitem import status_batch
 from agentctl.remotestore import store_url
 
 
-def batch_status_line(bt: dict[str, Any]) -> str:
+def batch_status_line(bt: dict[str, Any], t: float) -> str:
+    """The batch's line of `land status` at t. Pure."""
     dd = bt["data"]
     return (f"batch {bt['id']}: {bt['state']}" + (f", {len(dd.get('members') or [])} change(s) at "
             f"{str(dd.get('tip'))[:10]} on {str(dd.get('base'))[:10]}" if dd.get("tip") else "")
-            + f", deadline in {int((bt['deadline'] - epoch_now()) // 60)} min")
+            + f", deadline in {int((bt['deadline'] - t) // 60)} min")
 
 
 def gate_status_line(reds: set[str]) -> str:
@@ -46,8 +46,9 @@ def land_status_line(r: dict[str, Any], bt: dict[str, Any] | None, in_batch: set
             + (f"  PAST ITS DEADLINE (level {r['level']})" if left < 0 else ""))
 
 
-def land_status_header(d: str, st: Any) -> dict[str, Any] | None:
-    """The first lines of `land status`: the queue, its processor, the hold and the batch; the batch's item, or None."""
+def land_status_header(d: str, st: Any, t: float) -> dict[str, Any] | None:
+    """The first lines of `land status` at t: the queue, its processor, the hold and the batch; the batch's item, or
+    None."""
     print(f"queue: {store_url() or 'this host'}")
     print(f"processor: {'running' if waiting_processor_alive(d) else 'not running'}")
     hold = land_hold(st)
@@ -55,6 +56,6 @@ def land_status_header(d: str, st: Any) -> dict[str, Any] | None:
         print(f"land: {hold_text(hold)}")
     bt = status_batch(st, d)
     if bt:
-        print(batch_status_line(bt))
+        print(batch_status_line(bt, t))
     return bt
 

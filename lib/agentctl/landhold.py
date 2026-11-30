@@ -1,12 +1,12 @@
 # agentctl, part `landhold`: the land hold (`land hold|release`): an item in the store, so ci-runner's reconciler honours a hold made on the laptop
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
-import time
-from agentctl.clock import epoch_now
+from agentctl.clock import epoch_now, now_or
 import os
 from typing import Any
 from agentctl.fixerrecords import agent_name
 from agentctl.statemachines import ARCHIVE, MACHINES, StaleVersion, StateSpec, TerminalState
+from agentctl.timefmt import local_hhmm
 
 
 LAND_HOLD_DEFAULT = 4 * 3600  # s a `land hold` lasts unless --for says otherwise: it then lifts itself (expired)
@@ -118,15 +118,18 @@ def land_hold(st: Any, now_: float | None = None, expire: bool = True) -> dict[s
     """The land hold in force, or None. A hold past its deadline is moved to `expired` here (an event says so): every
     reader -- the tick, `land status`, the snapshot -- lifts a forgotten hold the moment it is due. expire=False: only
     read (the status page never writes)."""
-    t = now_ if now_ is not None else epoch_now()
-    live = None
-    for it in land_holds(st):
-        if it["deadline"] <= t:
-            if expire:
-                expire_land_hold(st, it)
-        elif live is None or it["deadline"] > live["deadline"]:
-            live = it
+    live, due = holds_at(land_holds(st), now_or(now_), expire)
+    for it in due:
+        expire_land_hold(st, it)
     return live
+
+
+def holds_at(holds: list[dict[str, Any]], t: float, expire: bool) -> tuple[dict[str, Any] | None, list[dict[str, Any]]]:
+    """(live, due) of the holds in force at t: the one lasting longest of those within their deadline, and (expire)
+    those past it, to move to `expired`. Pure."""
+    due = [it for it in holds if it["deadline"] <= t] if expire else []
+    live = max((it for it in holds if it["deadline"] > t), key=lambda it: it["deadline"], default=None)
+    return live, due
 
 
 def expire_land_hold(st: Any, it: dict[str, Any]) -> None:
@@ -143,7 +146,7 @@ def hold_text(h: Any) -> str:
     """`HELD until HH:MM (by, why)` for a hold row ({deadline, data} or the snapshot's {until, by, why})."""
     until = h.get("until") or h.get("deadline")
     d = h.get("data") or h
-    return (f"HELD until {time.strftime('%H:%M', time.localtime(float(until)))} (`agentctl land release`; "
+    return (f"HELD until {local_hhmm(until)} (`agentctl land release`; "
             f"by {d.get('by') or '?'}" + (f": {d['why']}" if d.get("why") else "") + ")")
 
 

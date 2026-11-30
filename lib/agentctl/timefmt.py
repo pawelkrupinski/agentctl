@@ -43,6 +43,16 @@ def day_hhmmz(t: float | str) -> str:
     return time.strftime("%Y-%m-%d %H:%MZ", time.gmtime(float(t)))
 
 
+def local_hhmm(t: float | str) -> str:
+    """A time of day in the laptop's own zone (`12:03`), as the status and a person's lines say it: the one copy."""
+    return time.strftime("%H:%M", time.localtime(float(t)))
+
+
+def local_day_hhmm(t: float | str) -> str:
+    """local_hhmm with its day (`2026-11-30 12:03`)."""
+    return time.strftime("%Y-%m-%d %H:%M", time.localtime(float(t)))
+
+
 def age_since(since: Any, now: Any = None) -> str:
     """'3d 4h' / '5h 12m' / '7m' since an ISO time, or '?' when it cannot be read."""
     try:

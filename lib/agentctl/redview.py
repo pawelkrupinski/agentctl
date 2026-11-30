@@ -1,7 +1,6 @@
 # agentctl, part `redview`: how a red reads (ci-why, the status line, `red status`): its state, holder or offer, deadline
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
-import time
 from typing import Any
 from agentctl.redrecord import RED_RECURRING
 from agentctl.redfixes import red_refuted
@@ -10,6 +9,7 @@ from agentctl.culpritnote import blame_status
 from agentctl.redfixview import FixPendingView
 from agentctl.redleasedview import LeasedView
 from agentctl.redblockedview import BlockedView
+from agentctl.timefmt import local_hhmm
 
 
 def red_view(store, it, t=None):
@@ -17,11 +17,6 @@ def red_view(store, it, t=None):
     text, short = red_decided_view(it["data"], *red_view_state(store, it, t))
     bl = blame_status(it["data"])
     return (f"{text} -- {bl[0]}", f"{short}; {bl[1]}") if bl else (text, short)
-
-
-def local_hhmm(t: float) -> str:
-    """A time of day in the laptop's own zone, as the status reads it."""
-    return time.strftime("%H:%M", time.localtime(t))
 
 
 class RedViewer:

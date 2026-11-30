@@ -5,7 +5,6 @@
 
 import os
 from contextlib import suppress
-from agentctl.clock import epoch_now
 import re
 from typing import Any
 from agentctl.lander import blame_decision
@@ -125,18 +124,18 @@ RED_LADDER = ((0, "author", "author"), (0, None, "fresh"),
 DECIDED_REVERT = re.compile(r"^\W*revert\s+([0-9a-f]{7,40})\b", re.I)
 
 
-def decided_revert(d, t=None):
+def decided_revert(d: dict[str, Any], t: float) -> str | None:
     """The commit the owner decided red d is fixed by reverting, once that decision is RED_DECIDED_REVERT_MAX old (t:
     now) and agentctl has not reverted it yet; else None."""
     dec = red_decision(d) or {}
     m = DECIDED_REVERT.match(str(dec.get("answer") or ""))
     if not m or not d.get("gate") or d.get("reverted") or d.get("early"):  # an early red: no verdict to revert on
         return None
-    age = (epoch_now() if t is None else t) - float(dec.get("at") or 0)
+    age = t - float(dec.get("at") or 0)
     return m.group(1) if age >= knob_red_decided_revert_max() else None
 
 
-def red_tier(d, culprit=None, t=None):
+def red_tier(d, culprit, t):
     return red_decided_tier(d, t) or ("infra" if red_wants_infra_tier(d) else red_ladder_tier(d, culprit))
 
 

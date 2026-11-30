@@ -1089,7 +1089,7 @@ class OwnerTest(RedsBase):
         self.assertIn("TEST FAILURE", out)
         self.assertEqual(self.only()["state"], "offered")
         # and the ladder has no owner rung: every attempt count ends at a code tier, the deepest escalating
-        tiers = {A.red_tier({"kind": "test", "attempts": n}) for n in range(0, 9)}
+        tiers = {A.red_tier({"kind": "test", "attempts": n}, None, 0.0) for n in range(0, 9)}
         self.assertEqual(tiers, {"fresh", "deep"})
         self.assertNotIn("owner", {t for _n, _c, t in A.RED_LADDER})
 
@@ -1381,14 +1381,14 @@ class OwnerTest(RedsBase):
 class LadderTest(RedsBase):
     def test_the_ladder_author_then_fresh_resume_revert_deep(self):
         d = {"kind": "test", "attempts": 0, "author": {"worktree": "/w"}}
-        self.assertEqual(A.red_tier(d), "author")
-        self.assertEqual(A.red_tier({**d, "author_tried": True}), "fresh")
-        self.assertEqual(A.red_tier({"kind": "test", "attempts": 1, "history": [{"session": "s", "worktree": "/w"}]}),
+        self.assertEqual(A.red_tier(d, None, 0.0), "author")
+        self.assertEqual(A.red_tier({**d, "author_tried": True}, None, 0.0), "fresh")
+        self.assertEqual(A.red_tier({"kind": "test", "attempts": 1, "history": [{"session": "s", "worktree": "/w"}]}, None, 0.0),
                          "resume")
-        self.assertEqual(A.red_tier({"kind": "test", "attempts": 2}, culprit="abc"), "revert")
-        self.assertEqual(A.red_tier({"kind": "test", "attempts": 2, "reverted": {"ok": True}}, culprit="abc"), "fresh")
-        self.assertEqual(A.red_tier({"kind": "test", "attempts": 5}), "deep")
-        self.assertEqual(A.red_tier({"kind": "infra", "attempts": 0}), "infra")
+        self.assertEqual(A.red_tier({"kind": "test", "attempts": 2}, "abc", 0.0), "revert")
+        self.assertEqual(A.red_tier({"kind": "test", "attempts": 2, "reverted": {"ok": True}}, "abc", 0.0), "fresh")
+        self.assertEqual(A.red_tier({"kind": "test", "attempts": 5}, None, 0.0), "deep")
+        self.assertEqual(A.red_tier({"kind": "infra", "attempts": 0}, None, 0.0), "infra")
 
 
 class AuthorTest(RedsBase):

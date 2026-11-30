@@ -97,16 +97,29 @@ def _worktree_log(wt: Any) -> Any:
     return commits, recent
 
 
+def worktree_reads_due(c: dict[str, Any], head: str | None, t: float) -> tuple[bool, bool]:
+    """(commits, dirty): which reads of a worktree's memo c are due at t -- its commits when HEAD moved (or is unknown),
+    its dirty files once STATUS_DIRTY_TTL old. Pure."""
+    return (head is None or c.get("head") != head or "commits" not in c,
+            t - float(c.get("dirty_at") or 0) >= STATUS_DIRTY_TTL)
+
+
+def dirty_lines(porcelain: str) -> list[str]:
+    """The first 20 lines of `git status --porcelain`."""
+    return [ln for ln in porcelain.splitlines() if ln][:20]
+
+
 def status_worktree_read(wt, head, worktrees):
     """One background read of a worktree into worktrees (StatusMemos.worktrees): the commits again only when HEAD moved
     (or is unknown)."""
     c = dict(worktrees.get(wt) or {})
+    commits_due, dirty_due = worktree_reads_due(c, head, epoch_now())
     try:
-        if head is None or c.get("head") != head or "commits" not in c:
+        if commits_due:
             commits, recent = _worktree_log(wt)
             c.update(head=head, commits=commits, recent_files=recent[:20])
-        if epoch_now() - float(c.get("dirty_at") or 0) >= STATUS_DIRTY_TTL:
-            c["dirty"] = [ln for ln in status_git(wt, "status", "--porcelain").splitlines() if ln][:20]
+        if dirty_due:
+            c["dirty"] = dirty_lines(status_git(wt, "status", "--porcelain"))
             c["dirty_at"] = epoch_now()
         c.pop("error", None)
     except (OSError, subprocess.SubprocessError) as e:

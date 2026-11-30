@@ -1,7 +1,6 @@
 # agentctl, part `askreddecide`: a red's decision ask and its reply
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
-import time
 from contextlib import suppress
 from typing import Any
 from agentctl.escalationtable import re
@@ -14,12 +13,13 @@ from agentctl.redvault import red_vault_decide
 from agentctl.redvaultask import VAULT_TARGET
 from agentctl.redtargets import red_targets
 from agentctl.ports import RunsReader
+from agentctl.timefmt import local_day_hhmm
 
 
 def resolved_red_reply(closed: Any, target: Any, answer: str) -> tuple[int, list[str]]:
     """The reply to an answer for a red that had cleared days before (2026-11-06): no refusal, resolved; its alerts
     acknowledged."""
-    when = time.strftime("%Y-%m-%d %H:%M", time.localtime(float(closed.get("entered_at") or 0)))
+    when = local_day_hhmm(closed.get("entered_at") or 0)
     why = f"already resolved (red closed {when}, {closed['state']})"
     n = alert_close_naming(re.compile(r"\bdecide " + re.escape(closed["data"].get("key") or target) + r"\b"),
                            f"{why}; the owner answered: {answer[:200]}")

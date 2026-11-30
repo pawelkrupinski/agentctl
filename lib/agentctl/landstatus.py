@@ -25,7 +25,7 @@ def land_status_command(a: argparse.Namespace, repo: str, d: str, st: Any, *, cl
     except StoreUnavailable as e:
         print(store_unreachable_text(e), file=sys.stderr)
         return 3
-    bt = land_status_header(d, st)
+    bt = land_status_header(d, st, clock.time())
     offer_token(repo)
     print(gate_status_line(gate_reds(repo, runs=runs, missing_row_said=missing_row_said)))
     print(f"changes: {len(rows)}")

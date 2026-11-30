@@ -27,20 +27,31 @@ def _brief(i: Any) -> dict[str, Any]:
             "worktree": data.get("worktree"), **hold}
 
 
-def _briefs(st: Any, typ: str, brief: Any = _brief) -> list[Any]:
-    """The briefs of machine `typ`'s open items; none for a machine this build has not got."""
-    return [brief(i) for i in _open_items(st, typ)] if typ in MACHINES else []
+def _snapshot_items(st: Any) -> dict[str, list[Any]]:
+    """The open items the snapshot briefs, by machine: none for a machine this build has not got (never asked)."""
+    return {"change": _open_items(st, "change"), "batch": _open_items(st, "batch"),
+            **{typ: _open_items(st, typ) if typ in MACHINES else [] for typ in ("red", "condition", "revert")}}
+
+
+def tick_snapshot(rows: list[Any], items: dict[str, list[Any]], asks: list[Any], hold: dict[str, Any] | None,
+                  t: float, version: str, rev: Any) -> dict[str, Any]:
+    """The tick's part of state.json, from what the round read: the open items briefed, the queue's rows split into
+    waiting and queued, the hold, the owner's asks and the tick's own time and code version. Pure."""
+    return dict(tick_at=t, version=version, rev=rev,
+                changes=[_brief(i) for i in items["change"]], batch=[_brief(i) for i in items["batch"]],
+                reds=[_brief(i) for i in items["red"]], conditions=[_brief(i) for i in items["condition"]],
+                reverts=[revert_brief(i) for i in items["revert"]],
+                asks=asks, hold=hold_row(hold),
+                waiting=[r["worktree"] for r in rows if r["state"] == "waiting"],
+                queued=[r["worktree"] for r in rows if r["state"] != "waiting"])
 
 
 def write_snapshot(d: str, store: Any, restarts: dict[str, Any]) -> None:
-    """The tick's part of state.json: the open items and the tick's own time and code version."""
+    """The tick's part of state.json: read the store and the process, brief it (tick_snapshot), write it."""
     st = store
     rows = change_rows(st)  # ONE QUEUE: the store's items, never a host's entry files
-    state_update(tick_at=epoch_now(), version=code_version(), rev=start_rev(restarts),
-                 changes=[_brief(i) for i in _open_items(st, "change")], batch=[_brief(i) for i in _open_items(st, "batch")],
-                 reds=_briefs(st, "red"), conditions=_briefs(st, "condition"),
-                 reverts=_briefs(st, "revert", revert_brief),
-                 asks=owner_asks(st) if "red" in MACHINES else [],  # THE OWNER'S PENDING DECISIONS (ask.py)
-                 hold=hold_row(land_hold(st)),
-                 waiting=[r["worktree"] for r in rows if r["state"] == "waiting"],
-                 queued=[r["worktree"] for r in rows if r["state"] != "waiting"])
+    t, version, rev = epoch_now(), code_version(), start_rev(restarts)
+    items = _snapshot_items(st)
+    asks = owner_asks(st) if "red" in MACHINES else []  # THE OWNER'S PENDING DECISIONS (ask.py)
+    hold = land_hold(st)
+    state_update(**tick_snapshot(rows, items, asks, hold, t, version, rev))

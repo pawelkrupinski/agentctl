@@ -24,7 +24,6 @@ effect	lib/agentctl/alertprobe.py:files	1
 effect	lib/agentctl/alerts.py:files	4
 effect	lib/agentctl/allowedpaths.py	1
 effect	lib/agentctl/allowedpaths.py:files	1
-effect	lib/agentctl/askreddecide.py	1
 effect	lib/agentctl/batchdrift.py:files	1
 effect	lib/agentctl/batchdriftenv.py:files	2
 effect	lib/agentctl/batchlocal.py:files	1
@@ -79,7 +78,6 @@ effect	lib/agentctl/fixerdispatchblock.py:files	2
 effect	lib/agentctl/fixerdispatchlog.py:files	2
 effect	lib/agentctl/fixerenv.py	1
 effect	lib/agentctl/fixerland.py:files	2
-effect	lib/agentctl/fixerlandlook.py	1
 effect	lib/agentctl/fixerlandlook.py:files	2
 effect	lib/agentctl/fixerlandwatch.py:files	1
 effect	lib/agentctl/fixerlife.py	1
@@ -134,8 +132,7 @@ effect	lib/agentctl/landerbrief.py	1
 effect	lib/agentctl/landerplace.py:files	3
 effect	lib/agentctl/landertranscript.py	1
 effect	lib/agentctl/landertranscript.py:files	2
-effect	lib/agentctl/landhold.py	2
-effect	lib/agentctl/landholdcmd.py	1
+effect	lib/agentctl/landhold.py	1
 effect	lib/agentctl/landjoin.py:files	1
 effect	lib/agentctl/landnetwork.py:files	1
 effect	lib/agentctl/landprecheck.py:files	4
@@ -200,10 +197,8 @@ effect	lib/agentctl/recoveryprobes.py	1
 effect	lib/agentctl/red.py:files	4
 effect	lib/agentctl/redauthors.py:files	1
 effect	lib/agentctl/redclaim.py:files	1
-effect	lib/agentctl/redclaimone.py	1
 effect	lib/agentctl/redcli.py:files	4
 effect	lib/agentctl/redcrash.py:files	2
-effect	lib/agentctl/reddispatch.py	1
 effect	lib/agentctl/redearly.py:files	2
 effect	lib/agentctl/redfixbetween.py:files	1
 effect	lib/agentctl/redfixcheck.py:files	2
@@ -216,8 +211,6 @@ effect	lib/agentctl/redrepos.py:files	1
 effect	lib/agentctl/redrevert.py:files	1
 effect	lib/agentctl/redrootcheckout.py:files	1
 effect	lib/agentctl/redunkicked.py:files	2
-effect	lib/agentctl/redview.py	1
-effect	lib/agentctl/redwaits.py	1
 effect	lib/agentctl/relandtree.py	1
 effect	lib/agentctl/relandtree.py:files	7
 effect	lib/agentctl/remotestore.py	2
@@ -244,7 +237,6 @@ effect	lib/agentctl/status.py	1
 effect	lib/agentctl/statusagents.py	2
 effect	lib/agentctl/statusagents.py:files	8
 effect	lib/agentctl/statusendpoint.py:files	1
-effect	lib/agentctl/statusline.py	1
 effect	lib/agentctl/statuslogs.py:files	2
 effect	lib/agentctl/statusopen.py	1
 effect	lib/agentctl/store.py	1
@@ -334,7 +326,6 @@ mixed	lib/agentctl/alerts.py:alert_write	10
 mixed	lib/agentctl/alerts.py:reconcile_alerts	6
 mixed	lib/agentctl/allowedpaths.py:allowed_dir	3
 mixed	lib/agentctl/allowedpaths.py:allowed_roots	4
-mixed	lib/agentctl/askreddecide.py:resolved_red_reply	5
 mixed	lib/agentctl/backlogselect.py:batch_round	4
 mixed	lib/agentctl/batchdrift.py:batch_drift_check	10
 mixed	lib/agentctl/batchdriftenv.py:drift_env	9
@@ -409,7 +400,7 @@ mixed	lib/agentctl/envcheck.py:which_in	4
 mixed	lib/agentctl/eventprojection.py:_new_inbox_record	7
 mixed	lib/agentctl/explorer.py:_write_flips_asset	3
 mixed	lib/agentctl/explorer.py:explorer_file	10
-mixed	lib/agentctl/explorer.py:explorer_tick	9
+mixed	lib/agentctl/explorer.py:explorer_tick	7
 mixed	lib/agentctl/filelock.py:lock_held	3
 mixed	lib/agentctl/filelog.py:_pending	3
 mixed	lib/agentctl/filelog.py:_read_cursor	3
@@ -531,13 +522,10 @@ mixed	lib/agentctl/landertranscript.py:claude_pid	3
 mixed	lib/agentctl/landertranscript.py:lander_transcript	8
 mixed	lib/agentctl/landertranscript.py:transcript_cwd	7
 mixed	lib/agentctl/landhold.py:hold_by	3
-mixed	lib/agentctl/landhold.py:hold_text	5
-mixed	lib/agentctl/landhold.py:land_hold	7
 mixed	lib/agentctl/landhold.py:land_hold_set	4
 mixed	lib/agentctl/landrefusals.py:land_start_refusal	7
 mixed	lib/agentctl/landrun.py:run_watched	10
 mixed	lib/agentctl/landrun.py:tool_env	8
-mixed	lib/agentctl/landstatusline.py:batch_status_line	3
 mixed	lib/agentctl/landsteps.py:land_before_queue	8
 mixed	lib/agentctl/landsync.py:rebase_in_progress	4
 mixed	lib/agentctl/landwatch.py:start_watch	6
@@ -629,7 +617,7 @@ mixed	lib/agentctl/queue.py:hook_mode_selections	6
 mixed	lib/agentctl/queue.py:hook_query	4
 mixed	lib/agentctl/queue.py:local_test_lines	6
 mixed	lib/agentctl/queue.py:share_selection	5
-mixed	lib/agentctl/queuechangewaits.py:retry_hold	10
+mixed	lib/agentctl/queuechangewaits.py:retry_hold	3
 mixed	lib/agentctl/queuefollow.py:start_fast_precheck	4
 mixed	lib/agentctl/queuepushrun.py:ChangePush._landed	4
 mixed	lib/agentctl/queuepushtree.py:check_tree_for_push	3
@@ -642,7 +630,6 @@ mixed	lib/agentctl/recordingpins.py:pins_status	8
 mixed	lib/agentctl/recordingpins.py:refresh_pinned_recording	10
 mixed	lib/agentctl/recovery.py:cmd_recover	5
 mixed	lib/agentctl/recoveryprobes.py:probe_token	8
-mixed	lib/agentctl/red.py:decided_revert	10
 mixed	lib/agentctl/red.py:red_keep_holder	5
 mixed	lib/agentctl/red.py:write_red_stop	4
 mixed	lib/agentctl/redauthors.py:_by_worktree	6
@@ -655,8 +642,6 @@ mixed	lib/agentctl/redclaimone.py:claim_one	6
 mixed	lib/agentctl/redcli.py:red_cmd_auto	8
 mixed	lib/agentctl/redcrash.py:_crash_evidence	5
 mixed	lib/agentctl/redcrash.py:red_crash_cmd	3
-mixed	lib/agentctl/reddispatch.py:red_backoff_why	8
-mixed	lib/agentctl/reddispatch.py:red_capacity	9
 mixed	lib/agentctl/redearly.py:early_tell	6
 mixed	lib/agentctl/redfixbetween.py:run_workflows	5
 mixed	lib/agentctl/redfixcheck.py:fix_cache_put	3
@@ -674,7 +659,6 @@ mixed	lib/agentctl/redrevert.py:red_revert	10
 mixed	lib/agentctl/redrootcheckout.py:unfileable_worktree	6
 mixed	lib/agentctl/redunkicked.py:convergence_relevant	7
 mixed	lib/agentctl/redunkicked.py:unkicked_unit	8
-mixed	lib/agentctl/redwaits.py:probe_quota_reset	7
 mixed	lib/agentctl/relandtree.py:reland_tree	6
 mixed	lib/agentctl/relandtree.py:reland_worktree	6
 mixed	lib/agentctl/remotestore.py:RemoteStore._call_once	6
@@ -732,9 +716,8 @@ mixed	lib/agentctl/statusagents.py:status_agent_enrich	10
 mixed	lib/agentctl/statusagents.py:status_enrich_all	7
 mixed	lib/agentctl/statusagents.py:status_git	3
 mixed	lib/agentctl/statusagents.py:status_head	5
-mixed	lib/agentctl/statusagents.py:status_worktree_read	10
+mixed	lib/agentctl/statusagents.py:status_worktree_read	5
 mixed	lib/agentctl/statusendpoint.py:status_log_path	9
-mixed	lib/agentctl/statusline.py:gate_stale_text	10
 mixed	lib/agentctl/statuslogs.py:status_agent_logs	7
 mixed	lib/agentctl/statuslogs.py:status_log_body	4
 mixed	lib/agentctl/store.py:wal_mode	5
@@ -762,7 +745,6 @@ mixed	lib/agentctl/testtmp.py:sweep_test_temp	6
 mixed	lib/agentctl/tickservice.py:_service_install	3
 mixed	lib/agentctl/tickservice.py:_service_status	6
 mixed	lib/agentctl/tickservice.py:waiting_service	4
-mixed	lib/agentctl/tickstate.py:write_snapshot	8
 mixed	lib/agentctl/timefmt.py:age_since	5
 mixed	lib/agentctl/tokensocket.py:hand_token	3
 mixed	lib/agentctl/tokensocket.py:token_request	4
@@ -786,7 +768,6 @@ mixed	lib/agentctl/waitloop.py:WaitLoop.pause	3
 mixed	lib/agentctl/waitloop.py:WaitLoop.poll_owned	4
 mixed	lib/agentctl/waitloop.py:WaitLoop.run	7
 mixed	lib/agentctl/watchcmd.py:cmd_watch	6
-mixed	lib/agentctl/watchdogkick.py:awake_since	5
 mixed	lib/agentctl/watchdogkick.py:kick_processor	8
 mixed	lib/agentctl/watchfinish.py:finish_watch	9
 mixed	lib/agentctl/workflowdispatch.py:red_verify_dispatch	9

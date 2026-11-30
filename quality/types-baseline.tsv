@@ -220,7 +220,7 @@ pyright-errors	queueverifying	17
 pyright-errors	recordingpins	56
 pyright-errors	recovery	18
 pyright-errors	recoveryprobes	9
-pyright-errors	red	31
+pyright-errors	red	26
 pyright-errors	redask	38
 pyright-errors	redauthors	16
 pyright-errors	redblock	8
@@ -354,7 +354,6 @@ pyright-errors	waitingcancel	24
 pyright-errors	waitingmerge	26
 pyright-errors	waitloop	7
 pyright-errors	watchclaim	33
-pyright-errors	watchdogkick	5
 pyright-errors	watchdogtell	2
 pyright-errors	watchdogunheld	6
 pyright-errors	watchfinish	13

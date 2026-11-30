@@ -5,7 +5,7 @@ from typing import Any
 from agentctl.conditionregistry import ConditionRegistry
 from agentctl.statefile import write_json
 from agentctl.paths import state_root
-from agentctl.beats import write_beat
+from agentctl.beats import beat_age, write_beat
 from agentctl.invariantinputs import InvariantInputs
 from agentctl.watchdogunheld import print_unheld
 from agentctl.invariantw2 import watchdog_state
@@ -19,7 +19,7 @@ def cmd_watchdog(a: Any, registry: ConditionRegistry, inputs: InvariantInputs) -
     one closes it; W5 kickstarts the processor. Prints one line per invariant. inputs: cli's (its clock and store are the process's)."""
     clock, store = inputs.clock, inputs.store
     st = watchdog_state()
-    woke = awake_since(st, clock.time())
+    woke = awake_since(st, clock.time(), beat_age("watchdog"))  # read before this pass's beat
     write_beat("watchdog")
     misses = dict(st.get("misses") or {})
     violated = [check_invariant(wid, st, misses, woke, registry, inputs) for wid in INVARIANTS]

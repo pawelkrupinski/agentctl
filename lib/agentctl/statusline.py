@@ -3,11 +3,11 @@
 
 import os
 import re
-import time
 from typing import Any
 from agentctl.gatesummary import GATE_LINE, GATE_SUMMARY_MAX_AGE
 from agentctl.storestate import NETWORK_SHOWN_FOR
 from agentctl.landhold import hold_text
+from agentctl.timefmt import local_hhmm
 
 
 # ---- ONE STATUS MODEL (docs/simplification-2026-10.md item 4): status_data() is THE assembled status (what /api/status
@@ -35,7 +35,7 @@ def status_gate_text(d, t, o_r=None, unreachable=False):
 
 def gate_stale_text(d: Any, t: Any, epoch: Any, line: Any, unreachable: Any) -> Any:
     """`gate ?` / `gate NETWORK` / `gate UNREAD` with what the stale summary last said and when."""
-    asof = time.strftime("%H:%M", time.localtime(epoch)) if epoch else "never"
+    asof = local_hhmm(epoch) if epoch else "never"
     rest = line[5:] if line else None
     if unreachable:
         return f"gate ? (as of {asof}: {rest})" if rest else "gate ?"
@@ -49,16 +49,12 @@ def gate_last_said(asof: Any, rest: Any) -> Any:
     return f"; as of {asof}: {rest}" if rest else ""
 
 
-def status_clock(x: Any) -> Any:
-    return time.strftime('%H:%M', time.localtime(float(x)))
-
-
 def store_unreachable_alarm(h: Any, t: Any) -> Any:
     """`STORE UNREACHABLE since HH:MM (url: why)`: no verdict on ci-runner's reconciler (never STALLED)."""
     se, tick = h.get("store_error") or {}, h["tick_at"]
-    since = status_clock(float(h.get("fetched_at") or 0) or se.get("since") or t)
+    since = local_hhmm(float(h.get("fetched_at") or 0) or se.get("since") or t)
     return (f"STORE UNREACHABLE since {since} ({h['store_url']}" + (f": {se['why'][:80]}" if se.get("why") else "") + ")"
-            + (f"; ci-runner ticked at {status_clock(tick)}" if tick else ""))
+            + (f"; ci-runner ticked at {local_hhmm(tick)}" if tick else ""))
 
 
 def status_line_alarm(h: Any, t: Any) -> Any:
@@ -68,7 +64,7 @@ def status_line_alarm(h: Any, t: Any) -> Any:
         return store_unreachable_alarm(h, t)
     if tick and t - float(tick) <= 120:
         return None
-    return ((f"RECONCILER STALLED since {status_clock(tick)}" if tick else "RECONCILER not running")
+    return ((f"RECONCILER STALLED since {local_hhmm(tick)}" if tick else "RECONCILER not running")
             + (" (ci-runner)" if h["store_url"] else ""))
 
 

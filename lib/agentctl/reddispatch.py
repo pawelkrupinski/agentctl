@@ -1,7 +1,6 @@
 # agentctl, part `reddispatch`: the dispatcher's capacity: the fixers alive, the family holder, the lease meta and the backoff a red waits out
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
-import time
 from typing import Any
 from agentctl.statemachines import StaleVersion, open_items
 from agentctl.redknobs import knob_red_fixers, knob_red_starve
@@ -12,6 +11,7 @@ from agentctl.redrecord import lease_is_live, red_active
 from agentctl.leases import LeaseKinds
 from agentctl.redqueuefamily import red_queue_family
 from agentctl.verdict import not_started_words
+from agentctl.timefmt import local_hhmm
 
 
 # -- the dispatcher (the phase-2 shape: offers and leases only)
@@ -61,8 +61,7 @@ def red_capacity(store, waited, t, alive=None):
     if n < cap:
         return True, None
     first = min(alive, key=lambda r: float(r.get("max_until") or r.get("expires_at") or 0)) if alive else None
-    hm = lambda x: time.strftime("%H:%M", time.localtime(x))
-    eta = f"; next slot when {first['holder']} ends by {hm(float(first.get('max_until') or first.get('expires_at')))}" \
+    eta = f"; next slot when {first['holder']} ends by {local_hhmm(float(first.get('max_until') or first.get('expires_at')))}" \
         if first else ""
     starve = knob_red_starve()
     head = f"capacity {n}/{cap}, waiting {fmt_age(waited)}"
@@ -90,7 +89,7 @@ def red_family_holder(store, fam, t, active=None):
 
 def red_backoff_why(d: dict[str, Any], after: float) -> str:
     """Why red (data d) waits until `after`: claude's spent usage limit, or fixers that never got going (the last error)."""
-    at, hist = time.strftime('%H:%M', time.localtime(after)), d.get("history") or []
+    at, hist = local_hhmm(after), d.get("history") or []
     if hist and str(hist[-1].get("outcome")).startswith("LIMITED"):
         return f"claude's usage limit is spent: the next fixer at {at}"
     last = next((w for w in (not_started_words(h.get("outcome")) for h in reversed(hist)) if w is not None), "")

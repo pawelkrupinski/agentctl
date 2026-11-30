@@ -4,7 +4,6 @@
 
 from typing import Any
 import re
-import time
 from agentctl.statemachines import is_terminal
 from agentctl.timefmt import iso_at, parse_time
 from agentctl.core import SHORT, attempt
@@ -15,6 +14,7 @@ from agentctl.red import red_move
 from agentctl.stuckruns import run_jobs
 from agentctl.redquotawaits import next_quota_reset
 from agentctl.redoffer import red_offer
+from agentctl.timefmt import local_day_hhmm
 
 
 # A RED WHOSE FIX IS ANOTHER RED'S COMMIT (2026-11-16, Order independence #78, e948278d144a): its fix was the main-tests
@@ -147,6 +147,6 @@ def probe_quota_reset(a: Any, *, runs: CiRuns) -> tuple[bool, str]:
         if verdict:
             return verdict
     return False, (f"no run of {a['workflow']} since the quota was spent; the next window opens "
-                   f"{time.strftime('%Y-%m-%d %H:%M', time.localtime(next_quota_reset(since)))}")
+                   f"{local_day_hhmm(next_quota_reset(since))}")
 
 

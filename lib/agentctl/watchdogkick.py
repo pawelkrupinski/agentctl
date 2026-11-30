@@ -5,7 +5,7 @@ import os
 import time
 from typing import Any
 from agentctl.statefile import write_json
-from agentctl.clock import epoch_now, wall_epoch
+from agentctl.clock import wall_epoch
 from agentctl.watchknobs import knob_kick_handoff_wait, knob_w5_max, knob_watchdog_sleep_gap
 from agentctl.core import attempt, pid_alive
 from agentctl.launchd import SERVICE_LABEL, launchctl
@@ -19,14 +19,13 @@ from agentctl.invariantw2 import watchdog_state
 WATCHDOG_KICK_GAP = 600
 
 
-def awake_since(st, now_=None):
-    """When the laptop last woke, as the watchdog saw it: a pass whose own previous pass is older than
-    WATCHDOG_SLEEP_GAP slept through the gap (launchd runs no job while the laptop sleeps) and starts the clock again.
-    0 when the watchdog has never seen a gap (no evidence of sleep). Call before this pass's write_beat."""
-    t = now_ if now_ is not None else epoch_now()
-    gap = beat_age("watchdog")
+def awake_since(st: dict[str, Any], now: float, gap: float | None) -> float:
+    """When the laptop last woke, as the watchdog saw it: a pass whose own previous pass is `gap` old, past
+    WATCHDOG_SLEEP_GAP, slept through it (launchd runs no job while the laptop sleeps) and starts the clock again at
+    `now`. 0 when the watchdog has never seen a gap (no evidence of sleep). gap: the watchdog beat's age read before
+    this pass's write_beat (None: never beaten)."""
     if gap is not None and gap > knob_watchdog_sleep_gap():
-        return t
+        return now
     return float(st.get("awake_since") or 0)
 
 
