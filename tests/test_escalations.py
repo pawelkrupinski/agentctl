@@ -375,6 +375,12 @@ class OwnerEscalationTest(EscalationBase):
         self.assertEqual(A.owner_escalation(spent, None, t), (True, "its 3 agent tries did not clear it"))
         backing = {**it, "data": {**it["data"], "escalation": {"tries": [{"outcome": "ENDED: x"}], "state": "offered"}}}
         self.assertFalse(A.owner_escalation(backing, {"reason": "try 2 backs off"}, t)[0])
+        stuck = {**backing, "data": {**backing["data"], "escalation": {**backing["data"]["escalation"],
+                                                                      "next_after": t - A.OWNER_GRACE - 1}}}
+        self.assertEqual(A.owner_escalation(stuck, {"reason": "capacity 2/2 escalation fixers"}, t),
+                         (True, "try 1 failed, then no agent took it: capacity 2/2 escalation fixers"),
+                         "ebd16281: a retry that never dispatches held the owner's escalation forever")
+        self.assertFalse(A.owner_escalation(stuck, {"reason": "x"}, t - 2)[0], "within the grace past its backoff: held")
         capped = {**it, "data": {**it["data"], "escalation": {"state": "offered"}}}
         self.assertEqual(A.owner_escalation(capped, {"reason": "capacity 2/2 escalation fixers"}, t),
                          (True, "no agent took it: capacity 2/2 escalation fixers"))

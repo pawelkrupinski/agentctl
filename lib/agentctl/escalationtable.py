@@ -169,12 +169,14 @@ def owner_escalation(it: dict[str, Any], offer: Optional[dict[str, Any]], t: flo
     route = escalation_route(d)
     if route.mode != TO_AGENT:
         return True, ""
-    return tries_verdict(record_of(it), route) or waiting_verdict(it, offer, t, route)
+    return tries_verdict(record_of(it), route, offer, t) or waiting_verdict(it, offer, t, route)
 
 
-def tries_verdict(rec: dict[str, Any], route: EscalationRoute) -> Optional[tuple[bool, str]]:
-    """What the escalation record alone decides: its tries spent, an agent at work, a launch that failed, a failed try
-    backing off -- else None (no try yet)."""
+def tries_verdict(rec: dict[str, Any], route: EscalationRoute, offer: Optional[dict[str, Any]],
+                  t: float) -> Optional[tuple[bool, str]]:
+    """What the escalation record decides: its tries spent, an agent at work, a launch that failed, a failed try
+    backing off (held until OWNER_GRACE past its backoff: a retry no agent took is due with the offer's reason, never
+    held for good) -- else None (no try yet)."""
     tries = rec.get("tries") or []
     if rec.get("owner_told") or len(tries) >= route.tries:
         return True, f"its {len(tries)} agent tries did not clear it"
@@ -182,10 +184,19 @@ def tries_verdict(rec: dict[str, Any], route: EscalationRoute) -> Optional[tuple
         return False, "an agent works on it"
     if not tries:
         return None
+    return failed_try_verdict(rec, offer, t)
+
+
+def failed_try_verdict(rec: dict[str, Any], offer: Optional[dict[str, Any]], t: float) -> tuple[bool, str]:
+    """A last try that failed: due at once when its launch failed, else held while its retry backs off and OWNER_GRACE
+    after -- then due with the offer's reason (a retry no agent takes is never held for good)."""
+    tries = rec.get("tries") or []
     last = str(tries[-1].get("outcome") or "")
     if last.startswith("NOT STARTED"):
         return True, f"no agent took it: the launch failed: {last}"
-    return False, f"try {len(tries)} failed, the next backs off"
+    if t < float(rec.get("next_after") or t) + OWNER_GRACE:
+        return False, f"try {len(tries)} failed, the next backs off"
+    return True, f"try {len(tries)} failed, then no agent took it: {(offer or {}).get('reason') or 'never offered'}"
 
 
 def waiting_verdict(it: dict[str, Any], offer: Optional[dict[str, Any]], t: float,
