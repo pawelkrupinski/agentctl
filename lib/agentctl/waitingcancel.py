@@ -55,19 +55,25 @@ def supersede_older_waiting(st, d, worktree, branch, eid) -> None:
             supersede(st, d, old, eid, f"{worktree} waits again; only the newest entry lands")
 
 
-def cancel_submitted(st: Any, eid: str, how: str = "cancel", repo: str | None = None) -> dict[str, Any]:
+# A CANCEL SAYS WHY (issue 20261122T230741-8d6f8c): the outside-gate owner's queued lands were cancelled by their own
+# fast precheck (lints), and all its next turn could read was "<id>: cancelled" and "cancelled through the store API"
+# -- the precheck's NOT LANDED never reached it. The canceller's reason (`why`) rides the cancel: the item's why and the
+# event its author's inbox shows name it.
+def cancel_submitted(st: Any, eid: str, how: str = "cancel", repo: str | None = None, why: str | None = None) -> dict[str, Any]:
     d = waiting_state(repo or server_repo())[0]
+    said = f"{how}led" + (f": {why[:300]}" if why else "")
+    recorded = f"{said} (through the store API)" if why else f"{how}led through the store API"
     hits = [e for e in [ChangeRecords(st, d).get(eid)] if e and not entry_final(e.get("status"))]
     if not hits:  # an item no entry carries (stranded): the item alone
         it = st.item("change", eid)
         if not it or machine_state("change", it["state"]).terminal:
             raise KeyError(eid)
-        st.transition("change", eid, "cancelled", it["version"], data={"why": f"{how}led through the store API"},
-                      event={"cause": "agent", "text": f"{eid}: {how}led", "refs": {"entry": eid}})
+        st.transition("change", eid, "cancelled", it["version"], data={"why": recorded},
+                      event={"cause": "agent", "text": f"{eid}: {said}", "refs": {"entry": eid}})
         clear_holds_on(st, eid)
         return {"id": eid, "status": "cancelled"}
     e = hits[0]
-    set_change(st, d, e, "cancelled", cause="agent", event={"text": f"{e['id']}: {how}led"}, why=f"{how}led through the store API",
+    set_change(st, d, e, "cancelled", cause="agent", event={"text": f"{e['id']}: {said}"}, why=recorded,
                decided=ts())
     cancel_entry_remote(st, e, f"its queue entry was {how}led")
     clear_holds_on(st, eid)

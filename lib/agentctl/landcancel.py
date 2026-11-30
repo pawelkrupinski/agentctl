@@ -14,19 +14,19 @@ def land_cancel_command(a: argparse.Namespace, repo: str, d: str, st: Any) -> in
     """`land cancel <id>`: on the laptop through the store API (ONE QUEUE: ci-runner's); here the entry, its checker
     and its CI run."""
     if host_role() == "sync":
-        return cancel_through_store(a.entry, st)
+        return cancel_through_store(a.entry, st, getattr(a, "why", None))
     queued = [e for e in ChangeRecords(st, d).queued() if a.entry in e["id"]]
     if len(queued) == 1:
         return cancel_queued(st, d, queued[0])
     return cancel_waiting(a.entry, repo, d, st)
 
 
-def cancel_through_store(entry: str, st: Any) -> int:
+def cancel_through_store(entry: str, st: Any, why: str | None = None) -> int:
     hits = [r["id"] for r in change_rows(st) if entry in r["id"]]
     if len(hits) != 1:
         print(f"no single open change matches {entry!r}: `agentctl land status`")
         return 1
-    st.cancel_change(hits[0])
+    st.cancel_change(hits[0], why=why) if why else st.cancel_change(hits[0])
     print(f"cancelled {hits[0]}")
     return 0
 

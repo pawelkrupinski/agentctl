@@ -75,9 +75,9 @@ def _cancelled(st: Any, cid: Any, why: Any) -> Any:
     """Cancel queued change cid; False (logged) when that failed."""
     try:
         if hasattr(st, "cancel_change"):
-            st.cancel_change(cid)
+            st.cancel_change(cid, why=why)
         else:
-            cancel_submitted(st, cid)
+            cancel_submitted(st, cid, why=why)
         return True
     except (Exception, SystemExit) as e:
         print_error(f"could not cancel {cid} ({why}): {str(e)[:120]}")

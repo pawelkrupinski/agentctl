@@ -203,6 +203,22 @@ class SubmitTest(Phase2Base):
         self.remote.cancel_change(r2["id"])
         self.assertEqual([e for e in A.ChangeRecords(A.process_store(), d).every() if e.get("status") in A.QUEUED], [])
 
+    def test_a_cancel_through_the_store_api_records_why_and_says_it(self):
+        """Issue 20261122T230741-8d6f8c: the outside-gate owner's queued lands were 'cancelled through the store API'
+        -- by its fast precheck, which refused them (lints) -- and the owner's next turn read nothing more: the cancel
+        event said '<id>: cancelled', its why named only the route, and the precheck's NOT LANDED never reached it. The
+        canceller's reason travels with the cancel, onto the item's why and the event its author reads."""
+        head = "e" * 40
+        r = self.remote.submit({"worktree": "/Users/p/projects/movies-wt-z", "branch": "z", "head": head,
+                                "commits": [head], "base": "b" * 40})
+        why = "the fast precheck refused it: PRECHECK FAIL: lints (60 s)"
+        self.remote.cancel_change(r["id"], why=why)
+        it = A.process_store().item("change", r["id"])
+        self.assertEqual(it["state"], "cancelled")
+        self.assertIn(why, it["data"]["why"])
+        texts = [str(e.get("text")) for e in A.process_store().item_events("change", r["id"])]
+        self.assertTrue(any(why in t for t in texts), texts)
+
     def test_land_keeps_a_change_in_the_outbox_while_the_store_is_down_and_the_sync_sends_it(self):
         down = A.RemoteStore("http://127.0.0.1:9", "tok-pawel", timeout=2)
         e = {"id": "20261029-0101-wt-y-0000aa", "worktree": "/w/y", "head": "d" * 40, "commits": ["d" * 40]}
