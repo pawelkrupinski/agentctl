@@ -9,6 +9,7 @@ from agentctl.conditions import close_condition, open_conditions, run_probe
 from agentctl.invariants import probe_invariant
 from agentctl.watchdogkick import kick_silent_processor
 from agentctl.watchdogtell import report_violation
+from agentctl.store import StoreUnavailable
 
 
 def check_invariant(wid: Any, st: Any, misses: Any, woke: Any, registry: ConditionRegistry, inputs: InvariantInputs) -> Any:
@@ -17,7 +18,11 @@ def check_invariant(wid: Any, st: Any, misses: Any, woke: Any, registry: Conditi
     clock, store = inputs.clock, inputs.store
     r = run_probe(partial(probe_invariant, inputs=inputs), {"id": wid})
     key = f"invariant-{wid}"
-    cond = next((c for c in open_conditions(store) if c["key"] == key), None)
+    try:
+        cond = next((c for c in open_conditions(store) if c["key"] == key), None)
+    except StoreUnavailable as e:  # ONE UNREADABLE STORE NEVER ABORTS THE PASS (issue 2d134b): the rest is still checked
+        print(f"{wid}: {probe_word(r.ok)} -- {r.detail} (its condition unread: {str(e)[:120]})")
+        return r.ok is False
     print(f"{wid}: {probe_word(r.ok)} -- {r.detail}")
     if r.ok is False:
         misses[wid] = int(misses.get(wid) or 0) + 1

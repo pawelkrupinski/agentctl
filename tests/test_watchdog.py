@@ -87,6 +87,23 @@ class WatchdogTest(unittest.TestCase):
             rc = A.cmd_watchdog(None, registry(A), case_inputs(FakeClock(), A.CurrentStore(A.process_store)))
         return rc, out.getvalue()
 
+    def test_an_unreadable_store_leaves_every_invariant_checked_and_the_pass_recorded(self):
+        """2026-11-30 02:13-03:34Z (issue 2d134b): the store tunnel refused connections and every watchdog pass died
+        on its first invariant's condition read (open_conditions outside run_probe), so no later invariant -- the local
+        ones too -- was checked and watchdog.json was never written. Each invariant is now said, its condition unread."""
+        class Unreachable:
+            def __getattr__(self, name):
+                def refuse(*a, **k):
+                    raise A.StoreUnavailable("POST /v1/store/items: <urlopen error [Errno 61] Connection refused>")
+                return refuse
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(io.StringIO()):
+            A.cmd_watchdog(None, registry(A), case_inputs(FakeClock(), Unreachable()))
+        said = [line.split(":")[0] for line in out.getvalue().splitlines() if not line.startswith("unheld")]
+        self.assertEqual([w for w in A.INVARIANTS if w not in said], [], out.getvalue())
+        self.assertIn("its condition unread", out.getvalue())
+        self.assertIn("awake_since", json.load(open(os.path.join(self.root, "watchdog.json"))))
+
     def test_w5_a_silent_processor_is_a_condition_a_notification_and_one_kick(self):
         open(os.path.join(self.env["AGENTCTL_LAUNCH_AGENTS"], f"{A.SERVICE_LABEL}.plist"), "w").close()
         with open(A.beat_path("processor"), "w") as f:
