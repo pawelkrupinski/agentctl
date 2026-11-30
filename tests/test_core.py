@@ -63,6 +63,26 @@ class GitDecodeTest(unittest.TestCase):
         self.assertIn("price", out)
 
 
+class GitStatusLockTest(unittest.TestCase):
+    def test_a_status_read_never_rewrites_the_index_an_agents_commit_needs(self):
+        """issue 20261122T085420-af1a7e: agentctl's polls of `git status --porcelain` in fixer worktrees (fixeractivity,
+        redclaimprogress) took the optional index lock to refresh the index, and an agent's commit there failed
+        'Unable to create index.lock: File exists'. A status read runs with GIT_OPTIONAL_LOCKS=0: it writes nothing."""
+        import subprocess, tempfile
+        d = tempfile.mkdtemp()
+        subprocess.run(["git", "init", "-q", d], check=True)
+        with open(os.path.join(d, "a.txt"), "w") as f:
+            f.write("a\n")
+        subprocess.run(["git", "-C", d, "add", "a.txt"], check=True)
+        subprocess.run(["git", "-C", d, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "add"], check=True)
+        os.utime(os.path.join(d, "a.txt"), (time.time() + 100, time.time() + 100))  # stat-dirty: a refresh would write
+        index = os.path.join(d, ".git", "index")
+        before = os.stat(index)
+        A.git(d, "status", "--porcelain")
+        after = os.stat(index)
+        self.assertEqual((after.st_ino, after.st_mtime_ns), (before.st_ino, before.st_mtime_ns), "the index was rewritten")
+
+
 class HostDifferencesTest(unittest.TestCase):
     def test_the_upkeep_sweep_never_removes_the_processors_socket_dir_where_the_user_tmp_is_tmp(self):
         import tempfile

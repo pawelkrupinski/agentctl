@@ -412,7 +412,7 @@ mixed	lib/agentctl/config.py:config_source_text	4
 mixed	lib/agentctl/conflicts.py:source_resolve	5
 mixed	lib/agentctl/conflicts.py:union_resolve	9
 mixed	lib/agentctl/core.py:branch_of	4
-mixed	lib/agentctl/core.py:git	8
+mixed	lib/agentctl/core.py:git	6
 mixed	lib/agentctl/core.py:pid_alive	3
 mixed	lib/agentctl/core.py:run_cmd	5
 mixed	lib/agentctl/core.py:zombie_children	6

@@ -9,7 +9,7 @@ import subprocess
 import sys
 import threading
 import time
-from typing import Any, Callable, Iterable, Sequence, TypeVar
+from typing import Any, Callable, Iterable, Mapping, Sequence, TypeVar
 from agentctl.procrunner import process_runner
 from agentctl.psparse import parse_ps
 from agentctl.storeknobs import knob_host, knob_remote, knob_role
@@ -83,12 +83,18 @@ GIT_NET_SSH = "ssh -o BatchMode=yes -o ConnectTimeout=20 -o ServerAliveInterval=
 NO_SIGN = ("-c", "commit.gpgsign=false")
 
 
+def git_env(args: Sequence[str], environ: Mapping[str, str]) -> dict[str, str] | None:
+    """The environment a git call runs with (None: the process's own)."""
+    if args and args[0] == "status":  # a read never takes the index lock an agent's commit needs (issue af1a7e)
+        return dict(environ, GIT_OPTIONAL_LOCKS="0")
+    if args and args[0] in ("fetch", "ls-remote"):  # never hang on a remote whose ssh accepts and does not answer
+        return {"GIT_SSH_COMMAND": GIT_NET_SSH, **environ, "GIT_TERMINAL_PROMPT": "0"}
+    return None
+
+
 def git(repo: str, *args: str, check: bool = True, input: str | None = None, timeout: float = 600) -> Any:
     """git -C repo args, bounded: its stdout when check (raising on a failure), else the CompletedProcess."""
-    env = None
-    if args and args[0] in ("fetch", "ls-remote"):  # never hang on a remote whose ssh accepts and does not answer
-        env = dict(os.environ, GIT_TERMINAL_PROMPT="0")
-        env.setdefault("GIT_SSH_COMMAND", GIT_NET_SSH)
+    env = git_env(args, os.environ)
     try:
         r = process_runner().run(["git", "-C", repo, *args], capture_output=True, text=True, errors="replace", input=input, env=env,
                            timeout=timeout)  # every git call is bounded: a stuck lock or network never holds a step
