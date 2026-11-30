@@ -6,7 +6,7 @@ import glob
 import os
 from typing import Any
 from agentctl.clock import Clock
-from agentctl.statemachines import StaleVersion
+from agentctl.statemachines import StaleVersion, update_fresh
 from agentctl.core import git, print_error
 from agentctl.paths import scratch, state_root
 from agentctl.inboxentry import inbox_write
@@ -52,16 +52,9 @@ def _inbox_failure_noted(a: Any, store: Any, why: str) -> None:
     client's own calls (the laptop's store is RemoteStore: merge_item is the server's alone), read again when the item
     moved meanwhile."""
     try:
-        for _ in range(3):
-            item = store.item("change", a.entry)
-            if not item:
-                return
-            pre = dict((item.get("data") or {}).get("precheck") or {})
-            try:
-                store.update_item("change", a.entry, item["version"], {"precheck": {**pre, "inbox_error": why}})
-                return
-            except StaleVersion:
-                continue
+        update_fresh(store, "change", a.entry, lambda item: {
+            "precheck": {**((item.get("data") or {}).get("precheck") or {}), "inbox_error": why}})
+    except StaleVersion:
         print_error(f"the inbox failure of {a.entry} could not be noted on its item (it kept moving)")
     except (Exception, SystemExit) as e:
         print_error(f"the inbox failure of {a.entry} could not be noted on its item ({e})")

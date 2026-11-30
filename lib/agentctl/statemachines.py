@@ -1,7 +1,7 @@
 # agentctl, part `statemachines`: the machines (design §5): every item type's states, each with its deadline, its automatic exit and the states it may go to; a change's exits and their events
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
-from typing import Any
+from typing import Any, Callable, Optional
 
 
 # ---------------------------------------------------------------- the machines (design §5; phase 1 step 5)
@@ -115,6 +115,27 @@ def is_terminal(typ: str, state: Any) -> bool:
 def open_states(typ: Any) -> list[str]:
     """The states of machine typ that are not terminal: what an item still open can be in."""
     return [name for name, spec in MACHINES[typ].items() if not spec.terminal]
+
+
+def update_fresh(store: Any, typ: str, iid: str, change: Callable[[dict[str, Any]], Optional[dict[str, Any]]],
+                 tries: int = 3) -> Optional[dict[str, Any]]:
+    """THE COMPARE-AND-SET OF AN ITEM'S DATA: change(item) is the data merged onto item typ/iid (Store.update_item at
+    the version read), or None to leave it; another writer moving the item meanwhile is read again and asked again.
+    The data written; None when the item is gone or change left it; StaleVersion when it moved under every one of
+    `tries` reads."""
+    for _ in range(tries):
+        it = store.item(typ, iid)
+        if not it:
+            return None
+        data = change(it)
+        if data is None:
+            return None
+        try:
+            store.update_item(typ, iid, it["version"], data)
+            return data
+        except StaleVersion:
+            continue
+    raise StaleVersion(f"{typ} {iid}: still moving after {tries} reads")
 
 
 def open_items(st: Any, typ: Any) -> list[Any]:

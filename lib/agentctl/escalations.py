@@ -27,7 +27,7 @@ from agentctl.escalationtable import (
     ESCALATION_FIXERS, RETRY_BACKOFF, TO_AGENT, EscalationRoute, crash_loop_hold, escalation_kind, escalation_offer_item,
     escalation_route, record_of)
 from agentctl.statefile import json_object
-from agentctl.statemachines import StaleVersion
+from agentctl.statemachines import StaleVersion, update_fresh
 from agentctl.filelog import file_event, note_events
 from agentctl.inboxentry import inbox_write
 
@@ -96,17 +96,12 @@ def item_of(kind: str, cid: str) -> str:
 def write_record(store: Any, cid: str, change: Callable[[dict[str, Any]], dict[str, Any]]) -> Optional[dict[str, Any]]:
     """change(record) applied to condition cid's escalation record, compare-and-set (re-read once when another writer
     moved it). The record written, or None when the condition is gone or kept moving."""
-    for _ in range(3):
-        it = store.item("condition", cid)
-        if not it or it["state"] != "open":
-            return None
-        rec = change(record_of(it))
-        try:
-            store.update_item("condition", cid, it["version"], {"escalation": rec})
-            return rec
-        except StaleVersion:
-            continue
-    return None
+    try:
+        data = update_fresh(store, "condition", cid,
+                            lambda it: {"escalation": change(record_of(it))} if it["state"] == "open" else None)
+    except StaleVersion:
+        return None
+    return None if data is None else data["escalation"]
 
 
 def moved_to(state: str, **fields: Any) -> Callable[[dict[str, Any]], dict[str, Any]]:

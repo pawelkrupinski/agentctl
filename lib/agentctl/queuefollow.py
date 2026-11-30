@@ -6,7 +6,7 @@ import os
 import subprocess
 import sys
 import time
-from agentctl.statemachines import MACHINES, StaleVersion, machine_state
+from agentctl.statemachines import MACHINES, StaleVersion, machine_state, update_fresh
 from agentctl.queueknobs import knob_fixer_land_wait
 from agentctl.core import git, git_ok, remote
 from agentctl.agewords import fmt_age
@@ -136,19 +136,14 @@ NOTE_PRECHECK_DELAYS = (5, 15, 30, 60)
 
 def _note_precheck_once(store: Any, eid: Any, rec: Any) -> Any:
     """(True, "") when `rec` was merged onto change eid's item, else (False, why not)."""
-    try:
-        for _ in range(3):  # a compare-and-set: the reconciler may move the item meanwhile
-            it = store.item("change", eid)
-            if not it:
-                return False, "its item does not exist"
-            try:
-                store.update_item("change", eid, it["version"], rec)
-                return True, ""
-            except StaleVersion:
-                why = "its item kept moving"
+    try:  # a compare-and-set: the reconciler may move the item meanwhile
+        if update_fresh(store, "change", eid, lambda _it: rec) is None:
+            return False, "its item does not exist"
+        return True, ""
+    except StaleVersion:
+        return False, "its item kept moving"
     except (Exception, SystemExit) as e:
-        why = str(e)[:120]
-    return False, why
+        return False, str(e)[:120]
 
 
 def _precheck_delays(cap: float) -> list[float]:
