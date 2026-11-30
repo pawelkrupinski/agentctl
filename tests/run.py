@@ -3,8 +3,9 @@
 
   python3 tests/run.py [-j N] [--timeout S] [--durations K] [PATTERN...]
 
-- PARALLEL BY TEST. N long-lived workers (default: min(cpus, 8)) each take the next test off one queue, longest
-  first by the last run's timings (~/.cache/agentctl-tests/durations.json, or the module order when there are none).
+- PARALLEL BY TEST. N long-lived workers (default: min(cpus, 8)) each take the next test off one queue, in an order
+  shuffled by a seed (printed with its REPLAY line: the same seed, the same order); the last runs' timings are kept in
+  ~/.cache/agentctl-tests/durations.json for --durations.
   Each worker is its own process with its own temp root and state root (test_agentctl sets them per process), so no
   two workers share a file.
 - A PER-TEST TIMEOUT (default 60 s, $AGENTCTL_TEST_TIMEOUT): the harness's (tests/harness.py) SIGALRM raises
@@ -299,7 +300,7 @@ def main():
         print(f"SUITE TIMEOUT after {a.suite_timeout} s; not run: {', '.join(todo) or '-'}")
     if leaked:
         print(f"LEAKED TEMP ROOTS (a worker's agentctl-t-* survived its removal): {', '.join(leaked)}")
-    if not a.patterns:  # a shard, or a run cut short, keeps the other classes' durations (the longest-first order)
+    if not a.patterns:  # a shard, or a run cut short, keeps the other classes' durations
         save_durations({**past, **{r["cls"]: r["secs"] for r in results}})
     if a.durations:
         times = sorted(((s, t) for r in results for t, s in r["times"].items()), reverse=True)[:a.durations]
