@@ -156,3 +156,11 @@ Movies "Cleanup and displaced-code audit": remove what the change made obsolete 
 branches, stale comments and tests, now-redundant copies) in the same change; name what you saw and did not do.
 `vulture` (in the quality venv) finds candidates; check each by hand (the tests' `A.<name>` hides call sites from it:
 `grep -rn '<name>' agentctl lib tests`).
+
+**A consolidation pass after every change** (the owner, 2026-11-30; movies CLAUDE.md, the same section): before
+committing, review the change for reuse (an existing helper, port or shared module instead of a new one; `grep` its
+concept), extraction (anything the change adds that now appears twice), and consolidation (the other copies of a
+concept the change touched -- a StaleVersion loop, a spawn block, a verdict regex, a gh read -- folded into one in the
+same landing), and SOLIDify what it touched (injected collaborators, ports over concretions, effects at the leaves, no
+pass-throughs). Behaviour unchanged; a lane's report states it ("N copies -> 1", or "consolidation pass: nothing to
+fold"); a fold that ripples beyond the change is a named proposal.
