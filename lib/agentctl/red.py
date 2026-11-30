@@ -184,10 +184,13 @@ def red_ladder_takers(d: Any, culprit: Any) -> dict[str, bool]:
 
 
 # -- moving a red
+def red_refs(d: dict[str, Any]) -> dict[str, Any]:
+    """The refs every event about red data d carries: its key, its last run's number and its workflow."""
+    return {"key": d.get("key"), "run": (d.get("last_run") or {}).get("number"), "workflow": d.get("workflow")}
+
+
 def red_event(it, text, **kw):
-    d = it["data"]
-    ev = {"text": text, "refs": {"key": d.get("key"), "run": (d.get("last_run") or {}).get("number"),
-                                 "workflow": d.get("workflow")}}
+    ev = {"text": text, "refs": red_refs(it["data"])}
     ev.update(kw)
     return ev
 

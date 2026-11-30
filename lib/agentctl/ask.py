@@ -10,7 +10,7 @@ from agentctl.repos import default_repo, slug
 from agentctl.redrecord import red_what
 from agentctl.leases import red_block_of
 from agentctl.redask import ask_held_until, ask_interval, ask_refusal, ask_split, red_ask, red_decision
-from agentctl.red import red_move
+from agentctl.red import red_move, red_refs
 from agentctl.reddecision import RED_DECIDE
 from agentctl.redownerblock import red_ask_route, red_decision_block
 from agentctl.askreddecide import red_decide
@@ -87,8 +87,7 @@ def send_ask(store: Any, it: Any, line: str, new: Any, fresh: bool) -> bool:
     try:
         red_move(store, it, "blocked-external", line, data={"ask": new}, severity="escalate",
                  kind="red.ask" if fresh else "red.remind",
-                 refs={"key": d.get("key"), "run": (d.get("last_run") or {}).get("number"),
-                       "workflow": d.get("workflow"), "verdict": line, "command": "red",
+                 refs={**red_refs(d), "verdict": line, "command": "red",
                        **({} if fresh else {"no_inbox": True})})
     except StaleVersion:
         return False

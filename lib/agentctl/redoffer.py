@@ -12,7 +12,7 @@ from agentctl.paths import tilde
 from agentctl.redrecord import red_what
 from agentctl.leases import lease_meta
 from agentctl.redask import red_decision
-from agentctl.red import RED_OFFER, decided_revert, red_move, red_offer_class, red_put_offer, red_tier
+from agentctl.red import RED_OFFER, decided_revert, red_move, red_offer_class, red_put_offer, red_refs, red_tier
 
 
 def _offer_deadline(store: Any, d: dict[str, Any], tier: str) -> Any:
@@ -71,8 +71,7 @@ def red_offer(store: Any, it: dict[str, Any], text: str, data: dict[str, Any] | 
     deadline = _offer_deadline(store, d, tier)
     sev, aud, verdict, data = _offer_terms(d, tier, deadline, escalate, quiet, verdict, data)
     if verdict:
-        sev["refs"] = {"key": d.get("key"), "run": (d.get("last_run") or {}).get("number"), "workflow": d.get("workflow"),
-                       "verdict": verdict, "tail": tail or [d.get("line") or ""], "command": "red"}
+        sev["refs"] = {**red_refs(d), "verdict": verdict, "tail": tail or [d.get("line") or ""], "command": "red"}
     it = red_move(store, it, "offered", text, data={**(data or {}), "tier": tier}, deadline_s=deadline, **sev, **aud)
     red_put_offer(store, it)
     return it
