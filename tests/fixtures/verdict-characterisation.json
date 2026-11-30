@@ -1,0 +1,2353 @@
+[
+ {
+  "text": "LANDED 8d06b1a5ab",
+  "claudefiles_verdict": "LANDED 8d06b1a5ab",
+  "claudefiles_launch_is_limited": false,
+  "fixeroutcome_quiet": false,
+  "ownerkeep_turn_outcomes": [
+   "aaaa",
+   "9314"
+  ],
+  "redharness_blamed_issue": null,
+  "reddecision_needed": null,
+  "reddecision_cut": "LANDED 8d06b1a5ab",
+  "redheldidle_progress": true,
+  "redleaseattempt": {
+   "counted": true,
+   "outcome": "LANDED 8d06b1a5ab",
+   "diagnosis": null,
+   "start_failures": 0
+  },
+  "redleaseattempt_quick": "LANDED 8d06b1a5ab",
+  "redleaseowner": {
+   "calls": [],
+   "upd": {}
+  },
+  "redleaseowner_decided": {
+   "calls": [],
+   "upd": {}
+  },
+  "ask_failed_decision": [
+   false,
+   "vault",
+   "LANDED 8d06b1a5ab (asked: q)"
+  ],
+  "redleasefixed_waits_on": null,
+  "redleasefixed_waits_on_main": [],
+  "redleasefixed_fixer_landed": true,
+  "redleasefixed_already_fixed": false,
+  "redfixcandidates_verdicts": [
+   "8d06b1a5ab"
+  ],
+  "redownerblock_details": "LANDED 8d06b1a5ab",
+  "redcrash_launch_failure": null,
+  "redcrash_launch_cause": "landed # wrapper: gone",
+  "redcrash_crash_cause": null,
+  "reddispatch_backoff_why": null
+ },
+ {
+  "text": "LANDED 8d06b1a5ab (Fixes-Red: 784badc4406e; Main #2810 queued to verify)",
+  "claudefiles_verdict": "LANDED 8d06b1a5ab",
+  "claudefiles_launch_is_limited": false,
+  "fixeroutcome_quiet": false,
+  "ownerkeep_turn_outcomes": [
+   "aaaa",
+   "9314"
+  ],
+  "redharness_blamed_issue": null,
+  "reddecision_needed": null,
+  "reddecision_cut": "LANDED 8d06b1a5ab (Fixes-Red: 784badc4406e; Main #2810 queued to verify)",
+  "redheldidle_progress": true,
+  "redleaseattempt": {
+   "counted": true,
+   "outcome": "LANDED 8d06b1a5ab (Fixes-Red: 784badc4406e; Main #2810 queued to verify)",
+   "diagnosis": null,
+   "start_failures": 0
+  },
+  "redleaseattempt_quick": "LANDED 8d06b1a5ab (Fixes-Red: 784badc4406e; Main #2810 queued to verify)",
+  "redleaseowner": {
+   "calls": [],
+   "upd": {}
+  },
+  "redleaseowner_decided": {
+   "calls": [],
+   "upd": {}
+  },
+  "ask_failed_decision": [
+   false,
+   "vault",
+   "LANDED 8d06b1a5ab (Fixes-Red: 784badc4406e; Main #2810 queued to verify) (asked: q)"
+  ],
+  "redleasefixed_waits_on": null,
+  "redleasefixed_waits_on_main": [],
+  "redleasefixed_fixer_landed": true,
+  "redleasefixed_already_fixed": false,
+  "redfixcandidates_verdicts": [
+   "8d06b1a5ab"
+  ],
+  "redownerblock_details": "LANDED 8d06b1a5ab (Fixes-Red: 784badc4406e; Main #2810 queued to verify)",
+  "redcrash_launch_failure": null,
+  "redcrash_launch_cause": "landed # (fixes-red: #; main ## queued to verify) wrapper: gone",
+  "redcrash_crash_cause": null,
+  "reddispatch_backoff_why": null
+ },
+ {
+  "text": "**LANDED 8d06b1a5ab**",
+  "claudefiles_verdict": "LANDED 8d06b1a5ab",
+  "claudefiles_launch_is_limited": false,
+  "fixeroutcome_quiet": false,
+  "ownerkeep_turn_outcomes": [
+   "aaaa",
+   "9314"
+  ],
+  "redharness_blamed_issue": null,
+  "reddecision_needed": null,
+  "reddecision_cut": "**LANDED 8d06b1a5ab**",
+  "redheldidle_progress": false,
+  "redleaseattempt": {
+   "counted": true,
+   "outcome": "**LANDED 8d06b1a5ab**",
+   "diagnosis": null,
+   "start_failures": 0
+  },
+  "redleaseattempt_quick": "**LANDED 8d06b1a5ab**",
+  "redleaseowner": {
+   "calls": [],
+   "upd": {}
+  },
+  "redleaseowner_decided": {
+   "calls": [],
+   "upd": {}
+  },
+  "ask_failed_decision": [
+   false,
+   "vault",
+   "**LANDED 8d06b1a5ab** (asked: q)"
+  ],
+  "redleasefixed_waits_on": null,
+  "redleasefixed_waits_on_main": [],
+  "redleasefixed_fixer_landed": false,
+  "redleasefixed_already_fixed": false,
+  "redfixcandidates_verdicts": [],
+  "redownerblock_details": "**LANDED 8d06b1a5ab**",
+  "redcrash_launch_failure": null,
+  "redcrash_launch_cause": "**landed #** wrapper: gone",
+  "redcrash_crash_cause": null,
+  "reddispatch_backoff_why": null
+ },
+ {
+  "text": "LANDED 8d06b1a5abz",
+  "claudefiles_verdict": "LANDED 8d06b1a5ab",
+  "claudefiles_launch_is_limited": false,
+  "fixeroutcome_quiet": false,
+  "ownerkeep_turn_outcomes": [
+   "aaaa",
+   "9314"
+  ],
+  "redharness_blamed_issue": null,
+  "reddecision_needed": null,
+  "reddecision_cut": "LANDED 8d06b1a5abz",
+  "redheldidle_progress": true,
+  "redleaseattempt": {
+   "counted": true,
+   "outcome": "LANDED 8d06b1a5abz",
+   "diagnosis": null,
+   "start_failures": 0
+  },
+  "redleaseattempt_quick": "LANDED 8d06b1a5abz",
+  "redleaseowner": {
+   "calls": [],
+   "upd": {}
+  },
+  "redleaseowner_decided": {
+   "calls": [],
+   "upd": {}
+  },
+  "ask_failed_decision": [
+   false,
+   "vault",
+   "LANDED 8d06b1a5abz (asked: q)"
+  ],
+  "redleasefixed_waits_on": null,
+  "redleasefixed_waits_on_main": [],
+  "redleasefixed_fixer_landed": false,
+  "redleasefixed_already_fixed": false,
+  "redfixcandidates_verdicts": [],
+  "redownerblock_details": "LANDED 8d06b1a5abz",
+  "redcrash_launch_failure": null,
+  "redcrash_launch_cause": "landed #z wrapper: gone",
+  "redcrash_crash_cause": null,
+  "reddispatch_backoff_why": null
+ },
+ {
+  "text": "LANDED abc12",
+  "claudefiles_verdict": null,
+  "claudefiles_launch_is_limited": true,
+  "fixeroutcome_quiet": false,
+  "ownerkeep_turn_outcomes": [
+   "aaaa",
+   "9314"
+  ],
+  "redharness_blamed_issue": null,
+  "reddecision_needed": null,
+  "reddecision_cut": "LANDED abc12",
+  "redheldidle_progress": true,
+  "redleaseattempt": {
+   "counted": true,
+   "outcome": "LANDED abc12",
+   "diagnosis": null,
+   "start_failures": 0
+  },
+  "redleaseattempt_quick": "LANDED abc12",
+  "redleaseowner": {
+   "calls": [],
+   "upd": {}
+  },
+  "redleaseowner_decided": {
+   "calls": [],
+   "upd": {}
+  },
+  "ask_failed_decision": [
+   false,
+   "vault",
+   "LANDED abc12 (asked: q)"
+  ],
+  "redleasefixed_waits_on": null,
+  "redleasefixed_waits_on_main": [],
+  "redleasefixed_fixer_landed": false,
+  "redleasefixed_already_fixed": false,
+  "redfixcandidates_verdicts": [],
+  "redownerblock_details": "LANDED abc12",
+  "redcrash_launch_failure": null,
+  "redcrash_launch_cause": "landed abc# wrapper: gone",
+  "redcrash_crash_cause": null,
+  "reddispatch_backoff_why": null
+ },
+ {
+  "text": "landed 8d06b1a5ab",
+  "claudefiles_verdict": null,
+  "claudefiles_launch_is_limited": true,
+  "fixeroutcome_quiet": false,
+  "ownerkeep_turn_outcomes": [
+   "aaaa",
+   "9314"
+  ],
+  "redharness_blamed_issue": null,
+  "reddecision_needed": null,
+  "reddecision_cut": "landed 8d06b1a5ab",
+  "redheldidle_progress": false,
+  "redleaseattempt": {
+   "counted": true,
+   "outcome": "landed 8d06b1a5ab",
+   "diagnosis": null,
+   "start_failures": 0
+  },
+  "redleaseattempt_quick": "landed 8d06b1a5ab",
+  "redleaseowner": {
+   "calls": [],
+   "upd": {}
+  },
+  "redleaseowner_decided": {
+   "calls": [],
+   "upd": {}
+  },
+  "ask_failed_decision": [
+   false,
+   "vault",
+   "landed 8d06b1a5ab (asked: q)"
+  ],
+  "redleasefixed_waits_on": null,
+  "redleasefixed_waits_on_main": [],
+  "redleasefixed_fixer_landed": false,
+  "redleasefixed_already_fixed": false,
+  "redfixcandidates_verdicts": [],
+  "redownerblock_details": "landed 8d06b1a5ab",
+  "redcrash_launch_failure": null,
+  "redcrash_launch_cause": "landed # wrapper: gone",
+  "redcrash_crash_cause": null,
+  "reddispatch_backoff_why": null
+ },
+ {
+  "text": "LANDED: 8d06b1a5ab",
+  "claudefiles_verdict": null,
+  "claudefiles_launch_is_limited": true,
+  "fixeroutcome_quiet": false,
+  "ownerkeep_turn_outcomes": [
+   "aaaa",
+   "9314"
+  ],
+  "redharness_blamed_issue": null,
+  "reddecision_needed": null,
+  "reddecision_cut": "LANDED: 8d06b1a5ab",
+  "redheldidle_progress": true,
+  "redleaseattempt": {
+   "counted": true,
+   "outcome": "LANDED: 8d06b1a5ab",
+   "diagnosis": null,
+   "start_failures": 0
+  },
+  "redleaseattempt_quick": "LANDED: 8d06b1a5ab",
+  "redleaseowner": {
+   "calls": [],
+   "upd": {}
+  },
+  "redleaseowner_decided": {
+   "calls": [],
+   "upd": {}
+  },
+  "ask_failed_decision": [
+   false,
+   "vault",
+   "LANDED: 8d06b1a5ab (asked: q)"
+  ],
+  "redleasefixed_waits_on": null,
+  "redleasefixed_waits_on_main": [],
+  "redleasefixed_fixer_landed": false,
+  "redleasefixed_already_fixed": false,
+  "redfixcandidates_verdicts": [],
+  "redownerblock_details": "LANDED: 8d06b1a5ab",
+  "redcrash_launch_failure": null,
+  "redcrash_launch_cause": "landed: # wrapper: gone",
+  "redcrash_crash_cause": null,
+  "reddispatch_backoff_why": null
+ },
+ {
+  "text": "WAITS ON 9668b0e569 (red 9314dbe26b0a): main's head holds both fixes; Tool self-tests run #609 is pending on it.",
+  "claudefiles_verdict": "WAITS ON 9668b0e569 (red 9314dbe26b0a): main's head holds both fixes; Tool self-tests run #609 is pending on it.",
+  "claudefiles_launch_is_limited": false,
+  "fixeroutcome_quiet": false,
+  "ownerkeep_turn_outcomes": [
+   "aaaa"
+  ],
+  "redharness_blamed_issue": null,
+  "reddecision_needed": null,
+  "reddecision_cut": "WAITS ON 9668b0e569 (red 9314dbe26b0a): main's head holds both fixes; Tool self-tests run ",
+  "redheldidle_progress": false,
+  "redleaseattempt": {
+   "counted": true,
+   "outcome": "WAITS ON 9668b0e569 (red 9314dbe26b0a): main's head holds both fixes; Tool self-tests run #609 is pending on it.",
+   "diagnosis": null,
+   "start_failures": 0
+  },
+  "redleaseattempt_quick": "WAITS ON 9668b0e569 (red 9314dbe26b0a): main's head holds both fixes; Tool self-tests run #609 is pending on it.",
+  "redleaseowner": {
+   "calls": [],
+   "upd": {}
+  },
+  "redleaseowner_decided": {
+   "calls": [],
+   "upd": {}
+  },
+  "ask_failed_decision": [
+   false,
+   "vault",
+   "WAITS ON 9668b0e569 (red 9314dbe26b0a): main's head holds both fixes; Tool self-tests run #609 is pending on it. (asked: q)"
+  ],
+  "redleasefixed_waits_on": {
+   "sha": "9668b0e569",
+   "red": "9314dbe26b0a"
+  },
+  "redleasefixed_waits_on_main": [
+   [
+    "9668b0e569",
+    "9314dbe26b0a"
+   ]
+  ],
+  "redleasefixed_fixer_landed": false,
+  "redleasefixed_already_fixed": false,
+  "redfixcandidates_verdicts": [],
+  "redownerblock_details": "WAITS ON 9668b0e569 (red 9314dbe26b0a): main's head holds both fixes; Tool self-tests run #609 is pending on it.",
+  "redcrash_launch_failure": null,
+  "redcrash_launch_cause": "waits on # (red #): main's head holds both fixes; tool self-tests run ## is pending on it. wrapper: gone",
+  "redcrash_crash_cause": null,
+  "reddispatch_backoff_why": null
+ },
+ {
+  "text": "WAITS ON 9668b0e569 (red 9314dbe26b0a.2): its second spell",
+  "claudefiles_verdict": "WAITS ON 9668b0e569 (red 9314dbe26b0a.2): its second spell",
+  "claudefiles_launch_is_limited": false,
+  "fixeroutcome_quiet": false,
+  "ownerkeep_turn_outcomes": [
+   "aaaa"
+  ],
+  "redharness_blamed_issue": null,
+  "reddecision_needed": null,
+  "reddecision_cut": "WAITS ON 9668b0e569 (red 9314dbe26b0a.2): its second spell",
+  "redheldidle_progress": false,
+  "redleaseattempt": {
+   "counted": true,
+   "outcome": "WAITS ON 9668b0e569 (red 9314dbe26b0a.2): its second spell",
+   "diagnosis": null,
+   "start_failures": 0
+  },
+  "redleaseattempt_quick": "WAITS ON 9668b0e569 (red 9314dbe26b0a.2): its second spell",
+  "redleaseowner": {
+   "calls": [],
+   "upd": {}
+  },
+  "redleaseowner_decided": {
+   "calls": [],
+   "upd": {}
+  },
+  "ask_failed_decision": [
+   false,
+   "vault",
+   "WAITS ON 9668b0e569 (red 9314dbe26b0a.2): its second spell (asked: q)"
+  ],
+  "redleasefixed_waits_on": {
+   "sha": "9668b0e569",
+   "red": "9314dbe26b0a"
+  },
+  "redleasefixed_waits_on_main": [
+   [
+    "9668b0e569",
+    "9314dbe26b0a.2"
+   ]
+  ],
+  "redleasefixed_fixer_landed": false,
+  "redleasefixed_already_fixed": false,
+  "redfixcandidates_verdicts": [],
+  "redownerblock_details": "WAITS ON 9668b0e569 (red 9314dbe26b0a.2): its second spell",
+  "redcrash_launch_failure": null,
+  "redcrash_launch_cause": "waits on # (red #.#): its second spell wrapper: gone",
+  "redcrash_crash_cause": null,
+  "reddispatch_backoff_why": null
+ },
+ {
+  "text": "WAITS ON 7380cf9d7 (red of Main #2808): its revert of 604134d1a removes the only cause of the Poland row's failure.",
+  "claudefiles_verdict": "WAITS ON 7380cf9d7 (red of Main #2808): its revert of 604134d1a removes the only cause of the Poland row's failure.",
+  "claudefiles_launch_is_limited": false,
+  "fixeroutcome_quiet": false,
+  "ownerkeep_turn_outcomes": [
+   "aaaa"
+  ],
+  "redharness_blamed_issue": null,
+  "reddecision_needed": null,
+  "reddecision_cut": "WAITS ON 7380cf9d7 (red of Main #2808): its revert of 604134d1a removes the only cause of ",
+  "redheldidle_progress": false,
+  "redleaseattempt": {
+   "counted": true,
+   "outcome": "WAITS ON 7380cf9d7 (red of Main #2808): its revert of 604134d1a removes the only cause of the Poland row's failure.",
+   "diagnosis": null,
+   "start_failures": 0
+  },
+  "redleaseattempt_quick": "WAITS ON 7380cf9d7 (red of Main #2808): its revert of 604134d1a removes the only cause of the Poland row's failure.",
+  "redleaseowner": {
+   "calls": [],
+   "upd": {}
+  },
+  "redleaseowner_decided": {
+   "calls": [],
+   "upd": {}
+  },
+  "ask_failed_decision": [
+   false,
+   "vault",
+   "WAITS ON 7380cf9d7 (red of Main #2808): its revert of 604134d1a removes the only cause of the Poland row's failure. (asked: q)"
+  ],
+  "redleasefixed_waits_on": null,
+  "redleasefixed_waits_on_main": [],
+  "redleasefixed_fixer_landed": false,
+  "redleasefixed_already_fixed": false,
+  "redfixcandidates_verdicts": [],
+  "redownerblock_details": "WAITS ON 7380cf9d7 (red of Main #2808): its revert of 604134d1a removes the only cause of the Poland row's failure.",
+  "redcrash_launch_failure": null,
+  "redcrash_launch_cause": "waits on # (red of main ##): its revert of # removes the only cause of the poland row's failure. wrapper: gone",
+  "redcrash_crash_cause": null,
+  "reddispatch_backoff_why": null
+ },
+ {
+  "text": "WAITS ON 7380cf9d7 (red 2808): the run number, not a key",
+  "claudefiles_verdict": "WAITS ON 7380cf9d7 (red 2808): the run number, not a key",
+  "claudefiles_launch_is_limited": false,
+  "fixeroutcome_quiet": false,
+  "ownerkeep_turn_outcomes": [
+   "aaaa"
+  ],
+  "redharness_blamed_issue": null,
+  "reddecision_needed": null,
+  "reddecision_cut": "WAITS ON 7380cf9d7 (red 2808): the run number, not a key",
+  "redheldidle_progress": false,
+  "redleaseattempt": {
+   "counted": true,
+   "outcome": "WAITS ON 7380cf9d7 (red 2808): the run number, not a key",
+   "diagnosis": null,
+   "start_failures": 0
+  },
+  "redleaseattempt_quick": "WAITS ON 7380cf9d7 (red 2808): the run number, not a key",
+  "redleaseowner": {
+   "calls": [],
+   "upd": {}
+  },
+  "redleaseowner_decided": {
+   "calls": [],
+   "upd": {}
+  },
+  "ask_failed_decision": [
+   false,
+   "vault",
+   "WAITS ON 7380cf9d7 (red 2808): the run number, not a key (asked: q)"
+  ],
+  "redleasefixed_waits_on": {
+   "sha": "7380cf9d7",
+   "red": "2808"
+  },
+  "redleasefixed_waits_on_main": [
+   [
+    "7380cf9d7",
+    "2808"
+   ]
+  ],
+  "redleasefixed_fixer_landed": false,
+  "redleasefixed_already_fixed": false,
+  "redfixcandidates_verdicts": [],
+  "redownerblock_details": "WAITS ON 7380cf9d7 (red 2808): the run number, not a key",
+  "redcrash_launch_failure": null,
+  "redcrash_launch_cause": "waits on # (red #): the run number, not a key wrapper: gone",
+  "redcrash_crash_cause": null,
+  "reddispatch_backoff_why": null
+ },
+ {
+  "text": "WAITS ON 9cd8689cbe (red aaaaaaaaaaaa): its own key",
+  "claudefiles_verdict": "WAITS ON 9cd8689cbe (red aaaaaaaaaaaa): its own key",
+  "claudefiles_launch_is_limited": false,
+  "fixeroutcome_quiet": false,
+  "ownerkeep_turn_outcomes": [
+   "aaaa"
+  ],
+  "redharness_blamed_issue": null,
+  "reddecision_needed": null,
+  "reddecision_cut": "WAITS ON 9cd8689cbe (red aaaaaaaaaaaa): its own key",
+  "redheldidle_progress": false,
+  "redleaseattempt": {
+   "counted": true,
+   "outcome": "WAITS ON 9cd8689cbe (red aaaaaaaaaaaa): its own key",
+   "diagnosis": null,
+   "start_failures": 0
+  },
+  "redleaseattempt_quick": "WAITS ON 9cd8689cbe (red aaaaaaaaaaaa): its own key",
+  "redleaseowner": {
+   "calls": [],
+   "upd": {}
+  },
+  "redleaseowner_decided": {
+   "calls": [],
+   "upd": {}
+  },
+  "ask_failed_decision": [
+   false,
+   "vault",
+   "WAITS ON 9cd8689cbe (red aaaaaaaaaaaa): its own key (asked: q)"
+  ],
+  "redleasefixed_waits_on": null,
+  "redleasefixed_waits_on_main": [
+   [
+    "9cd8689cbe",
+    "aaaaaaaaaaaa"
+   ]
+  ],
+  "redleasefixed_fixer_landed": false,
+  "redleasefixed_already_fixed": false,
+  "redfixcandidates_verdicts": [],
+  "redownerblock_details": "WAITS ON 9cd8689cbe (red aaaaaaaaaaaa): its own key",
+  "redcrash_launch_failure": null,
+  "redcrash_launch_cause": "waits on # (red #): its own key wrapper: gone",
+  "redcrash_crash_cause": null,
+  "reddispatch_backoff_why": null
+ },
+ {
+  "text": "WAITS ON e64b0746cc: no red named",
+  "claudefiles_verdict": "WAITS ON e64b0746cc: no red named",
+  "claudefiles_launch_is_limited": false,
+  "fixeroutcome_quiet": false,
+  "ownerkeep_turn_outcomes": [
+   "aaaa"
+  ],
+  "redharness_blamed_issue": null,
+  "reddecision_needed": null,
+  "reddecision_cut": "WAITS ON e64b0746cc: no red named",
+  "redheldidle_progress": false,
+  "redleaseattempt": {
+   "counted": true,
+   "outcome": "WAITS ON e64b0746cc: no red named",
+   "diagnosis": null,
+   "start_failures": 0
+  },
+  "redleaseattempt_quick": "WAITS ON e64b0746cc: no red named",
+  "redleaseowner": {
+   "calls": [],
+   "upd": {}
+  },
+  "redleaseowner_decided": {
+   "calls": [],
+   "upd": {}
+  },
+  "ask_failed_decision": [
+   false,
+   "vault",
+   "WAITS ON e64b0746cc: no red named (asked: q)"
+  ],
+  "redleasefixed_waits_on": null,
+  "redleasefixed_waits_on_main": [],
+  "redleasefixed_fixer_landed": false,
+  "redleasefixed_already_fixed": false,
+  "redfixcandidates_verdicts": [],
+  "redownerblock_details": "WAITS ON e64b0746cc: no red named",
+  "redcrash_launch_failure": null,
+  "redcrash_launch_cause": "waits on #: no red named wrapper: gone",
+  "redcrash_crash_cause": null,
+  "reddispatch_backoff_why": null
+ },
+ {
+  "text": "WAITS ON e64b0746cc(red 9314dbe26b0a): no space",
+  "claudefiles_verdict": "WAITS ON e64b0746cc(red 9314dbe26b0a): no space",
+  "claudefiles_launch_is_limited": false,
+  "fixeroutcome_quiet": false,
+  "ownerkeep_turn_outcomes": [
+   "aaaa"
+  ],
+  "redharness_blamed_issue": null,
+  "reddecision_needed": null,
+  "reddecision_cut": "WAITS ON e64b0746cc(red 9314dbe26b0a): no space",
+  "redheldidle_progress": false,
+  "redleaseattempt": {
+   "counted": true,
+   "outcome": "WAITS ON e64b0746cc(red 9314dbe26b0a): no space",
+   "diagnosis": null,
+   "start_failures": 0
+  },
+  "redleaseattempt_quick": "WAITS ON e64b0746cc(red 9314dbe26b0a): no space",
+  "redleaseowner": {
+   "calls": [],
+   "upd": {}
+  },
+  "redleaseowner_decided": {
+   "calls": [],
+   "upd": {}
+  },
+  "ask_failed_decision": [
+   false,
+   "vault",
+   "WAITS ON e64b0746cc(red 9314dbe26b0a): no space (asked: q)"
+  ],
+  "redleasefixed_waits_on": {
+   "sha": "e64b0746cc",
+   "red": "9314dbe26b0a"
+  },
+  "redleasefixed_waits_on_main": [
+   [
+    "e64b0746cc",
+    "9314dbe26b0a"
+   ]
+  ],
+  "redleasefixed_fixer_landed": false,
+  "redleasefixed_already_fixed": false,
+  "redfixcandidates_verdicts": [],
+  "redownerblock_details": "WAITS ON e64b0746cc(red 9314dbe26b0a): no space",
+  "redcrash_launch_failure": null,
+  "redcrash_launch_cause": "waits on #(red #): no space wrapper: gone",
+  "redcrash_crash_cause": null,
+  "reddispatch_backoff_why": null
+ },
+ {
+  "text": "- WAITS ON 9668b0e569 (red 9314dbe26b0a): a list item",
+  "claudefiles_verdict": "WAITS ON 9668b0e569 (red 9314dbe26b0a): a list item",
+  "claudefiles_launch_is_limited": false,
+  "fixeroutcome_quiet": false,
+  "ownerkeep_turn_outcomes": [
+   "aaaa"
+  ],
+  "redharness_blamed_issue": null,
+  "reddecision_needed": null,
+  "reddecision_cut": "- WAITS ON 9668b0e569 (red 9314dbe26b0a): a list item",
+  "redheldidle_progress": false,
+  "redleaseattempt": {
+   "counted": true,
+   "outcome": "- WAITS ON 9668b0e569 (red 9314dbe26b0a): a list item",
+   "diagnosis": null,
+   "start_failures": 0
+  },
+  "redleaseattempt_quick": "- WAITS ON 9668b0e569 (red 9314dbe26b0a): a list item",
+  "redleaseowner": {
+   "calls": [],
+   "upd": {}
+  },
+  "redleaseowner_decided": {
+   "calls": [],
+   "upd": {}
+  },
+  "ask_failed_decision": [
+   false,
+   "vault",
+   "- WAITS ON 9668b0e569 (red 9314dbe26b0a): a list item (asked: q)"
+  ],
+  "redleasefixed_waits_on": {
+   "sha": "9668b0e569",
+   "red": "9314dbe26b0a"
+  },
+  "redleasefixed_waits_on_main": [
+   [
+    "9668b0e569",
+    "9314dbe26b0a"
+   ]
+  ],
+  "redleasefixed_fixer_landed": false,
+  "redleasefixed_already_fixed": false,
+  "redfixcandidates_verdicts": [],
+  "redownerblock_details": "- WAITS ON 9668b0e569 (red 9314dbe26b0a): a list item",
+  "redcrash_launch_failure": null,
+  "redcrash_launch_cause": "- waits on # (red #): a list item wrapper: gone",
+  "redcrash_crash_cause": null,
+  "reddispatch_backoff_why": null
+ },
+ {
+  "text": "NOT LANDED: the pre-push checks failed",
+  "claudefiles_verdict": "NOT LANDED: the pre-push checks failed",
+  "claudefiles_launch_is_limited": false,
+  "fixeroutcome_quiet": false,
+  "ownerkeep_turn_outcomes": [
+   "aaaa",
+   "9314"
+  ],
+  "redharness_blamed_issue": null,
+  "reddecision_needed": null,
+  "reddecision_cut": "NOT LANDED: the pre-push checks failed",
+  "redheldidle_progress": false,
+  "redleaseattempt": {
+   "counted": true,
+   "outcome": "NOT LANDED: the pre-push checks failed",
+   "diagnosis": null,
+   "start_failures": 0
+  },
+  "redleaseattempt_quick": "NOT LANDED: the pre-push checks failed",
+  "redleaseowner": {
+   "calls": [],
+   "upd": {}
+  },
+  "redleaseowner_decided": {
+   "calls": [
+    [
+     "failed",
+     "NOT LANDED: the pre-push checks failed"
+    ]
+   ],
+   "upd": {}
+  },
+  "ask_failed_decision": [
+   false,
+   "vault",
+   "NOT LANDED: the pre-push checks failed (asked: q)"
+  ],
+  "redleasefixed_waits_on": null,
+  "redleasefixed_waits_on_main": [],
+  "redleasefixed_fixer_landed": false,
+  "redleasefixed_already_fixed": false,
+  "redfixcandidates_verdicts": [],
+  "redownerblock_details": "NOT LANDED: the pre-push checks failed",
+  "redcrash_launch_failure": null,
+  "redcrash_launch_cause": "not landed: the pre-push checks failed wrapper: gone",
+  "redcrash_crash_cause": null,
+  "reddispatch_backoff_why": null
+ },
+ {
+  "text": "NOT LANDED: waits on 715ab5a1a (Main's red 9314dbe26b0a) still unlanded",
+  "claudefiles_verdict": "NOT LANDED: waits on 715ab5a1a (Main's red 9314dbe26b0a) still unlanded",
+  "claudefiles_launch_is_limited": false,
+  "fixeroutcome_quiet": false,
+  "ownerkeep_turn_outcomes": [
+   "aaaa",
+   "9314"
+  ],
+  "redharness_blamed_issue": null,
+  "reddecision_needed": null,
+  "reddecision_cut": "NOT LANDED: waits on 715ab5a1a (Main's red 9314dbe26b0a) still unlanded",
+  "redheldidle_progress": false,
+  "redleaseattempt": {
+   "counted": true,
+   "outcome": "NOT LANDED: waits on 715ab5a1a (Main's red 9314dbe26b0a) still unlanded",
+   "diagnosis": null,
+   "start_failures": 0
+  },
+  "redleaseattempt_quick": "NOT LANDED: waits on 715ab5a1a (Main's red 9314dbe26b0a) still unlanded",
+  "redleaseowner": {
+   "calls": [],
+   "upd": {}
+  },
+  "redleaseowner_decided": {
+   "calls": [
+    [
+     "failed",
+     "NOT LANDED: waits on 715ab5a1a (Main's red 9314dbe26b0a) still unlanded"
+    ]
+   ],
+   "upd": {}
+  },
+  "ask_failed_decision": [
+   false,
+   "vault",
+   "NOT LANDED: waits on 715ab5a1a (Main's red 9314dbe26b0a) still unlanded (asked: q)"
+  ],
+  "redleasefixed_waits_on": {
+   "sha": "715ab5a1a",
+   "red": "9314dbe26b0a"
+  },
+  "redleasefixed_waits_on_main": [],
+  "redleasefixed_fixer_landed": false,
+  "redleasefixed_already_fixed": false,
+  "redfixcandidates_verdicts": [],
+  "redownerblock_details": "NOT LANDED: waits on 715ab5a1a (Main's red 9314dbe26b0a) still unlanded",
+  "redcrash_launch_failure": null,
+  "redcrash_launch_cause": "not landed: waits on # (main's red #) still unlanded wrapper: gone",
+  "redcrash_crash_cause": null,
+  "reddispatch_backoff_why": null
+ },
+ {
+  "text": "NOT LANDED",
+  "claudefiles_verdict": "NOT LANDED",
+  "claudefiles_launch_is_limited": false,
+  "fixeroutcome_quiet": false,
+  "ownerkeep_turn_outcomes": [
+   "aaaa",
+   "9314"
+  ],
+  "redharness_blamed_issue": null,
+  "reddecision_needed": null,
+  "reddecision_cut": "NOT LANDED",
+  "redheldidle_progress": false,
+  "redleaseattempt": {
+   "counted": true,
+   "outcome": "NOT LANDED",
+   "diagnosis": null,
+   "start_failures": 0
+  },
+  "redleaseattempt_quick": "NOT LANDED",
+  "redleaseowner": {
+   "calls": [],
+   "upd": {}
+  },
+  "redleaseowner_decided": {
+   "calls": [
+    [
+     "failed",
+     "NOT LANDED"
+    ]
+   ],
+   "upd": {}
+  },
+  "ask_failed_decision": [
+   false,
+   "vault",
+   "NOT LANDED (asked: q)"
+  ],
+  "redleasefixed_waits_on": null,
+  "redleasefixed_waits_on_main": [],
+  "redleasefixed_fixer_landed": false,
+  "redleasefixed_already_fixed": false,
+  "redfixcandidates_verdicts": [],
+  "redownerblock_details": "NOT LANDED",
+  "redcrash_launch_failure": null,
+  "redcrash_launch_cause": "not landed wrapper: gone",
+  "redcrash_crash_cause": null,
+  "reddispatch_backoff_why": null
+ },
+ {
+  "text": "NOT LANDED: nothing of mine to land; decide: drop it",
+  "claudefiles_verdict": "NOT LANDED: nothing of mine to land; decide: drop it",
+  "claudefiles_launch_is_limited": false,
+  "fixeroutcome_quiet": false,
+  "ownerkeep_turn_outcomes": [
+   "aaaa",
+   "9314"
+  ],
+  "redharness_blamed_issue": null,
+  "reddecision_needed": "drop it",
+  "reddecision_cut": "NOT LANDED: nothing of mine to land; decide: drop it",
+  "redheldidle_progress": false,
+  "redleaseattempt": {
+   "counted": true,
+   "outcome": "NOT LANDED: nothing of mine to land; decide: drop it",
+   "diagnosis": null,
+   "start_failures": 0
+  },
+  "redleaseattempt_quick": "NOT LANDED: nothing of mine to land; decide: drop it",
+  "redleaseowner": {
+   "calls": [],
+   "upd": {}
+  },
+  "redleaseowner_decided": {
+   "calls": [
+    [
+     "failed",
+     "NOT LANDED: nothing of mine to land; decide: drop it"
+    ]
+   ],
+   "upd": {}
+  },
+  "ask_failed_decision": [
+   false,
+   "vault",
+   "NOT LANDED: nothing of mine to land; decide: drop it (asked: q)"
+  ],
+  "redleasefixed_waits_on": null,
+  "redleasefixed_waits_on_main": [],
+  "redleasefixed_fixer_landed": false,
+  "redleasefixed_already_fixed": false,
+  "redfixcandidates_verdicts": [],
+  "redownerblock_details": "NOT LANDED: nothing of mine to land",
+  "redcrash_launch_failure": null,
+  "redcrash_launch_cause": "not landed: nothing of mine to land; decide: drop it wrapper: gone",
+  "redcrash_crash_cause": null,
+  "reddispatch_backoff_why": null
+ },
+ {
+  "text": "GAVE UP: cannot reproduce",
+  "claudefiles_verdict": "GAVE UP: cannot reproduce",
+  "claudefiles_launch_is_limited": false,
+  "fixeroutcome_quiet": false,
+  "ownerkeep_turn_outcomes": [
+   "aaaa",
+   "9314"
+  ],
+  "redharness_blamed_issue": null,
+  "reddecision_needed": null,
+  "reddecision_cut": "GAVE UP: cannot reproduce",
+  "redheldidle_progress": false,
+  "redleaseattempt": {
+   "counted": true,
+   "outcome": "GAVE UP: cannot reproduce",
+   "diagnosis": null,
+   "start_failures": 0
+  },
+  "redleaseattempt_quick": "GAVE UP: cannot reproduce",
+  "redleaseowner": {
+   "calls": [],
+   "upd": {}
+  },
+  "redleaseowner_decided": {
+   "calls": [
+    [
+     "failed",
+     "GAVE UP: cannot reproduce"
+    ]
+   ],
+   "upd": {}
+  },
+  "ask_failed_decision": [
+   false,
+   "vault",
+   "GAVE UP: cannot reproduce (asked: q)"
+  ],
+  "redleasefixed_waits_on": null,
+  "redleasefixed_waits_on_main": [],
+  "redleasefixed_fixer_landed": false,
+  "redleasefixed_already_fixed": false,
+  "redfixcandidates_verdicts": [],
+  "redownerblock_details": "GAVE UP: cannot reproduce",
+  "redcrash_launch_failure": null,
+  "redcrash_launch_cause": "gave up: cannot reproduce wrapper: gone",
+  "redcrash_crash_cause": null,
+  "reddispatch_backoff_why": null
+ },
+ {
+  "text": "GAVE UP: already fixed on origin/main by 917d341b6",
+  "claudefiles_verdict": "GAVE UP: already fixed on origin/main by 917d341b6",
+  "claudefiles_launch_is_limited": false,
+  "fixeroutcome_quiet": true,
+  "ownerkeep_turn_outcomes": [
+   "aaaa",
+   "9314"
+  ],
+  "redharness_blamed_issue": null,
+  "reddecision_needed": null,
+  "reddecision_cut": "GAVE UP: already fixed on origin/main by 917d341b6",
+  "redheldidle_progress": false,
+  "redleaseattempt": {
+   "counted": false,
+   "outcome": "GAVE UP: already fixed on origin/main by 917d341b6",
+   "diagnosis": null,
+   "start_failures": null
+  },
+  "redleaseattempt_quick": "GAVE UP: already fixed on origin/main by 917d341b6",
+  "redleaseowner": {
+   "calls": [],
+   "upd": {}
+  },
+  "redleaseowner_decided": {
+   "calls": [
+    [
+     "failed",
+     "GAVE UP: already fixed on origin/main by 917d341b6"
+    ]
+   ],
+   "upd": {}
+  },
+  "ask_failed_decision": [
+   false,
+   "vault",
+   "GAVE UP: already fixed on origin/main by 917d341b6 (asked: q)"
+  ],
+  "redleasefixed_waits_on": null,
+  "redleasefixed_waits_on_main": [],
+  "redleasefixed_fixer_landed": false,
+  "redleasefixed_already_fixed": true,
+  "redfixcandidates_verdicts": [],
+  "redownerblock_details": "GAVE UP: already fixed on origin/main by 917d341b6",
+  "redcrash_launch_failure": null,
+  "redcrash_launch_cause": "gave up: already fixed on origin# by # wrapper: gone",
+  "redcrash_crash_cause": null,
+  "reddispatch_backoff_why": null
+ },
+ {
+  "text": "GAVE UP: Already Fixed upstream",
+  "claudefiles_verdict": "GAVE UP: Already Fixed upstream",
+  "claudefiles_launch_is_limited": false,
+  "fixeroutcome_quiet": true,
+  "ownerkeep_turn_outcomes": [
+   "aaaa",
+   "9314"
+  ],
+  "redharness_blamed_issue": null,
+  "reddecision_needed": null,
+  "reddecision_cut": "GAVE UP: Already Fixed upstream",
+  "redheldidle_progress": false,
+  "redleaseattempt": {
+   "counted": false,
+   "outcome": "GAVE UP: Already Fixed upstream",
+   "diagnosis": null,
+   "start_failures": null
+  },
+  "redleaseattempt_quick": "GAVE UP: Already Fixed upstream",
+  "redleaseowner": {
+   "calls": [],
+   "upd": {}
+  },
+  "redleaseowner_decided": {
+   "calls": [
+    [
+     "failed",
+     "GAVE UP: Already Fixed upstream"
+    ]
+   ],
+   "upd": {}
+  },
+  "ask_failed_decision": [
+   false,
+   "vault",
+   "GAVE UP: Already Fixed upstream (asked: q)"
+  ],
+  "redleasefixed_waits_on": null,
+  "redleasefixed_waits_on_main": [],
+  "redleasefixed_fixer_landed": false,
+  "redleasefixed_already_fixed": true,
+  "redfixcandidates_verdicts": [],
+  "redownerblock_details": "GAVE UP: Already Fixed upstream",
+  "redcrash_launch_failure": null,
+  "redcrash_launch_cause": "gave up: already fixed upstream wrapper: gone",
+  "redcrash_crash_cause": null,
+  "reddispatch_backoff_why": null
+ },
+ {
+  "text": "gave up: already fixed",
+  "claudefiles_verdict": null,
+  "claudefiles_launch_is_limited": true,
+  "fixeroutcome_quiet": true,
+  "ownerkeep_turn_outcomes": [
+   "aaaa",
+   "9314"
+  ],
+  "redharness_blamed_issue": null,
+  "reddecision_needed": null,
+  "reddecision_cut": "gave up: already fixed",
+  "redheldidle_progress": false,
+  "redleaseattempt": {
+   "counted": false,
+   "outcome": "gave up: already fixed",
+   "diagnosis": null,
+   "start_failures": null
+  },
+  "redleaseattempt_quick": "gave up: already fixed",
+  "redleaseowner": {
+   "calls": [],
+   "upd": {}
+  },
+  "redleaseowner_decided": {
+   "calls": [],
+   "upd": {}
+  },
+  "ask_failed_decision": [
+   false,
+   "vault",
+   "gave up: already fixed (asked: q)"
+  ],
+  "redleasefixed_waits_on": null,
+  "redleasefixed_waits_on_main": [],
+  "redleasefixed_fixer_landed": false,
+  "redleasefixed_already_fixed": true,
+  "redfixcandidates_verdicts": [],
+  "redownerblock_details": "gave up: already fixed",
+  "redcrash_launch_failure": null,
+  "redcrash_launch_cause": "gave up: already fixed wrapper: gone",
+  "redcrash_crash_cause": null,
+  "reddispatch_backoff_why": null
+ },
+ {
+  "text": "GAVE UP: #629's flip is resolver design, not incremental state; it needs the owner to choose",
+  "claudefiles_verdict": "GAVE UP: #629's flip is resolver design, not incremental state; it needs the owner to choose",
+  "claudefiles_launch_is_limited": false,
+  "fixeroutcome_quiet": true,
+  "ownerkeep_turn_outcomes": [
+   "aaaa",
+   "9314"
+  ],
+  "redharness_blamed_issue": null,
+  "reddecision_needed": null,
+  "reddecision_cut": "GAVE UP: #629's flip is resolver design, not incremental state; it needs the owner to choo",
+  "redheldidle_progress": false,
+  "redleaseattempt": {
+   "counted": false,
+   "outcome": "GAVE UP: #629's flip is resolver design, not incremental state; it needs the owner to choose",
+   "diagnosis": null,
+   "start_failures": null
+  },
+  "redleaseattempt_quick": "GAVE UP: #629's flip is resolver design, not incremental state; it needs the owner to choose",
+  "redleaseowner": {
+   "calls": [
+    [
+     "block",
+     "#629's flip is resolver design, not incremental state; it needs the owner to choose"
+    ]
+   ],
+   "upd": {
+    "gave_up_ask": true
+   }
+  },
+  "redleaseowner_decided": {
+   "calls": [
+    [
+     "failed",
+     "GAVE UP: #629's flip is resolver design, not incremental state; it needs the owner to choose"
+    ]
+   ],
+   "upd": {
+    "gave_up_ask": true
+   }
+  },
+  "ask_failed_decision": [
+   false,
+   "vault",
+   "GAVE UP: #629's flip is resolver design, not incremental state; it needs the owner to choose (asked: q)"
+  ],
+  "redleasefixed_waits_on": null,
+  "redleasefixed_waits_on_main": [],
+  "redleasefixed_fixer_landed": false,
+  "redleasefixed_already_fixed": false,
+  "redfixcandidates_verdicts": [],
+  "redownerblock_details": "GAVE UP: #629's flip is resolver design, not incremental state; it needs the owner to choose",
+  "redcrash_launch_failure": null,
+  "redcrash_launch_cause": "gave up: ##'s flip is resolver design, not incremental state; it needs the owner to choose wrapper: gone",
+  "redcrash_crash_cause": null,
+  "reddispatch_backoff_why": null
+ },
+ {
+  "text": "GAVE UP: the approved flip-unification stage 5 (a resolver rule change, outside red fixing)",
+  "claudefiles_verdict": "GAVE UP: the approved flip-unification stage 5 (a resolver rule change, outside red fixing)",
+  "claudefiles_launch_is_limited": false,
+  "fixeroutcome_quiet": true,
+  "ownerkeep_turn_outcomes": [
+   "aaaa",
+   "9314"
+  ],
+  "redharness_blamed_issue": null,
+  "reddecision_needed": null,
+  "reddecision_cut": "GAVE UP: the approved flip-unification stage 5 (a resolver rule change, outside red fixing",
+  "redheldidle_progress": false,
+  "redleaseattempt": {
+   "counted": false,
+   "outcome": "GAVE UP: the approved flip-unification stage 5 (a resolver rule change, outside red fixing)",
+   "diagnosis": null,
+   "start_failures": null
+  },
+  "redleaseattempt_quick": "GAVE UP: the approved flip-unification stage 5 (a resolver rule change, outside red fixing)",
+  "redleaseowner": {
+   "calls": [
+    [
+     "block",
+     "the approved flip-unification stage 5 (a resolver rule change, outside red fixing)"
+    ]
+   ],
+   "upd": {
+    "gave_up_ask": true
+   }
+  },
+  "redleaseowner_decided": {
+   "calls": [
+    [
+     "failed",
+     "GAVE UP: the approved flip-unification stage 5 (a resolver rule change, outside red fixing)"
+    ]
+   ],
+   "upd": {
+    "gave_up_ask": true
+   }
+  },
+  "ask_failed_decision": [
+   false,
+   "vault",
+   "GAVE UP: the approved flip-unification stage 5 (a resolver rule change, outside red fixing) (asked: q)"
+  ],
+  "redleasefixed_waits_on": null,
+  "redleasefixed_waits_on_main": [],
+  "redleasefixed_fixer_landed": false,
+  "redleasefixed_already_fixed": false,
+  "redfixcandidates_verdicts": [],
+  "redownerblock_details": "GAVE UP: the approved flip-unification stage 5 (a resolver rule change, outside red fixing)",
+  "redcrash_launch_failure": null,
+  "redcrash_launch_cause": "gave up: the approved flip-unification stage # (a resolver rule change, outside red fixing) wrapper: gone",
+  "redcrash_crash_cause": null,
+  "reddispatch_backoff_why": null
+ },
+ {
+  "text": "GAVE UP: two causes; decide[policy-no-rule]: accept the 2 Titans flips; rule: identity-flip-backlog.tsv: the 2 rows",
+  "claudefiles_verdict": "GAVE UP: two causes; decide[policy-no-rule]: accept the 2 Titans flips; rule: identity-flip-backlog.tsv: the 2 rows",
+  "claudefiles_launch_is_limited": false,
+  "fixeroutcome_quiet": false,
+  "ownerkeep_turn_outcomes": [
+   "aaaa",
+   "9314"
+  ],
+  "redharness_blamed_issue": null,
+  "reddecision_needed": "[policy-no-rule]accept the 2 Titans flips; rule: identity-flip-backlog.tsv: the 2 rows",
+  "reddecision_cut": " ...; decide[policy-no-rule]: accept the 2 Titans flips; rule: identity-flip-backlog.tsv: the 2 rows",
+  "redheldidle_progress": false,
+  "redleaseattempt": {
+   "counted": true,
+   "outcome": "GAVE UP: two causes; decide[policy-no-rule]: accept the 2 Titans flips; rule: identity-flip-backlog.tsv: the 2 rows",
+   "diagnosis": null,
+   "start_failures": 0
+  },
+  "redleaseattempt_quick": "GAVE UP: two causes; decide[policy-no-rule]: accept the 2 Titans flips; rule: identity-flip-backlog.tsv: the 2 rows",
+  "redleaseowner": {
+   "calls": [],
+   "upd": {}
+  },
+  "redleaseowner_decided": {
+   "calls": [
+    [
+     "failed",
+     "GAVE UP: two causes; decide[policy-no-rule]: accept the 2 Titans flips; rule: identity-flip-backlog.tsv: the 2 rows"
+    ]
+   ],
+   "upd": {}
+  },
+  "ask_failed_decision": [
+   false,
+   "vault",
+   "GAVE UP: two causes; decide[policy-no-rule]: accept the 2 Titans flips; rule: identity-flip-backlog.tsv: the 2 rows (asked: q)"
+  ],
+  "redleasefixed_waits_on": null,
+  "redleasefixed_waits_on_main": [],
+  "redleasefixed_fixer_landed": false,
+  "redleasefixed_already_fixed": false,
+  "redfixcandidates_verdicts": [],
+  "redownerblock_details": "",
+  "redcrash_launch_failure": null,
+  "redcrash_launch_cause": "gave up: two causes; decide[policy-no-rule]: accept the # titans flips; rule: identity-flip-backlog.tsv: the # rows wrapper: gone",
+  "redcrash_crash_cause": null,
+  "reddispatch_backoff_why": null
+ },
+ {
+  "text": "GAVE UP: the fix needs a design call. decide: pick stage 5 or the backlog rows",
+  "claudefiles_verdict": "GAVE UP: the fix needs a design call. decide: pick stage 5 or the backlog rows",
+  "claudefiles_launch_is_limited": false,
+  "fixeroutcome_quiet": true,
+  "ownerkeep_turn_outcomes": [
+   "aaaa",
+   "9314"
+  ],
+  "redharness_blamed_issue": null,
+  "reddecision_needed": "pick stage 5 or the backlog rows",
+  "reddecision_cut": "GAVE UP: the fix needs a design call. decide: pick stage 5 or the backlog rows",
+  "redheldidle_progress": false,
+  "redleaseattempt": {
+   "counted": false,
+   "outcome": "GAVE UP: the fix needs a design call. decide: pick stage 5 or the backlog rows",
+   "diagnosis": null,
+   "start_failures": null
+  },
+  "redleaseattempt_quick": "GAVE UP: the fix needs a design call. decide: pick stage 5 or the backlog rows",
+  "redleaseowner": {
+   "calls": [
+    [
+     "block",
+     "pick stage 5 or the backlog rows"
+    ]
+   ],
+   "upd": {
+    "gave_up_ask": true,
+    "diagnosis": "the fix needs a design call. decide:"
+   }
+  },
+  "redleaseowner_decided": {
+   "calls": [
+    [
+     "failed",
+     "GAVE UP: the fix needs a design call. decide: pick stage 5 or the backlog rows"
+    ]
+   ],
+   "upd": {
+    "gave_up_ask": true,
+    "diagnosis": "the fix needs a design call. decide:"
+   }
+  },
+  "ask_failed_decision": [
+   false,
+   "vault",
+   "GAVE UP: the fix needs a design call. decide: pick stage 5 or the backlog rows (asked: q)"
+  ],
+  "redleasefixed_waits_on": null,
+  "redleasefixed_waits_on_main": [],
+  "redleasefixed_fixer_landed": false,
+  "redleasefixed_already_fixed": false,
+  "redfixcandidates_verdicts": [],
+  "redownerblock_details": "",
+  "redcrash_launch_failure": null,
+  "redcrash_launch_cause": "gave up: the fix needs a design call. decide: pick stage # or the backlog rows wrapper: gone",
+  "redcrash_crash_cause": null,
+  "reddispatch_backoff_why": null
+ },
+ {
+  "text": "GAVE UP: the fix for red 364 is ready but uncommitted, because agentctl's `hooks/pre-commit` refuses all commits from a red-fixer session; issue `20261128T184031-1bad3a` asks the maintainer to land it.",
+  "claudefiles_verdict": "GAVE UP: the fix for red 364 is ready but uncommitted, because agentctl's `hooks/pre-commit` refuses all commits from a red-fixer session; issue `20261128T184031-1bad3a` asks the maintainer to land it.",
+  "claudefiles_launch_is_limited": false,
+  "fixeroutcome_quiet": false,
+  "ownerkeep_turn_outcomes": [
+   "aaaa",
+   "9314"
+  ],
+  "redharness_blamed_issue": "20261128T184031-1bad3a",
+  "reddecision_needed": null,
+  "reddecision_cut": "GAVE UP: the fix for red 364 is ready but uncommitted, because agentctl's `hooks/pre-commi",
+  "redheldidle_progress": false,
+  "redleaseattempt": {
+   "counted": true,
+   "outcome": "GAVE UP: the fix for red 364 is ready but uncommitted, because agentctl's `hooks/pre-commit` refuses all commits from a red-fixer session; issue `20261128T184031-1bad3a` asks the maintainer to land it.",
+   "diagnosis": null,
+   "start_failures": 0
+  },
+  "redleaseattempt_quick": "GAVE UP: the fix for red 364 is ready but uncommitted, because agentctl's `hooks/pre-commit` refuses all commits from a red-fixer session; issue `20261128T184031-1bad3a` asks the maintainer to land it.",
+  "redleaseowner": {
+   "calls": [],
+   "upd": {}
+  },
+  "redleaseowner_decided": {
+   "calls": [
+    [
+     "failed",
+     "GAVE UP: the fix for red 364 is ready but uncommitted, because agentctl's `hooks/pre-commit` refuses all commits from a red-fixer session; issue `20261128T184031-1bad3a` asks the maintainer to land it."
+    ]
+   ],
+   "upd": {}
+  },
+  "ask_failed_decision": [
+   false,
+   "vault",
+   "GAVE UP: the fix for red 364 is ready but uncommitted, because agentctl's `hooks/pre-commit` refuses all commits from a red-fixer session; issue `20261128T184031-1bad3a` asks the maintainer to land it. (asked: q)"
+  ],
+  "redleasefixed_waits_on": null,
+  "redleasefixed_waits_on_main": [],
+  "redleasefixed_fixer_landed": false,
+  "redleasefixed_already_fixed": false,
+  "redfixcandidates_verdicts": [],
+  "redownerblock_details": "GAVE UP: the fix for red 364 is ready but uncommitted, because agentctl's `hooks/pre-commit` refuses all commits from a red-fixer session; issue `20261128T184031-1bad3a` asks the maintainer to land it.",
+  "redcrash_launch_failure": null,
+  "redcrash_launch_cause": "gave up: the fix for red # is ready but uncommitted, because agentctl's `hooks# refuses all commits from a red-fixer session; issue `#t#-#` asks the maintainer to land it. wrapper: gone",
+  "redcrash_crash_cause": null,
+  "reddispatch_backoff_why": null
+ },
+ {
+  "text": "GAVE UP: blocked behind 715ab5a1a (red 9314dbe26b0a), its fix",
+  "claudefiles_verdict": "GAVE UP: blocked behind 715ab5a1a (red 9314dbe26b0a), its fix",
+  "claudefiles_launch_is_limited": false,
+  "fixeroutcome_quiet": false,
+  "ownerkeep_turn_outcomes": [
+   "aaaa",
+   "9314"
+  ],
+  "redharness_blamed_issue": null,
+  "reddecision_needed": null,
+  "reddecision_cut": "GAVE UP: blocked behind 715ab5a1a (red 9314dbe26b0a), its fix",
+  "redheldidle_progress": false,
+  "redleaseattempt": {
+   "counted": true,
+   "outcome": "GAVE UP: blocked behind 715ab5a1a (red 9314dbe26b0a), its fix",
+   "diagnosis": null,
+   "start_failures": 0
+  },
+  "redleaseattempt_quick": "GAVE UP: blocked behind 715ab5a1a (red 9314dbe26b0a), its fix",
+  "redleaseowner": {
+   "calls": [],
+   "upd": {}
+  },
+  "redleaseowner_decided": {
+   "calls": [
+    [
+     "failed",
+     "GAVE UP: blocked behind 715ab5a1a (red 9314dbe26b0a), its fix"
+    ]
+   ],
+   "upd": {}
+  },
+  "ask_failed_decision": [
+   false,
+   "vault",
+   "GAVE UP: blocked behind 715ab5a1a (red 9314dbe26b0a), its fix (asked: q)"
+  ],
+  "redleasefixed_waits_on": {
+   "sha": "715ab5a1a",
+   "red": "9314dbe26b0a"
+  },
+  "redleasefixed_waits_on_main": [],
+  "redleasefixed_fixer_landed": false,
+  "redleasefixed_already_fixed": false,
+  "redfixcandidates_verdicts": [],
+  "redownerblock_details": "GAVE UP: blocked behind 715ab5a1a (red 9314dbe26b0a), its fix",
+  "redcrash_launch_failure": null,
+  "redcrash_launch_cause": "gave up: blocked behind # (red #), its fix wrapper: gone",
+  "redcrash_crash_cause": null,
+  "reddispatch_backoff_why": null
+ },
+ {
+  "text": "BLOCKED ON OWNER: ! secrets unlock bitcashier",
+  "claudefiles_verdict": "BLOCKED ON OWNER: ! secrets unlock bitcashier",
+  "claudefiles_launch_is_limited": false,
+  "fixeroutcome_quiet": false,
+  "ownerkeep_turn_outcomes": [
+   "aaaa",
+   "9314"
+  ],
+  "redharness_blamed_issue": null,
+  "reddecision_needed": null,
+  "reddecision_cut": "BLOCKED ON OWNER: ! secrets unlock bitcashier",
+  "redheldidle_progress": false,
+  "redleaseattempt": {
+   "counted": true,
+   "outcome": "BLOCKED ON OWNER: ! secrets unlock bitcashier",
+   "diagnosis": null,
+   "start_failures": 0
+  },
+  "redleaseattempt_quick": "BLOCKED ON OWNER: ! secrets unlock bitcashier",
+  "redleaseowner": {
+   "calls": [
+    [
+     "vault",
+     "bitcashier"
+    ]
+   ],
+   "upd": {}
+  },
+  "redleaseowner_decided": {
+   "calls": [
+    [
+     "vault",
+     "bitcashier"
+    ]
+   ],
+   "upd": {}
+  },
+  "ask_failed_decision": [
+   false,
+   "vault",
+   "BLOCKED ON OWNER: ! secrets unlock bitcashier (asked: q)"
+  ],
+  "redleasefixed_waits_on": null,
+  "redleasefixed_waits_on_main": [],
+  "redleasefixed_fixer_landed": false,
+  "redleasefixed_already_fixed": false,
+  "redfixcandidates_verdicts": [],
+  "redownerblock_details": "BLOCKED ON OWNER: ! secrets unlock bitcashier",
+  "redcrash_launch_failure": null,
+  "redcrash_launch_cause": "blocked on owner: ! secrets unlock bitcashier wrapper: gone",
+  "redcrash_crash_cause": null,
+  "reddispatch_backoff_why": null
+ },
+ {
+  "text": "BLOCKED ON OWNER: ~/bin/agentctl decide vault-movies \"here\"",
+  "claudefiles_verdict": "BLOCKED ON OWNER: ~/bin/agentctl decide vault-movies \"here\"",
+  "claudefiles_launch_is_limited": false,
+  "fixeroutcome_quiet": false,
+  "ownerkeep_turn_outcomes": [
+   "aaaa",
+   "9314"
+  ],
+  "redharness_blamed_issue": null,
+  "reddecision_needed": null,
+  "reddecision_cut": "BLOCKED ON OWNER: ~/bin/agentctl decide vault-movies \"here\"",
+  "redheldidle_progress": false,
+  "redleaseattempt": {
+   "counted": true,
+   "outcome": "BLOCKED ON OWNER: ~/bin/agentctl decide vault-movies \"here\"",
+   "diagnosis": null,
+   "start_failures": 0
+  },
+  "redleaseattempt_quick": "BLOCKED ON OWNER: ~/bin/agentctl decide vault-movies \"here\"",
+  "redleaseowner": {
+   "calls": [
+    [
+     "vault",
+     "movies"
+    ]
+   ],
+   "upd": {}
+  },
+  "redleaseowner_decided": {
+   "calls": [
+    [
+     "vault",
+     "movies"
+    ]
+   ],
+   "upd": {}
+  },
+  "ask_failed_decision": [
+   false,
+   "vault",
+   "BLOCKED ON OWNER: ~/bin/agentctl decide vault-movies \"here\" (asked: q)"
+  ],
+  "redleasefixed_waits_on": null,
+  "redleasefixed_waits_on_main": [],
+  "redleasefixed_fixer_landed": false,
+  "redleasefixed_already_fixed": false,
+  "redfixcandidates_verdicts": [],
+  "redownerblock_details": "BLOCKED ON OWNER: ~/bin/agentctl decide vault-movies \"here\"",
+  "redcrash_launch_failure": null,
+  "redcrash_launch_cause": "blocked on owner: ~# decide vault-movies \"here\" wrapper: gone",
+  "redcrash_crash_cause": null,
+  "reddispatch_backoff_why": null
+ },
+ {
+  "text": "BLOCKED: agentctl bug 20261128T184031-1bad3a holds it",
+  "claudefiles_verdict": null,
+  "claudefiles_launch_is_limited": true,
+  "fixeroutcome_quiet": false,
+  "ownerkeep_turn_outcomes": [
+   "aaaa",
+   "9314"
+  ],
+  "redharness_blamed_issue": "20261128T184031-1bad3a",
+  "reddecision_needed": null,
+  "reddecision_cut": "BLOCKED: agentctl bug 20261128T184031-1bad3a holds it",
+  "redheldidle_progress": false,
+  "redleaseattempt": {
+   "counted": true,
+   "outcome": "BLOCKED: agentctl bug 20261128T184031-1bad3a holds it",
+   "diagnosis": null,
+   "start_failures": 0
+  },
+  "redleaseattempt_quick": "BLOCKED: agentctl bug 20261128T184031-1bad3a holds it",
+  "redleaseowner": {
+   "calls": [],
+   "upd": {}
+  },
+  "redleaseowner_decided": {
+   "calls": [],
+   "upd": {}
+  },
+  "ask_failed_decision": [
+   false,
+   "vault",
+   "BLOCKED: agentctl bug 20261128T184031-1bad3a holds it (asked: q)"
+  ],
+  "redleasefixed_waits_on": null,
+  "redleasefixed_waits_on_main": [],
+  "redleasefixed_fixer_landed": false,
+  "redleasefixed_already_fixed": false,
+  "redfixcandidates_verdicts": [],
+  "redownerblock_details": "BLOCKED: agentctl bug 20261128T184031-1bad3a holds it",
+  "redcrash_launch_failure": null,
+  "redcrash_launch_cause": "blocked: agentctl bug #t#-# holds it wrapper: gone",
+  "redcrash_crash_cause": null,
+  "reddispatch_backoff_why": null
+ },
+ {
+  "text": "DIAGNOSED: race in ReBroadcastMinedTransactionIntegrationTest.spendEverything (wallet_it, line 66); durable fix: name the coins it spends",
+  "claudefiles_verdict": "DIAGNOSED: race in ReBroadcastMinedTransactionIntegrationTest.spendEverything (wallet_it, line 66); durable fix: name the coins it spends",
+  "claudefiles_launch_is_limited": false,
+  "fixeroutcome_quiet": false,
+  "ownerkeep_turn_outcomes": [
+   "aaaa"
+  ],
+  "redharness_blamed_issue": null,
+  "reddecision_needed": null,
+  "reddecision_cut": "DIAGNOSED: race in ReBroadcastMinedTransactionIntegrationTest.spendEverything (wallet_it, ",
+  "redheldidle_progress": true,
+  "redleaseattempt": {
+   "counted": true,
+   "outcome": "DIAGNOSED: race in ReBroadcastMinedTransactionIntegrationTest.spendEverything (wallet_it, line 66); durable fix: name the coins it spends",
+   "diagnosis": "race in ReBroadcastMinedTransactionIntegrationTest.spendEverything (wallet_it, line 66); durable fix: name the coins it spends",
+   "start_failures": 0
+  },
+  "redleaseattempt_quick": "DIAGNOSED: race in ReBroadcastMinedTransactionIntegrationTest.spendEverything (wallet_it, line 66); durable fix: name the coins it spends",
+  "redleaseowner": {
+   "calls": [],
+   "upd": {}
+  },
+  "redleaseowner_decided": {
+   "calls": [
+    [
+     "failed",
+     "DIAGNOSED: race in ReBroadcastMinedTransactionIntegrationTest.spendEverything (wallet_it, line 66); durable fix: name the coins it spends"
+    ]
+   ],
+   "upd": {}
+  },
+  "ask_failed_decision": [
+   false,
+   null,
+   "DIAGNOSED: race in ReBroadcastMinedTransactionIntegrationTest.spendEverything (wallet_it, line 66); durable fix: name the coins it spends (asked: q)"
+  ],
+  "redleasefixed_waits_on": null,
+  "redleasefixed_waits_on_main": [],
+  "redleasefixed_fixer_landed": false,
+  "redleasefixed_already_fixed": false,
+  "redfixcandidates_verdicts": [],
+  "redownerblock_details": "DIAGNOSED: race in ReBroadcastMinedTransactionIntegrationTest.spendEverything (wallet_it, line 66); durable fix: name the coins it spends",
+  "redcrash_launch_failure": null,
+  "redcrash_launch_cause": "diagnosed: race in rebroadcastminedtransactionintegrationtest.spendeverything (wallet_it, line #); durable fix: name the coins it spends wrapper: gone",
+  "redcrash_crash_cause": null,
+  "reddispatch_backoff_why": null
+ },
+ {
+  "text": "DIAGNOSED: f64d8a73a's banner guard drops two takes; the revert can't be signed. decide[vault]: run `secrets unlock movies` so I can commit and land it",
+  "claudefiles_verdict": "DIAGNOSED: f64d8a73a's banner guard drops two takes; the revert can't be signed. decide[vault]: run `secrets unlock movies` so I can commit and land it",
+  "claudefiles_launch_is_limited": false,
+  "fixeroutcome_quiet": false,
+  "ownerkeep_turn_outcomes": [
+   "aaaa"
+  ],
+  "redharness_blamed_issue": null,
+  "reddecision_needed": null,
+  "reddecision_cut": "DIAGNOSED: f64d8a73a's banner guard drops two takes; the revert can't be signed. decide[va",
+  "redheldidle_progress": true,
+  "redleaseattempt": {
+   "counted": true,
+   "outcome": "DIAGNOSED: f64d8a73a's banner guard drops two takes; the revert can't be signed. decide[vault]: run `secrets unlock movies` so I can commit and land it",
+   "diagnosis": "f64d8a73a's banner guard drops two takes; the revert can't be signed. decide[vault]: run `secrets unlock movies` so I can commit and land it",
+   "start_failures": 0
+  },
+  "redleaseattempt_quick": "DIAGNOSED: f64d8a73a's banner guard drops two takes; the revert can't be signed. decide[vault]: run `secrets unlock movies` so I can commit and land it",
+  "redleaseowner": {
+   "calls": [],
+   "upd": {}
+  },
+  "redleaseowner_decided": {
+   "calls": [
+    [
+     "failed",
+     "DIAGNOSED: f64d8a73a's banner guard drops two takes; the revert can't be signed. decide[vault]: run `secrets unlock movies` so I can commit and land it"
+    ]
+   ],
+   "upd": {}
+  },
+  "ask_failed_decision": [
+   false,
+   null,
+   "DIAGNOSED: f64d8a73a's banner guard drops two takes; the revert can't be signed. decide[vault]: run `secrets unlock movies` so I can commit and land it (asked: q)"
+  ],
+  "redleasefixed_waits_on": null,
+  "redleasefixed_waits_on_main": [],
+  "redleasefixed_fixer_landed": false,
+  "redleasefixed_already_fixed": false,
+  "redfixcandidates_verdicts": [],
+  "redownerblock_details": "DIAGNOSED: f64d8a73a's banner guard drops two takes; the revert can't be signed. decide[vault]: run `secrets unlock movies` so I can commit and land it",
+  "redcrash_launch_failure": null,
+  "redcrash_launch_cause": "diagnosed: #'s banner guard drops two takes; the revert can't be signed. decide[vault]: run `secrets unlock movies` so i can commit and land it wrapper: gone",
+  "redcrash_crash_cause": null,
+  "reddispatch_backoff_why": null
+ },
+ {
+  "text": "DIAGNOSED: 97d260d67 committed the slice with only a drift row; decide: approve the 4 population rows",
+  "claudefiles_verdict": "DIAGNOSED: 97d260d67 committed the slice with only a drift row; decide: approve the 4 population rows",
+  "claudefiles_launch_is_limited": false,
+  "fixeroutcome_quiet": false,
+  "ownerkeep_turn_outcomes": [
+   "aaaa"
+  ],
+  "redharness_blamed_issue": null,
+  "reddecision_needed": "approve the 4 population rows",
+  "reddecision_cut": "DIAGNOSED: 97d260d67 committed the slice with o ...; decide: approve the 4 population rows",
+  "redheldidle_progress": true,
+  "redleaseattempt": {
+   "counted": true,
+   "outcome": "DIAGNOSED: 97d260d67 committed the slice with only a drift row; decide: approve the 4 population rows",
+   "diagnosis": "97d260d67 committed the slice with only a drift row; decide: approve the 4 population rows",
+   "start_failures": 0
+  },
+  "redleaseattempt_quick": "DIAGNOSED: 97d260d67 committed the slice with only a drift row; decide: approve the 4 population rows",
+  "redleaseowner": {
+   "calls": [
+    [
+     "block",
+     "approve the 4 population rows"
+    ]
+   ],
+   "upd": {}
+  },
+  "redleaseowner_decided": {
+   "calls": [
+    [
+     "failed",
+     "DIAGNOSED: 97d260d67 committed the slice with only a drift row; decide: approve the 4 population rows"
+    ]
+   ],
+   "upd": {}
+  },
+  "ask_failed_decision": [
+   true,
+   null,
+   "approve the 4 population rows"
+  ],
+  "redleasefixed_waits_on": null,
+  "redleasefixed_waits_on_main": [],
+  "redleasefixed_fixer_landed": false,
+  "redleasefixed_already_fixed": false,
+  "redfixcandidates_verdicts": [],
+  "redownerblock_details": "DIAGNOSED: 97d260d67 committed the slice with only a drift row",
+  "redcrash_launch_failure": null,
+  "redcrash_launch_cause": "diagnosed: # committed the slice with only a drift row; decide: approve the # population rows wrapper: gone",
+  "redcrash_crash_cause": null,
+  "reddispatch_backoff_why": null
+ },
+ {
+  "text": "DIAGNOSED: an agentctl defect, issue 20261128T184031-1bad3a, misreads the run; Decide[irreversible]: drop the run",
+  "claudefiles_verdict": "DIAGNOSED: an agentctl defect, issue 20261128T184031-1bad3a, misreads the run; Decide[irreversible]: drop the run",
+  "claudefiles_launch_is_limited": false,
+  "fixeroutcome_quiet": false,
+  "ownerkeep_turn_outcomes": [
+   "aaaa"
+  ],
+  "redharness_blamed_issue": "20261128T184031-1bad3a",
+  "reddecision_needed": "[irreversible]drop the run",
+  "reddecision_cut": "DIAGNOSED: an agentctl defect, issue 20261128T184031-1bad3a, misreads the run; Deci ...; n",
+  "redheldidle_progress": true,
+  "redleaseattempt": {
+   "counted": true,
+   "outcome": "DIAGNOSED: an agentctl defect, issue 20261128T184031-1bad3a, misreads the run; Decide[irreversible]: drop the run",
+   "diagnosis": "an agentctl defect, issue 20261128T184031-1bad3a, misreads the run; Decide[irreversible]: drop the run",
+   "start_failures": 0
+  },
+  "redleaseattempt_quick": "DIAGNOSED: an agentctl defect, issue 20261128T184031-1bad3a, misreads the run; Decide[irreversible]: drop the run",
+  "redleaseowner": {
+   "calls": [
+    [
+     "block",
+     "[irreversible]drop the run"
+    ]
+   ],
+   "upd": {}
+  },
+  "redleaseowner_decided": {
+   "calls": [
+    [
+     "failed",
+     "DIAGNOSED: an agentctl defect, issue 20261128T184031-1bad3a, misreads the run; Decide[irreversible]: drop the run"
+    ]
+   ],
+   "upd": {}
+  },
+  "ask_failed_decision": [
+   true,
+   "irreversible",
+   "drop the run"
+  ],
+  "redleasefixed_waits_on": null,
+  "redleasefixed_waits_on_main": [],
+  "redleasefixed_fixer_landed": false,
+  "redleasefixed_already_fixed": false,
+  "redfixcandidates_verdicts": [],
+  "redownerblock_details": "DIAGNOSED: an agentctl defect, issue 20261128T184031-1bad3a, misreads the run",
+  "redcrash_launch_failure": null,
+  "redcrash_launch_cause": "diagnosed: an agentctl defect, issue #t#-#, misreads the run; decide[irreversible]: drop the run wrapper: gone",
+  "redcrash_crash_cause": null,
+  "reddispatch_backoff_why": null
+ },
+ {
+  "text": "DIAGNOSED: the cause of aaaaaaaaaaaa is a stale cache",
+  "claudefiles_verdict": "DIAGNOSED: the cause of aaaaaaaaaaaa is a stale cache",
+  "claudefiles_launch_is_limited": false,
+  "fixeroutcome_quiet": false,
+  "ownerkeep_turn_outcomes": [
+   "aaaa"
+  ],
+  "redharness_blamed_issue": null,
+  "reddecision_needed": null,
+  "reddecision_cut": "DIAGNOSED: the cause of aaaaaaaaaaaa is a stale cache",
+  "redheldidle_progress": true,
+  "redleaseattempt": {
+   "counted": true,
+   "outcome": "DIAGNOSED: the cause of aaaaaaaaaaaa is a stale cache",
+   "diagnosis": "the cause of aaaaaaaaaaaa is a stale cache",
+   "start_failures": 0
+  },
+  "redleaseattempt_quick": "DIAGNOSED: the cause of aaaaaaaaaaaa is a stale cache",
+  "redleaseowner": {
+   "calls": [],
+   "upd": {}
+  },
+  "redleaseowner_decided": {
+   "calls": [
+    [
+     "failed",
+     "DIAGNOSED: the cause of aaaaaaaaaaaa is a stale cache"
+    ]
+   ],
+   "upd": {}
+  },
+  "ask_failed_decision": [
+   false,
+   null,
+   "DIAGNOSED: the cause of aaaaaaaaaaaa is a stale cache (asked: q)"
+  ],
+  "redleasefixed_waits_on": null,
+  "redleasefixed_waits_on_main": [],
+  "redleasefixed_fixer_landed": false,
+  "redleasefixed_already_fixed": false,
+  "redfixcandidates_verdicts": [],
+  "redownerblock_details": "DIAGNOSED: the cause of aaaaaaaaaaaa is a stale cache",
+  "redcrash_launch_failure": null,
+  "redcrash_launch_cause": "diagnosed: the cause of # is a stale cache wrapper: gone",
+  "redcrash_crash_cause": null,
+  "reddispatch_backoff_why": null
+ },
+ {
+  "text": "**DIAGNOSED:** the cause, in bold",
+  "claudefiles_verdict": "DIAGNOSED:** the cause, in bold",
+  "claudefiles_launch_is_limited": false,
+  "fixeroutcome_quiet": false,
+  "ownerkeep_turn_outcomes": [
+   "aaaa"
+  ],
+  "redharness_blamed_issue": null,
+  "reddecision_needed": null,
+  "reddecision_cut": "**DIAGNOSED:** the cause, in bold",
+  "redheldidle_progress": false,
+  "redleaseattempt": {
+   "counted": true,
+   "outcome": "**DIAGNOSED:** the cause, in bold",
+   "diagnosis": null,
+   "start_failures": 0
+  },
+  "redleaseattempt_quick": "**DIAGNOSED:** the cause, in bold",
+  "redleaseowner": {
+   "calls": [],
+   "upd": {}
+  },
+  "redleaseowner_decided": {
+   "calls": [
+    [
+     "failed",
+     "**DIAGNOSED:** the cause, in bold"
+    ]
+   ],
+   "upd": {}
+  },
+  "ask_failed_decision": [
+   false,
+   "vault",
+   "**DIAGNOSED:** the cause, in bold (asked: q)"
+  ],
+  "redleasefixed_waits_on": null,
+  "redleasefixed_waits_on_main": [],
+  "redleasefixed_fixer_landed": false,
+  "redleasefixed_already_fixed": false,
+  "redfixcandidates_verdicts": [],
+  "redownerblock_details": "**DIAGNOSED:** the cause, in bold",
+  "redcrash_launch_failure": null,
+  "redcrash_launch_cause": "**diagnosed:** the cause, in bold wrapper: gone",
+  "redcrash_crash_cause": null,
+  "reddispatch_backoff_why": null
+ },
+ {
+  "text": "Diagnosed: lowercase",
+  "claudefiles_verdict": null,
+  "claudefiles_launch_is_limited": true,
+  "fixeroutcome_quiet": false,
+  "ownerkeep_turn_outcomes": [
+   "aaaa",
+   "9314"
+  ],
+  "redharness_blamed_issue": null,
+  "reddecision_needed": null,
+  "reddecision_cut": "Diagnosed: lowercase",
+  "redheldidle_progress": false,
+  "redleaseattempt": {
+   "counted": true,
+   "outcome": "Diagnosed: lowercase",
+   "diagnosis": null,
+   "start_failures": 0
+  },
+  "redleaseattempt_quick": "Diagnosed: lowercase",
+  "redleaseowner": {
+   "calls": [],
+   "upd": {}
+  },
+  "redleaseowner_decided": {
+   "calls": [],
+   "upd": {}
+  },
+  "ask_failed_decision": [
+   false,
+   "vault",
+   "Diagnosed: lowercase (asked: q)"
+  ],
+  "redleasefixed_waits_on": null,
+  "redleasefixed_waits_on_main": [],
+  "redleasefixed_fixer_landed": false,
+  "redleasefixed_already_fixed": false,
+  "redfixcandidates_verdicts": [],
+  "redownerblock_details": "Diagnosed: lowercase",
+  "redcrash_launch_failure": null,
+  "redcrash_launch_cause": "diagnosed: lowercase wrapper: gone",
+  "redcrash_crash_cause": null,
+  "reddispatch_backoff_why": null
+ },
+ {
+  "text": "work...\nLANDED 1234567abc\nmore",
+  "claudefiles_verdict": "LANDED 1234567abc",
+  "claudefiles_launch_is_limited": true,
+  "fixeroutcome_quiet": false,
+  "ownerkeep_turn_outcomes": [
+   "aaaa",
+   "9314"
+  ],
+  "redharness_blamed_issue": null,
+  "reddecision_needed": null,
+  "reddecision_cut": "work...\nLANDED 1234567abc\nmore",
+  "redheldidle_progress": false,
+  "redleaseattempt": {
+   "counted": true,
+   "outcome": "work...\nLANDED 1234567abc\nmore",
+   "diagnosis": null,
+   "start_failures": 0
+  },
+  "redleaseattempt_quick": "work...\nLANDED 1234567abc\nmore",
+  "redleaseowner": {
+   "calls": [],
+   "upd": {}
+  },
+  "redleaseowner_decided": {
+   "calls": [],
+   "upd": {}
+  },
+  "ask_failed_decision": [
+   false,
+   "vault",
+   "work...\nLANDED 1234567abc\nmore (asked: q)"
+  ],
+  "redleasefixed_waits_on": null,
+  "redleasefixed_waits_on_main": [],
+  "redleasefixed_fixer_landed": false,
+  "redleasefixed_already_fixed": false,
+  "redfixcandidates_verdicts": [],
+  "redownerblock_details": "work...\nLANDED 1234567abc\nmore",
+  "redcrash_launch_failure": null,
+  "redcrash_launch_cause": "work... landed # more wrapper: gone",
+  "redcrash_crash_cause": null,
+  "reddispatch_backoff_why": null
+ },
+ {
+  "text": "I tried.\nDIAGNOSED: first\nGAVE UP: second",
+  "claudefiles_verdict": "GAVE UP: second",
+  "claudefiles_launch_is_limited": true,
+  "fixeroutcome_quiet": false,
+  "ownerkeep_turn_outcomes": [
+   "aaaa",
+   "9314"
+  ],
+  "redharness_blamed_issue": null,
+  "reddecision_needed": null,
+  "reddecision_cut": "I tried.\nDIAGNOSED: first\nGAVE UP: second",
+  "redheldidle_progress": false,
+  "redleaseattempt": {
+   "counted": true,
+   "outcome": "I tried.\nDIAGNOSED: first\nGAVE UP: second",
+   "diagnosis": null,
+   "start_failures": 0
+  },
+  "redleaseattempt_quick": "I tried.\nDIAGNOSED: first\nGAVE UP: second",
+  "redleaseowner": {
+   "calls": [],
+   "upd": {}
+  },
+  "redleaseowner_decided": {
+   "calls": [],
+   "upd": {}
+  },
+  "ask_failed_decision": [
+   false,
+   "vault",
+   "I tried.\nDIAGNOSED: first\nGAVE UP: second (asked: q)"
+  ],
+  "redleasefixed_waits_on": null,
+  "redleasefixed_waits_on_main": [],
+  "redleasefixed_fixer_landed": false,
+  "redleasefixed_already_fixed": false,
+  "redfixcandidates_verdicts": [],
+  "redownerblock_details": "I tried.\nDIAGNOSED: first\nGAVE UP: second",
+  "redcrash_launch_failure": null,
+  "redcrash_launch_cause": "i tried. diagnosed: first gave up: second wrapper: gone",
+  "redcrash_crash_cause": null,
+  "reddispatch_backoff_why": null
+ },
+ {
+  "text": "RED OWNER convergence turn 21: DIAGNOSED: quoted inside an inbox line",
+  "claudefiles_verdict": null,
+  "claudefiles_launch_is_limited": true,
+  "fixeroutcome_quiet": false,
+  "ownerkeep_turn_outcomes": [
+   "aaaa",
+   "9314"
+  ],
+  "redharness_blamed_issue": null,
+  "reddecision_needed": null,
+  "reddecision_cut": "RED OWNER convergence turn 21: DIAGNOSED: quoted inside an inbox line",
+  "redheldidle_progress": false,
+  "redleaseattempt": {
+   "counted": true,
+   "outcome": "RED OWNER convergence turn 21: DIAGNOSED: quoted inside an inbox line",
+   "diagnosis": null,
+   "start_failures": 0
+  },
+  "redleaseattempt_quick": "RED OWNER convergence turn 21: DIAGNOSED: quoted inside an inbox line",
+  "redleaseowner": {
+   "calls": [],
+   "upd": {}
+  },
+  "redleaseowner_decided": {
+   "calls": [],
+   "upd": {}
+  },
+  "ask_failed_decision": [
+   false,
+   "vault",
+   "RED OWNER convergence turn 21: DIAGNOSED: quoted inside an inbox line (asked: q)"
+  ],
+  "redleasefixed_waits_on": null,
+  "redleasefixed_waits_on_main": [],
+  "redleasefixed_fixer_landed": false,
+  "redleasefixed_already_fixed": false,
+  "redfixcandidates_verdicts": [],
+  "redownerblock_details": "RED OWNER convergence turn 21: DIAGNOSED: quoted inside an inbox line",
+  "redcrash_launch_failure": null,
+  "redcrash_launch_cause": "red owner convergence turn #: diagnosed: quoted inside an inbox line wrapper: gone",
+  "redcrash_crash_cause": null,
+  "reddispatch_backoff_why": null
+ },
+ {
+  "text": "ended with no LANDED / GAVE UP line (session 7edbef8a: working)",
+  "claudefiles_verdict": null,
+  "claudefiles_launch_is_limited": true,
+  "fixeroutcome_quiet": false,
+  "ownerkeep_turn_outcomes": [
+   "aaaa",
+   "9314"
+  ],
+  "redharness_blamed_issue": null,
+  "reddecision_needed": null,
+  "reddecision_cut": "ended with no LANDED / GAVE UP line (session 7edbef8a: working)",
+  "redheldidle_progress": false,
+  "redleaseattempt": {
+   "counted": true,
+   "outcome": "ended with no LANDED / GAVE UP line (session 7edbef8a: working)",
+   "diagnosis": null,
+   "start_failures": 0
+  },
+  "redleaseattempt_quick": "NOT STARTED: ended with no LANDED / GAVE UP line (session 7edbef8a: working)",
+  "redleaseowner": {
+   "calls": [],
+   "upd": {}
+  },
+  "redleaseowner_decided": {
+   "calls": [],
+   "upd": {}
+  },
+  "ask_failed_decision": [
+   false,
+   "vault",
+   "ended with no LANDED / GAVE UP line (session 7edbef8a: working) (asked: q)"
+  ],
+  "redleasefixed_waits_on": null,
+  "redleasefixed_waits_on_main": [],
+  "redleasefixed_fixer_landed": false,
+  "redleasefixed_already_fixed": false,
+  "redfixcandidates_verdicts": [],
+  "redownerblock_details": "ended with no LANDED / GAVE UP line (session 7edbef8a: working)",
+  "redcrash_launch_failure": null,
+  "redcrash_launch_cause": "ended with no landed / gave up line (session #: working) wrapper: gone",
+  "redcrash_crash_cause": null,
+  "reddispatch_backoff_why": null
+ },
+ {
+  "text": "NOT STARTED: `claude --bg` exit 1: no such flag",
+  "claudefiles_verdict": null,
+  "claudefiles_launch_is_limited": true,
+  "fixeroutcome_quiet": false,
+  "ownerkeep_turn_outcomes": [
+   "aaaa",
+   "9314"
+  ],
+  "redharness_blamed_issue": null,
+  "reddecision_needed": null,
+  "reddecision_cut": "NOT STARTED: `claude --bg` exit 1: no such flag",
+  "redheldidle_progress": false,
+  "redleaseattempt": {
+   "counted": false,
+   "outcome": "NOT STARTED: `claude --bg` exit 1: no such flag",
+   "diagnosis": null,
+   "start_failures": 1
+  },
+  "redleaseattempt_quick": "NOT STARTED: `claude --bg` exit 1: no such flag",
+  "redleaseowner": {
+   "calls": [],
+   "upd": {}
+  },
+  "redleaseowner_decided": {
+   "calls": [],
+   "upd": {}
+  },
+  "ask_failed_decision": [
+   false,
+   "vault",
+   "NOT STARTED: `claude --bg` exit 1: no such flag (asked: q)"
+  ],
+  "redleasefixed_waits_on": null,
+  "redleasefixed_waits_on_main": [],
+  "redleasefixed_fixer_landed": false,
+  "redleasefixed_already_fixed": false,
+  "redfixcandidates_verdicts": [],
+  "redownerblock_details": "NOT STARTED: `claude --bg` exit 1: no such flag",
+  "redcrash_launch_failure": "exit 1: no such flag",
+  "redcrash_launch_cause": "exit #: no such flag",
+  "redcrash_crash_cause": "exit #: no such flag",
+  "reddispatch_backoff_why": "`claude --bg` exit 1: no such flag"
+ },
+ {
+  "text": "NOT STARTED: NOT STARTED: ended with no LANDED / GAVE UP line (session 1234abcd: failed)",
+  "claudefiles_verdict": null,
+  "claudefiles_launch_is_limited": true,
+  "fixeroutcome_quiet": false,
+  "ownerkeep_turn_outcomes": [
+   "aaaa",
+   "9314"
+  ],
+  "redharness_blamed_issue": null,
+  "reddecision_needed": null,
+  "reddecision_cut": "NOT STARTED: NOT STARTED: ended with no LANDED / GAVE UP line (session 1234abcd: failed)",
+  "redheldidle_progress": false,
+  "redleaseattempt": {
+   "counted": false,
+   "outcome": "NOT STARTED: NOT STARTED: ended with no LANDED / GAVE UP line (session 1234abcd: failed)",
+   "diagnosis": null,
+   "start_failures": 1
+  },
+  "redleaseattempt_quick": "NOT STARTED: ended with no LANDED / GAVE UP line (session 1234abcd: failed)",
+  "redleaseowner": {
+   "calls": [],
+   "upd": {}
+  },
+  "redleaseowner_decided": {
+   "calls": [],
+   "upd": {}
+  },
+  "ask_failed_decision": [
+   false,
+   "vault",
+   "NOT STARTED: NOT STARTED: ended with no LANDED / GAVE UP line (session 1234abcd: failed) (asked: q)"
+  ],
+  "redleasefixed_waits_on": null,
+  "redleasefixed_waits_on_main": [],
+  "redleasefixed_fixer_landed": false,
+  "redleasefixed_already_fixed": false,
+  "redfixcandidates_verdicts": [],
+  "redownerblock_details": "NOT STARTED: NOT STARTED: ended with no LANDED / GAVE UP line (session 1234abcd: failed)",
+  "redcrash_launch_failure": null,
+  "redcrash_launch_cause": "ended with no landed / gave up line (session #: failed) wrapper: gone",
+  "redcrash_crash_cause": "ended with no landed / gave up line (session #: failed)",
+  "reddispatch_backoff_why": "ended with no LANDED / GAVE UP line (session 1234abcd: failed)"
+ },
+ {
+  "text": "NOT STARTED:exit 1",
+  "claudefiles_verdict": null,
+  "claudefiles_launch_is_limited": true,
+  "fixeroutcome_quiet": false,
+  "ownerkeep_turn_outcomes": [
+   "aaaa",
+   "9314"
+  ],
+  "redharness_blamed_issue": null,
+  "reddecision_needed": null,
+  "reddecision_cut": "NOT STARTED:exit 1",
+  "redheldidle_progress": false,
+  "redleaseattempt": {
+   "counted": false,
+   "outcome": "NOT STARTED:exit 1",
+   "diagnosis": null,
+   "start_failures": 1
+  },
+  "redleaseattempt_quick": "NOT STARTED: NOT STARTED:exit 1",
+  "redleaseowner": {
+   "calls": [],
+   "upd": {}
+  },
+  "redleaseowner_decided": {
+   "calls": [],
+   "upd": {}
+  },
+  "ask_failed_decision": [
+   false,
+   "vault",
+   "NOT STARTED:exit 1 (asked: q)"
+  ],
+  "redleasefixed_waits_on": null,
+  "redleasefixed_waits_on_main": [],
+  "redleasefixed_fixer_landed": false,
+  "redleasefixed_already_fixed": false,
+  "redfixcandidates_verdicts": [],
+  "redownerblock_details": "NOT STARTED:exit 1",
+  "redcrash_launch_failure": null,
+  "redcrash_launch_cause": "not started:exit # wrapper: gone",
+  "redcrash_crash_cause": "not started:exit #",
+  "reddispatch_backoff_why": "NOT STARTED:exit 1"
+ },
+ {
+  "text": "STALLED: no progress (no DIAGNOSED line, commit naming it or note on it within 45 min): released, offered again",
+  "claudefiles_verdict": null,
+  "claudefiles_launch_is_limited": true,
+  "fixeroutcome_quiet": false,
+  "ownerkeep_turn_outcomes": [
+   "aaaa",
+   "9314"
+  ],
+  "redharness_blamed_issue": null,
+  "reddecision_needed": null,
+  "reddecision_cut": "STALLED: no progress (no DIAGNOSED line, commit naming it or note on it within 45 min): re",
+  "redheldidle_progress": false,
+  "redleaseattempt": {
+   "counted": true,
+   "outcome": "STALLED: no progress (no DIAGNOSED line, commit naming it or note on it within 45 min): released, offered again",
+   "diagnosis": null,
+   "start_failures": 0
+  },
+  "redleaseattempt_quick": "STALLED: no progress (no DIAGNOSED line, commit naming it or note on it within 45 min): released, offered again",
+  "redleaseowner": {
+   "calls": [],
+   "upd": {}
+  },
+  "redleaseowner_decided": {
+   "calls": [],
+   "upd": {}
+  },
+  "ask_failed_decision": [
+   false,
+   "vault",
+   "STALLED: no progress (no DIAGNOSED line, commit naming it or note on it within 45 min): released, offered again (asked: q)"
+  ],
+  "redleasefixed_waits_on": null,
+  "redleasefixed_waits_on_main": [],
+  "redleasefixed_fixer_landed": false,
+  "redleasefixed_already_fixed": false,
+  "redfixcandidates_verdicts": [],
+  "redownerblock_details": "STALLED: no progress (no DIAGNOSED line, commit naming it or note on it within 45 min): released, offered again",
+  "redcrash_launch_failure": null,
+  "redcrash_launch_cause": "stalled: no progress (no diagnosed line, commit naming it or note on it within # min): released, offered again wrapper: gone",
+  "redcrash_crash_cause": null,
+  "reddispatch_backoff_why": null
+ },
+ {
+  "text": "ENDED: red cleared (its lease was taken back: nothing left to fix)",
+  "claudefiles_verdict": null,
+  "claudefiles_launch_is_limited": true,
+  "fixeroutcome_quiet": true,
+  "ownerkeep_turn_outcomes": [
+   "aaaa",
+   "9314"
+  ],
+  "redharness_blamed_issue": null,
+  "reddecision_needed": null,
+  "reddecision_cut": "ENDED: red cleared (its lease was taken back: nothing left to fix)",
+  "redheldidle_progress": false,
+  "redleaseattempt": {
+   "counted": true,
+   "outcome": "ENDED: red cleared (its lease was taken back: nothing left to fix)",
+   "diagnosis": null,
+   "start_failures": 0
+  },
+  "redleaseattempt_quick": "ENDED: red cleared (its lease was taken back: nothing left to fix)",
+  "redleaseowner": {
+   "calls": [],
+   "upd": {}
+  },
+  "redleaseowner_decided": {
+   "calls": [],
+   "upd": {}
+  },
+  "ask_failed_decision": [
+   false,
+   "vault",
+   "ENDED: red cleared (its lease was taken back: nothing left to fix) (asked: q)"
+  ],
+  "redleasefixed_waits_on": null,
+  "redleasefixed_waits_on_main": [],
+  "redleasefixed_fixer_landed": false,
+  "redleasefixed_already_fixed": false,
+  "redfixcandidates_verdicts": [],
+  "redownerblock_details": "ENDED: red cleared (its lease was taken back: nothing left to fix)",
+  "redcrash_launch_failure": null,
+  "redcrash_launch_cause": "ended: red cleared (its lease was taken back: nothing left to fix) wrapper: gone",
+  "redcrash_crash_cause": null,
+  "reddispatch_backoff_why": null
+ },
+ {
+  "text": "",
+  "claudefiles_verdict": null,
+  "claudefiles_launch_is_limited": true,
+  "fixeroutcome_quiet": false,
+  "ownerkeep_turn_outcomes": [
+   "aaaa",
+   "9314"
+  ],
+  "redharness_blamed_issue": null,
+  "reddecision_needed": null,
+  "reddecision_cut": "",
+  "redheldidle_progress": false,
+  "redleaseattempt": {
+   "counted": false,
+   "outcome": "lease expired",
+   "diagnosis": null,
+   "start_failures": null
+  },
+  "redleaseattempt_quick": "lease expired",
+  "redleaseowner": {
+   "calls": [],
+   "upd": {}
+  },
+  "redleaseowner_decided": {
+   "calls": [],
+   "upd": {}
+  },
+  "ask_failed_decision": [
+   false,
+   "vault",
+   " (asked: q)"
+  ],
+  "redleasefixed_waits_on": null,
+  "redleasefixed_waits_on_main": [],
+  "redleasefixed_fixer_landed": false,
+  "redleasefixed_already_fixed": false,
+  "redfixcandidates_verdicts": [],
+  "redownerblock_details": "",
+  "redcrash_launch_failure": null,
+  "redcrash_launch_cause": "wrapper: gone",
+  "redcrash_crash_cause": null,
+  "reddispatch_backoff_why": null
+ }
+]
