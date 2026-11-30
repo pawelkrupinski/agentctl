@@ -2729,10 +2729,12 @@ there and then (2026-11-16: a monitor polling `land status` had written 2,692 en
   in the store and survive any process.
 - `agentctl inbox` lists the newest 30 (`--limit 0`: all), `--unread` only those not acknowledged, `--ack`
   acknowledges what it listed that is the CALLER'S OWN -- its session's, from inside its worktree, or its agent name's
-  (2026-10-29 19:00: an agent's `--unread --ack` hid every other agent's verdicts) -- entries named by ID whoever's,
-  and `--ack --all` everything listed (the owner's, the orchestrator's), `-v` adds each entry's output tail, an ID prefix picks entries. Exit 0.
-- The orchestrating session reads it whether or not the agent is alive: `agentctl inbox --unread --ack --all` after each
-  agent's report, and before deciding an agent's land is lost.
+  (2026-10-29 19:00: an agent's `--unread --ack` hid every other agent's verdicts) -- and entries named by their WHOLE
+  id, whoever's (an ID prefix picks entries to list, never to acknowledge). `--audience owner --ack` acknowledges every
+  owner-audience entry listed (the owner's, the orchestrator's); `--all` adds nothing since 2026-11-27 (711db1a8: it
+  never acks another agent's or the owner's entries). `-v` adds each entry's output tail. Exit 0.
+- The orchestrating session reads it whether or not the agent is alive: `agentctl inbox --unread --audience owner --ack`
+  after each agent's report, and before deciding an agent's land is lost; another agent's entry by its whole id.
 - Each entry has a `kind`, from its verdict: `RED`, `OK`, `STALLED`, `ENDED` (a command killed by a signal), `USAGE` (a misused command), `UNKNOWN` (also a crash, an exit with
   no verdict), `NOT_LANDED`, `SUPERSEDED`, `LANDED`, `WAITING`, `HELD`, `FIX_FAILED`, `FIX_OK`, `FIX_UNVERIFIED`, `CHECK`, `OTHER`;
   from `red`: `RED_UNCLAIMED`, `RED_BUDGET`, `RED_ESCALATE`, `BLOCKED`, `RED_DISPATCHED`, `FIXER_LANDED`,
