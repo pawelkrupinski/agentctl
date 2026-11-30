@@ -39,7 +39,6 @@ effect	lib/agentctl/allowedpaths.py:files	1
 effect	lib/agentctl/askreddecide.py	1
 effect	lib/agentctl/batchdrift.py:files	1
 effect	lib/agentctl/batchdriftenv.py:files	2
-effect	lib/agentctl/batchexecutor.py:files	1
 effect	lib/agentctl/batchlocal.py:files	1
 effect	lib/agentctl/batchpushready.py:files	1
 effect	lib/agentctl/batchpushrun.py:files	2
@@ -72,14 +71,13 @@ effect	lib/agentctl/config.py:files	4
 effect	lib/agentctl/configfile.py:files	1
 effect	lib/agentctl/conflicts.py:files	2
 effect	lib/agentctl/core.py	2
-effect	lib/agentctl/core.py:files	1
+effect	lib/agentctl/core.py:files	2
 effect	lib/agentctl/cpu.py:files	3
 effect	lib/agentctl/deletions.py:files	1
 effect	lib/agentctl/dispatchrecords.py	1
 effect	lib/agentctl/dispatchrecords.py:files	2
 effect	lib/agentctl/dispatchrun.py	1
 effect	lib/agentctl/entrychecks.py	1
-effect	lib/agentctl/entrychecks.py:files	1
 effect	lib/agentctl/entryfiles.py:files	3
 effect	lib/agentctl/entrylocalchecks.py:files	1
 effect	lib/agentctl/envcheck.py:files	1
@@ -103,7 +101,6 @@ effect	lib/agentctl/fixerresume.py:files	3
 effect	lib/agentctl/fixersession.py	1
 effect	lib/agentctl/fixersession.py:files	7
 effect	lib/agentctl/fixersessionrun.py:files	3
-effect	lib/agentctl/fixerspawn.py:files	1
 effect	lib/agentctl/fixerworktree.py:files	1
 effect	lib/agentctl/fixreplay.py:files	4
 effect	lib/agentctl/forgeapi.py	1
@@ -159,7 +156,6 @@ effect	lib/agentctl/landrefusals.py	1
 effect	lib/agentctl/landrefusals.py:files	1
 effect	lib/agentctl/landrun.py	2
 effect	lib/agentctl/landrun.py:files	5
-effect	lib/agentctl/landspawn.py:files	1
 effect	lib/agentctl/landsync.py:files	1
 effect	lib/agentctl/landwatch.py:files	1
 effect	lib/agentctl/laptoproleholder.py	1
@@ -192,14 +188,13 @@ effect	lib/agentctl/owned.py:files	1
 effect	lib/agentctl/owner.py:files	1
 effect	lib/agentctl/ownerheartbeat.py	1
 effect	lib/agentctl/ownerlaunch.py	1
-effect	lib/agentctl/ownerspawn.py:files	1
 effect	lib/agentctl/ownerwinddown.py:files	2
 effect	lib/agentctl/ownerworktree.py:files	4
 effect	lib/agentctl/park.py:files	2
 effect	lib/agentctl/paths.py	1
 effect	lib/agentctl/paths.py:files	2
 effect	lib/agentctl/processorlink.py	1
-effect	lib/agentctl/processorlink.py:files	6
+effect	lib/agentctl/processorlink.py:files	5
 effect	lib/agentctl/processorlink.py:network	1
 effect	lib/agentctl/procs.py	1
 effect	lib/agentctl/procs.py:files	1
@@ -278,7 +273,7 @@ effect	lib/agentctl/storetoken.py:files	3
 effect	lib/agentctl/supersedecmd.py:files	2
 effect	lib/agentctl/superseded.py:files	2
 effect	lib/agentctl/sweepcmd.py:files	2
-effect	lib/agentctl/syncsteps.py:files	6
+effect	lib/agentctl/syncsteps.py:files	5
 effect	lib/agentctl/testtmp.py	1
 effect	lib/agentctl/testtmp.py:files	7
 effect	lib/agentctl/tickservice.py:files	4

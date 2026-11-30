@@ -3,12 +3,9 @@
 
 import os
 import socket
-import subprocess
-import sys
 import threading
 from agentctl.statefile import unlink_file
-from agentctl.selfcode import TOOL_PATH
-from agentctl.core import print_error, spawn_detached
+from agentctl.core import print_error, spawn_tool
 from agentctl.repos import slug
 from agentctl.waitingdir import waiting_state
 from agentctl.owned import Owned
@@ -31,10 +28,7 @@ def spawn_waiting_processor(repo: str) -> None:
     if waiting_processor_alive(d):
         return
     repo = clone if os.path.isdir(clone) else repo  # the clone, not a joiner's worktree: that one closes after WATCH OK
-    with open(os.path.join(d, "processor.log"), "a") as logf:
-        spawn_detached([sys.executable, TOOL_PATH, "waiting", "run", "--repo", repo],
-                         stdin=subprocess.DEVNULL, stdout=logf, stderr=logf, start_new_session=True, cwd=repo,
-                         env=detached_env(repo))
+    spawn_tool(["waiting", "run", "--repo", repo], os.path.join(d, "processor.log"), cwd=repo, env=detached_env(repo))
 
 
 class TokenDrop:

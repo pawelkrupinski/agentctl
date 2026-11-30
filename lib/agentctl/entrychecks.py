@@ -2,12 +2,9 @@
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
 import os
-import subprocess
-import sys
 import time
 from typing import Any
-from agentctl.selfcode import TOOL_PATH
-from agentctl.core import host_role, remote, spawn_detached
+from agentctl.core import host_role, remote, spawn_tool
 from agentctl.waitingdir import wlog
 from agentctl.storetoken import detached_env
 from agentctl.checkrun import remote_check, remote_checks_supported, remote_matches
@@ -16,10 +13,7 @@ from agentctl.entrylocalchecks import local_entry_checks
 
 def spawn_executor(repo, d, eid):
     """`agentctl waiting check <eid>`, detached: the change's checks (check_entry)."""
-    with open(os.path.join(d, "processor.log"), "a") as logf:
-        spawn_detached([sys.executable, TOOL_PATH, "waiting", "check", eid, "--repo", repo],
-                         stdin=subprocess.DEVNULL, stdout=logf, stderr=logf, start_new_session=True, cwd=repo,
-                         env=detached_env(repo))
+    spawn_tool(["waiting", "check", eid, "--repo", repo], os.path.join(d, "processor.log"), cwd=repo, env=detached_env(repo))
     time.sleep(1)  # it takes its tree slot before the next looks  # wall: waits on and times real processes and threads
 
 

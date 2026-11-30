@@ -3,12 +3,9 @@
 
 import glob
 import os
-import subprocess
-import sys
 from typing import Any, Sequence
 from agentctl.statefile import write_json
-from agentctl.selfcode import TOOL_PATH
-from agentctl.core import spawn_detached
+from agentctl.core import spawn_tool
 from agentctl.tokenerrors import NoToken
 from agentctl.paths import state_root
 from agentctl.store import StoreRefused, StoreUnavailable
@@ -59,6 +56,4 @@ def any_exists(paths: Sequence[str]) -> bool:
 
 def start_regen_land(d: str, change_id: str, worktree: str) -> None:
     """`agentctl land` started, detached, in the worktree of a regen-held change; its output into d's regen-land log."""
-    with open(os.path.join(d, f"regen-land-{change_id}.log"), "a") as logf:
-        spawn_detached([sys.executable, TOOL_PATH, "land"], cwd=worktree, stdin=subprocess.DEVNULL, stdout=logf,
-                       stderr=logf, start_new_session=True, env=tool_env())
+    spawn_tool(["land"], os.path.join(d, f"regen-land-{change_id}.log"), cwd=worktree, env=tool_env())

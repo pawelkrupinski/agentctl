@@ -11,6 +11,7 @@ import threading
 import time
 from typing import Any, Callable, Iterable, Mapping, Sequence, TypeVar
 from agentctl.procrunner import process_runner
+from agentctl.selfcode import TOOL_PATH
 from agentctl.psparse import parse_ps
 from agentctl.storeknobs import knob_host, knob_remote, knob_role
 
@@ -148,6 +149,14 @@ def spawn_detached(argv: list[str], **kw: Any) -> "subprocess.Popen[Any]":
     p = runner.popen(argv, **kw)
     runner.detached.append(p)  # the runner that started it keeps it until a reap waits for it
     return p
+
+
+def spawn_tool(args: Sequence[str], log: str, *, cwd: str, env: Mapping[str, str] | None = None) -> "subprocess.Popen[Any]":
+    """`agentctl <args>` started detached (spawn_detached) in its own session in cwd: stdin closed, its stdout and
+    stderr appended to the log file. The process."""
+    with open(log, "a") as logf:
+        return spawn_detached([sys.executable, TOOL_PATH, *args], stdin=subprocess.DEVNULL, stdout=logf, stderr=logf,
+                              start_new_session=True, cwd=cwd, env=env)
 
 
 def zombie_children(pid=None):

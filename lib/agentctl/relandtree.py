@@ -2,11 +2,8 @@
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
 import os
-import subprocess
-import sys
-from agentctl.selfcode import TOOL_PATH
 from agentctl.timefmt import ts
-from agentctl.core import git, remote, spawn_detached
+from agentctl.core import git, remote, spawn_tool
 from agentctl.trailers import held_commit
 from agentctl.paths import recovery_dir, tilde
 from agentctl.worktrees import mark_internal
@@ -61,8 +58,5 @@ def reland_worktree(cond, a, store):
     os.makedirs(recovery_dir(), exist_ok=True)
     with open(recovery_dir("reland.log"), "a") as f:
         f.write(f"=== {ts()} re-land of {wt} from {tree}\n")
-        f.flush()
-        spawn_detached([sys.executable, TOOL_PATH, "land"], stdin=subprocess.DEVNULL, stdout=f,
-                       stderr=f, start_new_session=True, cwd=tree,
-                       env={**os.environ, "AGENTCTL_NO_SECRETS": "1"})
+    spawn_tool(["land"], recovery_dir("reland.log"), cwd=tree, env={**os.environ, "AGENTCTL_NO_SECRETS": "1"})
     return f"landing {tilde(wt)} again from a throwaway tree {tilde(tree)} (attempt {a.get('attempt')})"
