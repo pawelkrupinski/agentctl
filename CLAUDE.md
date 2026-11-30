@@ -157,6 +157,13 @@ proves each rule's removal is caught.
   split: the decision plain unit tests with no fakes, the orchestrator the shared fakes, the adapter its contract test.
   Exceptions: logging after the decision, the composition root (`cli`, a tool's `main`). A `mixed` row only falls; a new
   one needs `Design: <why>`.
+- **Read once** (the owner, 2026-11-30; movies CLAUDE.md and `docs/design/compute-then-commit.md`, "Read once"): a
+  value from the world -- the clock (`TimeSource`), today's date, configuration, the environment, the store's state --
+  is read ONCE per unit of work (a command run, a tick, a land, a watch pass) at its start and passed down as a value,
+  never re-read mid-way, above all where it can change meanwhile (midnight passing, a config edit, a concurrent writer):
+  two reads give one unit of work two answers. Not frozen at boot: the next unit reads afresh. Example:
+  `now = clock.time(); plan = decide_stale(runs, now)`, never a `clock.time()` inside `decide_stale` and another in its
+  caller.
 - **One source of truth per concept** (movies "Extract repeated patterns at two uses"): no two pieces of code doing
   the same job differently -- deciding whether the gate is red, classifying a transient error, running `gh` / `git`
   with a timeout and retries, reading or writing a state file, formatting a time, an age or a verdict, finding a
