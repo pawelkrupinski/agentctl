@@ -6,7 +6,7 @@ from typing import Any
 from agentctl.core import on_ci_runner
 from agentctl.ciruns import CiRuns
 from agentctl.clock import Clock
-from agentctl.redfixinvariant import red_fix_liveness
+from agentctl.redfixinvariant import red_fix_liveness_line
 from agentctl.statusrender import render_status
 from agentctl.laptoproleholder import LAPTOP_ROLE_LEASE, standby_of
 from agentctl.remotestore import store_unreachable_text
@@ -36,12 +36,10 @@ def cmd_status(a: Any, store: Any, *, clock: Clock, runs: CiRuns, tick_facts: di
 
 def with_liveness(text: str, store: Any, t: float, *, clock: Clock, runs: CiRuns, tick_facts: dict[str, Any],
                   production: dict[str, bool], identity_known: dict[Any, Any]) -> str:
-    """`status`' text with the red-fix liveness line (redhold.py red_fix_liveness) under its first line, when there is one;
-    a store that cannot be read says nothing here (the status line already says so)."""
-    try:
-        line = red_fix_liveness(store, t, clock=clock, runs=runs, tick_facts=tick_facts, production=production, identity_known=identity_known)
-    except (Exception, SystemExit):
-        line = None
+    """`status`' text with the red-fix liveness line (redfixinvariant.py red_fix_liveness) under its first line, when
+    there is one."""
+    line = red_fix_liveness_line(store, t, clock=clock, runs=runs, tick_facts=tick_facts, production=production,
+                                 identity_known=identity_known)
     head, _, rest = text.partition("\n")
     return text if not line else f"{head}\n{line}\n{rest}"
 

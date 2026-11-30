@@ -72,3 +72,14 @@ def red_fix_liveness(st: Any, t: float, snap: Any = None, *, clock: Clock, runs:
         return None
     return (f"RED FIX STALLED: the gate has been red {fmt_age(age_since)}; {stalls[0]}"
             + (f" (and {len(stalls) - 1} more)" if len(stalls) > 1 else ""))
+
+
+def red_fix_liveness_line(st: Any, t: float, *, clock: Clock, runs: CiRuns, tick_facts: dict[str, Any],
+                          production: dict[str, bool], identity_known: dict[Any, Any]) -> str | None:
+    """red_fix_liveness for a status text (`status`, `red status`): None too when it cannot be read (a store down: the
+    status says so itself)."""
+    try:
+        return red_fix_liveness(st, t, clock=clock, runs=runs, tick_facts=tick_facts, production=production,
+                                identity_known=identity_known)
+    except (Exception, SystemExit):
+        return None

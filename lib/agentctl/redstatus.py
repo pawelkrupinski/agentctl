@@ -9,7 +9,7 @@ from agentctl.caches import StatusMemos
 from agentctl.machine import MachineProbe
 from agentctl.ciruns import CiRuns
 from agentctl.clock import Clock
-from agentctl.redfixinvariant import red_fix_liveness
+from agentctl.redfixinvariant import red_fix_liveness_line
 from agentctl.status import status_data
 from agentctl.revertnotes import revert_line
 
@@ -114,11 +114,8 @@ def red_status_text(store: Any, verbose: bool = False, *, clock: Clock, runs: Ci
                     tick_facts: dict[str, Any], production: dict[str, bool], identity_known: dict[Any, Any]) -> str:
     """`agentctl red status`'s text, from the status model (its reds, families and dispatcher sections)."""
     t = store.clock() if hasattr(store, "clock") else clock.time()
-    try:
-        stalled = red_fix_liveness(store, t, clock=clock, runs=runs, tick_facts=tick_facts, production=production,
-                                   identity_known=identity_known)
-    except (Exception, SystemExit):
-        stalled = None
+    stalled = red_fix_liveness_line(store, t, clock=clock, runs=runs, tick_facts=tick_facts, production=production,
+                                    identity_known=identity_known)
     return (f"{stalled}\n" if stalled else "") + render_red_status(status_data(store=store, now_=t, only=("reds", "families", "owners", "dispatcher",
                                                                     "untracked", "reverts"), machine=machine, memos=status_memos), verbose)
 
