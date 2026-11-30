@@ -2,6 +2,7 @@
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
 import argparse
+import glob
 import os
 from typing import Any
 from agentctl.clock import Clock
@@ -19,7 +20,17 @@ LOG_KEEP = 50  # the newest precheck logs kept under <state root>/land-precheck
 INBOX_TRIES = 3
 
 
-def keep_log(eid: str, out: str | None) -> str | None:
+def surplus_logs(mtimes: dict[str, float], keep: int) -> list[str]:
+    """The logs past the newest `keep` (name -> mtime)."""
+    return sorted(mtimes, key=lambda n: mtimes[n], reverse=True)[keep:]
+
+
+def _prune_logs(logs: str) -> None:
+    paths = glob.glob(os.path.join(glob.escape(logs), "*.log"))
+    list(map(os.unlink, surplus_logs(dict(zip(paths, map(os.path.getmtime, paths))), LOG_KEEP)))
+
+
+def keep_log(eid: str, out: str) -> str | None:
     """The precheck's output kept durably (state root, keyed by the queue entry, the newest LOG_KEEP logs kept; the
     session scratchpad it once lived in is deleted with the session): its path, None when it could not be written."""
     logs = state_root("land-precheck")
@@ -27,14 +38,11 @@ def keep_log(eid: str, out: str | None) -> str | None:
     try:
         os.makedirs(logs, exist_ok=True)
         with open(path, "w") as f:
-            f.write(out or "")
-        old = sorted((os.path.join(logs, n) for n in os.listdir(logs) if n.endswith(".log")),
-                     key=os.path.getmtime, reverse=True)[LOG_KEEP:]
-        for p in old:
-            os.unlink(p)
+            f.write(out)
+        _prune_logs(logs)
     except OSError as e:
         print_error(f"the precheck log of {eid} could not be kept ({e})")
-        return None if not os.path.exists(path) else path
+        return None
     return path
 
 
@@ -100,7 +108,7 @@ def cmd_land_precheck(a, store, *, clock, missing_row_said, runs):
     rc, out = run_watched([os.path.join(a.repo, FAST_PRECHECK), "--base", a.base, "--head", a.head], a.repo, None,
                           os.path.join(scratch(), f"agentctl-precheck-{a.entry}"), "precheck",
                           stall=FAST_PRECHECK_BOUND, wall=FAST_PRECHECK_BOUND)
-    log = keep_log(a.entry, out)
+    log = keep_log(a.entry, out or "")
     note_precheck(a.entry, clock.time() - t0, rc, out, store, log=log)
     if rc is None:
         print(f"{out or ''}PRECHECK UNCHECKED: past its {FAST_PRECHECK_BOUND} s bound, ended with its children: "

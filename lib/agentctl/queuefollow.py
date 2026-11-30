@@ -151,16 +151,22 @@ def _note_precheck_once(store: Any, eid: Any, rec: Any) -> Any:
     return False, why
 
 
-def note_precheck(eid, secs, rc, out, store, sleep=time.sleep, log=None):  # wall: waits on and times real processes and threads
+def _precheck_delays(cap: float) -> list[float]:
+    """The retry waits of NOTE_PRECHECK_DELAYS that fit in `cap` seconds together."""
+    delays: list[float] = []
+    for d in NOTE_PRECHECK_DELAYS:
+        if sum(delays) + d <= cap:
+            delays.append(d)
+    return delays
+
+
+def note_precheck(eid, secs, rc, out, store, sleep=time.sleep, log: str | None = None):  # wall: waits on and times real processes and threads
     """The precheck's duration and outcome on its change item (`precheck`: the landing record's precheck_* fields),
     before a refusal cancels it; never fatal."""
     outcome, step = precheck_outcome(rc, out)
     rec = {"precheck": {"duration_s": round(secs, 1), "outcome": outcome, **({"step": step} if step else {}),
                            **({"log": log} if log else {})}}
-    cap, delays = knob_note_precheck_wait(), []
-    for d in NOTE_PRECHECK_DELAYS:
-        if sum(delays) + d <= cap:
-            delays.append(d)
+    delays = _precheck_delays(knob_note_precheck_wait())
     for delay in (*delays, None):
         done, why = _note_precheck_once(store, eid, rec)
         if done:

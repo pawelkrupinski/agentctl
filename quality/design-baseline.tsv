@@ -153,6 +153,7 @@ effect	lib/agentctl/landhold.py	2
 effect	lib/agentctl/landholdcmd.py	1
 effect	lib/agentctl/landjoin.py:files	1
 effect	lib/agentctl/landnetwork.py:files	1
+effect	lib/agentctl/landprecheck.py:files	4
 effect	lib/agentctl/landpushstep.py:files	1
 effect	lib/agentctl/landrefusals.py	1
 effect	lib/agentctl/landrefusals.py:files	1
