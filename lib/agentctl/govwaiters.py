@@ -17,6 +17,25 @@ GOV_ALIVE_TTL = 60.0    # s a waiter's start time, once read, vouches for its pi
 _gov_alive = process_cache({})
 
 
+def waiter_process_alive(pid: int, start: Any) -> bool:
+    """The waiter's process runs: a start time that differs means a reused pid, unless ps gave none (a blip: a mismatch
+    it cannot be sure of is not a reused pid)."""
+    return (bool(start) and not process_start(pid)) or process_alive(pid, start)
+
+
+def unreadable_for_now(path: str) -> bool:
+    """A record that reads as nothing and is younger than GOV_UNREADABLE_MAX: torn or being rewritten, not yet gone."""
+    return wall_epoch() - mtime(path) < GOV_UNREADABLE_MAX
+
+
+def gov_waiter_present(path: str, cls: str, mem: float, cores: float, job: Any, label: str, kind: str, at: float) -> bool:
+    """The waiter's own file is there; if it is gone, it is written again with its original `at` (False: it was gone)."""
+    if mtime(path) > 0:  # mtime reads 0 for a file that is not there
+        return True
+    write_waiter(path, cls, mem, cores, job, label, kind, at)
+    return False
+
+
 def gov_waiter_alive(rec):
     pid, start = int(rec.get("pid", 0) or 0), rec.get("start")
     if not pid or not pid_alive(pid):
@@ -25,27 +44,29 @@ def gov_waiter_alive(rec):
     at = _gov_alive.get(k)
     if at is not None and wall_epoch() - at < GOV_ALIVE_TTL:
         return True
-    if start and not process_start(pid):
-        return True  # ps gave no start time (a blip): a mismatch it cannot be sure of is not a reused pid
-    ok = process_alive(pid, start)  # a reused pid is not the waiter
+    ok = waiter_process_alive(pid, start)
     if ok:
         _gov_alive[k] = wall_epoch()
     return ok
 
 
-def gov_waiters():
+def live_waiter(path: str) -> Any:
+    """The waiter's record when it is alive; None for one to skip (unreadable for now: never deleted on a blip) or
+    that went (a dead or reused pid, an old unreadable file: its file is unlinked)."""
+    rec = read_record(path)
+    if not rec and unreadable_for_now(path):
+        return None
+    if rec and gov_waiter_alive(rec):
+        rec["path"] = path
+        return rec
+    if unlink_file(path):
+        gov_bump()
+    return None
+
+
+def gov_waiters() -> list[Any]:
     """The live waiters, in admission order: (class priority, arrival)."""
-    out = []
-    for p in glob.glob(os.path.join(gov_dir(), "w-*.json")):
-        rec = read_record(p)
-        if not rec and wall_epoch() - mtime(p) < GOV_UNREADABLE_MAX:
-            continue  # unreadable now (torn, or being rewritten): skip this poll, never delete a live waiter's file
-        if not rec or not gov_waiter_alive(rec):
-            if unlink_file(p):
-                gov_bump()
-            continue
-        rec["path"] = p
-        out.append(rec)
+    out = [rec for rec in map(live_waiter, glob.glob(os.path.join(gov_dir(), "w-*.json"))) if rec]
     return sorted(out, key=lambda r: (GOV_CLASSES.get(r.get("class"), 9), r.get("at", 0)))
 
 

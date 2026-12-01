@@ -12,7 +12,7 @@ from agentctl.govfits import gov_admitted_text, gov_capacity, gov_fits, gov_gran
 from agentctl.govknobs import knob_gov_evict_settle, knob_gov_idle_max, knob_gov_poll
 from agentctl.pressure import gov_machine
 from agentctl.goveviction import gov_evict
-from agentctl.govwaiters import gov_waiters, write_waiter
+from agentctl.govwaiters import gov_waiters, gov_waiter_present
 from agentctl.goverrors import GovTimeout
 
 
@@ -83,8 +83,7 @@ class GovWait:
 
     def keep_registered(self) -> None:
         """A live waiter whose own file is gone writes it again with its original arrival time (its place in the queue)."""
-        if not os.path.exists(self.me):
-            write_waiter(self.me, self.cls, self.mem, self.cores, self.job, self.label, self.kind, self.t0)
+        if not gov_waiter_present(self.me, self.cls, self.mem, self.cores, self.job, self.label, self.kind, self.t0):
             self.report(f"governor waiter record for {self.label} was gone; registered again at its original place")
 
     def run(self) -> Any:

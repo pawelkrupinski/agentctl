@@ -498,7 +498,7 @@ mixed	lib/agentctl/govwait.py:GovWait.check_timeout	3
 mixed	lib/agentctl/govwait.py:GovWait.evicted	5
 mixed	lib/agentctl/govwait.py:GovWait.maybe_report	3
 mixed	lib/agentctl/govwaiters.py:gov_waiter_alive	7
-mixed	lib/agentctl/govwaiters.py:gov_waiters	5
+mixed	lib/agentctl/govwaiters.py:gov_waiters	3
 mixed	lib/agentctl/hostsleep.py:_sleep_log_text	3
 mixed	lib/agentctl/hostsleep.py:keep_awake	6
 mixed	lib/agentctl/hostsleep.py:sleep_intervals	8
