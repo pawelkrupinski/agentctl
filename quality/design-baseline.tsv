@@ -368,7 +368,7 @@ mixed	lib/agentctl/cistate.py:ci_state_load	6
 mixed	lib/agentctl/ciwhycmd.py:ci_why_cached	5
 mixed	lib/agentctl/cleanup.py:RepoSweep.idle_worktree	9
 mixed	lib/agentctl/cleanuppass.py:CleanupPass.__init__	3
-mixed	lib/agentctl/cleanuppass.py:CleanupPass._repo	7
+mixed	lib/agentctl/cleanuppass.py:CleanupPass._repo	6
 mixed	lib/agentctl/cloneheal.py:_clone_server_repo	5
 mixed	lib/agentctl/cloneheal.py:_relink_worktree	6
 mixed	lib/agentctl/cloneheal.py:ensure_server_clone	3

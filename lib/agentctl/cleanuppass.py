@@ -9,9 +9,9 @@ from agentctl.tickknobs import knob_cleanup_remove_reserve
 from agentctl.core import REPOS, git, print_error, remote
 from agentctl.procs import process_cwds
 from agentctl.paths import scratch
-from agentctl.worktrees import worktrees
 from agentctl.treereview import cleanup_left, plan_worktrees
 from agentctl.boundedfetch import bounded_fetch
+from agentctl.cleanupmeasure import sweep_measure_branches
 from agentctl.treereview import delete_removed_branch, remove_planned_worktree
 
 
@@ -65,8 +65,12 @@ class CleanupPass:
         for row in plan_worktrees(repo, main, self.a.min_age_hours, self.cwds, self.a.include_caches, self.watch):
             self._worktree(repo, name, main, *row)
         self.took.append(f"{name} {t_repo.elapsed():.0f} s")
+        self._remote(repo, name)
+
+    def _remote(self, repo: str, name: str) -> None:
+        """The repo's finished measure branches on the forge (unless --no-remote)."""
         if not self.a.no_remote:
-            self._measure_branches(repo, name)
+            self.rc = sweep_measure_branches(repo, name, self.dry, self.a.verbose) or self.rc
 
     def _fetched_main(self, repo: str, name: str) -> str | None:
         """origin/main after the fetch (unless --no-fetch); None, told, when it failed: the repo is skipped."""

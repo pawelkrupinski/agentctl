@@ -502,6 +502,27 @@ class CleanupTest(Base):
         self.assertEqual((rc, calls), (1, [self.r.path]), out)
         self.assertIn("not fetched -- repo's fetch timed out after 180 s", out)
 
+    def test_the_remote_step_runs_for_every_repo_and_deletes_only_finished_measure_branches(self):
+        """2026-11-29..12-01: `cleanup` died after the first repo (AttributeError: no `_measure_branches`, removed by the
+        cleanuppass split with no test of the remote step), so no finished measure/* branch was ever deleted."""
+        other = self.r.worktree("wt-other-repo", branch="other")
+        when = dt.datetime(2026, 12, 1, 9, tzinfo=dt.timezone.utc)
+        branches = [("measure/done", "a" * 40, when), ("measure/running", "b" * 40, when)]
+        runs = {"measure/done": [{"databaseId": 1, "status": "completed"}],
+                "measure/running": [{"databaseId": 2, "status": "in_progress"}]}
+        deleted, saved = [], {n: getattr(A, n) for n in ("slug", "forge_branches", "gh_json", "forge_branch_sha",
+                                                          "forge_delete_branch")}
+        self.addCleanup(lambda: [setattr(A, n, f) for n, f in saved.items()])
+        A.slug = lambda repo: f"org/{os.path.basename(repo)}"
+        A.forge_branches = lambda o_r, prefix="": branches
+        A.gh_json = lambda o_r, *args: runs[args[args.index("--branch") + 1]]
+        A.forge_branch_sha = lambda o_r, name: dict((n, s) for n, s, _ in branches)[name]
+        A.forge_delete_branch = lambda o_r, name: deleted.append((o_r, name))
+        rc, out = self.run_tool("cleanup", "--execute", "--repo", self.r.path, "--repo", other)
+        base = os.path.basename(self.r.path)
+        self.assertEqual((rc, deleted), (0, [(f"org/{base}", "measure/done"), ("org/wt-other-repo", "measure/done")]), out)
+        self.assertIn("remote-branch", self.deleted_log())
+
     def test_dry_run_deletes_nothing(self):
         wt = self.r.worktree("wt-dry")
         make_old(wt)
