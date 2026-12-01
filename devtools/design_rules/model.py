@@ -5,7 +5,7 @@ design_lint.py) reads only these -- so a rule is written once, for every languag
 from __future__ import annotations
 
 import dataclasses
-from typing import Dict, FrozenSet, Tuple
+from typing import Dict, FrozenSet, Optional, Tuple
 
 # The effects an extractor names: what reads or changes the world (CLAUDE.md, "Fan-out counts only COLLABORATORS": the
 # clock, environment, files, network, database, randomness, threads, logging, a process). The INJECTED ones -- the
@@ -45,6 +45,9 @@ class Function:
     effects: Dict[str, int] = dataclasses.field(default_factory=lambda: {})  # kind -> occurrences in its own body
     calls: FrozenSet[str] = frozenset()
     cyclomatic: int = 1
+    # JS/TS only: the modules ('' a local name) its heads' calls go through when ALL its decisions are thin dispatch heads
+    # (an `if` / `switch` on a decided value, no decision in a branch), else None -- the `mixed` rule's exemption
+    dispatch: Optional[Tuple[str, ...]] = None
 
 
 @dataclasses.dataclass(frozen=True)

@@ -75,6 +75,11 @@ def effectful(f: Function, adapters: FrozenSet[str]) -> bool:
     return any(f.effects.get(kind) for kind in INJECTED) or any(into_adapter(c, adapters) for c in f.calls)
 
 
+def thin_dispatch(f: Function, adapters: FrozenSet[str]) -> bool:
+    """A function whose only decisions dispatch on a value a call decided, that call no adapter's (so no effect's result)."""
+    return bool(f.dispatch) and not any(h and into_adapter(h, adapters) for h in f.dispatch)
+
+
 def adapter_names(rules: Rules, language: str) -> FrozenSet[str]:
     return frozenset(dotted_module(module) for lang, module in rules.adapters if lang == language)
 
@@ -91,7 +96,7 @@ def mixed_rows(m: Module, rules: Rules) -> List[Row]:
     limit = rules.limit("mixed-cyclomatic")
     found: Dict[str, int] = {}
     for f in m.functions:
-        if f.name not in COMPOSITION_ROOTS and f.cyclomatic >= limit and effectful(f, adapters):
+        if f.name not in COMPOSITION_ROOTS and f.cyclomatic >= limit and effectful(f, adapters) and not thin_dispatch(f, adapters):
             key = f"{m.path}:{f.name}"
             found[key] = max(found.get(key, 0), f.cyclomatic)
     return [("mixed", key, n) for key, n in sorted(found.items())]
