@@ -1,6 +1,6 @@
 """The shared harness (tests/harness.py): the environment is the harness's, a hang fails within the per-test timeout,
 and a test that fakes the stdlib's clock fails."""
-import contextlib, io, os, subprocess, sys, time, unittest
+import contextlib, io, json, os, subprocess, sys, tempfile, time, unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -21,6 +21,26 @@ class HermeticEnvironmentTest(unittest.TestCase):
         name = subprocess.run(["git", "config", "user.name"], capture_output=True, text=True).stdout.strip()
         self.assertEqual(name, "t")
         self.assertEqual(os.environ["GIT_CONFIG_NOSYSTEM"], "1")
+
+    def fresh_process(self, **outer):
+        """What a test process the harness sets up sees when the shell running the suite holds `outer`: its environment's
+        PREPUSH_* names."""
+        code = "import json, os, sys; sys.path.insert(0, sys.argv[1]); import harness; " \
+               "print(json.dumps(sorted(k for k in os.environ if k.startswith('PREPUSH_'))))"
+        with tempfile.TemporaryDirectory() as tmp:  # the child's harness makes its home under TMPDIR
+            env = {k: v for k, v in os.environ.items() if k != "AGENTCTL_TEST_HOME"}  # a process not set up yet
+            env.update(outer, TMPDIR=tmp)
+            out = subprocess.run([sys.executable, "-c", code, HERE], env=env, capture_output=True, text=True, timeout=60)
+        self.assertEqual(out.returncode, 0, out.stderr)
+        return json.loads(out.stdout)
+
+    def test_a_lands_hook_knobs_never_reach_a_test(self):
+        """ISSUE 20261201T050646-c4469d (red 411's land): `agentctl land` pushes with tool_env's PREPUSH_BASELINE_DIR, the
+        movies hook's known-red baseline, and agentctl's pre-push suite inherited it: test_land's known-red baseline test
+        read the lander's directory, and every land of an agentctl change failed it. The movies hook's knobs a land or a
+        batch push exports (PREPUSH_BASELINE_DIR, _REMOTE_RUN, _REUSE_FAST, _SKIP) never reach a test."""
+        self.assertEqual(self.fresh_process(PREPUSH_BASELINE_DIR="/lander/reds/baseline-out", PREPUSH_REUSE_FAST="1",
+                                            PREPUSH_REMOTE_RUN="7", PREPUSH_SKIP="sbt"), [])
 
 
 class NoDetachedMaintenanceTest(unittest.TestCase):

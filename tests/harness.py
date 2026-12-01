@@ -7,7 +7,9 @@ No test depends on the machine it runs on (docs/simplification-2026-10.md, Agent
   found), then the system's /usr/bin:/bin:/usr/sbin:/sbin. No sdkman, Homebrew, nix profile or ~/bin on it.
 - No sdkman, Java, tokens or git identity from the environment: SDKMAN_*, JAVA_HOME, GH_TOKEN and
   every GIT_* variable are dropped; git reads the harness's own gitconfig (identity, init.defaultBranch=main) and no
-  system config.
+  system config. Nor the movies hook's PREPUSH_* knobs a land or a batch push exports to the hook it pushes through
+  (issue 20261201T050646-c4469d: tool_env's PREPUSH_BASELINE_DIR reached the pre-push suite, and test_land's known-red
+  baseline test read the lander's directory: every `agentctl land` of an agentctl change failed it).
 - A GLOBAL PER-TEST TIMEOUT ($AGENTCTL_TEST_TIMEOUT, default 60 s): SIGALRM raises TestTimeout inside the test, so a
   hang (RemotePickupTest once spun for 50 min) fails fast with its traceback, under any runner.
 - THE CLOCK AND THE PROCESS RUNNER ARE PASSED IN (lib/agentctl/clock.py, procrunner.py): a test hands agentctl a
@@ -29,7 +31,7 @@ REAL_HOME = os.path.expanduser("~")
 _REAL_WHICH = {"python3": sys.executable, "git": shutil.which("git"), "node": shutil.which("node")}
 TIMEOUT = int(os.environ.get("AGENTCTL_TEST_TIMEOUT") or 60)
 SYSTEM_PATH = "/usr/bin:/bin:/usr/sbin:/sbin"
-_DROP_PREFIXES = ("SDKMAN_", "GIT_")
+_DROP_PREFIXES = ("SDKMAN_", "GIT_", "PREPUSH_")
 _DROP = {"JAVA_HOME", "GH_TOKEN", "XDG_CONFIG_HOME", "XDG_CACHE_HOME", "XDG_DATA_HOME",
          "CLAUDECODE", "CLAUDE_CODE_ENTRYPOINT", "CLAUDE_CODE_SESSION_ID", "AGENTCTL_INTERACTIVE", "AGENTCTL_NO_SECRETS",
          "AGENTCTL_DETACHED"}
