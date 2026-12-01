@@ -411,7 +411,7 @@ class WaitingTest(Base):
         self.assertIn("HELD until", out)
         self.assertIn("deploy window", out)
         self.run_tool("land", "release", cwd=self.r.path)
-        self.assertIsNone(A.land_hold(A.process_store()))
+        self.assertIsNone(A.land_hold(A.process_store(), A.epoch_now()))
         rc, out = self.run_tool("land", "cancel", "-1", cwd=self.r.path)
         self.assertEqual(rc, 0, out)
         self.assertEqual(self.entries()["1"]["status"], "cancelled")

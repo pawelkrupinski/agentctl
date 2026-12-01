@@ -95,7 +95,7 @@ class Accuracy(FakeForge):
         rc, out, _ = self.why(rid)
         self.assertNotIn("✓", out)
         self.assertIn("should count the rows *** FAILED ***", out)
-        sigs = A.run_sigs(O_R, {"databaseId": rid, "number": 7}, "Main")
+        sigs = A.run_sigs(O_R, {"databaseId": rid, "number": 7}, "Main", A.epoch_now())
         self.assertIn("should count the rows *** FAILED ***", sigs[0]["line"])
         self.assertIsNone(A.relevant_lines("j\ts\t  ✓ an error line too", 3).get("j"), "a pass mark is no line")
 

@@ -82,10 +82,10 @@ def status_store_probe(st, t):
     return {"remote": None, "reachable": True, "ms": int((time.monotonic() - t0) * 1000)}  # wall: as above
 
 
-def status_data(store=None, now_=None, bound=None, keep=False, only=None, *, machine, memos):
+def status_data(store, now_: float, bound=None, keep=False, only=None, *, machine, memos):
     """THE STATUS MODEL (/api/status): every section from its own bounded source; a failing one is {"error": ...} in
     its place. only: just these sections (a renderer's). memos: the status reads' memory (StatusMemos)."""
-    t = now_ if now_ is not None else epoch_now()
+    t = now_
     b = bound if bound is not None else knob_status_bound()
     d = state_read()
     repo = (d.get("ci") or {}).get("repo") or SHORT["movies"]
@@ -110,7 +110,7 @@ def status_cached(machine: MachineProbe, memos: StatusMemos):
     model = memos.assembled
     with _status_cache_lock:  # one assembly at a time: refreshing tabs share it
         if model.get("data") is None or epoch_now() - model.get("at", 0.0) >= STATUS_CACHE:
-            model["data"] = status_data(keep=True, machine=machine, memos=memos)
+            model["data"] = status_data(None, epoch_now(), keep=True, machine=machine, memos=memos)
             model["at"] = epoch_now()
         return model["data"]
 

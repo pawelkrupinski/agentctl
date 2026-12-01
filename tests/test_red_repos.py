@@ -252,7 +252,7 @@ class TickTest(RedReposBase):
         self.assertIn(CORE, conds[0]["text"])
         self.apps.add("reader")  # the App configured on the host
         self.assertIsNone(A.red_read_token(INFRA))
-        A.recovery_tick(A.CurrentStore(A.process_store), registry(A), force=True, inbox=case_context().inbox)
+        A.recovery_tick(A.CurrentStore(A.process_store), registry(A), A.epoch_now(), force=True, inbox=case_context().inbox)
         self.assertEqual([c for c in A.open_conditions(A.CurrentStore(A.process_store)) if c["key"] == "red-read-access"], [])
         self.others(advance=60)
         self.assertIn(INFRA, self.by_repo())

@@ -55,9 +55,12 @@ class RegistryBase(unittest.TestCase):
         self.addCleanup(setattr, A, f"probe_{kind}", saved)
         return fn
 
-    def tick(self, *a, **k):
-        """recovery_tick with cli's registry, built now (on the test's fakes)."""
-        return A.recovery_tick(A.CurrentStore(A.process_store) if not a else a[0], registry(A), *a[1:], **k, inbox=case_context().inbox)
+    def tick(self, *a, now_=None, **k):
+        """recovery_tick with cli's registry, built now (on the test's fakes), at the time given after the store, else now_
+        (default: the test clock's now)."""
+        rest = a[1:] if a else ()
+        t = rest[0] if rest else A.epoch_now() if now_ is None else now_
+        return A.recovery_tick(A.CurrentStore(A.process_store) if not a else a[0], registry(A), t, *rest[1:], **k, inbox=case_context().inbox)
 
 
 class WiredRegistryTest(unittest.TestCase):
@@ -120,8 +123,8 @@ class SameProbeTest(RegistryBase):
         reg = registry(A, route=probe("route", Recorder()))
         reg.actions["tunnel_reset"] = lambda c, a, st: ran.append(a) or "kicked"
         A.open_condition("NETWORK", "NETWORK: offline", A.run_probe(reg.checks["route"]), [("tunnel_reset", {"n": 1})], key="net", store=A.CurrentStore(A.process_store), inbox=case_context().inbox)
-        lines = (A.recovery_tick(A.CurrentStore(A.process_store), reg, force=True, inbox=case_context().inbox)
-                 + A.recovery_tick(A.CurrentStore(A.process_store), reg, force=True, inbox=case_context().inbox))
+        lines = (A.recovery_tick(A.CurrentStore(A.process_store), reg, A.epoch_now(), force=True, inbox=case_context().inbox)
+                 + A.recovery_tick(A.CurrentStore(A.process_store), reg, A.epoch_now(), force=True, inbox=case_context().inbox))
         self.assertEqual(ran, [{"n": 1}])
         self.assertEqual(len(lines), 1)
         self.assertIn("kicked", lines[0])

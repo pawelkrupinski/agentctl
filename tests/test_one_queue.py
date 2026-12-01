@@ -182,7 +182,7 @@ class StrandedTest(OneQueueBase):
         self.assertIn("STRANDED CHANGE x-101", c["text"])
         A.cancel_submitted(A.CurrentStore(A.process_store), "x-101", repo=self.r.path)  # `land cancel` reaches an item no entry carries
         self.assertEqual(self.st.item("change", "x-101")["state"], "cancelled")
-        A.recovery_tick(now_=A.epoch_now() + 3600, force=True, store=self.st, registry=registry(A), inbox=case_context().inbox)
+        A.recovery_tick(t=A.epoch_now() + 3600, force=True, store=self.st, registry=registry(A), inbox=case_context().inbox)
         self.assertEqual([c for c in A.open_conditions(self.st) if c["key"].startswith("change-stranded")], [])
 
 

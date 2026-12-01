@@ -69,9 +69,9 @@ def _b64url(b):
     return base64.urlsafe_b64encode(b).rstrip(b"=").decode()
 
 
-def ghapp_jwt(app_id, key_file, now_=None):
+def ghapp_jwt(app_id, key_file, now_: float):
     """The App's JWT (RS256, 9 min, iat 60 s back for clock drift), signed by openssl with the key file."""
-    t = int(now_ if now_ is not None else epoch_now())
+    t = int(now_)
     head = _b64url(json.dumps({"alg": "RS256", "typ": "JWT"}, separators=(",", ":")).encode())
     body = _b64url(json.dumps({"iat": t - 60, "exp": t + 540, "iss": str(app_id)}, separators=(",", ":")).encode())
     signing = f"{head}.{body}".encode()

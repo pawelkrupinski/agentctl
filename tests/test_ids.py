@@ -55,7 +55,7 @@ class IdStampTest(unittest.TestCase):
             self.assertEqual(A.stamp("file", EPOCH), UTC_FILE)
             self.assertEqual(A.stamp("event", EPOCH + 0.5), UTC_FILE + "500000")
             with mock.patch.object(A, "epoch_now", lambda: EPOCH):
-                self.assertEqual(A.stamp("entry"), UTC_ENTRY)
+                self.assertEqual(A.stamp("entry", A.epoch_now()), UTC_ENTRY)
 
     def test_no_module_stamps_an_id_from_the_machines_local_time(self):
         """The seven queue / clone / dump / inbox sites call ids.stamp: no `fromtimestamp(...)` without a zone is left."""

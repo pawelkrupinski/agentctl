@@ -162,11 +162,11 @@ class RegistryRead:
                      finished=bool(meta.get("finished")))
 
 
-def live_registry_read(memos: StatusMemos, t: float | None = None) -> dict[str, dict[str, Any]]:
+def live_registry_read(memos: StatusMemos, t: float) -> dict[str, dict[str, Any]]:
     """{agent id: entry} of every agent whose transcript may be streamed, from files only (fixer records, dispatch
     records, the subagent globs) plus the lease holders the last Agents read saw. One transcript has one id: a fixer's
     wins over its session's."""
-    read = RegistryRead(epoch_now() if t is None else t, memos)
+    read = RegistryRead(t, memos)
     read.fixers()
     read.sessions()
     read.leased()
@@ -179,7 +179,8 @@ def live_registry(memos: StatusMemos, fresh: bool = False):
     reg = memos.registry
     with _live_reg_lock:
         if fresh or reg.get("reg") is None or epoch_now() - reg.get("at", 0.0) >= LIVE_REGISTRY_TTL:
-            reg["reg"], reg["at"] = live_registry_read(memos), epoch_now()
+            now = epoch_now()
+            reg["reg"], reg["at"] = live_registry_read(memos, now), now
         return reg["reg"]
 
 
@@ -256,10 +257,9 @@ def _ended_state(e: dict[str, Any]) -> tuple[str, str]:
     return ("done" if rc == 0 else "failed"), (e.get("verdict") or f"ended, rc {rc}")
 
 
-def live_state(e: dict[str, Any], info: dict[str, Any], t: float | None = None) -> tuple[str, str]:
+def live_state(e: dict[str, Any], info: dict[str, Any], t: float) -> tuple[str, str]:
     """(state, why): working, waiting on background, done or failed -- from the fixer record's end, the process, and
     the transcript's last conversational entry (a turn that ended with end_turn is an answer given)."""
-    t = epoch_now() if t is None else t
     if e.get("ended"):
         return _ended_state(e)
     stop = info.get("stop")
@@ -315,11 +315,10 @@ def _extra_row(e: dict[str, Any], t: float, tails: dict[str, Any]) -> tuple[floa
                "last_progress": m, "transcript": e["transcript"]}
 
 
-def live_annotate(agents: list[dict[str, Any]], memos: StatusMemos, t: float | None = None) -> list[dict[str, Any]]:
+def live_annotate(agents: list[dict[str, Any]], memos: StatusMemos, t: float) -> list[dict[str, Any]]:
     """Give each Agents row whose transcript may be streamed its live id and state (a lease holder's transcript
     becomes known as session-<stem>), then add a row for every other known session or subagent written within
     LIVE_RECENT (newest first, LIVE_ROWS_MAX at most)."""
-    t = epoch_now() if t is None else t
     memos.leased.clear()
     memos.leased.update(_leased_agents(agents))
     reg = live_registry(memos, fresh=True)

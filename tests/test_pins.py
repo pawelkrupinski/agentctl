@@ -114,17 +114,17 @@ class SyncWritesTheStoreTest(PinsBase):
 class ReconcilerReadsTheStoreTest(PinsBase):
     def test_the_reconciler_copies_the_stored_pins_and_never_reads_release_assets(self):
         self.server()
-        self.assertEqual(A.refresh_pinned_recording(MOVIES, self.repo, A.CurrentStore(A.process_store), self.ran_at, force=True), {})  # nothing stored yet: silent
+        self.assertEqual(A.refresh_pinned_recording(MOVIES, self.repo, A.CurrentStore(A.process_store), self.ran_at, A.epoch_now(), force=True), {})  # nothing stored yet: silent
         self.assertEqual(A.pinned_runs(), [])
         self.st.meta_set(A.PIN_META, json.dumps({"at": T, "repo": MOVIES, "tag": "convergence-fixtures",
                                                  "pins": {"pl": "528", "de": "600"}}))
-        rec = A.refresh_pinned_recording(MOVIES, self.repo, A.CurrentStore(A.process_store), self.ran_at)
+        rec = A.refresh_pinned_recording(MOVIES, self.repo, A.CurrentStore(A.process_store), self.ran_at, A.epoch_now())
         self.assertEqual(rec["pins"], {"pl": "528", "de": "600"})
         self.assertEqual(A.pinned_recording(), "528/600")
         # the laptop offline for two days: the last stored pins stand, and `status` says how old they are
         self.assertEqual(A.refresh_pinned_recording(MOVIES, self.repo, A.CurrentStore(A.process_store), self.ran_at, now_=T + 2 * 86400)["pins"],
                          {"pl": "528", "de": "600"})
-        line = A.pins_status(now_=T + 2 * 86400)
+        line = A.pins_status(None, now_=T + 2 * 86400)
         self.assertIn("pins: 528/600 (convergence-fixtures), read 2 d ago", line)
         self.assertIn("STALE", line)
 
@@ -132,14 +132,14 @@ class ReconcilerReadsTheStoreTest(PinsBase):
         self.laptop()
         A.refresh_pinned_recording(MOVIES, self.repo, A.CurrentStore(A.process_store), self.ran_at, now_=A.epoch_now())
         self.server()
-        self.assertEqual(A.refresh_pinned_recording(MOVIES, self.repo, A.CurrentStore(A.process_store), self.ran_at)["pins"], {"pl": "528", "de": "528"})
+        self.assertEqual(A.refresh_pinned_recording(MOVIES, self.repo, A.CurrentStore(A.process_store), self.ran_at, A.epoch_now())["pins"], {"pl": "528", "de": "528"})
         self.assertEqual(A.pinned_recording(), "528")
-        self.assertNotIn("STALE", A.pins_status())
+        self.assertNotIn("STALE", A.pins_status(None, A.epoch_now()))
 
 
 class PinsStatusTest(PinsBase):
     def test_status_shows_the_pins_and_their_age_stale_past_a_day(self):
-        self.assertIn("pins: unread", A.pins_status({}))
+        self.assertIn("pins: unread", A.pins_status({}, A.epoch_now()))
         rec = {"at": T, "tag": "convergence-fixtures", "pins": {"pl": "573", "de": "573"}}
         self.assertEqual(A.pins_status(rec, now_=T + 3 * 3600), "pins: 573 (convergence-fixtures), read 3 h ago")
         self.assertNotIn("STALE", A.pins_status(rec, now_=T + A.PIN_STALE))

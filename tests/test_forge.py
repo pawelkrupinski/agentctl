@@ -479,7 +479,7 @@ class ConditionalGetTest(GithubForgeTest):
         A.GH_TALLY_SECONDS = 300
         errb = io.StringIO()
         with contextlib.redirect_stderr(errb):
-            A.gh_tally("gh run view", now_=A._gh_tally_state["since"] + 301)
+            A.gh_tally("gh run view", False, now_=A._gh_tally_state["since"] + 301)
         line = errb.getvalue()
         self.assertIn("(pid", line)
         self.assertIn("3 gh processes (movies 2, ? 1), 1 of them 304 (free): 2 movies ", line)

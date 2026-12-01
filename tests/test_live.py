@@ -73,7 +73,7 @@ class MappingTest(LiveBase):
         real = self.subagent("a01e71d6262987b68", {"description": "Live output", "finished": True})
         with open(os.path.join(self.tasks, "bash1.output"), "w") as f:  # a background shell's output: not an agent
             f.write("plain text\n")
-        reg = A.live_registry_read(case_context().caches.status)
+        reg = A.live_registry_read(case_context().caches.status, A.epoch_now())
         self.assertEqual(sorted(reg), ["fixer-2527-2", "session-aaaa-1111", "task-a01e71d6262987b68"])
         self.assertEqual(reg["fixer-2527-2"]["transcript"], os.path.realpath(p))
         self.assertEqual(reg["session-aaaa-1111"]["transcript"], os.path.realpath(p2))
@@ -85,7 +85,7 @@ class MappingTest(LiveBase):
         p = self.transcript("/w/x", "s-2")
         self.fixer(9, 1, log=p)
         self.fixer(9, 3, log=os.path.join(self.root, "state", "reds", "9", "claude-3.log"))
-        self.assertEqual(sorted(A.live_registry_read(case_context().caches.status)), ["fixer-9-1"])
+        self.assertEqual(sorted(A.live_registry_read(case_context().caches.status, A.epoch_now())), ["fixer-9-1"])
 
     def test_lease_holders_become_known_through_the_agents_section(self):
         p = self.transcript("/w/y", "lease-sess")
@@ -99,7 +99,7 @@ class MappingTest(LiveBase):
         rows = A.live_annotate([], case_context().caches.status, A.epoch_now())
         self.assertEqual([(r["live"], r["label"], r["kind"]) for r in rows], [("task-abc", "probe", "subagent")])
         old = A.epoch_now() - A.LIVE_RECENT - 60
-        os.utime(A.live_registry_read(case_context().caches.status)["task-abc"]["transcript"], (old, old))
+        os.utime(A.live_registry_read(case_context().caches.status, A.epoch_now())["task-abc"]["transcript"], (old, old))
         self.assertEqual(A.live_annotate([], case_context().caches.status, A.epoch_now()), [])
 
 
@@ -129,7 +129,7 @@ class PathTest(LiveBase):
         self.fixer(5, 1, transcript="/etc/passwd")
         self.fixer(5, 2, transcript=os.path.join(self.projects, "..", "..", "x.jsonl"))
         self.dispatch("d", session="../../etc/passwd", worktree="/w")
-        self.assertEqual(A.live_registry_read(case_context().caches.status), {})
+        self.assertEqual(A.live_registry_read(case_context().caches.status, A.epoch_now()), {})
 
     def test_lookup_takes_ids_only(self):
         p = self.transcript("/w/q", "s-q")

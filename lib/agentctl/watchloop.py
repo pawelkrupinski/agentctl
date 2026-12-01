@@ -69,7 +69,7 @@ class WatchLoop:
             self.seen = watch_look(self.repo, self.sha, self.o_r, self.flows, self.done, self.pushed_at, self.t0,
                                    self.clock.time(), self.on_run, runs=self.runs)
             if self.unreachable is not None:
-                print_error(f"watch: GitHub answers again after {age_since(iso_at(self.unreachable))} ({self.failures} failed reads)")
+                print_error(f"watch: GitHub answers again after {age_since(iso_at(self.unreachable), self.clock.time())} ({self.failures} failed reads)")
             self.unreachable, self.failures, self.err_delays = None, 0, None
         except NoToken as e:  # no vault for this process: retrying cannot help
             return self.verdict(2, f"WATCH UNKNOWN: no token ({str(e).replace('agentctl: ', '')}); "
@@ -81,7 +81,7 @@ class WatchLoop:
                 self.unreachable = self.clock.time()
                 self.err_delays = backoff(knob_watch_error_poll(), 300)
             print_error(f"watch: could not read the runs ({self.last_error}) [{self.failures} failed, unreachable for "
-                f"{age_since(iso_at(self.unreachable))}]")
+                f"{age_since(iso_at(self.unreachable), self.clock.time())}]")
         return None
 
     def decided(self) -> Optional[int]:
@@ -102,7 +102,7 @@ class WatchLoop:
         left = ", ".join(self.flows[k][0] for k in self.flows if k not in self.done)
         minutes = int(self.timeout // 60)
         if self.unreachable is not None:
-            return self.verdict(2, f"WATCH UNKNOWN: GitHub's runs could not be read for {age_since(iso_at(self.unreachable))} "
+            return self.verdict(2, f"WATCH UNKNOWN: GitHub's runs could not be read for {age_since(iso_at(self.unreachable), self.clock.time())} "
                                    f"({self.failures} failed reads, the last: {self.last_error}); {left} undecided after "
                                    f"{minutes} min; check `agentctl ci-why` later")
         return self.verdict(2, f"WATCH UNKNOWN: {left} undecided after {minutes} min; check `agentctl ci-why` later")

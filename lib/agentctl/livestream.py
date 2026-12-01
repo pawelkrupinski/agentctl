@@ -308,7 +308,7 @@ class LiveStream:
                 self.e = live_registry(self.memos).get(self.e["id"], self.e)
         self.refreshed = epoch_now()
         self.info["mtime"] = mtime(self.e["transcript"]) or wall_epoch()
-        st = live_state(self.e, self.info)
+        st = live_state(self.e, self.info, epoch_now())
         if st == self.said:
             return []
         self.said = st

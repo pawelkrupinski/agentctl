@@ -75,7 +75,7 @@ class AlertRouteTest(unittest.TestCase):
         if r.random() < 0.3 and rec.get("kind") in ("RED_UNCLAIMED", "RED_STARVED", "RED_ESCALATE"):
             rec["item_type"], rec["item_id"] = "red", "r9"
         cond = maybe(r, {"opened_at": r.choice([NOW - 5000, NOW - 10, None, NOW - 4000]), "text": "t"}, 0.5)
-        args = (rec, st, maybe(r, NOW + r.choice([0, 100, 4000]), 0.7), red, cond)
+        args = (rec, st, NOW + r.choice([0, 100, 4000]), red, cond)
         return args[:r.choice([1, 5, 5, 5])]
 
     def test_alert_route(self):
@@ -260,8 +260,8 @@ class ClassifyChangeTest(unittest.TestCase):
                                  ("retry_after", lambda: r.choice([0, None, NOW - 5, NOW + 50]))) if r.random() < 0.6}
         facts = maybe(r, {"gate": maybe(r, set(r.sample(["1", "2"], r.randint(0, 2))), 0.8),
                           "open": maybe(r, {n: ["r" + n, r.choice(["outside", "flake"])] for n in r.sample(["2", "3"], r.randint(0, 2))}, 0.8)}, 0.9) or {}
-        args = (e, facts, maybe(r, NOW, 0.5), maybe(r, "/repo", 0.6))
-        return args[:r.choice([2, 3, 4, 4])]
+        args = (e, facts, NOW, maybe(r, "/repo", 0.6))
+        return args[:r.choice([3, 4, 4])]
 
     def test_classify_change(self):
         check(self, "classify_change", self.build, lambda A: partial(A.classify_change, clock=case_context().clock, runs=case_context().runs, production=case_context().caches.production, identity_known=case_context().caches.identity_known, inbox=case_context().inbox), 6000)

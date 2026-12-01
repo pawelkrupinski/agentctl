@@ -39,7 +39,7 @@ class IssueTest(NoFixerBase):
         [it] = A.process_store().items("issue")
         self.assertEqual((it["state"], it["data"]["text"]), ("open", "land drops the --stash flag"))
         self.assertEqual(os.path.realpath(it["data"]["cwd"]), os.path.realpath(self.r.path))
-        data = A.status_data(memos=case_context().caches.status, machine=A.machine_probe(A.knob_machine()), store=A.process_store(), bound=10)
+        data = A.status_data(memos=case_context().caches.status, machine=A.machine_probe(A.knob_machine()), store=A.process_store(), now_=A.epoch_now(), bound=10)
         self.assertEqual([i["text"] for i in data["issues"]], ["land drops the --stash flag"])
         self.assertIn('sec("agentctl issues"', A.STATUS_PAGE_HTML)
         rc, out = self.run_tool("issue", "--list")
@@ -47,7 +47,7 @@ class IssueTest(NoFixerBase):
         rc, out = self.run_tool("issue", "--close", it["id"], "--note", "fixed in abc")
         self.assertEqual(rc, 0, out)
         self.assertEqual(A.process_store().item("issue", it["id"])["state"], "closed")
-        self.assertEqual(A.status_data(memos=case_context().caches.status, machine=A.machine_probe(A.knob_machine()), store=A.process_store(), bound=10)["issues"], [])
+        self.assertEqual(A.status_data(memos=case_context().caches.status, machine=A.machine_probe(A.knob_machine()), store=A.process_store(), now_=A.epoch_now(), bound=10)["issues"], [])
         rc, out = self.run_tool("issue", "--list")
         self.assertIn("no open agentctl issues", out)
 
@@ -157,8 +157,8 @@ class IssueEscalationTest(AlertBase):
         super().setUp()
         self.t = [1_000_000.0]
         self.st = A.Store(path=os.path.join(self.root, "clocked.db"), clock=lambda: self.t[0])
-        self.ids = [A.issue_open(self.st, f"defect {n}", f"agent-{n}", now_=self.t[0] + n)["id"] for n in range(3)]
-        A.issue_close(self.st, A.issue_open(self.st, "fixed already", "agent-x")["id"], "fixed in abc", "maintainer")
+        self.ids = [A.issue_open(self.st, f"defect {n}", f"agent-{n}", None, now_=self.t[0] + n)["id"] for n in range(3)]
+        A.issue_close(self.st, A.issue_open(self.st, "fixed already", "agent-x", None, A.epoch_now())["id"], "fixed in abc", "maintainer")
 
     def tick_all(self, passes=5):
         """Ticks and notifier passes, the gap apart, until every due issue is told; returns the ticks' reports."""

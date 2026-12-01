@@ -55,6 +55,7 @@ class TokenTest(unittest.TestCase):
         case.put("os", types.SimpleNamespace(**{**vars(os), "environ": env, "path": os.path}))
         case.put("_tokens", r.choice([{}, {}, {"movies": "cached"}, {"bitcashier": "c2"}]))
         case.put("_token_missing", r.choice([{}, {"movies": {"reads": 1}}]))
+        case.fake("epoch_now", lambda rng: 1_500_000.0)
 
         def red_read(rng, o):
             if rng.random() < 0.1:
@@ -71,7 +72,7 @@ class TokenTest(unittest.TestCase):
             return proc(rng, rng.choice([0, 0, 1, 124]), rng.choice(["vtok\n", "", "  "]))
         case.fake("run_cmd", run_cmd)
         case.fake("seed_processor", lambda rng, tok: None)
-        case.fake("token_missing", lambda rng, ns, why: None)
+        case.fake("token_missing", lambda rng, ns, why, t=None: None)
         case.fake("token_back", lambda rng, ns: None)
         return (o_r,)
 
@@ -288,7 +289,7 @@ class ParkReleaseWhyTest(unittest.TestCase):
             return rng.choice([None, {"state": "landed", "id": "c9"}, {"state": "open", "id": "c8"}])
         case.fake("change_chain_end", chain)
         case.fake("change_state", lambda rng, repo, commit: change_state_of(rng.random() < 0.5, rng.choice([None, "", commit, "f" * 40])))
-        return (a_mark(r, 0)[1], "/repo", "store", r.choice([None, 1_500_000.0, 5.0, 2_100_000.0]))
+        return (a_mark(r, 0)[1], "/repo", "store", r.choice([1_500_000.0, 5.0, 2_100_000.0]))
 
     def test_park_release_why(self):
         check(self, "park_release_why", self.build, lambda A: with_state(A.park_release_why), 6000)
@@ -310,7 +311,7 @@ class ParkDutyTest(unittest.TestCase):
         case.fake("inbox_write", lambda rng, *a, **k: None)
         case.fake("write_json", lambda rng, path, data: None)
         case.fake("env_number", lambda rng, name, default: default)
-        return ("/repo", "store", r.random() < 0.3, r.choice([None, 1_500_000.0, 1_500_000.0, 3_000_000.0]))
+        return ("/repo", "store", r.random() < 0.3, r.choice([1_500_000.0, 1_500_000.0, 3_000_000.0]))
 
     def test_park_duty(self):
         def run(A):

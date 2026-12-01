@@ -51,7 +51,7 @@ def land_status_header(d: str, st: Any, t: float) -> dict[str, Any] | None:
     None."""
     print(f"queue: {store_url() or 'this host'}")
     print(f"processor: {'running' if waiting_processor_alive(d) else 'not running'}")
-    hold = land_hold(st)
+    hold = land_hold(st, t)
     if hold:
         print(f"land: {hold_text(hold)}")
     bt = status_batch(st, d)

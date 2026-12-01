@@ -62,7 +62,7 @@ class GateRows:
     def _red_row(self, holders: ReportHolders, name: str, decided: Any, newer: Any, since: Any, count: Any) -> None:
         self.red = True
         pending = f"; newer run {newer['databaseId']} (#{newer.get('number')}) {newer.get('status')} may clear it" if newer else ""
-        streak = f"; red for {age_since(since)} ({count} failed run{'s' if count != 1 else ''})" if count else ""
+        streak = f"; red for {age_since(since, self.clock.time())} ({count} failed run{'s' if count != 1 else ''})" if count else ""
         self.out.append(f"{name}: RED (run {decided['databaseId']} #{decided.get('number')}, {decided['conclusion']}"
                         f"{streak}){pending}")
         self.out += holders.holder_lines(name, decided)

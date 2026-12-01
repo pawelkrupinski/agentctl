@@ -104,7 +104,7 @@ def escalate_if_due(st: Any, it: Any, t: float) -> None:
             _escalate_overdue(st, it, t, why)
 
 
-def recovery_tick(store: Any, registry: ConditionRegistry, now_: Any = None, force: bool = False, *, inbox: InboxSink) -> Any:
+def recovery_tick(store: Any, registry: ConditionRegistry, t: float, force: bool = False, *, inbox: InboxSink) -> Any:
     """Each host's look (the server's tick and the laptop's sync both run it): each open condition OPENED ON THIS HOST
     whose next check is due re-runs ITS probe; a pass closes it. Backoff: PROBE_EVERY x 2^fails, at most
     RECOVER_BACKOFF_MAX. Past its deadline (10 min after opening, then every 2 h) an open condition escalates -- on the
@@ -112,7 +112,6 @@ def recovery_tick(store: Any, registry: ConditionRegistry, now_: Any = None, for
     agent's kind only once no agent has it, saying why (escalationtable.py owner_escalation).
     Returns the RECOVERED lines."""
     st = store
-    t = now_ if now_ is not None else epoch_now()
     out: list[str] = []
     server = host_role() == "server"
     out += attempt(lambda: migrate_condition_files(st), [], catch=(Exception, SystemExit),

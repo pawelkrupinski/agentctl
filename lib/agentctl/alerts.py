@@ -83,7 +83,7 @@ def alert_unack(d, eid):
     unlink_file(os.path.join(d, "acked", eid))
 
 
-def alert_live(d, idx, item, t=None):
+def alert_live(d, idx, item, t: float):
     """The entry of the item's live alert, or None. Reading an alert does not end it: while its item is open (in the
     index, its last event within ALERT_QUIET_MAX) a new event updates it -- read or not -- so an owner who read RED
     UNCLAIMED is not told again by each repeat. Only its probe clearing (or a closing verdict) ends it."""
@@ -93,19 +93,18 @@ def alert_live(d, idx, item, t=None):
     e = read_record(os.path.join(d, eid + ".json"))
     if e is None:
         return None
-    t = epoch_now() if t is None else t
     if alert_acked(d, eid) and t - float(e.get("at") or 0) > knob_alert_quiet_max():
         return None  # read and quiet for a day: its item's next event is news again
     return e
 
 
-def _unread_by_item(d: Any) -> Any:
+def _unread_by_item(d: Any, t: float) -> Any:
     """{item: [its unread entries]}, each routed and stamped (audience, item, counters); an `info` entry written as it is."""
     groups: dict[Any, list[Any]] = {}
     for e in inbox_entries():
         if e["read"]:
             continue
-        aud, item = (e.get("audience"), e.get("item")) if e.get("audience") and e.get("item") else alert_route(e)
+        aud, item = (e.get("audience"), e.get("item")) if e.get("audience") and e.get("item") else alert_route(e, None, t)
         e = {k: v for k, v in e.items() if k != "read"}
         e.update(audience=aud, item=item)
         e.setdefault("count", 1)
@@ -134,8 +133,9 @@ def _fold_item(d: Any, es: Any) -> Any:
 def alert_migrate(d):
     """THE SWITCH-OVER: every unread entry routed and stamped (audience, item); one item's older unread alerts folded
     into its newest (acked, counted in it). Returns the new index."""
-    idx = {"v": ALERT_INDEX_VERSION, "items": {}, "seen": [], "migrated_at": epoch_now()}
-    groups = _unread_by_item(d)
+    t = epoch_now()
+    idx = {"v": ALERT_INDEX_VERSION, "items": {}, "seen": [], "migrated_at": t}
+    groups = _unread_by_item(d, t)
     for item, es in groups.items():
         idx["items"][item] = _fold_item(d, es)["id"]
     idx["folded"] = sum(len(es) - 1 for es in groups.values())

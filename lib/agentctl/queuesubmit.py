@@ -85,12 +85,12 @@ def _delete_land_ref(repo: Any, ref: str, note: str) -> list[str]:
     return ([ref + note] if note else []) + [f"{ref}: deleted" if dr.returncode == 0 else f"{ref}: could not delete"]
 
 
-def sweep_land_refs(repo, d, store, ran_at, now_=None):
+def sweep_land_refs(repo, d, store, ran_at, now_: float):
     """Every LAND_REF_SWEEP_EVERY s: each remote land/<entry> ref whose change is decided, deleted. Since phase 2 the
     changes live in ci-runner's STORE, not in entries/ (2026-11-04: every queued change looked unknown and lost its
     ref at the next sweep): a change either source holds open keeps its ref; one NEITHER knows is deleted only past
     LAND_REF_UNKNOWN_AGE, and logged."""
-    t = now_ if now_ is not None else epoch_now()
+    t = now_
     if not _ref_sweep_due(t, ran_at):
 
         return []

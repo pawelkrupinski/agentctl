@@ -20,4 +20,4 @@ def batch_steps(repo: str, d: str, shared: Callable[[Callable[[], Any]], Callabl
         repo, d, clock, store, identity_known=identity_known, kept_known=kept_known, missing_row_said=missing_row_said,
         overlap_known=overlap_known, production=production, runs=runs, tick_facts=tick_facts, inbox=inbox), batch_said))),
             ("watches", lambda: [wlog(d, f"tick: {x}") for x in tick_watches(clock, store, runs=runs)]),
-            ("land refs", shared(lambda: [wlog(d, f"tick: {x}") for x in sweep_land_refs(repo, d, store, ran_at)])))
+            ("land refs", shared(lambda: [wlog(d, f"tick: {x}") for x in sweep_land_refs(repo, d, store, ran_at, clock.time())])))

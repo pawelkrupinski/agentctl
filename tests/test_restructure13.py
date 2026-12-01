@@ -198,7 +198,7 @@ class JobEverGreenTest(unittest.TestCase):
         mem = {}
         if r.random() < 0.4:
             mem[("o/r", "wf", "build")] = r.choice([NOW - 10, NOW - 99999])
-        return (Probe(case, "st"), "o/r", "wf", r.choice(names), runs, r.choice([None, NOW]), mem)
+        return (Probe(case, "st"), "o/r", "wf", r.choice(names), runs, NOW, mem)
 
     def test_job_ever_green(self):
         def run(A):

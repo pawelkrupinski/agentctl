@@ -317,7 +317,7 @@ class RecoveryTickTest(unittest.TestCase):
         st = Probe(case, "st", items=lambda rng, kind, states=None: items, update_item=update,
                    item=lambda rng, kind, iid: next((i for i in items if i["id"] == iid), None),
                    transition=lambda rng, *a, **k: raising(rng, 0.2, None, A.StaleVersion))
-        return (st, r.choice([None, NOW]), r.choice([False, True]))
+        return (st, NOW, r.choice([False, True]))
 
     def test_recovery_tick(self):
         # the registry re-runs a stored probe through run_probe's fake, by kind: the calls recorded before the registry

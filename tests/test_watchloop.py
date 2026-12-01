@@ -72,7 +72,7 @@ def run_watch(module, script):
             "print_error": lambda text: log.append(f"err {text}"),
             "ci_why": lambda o_r, n, repo=None, store=None, **_reads: log.append(f"ci_why {o_r} {n}") or (0, "THE WHY"),
             "restart_if_changed": lambda restarts, owners, inbox=None: log.append(f"restart {owners}"),
-            "iso_at": lambda t: t - 1000.0, "age_since": lambda t: f"{t:g}s after the start",
+            "iso_at": lambda t: t - 1000.0, "age_since": lambda t, _now: f"{t:g}s after the start",
         }.items():
             stack.enter_context(mock.patch.object(module, name, fake))
         stack.enter_context(mock.patch.dict(os.environ, env))

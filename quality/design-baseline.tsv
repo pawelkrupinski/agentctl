@@ -1,7 +1,19 @@
 # THE DESIGN BASELINE (quality/ratchet.py update writes it; hooks/pre-push holds every push to it).
 # Every module, name and directory past a design rule (quality/design.py), frozen at its value. A row may only fall (update records it); a row added or raised
 # lands only in a commit carrying the kind's trailer (`Naming:`, `Design:`, `Coupling:`). CLAUDE.md, "The ratchets".
-distance	lib/agentctl	0.99
+limit	suffix	0
+limit	abbreviation	0
+limit	effect	0
+limit	state	0
+limit	import-io	0
+limit	mixed	0
+limit	fanout	9
+limit	distance	0.2
+limit	layer	0
+limit	unplaced	0
+limit	dircycle	0
+limit	databag	9
+limit	datafanout	15
 effect	devtools/baselinemerge.py	1
 effect	devtools/baselinemerge.py:files	6
 effect	devtools/govstep.py	2
@@ -284,19 +296,25 @@ effect	quality/ratchet.py:files	12
 effect	quality/tools.py	1
 effect	quality/tools.py:files	11
 effect	quality/tools.py:network	1
-limit	abbreviation	0
-limit	databag	9
-limit	datafanout	15
-limit	dircycle	0
-limit	distance	0.2
-limit	effect	0
-limit	fanout	9
-limit	import-io	0
-limit	layer	0
-limit	mixed	0
-limit	state	0
-limit	suffix	0
-limit	unplaced	0
+state	lib/agentctl/allowedpaths.py	1
+state	lib/agentctl/clock.py	1
+state	lib/agentctl/clones.py	1
+state	lib/agentctl/conditions.py	1
+state	lib/agentctl/configfile.py	2
+state	lib/agentctl/core.py	1
+state	lib/agentctl/forge.py	1
+state	lib/agentctl/gating.py	3
+state	lib/agentctl/generated.py	1
+state	lib/agentctl/govwaiters.py	1
+state	lib/agentctl/hostsleep.py	1
+state	lib/agentctl/laptoproleholder.py	1
+state	lib/agentctl/leases.py	1
+state	lib/agentctl/onmain.py	3
+state	lib/agentctl/procrunner.py	1
+state	lib/agentctl/redepisode.py	1
+state	lib/agentctl/redrepos.py	1
+state	lib/agentctl/repos.py	1
+state	lib/agentctl/storetoken.py	2
 mixed	devtools/baselinemerge.py:drive	4
 mixed	devtools/baselinemerge.py:install	5
 mixed	devtools/baselinemerge.py:script	3
@@ -316,10 +334,8 @@ mixed	lib/agentctl/actors.py:_named_actor	4
 mixed	lib/agentctl/actors.py:process_actor	9
 mixed	lib/agentctl/alertclear.py:AlertClearing.orphan_landed	6
 mixed	lib/agentctl/alertprobe.py:_probe_worktree	4
-mixed	lib/agentctl/alertroute.py:alert_route	6
 mixed	lib/agentctl/alerts.py:_close_entry	4
 mixed	lib/agentctl/alerts.py:alert_close	5
-mixed	lib/agentctl/alerts.py:alert_live	8
 mixed	lib/agentctl/alerts.py:alert_migrate	3
 mixed	lib/agentctl/alerts.py:alert_routed	5
 mixed	lib/agentctl/alerts.py:alert_write	10
@@ -340,7 +356,6 @@ mixed	lib/agentctl/blamewithdrawn.py:landed_revert	5
 mixed	lib/agentctl/blameworktree.py:blame_drop_revert_worktree	7
 mixed	lib/agentctl/boundedfetch.py:bounded_fetch	4
 mixed	lib/agentctl/branchroute.py:branch_red_unrouted	8
-mixed	lib/agentctl/branchroute.py:route_branch_reds	6
 mixed	lib/agentctl/changefields.py:change_fields	5
 mixed	lib/agentctl/changequeue.py:queue_change	6
 mixed	lib/agentctl/changesubmit.py:check_submission	9
@@ -372,7 +387,6 @@ mixed	lib/agentctl/coderestart.py:smoke_check	7
 mixed	lib/agentctl/conditions.py:probe_http	6
 mixed	lib/agentctl/conditions.py:probe_tcp	3
 mixed	lib/agentctl/conditiontick.py:migrate_condition_files	8
-mixed	lib/agentctl/conditiontick.py:recovery_tick	3
 mixed	lib/agentctl/config.py:_config_files_line	4
 mixed	lib/agentctl/config.py:_knob_line	6
 mixed	lib/agentctl/config.py:config_doc_write	4
@@ -400,7 +414,6 @@ mixed	lib/agentctl/envcheck.py:which_in	4
 mixed	lib/agentctl/eventprojection.py:_new_inbox_record	7
 mixed	lib/agentctl/explorer.py:_write_flips_asset	3
 mixed	lib/agentctl/explorer.py:explorer_file	10
-mixed	lib/agentctl/explorer.py:explorer_tick	7
 mixed	lib/agentctl/filelock.py:lock_held	3
 mixed	lib/agentctl/filelog.py:_pending	3
 mixed	lib/agentctl/filelog.py:_read_cursor	3
@@ -446,7 +459,6 @@ mixed	lib/agentctl/forge.py:runner_queue	5
 mixed	lib/agentctl/forgeapi.py:_gh_api_run	3
 mixed	lib/agentctl/forgeapi.py:forge_env	3
 mixed	lib/agentctl/gatepublish.py:maybe_publish_gate	4
-mixed	lib/agentctl/gatesummary.py:publish_gate_summary	3
 mixed	lib/agentctl/gating.py:api_workflow_names	9
 mixed	lib/agentctl/gating.py:gating_checks	8
 mixed	lib/agentctl/gating.py:main_workflow_files	7
@@ -455,7 +467,7 @@ mixed	lib/agentctl/generatedregen.py:run_regen	7
 mixed	lib/agentctl/generatedregen.py:snapshot_hidden	7
 mixed	lib/agentctl/ghapp.py:_ghapp_http	5
 mixed	lib/agentctl/ghapp.py:ghapp_git_env	6
-mixed	lib/agentctl/ghapp.py:ghapp_jwt	4
+mixed	lib/agentctl/ghapp.py:ghapp_jwt	3
 mixed	lib/agentctl/ghapp.py:ghapp_token	7
 mixed	lib/agentctl/ghtally.py:gh_tally	7
 mixed	lib/agentctl/gitenv.py:without_git_variables	3
@@ -535,10 +547,8 @@ mixed	lib/agentctl/leases.py:cmd_lease	8
 mixed	lib/agentctl/live.py:RegistryRead._dispatch_records	5
 mixed	lib/agentctl/live.py:RegistryRead.fixers	7
 mixed	lib/agentctl/live.py:RegistryRead.subagents	7
-mixed	lib/agentctl/live.py:live_annotate	8
 mixed	lib/agentctl/live.py:live_registry	4
 mixed	lib/agentctl/live.py:live_session_transcript	5
-mixed	lib/agentctl/live.py:live_state	10
 mixed	lib/agentctl/live.py:live_transcript_ok	10
 mixed	lib/agentctl/livestream.py:LiveStream.__init__	4
 mixed	lib/agentctl/livestream.py:LiveStream._state	4
@@ -598,8 +608,6 @@ mixed	lib/agentctl/ownerwinddown.py:OwnerWindDown.stop_reason	3
 mixed	lib/agentctl/ownerworktree.py:owner_worktree	7
 mixed	lib/agentctl/ownerwrapper.py:OwnerWrapper._loop	5
 mixed	lib/agentctl/park.py:cmd_park	10
-mixed	lib/agentctl/park.py:park_duty	9
-mixed	lib/agentctl/park.py:park_release_why	7
 mixed	lib/agentctl/park.py:park_target	4
 mixed	lib/agentctl/park.py:release_parked	6
 mixed	lib/agentctl/paths.py:scratch	4
@@ -610,7 +618,6 @@ mixed	lib/agentctl/processorlink.py:offer_token	3
 mixed	lib/agentctl/processorlink.py:spawn_waiting_processor	3
 mixed	lib/agentctl/procs.py:lsof_cwds	9
 mixed	lib/agentctl/procs.py:safe_cwd	3
-mixed	lib/agentctl/procwatch.py:inv_wp	7
 mixed	lib/agentctl/procwatch.py:inv_wt	8
 mixed	lib/agentctl/procwatch.py:vm_memory_kb	5
 mixed	lib/agentctl/queue.py:hook_mode_selections	6
@@ -624,10 +631,7 @@ mixed	lib/agentctl/queuepushtree.py:check_tree_for_push	3
 mixed	lib/agentctl/queuerecheck.py:hook_text_modes	5
 mixed	lib/agentctl/queuerecheck.py:own_diff_changed.pid	5
 mixed	lib/agentctl/queueslots.py:check_tree	4
-mixed	lib/agentctl/queuesubmit.py:sweep_land_refs	8
 mixed	lib/agentctl/queuesubmit.py:take_delivery	5
-mixed	lib/agentctl/recordingpins.py:pins_status	8
-mixed	lib/agentctl/recordingpins.py:refresh_pinned_recording	10
 mixed	lib/agentctl/recovery.py:cmd_recover	5
 mixed	lib/agentctl/recoveryprobes.py:probe_token	8
 mixed	lib/agentctl/red.py:red_keep_holder	5
@@ -704,7 +708,6 @@ mixed	lib/agentctl/stats.py:stats_query	5
 mixed	lib/agentctl/statsepisodes.py:gate_run_record	8
 mixed	lib/agentctl/status.py:status_answers	8
 mixed	lib/agentctl/status.py:status_cached	3
-mixed	lib/agentctl/status.py:status_data	8
 mixed	lib/agentctl/status.py:status_read	3
 mixed	lib/agentctl/status.py:status_sources	7
 mixed	lib/agentctl/status.py:status_store_probe	4
@@ -724,8 +727,6 @@ mixed	lib/agentctl/store.py:wal_mode	5
 mixed	lib/agentctl/storeapi.py:StoreAPI._route_post	6
 mixed	lib/agentctl/storeauth.py:store_secret	4
 mixed	lib/agentctl/storecmd.py:store_alive_beat	3
-mixed	lib/agentctl/storestate.py:mirror_state	3
-mixed	lib/agentctl/storestate.py:note_store_error	4
 mixed	lib/agentctl/storetoken.py:interactive_foreground	10
 mixed	lib/agentctl/storetoken.py:secrets_bin	4
 mixed	lib/agentctl/storetoken.py:seed_processor	4
@@ -745,7 +746,6 @@ mixed	lib/agentctl/testtmp.py:sweep_test_temp	6
 mixed	lib/agentctl/tickservice.py:_service_install	3
 mixed	lib/agentctl/tickservice.py:_service_status	6
 mixed	lib/agentctl/tickservice.py:waiting_service	4
-mixed	lib/agentctl/timefmt.py:age_since	5
 mixed	lib/agentctl/tokensocket.py:hand_token	3
 mixed	lib/agentctl/tokensocket.py:token_request	4
 mixed	lib/agentctl/tools.py:check_java	7
@@ -757,7 +757,6 @@ mixed	lib/agentctl/treereview.py:TreeReview.flagged	7
 mixed	lib/agentctl/treereview.py:TreeReview.in_use	7
 mixed	lib/agentctl/tunnel.py:default_route	3
 mixed	lib/agentctl/tunnel.py:tunnel_probe	5
-mixed	lib/agentctl/upkeep.py:maybe_upkeep	8
 mixed	lib/agentctl/upkeeppass.py:close_finished_fixer_trees	10
 mixed	lib/agentctl/upkeeppass.py:run_upkeep	9
 mixed	lib/agentctl/uplink.py:uplink_loss	3
@@ -794,22 +793,4 @@ mixed	quality/ratchet.py:seed_tree	6
 mixed	quality/ratchet.py:selftest	12
 mixed	quality/tools.py:ensure	5
 mixed	quality/tools.py:relock	6
-state	lib/agentctl/allowedpaths.py	1
-state	lib/agentctl/clock.py	1
-state	lib/agentctl/clones.py	1
-state	lib/agentctl/conditions.py	1
-state	lib/agentctl/configfile.py	2
-state	lib/agentctl/core.py	1
-state	lib/agentctl/forge.py	1
-state	lib/agentctl/gating.py	3
-state	lib/agentctl/generated.py	1
-state	lib/agentctl/govwaiters.py	1
-state	lib/agentctl/hostsleep.py	1
-state	lib/agentctl/laptoproleholder.py	1
-state	lib/agentctl/leases.py	1
-state	lib/agentctl/onmain.py	3
-state	lib/agentctl/procrunner.py	1
-state	lib/agentctl/redepisode.py	1
-state	lib/agentctl/redrepos.py	1
-state	lib/agentctl/repos.py	1
-state	lib/agentctl/storetoken.py	2
+distance	lib/agentctl	0.99

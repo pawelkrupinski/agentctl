@@ -23,7 +23,7 @@ def selftest(clock: Clock, runs: CiRuns, main: Callable[[list[str]], Any]) -> in
                       "runs": []}]}
     assert gate_from_snap(snap, runs=runs)[0][0] == "Main" and outside_from_snap(snap, runs=runs) == []
     assert set(check_failures("! pre-push sbt FAILED (3s)\n")) == {"sbt"}
-    assert age_since("2026-01-01T00:00:00Z", dt.datetime(2026, 1, 1, 1, 5, tzinfo=dt.timezone.utc)) == "1h 5m"
+    assert age_since("2026-01-01T00:00:00Z", dt.datetime(2026, 1, 1, 1, 5, tzinfo=dt.timezone.utc).timestamp()) == "1h 5m"
     assert callable(recheck_local) and callable(restart_gate)
     try:
         with contextlib.redirect_stdout(io.StringIO()):

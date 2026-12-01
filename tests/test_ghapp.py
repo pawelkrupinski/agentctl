@@ -97,18 +97,18 @@ class GhAppTest(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
 
     def test_a_token_is_minted_per_repo_with_the_right_app_and_reused(self):
-        t1 = A.ghapp_token("pawelkrupinski/movies")
+        t1 = A.ghapp_token("pawelkrupinski/movies", None, A.epoch_now())
         self.assertTrue(t1.startswith("ghs_11_movies_"))
         get, post = FakeGitHub.calls
         self.assertEqual(get[1], "/repos/pawelkrupinski/movies/installation")
         self.assertEqual(json.loads(b64d(get[2].split()[1].split(".")[1]))["iss"], "101")  # the lander's App
         self.assertEqual(post[1], "/app/installations/11/access_tokens")
         self.assertEqual(post[3], {"repositories": ["movies"]})
-        self.assertEqual(A.ghapp_token("pawelkrupinski/movies"), t1)  # from the 0600 cache file: the one cache
+        self.assertEqual(A.ghapp_token("pawelkrupinski/movies", None, A.epoch_now()), t1)  # from the 0600 cache file: the one cache
         self.assertEqual(len(FakeGitHub.calls), 2)
         cache = A._ghapp_cache_path("lander", "pawelkrupinski/movies")
         self.assertEqual(os.stat(cache).st_mode & 0o777, 0o600)
-        t2 = A.ghapp_token("bitcashier/core")  # not the lander's: the reader's App
+        t2 = A.ghapp_token("bitcashier/core", None, A.epoch_now())  # not the lander's: the reader's App
         self.assertTrue(t2.startswith("ghs_22_core_"))
         self.assertEqual(json.loads(b64d(FakeGitHub.calls[2][2].split()[1].split(".")[1]))["iss"], "202")
 
@@ -116,21 +116,21 @@ class GhAppTest(unittest.TestCase):
         cache = A._ghapp_cache_path("lander", "pawelkrupinski/movies")
         os.makedirs(os.path.dirname(cache), exist_ok=True)
         A.write_json(cache, {"token": "old", "expires": 1000.0})
-        self.assertEqual(A.ghapp_token("pawelkrupinski/movies", now_=1000 - A.GHAPP_REFRESH - 1), "old")
-        self.assertNotEqual(A.ghapp_token("pawelkrupinski/movies", now_=1000 - A.GHAPP_REFRESH + 1), "old")
+        self.assertEqual(A.ghapp_token("pawelkrupinski/movies", None, now_=1000 - A.GHAPP_REFRESH - 1), "old")
+        self.assertNotEqual(A.ghapp_token("pawelkrupinski/movies", None, now_=1000 - A.GHAPP_REFRESH + 1), "old")
 
     def test_the_tokens_record_is_the_one_cache(self):
         # no copy in the process: a record replaced (another process minted) is what the next call reads
-        t1 = A.ghapp_token("pawelkrupinski/movies")
+        t1 = A.ghapp_token("pawelkrupinski/movies", None, A.epoch_now())
         cache = A._ghapp_cache_path("lander", "pawelkrupinski/movies")
         A.write_json(cache, {"token": "minted elsewhere", "expires": A.epoch_now() + 3600})
         self.assertNotEqual(t1, "minted elsewhere")
-        self.assertEqual(A.ghapp_token("pawelkrupinski/movies"), "minted elsewhere")
+        self.assertEqual(A.ghapp_token("pawelkrupinski/movies", None, A.epoch_now()), "minted elsewhere")
 
     def test_an_unconfigured_app_is_no_read_access(self):
         os.environ.pop("AGENTCTL_GITHUB_READER_APP_ID")
         with self.assertRaises(A.NoReadAccess):
-            A.ghapp_token("bitcashier/infra")
+            A.ghapp_token("bitcashier/infra", None, A.epoch_now())
 
     def test_the_credential_helper_answers_github_paths_only(self):
         out = io.StringIO()

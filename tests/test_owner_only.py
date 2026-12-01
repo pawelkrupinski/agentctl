@@ -29,7 +29,7 @@ class OwnerOnlyBase(VaultBase):
         """What reached the owner: every escalation the projector makes an owner inbox entry of."""
         return [e for e in self.events() if A.alert_route({"verdict": (e.get("refs") or {}).get("verdict") or "",
                                                             "kind": A.inbox_kind((e.get("refs") or {}).get("verdict") or "",
-                                                                                 True)})[0] == "owner"]
+                                                                                 True)}, None, A.epoch_now())[0] == "owner"]
 
     def project(self, ev):
         """The laptop's projector: one escalation written to the inbox (alert_write) as its entry."""
@@ -159,7 +159,7 @@ class OwnerAsksSnapshotTest(OwnerOnlyBase):
 
     def test_an_issue_quoting_waiting_on_you_and_an_uncategorised_block_are_no_asks(self):
         A.issue_open(self.st, "a red's verdict: WAITING ON YOU: either design and measure X -- "
-                              "`! ~/bin/agentctl decide c494fec65b9d \"<your answer>\"`", "test")
+                              "`! ~/bin/agentctl decide c494fec65b9d \"<your answer>\"`", "test", None, A.epoch_now())
         it = self.core_red(key="old-decision")
         self.st.acquire(A.block_lease("old-decision"), "owner:x", A.BLOCK_TTL, A.BLOCK_MAX, progress="p",
                         meta={"kind": "block", "keys": ["old-decision"], "text": "BLOCKED ON OWNER",

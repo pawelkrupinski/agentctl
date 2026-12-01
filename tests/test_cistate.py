@@ -33,7 +33,7 @@ class SnapshotTest(RedBase):
         self.assertTrue(os.path.exists(A.state_path()))
         self.put("runs.json", [])  # no runs to read: everything below reads the snapshot only
         case_context().runs.clear()
-        red, line = A.ci_why(MOVIES, summary=True, snap=A.ci_state_load(MOVIES), repo=self.r.path, store=A.process_store(), runs=case_context().runs, clock=case_context().clock, retired=case_context().caches.retired, missing_row_said=case_context().caches.missing_row_said, never_green_at=case_context().caches.never_green_at)
+        red, line = A.ci_why(MOVIES, summary=True, snap=A.ci_state_load(MOVIES, A.epoch_now()), repo=self.r.path, store=A.process_store(), runs=case_context().runs, clock=case_context().clock, retired=case_context().caches.retired, missing_row_said=case_context().caches.missing_row_said, never_green_at=case_context().caches.never_green_at)
         self.assertFalse(red)
         self.assertTrue(line.startswith("gate green · reds: Identity capture #2104 → offering"), line)
         self.assertEqual([n for n, *_ in A.gate_from_snap(snap, runs=case_context().runs)], ["Main", "Identity model convergence", "Identity takes"])
@@ -53,9 +53,9 @@ class SnapshotTest(RedBase):
 
     def test_a_stale_snapshot_is_unread(self):
         A.ci_state_refresh(MOVIES, clock=case_context().clock, flow_bounds=case_context().caches.flow_bounds, runs=case_context().runs)
-        self.assertIsNotNone(A.ci_state_load(MOVIES))
+        self.assertIsNotNone(A.ci_state_load(MOVIES, A.epoch_now()))
         self.assertIsNone(A.ci_state_load(MOVIES, now=A.epoch_now() + A.CI_STATE_MAX_AGE + 5))
-        self.assertIsNone(A.ci_state_load("x/y"))
+        self.assertIsNone(A.ci_state_load("x/y", A.epoch_now()))
 
     def test_the_processor_publishes_the_snapshot_time_so_an_old_one_ages_out_as_unread(self):
         snap = A.ci_state_refresh(MOVIES, clock=case_context().clock, flow_bounds=case_context().caches.flow_bounds, runs=case_context().runs)

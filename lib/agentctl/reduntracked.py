@@ -101,9 +101,9 @@ def _completed_green(runs: Any) -> Any:
     return next((r for r in runs or [] if r.get("status") == "completed" and r.get("conclusion") == "success"), None)
 
 
-def workflow_ever_green(store, o_r, workflow, runs=(), now_=None, *, ci_runs, clock, never_green_at):
+def workflow_ever_green(store, o_r, workflow, runs, now_: float, *, ci_runs, clock, never_green_at):
     """True when workflow has had a green run on main, False when GitHub says it never had, None when unread."""
-    t = now_ if now_ is not None else clock.time()
+    t = now_
     if workflow in (ever_green_record(store).get(o_r) or {}).get("flows", {}):
         return True
     green = _completed_green(runs)
@@ -179,11 +179,11 @@ def _job_green_in_window_or_history(store: Any, o_r: Any, workflow: Any, job: An
     return _job_green_in_history(store, o_r, workflow, job, cands, ci_runs=ci_runs) if seen is False else seen
 
 
-def job_ever_green(store, o_r, workflow, job, runs=(), now_=None, *, ci_runs, clock, never_green_at):
+def job_ever_green(store, o_r, workflow, job, runs, now_: float, *, ci_runs, clock, never_green_at):
     """True when job of (ever green) workflow concluded success in a run on main; False when it did in none of the runs
     read -- the snapshot's window, then the bounded look back through the workflow's green runs (a skipped job there is
     no evidence) --, every green one read; None (unknown, tracked) otherwise."""
-    t = now_ if now_ is not None else clock.time()
+    t = now_
     known = ((ever_green_record(store).get(o_r) or {}).get("jobs") or {}).get(workflow) or {}
     if any(job_matches(k, job) for k in known):
         return True
@@ -206,7 +206,7 @@ def _never_green_jobs(store: Any, o_r: Any, ob: Any, wf: Any, runs: Any, now_: A
     return None
 
 
-def red_never_green(store, o_r, ob, now_=None, *, ci_runs, clock, never_green_at):
+def red_never_green(store, o_r, ob, now_: float, *, ci_runs, clock, never_green_at):
     """Why observation ob is untracked ("never green: ..."), or None (tracked). Its workflow never green on main; or, a
     gate or outside red, every one of its jobs never green there."""
     if ob.get("red_kind") not in UNTRACKED_KINDS or not ob.get("workflow"):
@@ -220,7 +220,7 @@ def red_never_green(store, o_r, ob, now_=None, *, ci_runs, clock, never_green_at
     return _never_green_jobs(store, o_r, ob, wf, runs, now_, ci_runs=ci_runs, clock=clock, never_green_at=never_green_at)
 
 
-def red_split_untracked(store, o_r, obs, now_=None, *, ci_runs, clock, never_green_at):
+def red_split_untracked(store, o_r, obs, now_: float, *, ci_runs, clock, never_green_at):
     """(tracked obs, {key: (ob, why)} untracked): the observations of checks never green on main set apart."""
     tracked, untracked = {}, {}
     for key, ob in (obs or {}).items():
@@ -267,7 +267,7 @@ def red_untracked_list(store):
 def red_untracked_runs(store, o_r, units, *, ci_runs, clock, never_green_at):
     """{(workflow, run id): why} of the runs whose every red is untracked (ci-why and the status line leave them out)."""
     obs = red_obs_for(o_r, red_obs_of_units(units))
-    _tracked, untracked = red_split_untracked(store, o_r, obs, ci_runs=ci_runs, clock=clock, never_green_at=never_green_at)
+    _tracked, untracked = red_split_untracked(store, o_r, obs, clock.time(), ci_runs=ci_runs, clock=clock, never_green_at=never_green_at)
     runs = {}
     for ob in obs.values():
         k = (ob["workflow"], ob["run"].get("databaseId"))
@@ -275,7 +275,7 @@ def red_untracked_runs(store, o_r, units, *, ci_runs, clock, never_green_at):
     return {k: whys[0] for k, whys in runs.items() if all(whys)}
 
 
-def red_active_untracked(store, o_r, it, untracked, obs, now_=None, *, ci_runs, clock, never_green_at):
+def red_active_untracked(store, o_r, it, untracked, obs, now_: float, *, ci_runs, clock, never_green_at):
     """Why an open red is untracked now (its observation is, or its workflow/jobs were never green on main), else None.
     Only on a read observation (obs not None): an unknown never closes a red."""
     if obs is None or is_terminal("red", it["state"]):

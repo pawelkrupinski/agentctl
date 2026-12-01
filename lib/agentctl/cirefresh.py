@@ -26,7 +26,7 @@ def ci_state_refresh(o_r: str, write: bool = True, store: Any = None, *, clock: 
         snap["callable_only"] = sorted(main_callable_flows(o_r))  # their reds wait for red_callable_evidence
     snap.update(branches_snap(o_r, store, runs=runs))
     snap["latest"] = latest_decided(o_r, runs=runs)
-    snap["stuck"] = stuck_runs({**runs.main_runs_of(o_r).outside, **runs.main_runs_of(o_r).gate}, o_r=o_r, clock=clock, flow_bounds=flow_bounds, runs=runs)  # audit #8: undecided far past their workflow's p90
+    snap["stuck"] = stuck_runs({**runs.main_runs_of(o_r).outside, **runs.main_runs_of(o_r).gate}, clock.time(), o_r=o_r, clock=clock, flow_bounds=flow_bounds, runs=runs)  # audit #8: undecided far past their workflow's p90
     if write:
         ci_state_write(snap)
     return snap

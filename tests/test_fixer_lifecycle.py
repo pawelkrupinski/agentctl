@@ -192,7 +192,7 @@ class AttemptTest(CrashLoopBase):
         self.assertIn("NOT AN OWNER QUESTION", it["data"]["diagnosis"])
         owner = [e for e in self.escalate_events() if A.alert_route(
             {"verdict": (e.get("refs") or {}).get("verdict") or "", "kind": A.inbox_kind(
-                (e.get("refs") or {}).get("verdict") or "", True)})[0] == "owner"]
+                (e.get("refs") or {}).get("verdict") or "", True)}, None, A.epoch_now())[0] == "owner"]
         self.assertEqual(owner, [], "never the owner's: at most the deep tier's own escalation, to the fixers")
 
     def test_a_deep_red_re_offered_without_a_new_attempt_is_no_new_escalation(self):

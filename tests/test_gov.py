@@ -453,7 +453,7 @@ class GovernorTest(unittest.TestCase):
             A.main(["gov", "usage", "--job", "test", "--wall", "100", "--cpu", "600", "--load1", "1", "--meter", "tree"])
             for _ in range(2):
                 A.main(["gov", "usage", "--job", "test", "--wall", "100", "--cpu", "600", "--load1", "1"])
-        self.assertEqual([r["meter"] for r in A.gov_usage()], ["tree", "", ""])
+        self.assertEqual([r["meter"] for r in A.gov_usage(A.GOV_USAGE_DAYS, A.epoch_now())], ["tree", "", ""])
         self.assertIsNone(A.gov_measured_cores("test", machine_cores=12), "one metered run is not enough")
 
     def test_a_jobs_cores_come_from_its_measured_uncontended_runs(self):
@@ -472,7 +472,7 @@ class GovernorTest(unittest.TestCase):
         with contextlib.redirect_stdout(out):
             A.main(["gov", "usage", "--job", "compile", "--wall", "100", "--cpu", "250", "--load1", "2"])
         self.assertIn("compile: 2.5 cores", out.getvalue())
-        self.assertEqual([r["cores"] for r in A.gov_usage()], [2.5])
+        self.assertEqual([r["cores"] for r in A.gov_usage(A.GOV_USAGE_DAYS, A.epoch_now())], [2.5])
 
     def test_the_admission_records_cores_what_it_waited_on_and_its_end(self):
         for _ in range(3):

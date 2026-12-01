@@ -120,7 +120,7 @@ class CiWhyTest(FakeForge):
         self.assertNotIn("[test]", out)
         self.assertNotIn("TEST FAILURE", out)
         self.assertIn("[infra] leg (spain)", out)
-        sigs = A.run_sigs("pawelkrupinski/movies", {"databaseId": 39, "number": 19}, "Identity model convergence")
+        sigs = A.run_sigs("pawelkrupinski/movies", {"databaseId": 39, "number": 19}, "Identity model convergence", A.epoch_now())
         self.assertEqual({(x["job"], x["kind"]) for x in sigs},
                          {("leg (spain)", "infra"), ("verdict complete", "incomplete")})
         self.assertFalse(A.sigs_no_verdict(sigs), "the leg's failure is a red as ever")
@@ -151,13 +151,13 @@ class CiWhyTest(FakeForge):
                       out)
         self.assertNotIn("Nightly stress", out)  # green again
 
-    def test_the_red_age_reads_the_process_clock_never_an_environment_variable(self):
-        """Review 2026-11-26 (B 4): age_since read $AGENTCTL_NOW in production code, a test seam beside the wired clock."""
-        import datetime as dt
+    def test_the_red_age_is_the_given_time_never_an_environment_variable(self):
+        """Review 2026-11-26 (B 4): age_since read $AGENTCTL_NOW in production code, a test seam beside the wired clock;
+        2026-11-30: it takes the unit of work's time as a required parameter."""
         os.environ["AGENTCTL_NOW"] = "2030-01-01T00:00:00Z"
         try:
-            since = A.iso_at(A.epoch_now() - 7 * 60)
-            self.assertEqual(A.age_since(since), A.age_since(since, dt.datetime.fromtimestamp(A.epoch_now(), dt.timezone.utc)))
+            now = A.epoch_now()
+            self.assertEqual(A.age_since(A.iso_at(now - 7 * 60), now), "7m")
         finally:
             del os.environ["AGENTCTL_NOW"]
 
@@ -436,10 +436,10 @@ class CiWhyTest(FakeForge):
         red = run(39, 19, "Identity model convergence", "identity-model-convergence.yml", conclusion="failure")
         A.write_json(A.reds_dir("runsig", "39.json"), {"run": 39, "number": 19, "workflow": "Identity model convergence",
                                                        "sigs": [{"job": "preflight", "kind": "test", "line": "x", "sig": "s"}]})
-        self.assertEqual([s["kind"] for s in A.run_sigs("pawelkrupinski/movies", red, "Identity model convergence")], ["infra"])
+        self.assertEqual([s["kind"] for s in A.run_sigs("pawelkrupinski/movies", red, "Identity model convergence", A.epoch_now())], ["infra"])
         A.write_json(A.reds_dir("runsig", "39.json"), {**A.read_record(A.reds_dir("runsig", "39.json")),
                                                        "sigs": [{"job": "preflight", "kind": "cached", "line": "x", "sig": "s"}]})
-        self.assertEqual([s["kind"] for s in A.run_sigs("pawelkrupinski/movies", red, "Identity model convergence")], ["cached"],
+        self.assertEqual([s["kind"] for s in A.run_sigs("pawelkrupinski/movies", red, "Identity model convergence", A.epoch_now())], ["cached"],
                          "the same classifier's record is read, not the run again")
 
     def test_a_check_failing_only_on_the_proxy_being_down_is_infra(self):
@@ -593,9 +593,9 @@ class CachedGateTest(CiWhyTest):
         self.assertIn("green", out)
 
     def test_publish_is_atomic_and_refuses_unread(self):
-        A.publish_gate_summary("a/b", "gate UNREAD (x)")
+        A.publish_gate_summary("a/b", "gate UNREAD (x)", A.epoch_now())
         self.assertFalse(os.path.exists(self.gs))
-        A.publish_gate_summary("a/b", "gate green")
+        A.publish_gate_summary("a/b", "gate green", A.epoch_now())
         self.assertEqual(A.gate_summary_line(A.state_read().get("summary") or {}, "a/b")[1], "gate green")
         self.assertEqual(sorted(os.listdir(os.path.dirname(self.gs))), ["state.json", "state.json.lock"])
 

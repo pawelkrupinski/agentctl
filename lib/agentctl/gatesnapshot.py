@@ -14,6 +14,6 @@ def gate_snapshot(o_r: str, repo: str, store: Any, *, clock: Clock, flow_bounds:
     """ONE read of GitHub per cycle; everything the cycle publishes reads this snapshot. The pinned recording is
     refreshed with it (what PREDICTS MAIN RED compares a branch run's recording with) and the state file written."""
     snap = ci_state_refresh(o_r, write=False, store=store, clock=clock, flow_bounds=flow_bounds, runs=runs)
-    refresh_pinned_recording(o_r, repo, store, ran_at)
+    refresh_pinned_recording(o_r, repo, store, ran_at, clock.time())
     ci_state_write(snap)
     return snap

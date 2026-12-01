@@ -80,13 +80,13 @@ def stuck_child(lists: dict[str, Any], name: str, since: float) -> str | None:
     return None
 
 
-def stuck_runs(lists: dict[str, Any], now_: float | None = None, o_r: Any = None, jobs_of: Any = None, queue: Any = None, history_of: Any = None, timeout_of: Any = None, *, clock: TimeSource, flow_bounds: dict[Any, Any], runs: CiRuns) -> list[dict[str, Any]]:
+def stuck_runs(lists: dict[str, Any], now_: float, o_r: Any = None, jobs_of: Any = None, queue: Any = None, history_of: Any = None, timeout_of: Any = None, *, clock: TimeSource, flow_bounds: dict[Any, Any], runs: CiRuns) -> list[dict[str, Any]]:
     """[{name, run, age, limit[, queued | waits_on]}]: per workflow, its undecided runs older than its stuck limit
     (stuck_limit). A run's age counts from its first job's start (Convergence bisect #2385, run 3568: an hour queued
     behind a measurement holding every `measure` slot was called a stuck red): a run whose unfinished jobs all wait,
     only on labels whose every runner is up with all slots busy, carries `queued`; one waiting on a run it dispatched,
     `waits_on`. Neither is a red."""
-    t = now_ if now_ is not None else clock.time()
+    t = now_
     jobs_of = jobs_of or (lambda r: run_jobs(o_r, r, runs=runs))
     if history_of is None and o_r:
         history_of = lambda name: stuck_history(o_r, name, runs)  # noqa: E731

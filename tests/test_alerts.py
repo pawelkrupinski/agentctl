@@ -395,10 +395,10 @@ class ClearedOwnerAlertTest(AlertBase):
         hold, an explorer flip...) closes, acked with why, once that item is in a terminal state or gone."""
         quoted = ("red c494fec65b9d (Main #2128) went RED BLOCKED ON OWNER (inbox ev3602, 'WAITING ON YOU: either "
                   "design and measure...') and 13 min later RED ESCALATE")  # the quote routes it to the owner
-        it = A.issue_open(self.st, "A red parked on the owner is offered back: " + quoted, "session 8de717dc")
+        it = A.issue_open(self.st, "A red parked on the owner is offered back: " + quoted, "session 8de717dc", None, A.epoch_now())
         A.Clock().sleep(1)  # the second issue is the later one: the weekly escalation takes them oldest first
         open_one = A.issue_open(self.st, "Still open: a fixer read 'WAITING ON YOU: accept Hen as known-wrong' as no "
-                                "decision", "session x")
+                                "decision", "session x", None, A.epoch_now())
         t = A.epoch_now() + 8 * 86400
         for n in range(2):  # the reconciler's weekly escalation, one issue a pass
             A.Clock().sleep(1)  # the escalated one re-enters `open` later than the other, which is the next one due

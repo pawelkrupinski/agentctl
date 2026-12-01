@@ -40,7 +40,7 @@ class LanderRecordTest(Base):
                                    "command": "~/bin/agentctl land"}}]}}])
         idle = self.transcript(f"{sid}/subagents/agent-idle.jsonl", [{"cwd": "/wt2"}])  # recent, but never landed
         self.assertTrue(os.path.exists(idle))
-        self.assertEqual(A.lander_transcript(sid), (sub, "abc123"))
+        self.assertEqual(A.lander_transcript(sid, A.epoch_now()), (sub, "abc123"))
         os.environ["CLAUDE_CODE_SESSION_ID"] = sid
         rec = A.lander_record(self.r.path)
         self.assertEqual((rec["session"], rec["agent"], rec["transcript"], rec["session_cwd"]), (sid, "abc123", sub, "/wt"))
@@ -49,10 +49,10 @@ class LanderRecordTest(Base):
 
     def test_a_top_level_session_is_its_own_transcript_and_none_without_a_session(self):
         p = self.transcript("sess-2.jsonl", [{"cwd": "/w"}, {"m": "agentctl land"}])
-        self.assertEqual(A.lander_transcript("sess-2"), (p, None))
+        self.assertEqual(A.lander_transcript("sess-2", A.epoch_now()), (p, None))
         self.transcript("sess-3/subagents/agent-old.jsonl", [{"m": "agentctl land"}], age=3600)  # long ago: not it
         q = self.transcript("sess-3.jsonl", [{"cwd": "/w"}], age=3600)
-        self.assertEqual(A.lander_transcript("sess-3"), (q, None))
+        self.assertEqual(A.lander_transcript("sess-3", A.epoch_now()), (q, None))
         os.environ.pop("CLAUDE_CODE_SESSION_ID", None)
         rec = A.lander_record(self.r.path)
         self.assertIsNone(rec["session"])
@@ -75,7 +75,7 @@ class LanderRecordTest(Base):
                         [{"cwd": "/orchestrator"}, {"type": "user", "message": {"content": [
                             {"type": "tool_result", "content": "agentctl land  # queues the change"}]}},
                          self.bash_call("grep -n land ~/bin/AGENTCTL.md")])
-        self.assertEqual(A.lander_transcript(sid, worktree="/wt-dev", ancestry=[]), (lander, "lander"))
+        self.assertEqual(A.lander_transcript(sid, A.epoch_now(), worktree="/wt-dev", ancestry=[]), (lander, "lander"))
 
     def test_the_land_call_this_process_runs_under_wins_over_another_subagents_land(self):
         """Two subagents of a session both ran `agentctl land`: the one whose Bash command is this process's parent
@@ -85,15 +85,15 @@ class LanderRecordTest(Base):
                                [{"cwd": "/o"}, self.bash_call("cd /wt-a && ~/bin/agentctl land 2>&1 | tail -3")], age=90)
         self.transcript(f"{sid}/subagents/agent-other.jsonl", [{"cwd": "/o"}, self.bash_call("cd /wt-b && ~/bin/agentctl land")])
         shell = "/bin/zsh -c source snap.sh && eval 'cd /wt-a && ~/bin/agentctl land 2>&1 | tail -3' < /dev/null"
-        self.assertEqual(A.lander_transcript(sid, worktree="/elsewhere", ancestry=[shell]), (mine, "mine"))
-        self.assertEqual(A.lander_transcript(sid, worktree="/wt-b", ancestry=[]),
+        self.assertEqual(A.lander_transcript(sid, A.epoch_now(), worktree="/elsewhere", ancestry=[shell]), (mine, "mine"))
+        self.assertEqual(A.lander_transcript(sid, A.epoch_now(), worktree="/wt-b", ancestry=[]),
                          (os.path.join(self.projects, "-proj", sid, "subagents", "agent-other.jsonl"), "other"))
 
     def test_land_status_is_not_a_land(self):
         sid = "sess-6"
         main = self.transcript(f"{sid}.jsonl", [{"cwd": "/o"}], age=5)
         self.transcript(f"{sid}/subagents/agent-watcher.jsonl", [{"cwd": "/o"}, self.bash_call("~/bin/agentctl land status")])
-        self.assertEqual(A.lander_transcript(sid, worktree="/wt", ancestry=[]), (main, None))
+        self.assertEqual(A.lander_transcript(sid, A.epoch_now(), worktree="/wt", ancestry=[]), (main, None))
 
     def test_ps_escapes_in_the_parent_shell_are_read_back(self):
         """ps prints a newline as \\012 and the eval wrapper quotes ' as '"'"'."""

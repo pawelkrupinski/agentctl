@@ -2,7 +2,6 @@
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
 from typing import Any
-from agentctl.clock import epoch_now
 from agentctl.store import StoreUnavailable
 from agentctl.cistate import state_read, state_update
 from agentctl.remotestore import RemoteStore
@@ -17,9 +16,8 @@ STATUS_LIVE_AFTER = 30   # s: a mirror of ci-runner's /v1/state older than this 
 STORE_UNREACHABLE_AFTER = 60  # s without a good read of ci-runner's /v1/state: the line says STORE UNREACHABLE
 
 
-def note_store_error(e, t=None):
+def note_store_error(e, t: float):
     """The remote store did not answer: kept in state.json (since when, why) for the status line."""
-    t = t if t is not None else epoch_now()
     prev = state_read().get("store_error") or {}
     state_update(store_error={"since": prev.get("since") or t, "at": t, "why": str(e).replace("agentctl: ", "")[:200]})
 
@@ -49,12 +47,12 @@ def port_open(port, host="127.0.0.1", timeout=2.0):
         return False
 
 
-def mirror_state(st: Any, now_: float | None = None) -> None:
+def mirror_state(st: Any, now_: float) -> None:
     """ci-runner's /v1/state copied into the laptop's state.json (with fetched_at): the status line reads it."""
     try:
         snap = st.state()
     except StoreUnavailable as e:
         note_store_error(e, now_)
         raise
-    state_update(**{**snap, "fetched_at": now_ if now_ is not None else epoch_now(), "store_error": None})
+    state_update(**{**snap, "fetched_at": now_, "store_error": None})
     return snap

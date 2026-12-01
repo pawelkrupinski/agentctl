@@ -451,6 +451,7 @@ class SyncStepsTest(unittest.TestCase):
                      "reconcile_alerts", "network_watch", "tunnel_watch", "mirror_state", "flush_outbox",
                      "drain_event_log"):
             case.fake(name, lambda rng, *a, **k: rng.choice([None, 1]))
+        case.fake("epoch_now", lambda rng: NOW)
         recovery = case.recorded("maybe_recovery_tick", lambda rng, *a, **k: rng.choice([None, 1]))
         case.put("maybe_recovery_tick", lambda store, registry, now, ran_at, inbox=None: recovery(store, now))  # as recorded before the registry
         for name in ("trust_asks", "close_landed_worktrees", "migrate_local_queue", "close_landed_changes", "answer_regen_holds",
@@ -620,7 +621,7 @@ class RefreshPinnedTest(unittest.TestCase):
                   "{{", json.dumps({"pins": {}})]
         st = Probe(case, "st", meta_get=lambda rng, k, d=None: raising(rng, 0.1, rng.choice(stored)),
                    meta_set=lambda rng, k, v: raising(rng, 0.2, None))
-        return ("o/r", "/repo", st, {"pins": tried}, r.choice([None, NOW]), r.random() < 0.3, r.choice([None, "server", "sync"]))
+        return ("o/r", "/repo", st, {"pins": tried}, NOW, r.random() < 0.3, r.choice([None, "server", "sync"]))
 
     def test_refresh_pinned_recording(self):
         def run(A):

@@ -144,12 +144,11 @@ def _verify_due(e: dict[str, Any], t: float) -> bool:
     return bool(e.get("verify")) and e.get("status") in ("queued", "checking") and not float(e.get("retry_after") or 0) > t
 
 
-def classify_change(e: dict[str, Any], facts: dict[str, Any], t: float | None = None, repo: str | None = None, store: Any = None, *, clock: TimeSource, runs: RunsReader, production: dict[str, bool], identity_known: dict[Any, Any], inbox: InboxSink) -> dict[str, Any]:
+def classify_change(e: dict[str, Any], facts: dict[str, Any], t: float, repo: str | None = None, store: Any = None, *, clock: TimeSource, runs: RunsReader, production: dict[str, bool], identity_known: dict[Any, Any], inbox: InboxSink) -> dict[str, Any]:
     """THE KIND of change entry e (or an item's data) under facts (queue_facts). Its red fix and gate fix are THE
     RED-LANDING RULE's (redland.may_land_on_red): with repo, read from the entry's commits' counting trailers. repo: also
     ask whether a queued change is an identity change (batch.identity_change, cached per entry and head) when nothing
     else already keeps it out of a backlog batch; otherwise `identity` is None (unasked)."""
-    t = t if t is not None else clock.time()
     landing = may_land_on_red(facts, e, repo, store=store, runs=runs, production=production, inbox=inbox)
     names, reds = landing.names, list(landing.reds)
     red_fix, gate_fix = landing.red_fix, landing.gate_fix

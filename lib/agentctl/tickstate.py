@@ -53,5 +53,5 @@ def write_snapshot(d: str, store: Any, restarts: dict[str, Any]) -> None:
     t, version, rev = epoch_now(), code_version(), start_rev(restarts)
     items = _snapshot_items(st)
     asks = owner_asks(st) if "red" in MACHINES else []  # THE OWNER'S PENDING DECISIONS (ask.py)
-    hold = land_hold(st)
+    hold = land_hold(st, t)
     state_update(**tick_snapshot(rows, items, asks, hold, t, version, rev))

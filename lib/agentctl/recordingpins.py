@@ -2,7 +2,6 @@
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
 from agentctl.statefile import read_record, write_json
-from agentctl.clock import epoch_now
 from agentctl.redknobs import knob_pinned_recording
 from agentctl.core import git, host_role, print_error, remote
 from agentctl.agewords import fmt_age
@@ -85,13 +84,13 @@ def store_pins(rec, st):
     return rec
 
 
-def refresh_pinned_recording(o_r, repo, st, ran_at, now_ = None, force: bool = False, role = None):
+def refresh_pinned_recording(o_r, repo, st, ran_at, now_: float, force: bool = False, role = None):
     """The convergence pins, never fatal. The reconciler (role server) copies the store's record into its cache and
     never reads release assets itself. The laptop (local, or the sync in remote-store mode) re-reads them from the
     release at most every PIN_REFRESH s (PIN_RETRY s after a failure) with the token it holds, and writes them into the
     store; pins read but not yet stored (the store did not answer) are stored at the next call. ran_at: the process's
     throttles (Caches.ran_at), "pins" when a re-read was last tried."""
-    t = now_ if now_ is not None else epoch_now()
+    t = now_
     rec = read_record(pinned_path()) or {}
     if (role or host_role()) == "server":
         return _server_pins(st, rec)
@@ -132,12 +131,12 @@ def _reread_pins(o_r, repo, st, rec, t):
     return store_pins(rec, st)
 
 
-def pins_status(rec = None, now_ = None):
+def pins_status(rec, now_: float):
     """`status`'s line for the pins: which, from which release, and how old (STALE past PIN_STALE)."""
     rec = read_record(pinned_path()) if rec is None else rec
     if not (rec or {}).get("pins"):
         return "pins: unread (the laptop's processor reads them from the release and stores them)"
-    age = (now_ if now_ is not None else epoch_now()) - float(rec.get("at") or 0)
+    age = now_ - float(rec.get("at") or 0)
     runs = "/".join(sorted(set(rec["pins"].values()), key=lambda x: int(x) if x.isdigit() else 0))
     line = f"pins: {runs} ({rec.get('tag')}), read {fmt_age(age)} ago"
     if age > PIN_STALE:

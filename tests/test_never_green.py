@@ -32,7 +32,7 @@ class NeverGreenTest(RedsBase):
         return [it for it in self.st.items("red") if it["data"]["workflow"] == "Alert backtest"]
 
     def summary(self):
-        return A.ci_why(MOVIES, summary=True, snap=A.ci_state_load(MOVIES), store=A.process_store(), runs=case_context().runs, clock=case_context().clock, retired=case_context().caches.retired, missing_row_said=case_context().caches.missing_row_said, never_green_at=case_context().caches.never_green_at)[1]
+        return A.ci_why(MOVIES, summary=True, snap=A.ci_state_load(MOVIES, A.epoch_now()), store=A.process_store(), runs=case_context().runs, clock=case_context().clock, retired=case_context().caches.retired, missing_row_said=case_context().caches.missing_row_said, never_green_at=case_context().caches.never_green_at)[1]
 
     def test_a_never_green_workflows_red_is_untracked_until_its_first_green_run(self):
         self.backtest((903, 3, "failure"), (902, 2, "failure"), (901, 1, "failure"))

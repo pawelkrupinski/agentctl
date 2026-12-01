@@ -40,11 +40,11 @@ class DispatchSteps:
         """The convergence pins read with the owner's token the processor holds and written into the store: the
         reconciler on ci-runner reads them from there (ci-lander may not read releases). Bounded: a network read."""
         if not run_bounded("pins", lambda: refresh_pinned_recording(self.o_r, self.repo, self.store, self.ran_at,
-                                                                    role="sync"), knob_step_bound(), self.threads):
+                                                                    self.now(), role="sync"), knob_step_bound(), self.threads):
             print_error("pinned recording: still reading from an earlier cycle")
 
     def explorer(self) -> None:
-        if not run_bounded("drift explorer", lambda: print_errors(explorer_tick(self.o_r, self.repo, self.store)),
+        if not run_bounded("drift explorer", lambda: print_errors(explorer_tick(self.o_r, self.repo, self.store, self.now())),
                            knob_step_bound(), self.threads):
             print_error("drift explorer: still running from an earlier cycle")
 

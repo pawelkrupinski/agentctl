@@ -3,8 +3,8 @@
 # lands only in a commit carrying the kind's trailer (`Typing:`). CLAUDE.md, "The ratchets".
 limit	pyright-errors	0
 pyright-errors	alertclear	19
-pyright-errors	alertroute	55
-pyright-errors	alerts	78
+pyright-errors	alertroute	51
+pyright-errors	alerts	76
 pyright-errors	ask	38
 pyright-errors	authorliveness	10
 pyright-errors	backfillexact	1
@@ -41,7 +41,7 @@ pyright-errors	branches	15
 pyright-errors	branchinputs	28
 pyright-errors	branchreds	7
 pyright-errors	branchreport	5
-pyright-errors	branchroute	8
+pyright-errors	branchroute	6
 pyright-errors	branchsettle	6
 pyright-errors	buildview	39
 pyright-errors	changefields	15
@@ -101,7 +101,7 @@ pyright-errors	gatepublish	37
 pyright-errors	gating	24
 pyright-errors	generated	45
 pyright-errors	generatedregen	24
-pyright-errors	ghapp	46
+pyright-errors	ghapp	44
 pyright-errors	ghtally	1
 pyright-errors	gov	28
 pyright-errors	govbudget	6
@@ -192,7 +192,7 @@ pyright-errors	ownerleases	47
 pyright-errors	owners	4
 pyright-errors	ownerturnprompt	16
 pyright-errors	ownerworktree	13
-pyright-errors	park	36
+pyright-errors	park	33
 pyright-errors	policy	23
 pyright-errors	prepushcheck	87
 pyright-errors	pressure	8
@@ -212,10 +212,10 @@ pyright-errors	queuepushrun	1
 pyright-errors	queuepushstep	2
 pyright-errors	queuerecheck	108
 pyright-errors	queueslots	55
-pyright-errors	queuesubmit	25
+pyright-errors	queuesubmit	23
 pyright-errors	queueuntil	15
 pyright-errors	queueverifying	17
-pyright-errors	recordingpins	56
+pyright-errors	recordingpins	52
 pyright-errors	recovery	18
 pyright-errors	recoveryprobes	9
 pyright-errors	red	26
@@ -286,7 +286,7 @@ pyright-errors	redtickrun	111
 pyright-errors	redunblock	9
 pyright-errors	redunits	40
 pyright-errors	redunkicked	34
-pyright-errors	reduntracked	147
+pyright-errors	reduntracked	137
 pyright-errors	redvault	16
 pyright-errors	redvaultask	2
 pyright-errors	redverifyslot	67
@@ -315,7 +315,7 @@ pyright-errors	statemachines	13
 pyright-errors	stats	76
 pyright-errors	statsepisodes	12
 pyright-errors	statsrecords	4
-pyright-errors	status	26
+pyright-errors	status	24
 pyright-errors	statusagents	48
 pyright-errors	statusendpoint	17
 pyright-errors	statusfixers	16
@@ -328,7 +328,7 @@ pyright-errors	storeapi	54
 pyright-errors	storeauth	20
 pyright-errors	storecmd	5
 pyright-errors	storemetrics	8
-pyright-errors	storestate	12
+pyright-errors	storestate	10
 pyright-errors	storetoken	31
 pyright-errors	strandedchanges	13
 pyright-errors	stuckruns	1

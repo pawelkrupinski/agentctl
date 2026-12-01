@@ -133,7 +133,7 @@ class LandHoldRaceTest(unittest.TestCase):
                 self.st.open_singleton = real
                 with self.st.db() as c:
                     c.execute("UPDATE items SET deadline=0 WHERE id=?", (got[0]["id"],))
-                A.land_hold(self.st)  # the other holder's tick: expired
+                A.land_hold(self.st, A.epoch_now())  # the other holder's tick: expired
             return got
         self.st.open_singleton = found_then_it_expires
         again = A.land_hold_set(self.st, 7200, "second", "h1")

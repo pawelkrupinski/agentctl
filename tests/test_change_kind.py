@@ -29,7 +29,7 @@ class ChangeKindTest(unittest.TestCase):
         it = self.st.item("red", "r-closed")
         self.st.transition("red", "r-closed", "cleared", it["version"], event={"cause": "agent"})
         facts = A.queue_facts({"7"}, self.st)
-        k = A.classify_change({"fixes": ["#6", "7", "8", "9", "404"]}, facts, clock=case_context().clock, runs=case_context().runs, production=case_context().caches.production, identity_known=case_context().caches.identity_known, inbox=case_context().inbox)
+        k = A.classify_change({"fixes": ["#6", "7", "8", "9", "404"]}, facts, A.epoch_now(), clock=case_context().clock, runs=case_context().runs, production=case_context().caches.production, identity_known=case_context().caches.identity_known, inbox=case_context().inbox)
         self.assertEqual(k["reds"], [{"name": "6", "red": "r-out", "kind": "outside"},
                                      {"name": "7", "red": None, "kind": "gate"},
                                      {"name": "8", "red": "r-flake", "kind": "flake"}])
@@ -40,7 +40,7 @@ class ChangeKindTest(unittest.TestCase):
 
     def test_a_trailer_naming_only_closed_or_unknown_reds_is_an_ordinary_change(self):
         """Before: the backlog batch put ANY change with a `Fixes-Red:` first (`0 if e.get("fixes")`)."""
-        k = A.classify_change({"fixes": ["404"], "status": "queued"}, A.queue_facts(set(), self.st), clock=case_context().clock, runs=case_context().runs, production=case_context().caches.production, identity_known=case_context().caches.identity_known, inbox=case_context().inbox)
+        k = A.classify_change({"fixes": ["404"], "status": "queued"}, A.queue_facts(set(), self.st), A.epoch_now(), clock=case_context().clock, runs=case_context().runs, production=case_context().caches.production, identity_known=case_context().caches.identity_known, inbox=case_context().inbox)
         self.assertEqual((k["red_fix"], k["gate_fix"], k["priority"], k["backlog_batch"]),
                          (False, False, "ordinary", None))
 
@@ -67,20 +67,20 @@ class ChangeKindTest(unittest.TestCase):
         self.st.put_item("red", "k8", "leased", {"key": "k8", "workflow": "Main", "gate": True, "red_kind": "test",
                                                 "job": "Unit tests", "line": "Failed: A", "runs": ["8"]})
         facts = A.queue_facts({"8"}, self.st)
-        by = lambda n: A.classify_change({"fixes": [n]}, facts, clock=case_context().clock, runs=case_context().runs, production=case_context().caches.production, identity_known=case_context().caches.identity_known, inbox=case_context().inbox)
+        by = lambda n: A.classify_change({"fixes": [n]}, facts, A.epoch_now(), clock=case_context().clock, runs=case_context().runs, production=case_context().caches.production, identity_known=case_context().caches.identity_known, inbox=case_context().inbox)
         self.assertTrue(by("7")["gate_fix"], "a run of the same episode and signature")
         self.assertFalse(by("6")["red_fix"], "a run failing another way")
         self.assertFalse(by("4")["red_fix"], "a run of the older episode")
 
     def test_the_gate_decides_with_the_gate_s_reds_alone(self):
         self.red("r-out", ["6"])
-        k = A.classify_change({"fixes": ["6"]}, A.queue_facts(set(), self.st), clock=case_context().clock, runs=case_context().runs, production=case_context().caches.production, identity_known=case_context().caches.identity_known, inbox=case_context().inbox)
+        k = A.classify_change({"fixes": ["6"]}, A.queue_facts(set(), self.st), A.epoch_now(), clock=case_context().clock, runs=case_context().runs, production=case_context().caches.production, identity_known=case_context().caches.identity_known, inbox=case_context().inbox)
         self.assertEqual((k["red_fix"], k["gate_fix"]), (True, False), "a red fix, no gate red's fix: it may still wait")
 
     def test_why_a_change_may_not_join_a_batch(self):
         facts = A.gate_facts(set())
-        why = lambda **e: (A.classify_change({"status": "queued", **e}, facts, clock=case_context().clock, runs=case_context().runs, production=case_context().caches.production, identity_known=case_context().caches.identity_known, inbox=case_context().inbox)["backlog_batch"],
-                           A.classify_change({"status": "checked", **e}, facts, clock=case_context().clock, runs=case_context().runs, production=case_context().caches.production, identity_known=case_context().caches.identity_known, inbox=case_context().inbox)["push_batch"])
+        why = lambda **e: (A.classify_change({"status": "queued", **e}, facts, A.epoch_now(), clock=case_context().clock, runs=case_context().runs, production=case_context().caches.production, identity_known=case_context().caches.identity_known, inbox=case_context().inbox)["backlog_batch"],
+                           A.classify_change({"status": "checked", **e}, facts, A.epoch_now(), clock=case_context().clock, runs=case_context().runs, production=case_context().caches.production, identity_known=case_context().caches.identity_known, inbox=case_context().inbox)["push_batch"])
         self.assertEqual(why(no_batch=True), ("no-batch", "no-batch"))
         self.assertEqual(why(batch_alone="regen"), ("batch-alone: regen", "batch-alone: regen"))
         self.assertEqual(why(push_alone="drift"), (None, "push-alone: drift"))

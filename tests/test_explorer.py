@@ -32,7 +32,7 @@ class ExplorerTest(unittest.TestCase):
 
     def tick(self, fetch=None):
         self.t += 7200
-        return A.explorer_tick("o/movies", self.repo, st=self.st, now_=self.t, filer=self.filer,
+        return A.explorer_tick("o/movies", self.repo, st=self.st, t=self.t, filer=self.filer,
                                fetch=fetch or (lambda o, tag, name: self.asset))
 
     def test_new_flip_files_one_item_and_one_change(self):
@@ -78,7 +78,7 @@ class ExplorerTest(unittest.TestCase):
         self.asset = HEAD.encode()
         self.tick()
         self.assertEqual(self.filed, [])
-        r = A.explorer_tick("o/movies", self.repo, st=self.st, now_=self.t + 10, filer=self.filer,
+        r = A.explorer_tick("o/movies", self.repo, st=self.st, t=self.t + 10, filer=self.filer,
                             fetch=lambda *a: (HEAD + ROW).encode())
         self.assertEqual((r, self.filed), ([], []))
 

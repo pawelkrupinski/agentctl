@@ -64,9 +64,8 @@ def landed_release_why(u: Any, repo: Any, store: Any) -> Any:
     return (u.get("change") and landed_change_why(store, u["change"])) or (u.get("commit") and landed_commit_why(repo, u["commit"])) or None
 
 
-def park_release_why(m, repo, store, t=None):
+def park_release_why(m, repo, store, t: float):
     """Why mark m's condition is met now, else None (unread: None -- the mark stands)."""
-    t = epoch_now() if t is None else t
     u = m.get("until") or {}
     if u.get("kind") == "date":
         return f"its date {u['at']} passed" if t >= float(u.get("epoch") or 0) else None
@@ -122,9 +121,8 @@ def parked_long(m: Any, t: Any) -> bool:
     return bool(t - float(m.get("at") or t) >= knob_park_digest_days() * 86400)
 
 
-def park_duty(repo, store, dry_run=False, now_=None, *, inbox: InboxSink):
+def park_duty(repo, store, dry_run, t: float, *, inbox: InboxSink):
     """One maintain pass over the parks: a met condition releases its mark; the weekly digest of the old ones."""
-    t = epoch_now() if now_ is None else now_
     marks = parked_marks()
     did, old = [], []
     for wt, m in sorted(marks.items()):

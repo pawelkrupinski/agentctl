@@ -53,7 +53,7 @@ class ExplorerTickTest(unittest.TestCase):
                    transition=lambda rng, *a: raising(rng, 0.1, None, SystemExit))
         filer = lambda o_r, repo, new, t: raising(r, 0.1, r.choice([None, "/wt/e", ""]))  # noqa: E731
         fetch = r.choice([None, lambda o_r, tag, asset: raising(r, 0.1, "raw", SystemExit)])
-        return (case_log_wrap(case, "o/r", "/repo", st, r.choice([None, NOW]), r.random() < 0.3, fetch, filer))
+        return (case_log_wrap(case, "o/r", "/repo", st, NOW, r.random() < 0.3, fetch, filer))
 
     def test_explorer_tick(self):
         check(self, "explorer_tick", self.build, lambda A: lambda *a: A.explorer_tick(*a), 3000)
@@ -106,7 +106,7 @@ class SweepLandRefsTest(unittest.TestCase):
         swept = r.choice([0.0, NOW - 5, NOW - 9999])
         items = [{"id": r.choice(ids), "state": r.choice(["landed", "queued", "dead"])} for _ in range(r.randint(0, 3))]
         st = Probe(case, "store", items=lambda rng, typ: raising(rng, 0.1, items))
-        return ("/repo", "/d", st, {"land refs": swept}, r.choice([None, NOW]))
+        return ("/repo", "/d", st, {"land refs": swept}, NOW)
 
     def test_sweep(self):
         check(self, "sweep_land_refs", self.build, lambda A: A.sweep_land_refs, 4000)
@@ -333,7 +333,7 @@ class WriteSnapshotTest(unittest.TestCase):
         case.fake("revert_brief", lambda rng, i: {"rb": i["id"]})
         case.put("HOLD_SHOWN", ("hold", "waiting"))
         case.fake("hold_row", lambda rng, h: {"h": h})
-        case.fake("land_hold", lambda rng, st: "LH")
+        case.fake("land_hold", lambda rng, st, t: "LH")
         case.fake("owner_asks", lambda rng, st: ["ask"])
         rows = [{"worktree": f"/w{i}", "state": r.choice(["waiting", "queued"])} for i in range(r.randint(0, 3))]
         case.fake("change_rows", lambda rng, st: rows)

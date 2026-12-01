@@ -215,10 +215,9 @@ def _condition_opened(rec: Any, condition: Any) -> Any:
     return (condition or {}).get("opened_at") or rec.get("first_at") or rec.get("at")
 
 
-def alert_route(rec, st=None, t=None, red=None, condition=None):
+def alert_route(rec, st, t: float, red=None, condition=None):
     """(audience, item) of an inbox record. st: the store to judge reds by (None: judge by the record alone);
     condition: the open condition's data when the record is a condition's entry."""
-    t = epoch_now() if t is None else t
     kind = alert_kind_of(rec)
     item = alert_item(rec)
     stated = _stated_audience(rec, kind)
@@ -233,7 +232,7 @@ def alert_route(rec, st=None, t=None, red=None, condition=None):
 
 def alert_audience(rec):
     """An entry's audience: its stamp, else routed by the record alone (an entry written before the model)."""
-    return rec.get("audience") or alert_route(rec)[0]
+    return rec.get("audience") or alert_route(rec, None, epoch_now())[0]
 
 
 def alert_tier(rec, red):
@@ -254,10 +253,10 @@ def _condition_audience(rec: Any, it: Any, t: Any) -> Any:
     d = (it or {}).get("data") or {}
     rec["verdict"] = d.get("text") or rec["verdict"]
     rec["kind"] = d.get("kind") or rec["kind"]
-    return alert_route(rec, t=t, condition=d)[0] if rec["kind"] in CONDITION_KINDS else "owner"
+    return alert_route(rec, None, t, condition=d)[0] if rec["kind"] in CONDITION_KINDS else "owner"
 
 
-def event_audience(st, ev, it, t=None):
+def event_audience(st, ev, it, t: float):
     """The audience of a store event (the notifier's question): routed like the inbox entry it projects."""
     rec = _event_record(ev)
     if ev.get("item_type") == "red":

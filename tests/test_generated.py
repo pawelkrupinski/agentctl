@@ -415,7 +415,7 @@ class GeneratedQueueTest(test_backlog_batch.BacklogBatchTest):
         told = [ev for ev in A.process_store().item_events("change", eid) if ev["kind"] == "regen.escalate"]
         self.assertEqual(len(told), 1, "escalated once")
         self.assertEqual(told[0]["severity"], "escalate")
-        self.assertEqual(A.event_audience(A.process_store(), told[0], A.process_store().item("change", eid)), "owner")
+        self.assertEqual(A.event_audience(A.process_store(), told[0], A.process_store().item("change", eid), A.epoch_now()), "owner")
         self.assertIn(f"REGEN HELD {eid}", told[0]["text"])
         self.assertIn(BASELINE, told[0]["text"])
         self.assertIn(f"`cd {wt} && ~/bin/agentctl land`", told[0]["text"])

@@ -60,11 +60,6 @@ def epoch_now() -> float:
     return _PROCESS_CLOCK[0].time()
 
 
-def now_or(t: float | None) -> float:
-    """t when the caller read the time already, else the process's clock: the reader's default."""
-    return t if t is not None else epoch_now()
-
-
 def wall_epoch() -> float:
     """The wall's seconds since the epoch, for what the real world stamps or paces: a comparison with a file's mtime
     or a git time, a bounded wait that sleeps in real time, the governor's cross-process order. The process's clock is

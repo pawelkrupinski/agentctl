@@ -53,15 +53,13 @@ def local_day_hhmm(t: float | str) -> str:
     return time.strftime("%Y-%m-%d %H:%M", time.localtime(float(t)))
 
 
-def age_since(since: Any, now: Any = None) -> str:
-    """'3d 4h' / '5h 12m' / '7m' since an ISO time, or '?' when it cannot be read."""
+def age_since(since: Any, now: float) -> str:
+    """'3d 4h' / '5h 12m' / '7m' since an ISO time (to the epoch second `now`), or '?' when it cannot be read."""
     try:
         t = dt.datetime.fromisoformat(str(since).replace("Z", "+00:00"))
     except ValueError:
         return "?"
-    if now is None:  # the process's clock (the tests wire theirs; review 2026-11-26: $AGENTCTL_NOW was a second one)
-        now = dt.datetime.fromtimestamp(epoch_now(), dt.timezone.utc)
-    mins = max(0, int((now - t).total_seconds() // 60))
+    mins = max(0, int((dt.datetime.fromtimestamp(now, dt.timezone.utc) - t).total_seconds() // 60))
     d, h, m = mins // 1440, mins % 1440 // 60, mins % 60
     return f"{d}d {h}h" if d else f"{h}h {m}m" if h else f"{m}m"
 

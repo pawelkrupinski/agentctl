@@ -45,7 +45,7 @@ def maybe_recovery_tick(store: Any, registry: ConditionRegistry, now: float, ran
         return
     ran_at["recovery"] = now
 
-    recovery_tick(store, registry, inbox=inbox)
+    recovery_tick(store, registry, now, inbox=inbox)
 
 
 def _probe_report(c: Any) -> str:
@@ -71,7 +71,7 @@ def _condition_report(c: Any, t: Any) -> str:
 
 def cmd_recover(a, store, registry: ConditionRegistry, *, inbox: InboxSink):
     if a.rcmd == "tick":
-        lines = recovery_tick(store, registry, force=True, inbox=inbox)
+        lines = recovery_tick(store, registry, epoch_now(), force=True, inbox=inbox)
         print("\n".join(lines) if lines else "recover: nothing cleared")
         return 0
     cs = open_conditions(store)

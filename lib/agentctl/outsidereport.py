@@ -45,6 +45,7 @@ class OutsideReport:
     def __init__(self, o_r: str, others: list[Row], others_err: Any, holders: ReportHolders, *, runs: CiRuns, clock: Clock, retired: dict[Any, Any]) -> None:
         self.others_err = others_err
         self.holders = holders
+        self.clock = clock
         proven = [o for o in others if self._proven_fixed(o)]
         reds = [o for o in others if o not in proven and not red_run_retired(o_r, o[0], o[1], runs=runs, clock=clock, retired=retired)]
         never = [o for o in reds if (o[0], o[1].get("databaseId")) in holders.untracked]  # never green on main: untracked
@@ -63,7 +64,7 @@ class OutsideReport:
         if self.others:
             out.append("Outside the gate (red, not blocking a push; oldest first):")
         for name, r, since, count in self.others:
-            out.append(f"  {name}: RED for {age_since(since)} since {since} ({count} failed run"
+            out.append(f"  {name}: RED for {age_since(since, self.clock.time())} since {since} ({count} failed run"
                             f"{'s' if count != 1 else ''}; newest run {r['databaseId']} #{r.get('number')}) -- "
                             f"`agentctl ci-why {r['databaseId']}`")
             out += self.holders.holder_lines(name, r, "    ")

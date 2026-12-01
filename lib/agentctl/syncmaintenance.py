@@ -18,6 +18,6 @@ def maintenance_steps(repo: str, store: Any, registry: Any, now: Callable[[], fl
     the root checkout followed to main, and the recovery registry's tick; `threads`: the process's bounded threads."""
     return [("network watch", lambda: network_watch(store, route_seen, inbox=inbox)), ("tunnel probe", lambda: tunnel_watch(store, now(), inbox=inbox)),
             ("red status snapshot", lambda: run_bounded("red status snapshot", snapshot, 1, threads)),
-            ("upkeep", lambda: print_errors(maybe_upkeep(store, machine=machine, ran_at=ran_at, threads=threads, inbox=inbox), "upkeep: ")),
+            ("upkeep", lambda: print_errors(maybe_upkeep(store, now(), machine=machine, ran_at=ran_at, threads=threads, inbox=inbox), "upkeep: ")),
             ("root checkout", lambda: print_errors(root_checkout_ff(repo))),
             ("recovery", lambda: maybe_recovery_tick(store, registry, now(), ran_at, inbox=inbox))]

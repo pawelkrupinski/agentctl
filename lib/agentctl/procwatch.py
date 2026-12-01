@@ -29,7 +29,7 @@ import re
 import time
 from typing import Any, Callable, Optional, Sequence
 from agentctl.statefile import note_failure, read_record, read_text_or, write_json
-from agentctl.clock import epoch_now, wall_epoch
+from agentctl.clock import wall_epoch
 from agentctl.watchknobs import knob_wp_rss_by_name
 from agentctl.core import HOME, run_cmd
 from agentctl.machine import MachineProbe
@@ -324,7 +324,7 @@ def ceilings_of(machine: MachineProbe, home: str) -> Callable[[int, str], Option
     return lambda pid, name: process_ceiling(name, process_args(machine, pid), gb, home)
 
 
-def inv_wp(machine: MachineProbe, now_: Optional[float] = None, state_path: Optional[str] = None,
+def inv_wp(machine: MachineProbe, now_: float, state_path: Optional[str] = None,
            cwd_of: Optional[Callable[[int], Optional[str]]] = None, tickets: Sequence[dict[str, Any]] = (),
            home: str = HOME) -> tuple[bool, str]:
     """WP: no process past its own RSS limit (WP_RSS_GB; a ceiling it sets itself plus headroom: a JVM's -Xmx, a mongod's
@@ -333,7 +333,7 @@ def inv_wp(machine: MachineProbe, now_: Optional[float] = None, state_path: Opti
     process: a system daemon too). Its samples are kept in procwatch.json between passes. The machine's processes, their
     command lines and its RAM; the live governor tickets (`tickets`: the watchdog passes gov_tickets) and HOME (`home`,
     a VM's config)."""
-    path, t = state_path or state_root("procwatch.json"), now_ if now_ is not None else epoch_now()
+    path, t = state_path or state_root("procwatch.json"), now_
     state = read_record(path) or {}
     found = process_watch(watched_process_rows(machine), state, t, list(tickets),
                        ceilings_of(machine, home))

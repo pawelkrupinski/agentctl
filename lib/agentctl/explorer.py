@@ -4,7 +4,6 @@ import sys
 from contextlib import suppress
 from agentctl.procrunner import process_runner
 from agentctl.statemachines import ARCHIVE, MACHINES, StateSpec
-from agentctl.clock import now_or
 from agentctl.core import NO_SIGN, git, print_error, remote
 from agentctl.paths import reds_dir
 from agentctl.fixerenv import fixer_env
@@ -159,9 +158,8 @@ def explorer_due(last_at: Any, t: float) -> bool:
     return t - float(last_at or 0) >= EXPLORER_EVERY
 
 
-def explorer_tick(o_r: str, repo: str, st: Any, now_: float | None = None, force: bool = False, fetch: Any = None, filer: Any = None) -> list[str]:
+def explorer_tick(o_r: str, repo: str, st: Any, t: float, force: bool = False, fetch: Any = None, filer: Any = None) -> list[str]:
     """At most hourly. Returns what it said (a list of strings); never raises."""
-    t = now_or(now_)
     try:
         if not (force or explorer_due(st.meta_get("explorer_at", 0), t)):
             return []

@@ -1,7 +1,7 @@
 # agentctl, part `landhold`: the land hold (`land hold|release`): an item in the store, so ci-runner's reconciler honours a hold made on the laptop
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
-from agentctl.clock import epoch_now, now_or
+from agentctl.clock import epoch_now
 import os
 from typing import Any
 from agentctl.fixerrecords import agent_name
@@ -40,7 +40,7 @@ def land_hold_set(st: Any, secs: int, why: str | None, by: str) -> Any:
     ci-runner -- never make two holds; the one that finds a hold extends it."""
     secs = max(60, min(int(secs), LAND_HOLD_MAX))
     data = {"by": by, "why": why or "", "at": epoch_now()}
-    land_hold(st)  # a hold past its deadline expires first (its event says so)
+    land_hold(st, epoch_now())  # a hold past its deadline expires first (its event says so)
     for _ in range(2):
         it = _hold_or_extend(st, data, secs, why, by)
         if it is not None:
@@ -106,7 +106,7 @@ def _release_hold(st: Any, it: dict[str, Any] | None, by: str) -> bool:
 
 def tick_land_hold(st: Any) -> list[str]:
     """The reconciler's step: a hold past its deadline expires even while no batch ticks."""
-    land_hold(st)
+    land_hold(st, epoch_now())
     return []
 
 
@@ -114,11 +114,11 @@ def land_holds(st: Any) -> list[dict[str, Any]]:
     return st.items("hold", ["held"])
 
 
-def land_hold(st: Any, now_: float | None = None, expire: bool = True) -> dict[str, Any] | None:
+def land_hold(st: Any, now_: float, expire: bool = True) -> dict[str, Any] | None:
     """The land hold in force, or None. A hold past its deadline is moved to `expired` here (an event says so): every
     reader -- the tick, `land status`, the snapshot -- lifts a forgotten hold the moment it is due. expire=False: only
     read (the status page never writes)."""
-    live, due = holds_at(land_holds(st), now_or(now_), expire)
+    live, due = holds_at(land_holds(st), now_, expire)
     for it in due:
         expire_land_hold(st, it)
     return live

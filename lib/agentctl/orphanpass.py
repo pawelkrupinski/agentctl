@@ -2,7 +2,7 @@
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
 import os
-from typing import Any, Optional
+from typing import Any
 from agentctl.superseded import superseded_duty, worktree_change_items
 from agentctl.park import park_duty
 from agentctl.orphanledger import Orphan, OrphanLedger
@@ -14,7 +14,7 @@ from agentctl.blameworktree import blame_drop_revert_worktree
 from agentctl.ports import InboxSink
 
 
-def orphan_duty(store: Any, repo: str, dry_run: bool = False, now_: Optional[float] = None, *, inbox: InboxSink) -> list[str]:
+def orphan_duty(store: Any, repo: str, dry_run: bool, now_: float, *, inbox: InboxSink) -> list[str]:
     """One maintain pass over the orphans of the clone `repo`: one action each, then UNLANDED ORPHAN. Returns what it
     did."""
     if not os.path.isdir(repo):
@@ -26,9 +26,9 @@ class OrphanPass:
     """One maintain pass: the ledger keeps its books (the records, the fixers sent, the submits spent), the follow-up what
     an orphan gets after its action."""
 
-    def __init__(self, store: Any, repo: str, dry_run: bool, now_: Optional[float], *, inbox: InboxSink) -> None:
+    def __init__(self, store: Any, repo: str, dry_run: bool, now_: float, *, inbox: InboxSink) -> None:
         self.inbox = inbox
-        self.store, self.repo, self.dry_run, self.now_ = store, repo, dry_run, now_
+        self.store, self.repo, self.dry_run = store, repo, dry_run
         self.ledger = OrphanLedger(superseded_duty(repo, store, dry_run, inbox=inbox) + park_duty(repo, store, dry_run, now_, inbox=inbox))
         self.lands = land_entries_once()  # one inbox read for the whole pass
         follow_up = OrphanFollowUp(store, repo, self.ledger, self.lands, inbox=inbox)
@@ -37,7 +37,8 @@ class OrphanPass:
     def run(self) -> list[str]:
         dead: list[Any] = []
         refused: list[Any] = []
-        cands = orphan_candidates(self.repo, self.store, self.now_, dead, refused, self.lands)
+        cands = orphan_candidates(self.repo, self.store, None, dead,  # None: worktree activity is read off file mtimes, on the wall
+                                   refused, self.lands)
         for wt, key, why in refused:  # not for landing: said once, never submitted, never escalated
             rec = self.ledger.record(key, wt)
             if rec.get("refused") != why:

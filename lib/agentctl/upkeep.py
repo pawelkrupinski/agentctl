@@ -3,7 +3,6 @@
 
 from functools import partial
 from typing import Any
-from agentctl.clock import epoch_now
 from agentctl.tickknobs import knob_upkeep_every
 from agentctl.govknobs import DISK_MIN_GB, knob_disk_min_gb, knob_disk_path
 from agentctl.core import HOME, run_bounded
@@ -14,12 +13,12 @@ from agentctl.upkeepinvariants import disk_invariant, probe_disk_free, run_queue
 from agentctl.ports import InboxSink
 
 
-def maybe_upkeep(store: Any, now_: float | None = None, *, machine: Any, ran_at: dict[str, float], threads: dict[str, Any], inbox: InboxSink) -> list[str]:
+def maybe_upkeep(store: Any, now_: float, *, machine: Any, ran_at: dict[str, float], threads: dict[str, Any], inbox: InboxSink) -> list[str]:
     """The tick's upkeep step: at most every UPKEEP_EVERY s, or within 10 min when the disk is low (DISK_MIN_GB); and
     WD, the disk invariant: still low with the last upkeep done, an INVARIANT condition whose probe is that same
     free-space check (it closes itself once space is back; it escalates only while it stays open). ran_at: the
     process's throttles (Caches.ran_at), "upkeep" when the last one started; threads, its bounded threads."""
-    t = now_ if now_ is not None else epoch_now()
+    t = now_
     min_gb = knob_disk_min_gb()
     pr = run_probe(partial(probe_disk_free, machine=machine), {"path": knob_disk_path() or HOME, "min_gb": min_gb})
     low = pr.ok is False

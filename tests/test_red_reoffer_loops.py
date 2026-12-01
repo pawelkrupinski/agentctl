@@ -251,7 +251,7 @@ class ReOfferLoopTest(ReOfferBase):
     def test_20261101T030050_695594_a_fixers_agentctl_defect_verdict_waits_on_the_issue_never_goes_back_to_a_fixer(self):
         self.tick()
         key = self.only()["data"]["key"]
-        issue = A.issue_open(self.st, "[red c62653] a defect in agentctl, found by the fixer", "agentctl")["id"]
+        issue = A.issue_open(self.st, "[red c62653] a defect in agentctl, found by the fixer", "agentctl", None, A.epoch_now())["id"]
         wt = self.r.worktree("repo-wt-fixer", branch="repo-wt-fixer")
         lease = self.st.acquire(A.red_lease(key), "laptop:claim:fixer@" + wt, 1800, 3600,
                                 meta={"kind": "claim", "worktree": wt})

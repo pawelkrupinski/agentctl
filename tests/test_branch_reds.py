@@ -100,14 +100,14 @@ class BranchRedTest(BranchBase):
         snap = self.snap()
         e = A.branch_reds(snap)[0]
         self.assertTrue(e["predicts"], e)
-        lines = A.route_branch_reds(MOVIES, snap, inbox=case_context().inbox)
+        lines = A.route_branch_reds(MOVIES, snap, A.epoch_now(), inbox=case_context().inbox)
         self.assertEqual(len(lines), 1)
         self.assertTrue(lines[0].startswith(f"BRANCH RED: {CONV} #2116 on {self.branch} → owner "), lines[0])
         self.assertIn("PREDICTS MAIN RED", lines[0])
         ent = [x for x in A.inbox_entries() if x["kind"] == "BRANCH_RED"]
         self.assertEqual(len(ent), 1)
         self.assertTrue(any("FooSpec" in l for l in ent[0]["tail"]), ent[0]["tail"])
-        self.assertEqual(A.route_branch_reds(MOVIES, snap, inbox=case_context().inbox), [])  # one entry per run
+        self.assertEqual(A.route_branch_reds(MOVIES, snap, A.epoch_now(), inbox=case_context().inbox), [])  # one entry per run
         units = A.predict_units(MOVIES, snap)
         self.assertTrue(units and all(u["gate"] and u["predicts"] == self.branch for u in units))
         st = A.Store(path=os.path.join(self.tmp.name, "store.db"))
@@ -120,7 +120,7 @@ class BranchRedTest(BranchBase):
         its = [i for i in st.items("red") if i["data"]["red_kind"] == "predicts"]
         self.assertTrue(its and all(i["state"] == "offered" and i["data"]["predicts"] == self.branch for i in its), its)
         self.assertIn("main will fail the same way next", A.fixer_prompt(units[0], "/wt", "/brief"))
-        red, line = A.ci_why(MOVIES, summary=True, snap=A.ci_state_load(MOVIES), repo=self.r.path, store=A.process_store(), runs=case_context().runs, clock=case_context().clock, retired=case_context().caches.retired, missing_row_said=case_context().caches.missing_row_said, never_green_at=case_context().caches.never_green_at)
+        red, line = A.ci_why(MOVIES, summary=True, snap=A.ci_state_load(MOVIES, A.epoch_now()), repo=self.r.path, store=A.process_store(), runs=case_context().runs, clock=case_context().clock, retired=case_context().caches.retired, missing_row_said=case_context().caches.missing_row_said, never_green_at=case_context().caches.never_green_at)
         self.assertFalse(red)
         self.assertIn("branch reds: 1 → movies-wt-drift (convergence #2116 PREDICTS MAIN RED)", line)
         self.assertNotIn("no reds", line)
@@ -137,7 +137,7 @@ class BranchRedTest(BranchBase):
         self.addCleanup(setattr, A, "read_pins", saved)
         seen = []
         A.read_pins = lambda o_r, tag_: seen.append(tag_) or dict(pins)
-        A.refresh_pinned_recording(MOVIES, self.r.path, A.CurrentStore(A.process_store), {}, force=True, role="sync")  # the laptop reads the release
+        A.refresh_pinned_recording(MOVIES, self.r.path, A.CurrentStore(A.process_store), {}, A.epoch_now(), force=True, role="sync")  # the laptop reads the release
         self.assertEqual(seen, [tag])
 
     def test_the_pinned_recording_is_read_from_the_movies_repo_never_hard_coded(self):
@@ -157,7 +157,7 @@ class BranchRedTest(BranchBase):
         e = A.branch_reds(snap)[0]
         self.assertFalse(e["predicts"])
         self.assertEqual(e["why"], "recording 3166 ≠ main's 573")
-        line = A.route_branch_reds(MOVIES, snap, inbox=case_context().inbox)[0]
+        line = A.route_branch_reds(MOVIES, snap, A.epoch_now(), inbox=case_context().inbox)[0]
         self.assertNotIn("PREDICTS", line)
         self.assertIn("(recording 3166 ≠ main's 573); blocks promoting recording 3166", line)
         self.assertEqual(A.predict_units(MOVIES, snap), [])
@@ -180,7 +180,7 @@ class BranchRedTest(BranchBase):
         self.assertEqual(len(A.branch_reds(self.snap())), 1)
         A.branch_exists = lambda o_r, b: False
         self.assertEqual(A.branch_reds(self.snap()), [])
-        self.assertEqual(A.ci_why(MOVIES, summary=True, snap=A.ci_state_load(MOVIES), repo=self.r.path, store=A.process_store(), runs=case_context().runs, clock=case_context().clock, retired=case_context().caches.retired, missing_row_said=case_context().caches.missing_row_said, never_green_at=case_context().caches.never_green_at)[1],
+        self.assertEqual(A.ci_why(MOVIES, summary=True, snap=A.ci_state_load(MOVIES, A.epoch_now()), repo=self.r.path, store=A.process_store(), runs=case_context().runs, clock=case_context().clock, retired=case_context().caches.retired, missing_row_said=case_context().caches.missing_row_said, never_green_at=case_context().caches.never_green_at)[1],
                          "gate green · no reds")
         A.branch_exists = lambda o_r, b: True
         runs = json.load(open(os.path.join(self.d, "runs.json")))
@@ -191,7 +191,7 @@ class BranchRedTest(BranchBase):
         A.branch_exists = lambda o_r, b: False  # its owner deleted it after finishing (measure/de-speed-conf-1)
         snap = self.snap()
         self.assertFalse(snap["branches"][0]["alive"])
-        self.assertEqual(A.route_branch_reds(MOVIES, snap, inbox=case_context().inbox), [])
+        self.assertEqual(A.route_branch_reds(MOVIES, snap, A.epoch_now(), inbox=case_context().inbox), [])
         self.assertEqual([x for x in A.inbox_entries() if x["kind"] == "BRANCH_RED"], [])
         self.assertEqual(A.branch_reds(snap), [])
 
@@ -206,7 +206,7 @@ class BranchRedTest(BranchBase):
 
     def test_an_old_failure_is_recorded_not_routed(self):
         snap = self.snap()
-        self.assertEqual(A.route_branch_reds(MOVIES, snap, now_=A.epoch_now() + 2 * A.BRANCH_ROUTE_MAX_AGE, inbox=case_context().inbox), [])
+        self.assertEqual(A.route_branch_reds(MOVIES, snap, t=A.epoch_now() + 2 * A.BRANCH_ROUTE_MAX_AGE, inbox=case_context().inbox), [])
         self.assertEqual([x for x in A.inbox_entries() if x["kind"] == "BRANCH_RED"], [])
 
     def test_inbox_wait_wakes_on_a_branch_red(self):
@@ -262,9 +262,9 @@ class OrphanBranchRedTest(BranchBase):
         evs = [x for x in self.store.events() if x["kind"] == "branch-red.orphaned"]
         self.assertEqual(sorted(x["refs"]["run"] for x in evs), [2365, 2370, 2371])
         self.assertEqual(A.settle_branch_reds(MOVIES, snap, self.store), [])  # once
-        self.assertEqual(A.route_branch_reds(MOVIES, snap, inbox=case_context().inbox), [])
+        self.assertEqual(A.route_branch_reds(MOVIES, snap, A.epoch_now(), inbox=case_context().inbox), [])
         self.assertEqual([x for x in A.inbox_entries() if x["kind"] == "BRANCH_RED"], [])
-        line = A.ci_why(MOVIES, summary=True, snap=A.ci_state_load(MOVIES), repo=self.r.path, store=A.process_store(), runs=case_context().runs, clock=case_context().clock, retired=case_context().caches.retired, missing_row_said=case_context().caches.missing_row_said, never_green_at=case_context().caches.never_green_at)[1]
+        line = A.ci_why(MOVIES, summary=True, snap=A.ci_state_load(MOVIES, A.epoch_now()), repo=self.r.path, store=A.process_store(), runs=case_context().runs, clock=case_context().clock, retired=case_context().caches.retired, missing_row_said=case_context().caches.missing_row_said, never_green_at=case_context().caches.never_green_at)[1]
         self.assertNotIn("NOBODY", line)
         self.assertNotIn("branch reds", line)
 
@@ -310,7 +310,7 @@ class OrphanBranchRedTest(BranchBase):
                          [f"branch red reopened: {IDRUN} #2365", f"branch red reopened: {IDRUN} #2370"])
         self.assertEqual(self.store.item("branch-red", A.branch_red_id(MOVIES, 3553))["state"], "open")
         self.assertEqual(self.store.item("branch-red", A.branch_red_id(MOVIES, 3554))["state"], "orphaned")
-        lines = A.route_branch_reds(MOVIES, snap, now_=A.epoch_now() + 2 * A.BRANCH_ROUTE_MAX_AGE, inbox=case_context().inbox)  # old, still routed
+        lines = A.route_branch_reds(MOVIES, snap, t=A.epoch_now() + 2 * A.BRANCH_ROUTE_MAX_AGE, inbox=case_context().inbox)  # old, still routed
         self.assertEqual(len(lines), 2, lines)
         cwds = {os.path.realpath(x["cwd"]) for x in A.inbox_entries() if x["kind"] == "BRANCH_RED"}
         self.assertEqual(cwds, {os.path.realpath(back), os.path.realpath(self.wt)})

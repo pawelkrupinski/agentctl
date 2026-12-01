@@ -23,7 +23,7 @@ class MirrorPace:
     def __call__(self) -> None:
         if self.now() - self.last >= knob_sync_mirror():
             self.last = self.now()
-            mirror_state(self.store)
+            mirror_state(self.store, self.now())
 
 
 def file_events_refused(e: BaseException) -> None:

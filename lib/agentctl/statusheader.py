@@ -63,7 +63,7 @@ def status_header(t: Any, d: Any = None, probes: bool = True) -> Any:
     h = {"gate": gate, "gate_red": any(x["conclusion"] in RED_CONCLUSIONS for x in gate),
          "gate_text": status_gate_text(d, t, unreachable=store["store_unreachable"]),
          "ci_at": ci.get("at"), "repo": ci.get("repo") or SHORT["movies"], **store, **status_state_fields(d),
-         "pins": pins_status(now_=t)}
+         "pins": pins_status(None, t)}
     if probes:
         tunnel = read_json_file(tunnel_state_path())
         h["tunnel"] = {k: tunnel.get(k) for k in ("fails", "last_kick", "pending_since", "escalated", "network")}

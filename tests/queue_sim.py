@@ -1220,7 +1220,7 @@ class Sim:
             if not done:
                 done.append(1)
                 st.db().execute("UPDATE items SET deadline=0 WHERE type='hold' AND state='held'")  # autocommit
-                A.land_hold(st)
+                A.land_hold(st, A.epoch_now())
         return expire
 
     def stale_episode(self):

@@ -431,7 +431,7 @@ class ServerSideTest(Phase2Base):
         A.state_update(tick_at=1234.0, changes=[{"id": "e1"}])
         snap = self.remote.state()
         os.environ["AGENTCTL_STATE_ROOT"] = os.path.join(self.tmp, "laptop")  # (one process plays both hosts here)
-        A.mirror_state(type("Fetched", (), {"state": lambda self: snap})())
+        A.mirror_state(type("Fetched", (), {"state": lambda self: snap})(), A.epoch_now())
         mine = A.state_read()
         self.assertEqual((mine["tick_at"], mine["changes"]), (snap["tick_at"], [{"id": "e1"}]))
         self.assertIn("fetched_at", mine)
@@ -1039,7 +1039,7 @@ class LandHoldTest(Phase2Base):
         os.environ["AGENTCTL_ROLE"] = "server"  # ci-runner's reconciler
         os.environ.pop("AGENTCTL_STORE_URL")
         d, _c, _w = A.waiting_state(self.repo)
-        self.assertIsNotNone(A.land_hold(A.process_store()))
+        self.assertIsNotNone(A.land_hold(A.process_store(), A.epoch_now()))
         saved = A.ChangeRecords, A.current_batch
         A.ChangeRecords = lambda st_, d_: type("R", (), {"waiting": lambda self: [{"id": "e1"}],
                                                          "every": lambda self: [{"id": "e1"}]})()  # a change waits: only the hold stops the batch
@@ -1065,7 +1065,7 @@ class LandHoldTest(Phase2Base):
         self.land("pause", hold_for=1)
         os.environ["AGENTCTL_ROLE"] = "server"
         os.environ.pop("AGENTCTL_STORE_URL")
-        self.assertIsNotNone(A.land_hold(self.st))
+        self.assertIsNotNone(A.land_hold(self.st, A.epoch_now()))
         self.assertIsNone(A.land_hold(self.st, A.epoch_now() + 120))
         self.assertEqual(self.st.items("hold", ["held"]), [])
         self.assertTrue(any(e["kind"] == "hold.expired" for e in self.st.events()))
