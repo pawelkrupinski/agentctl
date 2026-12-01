@@ -58,7 +58,7 @@ def gov_admit(cls, mem=None, label="", kind="job", fd=None, ticket=None, wait=Tr
     cores = gov_job_cores(job, cls, kind, machine_cores=machine.cores()) if cores is None else float(cores)
     d = gov_dir()
     waiter = GovWait(cls, mem, cores, label, kind, None, report or print_error, force, wait, max_wait, floor=min_cores,
-                     machine=machine)
+                     machine=machine, job=job)
     t0 = waiter.t0
     waiter.me = me = os.path.join(d, f"w-{t0:.6f}-{os.getpid()}.json")
     write_waiter(me, cls, mem, cores, job, label, kind, t0)

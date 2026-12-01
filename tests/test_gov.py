@@ -1,7 +1,7 @@
 """THE GOVERNOR (the owner, 2026-10-27: "one governor for laptop memory and CPU"): work is admitted by its expected memory
 against the budget, live free memory and pressure, in priority order (red > check > agent > measure); an idle kept sbt
 server is evicted first when something needs room; a shell holds its ticket on an inherited descriptor."""
-import contextlib, io, json, os, subprocess, sys, tempfile, threading, time, unittest
+import contextlib, glob, io, json, os, subprocess, sys, tempfile, threading, time, unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -264,6 +264,68 @@ class GovernorTest(unittest.TestCase):
             A.run_cmd = saved
         self.assertLessEqual(waiting, 6, f"a waiter behind the head kept spawning: {spawned[:8]}")
         self.assertTrue(got and got[0] is not None, "admitted once the head went")
+
+    def test_a_waiter_whose_own_file_went_writes_it_again_and_keeps_its_place(self):
+        """2026-12-01: a live waiter's record was unlinked by a poll (unreadable / start mismatch); it then waited 1h43m
+        behind an empty queue ("behind None work"). It re-registers with its original `at` and gets its turn."""
+        head = self.waiter("red", time.time() - 10)
+        said = []
+        got = []
+        th = threading.Thread(target=lambda: got.append(self.admit("agent", 1, wait=True, report=said.append)))
+        th.start()
+        mine = []
+        for _ in range(100):
+            mine = [p for p in glob.glob(os.path.join(A.gov_dir(), "w-*.json")) if p.endswith(f"-{os.getpid()}.json")]
+            if mine:
+                break
+            time.sleep(0.05)
+        self.assertTrue(mine, "the waiter never registered")
+        at = A.read_record(mine[0])["at"]
+        os.unlink(mine[0])
+        A.gov_bump()
+        for _ in range(100):
+            if os.path.exists(mine[0]):
+                break
+            time.sleep(0.05)
+        self.assertTrue(os.path.exists(mine[0]), "the waiter did not write its record again")
+        self.assertEqual(A.read_record(mine[0])["at"], at, "it kept its place in the queue")
+        head.kill()
+        head.wait()
+        A.gov_bump()
+        th.join(10)
+        self.assertTrue(got and got[0] is not None, "admitted after the head went")
+        self.assertTrue(any("registered again" in m for m in said), said)
+
+    def test_a_live_waiters_unreadable_record_is_skipped_not_deleted(self):
+        """A read of a record another process is rewriting gives None; the poll skipped-and-deleted it."""
+        p = os.path.join(A.gov_dir(), "w-2.000000-2.json")
+        with open(p, "w") as f:
+            f.write("{")  # torn
+        self.assertEqual(A.gov_waiters(), [])
+        self.assertTrue(os.path.exists(p), "a fresh unreadable record was deleted")
+        old = time.time() - 3600
+        os.utime(p, (old, old))
+        self.assertEqual(A.gov_waiters(), [])
+        self.assertFalse(os.path.exists(p), "an unreadable record an hour old stays forever")
+
+    def test_a_live_waiter_whose_start_time_cannot_be_read_stays(self):
+        """ps failing for a moment reads as an empty start time: a mismatch it cannot be sure of."""
+        p = self.waiter("red", time.time() - 10)
+        rec = glob.glob(os.path.join(A.gov_dir(), f"w-*-{p.pid}.json"))[0]
+        d = A.read_record(rec)
+        d["start"] = "Thu Jan  1 00:00:00 1970"
+        A.write_json(rec, d)
+        saved = A.run_cmd
+
+        class Blank:
+            stdout, returncode = "", 1
+
+        A.run_cmd = lambda args, *a, **kw: Blank() if "lstart=" in " ".join(args) else saved(args, *a, **kw)
+        try:
+            self.assertEqual(len(A.gov_waiters()), 1)
+        finally:
+            A.run_cmd = saved
+        self.assertTrue(os.path.exists(rec))
 
     def test_a_dead_waiter_holds_nobody_up(self):
         p = self.waiter("red", time.time() - 10)

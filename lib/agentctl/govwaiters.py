@@ -6,12 +6,13 @@ import os
 from typing import Any
 from agentctl.core import pid_alive, process_cache
 from agentctl.clock import wall_epoch
-from agentctl.statefile import read_record, write_json, unlink_file
+from agentctl.statefile import read_record, write_json, unlink_file, mtime
 from agentctl.procs import process_alive, process_start
 from agentctl.govtickets import gov_bump, gov_dir
 from agentctl.govclass import GOV_CLASSES
 
 
+GOV_UNREADABLE_MAX = 300.0  # s an unreadable waiter file is given (another process may be rewriting it) before it goes
 GOV_ALIVE_TTL = 60.0    # s a waiter's start time, once read, vouches for its pid
 _gov_alive = process_cache({})
 
@@ -24,6 +25,8 @@ def gov_waiter_alive(rec):
     at = _gov_alive.get(k)
     if at is not None and wall_epoch() - at < GOV_ALIVE_TTL:
         return True
+    if start and not process_start(pid):
+        return True  # ps gave no start time (a blip): a mismatch it cannot be sure of is not a reused pid
     ok = process_alive(pid, start)  # a reused pid is not the waiter
     if ok:
         _gov_alive[k] = wall_epoch()
@@ -35,6 +38,8 @@ def gov_waiters():
     out = []
     for p in glob.glob(os.path.join(gov_dir(), "w-*.json")):
         rec = read_record(p)
+        if not rec and wall_epoch() - mtime(p) < GOV_UNREADABLE_MAX:
+            continue  # unreadable now (torn, or being rewritten): skip this poll, never delete a live waiter's file
         if not rec or not gov_waiter_alive(rec):
             if unlink_file(p):
                 gov_bump()

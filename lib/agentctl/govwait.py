@@ -12,7 +12,7 @@ from agentctl.govfits import gov_admitted_text, gov_capacity, gov_fits, gov_gran
 from agentctl.govknobs import knob_gov_evict_settle, knob_gov_idle_max, knob_gov_poll
 from agentctl.pressure import gov_machine
 from agentctl.goveviction import gov_evict
-from agentctl.govwaiters import gov_waiters
+from agentctl.govwaiters import gov_waiters, write_waiter
 from agentctl.goverrors import GovTimeout
 
 
@@ -23,11 +23,12 @@ class GovWait:
     """One unit of work waiting its turn at the governor: the loop that polls until it is the head and fits."""
 
     def __init__(self, cls, mem: Any, cores: Any, label: Any, kind: Any, me: Any, report: Any, force: Any = False,
-                 wait: Any = True, max_wait: Any = None, floor: Any = None, *, machine) -> None:
+                 wait: Any = True, max_wait: Any = None, floor: Any = None, *, machine, job: Any = None) -> None:
         self.machine = machine
         self.cls, self.mem, self.cores, self.label, self.kind = cls, mem, cores, label, kind
         self.floor = None if floor is None else min(float(floor), cores)  # a pool that can run narrower: its least
         self.granted = cores
+        self.job = job
         self.me, self.report, self.force, self.wait, self.max_wait = me, report, force, wait, max_wait
         self.t0 = wall_epoch()
         self.said, self.report_due, self.waited_on = False, stopwatch(0), None
@@ -38,7 +39,7 @@ class GovWait:
         if self.force:
             return True, None, False
         if not head:
-            w = waiters[0] if waiters else {}
+            w = waiters[0]  # run() never calls this with an empty queue: nobody ahead is the head
             return False, f"behind {w.get('class')} work ({w.get('label') or '?'}, pid {w.get('pid')})", False
         m = gov_machine(self.machine)
         ok = gov_fits(self.cls, self.mem, tickets, m, self.kind, self.cores if self.floor is None else self.floor)
@@ -80,13 +81,21 @@ class GovWait:
             return True
         return False
 
+    def keep_registered(self) -> None:
+        """A live waiter whose own file is gone writes it again with its original arrival time (its place in the queue)."""
+        if not os.path.exists(self.me):
+            write_waiter(self.me, self.cls, self.mem, self.cores, self.job, self.label, self.kind, self.t0)
+            self.report(f"governor waiter record for {self.label} was gone; registered again at its original place")
+
     def run(self) -> Any:
         """True once it may start (self.waited_on: the last hold, for the record); False for a --try that may not."""
         while True:
             mark = gov_change_mark()
             tickets = gov_tickets()
+            if self.wait:
+                self.keep_registered()
             waiters = gov_waiters()
-            head = bool(waiters) and os.path.abspath(waiters[0]["path"]) == os.path.abspath(self.me)
+            head = not waiters or os.path.abspath(waiters[0]["path"]) == os.path.abspath(self.me)
             ok, why, on_mem = self.verdict(tickets, waiters, head)
             if ok:
                 return True
