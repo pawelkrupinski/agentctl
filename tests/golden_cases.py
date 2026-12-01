@@ -10,7 +10,7 @@ ONLY THE CASE'S OWN THREAD IS THE CASE (2026-11-26, tests #289 / #285): a call t
 earlier test left running in the worker, reading a knob or the clock -- is not recorded and draws nothing; it reaches
 the real collaborator (a Probe's: None). Recorded, it moved park_duty's and refresh_pinned_recording's digests in one
 suite run in many."""
-import contextlib, dataclasses, functools, hashlib, inspect, json, os, random, sys, threading, time
+import dataclasses, functools, hashlib, inspect, json, os, random, sys, threading
 from unittest import mock
 from harness import _CASE_CONTEXT as harness_context, WiredMachine, case_context  # noqa: E402
 
@@ -192,28 +192,12 @@ def outcome(A, seed, build, fn_of):
         case.restore()
 
 
-@contextlib.contextmanager
-def pinned_zone(zone="CET-1"):
-    """The digests were recorded on a CET laptop: a local-time line (`time.strftime('%H:%M', localtime(..))`) must read the
-    same on a UTC runner. A fixed POSIX zone (UTC+1, no DST, no tzdata), os.environ and the C library restored after."""
-    before = os.environ.get("TZ")
-    os.environ["TZ"] = zone
-    time.tzset()
-    try:
-        yield
-    finally:
-        if before is None:
-            os.environ.pop("TZ", None)
-        else:
-            os.environ["TZ"] = before
-        time.tzset()
-
-
 def digest(A, name, build, fn_of, n=1500):
+    """The cases' outcomes, hashed; a local-time line in them reads the CET laptop's on any runner: the harness's one
+    zone (harness.py ONE TIME ZONE)."""
     h = hashlib.sha256()
-    with pinned_zone():
-        for seed in range(n):
-            h.update(outcome(A, seed, build, fn_of).encode())
+    for seed in range(n):
+        h.update(outcome(A, seed, build, fn_of).encode())
     return h.hexdigest()
 
 

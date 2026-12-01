@@ -18,6 +18,12 @@ No test depends on the machine it runs on (docs/simplification-2026-10.md, Agent
   and ends with the real runner wired (a forgotten restore cannot leak into the next test), and a test that leaves the
   stdlib's time or subprocess patched fails. agentctl's process-wide flags (_IN_PROCESSOR, the token cache) are reset
   per test too: a leaked processor flag failed test_token at random.
+- ONE TIME ZONE: TZ is HARNESS_ZONE, a fixed POSIX zone (UTC+1, no DST, no tzdata), whatever the machine's. The
+  expectations are recorded on the CET laptop and checked on UTC runners: a local wall time's epoch or a local-time
+  line read an hour later there (red 282: red_claim's golden digest; red 411: test_maintain_passes' orphan_duty time).
+  Not UTC: local time and UTC must differ for a test to see code that mixes them. A test may set its own zone (TZ,
+  time.tzset()); it ends with the test, the C library's zone too (test_redclaim_paths' UTC once leaked to the tests
+  after it in its worker).
 - ONE ENVIRONMENT: every test ends with os.environ as it found it, and a test that changed a token variable
   ($GH_TOKEN, $AGENTCTL_STORE_TOKEN, any *_TOKEN) fails, naming it.
 - NO THREAD OUTLIVES ITS TEST: a test that leaves a thread it started running (past THREAD_GRACE s after it ends)
@@ -31,6 +37,7 @@ REAL_HOME = os.path.expanduser("~")
 _REAL_WHICH = {"python3": sys.executable, "git": shutil.which("git"), "node": shutil.which("node")}
 TIMEOUT = int(os.environ.get("AGENTCTL_TEST_TIMEOUT") or 60)
 SYSTEM_PATH = "/usr/bin:/bin:/usr/sbin:/sbin"
+HARNESS_ZONE = "CET-1"  # ONE TIME ZONE (the docstring): the CET laptop's, as a fixed POSIX zone
 _DROP_PREFIXES = ("SDKMAN_", "GIT_", "PREPUSH_")
 _DROP = {"JAVA_HOME", "GH_TOKEN", "XDG_CONFIG_HOME", "XDG_CACHE_HOME", "XDG_DATA_HOME",
          "CLAUDECODE", "CLAUDE_CODE_ENTRYPOINT", "CLAUDE_CODE_SESSION_ID", "AGENTCTL_INTERACTIVE", "AGENTCTL_NO_SECRETS",
@@ -104,7 +111,9 @@ def _hermetic_environment():
     # AGENTCTL_MACHINE: an idle 12-core 36 GB machine with 500 GB of disk in place of the runner's own (machine.FixedMachine):
     # a 4-core GitHub runner or a loaded laptop must not change what the governor, the check cap or land decide.
     os.environ.update(HOME=home, PATH=f"{hbin}:{SYSTEM_PATH}", GIT_CONFIG_GLOBAL=gitconfig, GIT_CONFIG_NOSYSTEM="1",
-                      AGENTCTL_TEST_HOME=home, AGENTCTL_LAPTOP_PRESSURE="-", AGENTCTL_MACHINE=json.dumps(HARNESS_MACHINE))
+                      AGENTCTL_TEST_HOME=home, AGENTCTL_LAPTOP_PRESSURE="-", AGENTCTL_MACHINE=json.dumps(HARNESS_MACHINE),
+                      TZ=HARNESS_ZONE)
+    time.tzset()
 
 
 _hermetic_environment()
@@ -379,6 +388,7 @@ def _restore_environment(before):
                     if before.get(k) != after.get(k) and (k in TOKEN_KEYS or k.endswith("_TOKEN")))
     os.environ.clear()
     os.environ.update(before)
+    time.tzset()  # the C library's zone too: a test's TZ ends with it (ONE TIME ZONE)
     return leaked
 
 

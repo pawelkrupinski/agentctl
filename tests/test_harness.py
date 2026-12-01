@@ -24,9 +24,10 @@ class HermeticEnvironmentTest(unittest.TestCase):
 
     def fresh_process(self, **outer):
         """What a test process the harness sets up sees when the shell running the suite holds `outer`: its environment's
-        PREPUSH_* names."""
-        code = "import json, os, sys; sys.path.insert(0, sys.argv[1]); import harness; " \
-               "print(json.dumps(sorted(k for k in os.environ if k.startswith('PREPUSH_'))))"
+        PREPUSH_* names, the epoch of a local wall time (test_maintain_passes' clock) and a local-time line (a golden's)."""
+        code = "import datetime, json, os, sys, time; sys.path.insert(0, sys.argv[1]); import harness; " \
+               "print(json.dumps({'prepush': sorted(k for k in os.environ if k.startswith('PREPUSH_')), " \
+               "'wall': datetime.datetime(2026, 11, 25, 10).timestamp(), 'line': time.strftime('%H:%M', time.localtime(86400 * 3))}))"
         with tempfile.TemporaryDirectory() as tmp:  # the child's harness makes its home under TMPDIR
             env = {k: v for k, v in os.environ.items() if k != "AGENTCTL_TEST_HOME"}  # a process not set up yet
             env.update(outer, TMPDIR=tmp)
@@ -40,7 +41,26 @@ class HermeticEnvironmentTest(unittest.TestCase):
         read the lander's directory, and every land of an agentctl change failed it. The movies hook's knobs a land or a
         batch push exports (PREPUSH_BASELINE_DIR, _REMOTE_RUN, _REUSE_FAST, _SKIP) never reach a test."""
         self.assertEqual(self.fresh_process(PREPUSH_BASELINE_DIR="/lander/reds/baseline-out", PREPUSH_REUSE_FAST="1",
-                                            PREPUSH_REMOTE_RUN="7", PREPUSH_SKIP="sbt"), [])
+                                            PREPUSH_REMOTE_RUN="7", PREPUSH_SKIP="sbt")["prepush"], [])
+
+    def test_one_zone_whatever_the_machines(self):
+        """RED 411 (RED 282 before it): the expectations are recorded on the CET laptop and checked on UTC runners, and a
+        local wall time's epoch (test_maintain_passes' orphan_duty time) or a local-time line (red_claim's golden digest)
+        read an hour later there. Every test runs in the harness's one fixed zone, whatever the machine's."""
+        seen = {zone: self.fresh_process(TZ=zone) for zone in ("UTC", "America/New_York", "Asia/Tokyo", "Europe/Warsaw")}
+        self.assertEqual({zone: (got["wall"], got["line"]) for zone, got in seen.items()},
+                         dict.fromkeys(seen, (1795597200.0, "01:00")))
+
+    def test_a_zone_a_test_sets_ends_with_it(self):
+        """A test may set its own zone (TZ, then time.tzset()); the harness put os.environ back after it but not the C
+        library's zone, so the tests after it in the worker read that zone (test_redclaim_paths' UTC). Both end with it."""
+        class Tokyo(unittest.TestCase):
+            def runTest(self):
+                os.environ["TZ"] = "Asia/Tokyo"
+                time.tzset()
+        Tokyo().run(unittest.TestResult())
+        self.assertEqual((os.environ.get("TZ"), time.strftime("%H:%M", time.localtime(86400 * 3))),
+                         (harness.HARNESS_ZONE, "01:00"))
 
 
 class NoDetachedMaintenanceTest(unittest.TestCase):
