@@ -32,7 +32,7 @@ MUTANTS = {
     "a reference is an effect": (CORE + "python_facts.py", 'kind and (id(node) in called or kind == "env")', "kind"),
     "the main guard runs at import": (CORE + "python_facts.py", "if isinstance(stmt, DEFINITIONS) or is_main_guard(stmt):", "if isinstance(stmt, DEFINITIONS):"),
     "a local shadows nothing": (CORE + "python_facts.py", "visible = module - (local_names(fn) - declared)", "visible = module"),
-    "no reason lint": (CORE + "exemptions.py", 'out += [f"{kind} {key}: {p}" for p in coupling_reasons.reason_problems(name, why)]', "pass"),
+    "no reason lint": (CORE + "exemptions.py", 'return coupling_reasons.reason_problems(key.rsplit(":", 1)[-1].rsplit("/", 1)[-1], why)', "return []"),
     "no design lint in the rows": ("quality/design.py", " + design_lint.rows(mods.values(), rules)", ""),
     "no fan-out rows": ("quality/design.py", 'if (n := collaborators.fanout(m, collaborating)) > rules.limit("fanout")]', "if False]"),
     "no data guard or package rows": ("quality/design.py", "found += collaborators.rows(mods, rules) + packages.rows(\"py\", mods, collaborating, rules)", "found += []"),

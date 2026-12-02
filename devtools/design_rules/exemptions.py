@@ -8,17 +8,25 @@ its kind's trailer.
 THE LIMIT is the value the key measured when it was exempted, as the coupling exemptions' limit column: the exemption
 admits the key up to it and no further (limit_problems). A rise past it is refused, trailer or not -- cut it back, or
 raise the limit, which is a row loosened and needs the kind's trailer like a row added; a fall below it is refused
-until the limit is lowered to it (every fall is recorded), and a key within its rule again strikes its row."""
+until the limit is lowered to it (every fall is recorded), and a key within its rule again strikes its row.
+
+THE ONE EXCEPTION MODEL (docs/design/ratchet-unification.md): every exception table is this format, one file per table, and
+a `Table` says what differs between them -- the kinds its rows may have, the trailer a row added or loosened needs, whether
+its rows carry a limit (a presence-only table, the shell keeps, has none: a row whose key is within every rule again is
+stale), the reason lint, and whether a measured key with no row is refused (the sleep rule: every sleep has a row).
+`refusals` is the one check every table's tool runs."""
 from __future__ import annotations
 
 import os
-from typing import Callable, Dict, List, Mapping, Optional, Set, Tuple
+from dataclasses import dataclass, field
+from typing import Callable, Dict, List, Mapping, Optional, Sequence, Set, Tuple
 
 import coupling_reasons
 import trailers
 
 TABLE = "test/resources/design-exemptions.tsv"
 Key = Tuple[str, str]
+Reason = Callable[[str, str], List[str]]  # (key, why) -> what is wrong with the why
 
 
 def parse(text: str) -> Dict[Key, Tuple[str, str]]:
@@ -84,13 +92,25 @@ def keys(root: str, table: str = TABLE) -> Set[Key]:
     return set(read(root, table))
 
 
-def row_problems(rows: Dict[Key, Tuple[str, str]]) -> List[str]:
+def specific_reason(key: str, why: str) -> List[str]:
+    """THE SPECIFIC WHY (coupling_reasons.py): `<role>: <what it does, and why>`, 40+ characters and 6+ words besides the
+    key's name (its last `:` or `/` segment), no generic phrase."""
+    return coupling_reasons.reason_problems(key.rsplit(":", 1)[-1].rsplit("/", 1)[-1], why)
+
+
+def long_reason(minimum: int) -> Reason:
+    """A why of `minimum`+ characters, nothing more (the shell keeps' lint, older than the specific why)."""
+    def problems(_key: str, why: str) -> List[str]:
+        return [] if len(why.strip()) >= minimum else [f"its why is under {minimum} characters"]
+    return problems
+
+
+def row_problems(rows: Dict[Key, Tuple[str, str]], reason: Reason = specific_reason) -> List[str]:
     out: List[str] = []
     for (kind, key), (added, why) in sorted(rows.items()):
         if not coupling_reasons.ISO_DATE.match(added):
             out.append(f"{kind} {key}: its `added` column {added!r} is no YYYY-MM-DD date")
-        name = key.rsplit(":", 1)[-1].rsplit("/", 1)[-1]
-        out += [f"{kind} {key}: {p}" for p in coupling_reasons.reason_problems(name, why)]
+        out += [f"{kind} {key}: {p}" for p in reason(key, why)]
     return out
 
 
@@ -107,11 +127,61 @@ def loosened(before: Optional[float], after: Optional[float]) -> bool:
     return before is not None and (after is None or after > before)
 
 
-def problems(root: str, ranges: List[str], trailer_kinds: Dict[str, Tuple[str, ...]], table: str = TABLE) -> List[str]:
-    out = row_problems(read(root, table))
+def trailer_problems(ranges: Sequence[str], trailer_kinds: Mapping[str, Tuple[str, ...]], table: str = TABLE) -> List[str]:
+    """Each row of `table` a commit of `ranges` added or loosened with no trailer of its kind in its final block."""
+    out: List[str] = []
     for rng in ranges:
         for trailer, kinds in trailer_kinds.items():
             if not added_rows(kinds)(trailers.text_at(rng.split("..")[0], table), trailers.text_at(rng.split("..")[1] or "HEAD", table)):
                 continue
             out += [f"{u} (no `{trailer}:` trailer)" for u in trailers.unjustified_rises(rng, table, trailer, added_rows(kinds))]
     return out
+
+
+def problems(root: str, ranges: List[str], trailer_kinds: Dict[str, Tuple[str, ...]], table: str = TABLE) -> List[str]:
+    return row_problems(read(root, table)) + trailer_problems(ranges, trailer_kinds, table)
+
+
+@dataclass(frozen=True)
+class Table:
+    """One exception table: `<kind><TAB><key><TAB><added YYYY-MM-DD><TAB><why>[<TAB><limit>]`, and what it holds."""
+    path: str                                            # the checked-in table, relative to the checkout
+    trailers: Mapping[str, Tuple[str, ...]] = field(default_factory=dict)  # trailer -> the kinds whose row added or loosened needs it
+    only_kinds: Tuple[str, ...] = ()                     # the kinds its rows may have; () -> every trailer's kinds
+    limited: bool = True                                 # a row's fifth column is its limit; False: a row admits its key whole
+    reason: Reason = specific_reason                     # the lint of a row's why
+    unlisted: str = ""                                   # set: a measured key with no row is refused, saying this after its value
+
+    @property
+    def kinds(self) -> Tuple[str, ...]:
+        return self.only_kinds or tuple(k for kinds in self.trailers.values() for k in kinds)
+
+
+def presence_problems(rows: Set[Key], measured: Mapping[Key, float], judged: Callable[[str], bool]) -> List[str]:
+    """A presence-only table's stale rows: each judged key no longer measured past its rule."""
+    return [f"{kind} {key}: within its rule now (or gone): strike its row"
+            for kind, key in sorted(rows) if judged(key) and (kind, key) not in measured]
+
+
+def measure_problems(table: Table, text: str, measured: Mapping[Key, float], judged: Callable[[str], bool]) -> List[str]:
+    """What the measure's judged keys say against the rows: a key with no row (a table that lists every one), a key off
+    its row's limit, a presence row gone stale."""
+    rows = set(parse(text))
+    out = [f"{kind} {key}: {show(value)} {table.unlisted}" for (kind, key), value in sorted(measured.items())
+           if table.unlisted and (kind, key) not in rows and judged(key)]
+    held = {k for k in rows if k[0] in table.kinds}
+    if not table.limited:
+        return out + presence_problems(held, measured, judged)
+    return out + limit_problems({k: v for k, v in limits(text).items() if k in held}, measured, judged)
+
+
+def refusals(table: Table, text: str, measured: Mapping[Key, float], ranges: Sequence[str] = (),
+             judged: Callable[[str], bool] = lambda _: True) -> List[str]:
+    """THE ONE EXCEPTION CHECK: why `table` (its `text`) refuses the measure -- every row past a rule, excepted or not,
+    of the keys `judged` -- and the pushed `ranges`: a row's date or why, a row of a kind the table does not hold, a
+    measured key with no row (a table that lists every one), a key off its row's limit or a presence row gone stale, and
+    a row added or loosened without its kind's trailer."""
+    rows = parse(text)
+    out = row_problems(rows, table.reason)
+    out += [f"{kind} {key}: not a {' / '.join(table.kinds)} row" for kind, key in sorted(rows) if kind not in table.kinds]
+    return out + measure_problems(table, text, measured, judged) + trailer_problems(ranges, table.trailers, table.path)
