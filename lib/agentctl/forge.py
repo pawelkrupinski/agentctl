@@ -11,7 +11,7 @@ import urllib.request
 from typing import Any
 from agentctl.statefile import read_record
 from agentctl.clock import epoch_now
-from agentctl.timefmt import parse_time
+from agentctl.timefmt import iso_epoch, parse_time
 from agentctl.storeknobs import knob_runners_page_cache
 from agentctl.core import HOME, print_error, process_cache
 from agentctl.ghtally import gh_tally_shape
@@ -190,8 +190,28 @@ def run_record(r):
     workflow_id the workflow FILE's basename."""
     return {"id": r.get("id"), "run_number": r.get("run_number"), "head_sha": r.get("head_sha"),
             "head_branch": r.get("head_branch"), "status": github_run_status(r.get("status"), r.get("conclusion")),
-            "html_url": r.get("html_url"), "event": r.get("event"),
+            "html_url": r.get("html_url"), "event": r.get("event"), "created_at": r.get("created_at"),
             "workflow_id": os.path.basename(r.get("path") or "") or r.get("workflow_id")}
+
+
+STATUS_INDEX_PROBE = 20  # newest completed runs read to see how far GitHub's status-filtered index has got
+
+
+def forge_status_index_caught_up(o_r: str, created_at: Any) -> bool:
+    """GitHub's status-filtered run index (`actions/runs?status=`, the listings checkpoll.py `remote_run_listed` and
+    ci-runner's runner scheduler read) has caught up past a run created at `created_at`: its
+    completed listing names a run updated at or after that. It LAGS (2026-12-02: ~23 min, movies-ratchet-unify
+    re-queued 3 times): before it catches up, a run absent from it is not yet indexed, not a ghost. A creation unknown:
+    True (the bound alone, as before); nothing listed or unreadable: False (unsure: never a ghost)."""
+    created = iso_epoch(created_at) if created_at else None
+    if created is None:
+        return True
+    try:
+        runs = (api(o_r, "GET", "actions/runs", {"status": "completed", "per_page": STATUS_INDEX_PROBE}) or {}) \
+            .get("workflow_runs") or []
+    except (Exception, SystemExit):
+        return False
+    return any((iso_epoch(r.get("updated_at")) or 0) >= created for r in runs)
 
 
 # A LISTING IS NEVER PROOF OF ABSENCE (2026-11-20, the owner: "fix agentctl issues structurally"; 28 closed issues

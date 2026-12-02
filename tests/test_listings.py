@@ -60,7 +60,7 @@ class ListingTest(unittest.TestCase):
         saved = (A.remote_read_bounds, A.verdict_jobs, A.remote_ghost)
         A.remote_read_bounds = lambda *a: {}
         A.verdict_jobs = lambda *a: ([], 0)
-        A.remote_ghost = lambda o_r, rem, jobs, t: rem
+        A.remote_ghost = lambda o_r, rem, jobs, t, created_at=None: rem
         try:
             rem = A.remote_poll("o/r", {"tip": "a" * 40, "branch": "check/x-1", "run": None}, A.epoch_now())
         finally:
@@ -89,6 +89,22 @@ class ListingTest(unittest.TestCase):
         for status in ("pending", "waiting", "requested"):
             A.api = FakeApi(lambda p, q, s=status: {"workflow_runs": [run(4242)] if q.get("status") == s else []})
             self.assertTrue(A.remote_run_listed("o/r", 4242), f"listed as {status}: no ghost")
+
+    def test_the_status_index_has_caught_up_past_a_run_once_a_run_updated_after_its_creation_is_listed(self):
+        """2026-12-02 (movies-ratchet-unify, 3 re-queues): GitHub's status-filtered listing lagged ~23 min; a run absent
+        from it is a ghost only once that index has caught up past the run's creation."""
+        listing = lambda *updated: FakeApi(lambda p, q: {"workflow_runs": [{"id": 1, "updated_at": u} for u in updated]})
+        A.api = listing("2026-12-02T16:31:51Z", "2026-12-02T16:24:48Z")
+        self.assertFalse(A.forge_status_index_caught_up("o/r", "2026-12-02T16:32:20Z"), "the index lags the run: not yet")
+        self.assertTrue(A.forge_status_index_caught_up("o/r", "2026-12-02T16:30:00Z"))
+        A.api = listing()
+        self.assertFalse(A.forge_status_index_caught_up("o/r", "2026-12-02T16:30:00Z"), "nothing listed: cannot tell")
+        self.assertTrue(A.forge_status_index_caught_up("o/r", None), "the run's creation unknown: as before, the bound alone")
+
+        def broken(*a, **k):
+            raise RuntimeError("forge down")
+        A.api = broken
+        self.assertFalse(A.forge_status_index_caught_up("o/r", "2026-12-02T16:30:00Z"), "unreadable: unsure, never a ghost")
 
 
 class ListingLintTest(unittest.TestCase):

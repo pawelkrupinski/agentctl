@@ -2396,7 +2396,11 @@ Superseding or cancelling an entry cancels its undecided run.
 A GHOST RUN IS GIVEN UP (2026-11-20, phase7-houses: run 44682642375 queued 90 min, no check job started, while later
 runs ran): a queued run with no check job started that GitHub's `actions/runs?status=queued|in_progress` listing omits --
 the listing ci-runner's runner scheduler reads, so no runner is ever started for it -- is cancelled after
-`AGENTCTL_REMOTE_GHOST` (10 min) of that and re-checked, keeping its place (checkpoll.py `remote_ghost`). `land status
+`AGENTCTL_REMOTE_GHOST` (10 min) of that and re-checked, keeping its place (checkpoll.py `remote_ghost`) -- but only
+once that status-filtered index has CAUGHT UP past the run's creation (`forge_status_index_caught_up`: its completed listing
+names a run updated since). The index LAGS (2026-12-02, movies-ratchet-unify: ~23 min behind; each run was cancelled at
+10 min before the index, and so the scheduler, reached it, and the re-check's new run met the same lag: 3 re-queues in
+22 min); a run it has not reached yet is waited for, bounded by the entry's own deadline. `land status
 <id>` of a checking change prints its remote check (run, branch, pushed and last-progress ages, each job: its verdict,
 `running <age>` or `waiting for a runner slot`), mirrored on its item as `check` (`remote_mirror`).
 

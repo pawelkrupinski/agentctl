@@ -6,7 +6,7 @@ from agentctl.storeknobs import knob_remote_ghost
 from agentctl.core import print_error
 from agentctl.procs import Terminated
 from agentctl.forgeapi import api
-from agentctl.forge import forge_actions_run, forge_actions_runs, forge_find_run
+from agentctl.forge import forge_actions_run, forge_actions_runs, forge_find_run, forge_status_index_caught_up
 from agentctl.joblog import fetch_failed_log, job_log_lines, relevant_lines, runner_lost_notes
 from agentctl.checkrunjobs import JOB_FAILED, REMOTE_WORKFLOW, jobs_verdict, remote_progress, remote_read_bounds, verdict_jobs
 from agentctl.checksummary import save_remote
@@ -49,13 +49,14 @@ def _check_job_started(jobs: Any) -> Any:
                for j in jobs or [])
 
 
-def remote_ghost(o_r, rem, jobs, t):
+def remote_ghost(o_r: str, rem: dict[str, Any], jobs: Any, t: float, created_at: Any = None) -> dict[str, Any]:
     """rem with `unlisted_at` kept while its run waits with no check job started and GitHub's listings leave it out (a
-    GHOST, above); status `abandoned` (+ `ghost`) past REMOTE_GHOST of that."""
+    GHOST, above); status `abandoned` (+ `ghost`) past REMOTE_GHOST of that, once GitHub's index has caught up past the
+    run's creation `created_at` (forge_status_index_caught_up: a lagging index omits every new run, and a re-check's run too)."""
     if _check_job_started(jobs) or not jobs or remote_run_listed(o_r, rem["run"]):
         return {k: v for k, v in rem.items() if k != "unlisted_at"}
     rem = {**rem, "unlisted_at": rem.get("unlisted_at") or t}
-    if t - float(rem["unlisted_at"]) >= knob_remote_ghost():
+    if t - float(rem["unlisted_at"]) >= knob_remote_ghost() and forge_status_index_caught_up(o_r, created_at):
         rem.update(status="abandoned", ghost=True, decided_at=t,
                    out=f"{REMOTE_WORKFLOW} run {rem['run']} queued {int((t - float(rem['unlisted_at'])) // 60)} min with "
                        f"no check job started, and GitHub's undecided-run listing omits it (ci-runner's runner "
@@ -89,7 +90,7 @@ def remote_poll(o_r, rem, now):
     if rem.get("status"):
         return rem
     if status == "waiting":  # queued: a ghost no runner will ever take (above)?
-        rem = remote_ghost(o_r, rem, jobs, now)
+        rem = remote_ghost(o_r, rem, jobs, now, run.get("created_at"))
         if rem.get("status"):
             return rem
     if status in ("running", "waiting"):

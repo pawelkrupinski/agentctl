@@ -297,10 +297,14 @@ class GithubForgeTest(unittest.TestCase):
         self.assertIsNone(rem.get("status"))
         self.assertEqual(rem["verdict_jobs"], [])
 
-    def serve_queued_check_run(self, listed):
-        """Run 101 queued, its plan done and its check jobs never started; GitHub's queued listing names it or not."""
+    def serve_queued_check_run(self, listed, indexed_past=True):
+        """Run 101 queued, its plan done and its check jobs never started; GitHub's queued listing names it or not, and
+        its status-filtered index has caught up past the run's creation (a run completed after it is listed) or not."""
         rs = [{"id": 101, "run_number": 12, "head_sha": "c" * 40, "head_branch": "check/7", "status": "queued",
-               "conclusion": None, "path": ".github/workflows/precommit-check.yml"}]
+               "conclusion": None, "path": ".github/workflows/precommit-check.yml", "created_at": "2026-11-20T05:41:00Z"}]
+        self.gh_api(f"repos/{O_R}/actions/runs?status=completed&per_page=20", {"workflow_runs": [
+            {"id": 99, "status": "completed", "created_at": "2026-11-20T05:30:00Z",
+             "updated_at": "2026-11-20T05:50:00Z" if indexed_past else "2026-11-20T05:40:00Z"}]})
         self.serve_found(rs)
         self.gh_api(f"repos/{O_R}/actions/runs/101", rs[0])
         self.gh_api(f"repos/{O_R}/actions/runs/101/jobs?per_page=100", {"jobs": [
@@ -331,6 +335,18 @@ class GithubForgeTest(unittest.TestCase):
         self.assertIn("run 101", lines[0])
         self.assertIn("  check (rest): waiting for a runner slot", lines)
         self.assertIn("  plan: success", lines)
+
+    # 2026-12-02, movies-ratchet-unify: GitHub's status-filtered run index lagged ~23 min (its completed listing's newest
+    # run was updated 16:31 while runs created to 16:48 were queued and unlisted); agentctl cancelled each check run at
+    # 10 min unlisted, before the index -- and so ci-runner's scheduler -- reached it, and the re-check's new run met
+    # the same lag: re-queued 3 times in 22 min. A run the index has not caught up to yet is no ghost: it is waited for.
+    def test_an_unlisted_run_the_lagging_index_has_not_reached_is_waited_for_past_its_bound(self):
+        self.serve_queued_check_run(listed=False, indexed_past=False)
+        rem = {"tip": "c" * 40, "branch": "check/7", "run": 101, "job_bounds": {}, "verdict_jobs": [],
+               "verdict_expect": [], "unlisted_at": A.epoch_now() - A.REMOTE_GHOST - 1}
+        rem = A.remote_poll(O_R, rem, A.epoch_now())
+        self.assertIsNone(rem.get("status"), "GitHub's index has not reached the run: no ghost, whatever the bound")
+        self.assertTrue(rem.get("unlisted_at"))
 
     def test_run_url(self):
         url = A.forge_run_url(O_R, 12, {"databaseId": 101})
