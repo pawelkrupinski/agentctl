@@ -62,6 +62,7 @@ INVARIANT_KINDS = {
     "IS": "a change reads one state whichever reader asks: the queue's view says its item's state, no record a status of its own",
     "IC": "the item carries the record: an open change's item holds its whole record (id, seq, worktree, head, commits)",
     "Iu": "a change past its deadline has a recorded hold between ticks too (a reader such as the watchdog, any time)",
+    "IF": "a change checked, holding for green never passes its deadline while the gate is red",
 }
 MAIN_FAILS_LINE = "[info] - main already fails *** FAILED ***"  # the test the open gate red's run fails (main_fails)
 VIOLATIONS_MAX = 50  # lines one scenario keeps in the gate's count mode
@@ -284,6 +285,7 @@ class Patch:
         self.resolvable = set()  # the patches it conflicts with in source a batch's assembly resolves (both only add)
         self.resolve_bad = False  # resolved, the combined tree fails its checks (the resolution is wrong)
         self.main_fails = False  # while the gate is red its check fails ONLY in the test main's red run fails too
+        self.breaks_with = set()  # labels of outside pushes on whose tree it fails (Sim.labelled)
 
 
 class Change:
@@ -391,6 +393,8 @@ class Sim:
         self.verified = set()  # every tree (its patches) a check or a batch check passed (INVARIANT 11)
         self.kept_pushes = 0  # pushes of a tree whose checks' verdict was kept (MINIMAL RECHECKS)
         self.batch_checks = 0  # batch check rounds run (a bisect's prefixes included)
+        self.batch_check_ticks = []  # (tick, depth, tip) of every batch check round
+        self.labelled = {}  # label -> patch id of a scripted push from outside (`breaks_with` names one)
         self.autoresolved = []  # entry ids a batch's assembly auto-resolved a source conflict of (THE BATCH TIERS)
         self.escalations = None  # the escalation world (SimEscalations), made by the first `escalate` arrival
         self.launch_deaths = {}  # red key -> {"owner": the cause is the vault's, "said": IL was reported}
@@ -681,7 +685,8 @@ class Sim:
             return False, "[error] failed to connect to server\n"
         on = self.patches_of(tip)
         bad = sorted(pid for pid in on - self.patches_of(ROOT) if self.patches[pid].bad
-                     or (self.patches[pid].resolve_bad and self.patches[pid].resolvable & on))
+                     or (self.patches[pid].resolve_bad and self.patches[pid].resolvable & on)
+                     or {self.labelled.get(x) for x in self.patches[pid].breaks_with} & on)
         if bad:
             lines = [f"[info] - sim {letters(self.patches[p].cid)} works *** FAILED ***" for p in bad]
             return False, "\n".join(lines + ["! pre-push sbt FAILED (3s)"]) + "\n"
@@ -716,6 +721,7 @@ class Sim:
 
     def batch_check(self, repo, d, tree, base, tip, clock, st, cls="check", depth="fast", runs=None, range_base=None, machine=None, inbox=None):
         self.batch_checks += 1
+        self.batch_check_ticks.append((self.tick, depth, tip))
         self.local.task.block(self.rng.randint(*self.profile.get("verify_ticks", (1, 2))) if depth == "verify"
                               else self.rng.randint(*self.profile.get("batch_ticks", (2, 5))))
         ok, out = self.verdict(tip, f"batch {depth} {tip[:8]}")
@@ -763,7 +769,8 @@ class Sim:
         self.pushes.append((self.tick, sha, new, who))
         self.main = sha
         if self.reds and any(self.patches[p].fixes & self.reds for p in new):
-            self.red_clears_at = self.tick + self.rng.randint(1, 3)  # the fix's Main run goes green
+            # the fix's Main run goes green (green_after_fix: how many ticks that run takes, (1, 3) by default)
+            self.red_clears_at = self.tick + self.rng.randint(*self.profile.get("green_after_fix", (1, 3)))
         for p in new:  # a red outside the gate: its own workflow's next run verifies the fix a few ticks later
             for name in self.patches[p].fixes & set(self.outside):
                 self.outside_clears.setdefault(name, self.tick + self.outside_rng.randint(1, 3))
@@ -1019,6 +1026,8 @@ class Sim:
             self.patches[pid] = Patch(pid, cid, paths if k == 0 else [paths[0]], fixes if k == 0 else (),
                                       bad=bad and k == 0, conflicts=conflicts)
             self.patches[pid].main_fails = bool(spec.get("main_fails")) and k == 0
+            # it breaks only on a tree holding the labelled outside push (`breaks_with`): its own checks pass before it lands
+            self.patches[pid].breaks_with = set(spec.get("breaks_with") or ()) if k == 0 else set()
             pids.append(pid)
             head = self.child(head, pid)
         for c in ([target] if target else waiting_for_me):
@@ -1068,6 +1077,8 @@ class Sim:
                 self.next_cid += 1
                 pid = f"o{self.next_cid}"
                 self.patches[pid] = Patch(pid, -self.next_cid, list(spec["paths"]))
+                if spec.get("label"):
+                    self.labelled[spec["label"]] = pid
                 self.forge_push(self.child(self.main, pid), "outside")
                 continue
             if spec.get("kind") == "open-red":  # a gate red with its item in the store (and an older run of it)
@@ -1452,7 +1463,7 @@ class Sim:
             if self.outside_rng.random() < 0.9:  # its fixer lands a fix
                 self.arrivals.append((self.tick + self.outside_rng.randint(1, 4), {"kind": "outside-fix"}))
                 self.arrivals.sort(key=lambda x: x[0])
-        if self.reds and self.red_clears_at is None and self.tick - self.red_since > 60:
+        if self.reds and self.red_clears_at is None and self.tick - self.red_since > self.profile.get("red_max", 60):
             self.red_clears_at = self.tick + 1  # never red for ever: the owner's hand
         if self.rng.random() < self.profile.get("outside", 0.03):  # a push to main from outside the queue
             self.next_cid += 1
@@ -1663,6 +1674,14 @@ class Sim:
                 if e and not A.entry_final(e.get("status")) and self.tick - ch.arrived > bound:
                     self.violate("I5", f"change {ch.eid} ({ch.kind}) unlanded {self.tick - ch.arrived} ticks after it arrived "
                                  f"with nothing failing (bound {bound})")
+                    break
+        # F. CHECKED, HOLDING FOR GREEN (holdforgreen.py): a hold for green spends none of a change's deadline -- while
+        # the gate is red, no `waiting` change is past its deadline
+        if self.reds:
+            for it in items:
+                if it["state"] == "waiting" and float(it["deadline"]) < self.clock[0]:
+                    self.violate("IF", f"change {it['id']}, holding for green behind red {sorted(self.reds)}, is "
+                                       f"{int((self.clock[0] - float(it['deadline'])) // TICK)} ticks past its deadline")
                     break
         # 6. NO CHANGE LOST: every change item is one of the queue's (carries its record): none stranded
         for it in items:
@@ -1950,6 +1969,50 @@ REDFIX_STALE_EPISODE = [
     (1, {"label": "fix", "worktree": "fix", "kind": "redfix-older", "one_commit": True, "paths": ["worker/src/main/Fix.scala"]}),
     (20, {"label": "late", "worktree": "late", "paths": ["docs/late.md"]}),
 ]
+
+# CHECKED, HOLDING FOR GREEN (the owner, 2026-12-02; batch #166 that morning): production changes checked while the gate
+# is red hold for green; the gate's fix lands during the hold and its Main run turns green some ticks later
+# (green_after_fix). The holding changes are pre-checked on main plus the fix, so at green they land in ONE push
+# with no check again (#166 checked its change again at green, the fix having moved main under its pre-check).
+HOLD_FIX_LANDS = [
+    (0, {"kind": "open-red"}),
+    (1, {"label": "a", "worktree": "a", "one_commit": True, "paths": ["web/src/main/A.scala"]}),
+    (1, {"label": "b", "worktree": "b", "one_commit": True, "paths": ["web/src/main/B.scala"]}),
+    (2, {"label": "c", "worktree": "c", "one_commit": True, "paths": ["web/src/main/C.scala"]}),
+    (14, {"label": "fix", "worktree": "fix", "kind": "redfix", "one_commit": True, "paths": ["common/src/main/Fix.scala"]}),
+    (60, {"label": "late", "worktree": "late", "paths": ["docs/late.md"]}),
+]
+HOLD_FIX_LANDS_PROFILE = {"green_after_fix": (4, 6)}
+# THE FIX IN FLIGHT: the change begins holding while the gate's fix is still being checked; its pre-check waits for
+# the fix and runs once on main plus the fix -- never on the main the fix is about to move.
+HOLD_FIX_IN_FLIGHT = [
+    (0, {"kind": "open-red"}),
+    (1, {"label": "a", "worktree": "a", "one_commit": True, "paths": ["web/src/main/A.scala"]}),
+    (3, {"label": "fix", "worktree": "fix", "kind": "redfix", "one_commit": True, "paths": ["common/src/main/Fix.scala"]}),
+    (40, {"label": "late", "worktree": "late", "paths": ["docs/late.md"]}),
+]
+# MAIN MOVES UNDER THE HOLD: a push from outside lands a file the holding changes' checks read; at green they are
+# checked again TOGETHER, as one batch, and land in one push. With HOLD_RECHECK_FAILS one of them breaks on that push:
+# the batch's check fails, the bisect rejects it alone and the others land (as any batch's).
+HOLD_MAIN_MOVES = [
+    (0, {"kind": "open-red"}),
+    (1, {"label": "a", "worktree": "a", "one_commit": True, "paths": ["web/src/main/A.scala"]}),
+    (1, {"label": "b", "worktree": "b", "one_commit": True, "paths": ["web/src/main/B.scala"]}),
+    (2, {"label": "c", "worktree": "c", "one_commit": True, "paths": ["web/src/main/C.scala"]}),
+    (16, {"kind": "push", "label": "upstream", "paths": ["common/src/main/Shared.scala"]}),
+    (24, {"label": "late", "worktree": "late", "paths": ["docs/late.md"]}),
+]
+HOLD_RECHECK_FAILS = [(t, dict(spec, breaks_with=["upstream"]) if spec.get("label") == "b" else spec)
+                      for t, spec in HOLD_MAIN_MOVES]
+# A LONG RED: the gate red for longer than the `waiting` state's 6 h; the change holding for green keeps its deadline
+# (IF) and lands at green.
+HOLD_LONG_RED = [
+    (0, {"kind": "open-red"}),
+    (1, {"label": "a", "worktree": "a", "one_commit": True, "paths": ["web/src/main/A.scala"]}),
+    (420, {"label": "late", "worktree": "late", "paths": ["docs/late.md"]}),
+]
+HOLD_LONG_RED_PROFILE = {"red_max": 500, "land_bound": 500}
+
 
 class SeamStore:
     """The store a simulated holder writes through, running `after_open` once its open_singleton returns and

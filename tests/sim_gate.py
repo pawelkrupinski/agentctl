@@ -94,6 +94,13 @@ def scenarios():
     # v12 (2026-11-30): a blocker cancelled through the store API, read between ticks (Iu; the change-unheld issues)
     out += [(f"cancelled-blocker-{s}", {"seed": s, "calm": True, "trees": 2, "script": "CANCELLED_BLOCKER"})
             for s in range(4)]
+    # v13 (2026-12-02): checked, holding for green -- the gate's fix landing or in flight during the hold, main moving
+    # under it, a holding change failing its re-check at green, a red longer than the `waiting` deadline (IF)
+    out += [(f"hold-{n}-{s}", {"seed": s, "calm": True, "trees": 3, "script": name, **({"profile": p} if p else {})})
+            for n, name, p in (("fix-lands", "HOLD_FIX_LANDS", "HOLD_FIX"), ("fix-in-flight", "HOLD_FIX_IN_FLIGHT", "HOLD_FIX"),
+                               ("main-moves", "HOLD_MAIN_MOVES", None), ("recheck-fails", "HOLD_RECHECK_FAILS", None),
+                               ("long-red", "HOLD_LONG_RED", "HOLD_LONG"))
+            for s in range(2)]
     return out
 
 
@@ -107,7 +114,8 @@ def run_one(spec):
     import queue_sim
     import test_queue_sim as T
     profiles = {"LOAD": T.LOAD, "CHAOS": T.CHAOS, "CHAOS_OUTSIDE": {**T.CHAOS, "outside_red": 0.08},
-                "LOADLONE": dict(T.LOAD, nobatch=0.4), "PARKED": {"land_bound": 200}}
+                "LOADLONE": dict(T.LOAD, nobatch=0.4), "PARKED": {"land_bound": 200},
+                "HOLD_FIX": queue_sim.HOLD_FIX_LANDS_PROFILE, "HOLD_LONG": queue_sim.HOLD_LONG_RED_PROFILE}
     kw = dict(spec)
     if "profile" in kw:
         kw["profile"] = profiles[kw["profile"]]
