@@ -79,8 +79,10 @@ class Incidents(unittest.TestCase):
             "lost communication": ["##[error]The hosted runner lost communication with the server."],
             "no test results": ["##[error]No test results found for **/target/test-reports/*.xml"],
         }
+        lost_runner = {"runner shutdown", "lost communication"}  # their own kind since 2026-12-02: infra that is no red
         for name, lines in cases.items():
-            self.assertEqual(A.classify_job(job("Run tests"), lines, (len(lines), lines))[0], "infra", name)
+            self.assertEqual(A.classify_job(job("Run tests"), lines, (len(lines), lines))[0],
+                             "runner-lost" if name in lost_runner else "infra", name)
         for name, lines in {
             "scalatest": ["[info] - should keep the order *** FAILED ***",
                           "##[error]Process completed with exit code 1.",
