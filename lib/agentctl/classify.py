@@ -56,10 +56,16 @@ INFRA_SIGNATURES = NETWORK_SIGNATURES + [
     ("killed", r"exit code 137|\bKilled\b", "the OOM killer"),
     ("runner shutdown", r"The runner has received a shutdown signal|lost communication with the server", "Identity takes #13 42600045483"),
     ("no test results", r"No test results found for", "Verify #14 42335293225"),
-    ("no runner", r"was not acquired by Runner|not acquired by Runner of type", "iOS #526 43903912001: no hosted macOS runner"),
     ("emulator boot", r"Timeout waiting for emulator to boot", "an Android emulator that never booted: the runner's KVM or image"),
 ]
 INFRA_LOG = _union(INFRA_SIGNATURES)
+# A job no runner ever took (iOS #526 43903912001: no hosted macOS runner; Tool self-tests #750, #771, #775: macOS arm64
+# capacity): GitHub's own annotation says so and no step ran, so nothing was tested -- a kind of its own, never a red:
+# the job is rerun once (runnercapacity.py), never a fixer's.
+NO_RUNNER_LOG = re.compile(r"not acquired by Runner of type")
+CAPACITY_KIND = "capacity"
+# The kinds that are no red: an incomplete verdict row, and a job that never got a runner.
+NO_RED_KINDS = frozenset({"incomplete", CAPACITY_KIND})
 # A job that says it could not judge because something OUTSIDE the code was unreachable (movies' recording health:
 # `::error::UNKNOWN: proxy unreachable -- ...`, Record scrape fixtures #2238; Security headers / OG cards' `proxy
 # unavailable (Decodo ...`; the Decodo probe's `DECODO DOWN:`): infra, never a fixer after a code change.
@@ -182,16 +188,23 @@ class JobVerdict:
     def __init__(self, job: Any, lines: Any, raw: Any, timed_out: Any) -> None:
         bad = [s for s in job.get("steps") or [] if s.get("conclusion") in ("failure", "timed_out")]
         self.step = bad[0]["name"] if bad else None
+        self.steps_of_job = job.get("steps") or []
         self.lines, self.raw, self.timed_out = lines, raw, timed_out
         self.test_line = names_failing_test(lines)
 
     def verdict(self) -> Any:
-        for rule in (self.timeout, self.credentials, self.setup, self.empty_log, self.unknown, self.key_refused, self.infra_line,
+        for rule in (self.no_runner, self.timeout, self.credentials, self.setup, self.empty_log, self.unknown, self.key_refused, self.infra_line,
                      self.unclear):
             found = rule()
             if found:
                 return found
         return "test", f"failed step '{self.step}'" if self.step else "test failure"
+
+    def no_runner(self) -> Any:
+        if any(st.get("conclusion") in ("success", "failure", "timed_out") for st in self.steps_of_job) \
+                or not any(NO_RUNNER_LOG.search(l) for l in self.lines):
+            return None
+        return CAPACITY_KIND, "no step ran: GitHub never assigned the job a runner (hosted capacity) -- nothing was tested; rerun it once, no fixer"
 
     def timeout(self) -> Any:
         if not self.timed_out or self.test_line:

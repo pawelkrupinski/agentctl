@@ -8,7 +8,7 @@ from typing import Any, Optional
 from agentctl.storeknobs import knob_githubstatus_url
 from agentctl.core import print_error
 from agentctl.workflows import STEP_TIMED_OUT, workflow_jobs
-from agentctl.classify import SETUP_STEP, classify_job, job_log_verdict
+from agentctl.classify import CAPACITY_KIND, SETUP_STEP, classify_job, job_log_verdict
 from agentctl.runqueue import queue_full
 from agentctl.paths import tilde
 from agentctl.forge import RED_CONCLUSIONS, gh_json, runner_queue
@@ -337,4 +337,10 @@ class RunExplanation:
         if "unclear" in self.kinds:
             return (f"UNCLEAR (a failed step logged no FAILED/error line: read `gh run view {self.rid} --log-failed`; "
                     f"if infra, {rerun})")
+        return self._infra_verdict(rerun)
+
+    def _infra_verdict(self, rerun: str) -> str:
+        if set(self.kinds) == {CAPACITY_KIND}:
+            return ("NO RUNNER (GitHub's hosted pool never gave the job a runner, no step ran: nothing was tested, no red, no "
+                    "fixer -- the red tick reruns the job once, runnercapacity.py)")
         return f"INFRA-SHAPED ({rerun})" if self.kinds else "no failed job listed"

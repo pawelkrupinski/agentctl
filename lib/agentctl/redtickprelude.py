@@ -8,7 +8,8 @@ from agentctl.reddispatch import RED_MODEL, red_migrate
 from agentctl.landerindex import lander_note_landed
 from agentctl.redtickstage import tick_stage
 from agentctl.redmainfetch import red_main_current
-from agentctl.ports import InboxSink
+from agentctl.ports import InboxSink, RunsReader
+from agentctl.runnercapacity import GhJobRerunner, JobRerunner, capacity_pass
 
 
 def tick_prelude(store: Any, o_r: Any, repo: Any, snap: Any, t: Any, primary: Any, facts: Any, *, lander_landed_at: dict[Any, Any], main_fetched: dict[Any, Any], runs: CiRuns, clock: Any, trailer_fixes: dict[Any, Any], inbox: InboxSink) -> Any:
@@ -26,3 +27,9 @@ def tick_prelude(store: Any, o_r: Any, repo: Any, snap: Any, t: Any, primary: An
     if primary:
         acts += tick_stage("noting the landed changes' commits failed", lambda: lander_note_landed(store, repo, o_r, t, lander_landed_at), [])
     return acts, facts
+
+
+def tick_capacity(o_r: str, snap: Any, *, runs: RunsReader, rerunner: JobRerunner | None, inbox: InboxSink) -> list[str]:
+    """THE JOBS NO RUNNER TOOK (runnercapacity.py): each rerun once, the owner told when it repeats; never a red."""
+    return tick_stage("rerunning the jobs no runner took failed", lambda: capacity_pass(
+        o_r, snap, runs=runs, rerunner=rerunner or GhJobRerunner(), inbox=inbox) if snap else [], [])

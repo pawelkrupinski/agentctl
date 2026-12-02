@@ -5,6 +5,7 @@ import os
 from typing import Any
 import datetime as dt
 from agentctl.statefile import read_record, write_json
+from agentctl.classify import NO_RED_KINDS
 from agentctl.timefmt import ts
 from agentctl.inbox import INBOX_TAIL
 from agentctl.runowners import owner_text
@@ -56,7 +57,7 @@ def route_branch_red(o_r: Any, e: Any, *, inbox: InboxSink) -> Any:
         save_run_sigs(o_r, r, e["workflow"], per_job)
     except (Exception, SystemExit) as ex:
         lines, per_job = [f"  (could not read the run: {str(ex)[:160]})"], []
-    kinds = {p[1] for p in per_job} - {"incomplete"}
+    kinds = {p[1] for p in per_job} - NO_RED_KINDS
     rec = {"at": ts(), "routed": True, "infra": bool(kinds) and kinds <= {"infra"},
            "blocks_promoting": e.get("newer_recording") if "test" in kinds else None}
     write_json(routed_path(r["databaseId"]), rec)

@@ -5,7 +5,7 @@ from typing import Any
 from agentctl.statefile import read_record
 from agentctl.core import git, remote
 from agentctl.workflows import LOCAL_FLOW
-from agentctl.classify import norm_line
+from agentctl.classify import NO_RED_KINDS, norm_line
 from agentctl.agewords import fmt_age
 from agentctl.paths import reds_dir
 from agentctl.forge import RED_CONCLUSIONS
@@ -19,7 +19,7 @@ def red_units(o_r, name, decided, runs, sigs, gate, budget=None):
     """The failing jobs of one red run as units: [{workflow, job, kind, line, run, runs, names, gate}]. budget: the
     tick's re-reads of stale streak signatures (a one-element list; default knobs.STREAK_REREADS)."""
     episode = RedEpisode(o_r, name, runs, budget if budget is not None else streak_budget())
-    sigs = [s for s in sigs if s.get("kind") != "incomplete"]  # a `verdict complete` beside a real failure is no red
+    sigs = [s for s in sigs if s.get("kind") not in NO_RED_KINDS]  # a `verdict complete` or a job no runner took, beside a real failure, is no red
     # (job_is_verdict_report: reporting only)
     units = [{"workflow": name, "job": s["job"], "kind": s["kind"], "line": s["line"], "run": decided, "runs": runs,
               "names": episode.failing(s["job"], s["line"], decided), "gate": gate} for s in sigs]
@@ -30,8 +30,10 @@ def red_units(o_r, name, decided, runs, sigs, gate, budget=None):
 
 
 def sigs_no_verdict(sigs):
-    """A run's signatures say it decided nothing: its only failures are `verdict complete` (kind incomplete)."""
-    return {s.get("kind") for s in sigs or []} == {"incomplete"}
+    """A run's signatures say it decided nothing: its only failures are `verdict complete` (kind incomplete) or jobs no
+    runner took (kind capacity: runnercapacity.py reruns those)."""
+    kinds = {s.get("kind") for s in sigs or []}
+    return bool(kinds) and kinds <= NO_RED_KINDS
 
 
 def gate_red_units(o_r, rows, others=(), rereads=None):

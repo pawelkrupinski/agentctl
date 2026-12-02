@@ -159,7 +159,7 @@ class Accuracy(FakeForge):
 
     def test_a_cancelled_job_with_no_runner_is_infra_from_its_annotations(self):
         """Issue 20261116T162433-c561b3: iOS #526's only job got no runner (0 steps, cancelled); GitHub's cause is its
-        check-run annotation. UNCLEAR before; GitHub hosted capacity, INFRA, never a code red."""
+        check-run annotation. UNCLEAR before; GitHub hosted capacity: kind capacity (2026-12-02), rerun once and never a red."""
         rid, jid = 439039120, 1334275
         self.view(rid, [jobd("ui-tests", jid, conclusion="cancelled")])
         self.put(f"api-repos_pawelkrupinski_movies_check-runs_{jid}_annotations.json", [
@@ -168,8 +168,8 @@ class Accuracy(FakeForge):
             {"annotation_level": "notice", "message": "Due to capacity constraints, jobs targeting macOS arm64 runners "
                                                       "may experience longer queue times"}])
         rc, out, _ = self.why(rid)
-        self.assertIn("verdict: INFRA-SHAPED", out)
-        self.assertIn("[infra] ui-tests (cancelled)", out)
+        self.assertIn("verdict: NO RUNNER", out)
+        self.assertIn("[capacity] ui-tests (cancelled)", out)
         self.assertIn("not acquired by Runner of type hosted", out)
         self.assertNotIn("capacity constraints", out, "a notice is no cause")
 

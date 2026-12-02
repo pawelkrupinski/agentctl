@@ -6,7 +6,7 @@ from typing import Any
 from agentctl.statefile import read_record
 from agentctl.redknobs import knob_streak_rereads
 from agentctl.core import SHORT, print_error, process_cache
-from agentctl.classify import norm_line
+from agentctl.classify import NO_RED_KINDS, norm_line
 from agentctl.paths import reds_dir
 from agentctl.forge import RED_CONCLUSIONS
 from agentctl.cistate import ci_state_load
@@ -112,7 +112,7 @@ class RedEpisode:
         signatures unread (reference_sigs), only it counts and Episode.unread says why."""
         sigs, unread = self.reference_sigs(decided)
         names = set(run_names(decided))
-        for s in [s for s in sigs if s.get("kind") != "incomplete"]:
+        for s in [s for s in sigs if s.get("kind") not in NO_RED_KINDS]:
             names |= self.failing(s["job"], s["line"], decided)
         return Episode(frozenset(names), unread)
 

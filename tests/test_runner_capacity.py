@@ -1,0 +1,158 @@
+"""A job GitHub never gave a runner (Tool self-tests #750, #771, #775: macOS arm64 capacity; 2026-12-02, issue
+20261202T010121-9265dc) is INFRA with nothing tested: no red and no fixer, its job rerun once, and ONE owner-visible
+notice when it keeps happening. Detected from the job (no step ran) and GitHub's own annotation, never a log grep."""
+import os, sys, tempfile, unittest
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+from test_agentctl import A  # noqa: E402
+from harness import case_context  # noqa: E402
+from fake_probes import registry  # noqa: E402
+from test_red import run  # noqa: E402
+from test_reds import RedsBase  # noqa: E402
+
+O_R = "pawelkrupinski/movies"
+NO_RUNNER = "The job was not acquired by Runner of type hosted even after multiple attempts"
+WF = "Tool self-tests"
+JOB = "script self-tests (macOS bash 3.2)"
+
+
+class FakeRerunner:
+    def __init__(self, refuse=None):
+        self.started, self.refuse = [], refuse
+
+    def rerun(self, o_r, job_id):
+        self.started.append((o_r, job_id))
+        if self.refuse:
+            raise RuntimeError(self.refuse)
+
+
+class FakeRuns:
+    def run_jobs(self, o_r, rid):
+        return [{"name": JOB, "databaseId": 900 + rid % 100, "conclusion": "cancelled", "steps": []},
+                {"name": "plan", "databaseId": 1, "conclusion": "success", "steps": []}]
+
+
+class Inbox:
+    def __init__(self):
+        self.lines = []
+
+    def write(self, command, verdict, verdicts, tail, exit_code, **kw):
+        self.lines.append(verdict)
+
+
+class ClassifyTest(unittest.TestCase):
+    def test_a_job_with_no_step_run_and_githubs_no_runner_annotation_is_capacity_not_infra_or_test(self):
+        kind, why = A.classify_job({"steps": []}, [NO_RUNNER])
+        self.assertEqual(kind, "capacity", why)
+
+    def test_the_same_words_after_a_step_ran_are_not_capacity(self):
+        steps = [{"name": "Run tests", "conclusion": "failure"}]
+        self.assertNotEqual(A.classify_job({"steps": steps}, [NO_RUNNER])[0], "capacity")
+
+    def test_a_run_whose_only_failure_is_capacity_is_no_red(self):
+        self.assertTrue(A.sigs_no_verdict([{"job": JOB, "kind": "capacity"}]))
+        self.assertTrue(A.sigs_no_verdict([{"job": JOB, "kind": "capacity"}, {"job": "v", "kind": "incomplete"}]))
+        self.assertFalse(A.sigs_no_verdict([{"job": JOB, "kind": "capacity"}, {"job": "t", "kind": "test"}]))
+        self.assertFalse(A.sigs_no_verdict([]))
+        units = A.red_units(O_R, WF, {"number": 9}, [], [{"job": JOB, "kind": "capacity", "line": NO_RUNNER, "sig": "x"},
+                                                       {"job": "t", "kind": "test", "line": "boom", "sig": "y"}], False)
+        self.assertEqual([u["job"] for u in units], ["t"])
+
+
+class DecisionTest(unittest.TestCase):
+    """PURE: the history in, the history out; no clock, no forge."""
+
+    def step(self, history, run, at, limit=3):
+        d = A.decide_capacity(history, run, f"{run}@{at}", limit)
+        return d, d.history
+
+    def test_the_first_loss_of_a_run_reruns_it_once_and_a_repeat_of_the_same_observation_does_nothing(self):
+        d, h = self.step(A.CapacityHistory(), 1, "t1")
+        self.assertEqual((d.rerun, d.notice), (True, False))
+        d2 = A.decide_capacity(h, 1, "1@t1")
+        self.assertEqual((d2.rerun, d2.notice, d2.history), (False, False, h))
+
+    def test_the_rerun_lost_again_is_counted_but_not_rerun_again_and_the_third_in_a_row_notices_once(self):
+        _, h = self.step(A.CapacityHistory(), 1, "t1")
+        d, h = self.step(h, 1, "t2")  # the same run's rerun, lost again
+        self.assertEqual((d.rerun, d.notice), (False, False))
+        d, h = self.step(h, 2, "t3")  # the next run, lost
+        self.assertEqual((d.rerun, d.notice), (True, True))
+        d, h = self.step(h, 3, "t4")
+        self.assertEqual((d.rerun, d.notice), (True, False), "told once per streak")
+
+
+class PassTest(unittest.TestCase):
+    def setUp(self):
+        os.environ["AGENTCTL_REDS_DIR"] = tempfile.mkdtemp()
+        self.addCleanup(os.environ.pop, "AGENTCTL_REDS_DIR", None)
+        self.rerunner, self.inbox = FakeRerunner(), Inbox()
+
+    def snap(self, rid, conclusion="failure", at="t"):
+        return {"gate": [{"name": WF, "decided": {"databaseId": rid, "number": rid, "conclusion": conclusion, "updatedAt": at,
+                                                  "headSha": "a" * 40}}]}
+
+    def lost(self, rid):
+        A.save_run_sigs(O_R, {"databaseId": rid, "number": rid, "headSha": "a" * 40}, WF, [(JOB, "capacity", NO_RUNNER)])
+
+    def run_pass(self, snap):
+        return A.capacity_pass(O_R, snap, runs=FakeRuns(), rerunner=self.rerunner, inbox=self.inbox)
+
+    def test_a_capacity_lost_run_has_only_its_lost_job_rerun_once_however_often_it_is_read(self):
+        self.lost(50)
+        said = self.run_pass(self.snap(50))
+        self.assertEqual(self.rerunner.started, [(O_R, 950)])
+        self.assertIn("rerun once", said[0])
+        self.run_pass(self.snap(50))
+        self.assertEqual(len(self.rerunner.started), 1)
+
+    def test_three_lost_runs_in_a_row_say_it_to_the_owner_once_and_a_run_that_ran_ends_the_streak(self):
+        for rid in (50, 51, 52):
+            self.lost(rid)
+            self.run_pass(self.snap(rid))
+        self.assertEqual(len(self.inbox.lines), 1)
+        self.assertIn("RUNNER CAPACITY", self.inbox.lines[0])
+        self.assertIn(WF, self.inbox.lines[0])
+        self.run_pass(self.snap(53, "success"))
+        for rid in (54, 55):
+            self.lost(rid)
+            self.run_pass(self.snap(rid))
+        self.assertEqual(len(self.inbox.lines), 1, "two after a green are no streak")
+
+    def test_a_refused_rerun_is_said_and_a_real_failure_is_left_to_the_red_path(self):
+        self.rerunner.refuse = "HTTP 403"
+        self.lost(60)
+        self.assertIn("rerun refused (HTTP 403)", self.run_pass(self.snap(60))[0])
+        A.save_run_sigs(O_R, {"databaseId": 61, "number": 61, "headSha": "a" * 40}, WF, [("t", "test", "boom")])
+        before = len(self.rerunner.started)
+        self.assertEqual(self.run_pass(self.snap(61)), [])
+        self.assertEqual(len(self.rerunner.started), before)
+
+
+class TickScenarioTest(RedsBase):
+    """The whole tick: main's newest run ended with a macOS job no runner took (Tool self-tests #775's shape) -- no red
+    opens for it and its job is rerun, run after run."""
+
+    def test_the_tick_opens_no_red_and_reruns_each_lost_job(self):
+        rerunner, ctx = FakeRerunner(), case_context()
+        for n, rid in enumerate((70, 71, 72)):
+            self.put("runs.json", [run(rid, 700 + n, "Main", "main.yml", self.sha, conclusion="failure")])
+            self.put(f"run-{rid}.json", {"jobs": [{"name": JOB, "status": "completed", "conclusion": "cancelled",
+                                                   "databaseId": 900 + n, "steps": []}], "headSha": self.sha, "url": "u",
+                                         "number": 700 + n, "status": "completed", "conclusion": "failure",
+                                         "workflowName": "Main"})
+            self.put(f"api-repos_pawelkrupinski_movies_check-runs_{900 + n}_annotations.json",
+                     [{"annotation_level": "failure", "message": NO_RUNNER}])
+            A.red_tick(self.st, A.SHORT["movies"], self.r.path, self.snap(), now_=self.t[0], dispatch=False, rerunner=rerunner,
+                       registry=registry(A), blocker=ctx.caches.status.blocker, clock=ctx.clock, inbox=ctx.inbox,
+                       lander_landed_at=ctx.caches.lander_landed_at, link_reads=ctx.caches.link_reads,
+                       main_fetched=ctx.caches.main_fetched, missing_row_said=ctx.caches.missing_row_said,
+                       never_green_at=ctx.caches.never_green_at, retired=ctx.caches.retired, runs=ctx.runs,
+                       trailer_fixes=ctx.caches.trailer_fixes)
+            self.assertEqual([it for it in self.st.items("red") if not A.is_terminal("red", it["state"])], [], rid)
+        self.assertEqual(rerunner.started, [(A.SHORT["movies"] and O_R, 900 + n) for n in range(3)])
+
+
+if __name__ == "__main__":
+    unittest.main()
