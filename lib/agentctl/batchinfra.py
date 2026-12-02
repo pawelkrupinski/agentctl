@@ -4,7 +4,7 @@
 from agentctl.classify import INFRA_LOG, names_failing_test
 from agentctl.queuefailure import CHECK_TIMEOUT, judge_failure
 from agentctl.identitychange import change_paths_of
-from agentctl.queueinfra import INFRA_CHECK_FAILURE
+from agentctl.queueinfra import INFRA_CHECK_FAILURE, RUNNER_LOST_CHECK
 
 
 # AN INFRA FAILURE IS NO BISECT (2026-11-19, review of batch #48's bisect): a batch's failed check went straight to its
@@ -20,7 +20,7 @@ BATCH_INFRA_RETRIES = 1
 def batch_infra_failure(out):
     """The infra signature of a failed batch check's output (an sbt server lost, a runner or network failure with no
     test line beside it: classify.py's INFRA_LOG), else None."""
-    m = INFRA_CHECK_FAILURE.search(out or "")
+    m = INFRA_CHECK_FAILURE.search(out or "") or RUNNER_LOST_CHECK.search(out or "")  # a lost runner judged nothing
     if m:
         return m.group(0)
     lines = (out or "").splitlines()
@@ -32,7 +32,7 @@ def culprit_own_failure(st, repo, d, e, base, out, now, *, runs):
     """Whether a backlog batch's confirmed culprit failed by its own fault, as a change's own check judges it
     (judge_failure): no infra failure, no time cap, a failing test that main's red runs and the queue's record do not
     share."""
-    if INFRA_CHECK_FAILURE.search(out or "") or CHECK_TIMEOUT.search(out or ""):
+    if INFRA_CHECK_FAILURE.search(out or "") or RUNNER_LOST_CHECK.search(out or "") or CHECK_TIMEOUT.search(out or ""):
         return False
     paths = change_paths_of(repo, e)
     return judge_failure(st, repo, d, e, base, out, now, None if paths is None else set(paths), runs=runs)[0] == "head"

@@ -92,7 +92,7 @@ def run_names(r: dict[str, Any]) -> set[str]:
 # tick. Now it is this number, BUMPED BY THE COMMIT THAT CHANGES A VERDICT RULE; tests/test_classifier_version.py holds
 # the rules' digest (verdict_rules_digest) to tests/fixtures/classifier-rules.tsv and fails when the rules changed and
 # the version did not.
-CLASSIFIER_VERSION = 2
+CLASSIFIER_VERSION = 3
 
 
 def classifier_version() -> str:

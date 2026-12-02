@@ -12,6 +12,10 @@ from test_red import run  # noqa: E402
 from test_reds import RedsBase  # noqa: E402
 
 O_R = "pawelkrupinski/movies"
+LOST = ("The self-hosted runner lost communication with the server. Verify the machine is running and has a healthy "
+        "network connection. Anything in your workflow that terminates the runner process, starves it for CPU/Memory, or "
+        "blocks its network access can cause this error.")
+SHUTDOWN = "The runner has received a shutdown signal. This can happen when the runner service is stopped."
 NO_RUNNER = "The job was not acquired by Runner of type hosted even after multiple attempts"
 WF = "Tool self-tests"
 JOB = "script self-tests (macOS bash 3.2)"
@@ -25,6 +29,9 @@ class FakeRerunner:
         self.started.append((o_r, job_id))
         if self.refuse:
             raise RuntimeError(self.refuse)
+
+    def runner_name(self, o_r, job_id):
+        return "ci-runner-check-2"
 
 
 class FakeRuns:
@@ -58,6 +65,24 @@ class ClassifyTest(unittest.TestCase):
         units = A.red_units(O_R, WF, {"number": 9}, [], [{"job": JOB, "kind": "capacity", "line": NO_RUNNER, "sig": "x"},
                                                        {"job": "t", "kind": "test", "line": "boom", "sig": "y"}], False)
         self.assertEqual([u["job"] for u in units], ["t"])
+
+
+class RunnerLostClassifyTest(unittest.TestCase):
+    """2026-12-02: movies precommit-check run 46893380023, job `check (rest)`: GitHub's annotation was the whole record."""
+
+    def test_the_runner_losing_its_server_is_its_own_kind_not_a_test_failure(self):
+        steps = [{"name": "Run the hook", "conclusion": "cancelled"}]
+        for said in (LOST, SHUTDOWN):
+            kind, why = A.classify_job({"steps": steps}, [said])
+            self.assertEqual(kind, "runner-lost", why)
+
+    def test_a_failing_test_beside_the_words_is_still_the_changes(self):
+        steps = [{"name": "Run the hook", "conclusion": "failure"}]
+        self.assertEqual(A.classify_job({"steps": steps}, ["[info] - a *** FAILED ***", LOST])[0], "test")
+
+    def test_a_run_whose_only_failure_is_a_lost_runner_is_no_red(self):
+        self.assertTrue(A.sigs_no_verdict([{"job": JOB, "kind": "runner-lost"}]))
+        self.assertFalse(A.sigs_no_verdict([{"job": JOB, "kind": "runner-lost"}, {"job": "t", "kind": "test"}]))
 
 
 class DecisionTest(unittest.TestCase):
@@ -128,6 +153,36 @@ class PassTest(unittest.TestCase):
         before = len(self.rerunner.started)
         self.assertEqual(self.run_pass(self.snap(61)), [])
         self.assertEqual(len(self.rerunner.started), before)
+
+
+class RunnerLostPassTest(PassTest):
+    """The same pass for a job whose runner was lost: rerun once, one RUNNER LOST notice naming the runner at the third."""
+
+    def lost(self, rid):
+        A.save_run_sigs(O_R, {"databaseId": rid, "number": rid, "headSha": "a" * 40}, WF, [(JOB, "runner-lost", LOST)])
+
+    def test_a_runner_lost_run_has_its_job_rerun_once_and_three_in_a_row_notice_once_naming_the_runner(self):
+        said = []
+        for rid in (50, 51, 52):
+            self.lost(rid)
+            said += self.run_pass(self.snap(rid))
+        self.assertEqual(len(self.rerunner.started), 3)
+        self.assertIn("lost its runner: rerun once", said[0])
+        self.assertEqual(len(self.inbox.lines), 1)
+        self.assertIn("RUNNER LOST", self.inbox.lines[0])
+        self.assertIn("ci-runner-check-2", self.inbox.lines[0])
+        self.assertIn(JOB, self.inbox.lines[0])
+
+    # the capacity cases of PassTest, run again over a lost-runner signature, mean nothing here
+    test_a_capacity_lost_run_has_only_its_lost_job_rerun_once_however_often_it_is_read = None
+    test_three_lost_runs_in_a_row_say_it_to_the_owner_once_and_a_run_that_ran_ends_the_streak = None
+    test_a_refused_rerun_is_said_and_a_real_failure_is_left_to_the_red_path = None
+
+    def test_the_two_streaks_are_counted_apart(self):
+        for rid, sig in ((50, "capacity"), (51, "runner-lost"), (52, "capacity")):
+            A.save_run_sigs(O_R, {"databaseId": rid, "number": rid, "headSha": "a" * 40}, WF, [(JOB, sig, NO_RUNNER)])
+            self.run_pass(self.snap(rid))
+        self.assertEqual(self.inbox.lines, [], "a run of the other kind ends a streak")
 
 
 class TickScenarioTest(RedsBase):

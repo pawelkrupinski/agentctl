@@ -6,8 +6,8 @@ from typing import Any, Iterator
 from agentctl.procrunner import process_runner
 from agentctl.timefmt import iso_epoch
 from agentctl.workflows import STEP_TIMED_OUT
-from agentctl.classify import ANSI, LOG_TS, NOISE, NOT_A_FAILURE, STRONG, WEAK
-from agentctl.forge import forge_argv
+from agentctl.classify import ANSI, LOG_TS, NOISE, NOT_A_FAILURE, RUNNER_LOST_LOG, RUNNER_LOST_MARK, STRONG, WEAK
+from agentctl.forge import forge_argv, gh_json
 from agentctl.forgeapi import forge_env
 
 
@@ -427,3 +427,33 @@ def failure_detail(o_r: Any, run_id: Any, failed: Any, tail: Any) -> list[str]:
     return out
 
 
+def job_annotations(o_r: str, job: Any) -> list[str]:
+    """The failure-level check-run annotations of a job (GitHub's own words for a job with no log: `The job was not
+    acquired by Runner of type hosted ...`, iOS #526), [] when none or unread."""
+    jid = job.get("databaseId")
+    if not jid:
+        return []
+    try:
+        notes = gh_json(o_r, "api", f"repos/{o_r}/check-runs/{jid}/annotations") or []
+    except (Exception, SystemExit):
+        return []
+    return [m for m in (failure_message(a) for a in notes) if m is not None]
+
+
+def runner_lost_notes(o_r: str, jobs: list[Any]) -> list[str]:
+    """`RUNNER LOST: <GitHub's annotation> (job, runner)` for each REST job (id, name, runner_name) whose failure annotation
+    says its runner went away: a lost runner stores no log, so the annotation is all a check's output can hold of it
+    (queueinfra's INFRA_CHECK_FAILURE reads these lines: the change is checked again, never rejected)."""
+    notes = []
+    for j in jobs:
+        for said in job_annotations(o_r, {"databaseId": j.get("id")}):
+            if RUNNER_LOST_LOG.search(said):
+                notes.append(f"{RUNNER_LOST_MARK}{said} (job {j.get('name', '?')}, runner {j.get('runner_name') or 'unnamed'})")
+    return notes
+
+
+def failure_message(a: Any) -> str | None:
+    """A failure-level annotation's words, None for any other annotation."""
+    if not isinstance(a, dict) or a.get("annotation_level") != "failure" or not (a.get("message") or a.get("title")):
+        return None
+    return str(a.get("message") or a.get("title") or "").strip()[:300]

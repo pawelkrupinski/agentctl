@@ -229,6 +229,40 @@ class GithubForgeTest(unittest.TestCase):
         self.assertIn("-- check (rest)", rem["out"])
         self.assertIn("SC2086", rem["out"])
 
+    LOST = ("The self-hosted runner lost communication with the server. Verify the machine is running and has a healthy "
+            "network connection. Anything in your workflow that terminates the runner process, starves it for CPU/Memory, or "
+            "blocks its network access can cause this error.")
+
+    def test_remote_poll_says_a_failed_job_lost_its_runner_when_it_stored_no_log(self):
+        """2026-12-02, precommit-check run 46893380023: `check (rest)` failed with no log (`log not found`); GitHub's
+        annotation was the whole record, and the landing was rejected as the change's own failure."""
+        jobs = self.CHECK_JOBS[:1] + [("check (rest)", "completed", "failure")] + [("timings / report (timings)", "queued", None)]
+        self.serve_check_run(jobs)
+        self.gh_api(f"repos/{O_R}/check-runs/901/annotations",
+                    [{"annotation_level": "failure", "message": self.LOST}, {"annotation_level": "notice", "message": "n"}])
+        rem = A.remote_poll(O_R, {"tip": "c" * 40, "branch": "check/7"}, A.epoch_now())
+        self.assertEqual(rem["status"], "failure")
+        self.assertRegex(rem["out"], r"(?m)^RUNNER LOST: The self-hosted runner lost communication with the server")
+        self.assertTrue(A.RUNNER_LOST_CHECK.search(rem["out"]))
+
+    def test_remote_poll_of_a_finished_run_says_a_job_without_a_log_lost_its_runner(self):
+        self.serve_runs([dict(id=101, number=12, sha="c" * 40, branch="check/7", done=True, ok=False)])
+        self.gh_api(f"repos/{O_R}/actions/runs/101/jobs?per_page=100", {"jobs": [
+            {"id": 901, "name": "check (rest)", "status": "completed", "conclusion": "failure", "runner_name": "ci-runner-3"}]})
+        self.gh_api(f"repos/{O_R}/check-runs/901/annotations", [{"annotation_level": "failure", "message": self.LOST}])
+        rem = A.remote_poll(O_R, {"tip": "c" * 40, "branch": "check/7"}, A.epoch_now())
+        self.assertEqual(rem["status"], "failure")
+        self.assertIn("RUNNER LOST: The self-hosted runner lost communication", rem["out"])
+        self.assertIn("(job check (rest), runner ci-runner-3)", rem["out"])
+
+    def test_remote_poll_of_a_failed_job_with_a_log_never_reads_it_as_a_lost_runner(self):
+        self.serve_runs([dict(id=101, number=12, sha="c" * 40, branch="check/7", done=True, ok=False)])
+        self.gh_api(f"repos/{O_R}/actions/runs/101/jobs?per_page=100", {"jobs": [
+            {"id": 901, "name": "check (rest)", "status": "completed", "conclusion": "failure"}]})
+        self.put("run-101.log", "check (rest)\tRun the hook\t2026-12-02T07:00:00.0Z ::error::shellcheck: SC2086\n")
+        rem = A.remote_poll(O_R, {"tip": "c" * 40, "branch": "check/7"}, A.epoch_now())
+        self.assertNotIn("RUNNER LOST", rem["out"])
+
     def test_remote_poll_waits_for_a_verdict_job_still_running(self):
         self.serve_check_run(self.CHECK_JOBS + [("check (page)", "in_progress", None)])
         rem = A.remote_poll(O_R, {"tip": "c" * 40, "branch": "check/7"}, A.epoch_now())

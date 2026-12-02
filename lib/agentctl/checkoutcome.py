@@ -4,15 +4,16 @@
 from typing import Any
 from agentctl.core import git
 from agentctl.networksignatures import network_failure
-from agentctl.classify import network_only
+from agentctl.classify import RUNNER_LOST_MARK, names_failing_test, network_only
 from agentctl.waitingdir import wlog
 from agentctl.queuefailure import CHECK_TIMEOUT, TIMEOUT_RETRIES, judge_failure, keys_text, on_gate_run
 from agentctl.queueslots import queue_verdict
-from agentctl.queueinfra import INFRA_CHECK_FAILURE, STALLED_REASON, STALL_KEEP_PLACE, requeue_infra
+from agentctl.queueinfra import INFRA_CHECK_FAILURE, RUNNER_LOST_CHECK, STALLED_REASON, STALL_KEEP_PLACE, requeue_infra
 from agentctl.checkregen import provisional_hint, regen_hold
 from agentctl.ports import InboxSink, RunsReader, TimeSource
 
 NETWORK_REASON = "its checks could not reach the network"
+RUNNER_LOST_REASON = "its remote check lost its runner"
 
 
 def requeued_for_infra(st: Any, repo: str, d: str, e: dict[str, Any], ok: Any, out: str, where: str,
@@ -44,6 +45,9 @@ def requeued_for_laptop_failure(st: Any, repo: str, d: str, e: dict[str, Any], o
     if INFRA_CHECK_FAILURE.search(out or ""):
         requeue_infra(st, d, e, f"its checks failed on the laptop, not on the change "
                          f"({INFRA_CHECK_FAILURE.search(out).group(0)})", clock.time(), inbox=inbox)
+    elif runner_lost_said(out):  # the check's runner went away, nothing judged: checked again, kept queued, never rejected
+        requeue_infra(st, d, e, f"its remote check lost its runner ({runner_lost_said(out)})", clock.time(),
+                      reason=RUNNER_LOST_REASON, detail=out, repo=repo, inbox=inbox)
     elif network_only(out):  # no verdict, on its first round too (judge_failure: the change's)
         requeue_infra(st, d, e, f"{NETWORK_REASON} ({network_failure(out)})", clock.time(), reason=NETWORK_REASON,
                       detail=out, repo=repo, inbox=inbox)
@@ -55,6 +59,13 @@ def requeued_for_laptop_failure(st: Any, repo: str, d: str, e: dict[str, Any], o
     else:
         return False
     return True
+
+
+def runner_lost_said(out: str) -> str:
+    """What a remote check's output says of its lost runner (GitHub's annotation, the job and the runner), '' when it does not
+    or a failing test's line is there too."""
+    m = RUNNER_LOST_CHECK.search(out or "")
+    return "" if not m or names_failing_test(out.splitlines()) else m.group(0)[len(RUNNER_LOST_MARK):][:200]
 
 
 def judge_check_failure(st: Any, repo: str, d: str, e: dict[str, Any], tree: Any, base: str, out: str,

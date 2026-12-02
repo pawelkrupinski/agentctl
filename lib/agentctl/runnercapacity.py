@@ -1,9 +1,9 @@
-# agentctl, part `runnercapacity`: a job GitHub never gave a runner is infra with nothing tested: its job rerun once, one notice when it keeps happening
+# agentctl, part `runnercapacity`: a job GitHub never gave a runner, or whose runner was lost mid-run, is infra with nothing judged: its job rerun once, one notice when it keeps happening
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
 from dataclasses import dataclass, field
-from typing import Any, Protocol
-from agentctl.classify import CAPACITY_KIND
+from typing import Any, Callable, Protocol
+from agentctl.classify import CAPACITY_KIND, RUNNER_LOST_KIND
 from agentctl.forge import RED_CONCLUSIONS
 from agentctl.forgeapi import api
 from agentctl.paths import reds_dir
@@ -21,12 +21,22 @@ class JobRerunner(Protocol):
 
     def rerun(self, o_r: str, job_id: int) -> None: ...
 
+    def runner_name(self, o_r: str, job_id: int) -> str:
+        """The runner that ran the job ('' when the forge does not say)."""
+        ...
+
 
 class GhJobRerunner:
     """POST actions/jobs/<id>/rerun: only that job (and what needs it), never the run's passed ones."""
 
     def rerun(self, o_r: str, job_id: int) -> None:
         api(o_r, "POST", f"actions/jobs/{job_id}/rerun")
+
+    def runner_name(self, o_r: str, job_id: int) -> str:
+        try:
+            return str((api(o_r, "GET", f"actions/jobs/{job_id}") or {}).get("runner_name") or "")
+        except (Exception, SystemExit):
+            return ""
 
 
 @dataclass(frozen=True)
@@ -67,61 +77,87 @@ def decide_capacity(history: CapacityHistory, run_id: Any, observation: str, lim
 
 
 def capacity_jobs(jobs: list[dict[str, Any]], lost: set[str]) -> list[dict[str, Any]]:
-    """The run's jobs by the names its signatures say were lost to capacity."""
+    """The run's jobs by the names its signatures say were lost."""
     return [j for j in jobs if j.get("name") in lost and j.get("databaseId")]
 
 
-def notice_line(workflow: str, count: int, jobs: list[str]) -> str:
+def capacity_notice(workflow: str, count: int, jobs: list[str], runners: list[str]) -> str:
     return (f"RUNNER CAPACITY: {workflow}'s {', '.join(jobs)} got no runner {count} runs in a row (GitHub's hosted pool is "
             "short; nothing was tested, each was rerun once, no red opened) -- a capacity problem of GitHub's, move the job to "
             "a runner of ours or another label if it keeps happening")
 
 
-def history_path(o_r: str, workflow: str) -> str:
-    return reds_dir("capacity", f"{o_r}-{workflow}".replace("/", "_").replace(" ", "_") + ".json")
+def runner_lost_notice(workflow: str, count: int, jobs: list[str], runners: list[str]) -> str:
+    named = ", ".join(runners) or "a runner GitHub did not name"
+    return (f"RUNNER LOST: {workflow}'s {', '.join(jobs)} lost the runner mid-job {count} runs in a row ({named}; GitHub's "
+            "annotation: the runner stopped answering, nothing says the change failed, each was rerun once, no red opened) -- "
+            "check that machine (its service, its network, its disk) if it keeps happening")
 
 
-def rerun_lost(name: str, jobs: list[dict[str, Any]], o_r: str, rerunner: JobRerunner) -> list[str]:
+@dataclass(frozen=True)
+class LostKind:
+    """One way a job ends with nothing judged: its signature kind, where its streak is kept, what is said of each rerun and
+    the notice's words."""
+    kind: str
+    history_dir: str
+    cause: str
+    notice: Callable[[str, int, list[str], list[str]], str]
+
+
+LOST_KINDS = (LostKind(CAPACITY_KIND, "capacity", "got no runner", capacity_notice),
+              LostKind(RUNNER_LOST_KIND, "runner-lost", "lost its runner", runner_lost_notice))
+
+
+def history_path(o_r: str, workflow: str, history_dir: str = "capacity") -> str:
+    return reds_dir(history_dir, f"{o_r}-{workflow}".replace("/", "_").replace(" ", "_") + ".json")
+
+
+def rerun_lost(name: str, jobs: list[dict[str, Any]], o_r: str, rerunner: JobRerunner, cause: str) -> list[str]:
     """Each lost job run again, what the forge said of each."""
     said = []
     for j in jobs:
         try:
             rerunner.rerun(o_r, int(j["databaseId"]))
-            said.append(f"{name}: {j['name']} got no runner: rerun once (nothing was tested)")
+            said.append(f"{name}: {j['name']} {cause}: rerun once (nothing was tested)")
         except (Exception, SystemExit) as e:
-            said.append(f"{name}: {j['name']} got no runner: rerun refused ({str(e)[:160]})")
+            said.append(f"{name}: {j['name']} {cause}: rerun refused ({str(e)[:160]})")
     return said
 
 
-def lost_to_capacity(o_r: str, decided: dict[str, Any], name: str) -> set[str]:
-    """The jobs of a workflow's newest decided run that no runner took (its cached signatures)."""
+def lost_jobs_of(o_r: str, decided: dict[str, Any], name: str, kind: str) -> set[str]:
+    """The jobs of a workflow's newest decided run that ended as `kind` (its cached signatures)."""
     if decided.get("conclusion") not in RED_CONCLUSIONS:
         return set()
-    return {s["job"] for s in run_sigs(o_r, decided, name) if s.get("kind") == CAPACITY_KIND}
+    return {s["job"] for s in run_sigs(o_r, decided, name) if s.get("kind") == kind}
 
 
 def capacity_pass(o_r: str, snap: dict[str, Any], *, runs: RunsReader, rerunner: JobRerunner, inbox: InboxSink) -> list[str]:
-    """Each gate workflow's newest decided run: lost to capacity -> its lost jobs rerun once and, at the limit, the notice;
-    any other end of the run closes the streak. Read the run, decide (decide_capacity), then rerun and write."""
+    """Each gate workflow's newest decided run: lost (no runner, or the runner lost) -> its lost jobs rerun once and, at the
+    limit, the notice; any other end of the run closes the streak. Read the run, decide (decide_capacity), then rerun and
+    write."""
     said: list[str] = []
     for g in snap.get("gate") or []:
         decided = g.get("decided")
         if decided:
-            said += workflow_pass(o_r, g["name"], decided, runs=runs, rerunner=rerunner, inbox=inbox)
+            for lost_kind in LOST_KINDS:
+                said += workflow_pass(o_r, g["name"], decided, lost_kind, runs=runs, rerunner=rerunner, inbox=inbox)
     return said
 
 
-def workflow_pass(o_r: str, name: str, decided: dict[str, Any], *, runs: RunsReader, rerunner: JobRerunner, inbox: InboxSink) -> list[str]:
-    path = history_path(o_r, name)
+def workflow_pass(o_r: str, name: str, decided: dict[str, Any], lost_kind: LostKind, *, runs: RunsReader, rerunner: JobRerunner,
+                  inbox: InboxSink) -> list[str]:
+    path = history_path(o_r, name, lost_kind.history_dir)
     history = CapacityHistory.of(read_record(path))
-    lost = lost_to_capacity(o_r, decided, name)
+    lost = lost_jobs_of(o_r, decided, name, lost_kind.kind)
     rid = decided.get("databaseId")
     d = decide_capacity(history, rid, f"{rid}@{decided.get('updatedAt')}") if lost else CapacityDecision(False, False, CapacityHistory())
     if d.history == history:
         return []
-    said = rerun_lost(name, capacity_jobs(runs.run_jobs(o_r, rid), lost), o_r, rerunner) if d.rerun else []
+    jobs = capacity_jobs(runs.run_jobs(o_r, rid), lost) if d.rerun or d.notice else []
+    said = rerun_lost(name, jobs, o_r, rerunner, lost_kind.cause) if d.rerun else []
     if d.notice:
-        line = notice_line(name, len(d.history.seen), sorted(lost))
+        runners = sorted({r for r in (rerunner.runner_name(o_r, int(j["databaseId"])) for j in jobs) if r})
+        line = lost_kind.notice(name, len(d.history.seen), sorted(lost), runners)
         inbox.write("red", line, [line], [], 0)
         said.append(line)
     write_json(path, d.history.record())

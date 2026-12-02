@@ -9,6 +9,7 @@ from agentctl.statemachines import change_event
 from agentctl.timefmt import iso_at
 from agentctl.queueknobs import knob_infra_same_max
 from agentctl.core import host_role, print_error
+from agentctl.classify import RUNNER_LOST_MARK
 from agentctl.networksignatures import credential_failure, redact_credentials
 from agentctl.agewords import fmt_age
 from agentctl.repos import repo_of_waiting
@@ -34,6 +35,9 @@ from agentctl.ports import InboxSink
 # QUEUE_INFRA_RETRIES), so a change that really breaks the fetch is still seen.
 GITOPS_MISSING = (r"GitOps manifests are no longer in this repository|fetch-gitops could not fetch|"
                   r"GitOps manifests STALE")
+
+
+RUNNER_LOST_CHECK = re.compile(rf"^{re.escape(RUNNER_LOST_MARK)}.*", re.M)  # the remote check's job lost its runner: no log, no verdict
 
 
 INFRA_CHECK_FAILURE = re.compile(r"failed to connect to server|sbt server did not start within \d+ seconds|"

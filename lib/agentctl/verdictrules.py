@@ -4,7 +4,7 @@
 from agentctl.workflows import STEP_TIMED_OUT
 from agentctl.classify import (
     CREDENTIAL_STEP, INFRA_LOG, KEY_REFUSED_LOG, NOISE, NOT_A_FAILURE, RUNNER_FAILED, SETUP_STEP, STRONG,
-    UNKNOWN_LOG, WEAK, classify_job, log_verdict_version)
+    UNKNOWN_LOG, WEAK, JobVerdict, RUNNER_LOST_LOG, classify_job, log_verdict_version)
 from agentctl.joblog import (
     ANNOTATION, DRIFT_LINE, FLIP_HEADER, FLIP_KEY_MAX, FLIP_ROW, FLIP_TAKES, choose_job_lines, drift_key,
     failed_jobs_log, flip_key_line, flip_listings, job_log_lines, relevant_lines, step_window_lines)
@@ -25,7 +25,8 @@ def verdict_rules() -> list[str]:
             FLIP_ROW.pattern, FLIP_TAKES.pattern, str(FLIP_KEY_MAX), STRONG.pattern, WEAK.pattern, NOISE.pattern,
             ANNOTATION.pattern, NOT_A_FAILURE.pattern, CREDENTIAL_STEP.pattern, RUNNER_FAILED.pattern,
             inspect.getsource(failed_jobs_log), inspect.getsource(step_window_lines), inspect.getsource(run_failed_jobs),
-            inspect.getsource(run_failed_attempt), log_verdict_version()]
+            inspect.getsource(run_failed_attempt), log_verdict_version(), RUNNER_LOST_LOG.pattern,
+            inspect.getsource(JobVerdict)]
 
 
 def verdict_rules_digest() -> str:

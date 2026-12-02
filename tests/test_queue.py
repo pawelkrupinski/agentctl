@@ -941,6 +941,49 @@ class QueueTest(WaitingTest):
                         or setattr(A, "slug", saved[2]))
         return calls
 
+    def test_a_remote_check_that_failed_only_by_losing_its_runner_is_checked_again_never_rejected(self):
+        """2026-12-02, precommit-check run 46893380023 (`check (rest)`: "The self-hosted runner lost communication with the
+        server", no log stored): the landing was REJECTED "failing with this change only: checks (no failing test named)"
+        and the lane re-landed without proof. The lost runner judged nothing: the change stays queued, checked again."""
+        head = sh(self.r.path, "git", "rev-parse", "HEAD").strip()
+        calls = self.fake_github("failure", head)
+        inner = A.api
+
+        def api(o_r, method, path, params=None, body=None):
+            if path == "actions/runs/99/jobs":
+                return {"jobs": [{"id": 77, "name": "check (rest)", "status": "completed", "conclusion": "failure",
+                                  "runner_name": "ci-runner-check-2"}]}
+            return inner(o_r, method, path, params, body)
+
+        def gh_json(o_r, *argv):  # job_annotations reads the check-run's annotations through `gh api`
+            self.assertEqual(argv, ("api", "repos/o/movies/check-runs/77/annotations"))
+            return [{"annotation_level": "failure", "message": "The self-hosted runner lost communication with the server."}]
+        saved = (A.api, A.gh_json)
+        A.api, A.gh_json = api, gh_json
+        self.addCleanup(lambda: setattr(A, "api", saved[0]) or setattr(A, "gh_json", saved[1]))
+        A.fetch_failed_log = lambda o_r, rid: (_ for _ in ()).throw(RuntimeError("log not found"))
+        ok, out = A.remote_check(self.r.path, {"id": "e1"}, "base", head, "--checks-only", self.clock, A.CurrentStore(A.process_store))
+        self.assertFalse(ok)
+        self.assertIn("RUNNER LOST: The self-hosted runner lost communication", out)
+        self.r.write(".github/workflows/precommit-check.yml", "name: Pre-commit check\n")
+        self.r.commit("the remote check workflow")
+        self.r.push()
+        wt, _ = self.agent("a", "web/src/main/A.scala", "a\n", msg="a: one")
+        eid, _ = self.queued(wt)
+        saved_check = A.remote_check
+        A.remote_check = lambda repo, e, base, head, mode, clock, st, own=None, red=False: (False, out)
+        self.addCleanup(setattr, A, "remote_check", saved_check)
+        self.check(eid, rounds=1)
+        d, _c, _w = A.waiting_state(self.r.path)
+        e = A.ChangeRecords(A.process_store(), d).get(eid)
+        self.assertEqual((e["status"], e.get("infra_reason")), ("queued", A.RUNNER_LOST_REASON))
+        self.assertIn("ci-runner-check-2", e["why"])
+        self.assertEqual([x for x in self.inbox() if x["kind"] == "NOT_LANDED"], [], "a lost runner is no verdict")
+
+    def test_a_batch_check_that_failed_only_by_losing_its_runner_is_an_infra_failure_not_a_bisect(self):
+        out = "x failed: u\n-- check (rest)\nRUNNER LOST: The self-hosted runner lost communication with the server. (job c, runner r)"
+        self.assertIn("RUNNER LOST", A.batch_infra_failure(out))
+
     def test_remote_check_pushes_a_check_branch_reads_the_verdict_and_deletes_the_branch(self):
         head = sh(self.r.path, "git", "rev-parse", "HEAD").strip()
         calls = self.fake_github("success", head)

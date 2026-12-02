@@ -7,8 +7,8 @@ from agentctl.core import print_error
 from agentctl.procs import Terminated
 from agentctl.forgeapi import api
 from agentctl.forge import forge_actions_run, forge_actions_runs, forge_find_run
-from agentctl.joblog import fetch_failed_log, job_log_lines, relevant_lines
-from agentctl.checkrunjobs import REMOTE_WORKFLOW, jobs_verdict, remote_progress, remote_read_bounds, verdict_jobs
+from agentctl.joblog import fetch_failed_log, job_log_lines, relevant_lines, runner_lost_notes
+from agentctl.checkrunjobs import JOB_FAILED, REMOTE_WORKFLOW, jobs_verdict, remote_progress, remote_read_bounds, verdict_jobs
 from agentctl.checksummary import save_remote
 from agentctl.dispatchrecords import save_dispatch
 
@@ -95,8 +95,9 @@ def remote_poll(o_r, rem, now):
     if status in ("running", "waiting"):
         return remote_decided_by_jobs(o_r, rem, run, name, jobs, now)
     if status in ("success", "failure", "cancelled", "skipped"):
-        remote_decided_by_run(o_r, rem, run, name, status, now)
-        rem["jobs"] = remote_jobs_summary(remote_run_jobs(o_r, rem["run"]))  # the rows' ends (checkrows.py)
+        jobs = remote_run_jobs(o_r, rem["run"])
+        remote_decided_by_run(o_r, rem, run, name, status, now, jobs)
+        rem["jobs"] = remote_jobs_summary(jobs)  # the rows' ends (checkrows.py)
     return rem
 
 
@@ -151,23 +152,28 @@ def remote_decided_by_jobs(o_r: str, rem: Any, run: Any, name: str, jobs: Any, n
     else:
         out = [f"{name} failed: {run.get('html_url')}"]
         for j in failed:
-            out += [f"-- {j.get('name', '?')}"] + job_log_lines(o_r, rem["run"], {**j, "databaseId": j.get("id")}, 25)
+            logged = job_log_lines(o_r, rem["run"], {**j, "databaseId": j.get("id")}, 25)
+            out += [f"-- {j.get('name', '?')}"] + (logged or runner_lost_notes(o_r, [j]))
         rem["out"] = "\n".join(out)
     return rem
 
 
-def remote_decided_by_run(o_r: str, rem: Any, run: Any, name: str, status: Any, now: float) -> None:
-    """Record the verdict of a finished run (its conclusion) on rem, with a failed run's relevant log lines."""
+def remote_decided_by_run(o_r: str, rem: Any, run: Any, name: str, status: Any, now: float, jobs: Any = ()) -> None:
+    """Record the verdict of a finished run (its conclusion) on rem, with a failed run's relevant log lines -- and, for a
+    failed job that stored no log (its runner was lost), GitHub's annotation saying so."""
     rem["status"], rem["decided_at"] = status, now
     if status == "success":
         rem["out"] = f"{name}: success"
     elif status == "failure":
         out = [f"{name} failed: {run.get('html_url')}"]
+        logged: set[str] = set()
         try:
             for job, ls in relevant_lines(fetch_failed_log(o_r, rem["run"]), 25).items():
                 out += [f"-- {job}"] + ls
+                logged.add(job)
         except Exception as ex:
             out.append(f"(its failed log could not be read: {str(ex)[:120]})")
+        out += runner_lost_notes(o_r, [j for j in jobs if j.get("conclusion") in JOB_FAILED and j.get("name") not in logged])
         rem["out"] = "\n".join(out)
     else:
         rem["out"] = f"{REMOTE_WORKFLOW} run {rem['run']} {status}"

@@ -64,8 +64,16 @@ INFRA_LOG = _union(INFRA_SIGNATURES)
 # the job is rerun once (runnercapacity.py), never a fixer's.
 NO_RUNNER_LOG = re.compile(r"not acquired by Runner of type")
 CAPACITY_KIND = "capacity"
-# The kinds that are no red: an incomplete verdict row, and a job that never got a runner.
-NO_RED_KINDS = frozenset({"incomplete", CAPACITY_KIND})
+# A job whose runner went away mid-run (movies precommit-check #46893380023, `check (rest)`, 2026-12-02: "The self-hosted
+# runner lost communication with the server", no log stored at all, read as the change's own failure and REJECTED): GitHub's
+# annotation says the machine, not the code, ended it -- a kind of its own, never a red: rerun once (runnercapacity.py), no
+# fixer, and a landing check that fails only this way is checked again, never a rejection.
+RUNNER_LOST_LOG = re.compile(r"lost communication with the server|The runner has received a shutdown signal|"
+                             r"The hosted runner encountered an error")
+RUNNER_LOST_KIND = "runner-lost"
+RUNNER_LOST_MARK = "RUNNER LOST: "  # the line a remote check's output carries for it (runexplain.runner_lost_notes)
+# The kinds that are no red: an incomplete verdict row, and a job that never got a runner or lost it.
+NO_RED_KINDS = frozenset({"incomplete", CAPACITY_KIND, RUNNER_LOST_KIND})
 # A job that says it could not judge because something OUTSIDE the code was unreachable (movies' recording health:
 # `::error::UNKNOWN: proxy unreachable -- ...`, Record scrape fixtures #2238; Security headers / OG cards' `proxy
 # unavailable (Decodo ...`; the Decodo probe's `DECODO DOWN:`): infra, never a fixer after a code change.
@@ -193,7 +201,7 @@ class JobVerdict:
         self.test_line = names_failing_test(lines)
 
     def verdict(self) -> Any:
-        for rule in (self.no_runner, self.timeout, self.credentials, self.setup, self.empty_log, self.unknown, self.key_refused, self.infra_line,
+        for rule in (self.no_runner, self.runner_lost, self.timeout, self.credentials, self.setup, self.empty_log, self.unknown, self.key_refused, self.infra_line,
                      self.unclear):
             found = rule()
             if found:
@@ -205,6 +213,13 @@ class JobVerdict:
                 or not any(NO_RUNNER_LOG.search(l) for l in self.lines):
             return None
         return CAPACITY_KIND, "no step ran: GitHub never assigned the job a runner (hosted capacity) -- nothing was tested; rerun it once, no fixer"
+
+    def runner_lost(self) -> Any:
+        said = next((l for l in self.lines if RUNNER_LOST_LOG.search(l)), None)
+        if not said or self.test_line:
+            return None
+        return RUNNER_LOST_KIND, (f"the runner was lost mid-job (GitHub's annotation: {said.strip()[:160]}) -- nothing says the "
+                                  "change failed; rerun it once, no fixer")
 
     def timeout(self) -> Any:
         if not self.timed_out or self.test_line:

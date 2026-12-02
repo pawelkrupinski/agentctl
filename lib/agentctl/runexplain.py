@@ -8,12 +8,12 @@ from typing import Any, Optional
 from agentctl.storeknobs import knob_githubstatus_url
 from agentctl.core import print_error
 from agentctl.workflows import STEP_TIMED_OUT, workflow_jobs
-from agentctl.classify import CAPACITY_KIND, SETUP_STEP, classify_job, job_log_verdict
+from agentctl.classify import CAPACITY_KIND, RUNNER_LOST_KIND, RUNNER_LOST_LOG, SETUP_STEP, classify_job, job_log_verdict
 from agentctl.runqueue import queue_full
 from agentctl.paths import tilde
 from agentctl.forge import RED_CONCLUSIONS, gh_json, runner_queue
 from agentctl.joblog import (
-    MAX_JOB_LOG_FETCHES, choose_job_lines, drift_key, failed_jobs_log, failed_steps, hook_lines, job_log_lines,
+    MAX_JOB_LOG_FETCHES, choose_job_lines, drift_key, failed_jobs_log, failed_steps, hook_lines, job_annotations, job_log_lines,
     log_entries, raw_tails, relevant_lines)
 from agentctl.ciwhy import commit_line, job_is_verdict_report, jobs_no_verdict, timed_out_jobs
 from agentctl.forgeapi import GH_CLI
@@ -49,26 +49,6 @@ def run_failed_attempt(o_r: str, rid: Any, d: GhJson) -> tuple[GhJson, Optional[
         if run_failed_jobs(dn) or dn.get("conclusion") in RED_CONCLUSIONS:
             return dn, n
     return d, None
-
-
-def job_annotations(o_r: str, job: GhJson) -> list[str]:
-    """The failure-level check-run annotations of a job (GitHub's own words for a job with no log: `The job was not
-    acquired by Runner of type hosted ...`, iOS #526), [] when none or unread."""
-    jid = job.get("databaseId")
-    if not jid:
-        return []
-    try:
-        notes = gh_json(o_r, "api", f"repos/{o_r}/check-runs/{jid}/annotations") or []
-    except (Exception, SystemExit):
-        return []
-    return [m for m in (failure_message(a) for a in notes) if m is not None]
-
-
-def failure_message(a: Any) -> Optional[str]:
-    """A failure-level annotation's words, None for any other annotation."""
-    if not isinstance(a, dict) or a.get("annotation_level") != "failure" or not (a.get("message") or a.get("title")):
-        return None
-    return str(a.get("message") or a.get("title") or "").strip()[:300]
 
 
 def jobs_never_created(wf_jobs: list[GhJson], run_jobs: list[GhJson]) -> list[str]:
@@ -270,11 +250,14 @@ class RunExplanation:
         return choose_job_lines(jl, strong, whole, bool(ann and ann[0])), note
 
     def _annotations_when_silent(self, j: GhJson, jl: list[str], setup: bool) -> list[str]:
-        """No log line at all (0 steps, no runner): GitHub's annotations."""
-        if jl or setup or self.unread or not self._can_fetch():
+        """No log line at all (0 steps, no runner): GitHub's annotations. A log GitHub does not serve (404: a lost runner
+        stores none) is read by them too, but only to say the runner was lost -- any other annotation (`Process completed
+        with exit code 1`) says nothing of the cause, so the log stays unreadable."""
+        if jl or setup or not self._can_fetch():
             return jl
         self.fetched += 1
-        return job_annotations(self.o_r, j)
+        notes = job_annotations(self.o_r, j)
+        return [n for n in notes if RUNNER_LOST_LOG.search(n)] if self.unread else notes
 
     def _classified(self, j: GhJson, jl: list[str], setup: bool) -> tuple[str, str, list[str]]:
         name = j["name"]
@@ -312,6 +295,8 @@ class RunExplanation:
         return [f"  [infra] {label}: {why}"]
 
     def add_unread_notes(self, lines: list[str]) -> None:
+        if set(self.kinds) == {RUNNER_LOST_KIND}:  # the missing log is the finding: a lost runner stores none
+            return
         for n in self.notes:
             if n.startswith("LOG UNREADABLE") and not any(n in l for l in lines):
                 lines.append(f"      ({n}; read again next time)")
@@ -340,6 +325,9 @@ class RunExplanation:
         return self._infra_verdict(rerun)
 
     def _infra_verdict(self, rerun: str) -> str:
+        if set(self.kinds) == {RUNNER_LOST_KIND}:
+            return ("INFRA (runner lost: GitHub's annotation says the runner stopped answering, its log was never stored: "
+                    "nothing says the change failed, no red, no fixer -- the red tick reruns the job once, runnercapacity.py)")
         if set(self.kinds) == {CAPACITY_KIND}:
             return ("NO RUNNER (GitHub's hosted pool never gave the job a runner, no step ran: nothing was tested, no red, no "
                     "fixer -- the red tick reruns the job once, runnercapacity.py)")

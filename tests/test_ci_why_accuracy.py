@@ -173,6 +173,31 @@ class Accuracy(FakeForge):
         self.assertIn("not acquired by Runner of type hosted", out)
         self.assertNotIn("capacity constraints", out, "a notice is no cause")
 
+    def test_a_job_whose_runner_was_lost_and_whose_log_github_never_stored_is_infra_not_unclear(self):
+        """2026-12-02, precommit-check run 46893380023, job 143503161502 `check (rest)`: `gh run view --log-failed` said
+        `log not found`; the only record was the check-run annotation. UNCLEAR / LOG UNREADABLE before, and the landing
+        was rejected as the change's own failure."""
+        rid, jid, name = 46893380023, 143503161502, "check (rest)"
+        self.view(rid, [jobd(name, jid, steps=[stepd("Run the hook", "cancelled", "07:31:00", "07:52:00")])])
+        self.put(f"api-repos_pawelkrupinski_movies_check-runs_{jid}_annotations.json", [
+            {"annotation_level": "failure", "message": "The self-hosted runner lost communication with the server. Verify the "
+                                                       "machine is running and has a healthy network connection."},
+            {"annotation_level": "failure", "message": "Process completed with exit code 1."}])
+        rc, out, _ = self.why(rid)
+        self.assertIn("verdict: INFRA (runner lost", out)
+        self.assertIn(f"[runner-lost] {name}", out)
+        self.assertIn("lost communication with the server", out)
+        self.assertNotIn("UNCLEAR", out)
+        self.assertNotIn("LOG UNREADABLE", out)
+
+    def test_a_missing_log_with_only_an_exit_code_annotation_stays_unreadable(self):
+        rid, jid, name = 46893380024, 143503161503, "check (rest)"
+        self.view(rid, [jobd(name, jid, steps=[stepd("Run the hook", "failure", "07:31:00", "07:52:00")])])
+        self.put(f"api-repos_pawelkrupinski_movies_check-runs_{jid}_annotations.json",
+                 [{"annotation_level": "failure", "message": "Process completed with exit code 1."}])
+        rc, out, _ = self.why(rid)
+        self.assertIn("verdict: UNCLEAR", out)
+
     def test_every_job_green_in_a_failed_run_names_the_jobs_github_never_created(self):
         """Issues 20261109T181446-07ff0c, 20261109T181705-da7763: core #911 failed with all 9 created jobs green;
         promote-image and deploy-development were never created (a GitHub Actions incident). UNCLEAR before."""
