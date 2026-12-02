@@ -31,7 +31,7 @@ def batch_fail(st, d, it, why, n_changes=0, *, inbox: InboxSink):
     limit = knob_batch_retry_max()
     if n < limit:
         wlog(d, f"the batch {it['id']} did not land ({why}): retry {n}/{limit}")
-        return batch_move(st, it, "assembling", {"retries": n})
+        return batch_move(st, it, "assembling", {"retries": n}, text=f"batch {it['id']}: did not land ({why}): retry {n}/{limit}")
     text = (f"HELD: the batch {it['id']} ({n_changes} change(s)) did not land {n} times ({why}); it is assembled again "
             f"when git can read {remote()}/main, or in 30 min")
     wlog(d, text)

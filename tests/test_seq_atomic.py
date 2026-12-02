@@ -185,6 +185,14 @@ class BatchRetryLineTest(unittest.TestCase):
         with open(os.path.join(d, "processor.log")) as f:
             self.assertIn("retry 1/5", f.read())
 
+    def test_the_retried_batch_event_says_why_it_did_not_land(self):
+        """2026-12-02: batch #174's verified tip went `pushing -> assembling` with no reason in `agentctl history`."""
+        st = A.Store(path=os.path.join(tempfile.mkdtemp(), "store.db"))
+        it = A.new_batch(st, tempfile.mkdtemp(), "assembling")
+        A.batch_fail(st, tempfile.mkdtemp(), it, "the hook's plan for its push could not be read", inbox=case_context().inbox)
+        texts = [e["text"] for e in st.item_events("batch", it["id"])]
+        self.assertTrue(any("did not land (the hook's plan for its push could not be read): retry 1/" in t for t in texts), texts)
+
 
 class WaitingEntriesTest(unittest.TestCase):
     def setUp(self):

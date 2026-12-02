@@ -41,6 +41,26 @@ class SwallowedErrorsAreToldTest(unittest.TestCase):
         self.assertIsNone(found)
         self.assertIn("hook --plan: unreadable", said)
 
+    def test_a_hook_answer_that_exits_nonzero_is_told_with_its_exit_and_last_stderr_line(self):
+        """2026-12-02: a push batch's verified tip was thrown away for `its plan is unreadable` and nothing said why: the
+        hook's non-zero exit (unlike its timeout) was swallowed without a word."""
+        class Failing:
+            def run(self, *_a, **_k):
+                return subprocess.CompletedProcess(["hook"], 3, stdout="", stderr="Traceback\nModuleNotFoundError: no x\n")
+        self.patched(process_runner=lambda: Failing(), tool_env=lambda: {})
+        found, said = self.told(lambda: A.hook_query("/h", "/tree", "--plan", ["a"]))
+        self.assertIsNone(found)
+        self.assertIn("hook --plan: unreadable (exit 3: ModuleNotFoundError: no x)", said)
+
+    def test_a_hook_answer_that_exits_zero_is_not_told(self):
+        class Fine:
+            def run(self, *_a, **_k):
+                return subprocess.CompletedProcess(["hook"], 0, stdout="a b\n", stderr="noise")
+        self.patched(process_runner=lambda: Fine(), tool_env=lambda: {})
+        found, said = self.told(lambda: A.hook_query("/h", "/tree", "--plan", ["a"]))
+        self.assertEqual(found, ["a", "b"])
+        self.assertEqual(said, "")
+
     def test_a_repo_whose_slug_cannot_be_read_is_told_and_skipped(self):
         self.patched(REPOS=["/r1"], server_repo=lambda: "/r1", slug=refuse("no remote"), git_ok=lambda *a, **k: True, remote=lambda: "origin")
         with unittest.mock.patch("os.path.isdir", return_value=True):

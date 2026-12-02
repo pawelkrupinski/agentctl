@@ -97,7 +97,17 @@ def hook_query(hook, tree, flag, paths):
     except (OSError, subprocess.TimeoutExpired) as e:
         print_error(f"hook {flag}: unreadable ({str(e)[:160]})")
         return None
-    return r.stdout.split() if r.returncode == 0 else None
+    if r.returncode != 0:
+        print_error(hook_failure(flag, r.returncode, r.stderr))
+        return None
+    return r.stdout.split()
+
+
+def hook_failure(flag: str, returncode: int, stderr: str | None) -> str:
+    """What a hook's non-zero answer says, told as its timeout is (2026-12-02: a swallowed exit left a push batch's `its
+    plan is unreadable` unexplained): the exit code and the last non-empty stderr line."""
+    last = next((ln.strip() for ln in reversed((stderr or "").splitlines()) if ln.strip()), "no stderr")
+    return f"hook {flag}: unreadable (exit {returncode}: {last[:160]})"
 
 
 def verify_supported(hook):
