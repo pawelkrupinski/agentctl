@@ -153,7 +153,7 @@ class GeneratedQueueHelpers:
     command's runs and the baseline on main."""
     baseline = BASELINE
 
-    def register(self, entries):
+    def register_generated(self, entries):
         """The queue's generated-file registry for the simulated repo: `entries` as red-repos.json's `generated`."""
         repos = os.path.join(self.tmp.name, "red-repos.json")
         with open(repos, "w") as f:
@@ -214,7 +214,7 @@ class GeneratedQueueTest(GeneratedQueueHelpers, test_backlog_batch.BacklogBatchT
         self.r.write("worker/src/fixtures/scala/tools/TestWiring.scala", "".join(f"wire {i}\n" for i in range(10)))
         self.r.commit("the baseline, its regen command, the test wiring")
         self.r.push()
-        self.register([{"paths": [BASELINE, REFS], "regen": "scripts/regen",
+        self.register_generated([{"paths": [BASELINE, REFS], "regen": "scripts/regen",
                         "order_sensitive": True}])  # as movies declares them
         self.answered = {}
 
@@ -597,7 +597,7 @@ class MixedBaselineQueueTest(GeneratedQueueHelpers, test_backlog_batch.BacklogBa
         with open(os.path.join(os.path.dirname(HERE), "red-repos.json")) as f:
             real = next(c for c in A.red_repos_parse(json.load(f)) if c["repo"] == "pawelkrupinski/movies")
         entry = next(g for g in real["generated"] if MIXED in g["paths"])
-        self.register([{**entry, "regen": "scripts/regen"}])
+        self.register_generated([{**entry, "regen": "scripts/regen"}])
 
     def measured(self, text):
         return {"MEASURED": text}
