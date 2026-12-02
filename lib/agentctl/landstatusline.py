@@ -3,6 +3,7 @@
 
 from typing import Any
 from agentctl.core import host_role
+from agentctl.statemachines import state_label
 from agentctl.waitingdir import ChangeRecords
 from agentctl.waiting import GATE_UNREAD, unread_why
 from agentctl.landhold import hold_text, land_hold
@@ -38,7 +39,7 @@ def land_status_line(r: dict[str, Any], bt: dict[str, Any] | None, in_batch: set
     """`land status`'s line for change row r (change_rows): its state, its KIND when it is a red fix, the batch it is
     in, its hold, and whether it is past its deadline -- no held change is silent (tests/queue_sim.py checks it)."""
     left = int(r["deadline"] - t)
-    return (f"  {r['id']}  {r['state']}  {r['worktree']}  {str(r['head'] or '')[:10]}  deadline in {left // 60} min"
+    return (f"  {r['id']}  {state_label('change', r['state'])}  {r['worktree']}  {str(r['head'] or '')[:10]}  deadline in {left // 60} min"
             + (f"  [{r['kind']}]" if r.get("kind") else "")
             + (f"  (in batch {bt['id']}: {bt['state']})" if bt and r["id"] in in_batch else "")
             + (f"  held: {r['hold']}" if r.get("hold") else "")

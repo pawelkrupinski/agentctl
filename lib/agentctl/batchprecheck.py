@@ -10,6 +10,7 @@ from agentctl.batch import waiting_batch_max
 from agentctl.batchexecutor import spawn_batch_executor
 from agentctl.batchtree import assemble
 from agentctl.ports import InboxSink
+from agentctl.holdforgreen import gate_fix_in_flight, gate_fix_landed_since
 
 
 # THE BATCH IS THE MECHANISM (the owner, 2026-11-20: "batching waiting changes ... structurally, not just now"). While
@@ -19,7 +20,8 @@ from agentctl.ports import InboxSink
 # a generated file merged), checked once with `--checks-only` over the union of their areas (depth `red`), a failure
 # bisected (the culprit rejected when the failure is its own; one failing only where main fails rejects nobody), and
 # the verdict kept on the batch (`prechecked`: its members, base and tip) and on each member. It pre-checks again
-# whenever its membership changes (main moving while red is judged once, at green). At green the batch, at most
+# whenever its membership changes or the gate's fix lands under it, never while that fix is in flight (holdforgreen.py
+# CHECKED, HOLDING FOR GREEN); main moving otherwise while red is judged once, at green. At green the batch, at most
 # BACKLOG_BATCH_MAX changes, is assembled on the new main and lands in ONE push (green_batch_depth): its members exactly
 # the pre-checked ones and main's move since read by none of their checks (MINIMAL RECHECKS, queuerecheck.py read_overlap) ->
 # no check again; else the fast check of the combined tree, as before. Measured (the simulator over 2026-11-18..20's
@@ -28,22 +30,35 @@ from agentctl.ports import InboxSink
 # checked alone first, then pre-checked as one: p90 100. A red fix keeps its lane (2026-11-17..20: a red fix landed
 # in a median 14 min, a batch member in 56).
 def precheck_stands(it: Any, order: Any) -> Any:
-    """AGAIN ONLY WHEN ITS MEMBERS CHANGE: main moving while red (a tools-only change, the fix) is judged once, at green,
-    by MINIMAL RECHECKS -- pre-checking again on every move cost the simulated 2026-11-18..20 ~20% more check time. A
-    pre-check that failed as it is stands too: changes must come or go."""
+    """AGAIN ONLY WHEN ITS MEMBERS CHANGE: main moving while red (a tools-only change) is judged once, at green, by
+    MINIMAL RECHECKS -- pre-checking again on every move cost the simulated 2026-11-18..20 ~20% more check time; the
+    gate's fix landing is the exception (precheck_base, holdforgreen.py). A pre-check that failed as it is stands too:
+    changes must come or go."""
     ids = [e["id"] for e in order]
     return (it["data"].get("prechecked") or {}).get("members") == ids \
         or (it["data"].get("precheck_failed") or [None])[1:] == ids
 
 
+def precheck_base(it: Any) -> Any:
+    """The main the batch's last pre-check (passed or failed) ran on, else None."""
+    return (it["data"].get("prechecked") or {}).get("base") or (it["data"].get("precheck_failed") or [None])[0]
+
+
 def red_precheck(repo, d, st, it, waiting, reds, *, production, runs, tick_facts, inbox: InboxSink):
-    """The blocked-red waiting batch's step: pre-check every waiting change as one tree when its membership or main
-    changed since the last pre-check and a check tree is free (THE BATCH IS THE MECHANISM, above)."""
+    """The blocked-red waiting batch's step: pre-check every waiting change as one tree when its membership changed
+    since the last pre-check, or the gate's fix landed under it, and a check tree is free (THE BATCH IS THE MECHANISM,
+    above) -- never while the gate's fix is in flight: the changes are checked on what they will be pushed onto
+    (holdforgreen.py CHECKED, HOLDING FOR GREEN)."""
     order = [e for e in batch_order(repo, waiting, reds, st, production=production, runs=runs, tick_facts=tick_facts, inbox=inbox) if must_wait(repo, e["commits"], reds, st, production=production, runs=runs, tick_facts=tick_facts, inbox=inbox)][:waiting_batch_max()]
     if not order:
         return []
-    if precheck_stands(it, order):
+    if precheck_stands(it, order) and not gate_fix_landed_since(repo, st, precheck_base(it), reds, runs=runs,
+                                                                tick_facts=tick_facts, inbox=inbox):
         return []
+    fix = gate_fix_in_flight(repo, d, st, reds, production=production, runs=runs, tick_facts=tick_facts, inbox=inbox)
+    if fix:
+        return [f"batch {it['id']}: its red pre-check waits for the gate's fix in flight, {fix['id']} ({fix['status']}): "
+                "the changes holding for green are checked on what they will be pushed onto"]
     slot = check_tree_slot(st, repo, d)
     if not slot:
         return [f"batch {it['id']}: its red pre-check waits for a check tree"]

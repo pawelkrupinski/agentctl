@@ -83,7 +83,7 @@ class StatusLineTest(unittest.TestCase):
         saved = os.environ.get("AGENTCTL_STATE_FILE")
         os.environ["AGENTCTL_STATE_FILE"] = path
         try:
-            self.assertEqual(status_line(now_=t), "gate green · no reds · waiting: 1 — a · checking: 1 — b")
+            self.assertEqual(status_line(now_=t), "gate green · no reds · checked, holding for green: 1 — a · checking: 1 — b")
             self.assertTrue(status_line(now_=t + 300).startswith("RECONCILER STALLED since "))
         finally:
             if saved is None:

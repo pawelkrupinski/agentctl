@@ -86,8 +86,8 @@ moves it forward; nothing is a detached process that can die with its state in i
   holder; a batch blocked-red from assembling, held after a failed push), now listed with why. tests/
   test_machine_properties.py: random event sequences take exactly the listed moves, every deadline move is legal,
   no reachable state can stall in silence:
-  - `change` (a landed entry): queued → checking → checked → pushing → landed, or waiting (main red), rejected,
-    superseded, cancelled;
+  - `change` (a landed entry): queued → checking → checked → pushing → landed, or waiting (main red: shown as
+    `checked, holding for green`), rejected, superseded, cancelled;
   - `batch` (the changes held while main was red): blocked-red → assembling → checking → pushing → landed, bisecting
     on a failure, held after a stall. The batch is COMPUTED in a check tree at green; there is no `waiting` branch.
     While red it assembles only when a fix waits AND something in it may land on red now (a fix whose other
@@ -2117,6 +2117,24 @@ The reconciler then takes it, a step per tick:
   `tests/test_backlog_batch.py` RedPrecheckTest, `tests/test_waiting.py` (the in-process land's red batch).
 - **checked → waiting** while main is red and the change must wait (a production path, no `Fixes-Red:` naming any red
   run of the current episode): `WAITING <sha> (entry <id>, n in batch)`. Tools-only changes and Fixes-Red changes land while red.
+- **CHECKED, HOLDING FOR GREEN (the owner, 2026-12-02: "do it"; batch #166 that morning).** A `waiting` change is a
+  CHECKED one: `land status` shows its state as `checked, holding for green`, the status line `checked, holding for
+  green: N — ...` (statemachines.py `STATE_LABELS`). The gate is unchanged: nothing holding is pushed while red (IR).
+  Three rules make the hold cost nothing at green. (1) ITS PRE-CHECK IS OF WHAT IT WILL BE PUSHED ONTO: while a fix of
+  the gate red is in flight (checking, checked, pushing) the waiting batch's red pre-check waits for it (`its red
+  pre-check waits for the gate's fix in flight, <id>`), and once a commit whose counting `Fixes-Red:` names the gate
+  red lands on main, the pre-check runs again on that main, even with its members unchanged. #166 had pre-checked its
+  one change on the main before the fix; at green it was checked again alone (15 min, then 8 more), and five changes
+  checked meanwhile waited behind it until their deadlines passed. Now at green main is what the batch was pre-checked
+  on: its verdict kept, every holding change (up to BACKLOG_BATCH_MAX) lands in ONE push at once. Main moving
+  otherwise while red (a tools-only change) is judged once, at green, as before: MINIMAL RECHECKS, else ONE fast check
+  of all of them together, a failure bisected as any batch's. (2) ITS DEADLINE IS NOT SPENT ON THE GATE: while red
+  the batch tick keeps each holding change's deadline at least `HOLD_LAP_MARGIN` (1 h) ahead (a quiet self-move, no
+  audience, `held_for_green` on the item), and at green restarts it once from the green -- the `waiting` state's 6 h
+  count from green, not from the hold. (3) Its name (above). holdforgreen.py `gate_fix_in_flight`,
+  `gate_fix_landed_since`, `holding_laps`; batchprecheck.py `red_precheck`; tests: `tests/test_hold_for_green.py`, the
+  simulator's `HOLD_FIX_LANDS`, `HOLD_FIX_IN_FLIGHT`, `HOLD_MAIN_MOVES`, `HOLD_RECHECK_FAILS`, `HOLD_LONG_RED`
+  (`tests/test_queue_sim.py` HoldForGreenTest; invariant IF: no holding change past its deadline while red).
 - **The batch.** (A backlog's batch is the same item with depth `full`: above.) When main turns green, the waiting
   changes are ONE `batch` item. The tick assembles its tip in a
   throwaway check tree (<remote>/main plus the changes in queue order, Fixes-Red first; a change that no longer applies

@@ -381,7 +381,7 @@ class WaitingTest(Base):
         st.update_item("batch", it["id"], it["version"], {"members": [eid], "tip": "340057e4d3c7", "base": "24e95ec1a217"})
         rc, out = self.run_tool("land", "status", cwd=self.r.path)
         self.assertIn("batch var_lib_agentctl_movies_.git#4: checking, 1 change(s) at 340057e4d3", out)
-        self.assertIn(f"{eid}  waiting", out)
+        self.assertIn(f"{eid}  checked, holding for green", out)
         self.assertIn("(in batch var_lib_agentctl_movies_.git#4: checking)", out)
 
     def test_the_tick_stays_cheap_while_nothing_waits(self):
@@ -460,7 +460,7 @@ class WaitingTest(Base):
         self.assertEqual(notes[0]["kind"], "UNKNOWN")
         rc, out = self.run_tool("land", "status", cwd=self.r.path)
         self.assertIn("gate: UNREAD, taken as red", out)
-        self.assertNotIn("green", out)
+        self.assertNotIn("gate: green", out)
         self.reds = set()
         self.drive()
         self.assertEqual(self.pushes_count(), 1, "read green again: the batch lands")

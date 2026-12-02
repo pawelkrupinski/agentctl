@@ -314,6 +314,66 @@ class RedEpisodeTest(unittest.TestCase):
             self.assertGreater(sim.done_at[fix.cid], 20, "it names a run no item holds: it waits while the gate is red")
 
 
+class HoldForGreenTest(unittest.TestCase):
+    """CHECKED, HOLDING FOR GREEN (holdforgreen.py; the owner's "do it", 2026-12-02): production changes checked while
+    the gate is red hold for it, pre-checked as one on what they will be pushed onto, and at green all of them land in
+    ONE push -- checked again (together) only when main moved under their check; their deadlines never run out for the
+    gate's sake (IF)."""
+
+    def sims(self, script, profile=None, seeds=4):
+        return [queue_sim.Sim(seed, calm=True, trees=3, script=list(script), profile=dict(profile or {})).run()
+                for seed in range(seeds)]
+
+    @staticmethod
+    def pushes_of(sim, labels):
+        """The pushes carrying the labelled changes' patches."""
+        pids = {p for c in sim.changes if c.label in labels for p in c.patches}
+        return [(t, set(new) & pids) for t, _sha, new, _who in sim.pushes if set(new) & pids]
+
+    def test_the_fix_landing_during_the_hold_leaves_one_push_and_no_check_at_green(self):
+        """batch #166: the gate's fix moved main under the pre-check, so at green the batch was checked again; now it
+        is pre-checked on main plus the fix, and lands at green in one push with no batch check after the green."""
+        for sim in self.sims(queue_sim.HOLD_FIX_LANDS, queue_sim.HOLD_FIX_LANDS_PROFILE):
+            self.assertEqual(failures([sim]), [])
+            green = sim.green_ticks[0]
+            self.assertEqual(len(self.pushes_of(sim, {"a", "b", "c"})), 1, "the three holding changes: one push")
+            self.assertEqual([x for x in sim.batch_check_ticks if x[0] >= green], [], "no batch check after green")
+            self.assertLessEqual(self.pushes_of(sim, {"a"})[0][0], green + 3, "they land at once at green")
+            self.assertGreaterEqual(self.pushes_of(sim, {"a"})[0][0], green, "never on the red (IR)")
+
+    def test_the_pre_check_waits_for_the_fix_in_flight_and_checks_what_it_will_be_pushed_onto(self):
+        for sim in self.sims(queue_sim.HOLD_FIX_IN_FLIGHT, queue_sim.HOLD_FIX_LANDS_PROFILE):
+            self.assertEqual(failures([sim]), [])
+            fix = next(c for c in sim.changes if c.label == "fix")
+            self.assertTrue(sim.batch_check_ticks)
+            for tick, depth, tip in sim.batch_check_ticks:
+                self.assertTrue(set(fix.patches) <= sim.patches_of(tip), f"tick {tick}: a {depth} check without the fix")
+            self.assertEqual([x for x in sim.batch_check_ticks if x[0] >= sim.green_ticks[0]], [])
+
+    def test_main_moving_under_the_hold_is_checked_again_as_one_batch(self):
+        for sim in self.sims(queue_sim.HOLD_MAIN_MOVES):
+            self.assertEqual(failures([sim]), [])
+            green = sim.green_ticks[0]
+            self.assertEqual(len(self.pushes_of(sim, {"a", "b", "c"})), 1, "the three holding changes: one push")
+            self.assertGreaterEqual(self.pushes_of(sim, {"a"})[0][0], green, "never on the red (IR)")
+            after = [x for x in sim.batch_check_ticks if x[0] >= green]
+            self.assertEqual(len(after), 1, f"one batch check at green, of all three together: {after}")
+
+    def test_a_holding_change_failing_its_recheck_is_bisected_out_and_the_others_land(self):
+        for sim in self.sims(queue_sim.HOLD_RECHECK_FAILS):
+            self.assertEqual(failures([sim]), [])
+            by = {c.label: c for c in sim.changes}
+            self.assertIn(by["b"].cid, sim.done_at, "it is decided: rejected by the bisect")
+            landed = {p for _t, ps in self.pushes_of(sim, {"a", "c"}) for p in ps}
+            self.assertEqual(landed, set(by["a"].patches) | set(by["c"].patches), "the passing prefix and the rest land")
+            self.assertEqual(self.pushes_of(sim, {"b"}), [])
+
+    def test_a_red_longer_than_the_waiting_deadline_spends_none_of_it(self):
+        for sim in self.sims(queue_sim.HOLD_LONG_RED, queue_sim.HOLD_LONG_RED_PROFILE, seeds=2):
+            self.assertEqual(failures([sim]), [], "IF: no holding change past its deadline while red")
+            self.assertTrue(self.pushes_of(sim, {"a"}), "it lands at green")
+
+
 class TwoHoldersTest(unittest.TestCase):
     """TWO LAND HOLDERS AT ONCE (queue_sim.TWO_HOLDERS_*; tests #289 / #292): at every interleaving of the store's seams
     -- above all the other extending before the maker gives its hold its expiry -- exactly one hold, both holders

@@ -89,6 +89,18 @@ MACHINES = {
 }
 
 
+# WHAT A STATE IS CALLED where people read it (`land status`, the status line), when its name says less than it is:
+# a `waiting` change passed its checks and holds only for main's red gate (holdforgreen.py, 2026-12-02: "waiting" read
+# as unchecked).
+HOLDING_LABEL = "checked, holding for green"
+STATE_LABELS = {("change", "waiting"): HOLDING_LABEL}
+
+
+def state_label(typ: str, state: str) -> str:
+    """The words for an item of type typ in state, as people read it."""
+    return STATE_LABELS.get((typ, state), state)
+
+
 # FILE-HELD STATE'S ENDS (filelog.py: the governor's tickets, the inbox, an idle sbt server, an escalation, a waiting
 # entry): items no store machine holds, whose last state ends them all the same. With MACHINES, the one source of
 # which states end an item (review 2026-11-26, C 1.1: six hand-kept lists disagreed -- `landed-already` in one only,

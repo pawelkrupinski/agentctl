@@ -8,6 +8,7 @@ from agentctl.gatesummary import GATE_LINE, GATE_SUMMARY_MAX_AGE
 from agentctl.storestate import NETWORK_SHOWN_FOR
 from agentctl.landhold import hold_text
 from agentctl.timefmt import local_hhmm
+from agentctl.statemachines import HOLDING_LABEL
 
 
 # ---- ONE STATUS MODEL (docs/simplification-2026-10.md item 4): status_data() is THE assembled status (what /api/status
@@ -80,6 +81,6 @@ def render_status_line(h, t):
     if h.get("reverts"):  # a reverted change its lander has not taken back up (reverts.py)
         parts.append(f"REVERTED unacked: {len(h['reverts'])}")
     waiting, queued = h["waiting"], h["queued"]
-    parts.append(f"waiting: {len(waiting)}" + (f" — {short(waiting)}" if waiting else "")
+    parts.append(f"{HOLDING_LABEL}: {len(waiting)}" + (f" — {short(waiting)}" if waiting else "")
                  + (f" · checking: {len(queued)} — {short(queued)}" if queued else ""))
     return " · ".join(parts)

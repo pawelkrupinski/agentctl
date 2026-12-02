@@ -10,6 +10,7 @@ from agentctl.batchplan import batch_plan
 from agentctl.batchplan import batch_work
 from agentctl.batchstate import batch_state_step
 from agentctl.batchwaiting import waiting_after_release
+from agentctl.holdforgreen import lap_holding_changes
 from agentctl.ports import InboxSink, RunsReader, TimeSource
 
 
@@ -28,6 +29,7 @@ def tick_batch(repo: str, d: str, clock: TimeSource, st: Any, *, identity_known:
         if land_hold(st, t):  # the store's hold: honoured wherever `land hold` ran
             return done + ["held"]
         reds = gate_reds(repo, missing_row_said=missing_row_said, runs=runs)
+        done += lap_holding_changes(st, bool(reds), t)  # a hold for green spends none of a change's deadline
         waiting = waiting_after_release(repo, d, st, t, it, reds, clock=clock, identity_known=identity_known,
                                         production=production, runs=runs, tick_facts=tick_facts, inbox=inbox)
         tick, acts = batch_plan(repo, d, st, t, it, reds, waiting, clock=clock, identity_known=identity_known,

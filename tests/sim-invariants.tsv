@@ -32,4 +32,4 @@ IQ	3	f17c940303ab	0	every crash loop reaches the owner or clears within its esca
 IS	5	8d0f4d8602e4	0	a change reads one state whichever reader asks: the queue's view says its item's state, no record a status of its own
 IC	5	8d6f6f206f50	0	the item carries the record: an open change's item holds its whole record (id, seq, worktree, head, commits)
 Iu	2	f79353bf8950	0	a change past its deadline has a recorded hold between ticks too (a reader such as the watchdog, any time)
-IF	1	8d0f4d8602e4	2	a change checked, holding for green never passes its deadline while the gate is red
+IF	1	8d0f4d8602e4	0	a change checked, holding for green never passes its deadline while the gate is red
