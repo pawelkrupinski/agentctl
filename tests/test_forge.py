@@ -311,6 +311,8 @@ class GithubForgeTest(unittest.TestCase):
             {"id": 900, "name": "plan", "status": "completed", "conclusion": "success", "started_at": "2026-11-20T05:41:02Z"},
             {"id": 901, "name": "check (rest)", "status": "queued", "conclusion": None}]})
         self.gh_api(f"repos/{O_R}/actions/runs?status=queued&per_page=100&page=1", {"workflow_runs": rs if listed else []})
+        # the unfiltered newest page (checkpoll._newest_page_open): a ghost is absent from it too
+        self.gh_api(f"repos/{O_R}/actions/runs?per_page=100", {"workflow_runs": rs if listed else []})
         for status in ("in_progress", "pending", "waiting", "requested"):  # the other undecided listings (LISTED_UNDECIDED)
             self.gh_api(f"repos/{O_R}/actions/runs?status={status}&per_page=100&page=1", {"workflow_runs": []})
 

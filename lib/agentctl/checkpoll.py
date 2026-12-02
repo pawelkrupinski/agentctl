@@ -34,11 +34,21 @@ def _status_lists(o_r: Any, status: Any, rid: Any) -> Any:
 LISTED_UNDECIDED = ("queued", "in_progress", "pending", "waiting", "requested")
 
 
+def _newest_page_open(o_r: Any, rid: Any) -> bool:
+    """GitHub's unfiltered newest page names run rid, not completed. That page is current while the status-filtered
+    index lags (2026-12-02: over an hour, the completed and queued listings each on their own lag); the runner scheduler
+    reads it too (movies ded52bacc4)."""
+    # listing: the newest 100 only; a run absent from it falls to the status listings above, never a ghost by itself
+    runs = (api(o_r, "GET", "actions/runs", {"per_page": 100}) or {}).get("workflow_runs") or []
+    return any(str(r.get("id")) == str(rid) and r.get("status") != "completed" for r in runs)
+
+
 def remote_run_listed(o_r, rid):
-    """GitHub's listing of undecided runs names run rid (what the runner scheduler reads); True when it cannot be read
-    (unsure: never a ghost)."""
+    """GitHub's listings of undecided runs name run rid (what the runner scheduler reads: the status listings and the
+    unfiltered newest page); True when they cannot be read (unsure: never a ghost)."""
     try:
-        return any(_status_lists(o_r, status, rid) is not False for status in LISTED_UNDECIDED)
+        return _newest_page_open(o_r, rid) or any(_status_lists(o_r, status, rid) is not False
+                                                   for status in LISTED_UNDECIDED)
     except (Exception, SystemExit):
         return True
 

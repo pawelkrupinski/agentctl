@@ -90,6 +90,18 @@ class ListingTest(unittest.TestCase):
             A.api = FakeApi(lambda p, q, s=status: {"workflow_runs": [run(4242)] if q.get("status") == s else []})
             self.assertTrue(A.remote_run_listed("o/r", 4242), f"listed as {status}: no ghost")
 
+    def test_a_run_open_in_the_unfiltered_newest_page_is_no_ghost(self):
+        """2026-12-02 (movies-ratchet-unify, 5 re-queues): the status-filtered listings lagged over an hour, each
+        independently (the completed one had caught up when queued had not, so run 46941158168 was cancelled at 18:42),
+        while the unfiltered newest page named every new run. ci-runner's runner scheduler reads that page too (movies
+        ded52bacc4): a run open there is seen, and a re-run would be no more visible."""
+        def answer(status):
+            return FakeApi(lambda p, q: {"workflow_runs": [] if q.get("status") else [{"id": 4242, "status": status}]})
+        A.api = answer("queued")
+        self.assertTrue(A.remote_run_listed("o/r", 4242), "open in the newest page: no ghost")
+        A.api = answer("completed")
+        self.assertFalse(A.remote_run_listed("o/r", 4242), "completed there and in no open listing: a ghost")
+
     def test_the_status_index_has_caught_up_past_a_run_once_a_run_updated_after_its_creation_is_listed(self):
         """2026-12-02 (movies-ratchet-unify, 3 re-queues): GitHub's status-filtered listing lagged ~23 min; a run absent
         from it is a ghost only once that index has caught up past the run's creation."""
