@@ -1956,6 +1956,20 @@ The reconciler then takes it, a step per tick:
   `regen`, why in the log) and holds it behind the change it overlaps, as before; a member resolved in a batch that
   then fails is checked alone, never rejected for it. conflicts.py `conflict_resolve`, generated.py `rows_merge`,
   `regenerate`;
+  **EVERY BASELINE A MOVIES `--update` WRITES IS REGISTERED (2026-12-02: measure-tasks, resolve-cas, nosync-tests,
+  clock-chains2, snapshot-cont-reads and concurrent-pkg each `held: its check waits for X: both change
+  test/resources/scala-mixed-baseline.tsv`, then `no longer applies ... conflicts in scala-mixed-baseline.tsv`, by hand
+  each time).** scala-mixed-baseline.tsv joined the `scripts/quality-report --update` entry; synchronized-baseline.tsv
+  (`scripts/nosync-report --update`), design-baseline.tsv (`design_check.py update`), shell-baseline.tsv (`shell_gate.py
+  update`), the Swift and Kotlin baselines (`scripts/mobile-quality-report --update`) and the Nix, Terraform and Twirl
+  ones (`scripts/config-quality-report --update`) have entries of their own. The same machinery then applies: no
+  overlap hold between queued changes, rows merged three-way (two lanes dropping adjacent rows), a row both changed
+  regenerated over the combined tree, the result committed as the picked commit's own. A regen that would RAISE a row
+  exits non-zero (the `update` tools say `RISES RECORDED`), so a rise is never admitted by a regeneration: the member is
+  left out (`batch_alone` `regen`) and its author's trailer and the pre-push ratchet judge it. Not registered: the
+  identity-stamp-carry rows (written by `land-before-queue` after the rebase, proven per base and head). Tests:
+  `tests/test_generated.py` MixedBaselineQueueTest (adjacent drops land with no regen; one row both lower: one regen; a
+  rise refused; a source both change still holds).
   tests: `tests/test_generated.py`, `tests/test_queue_sim.py` GeneratedOverlapTest (the six replayed, 4 check trees,
   seeds 0-19: mean 8.2 -> 5.3 ticks from queued to landed, max 18 -> 11).
 - **THE BATCH TIERS (the owner, 2026-11-21: "make agentctl batch even more, merge / fix conflicts").** Two QUEUED
