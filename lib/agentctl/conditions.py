@@ -50,6 +50,7 @@ def probe_words(kind: Any, a: Any) -> Any:
             "change_source": lambda: f"change {a.get('id')} closes or is queued again",
             "clone_health": lambda: f"{a.get('repo')} verifies and fetches {remote()}/main",
             "infra_requeue": lambda: f"queue entry {a.get('eid')} gets past {a.get('reason')}",
+            "runner_infra": lambda: f"{a.get('runner')} has had no infra failure for a while",
             "queue_moving": lambda: "a change moves again (or none is open)",
             "fixer_crash_loop": lambda: f"{a.get('subject')} clears, a launch of its fixer lives, or agentctl's code changes",
             "vendor_drift": lambda: "every vendored copy equals the movies checkout's file (vendor.py sync)",

@@ -1,10 +1,11 @@
 # agentctl, part `queueinfra`: requeue of a change after an infrastructure failure (a blip, not a verdict) and the probes of the conditions it opens
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
+import json
 import os
 import re
 from functools import partial
-from typing import Any
+from typing import Any, Callable
 from agentctl.statemachines import change_event
 from agentctl.timefmt import iso_at
 from agentctl.queueknobs import knob_infra_same_max
@@ -51,7 +52,8 @@ INFRA_BACKOFF = (300, 600, 1800, 3600)  # infra re-queues back off; from the thi
 
 
 def requeue_infra(st: Any, d: str, e: dict[str, Any], why: str, now: float, delay: float | None = None,
-                  reason: str | None = None, detail: str | None = None, repo: str | None = None, *, inbox: InboxSink) -> Any:
+                  reason: str | None = None, detail: str | None = None, repo: str | None = None, *, inbox: InboxSink,
+                  extra: dict[str, Any] | None = None) -> Any:
     """Back to queued for a later look: infra NEVER rejects a change (design §5.1). The delay grows 5 -> 60 min; from
     QUEUE_INFRA_RETRIES on, each re-queue is an escalation (its event's severity). NEVER SILENTLY FOREVER (2026-10-29:
     a corrupt clone's fetch of main re-queued every change for hours, and nobody was told): re-queued for the same
@@ -69,7 +71,7 @@ def requeue_infra(st: Any, d: str, e: dict[str, Any], why: str, now: float, dela
                event=change_event(e, f"QUEUED AGAIN {e['id']}: infra ({why}); checked again in {int(wait // 60)} min",
                                   code=None, final=False, severity=sev),
                infra_retries=n, retry_after=t + wait, why=f"infra: {why}", waiting_on=None,
-               infra_reason=reason, infra_same=n_same, infra_reason_since=since)
+               infra_reason=reason, infra_same=n_same, infra_reason_since=since, **(extra or {}))
     wlog(d, f"{e['id']}: {why}: queued again in {int(wait // 60)} min (infra retry {n}"
             + (", escalated" if sev == "escalate" else "") + ")")
     requeue_condition(st, d, e, why, reason, n_same, t - since, detail, repo, t, inbox=inbox)
@@ -87,6 +89,74 @@ def requeue_condition(st: Any, d: str, e: dict[str, Any], why: str, reason: str,
             infra_requeue_condition(st, d, e, why, reason, n_same, age, detail, repo, inbox=inbox)
     except (Exception, SystemExit) as x:
         print_error(f"{e['id']}: re-queued {n_same} times for {reason}, and its condition could not be opened ({str(x)[:160]})")
+
+
+# THE FAST RETRY (the owner, 2026-12-04: `queued: check-failed-infra` held 20 changes in a day, p50 5.8 min, p90 29.5 min
+# -- the 5-min INFRA_BACKOFF -- before a retry that nearly always passed). A check that failed on one of the HIGH-CONFIDENCE
+# infra kinds (a lost runner, the network, a laptop signature; never with a failing test named, never a time cap) is due AT
+# ONCE, in its age-order place; the runner that failed is recorded (`avoid_runners`: the check branch's push cannot name a
+# runner, the scheduler places the job, so the record is the strike and the dispatch's future exclusion) and counted against
+# the RUNNER, not the change. At most FAST_RETRY_CAP times per change per check: then the failure is judged as it is (a
+# red, and its rejection says the retries were spent).
+FAST_RETRY_CAP = 2
+RUNNER_STREAK_OPENS = 2  # infra failures of one runner in a row that open its condition
+RUNNER_STREAK_WINDOW = 7200  # seconds: a runner quiet this long starts again (the stand-in for "a check passed there")
+CHECK_NAME = re.compile(r"^-- (.+?)\s*$", re.M)
+RUNNER_NAME = re.compile(r"\brunner ([A-Za-z0-9][\w.-]*)\)")
+
+
+def check_key(out: str | None) -> str:
+    """The check a failed output belongs to: its `-- <check>` line (the remote output's), else `check`."""
+    m = CHECK_NAME.search(out or "")
+    return m.group(1) if m else "check"
+
+
+def runner_named(out: str | None) -> str | None:
+    """The runner a lost-runner line names (`runner ci-runner-movies-3)`), None when it names none."""
+    m = RUNNER_NAME.search(out or "")
+    return m.group(1) if m and m.group(1) != "unnamed" else None
+
+
+def fast_infra_requeue(st: Any, d: str, e: dict[str, Any], why: str, reason: str, out: str, now: float, repo: str | None,
+                       *, inbox: InboxSink) -> bool:
+    """Requeue change e for a high-confidence infra failure of its check, due at once, the failed runner recorded and
+    struck; False (only `infra_exhausted` set, which the rejection says) once FAST_RETRY_CAP retries of the check are
+    spent: the caller judges the failure as a red."""
+    key, runner = check_key(out), runner_named(out)
+    spent = int((e.get("infra_fast") or {}).get(key) or 0)
+    if spent >= FAST_RETRY_CAP:
+        e["infra_exhausted"] = f"{key}: {spent} infra retries spent, last: {why}"
+        return False
+    avoid = list(e.get("avoid_runners") or [])
+    if runner and runner not in avoid:
+        avoid.append(runner)
+    extra = {"infra_fast": {**(e.get("infra_fast") or {}), key: spent + 1}}
+    requeue_infra(st, d, e, why, now, delay=0, reason=reason, detail=out, repo=repo, inbox=inbox,
+                  extra={**extra, "avoid_runners": avoid} if avoid else extra)
+    if runner:
+        runner_strike(st, runner, now, inbox=inbox)
+    return True
+
+
+def runner_strike(st: Any, runner: str, now: float, *, inbox: InboxSink) -> None:
+    """One infra failure counted against `runner`; its second in a row (inside RUNNER_STREAK_WINDOW) opens a STALLED
+    condition naming it (it shows in `agentctl status`), cleared once the runner is quiet for the window."""
+    key = f"runner-infra:{runner}"
+    prev = json.loads(st.meta_get(key) or "{}")
+    streak = int(prev.get("streak") or 0) + 1 if now - float(prev.get("at") or 0) <= RUNNER_STREAK_WINDOW else 1
+    st.meta_set(key, json.dumps({"streak": streak, "at": now}))
+    if streak >= RUNNER_STREAK_OPENS:
+        text = (f"RUNNER: {runner} failed {streak} checks in a row on the infra (lost, network, a signature), not on the "
+                f"changes; each was run again at once. Clears once it is quiet for {RUNNER_STREAK_WINDOW // 60} min")
+        open_condition("STALLED", text, run_probe(partial(probe_runner_infra, st=st, now=st.clock), {"runner": runner}), [],
+                       key=f"runner-infra-{runner}", command="land", store=st, inbox=inbox, grace=0)
+
+
+def probe_runner_infra(a: dict[str, Any], st: Any, now: Callable[[], float]) -> tuple[bool, str]:
+    """The runner a['runner'] has had no infra failure for RUNNER_STREAK_WINDOW."""
+    rec = json.loads(st.meta_get(f"runner-infra:{a['runner']}") or "{}")
+    quiet = now() - float(rec.get("at") or 0)
+    return quiet > RUNNER_STREAK_WINDOW, f"{a['runner']}: last infra failure {int(quiet // 60)} min ago, streak {rec.get('streak', 0)}"
 
 
 STALLED_REASON = "its checks stalled"

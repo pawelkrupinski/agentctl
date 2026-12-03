@@ -8,7 +8,7 @@ from agentctl.classify import RUNNER_LOST_MARK, names_failing_test, network_only
 from agentctl.waitingdir import wlog
 from agentctl.queuefailure import CHECK_TIMEOUT, TIMEOUT_RETRIES, judge_failure, keys_text, on_gate_run
 from agentctl.queueslots import queue_verdict
-from agentctl.queueinfra import INFRA_CHECK_FAILURE, RUNNER_LOST_CHECK, STALLED_REASON, STALL_KEEP_PLACE, requeue_infra
+from agentctl.queueinfra import INFRA_CHECK_FAILURE, RUNNER_LOST_CHECK, STALLED_REASON, STALL_KEEP_PLACE, fast_infra_requeue, requeue_infra
 from agentctl.checkregen import provisional_hint, regen_hold
 from agentctl.ports import InboxSink, RunsReader, TimeSource
 
@@ -40,25 +40,32 @@ def requeue_stalled(st: Any, repo: str, d: str, e: dict[str, Any], out: str, whe
 
 def requeued_for_laptop_failure(st: Any, repo: str, d: str, e: dict[str, Any], out: str, where: str,
                                 clock: TimeSource, *, inbox: InboxSink) -> bool:
-    """Failed checks that say the laptop failed (infra signature, network only, past the time cap with retries left):
-    the change requeued, True."""
-    if INFRA_CHECK_FAILURE.search(out or ""):
-        requeue_infra(st, d, e, f"its checks failed on the laptop, not on the change "
-                         f"({INFRA_CHECK_FAILURE.search(out).group(0)})", clock.time(), inbox=inbox)
-    elif runner_lost_said(out):  # the check's runner went away, nothing judged: checked again, kept queued, never rejected
-        requeue_infra(st, d, e, f"its remote check lost its runner ({runner_lost_said(out)})", clock.time(),
-                      reason=RUNNER_LOST_REASON, detail=out, repo=repo, inbox=inbox)
-    elif network_only(out):  # no verdict, on its first round too (judge_failure: the change's)
-        requeue_infra(st, d, e, f"{NETWORK_REASON} ({network_failure(out)})", clock.time(), reason=NETWORK_REASON,
-                      detail=out, repo=repo, inbox=inbox)
-    elif CHECK_TIMEOUT.search(out or "") and int(e.get("timeout_retries") or 0) < TIMEOUT_RETRIES:
+    """Failed checks that say the laptop failed: the change requeued, True. The HIGH-CONFIDENCE kinds (an infra signature,
+    a lost runner, the network -- each only when no failing test is named) are due at once (queueinfra's FAST RETRY, capped
+    per check: past the cap False, the failure judged as a red); a time cap keeps the backed-off retry."""
+    kind = fast_infra_kind(out)
+    if kind:
+        return fast_infra_requeue(st, d, e, kind[0], kind[1], out, clock.time(), repo, inbox=inbox)
+    if CHECK_TIMEOUT.search(out or "") and int(e.get("timeout_retries") or 0) < TIMEOUT_RETRIES:
         e["timeout_retries"] = int(e.get("timeout_retries") or 0) + 1
         requeue_infra(st, d, e, f"its checks ran past their time cap ({where}; retry {e['timeout_retries']} of "
                             f"{TIMEOUT_RETRIES})", clock.time(), reason="its checks ran past their time cap", detail=out,
                       repo=repo, inbox=inbox)
-    else:
-        return False
-    return True
+        return True
+    return False
+
+
+def fast_infra_kind(out: str) -> tuple[str, str] | None:
+    """(why, reason) when the output says one of the high-confidence infra kinds and names no failing test, else None."""
+    if names_failing_test((out or "").splitlines()):
+        return None
+    if m := INFRA_CHECK_FAILURE.search(out or ""):
+        return f"its checks failed on the laptop, not on the change ({m.group(0)})", "its checks failed on the laptop, not on the change"
+    if lost := runner_lost_said(out):
+        return f"its remote check lost its runner ({lost})", RUNNER_LOST_REASON
+    if net := network_only(out):
+        return f"{NETWORK_REASON} ({network_failure(out)})", NETWORK_REASON
+    return None
 
 
 def runner_lost_said(out: str) -> str:
@@ -77,7 +84,7 @@ def judge_check_failure(st: Any, repo: str, d: str, e: dict[str, Any], tree: Any
     if side == "head" and e.get("provisional") and not timed_out:
         return regen_hold(st, d, e, tree, keys_text(what), out), where, None  # A ROW ONLY A REGEN DECIDES IS NO BOUNCE
     if side == "head":
-        timed = f" (and they ran past their time cap, {TIMEOUT_RETRIES + 1} times)" if timed_out else ""
+        timed = failure_notes(e, timed_out)
         # policy: checks-failed
         queue_verdict(st, d, e, "rejected", f"NOT LANDED: the pre-push checks failed ({where}){timed}; failing "
                       f"with this change only: {keys_text(what)}{provisional_hint(tree, e)}; the change "
@@ -91,6 +98,12 @@ def judge_check_failure(st: Any, repo: str, d: str, e: dict[str, Any], tree: Any
             ": it waits behind that red")
     return None, where, {"keys": sorted(what), "where": srcs, "base": base,
                          "gate_only": all(on_gate_run(w) for w in what.values())}
+
+
+def failure_notes(e: dict[str, Any], timed_out: bool) -> str:
+    """What a rejection adds to the failed checks: they ran past their time cap, or their infra retries were spent."""
+    cap = f" (and they ran past their time cap, {TIMEOUT_RETRIES + 1} times)" if timed_out else ""
+    return cap + (f" (infra retries spent, so judged as a red: {e['infra_exhausted']})" if e.get("infra_exhausted") else "")
 
 
 def own_paths(tree: Any, base: str, e: dict[str, Any]) -> set[str] | None:

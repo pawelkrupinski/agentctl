@@ -1309,6 +1309,17 @@ agent must be assigned to it".
   (`QUEUED <id> (<sha>): infra, not a known red -- ...`, checked again after the infra back-off). Its queued check
   failing on the network again is re-queued for the same reason; the third time (or 30 min) opens the change's
   `STALLED` condition, which clears when it gets past it.
+- **An infra check failure is retried at once, at most twice a check** (the owner, 2026-12-04: `queued: check-failed-infra`
+  held 20 changes in a day, p50 5.8 min, p90 29.5 min, 3.9 h, behind `INFRA_BACKOFF`'s 5-60 min). A failed check whose output
+  says a HIGH-CONFIDENCE infra kind -- a laptop signature (`INFRA_CHECK_FAILURE`), a lost runner (`RUNNER LOST:`), a network-only
+  failure -- AND names no failing test (a test line beside the signature now judges the failure as it is) is re-queued DUE AT
+  ONCE in its age-order place (`queueinfra.fast_infra_requeue`), no backoff. The failed runner is recorded on the entry
+  (`avoid_runners`; the check branch's push cannot name a runner, the scheduler places the job, so the record is the strike, and
+  the dispatch's exclusion once it can say one) and counted against the RUNNER: its second infra failure in a row (no quiet
+  spell of `RUNNER_STREAK_WINDOW`, 2 h) opens the `STALLED` condition `runner-infra-<runner>` in `agentctl status`, cleared by its
+  `runner_infra` probe when the runner is quiet. At most `FAST_RETRY_CAP` (2) retries per change per check (`infra_fast`): the
+  third failure is JUDGED AS A RED (rejected, its message saying the infra retries were spent). A time cap keeps its own backed-off
+  retries; a stall (no verdict, nothing to judge) keeps its two at-once retries (`STALL_KEEP_PLACE`), then the backoff.
 - **A stale local red.** `reds/local.json` is keyed to the main sha it was computed on. Once <remote>/main moves past it
   the record is shown as `Local checks: stale, rechecking` (never RED, no unit, no dispatch) and the failing checks are
   run again on the new main (the hook over <recorded main>..main, other checks skipped, governor check class): in the
