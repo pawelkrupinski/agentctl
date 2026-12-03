@@ -222,7 +222,7 @@ class ApplyEntryTest(unittest.TestCase):
         autoresolve = r.choice([False, True, True])
         via = lambda rng: rng.choice([None, "v1" * 6, "v2" * 6, "v3" * 6])
 
-        def pick(rng, wt, cs, dropped, regen, regenerated, provisional, resolved):
+        def pick(rng, wt, cs, dropped, regen, regenerated, provisional, resolved, skipped=None):
             for c in cs:
                 if rng.random() < 0.3:
                     dropped.append((c, via(rng)))

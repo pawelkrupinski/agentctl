@@ -310,7 +310,7 @@ class Pick:
         its proof is for a base main has moved past or it conflicts with main's own; never a conflict of the change."""
         wt = self.wt
         if droppable_stale(wt, rule, c, before):
-            return self.skip(c, "its proof is for a base main has moved past")
+            return self.skip(c, "main changed code its stamps digest since its base")
         if self.cherry_pick(c, [], None).returncode != 0:
             git(wt, "cherry-pick", "--abort", check=False)
             git(wt, "reset", "--hard", "-q", before)

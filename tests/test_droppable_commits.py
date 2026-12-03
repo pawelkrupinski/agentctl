@@ -8,6 +8,9 @@ sys.path.insert(0, HERE)
 from test_agentctl import A, Repo, sh  # noqa: E402
 from fake_clock import FakeClock  # noqa: E402
 
+REGISTRY = os.path.join(os.path.dirname(HERE), "red-repos.json")
+STALE_PATHS = next(g["stale_paths"] for r in json.load(open(REGISTRY))["repos"] for g in r.get("droppable_commits", []))
+IDENTITY_CODE = "identity/src/main/scala/services/identity/Resolver.scala"
 TABLE = "test/resources/identity-stamp-carry.tsv"
 RANGES = "test/resources/identity-stamp-carry-ranges.tsv"
 SUBJECT = "Carry the identity stamps: the change"
@@ -24,7 +27,7 @@ class DroppableCommitsTest(unittest.TestCase):
         repos = os.path.join(t, "red-repos.json")
         with open(repos, "w") as f:
             json.dump({"repos": [{"repo": A.slug(self.r.path), "gate": [["Main", "main.yml"]], "droppable_commits": [
-                {"subject": "Carry the identity stamps", "paths": [TABLE, RANGES], "stale_paths": ["*src/main/*"]}]}]}, f)
+                {"subject": "Carry the identity stamps", "paths": [TABLE, RANGES], "stale_paths": STALE_PATHS}]}]}, f)
         os.environ["AGENTCTL_RED_REPOS"] = repos
         for c in A.PROCESS_CACHES:
             c.clear()
@@ -37,6 +40,7 @@ class DroppableCommitsTest(unittest.TestCase):
         self.addCleanup(restore)
         self.r.write(TABLE, "base\n")
         self.r.write("worker/src/main/Code.scala", "code\n")
+        self.r.write(IDENTITY_CODE, "val a = 1\n// note\n")
         self.r.commit("the tables")
         self.r.push()
         self.fork = sh(self.r.path, "git", "rev-parse", "HEAD")
@@ -83,7 +87,7 @@ class DroppableCommitsTest(unittest.TestCase):
 
     def test_a_land_drops_a_carry_that_would_apply_cleanly_but_is_stale(self):
         self.change_with_carry()
-        self.main_moves("worker/src/main/Code.scala", "code2\n", "identity code")
+        self.main_moves(IDENTITY_CODE, "val a = 2\n// note\n", "identity code")
         rc, head, out = self.sync()
         self.assertIsNone(rc, out)
         self.assertEqual(A.git(self.r.path, "show", f"{head}:{TABLE}"), "base\n")
@@ -108,7 +112,7 @@ class DroppableCommitsTest(unittest.TestCase):
 
     def test_a_pick_turns_a_stale_row_into_a_bump_not_a_rejection(self):
         own, carry = self.change_with_carry()
-        self.main_moves("worker/src/main/Code.scala", "code2\n", "identity code")
+        self.main_moves(IDENTITY_CODE, "val a = 2\n// note\n", "identity code")
         conflict, skipped = self.pick([own, carry], "origin/main")
         self.assertIsNone(conflict)
         self.assertEqual([c for c, _w in skipped], [carry])
@@ -127,6 +131,53 @@ class DroppableCommitsTest(unittest.TestCase):
         self.main_moves("worker/src/main/Code.scala", "theirs\n", "main's edit")
         conflict, _skipped = self.pick([own], "origin/main")
         self.assertEqual(conflict, ["worker/src/main/Code.scala"])
+
+    # ---- what makes a carry stale: only an input the identity stamps digest (build.sbt's stamp task, IdentityRulesSources)
+    def kept_after_main_moves(self, rel, text):
+        own, carry = self.change_with_carry()
+        self.main_moves(rel, text, "main moves")
+        conflict, skipped = self.pick([own, carry], "origin/main")
+        self.assertIsNone(conflict)
+        return skipped
+
+    def test_main_changing_code_no_stamp_reads_leaves_the_carry(self):
+        for rel in ("worker/src/main/Code.scala", "web/src/main/Page.scala", "scrapers/src/main/Cinema.scala",
+                    "conf/application.conf", "test/resources/title-rules.tsv", "project/Coupling.scala"):
+            with self.subTest(rel=rel):
+                self.setUp()
+                self.assertEqual(self.kept_after_main_moves(rel, "other\n"), [], rel)
+                self.assertEqual(A.git(self.r.path, "show", f"HEAD:{TABLE}"), "base\ncarried\n")
+
+    def test_main_changing_a_comment_of_digested_code_leaves_the_carry(self):
+        self.assertEqual(self.kept_after_main_moves(IDENTITY_CODE, "val a = 1\n// a new note\n\n"), [])
+
+    def test_main_adding_a_digested_file_drops_the_carry(self):
+        skipped = self.kept_after_main_moves("common/src/main/scala/models/New.scala", "object New\n")
+        self.assertEqual(len(skipped), 1)
+
+    def test_main_changing_the_build_drops_the_carry(self):
+        self.assertEqual(len(self.kept_after_main_moves("build.sbt", "x\n")), 1)
+
+    def test_a_dropped_carry_says_why_it_is_stale(self):
+        self.assertIn("stamps digest", self.kept_after_main_moves(IDENTITY_CODE, "val a = 2\n// note\n")[0][1])
+
+    # ---- the inbox line
+    def landed_why(self, **entry):
+        d = A.waiting_state(self.r.path)[0]
+        e = {"id": "e-landed", "seq": 1, "status": "waiting", "worktree": self.r.path, **entry}
+        st = A.process_store()
+        st.put_item("change", "e-landed", "waiting", A.change_item_fields(e))
+        A.queue_verdict(A.CurrentStore(A.process_store), d, dict(e), "landed", "LANDED abc123 (queued e-landed, checked on main)",
+                        code=0, landed_sha="abc123", pushed_at=1.0)
+        return st.item("change", "e-landed")["data"]["why"]
+
+    def test_the_landed_line_says_the_carry_was_dropped_and_the_stamps_bump(self):
+        why = self.landed_why(carry_dropped=["c0ffee0123"])
+        self.assertTrue(why.startswith("LANDED abc123"), why)
+        self.assertIn("carry dropped, stamps bump", why)
+
+    def test_the_landed_line_of_a_change_that_kept_its_carry_says_nothing_of_it(self):
+        self.assertNotIn("carry", self.landed_why())
 
     def test_the_carry_tables_are_no_overlap(self):
         self.assertEqual(A.without_generated(self.r.path, [TABLE, RANGES, "worker/src/main/Code.scala"]),

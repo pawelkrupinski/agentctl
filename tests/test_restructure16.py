@@ -638,7 +638,7 @@ class ApplyEntryTest(unittest.TestCase):
         commits = [f"c{i}" for i in range(r.randint(0, 4))]
         case.fake("git", lambda rng, wt, *a, **k: rng.choice(["base", "other"]) + "\n")
 
-        def pick(rng, wt, cs, dropped, regen, regenerated, provisional, resolved):
+        def pick(rng, wt, cs, dropped, regen, regenerated, provisional, resolved, skipped=None):
             for c in cs:
                 if rng.random() < 0.4:
                     dropped.append((c, rng.choice([None, "via1"])))

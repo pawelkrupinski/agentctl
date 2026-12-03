@@ -88,14 +88,26 @@ def droppable_rule(repo: str, commit: str) -> Optional[Dict[str, Any]]:
                  and all(any(fnmatch.fnmatch(f, p) for p in g["paths"]) for f in files)), None)
 
 
+COMMENT_ONLY = re.compile(r"^[+-]\s*(//|\*|/\*|\*/|$)")  # a Scala line that holds no code: the stamps' digest skips it
+CODE_FILES = (".scala", ".sbt")
+
+
 def droppable_stale(repo: str, rule: Dict[str, Any], commit: str, onto: str) -> bool:
-    """Whether main's files the rule's `stale_paths` name changed between commit's fork from onto and onto: the commit's
-    proof is for a base that is gone."""
+    """Whether a file the rule's `stale_paths` name (exactly what the movies stamps digest: red-repos.json) changed in code
+    between commit's fork from onto and onto: the commit's digests are for a base that is gone. A file added, removed or
+    moved counts (the digest keys each file by its path); a Scala file changed only in comments or whitespace does not."""
     fork = git(repo, "merge-base", commit, onto, check=False).stdout.strip()
     if not fork or fork == onto:
         return False
-    moved = git(repo, "diff", "--name-only", "--no-renames", fork, onto, check=False).stdout.split()
-    return any(fnmatch.fnmatch(f, g) for f in moved for g in rule["stale_paths"])
+    rows = [r.split("\t") for r in git(repo, "diff", "--name-status", "--no-renames", fork, onto, check=False).stdout.splitlines()]
+    hits = [(r[0], r[1]) for r in rows if len(r) > 1 and any(fnmatch.fnmatch(r[1], g) for g in rule["stale_paths"])]
+    return any(status != "M" or not file.endswith(CODE_FILES) or code_changed(repo, fork, onto, file) for status, file in hits)
+
+
+def code_changed(repo: str, fork: str, onto: str, file: str) -> bool:
+    """Whether file changed a line of code (not only a comment or whitespace) from fork to onto."""
+    diff = git(repo, "diff", "-w", "-U0", fork, onto, "--", file, check=False).stdout.splitlines()
+    return any(line[:1] in "+-" and not line.startswith(("+++", "---")) and not COMMENT_ONLY.match(line) for line in diff)
 
 
 def without_derived(repo: Optional[str], paths: Optional[List[str]]) -> Optional[List[str]]:

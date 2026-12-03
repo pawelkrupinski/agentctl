@@ -147,11 +147,20 @@ def _move_item(st: Any, cid: str, cur: dict[str, Any], to: str, data: Any, event
     return True
 
 
+def carry_noted(e: dict[str, Any], verdict: str) -> str:
+    """A landed verdict's first line, told that the step's own commit was dropped from this build (generated.py THE STEP'S
+    OWN COMMIT IS NEVER THE CHANGE'S): its author reads it in the inbox, not only in the log."""
+    dropped = e.get("carry_dropped")
+    first, *rest = verdict.split("\n", 1)
+    return verdict if not dropped else "\n".join([f"{first}; carry dropped, stamps bump ({len(dropped)} step commit(s))", *rest])
+
+
 def queue_verdict(st, d, e, status, verdict, tail = (), code: int = 1, cause: str | None = None, **fields) -> None:
     """A change's final verdict: its state (set_change), whose event the projector makes its author's inbox entry.
     `decided_on`: the main it was decided on (else the base it was checked on, else the one it was queued on): a land
     replays the verdict only while main is still that (verdict_still_holds). cause: a landing's is `landed`, a
     reject's THE reject classifier's (causes.reject_cause: its class, infra | test | policy, the event's detail)."""
+    verdict = carry_noted(e, verdict) if status == "landed" else verdict
     fields["decided_on"] = fields.get("decided_on") or e.get("checked_base") or e.get("base")
     cause = cause or ("landed" if status == "landed" else reject_cause(verdict, tail) if status == "rejected" else None)
     detail = f"class={reject_class(cause)}" if status == "rejected" else None
