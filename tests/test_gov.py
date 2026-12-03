@@ -577,9 +577,33 @@ class GovernorTest(unittest.TestCase):
         self.lane(waiting=["movies-measure"])
         where, why = A.gov_route("testUnit", machine=self.m)
         self.assertEqual(where, "local")
-        self.assertIn("1 job(s) already wait on movies-measure", why)
+        self.assertIn("1 job(s) already wait on movies-measure or a lane ahead of it", why)
         os.environ["AGENTCTL_RUNNERS_PAGE_CACHE"] = os.path.join(self.d, "missing.json")
         self.assertEqual(A.gov_route("testUnit", machine=self.m)[0], "local", "an unread lane is no free lane")
+
+    def hosted_lane(self, queued=()):
+        """The page as ci-runners-page writes it: movies' own queued jobs under `hosted.queued`, beside bitcashier's
+        builder queue in `waiting_jobs`."""
+        page = os.path.join(self.d, "runners.json")
+        A.write_json(page, {"ok": time.time(), "running": [], "limits": {},
+                            "waiting_jobs": [{"label": '["self-hosted", "builder"]', "repo": "bitcashier/core", "run": 9}],
+                            "hosted": {"queued": [{"labels": labels, "label": json.dumps(labels), "status": "queued",
+                                                   "repo": "pawelkrupinski/movies", "run": 1} for labels in queued]}})
+        os.environ["AGENTCTL_RUNNERS_PAGE_CACHE"] = page
+
+    def test_movies_own_queued_jobs_hold_the_measure_lane(self):
+        # Picturehouse lane, 2026-12-03: `testUnit` routed at 08:58 to a lane read as free ("no job waits on
+        # movies-measure") whose plan job then queued until 10:52 -- movies' queue is `hosted.queued`, never read.
+        for _ in range(3):
+            self.admit("agent", 1, job="testUnit")
+        self.hosted_lane(queued=[["movies-measure"]])
+        where, why = A.gov_route("testUnit", machine=self.m)
+        self.assertEqual(where, "local", why)
+        self.assertIn("1 job(s) already wait on movies-measure or a lane ahead of it", why)
+        self.hosted_lane(queued=[["movies-check", "movies-run-7"]])
+        self.assertEqual(A.gov_route("testUnit", machine=self.m)[0], "local", "a queued landing check starts first")
+        self.hosted_lane(queued=[["movies-explore"], ["movies-consumer"]])
+        self.assertEqual(A.gov_route("testUnit", machine=self.m)[0], "ci", "lanes below movies-measure do not hold it")
 
     def test_a_waiter_ahead_routes_a_job_to_a_free_lane_too(self):
         self.lane()

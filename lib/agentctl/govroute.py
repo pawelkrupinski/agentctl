@@ -1,6 +1,7 @@
 # agentctl, part `govroute`: where heavy work runs: here when it fits, else ci-runner's measure lane when free; replayed admissions
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
+import json
 from typing import Any
 from agentctl.forge import runner_queue
 from agentctl.govtickets import gov_tickets
@@ -15,21 +16,48 @@ from agentctl.percentile import pct
 
 # THE ROUTE of a heavy job (the owner, 2026-11-18: "stop the laptop being the bottleneck"): a whole-module test run or
 # a commit-gate proof (scripts/fail-before: two full runs) the governor would HOLD now goes to ci-runner's measure lane
-# (scripts/identity-ci-run's identity-run.yml, which runs sbt there) when that lane is free -- no job waiting on its
-# label in ci-runners-page's last good read (redseen.py's runner_queue) -- instead of queueing on the laptop. A red fix is
-# never held, so it stays local; so does anything the lane cannot be read for.
+# (scripts/identity-ci-run's identity-run.yml, which runs sbt there) when that lane is free -- no movies job queued on
+# it or on a lane the runner scheduler starts first (scripts/ci/runner_scheduler.py: landing checks, then the red-fix,
+# landing and stage measure lanes) in ci-runners-page's last good read -- instead of queueing on the laptop. A red fix
+# is never held, so it stays local; so does anything the lane cannot be read for.
+# Movies' own queue is the page's `hosted.queued` (its ephemeral ci-runner-movies-* runners); `waiting_jobs` is the
+# builders' queue. Reading only `waiting_jobs` called the lane free with movies-measure jobs queued: a Picturehouse
+# `testUnit` routed there at 2026-12-03 08:58Z waited until 10:52Z for its first job.
 MEASURE_LANE = "movies-measure"
+AHEAD_OF_MEASURE = ("movies-check", "movies-red-fix", "movies-landing", "movies-stage", MEASURE_LANE)
+
+
+def holds_measure(labels):
+    """Whether a queued job with these labels starts before (or with) a new movies-measure job."""
+    return any(str(label).startswith(AHEAD_OF_MEASURE) for label in labels)
+
+
+def queued_labels(q):
+    """The label lists of every queued job on the page: the builders' `waiting_jobs` and movies' `hosted.queued`."""
+    hosted = (q.get("hosted") or {}).get("queued") or []
+    rows = list(q.get("waiting_jobs") or []) + [j for j in hosted if j.get("status", "queued") == "queued"]
+    return [j.get("labels") or label_list(j.get("label")) for j in rows]
+
+
+def label_list(label):
+    """A row's `label` as the list it encodes (`'["movies-measure"]'`), or the bare string as a list of one."""
+    try:
+        labels = json.loads(label or "[]")
+    except (TypeError, ValueError):
+        return [str(label)]
+    return [str(x) for x in labels] if isinstance(labels, list) else [str(labels)]
 
 
 def measure_lane_free(q=None):
-    """(free?, why) of ci-runner's measure lane: free when the runners page is fresh and no job waits on its label."""
+    """(free?, why) of ci-runner's measure lane: free when the runners page is fresh and no movies job is queued on it
+    or on a lane ahead of it."""
     q = runner_queue() if q is None else q
     if not q:
         return False, "ci-runners-page has no fresh read of ci-runner"
-    waiting = [w for w in q.get("waiting_jobs") or [] if MEASURE_LANE in str(w.get("label") or "")]
+    waiting = [labels for labels in queued_labels(q) if holds_measure(labels)]
     if waiting:
-        return False, f"{len(waiting)} job(s) already wait on {MEASURE_LANE}"
-    return True, f"no job waits on {MEASURE_LANE}"
+        return False, f"{len(waiting)} job(s) already wait on {MEASURE_LANE} or a lane ahead of it"
+    return True, f"no job waits on {MEASURE_LANE} or a lane ahead of it"
 
 
 def gov_route(job, cls="agent", mem=None, kind="job", q=None, *, machine):
