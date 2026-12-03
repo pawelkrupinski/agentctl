@@ -20,4 +20,5 @@ def store_probes(clock: Clock, store: Any) -> list[Any]:
     return [partial(probe_orphan_landed, store=store), partial(probe_change_source, store=store),
             partial(probe_push_credential, st=store), partial(probe_infra_requeue, st=store), partial(probe_red_newer_verdict, store=store),
             partial(probe_queue_moving, store=store, now=clock.time),
-            partial(probe_fixer_crash_loop, store=store, code=code_version), probe_vendor_drift, probe_check_runner_wait]
+            partial(probe_fixer_crash_loop, store=store, code=code_version), probe_vendor_drift,
+            partial(probe_check_runner_wait, now=clock.time)]

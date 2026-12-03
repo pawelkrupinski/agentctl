@@ -1,14 +1,13 @@
 # agentctl, part `batchrun`: a batch's check: its tip assembled in a check tree, run remotely or here, bisected when it fails
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
-from functools import partial
 from agentctl.statefile import read_text_or
 from agentctl.core import host_role, remote
 from agentctl.repos import precheck_hook
 from agentctl.queue import VERIFY_MODE
 from agentctl.checkrun import remote_check, remote_checks_supported
 from agentctl.batchlocal import local_batch_check
-from agentctl.runnerwait import runner_wait_alert
+from agentctl.runnerwait import RunnerWaitAlert
 from agentctl.ports import InboxSink
 
 
@@ -50,7 +49,7 @@ def _remote_batch_check(repo, tip, base, rng_base, mode, depth, cls, clock, st, 
     e = {"id": f"batch-{tip[:10]}", "head": tip, **({"full_base": rng_base} if depth == "verify" else {})}
     # a gate red's fix in it (cls red): check/red-<...>, the lane ci-runner serves first, as a lone fix's check
     ok, out = remote_check(repo, e, base, tip, mode, clock, st, red=cls == "red",
-                           notice=partial(runner_wait_alert, store=st, inbox=inbox))
+                           notice=RunnerWaitAlert(st, inbox))
     if runs is not None and e.get("remote_run"):
         runs[tip] = e["remote_run"]
     return (ok, out, False) if ok is not None else (False, out, True)

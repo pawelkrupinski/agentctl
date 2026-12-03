@@ -3,14 +3,13 @@
 
 import os
 import time
-from functools import partial
 from typing import Any
 from agentctl.core import host_role, remote, spawn_tool
 from agentctl.waitingdir import wlog
 from agentctl.storetoken import detached_env
 from agentctl.checkrun import remote_check, remote_checks_supported, remote_matches
 from agentctl.entrylocalchecks import local_entry_checks
-from agentctl.runnerwait import runner_wait_alert
+from agentctl.runnerwait import RunnerWaitAlert
 from agentctl.ports import InboxSink
 
 
@@ -45,7 +44,7 @@ def remote_entry_checks(repo: Any, d: Any, e: Any, tree: Any, base: Any, head: A
         return None
     wlog(d, f"{e['id']}: checks on {why}")
     ok, out = remote_check(repo, e, base, head, mode, clock, st, own, red=cls == "red",
-                           notice=partial(runner_wait_alert, store=st, inbox=inbox))
+                           notice=RunnerWaitAlert(st, inbox))
     if ok is not None:
         return ok, out, f"on ci-runner ({why})"
     if not checks_here():
