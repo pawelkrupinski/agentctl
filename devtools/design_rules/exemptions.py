@@ -174,6 +174,7 @@ class Table:
     limited: bool = True                                 # a row's fifth column is its limit; False: a row admits its key whole
     reason: Reason = specific_reason                     # the lint of a row's why
     unlisted: str = ""                                   # set: a measured key with no row is refused, saying this after its value
+    standing: str = ""                                   # set: the monthly report lists every row, under this heading (a kept exception)
 
     @property
     def kinds(self) -> Tuple[str, ...]:
