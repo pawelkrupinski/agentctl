@@ -60,7 +60,7 @@ class BatchPush:
             if stale:
                 return stale
             unready, env, pushed_at = prepare_push(self.st, self.d, self.it, self.members, self.tree, self.tip, self.base,
-                                                   self.say, self.fail)
+                                                   self.say, self.fail, inbox=self.inbox)
             if unready:
                 return unready
             refused = push_tip(self.st, self.repo, self.d, self.it, self.tree, self.tip, env, len(self.members), self.say, self.fail)

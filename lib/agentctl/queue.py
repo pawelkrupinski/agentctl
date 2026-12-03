@@ -5,7 +5,7 @@ import os
 import re
 import subprocess
 import time
-from typing import Any, Iterable
+from typing import Any, Iterable, NamedTuple
 from agentctl.procrunner import process_runner
 from agentctl.statefile import read_text_or
 from agentctl.core import git, git_ok, print_error
@@ -89,18 +89,49 @@ def range_paths(cwd, a, b, deleted=False):
     return [p for p in git(cwd, "diff", "--name-only", "--no-renames", *flt, a, b).splitlines() if p]
 
 
-def hook_query(hook, tree, flag, paths):
-    """The hook's dry-run answer for paths on stdin (`--plan`, `--compile-plan`), as words; None when unreadable."""
+class HookRead(NamedTuple):
+    """One read of the hook's plan: its words, or None when unreadable; fault: why, when the machine rather than the hook
+    failed (an ENVIRONMENT fault, never a verdict on the plan: the interpreter or the hook missing, its worktree gone)."""
+    words: list[str] | None
+    fault: str | None = None
+
+
+ENVIRONMENT_EXITS = (126, 127)  # a shell's cannot-execute and command-not-found
+ENVIRONMENT_LINE = re.compile(r"(?P<what>\S[^:]*): (?:command not found|No such file or directory|Permission denied)\s*$")
+
+
+def environment_fault(returncode: int, stderr: str | None) -> str | None:
+    """Why a hook's non-zero answer is the machine's fault (2026-12-02: ci-runner's hook child had no python3, exit 127,
+    and batch #174 went back to assembling again and again): exit 126 / 127, or a last stderr line saying a command or file
+    is not found; None for a hook that ran and answered otherwise."""
+    last = next((ln.strip() for ln in reversed((stderr or "").splitlines()) if ln.strip()), "")
+    m = ENVIRONMENT_LINE.search(last)
+    if returncode not in ENVIRONMENT_EXITS and not m:
+        return None
+    return f"exit {returncode}: {last[:160] or 'no stderr'}"
+
+
+def hook_read(hook, tree, flag, paths) -> HookRead:
+    """The hook's dry-run answer for paths on stdin (`--plan`, `--compile-plan`), as words; None words when unreadable,
+    with `fault` set when the cause is the environment (environment_fault; a missing hook or worktree)."""
     try:
         r = process_runner().run([hook, flag], cwd=tree, input="".join(f"{p}\n" for p in paths), capture_output=True,
                            text=True, timeout=120, env=tool_env())
+    except FileNotFoundError as e:  # the hook, its interpreter or its worktree is not there
+        print_error(f"hook {flag}: unreadable ({str(e)[:160]})")
+        return HookRead(None, f"missing: {str(e)[:160]}")
     except (OSError, subprocess.TimeoutExpired) as e:
         print_error(f"hook {flag}: unreadable ({str(e)[:160]})")
-        return None
+        return HookRead(None)
     if r.returncode != 0:
         print_error(hook_failure(flag, r.returncode, r.stderr))
-        return None
-    return r.stdout.split()
+        return HookRead(None, environment_fault(r.returncode, r.stderr))
+    return HookRead(r.stdout.split())
+
+
+def hook_query(hook, tree, flag, paths):
+    """The words of hook_read's answer; None when unreadable."""
+    return hook_read(hook, tree, flag, paths).words
 
 
 def hook_failure(flag: str, returncode: int, stderr: str | None) -> str:

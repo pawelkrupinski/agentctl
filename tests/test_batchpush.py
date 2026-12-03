@@ -15,6 +15,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from test_agentctl import A  # noqa: E402,F401 (puts lib on the path)
 from harness import case_context  # noqa: E402
+from agentctl.queue import HookRead  # noqa: E402
 
 TIP, BASE = "t" * 40, "b" * 40
 
@@ -94,7 +95,8 @@ def run_push(module, script):
             "waiting_state": lambda repo: (d, clone, "w"), "land_lock_if_free": lock, "git": git,
             "commit_known": lambda *a: script.get("tree_commit", True), "remote": lambda: "origin",
             "lock_note": rec("lock_note"), "tool_env": lambda: {"T": "1"}, "precheck_hook": lambda tree: "HOOK",
-            "range_paths": rec("range_paths", "paths"), "hook_query": rec("hook_query", lambda *a: script.get("skip")),
+            "range_paths": rec("range_paths", "paths"), "hook_read": rec("hook_query", lambda *a: HookRead(script.get("skip"), script.get("fault"))),
+            "socket_host": lambda: "ci-runner",
             "set_change": rec("set_change", lambda st, d_, e, to, event=None, cause=None: None),
             "push_argv": lambda remote, tip: ["push", remote, tip], "push_bounds": lambda: {"limit": 9},
             "run_watched": run_watched, "ts": lambda: "TS", "landed_state": lambda repo, main, tip: A.LandState(  # logged as `landed (repo, tip, main)`: the check's old spelling
@@ -110,7 +112,7 @@ def run_push(module, script):
                     stack.enter_context(mock.patch.object(part, name, fake))
         it = {"id": "b1", "state": "pushing", "data": {"tip": TIP, "base": BASE, "tree": "7", "members": script.get("listed", ["a", "b"]),
                                                        **script.get("data", {})}}
-        got = module.push_batch_item("REPO", d, Store(), it, inbox=case_context().inbox)
+        got = module.push_batch_item("REPO", d, Store(), it, inbox=script.get("inbox") or case_context().inbox)
         checks = os.path.join(d, "checks.log")
         return shown(got), log, shown(open(checks).read()) if os.path.exists(checks) else None
 
@@ -142,6 +144,76 @@ SCENARIOS = {
     "failed": dict(landed=False, push=(1, "l1\nl2\nl3\nl4\n" + "z" * 300)),
     "failed, no output": dict(landed=False, push=(2, None)),
 }
+
+
+class NoticeInbox:
+    """The inbox as a test sees it: the lines written."""
+
+    def __init__(self):
+        self.lines = []
+
+    def write(self, command, verdict, verdicts, tail, exit_code, **_):
+        self.lines.append((command, verdict))
+
+
+def faulted(prior=None, **script):
+    """run_push where the verify batch's plan read fails for the environment (exit 127), after `prior` fault records."""
+    inbox = NoticeInbox()
+    data = {"depth": "verify", **({"plan_fault": prior} if prior else {})}
+    got, log, _ = run_push(importlib.import_module("agentctl.batchpush"),
+                           dict(data=data, skip=None, fault="exit 127: python3: command not found", inbox=inbox, **script))
+    moves = [x for x in log if x.startswith("batch_move")]
+    return got, moves, inbox.lines, [x for x in log if x.startswith(("batch_fail", "run_watched"))]
+
+
+class PlanFaultTest(unittest.TestCase):
+    """A plan read that failed for the ENVIRONMENT (2026-12-02: ci-runner's hook had no python3, exit 127; batch #174 went
+    back to assembling and its checks ran again and again): held in pushing, never re-checked, one notice on the repeat."""
+
+    def test_the_first_fault_holds_the_batch_and_retries_without_a_notice(self):
+        got, moves, notices, failed = faulted()
+        self.assertIn("environment: exit 127: python3: command not found", got)
+        self.assertEqual(len(moves), 1)
+        self.assertIn("'pushing'", moves[0])
+        self.assertIn("'plan_fault': {'n': 1, 'at': 4242.0", moves[0])
+        self.assertEqual((notices, failed), ([], []))  # no assembling, no batch_fail, no push
+
+    def test_a_repeat_after_the_delay_sends_one_notice_naming_the_host_and_the_command(self):
+        got, moves, notices, failed = faulted({"n": 1, "at": 4000.0, "fault": "x", "notified": False})
+        [(command, line)] = notices
+        self.assertEqual(command, "batch")
+        self.assertIn("ci-runner", line)
+        self.assertIn("python3: command not found", line)
+        self.assertIn("'notified': True", moves[0])
+        self.assertEqual(failed, [])
+
+    def test_further_repeats_neither_notify_again_nor_recheck(self):
+        got, moves, notices, failed = faulted({"n": 2, "at": 4000.0, "fault": "x", "notified": True})
+        self.assertEqual((notices, failed), ([], []))
+        self.assertIn("'n': 3", moves[0])
+        self.assertNotIn("'assembling'", moves[0])
+
+    def test_a_read_before_the_delay_is_out_writes_nothing(self):
+        got, moves, notices, failed = faulted({"n": 1, "at": 4200.0, "fault": "x", "notified": False})
+        self.assertEqual((moves, notices, failed), ([], [], []))
+        self.assertIn("held", got)
+
+    def test_a_garbage_plan_is_handled_as_before(self):
+        inbox = NoticeInbox()
+        got, log, _ = run_push(importlib.import_module("agentctl.batchpush"),
+                               dict(data={"depth": "verify"}, skip=None, inbox=inbox))
+        self.assertEqual(got, "batch b1: its plan is unreadable")
+        self.assertEqual(inbox.lines, [])
+        self.assertTrue(any(x.startswith("batch_fail") for x in log))
+
+    def test_environment_fault_reads_exit_codes_and_missing_files_only(self):
+        from agentctl.queue import environment_fault
+        self.assertEqual(environment_fault(127, "env: python3: No such file or directory\n"),
+                         "exit 127: env: python3: No such file or directory")
+        self.assertIn("exit 126", environment_fault(126, ""))
+        self.assertIn("not found", environment_fault(1, "./pre-push: line 3: jq: command not found"))
+        self.assertIsNone(environment_fault(3, "Traceback\nModuleNotFoundError: no x"))
+        self.assertIsNone(environment_fault(1, ""))
 
 
 class BatchPushTest(unittest.TestCase):

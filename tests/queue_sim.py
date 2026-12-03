@@ -824,7 +824,7 @@ class Sim:
 
     # ---------------------------------------------------------------- set up / tear down
     FAKES = ("git", "git_ok", "fetch_main", "apply_entry", "check_tree", "range_paths", "named_reader", "cherry_landed",
-             "change_landed", "hook_query", "commit_fixes", "gate_reds", "gov_class_of", "blame_land_refusal",
+             "change_landed", "hook_query", "hook_read", "commit_fixes", "gate_reds", "gov_class_of", "blame_land_refusal",
              "fix_replay_refusal", "run_entry_checks", "base_failure_keys", "batch_check", "batch_drift_check", "run_watched", "start_watch", "mark_gate_dirty",
              "spawn_executor", "spawn_batch_executor", "precheck_hook", "verify_areas_supported", "remote_matches",
              "remote_checks_supported", "slug", "cancel_entry_remote", "stats_post", "check_runs_of", "gate_runs_pass",
@@ -881,6 +881,7 @@ class Sim:
         A.cherry_landed = self.cherry_landed
         A.change_landed = self.change_landed
         A.hook_query = self.hook_query
+        A.hook_read = lambda *a: A.HookRead(self.hook_query(*a))
         A.commit_fixes = self.commit_fixes
         A.gate_reds = lambda repo, **_: set(self.reds)
         A.gov_class_of = lambda repo, commits, reds, **_: "check"
