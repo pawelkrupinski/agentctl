@@ -63,7 +63,10 @@ def without_generated(repo: Optional[str], paths: List[str]) -> List[str]:
 # repo registers such commits (red-repos.json `droppable_commits`): a pick DROPS one that conflicts or whose proof main's
 # move invalidated (`stale_paths` changed on main since the commit's base) -- the stamps then bump, which the owner accepts
 # (2026-11-30) -- and a land's rebase drops them all before it, its step writing them again on the new base. Their files
-# are no overlap. Tests: tests/test_droppable_commits.py.
+# are no overlap. The rule's `paths` must name EVERY file the step's commit writes (movies: the what-if record under
+# identity-what-if-verdicts/ too), else droppable_rule misses the commit and it is picked as the change's own
+# (2026-12-03: quiet-tick, filing-alloc, snapshot-4b6 rejected `stampcarry`); a pick's staleness is main's move (plus
+# earlier batch members'), never the change's own commits. Tests: tests/test_droppable_commits.py.
 def droppable_registry(repo: Optional[str]) -> List[Dict[str, Any]]:
     """The repo's registered droppable commits (red-repos.json `droppable_commits`): [] when none."""
     key = os.path.realpath(repo or ".")

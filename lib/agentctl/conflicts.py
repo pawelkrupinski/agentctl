@@ -309,7 +309,7 @@ class Pick:
         """The repo's own step's commit (generated.py THE STEP'S OWN COMMIT IS NEVER THE CHANGE'S): picked, or left out when
         its proof is for a base main has moved past or it conflicts with main's own; never a conflict of the change."""
         wt = self.wt
-        if droppable_stale(wt, rule, c, before):
+        if droppable_stale(wt, rule, c, self.start):  # self.start: main plus earlier members, never the change's own picks
             return self.skip(c, "main changed code its stamps digest since its base")
         if self.cherry_pick(c, [], None).returncode != 0:
             git(wt, "cherry-pick", "--abort", check=False)

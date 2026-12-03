@@ -9,7 +9,9 @@ from test_agentctl import A, Repo, sh  # noqa: E402
 from fake_clock import FakeClock  # noqa: E402
 
 REGISTRY = os.path.join(os.path.dirname(HERE), "red-repos.json")
-STALE_PATHS = next(g["stale_paths"] for r in json.load(open(REGISTRY))["repos"] for g in r.get("droppable_commits", []))
+RULE = next(g for r in json.load(open(REGISTRY))["repos"] for g in r.get("droppable_commits", []))  # the registered one
+STALE_PATHS = RULE["stale_paths"]
+VERDICT = "test/resources/identity-what-if-verdicts/head-base.tsv"  # the what-if record land-before-queue commits beside the rows
 IDENTITY_CODE = "identity/src/main/scala/services/identity/Resolver.scala"
 TABLE = "test/resources/identity-stamp-carry.tsv"
 RANGES = "test/resources/identity-stamp-carry-ranges.tsv"
@@ -26,8 +28,7 @@ class DroppableCommitsTest(unittest.TestCase):
         self.r = Repo(t)
         repos = os.path.join(t, "red-repos.json")
         with open(repos, "w") as f:
-            json.dump({"repos": [{"repo": A.slug(self.r.path), "gate": [["Main", "main.yml"]], "droppable_commits": [
-                {"subject": "Carry the identity stamps", "paths": [TABLE, RANGES], "stale_paths": STALE_PATHS}]}]}, f)
+            json.dump({"repos": [{"repo": A.slug(self.r.path), "gate": [["Main", "main.yml"]], "droppable_commits": [RULE]}]}, f)
         os.environ["AGENTCTL_RED_REPOS"] = repos
         for c in A.PROCESS_CACHES:
             c.clear()
@@ -58,6 +59,7 @@ class DroppableCommitsTest(unittest.TestCase):
         own = self.r.commit("the change")
         self.r.write(TABLE, "base\ncarried\n")
         self.r.write(RANGES, "range\n")
+        self.r.write(VERDICT, "what-if verdict\n")
         carry = self.r.commit(SUBJECT)
         return own, carry
 
@@ -100,6 +102,14 @@ class DroppableCommitsTest(unittest.TestCase):
         self.assertEqual(rc, 1)
         self.assertIn("conflicts in: worker/src/main/Code.scala", out)
 
+    def test_a_land_drops_a_carry_that_also_writes_the_what_if_record(self):
+        self.change_with_carry()
+        self.main_moves(IDENTITY_CODE, "val a = 2\n// note\n", "identity code")
+        rc, head, out = self.sync()
+        self.assertIsNone(rc, out)
+        self.assertIn("dropping the step's own commit", out)
+        self.assertEqual(A.git(self.r.path, "show", f"{head}:{TABLE}"), "base\n")
+
     # ---- the queue's pick
     def test_a_pick_drops_a_conflicting_carry_commit_and_keeps_the_change(self):
         own, carry = self.change_with_carry()
@@ -130,6 +140,53 @@ class DroppableCommitsTest(unittest.TestCase):
         own = self.r.commit("the change")
         self.main_moves("worker/src/main/Code.scala", "theirs\n", "main's edit")
         conflict, _skipped = self.pick([own], "origin/main")
+        self.assertEqual(conflict, ["worker/src/main/Code.scala"])
+
+    # ---- a batch's assembly and a check's rebase (2026-12-03: quiet-tick, filing-alloc, snapshot-4b6 rejected `stampcarry`)
+    def test_a_pick_drops_a_carry_written_with_its_what_if_record_over_identity_code(self):
+        own, carry = self.change_with_carry()
+        self.main_moves(IDENTITY_CODE, "val a = 2\n// note\n", "identity code landed meanwhile")
+        conflict, skipped = self.pick([own, carry], "origin/main")
+        self.assertIsNone(conflict)
+        self.assertEqual([c for c, _w in skipped], [carry], "a stale carry is dropped, never rejected")
+        self.assertFalse(os.path.exists(os.path.join(self.r.path, VERDICT)))
+        self.assertEqual(A.git(self.r.path, "show", f"HEAD:{TABLE}"), "base\n")
+
+    def test_a_pick_drops_a_carry_after_an_earlier_batch_members_identity_code(self):
+        own, carry = self.change_with_carry()
+        wt = self.r.worktree("member1", base=self.fork)
+        self.r.write(IDENTITY_CODE, "val a = 3\n// note\n", at=wt)
+        member1 = self.r.commit("an earlier member's identity code", at=wt)
+        sh(self.r.path, "git", "checkout", "-q", "--detach", "origin/main")
+        with contextlib.redirect_stderr(io.StringIO()):
+            self.assertIsNone(A.pick(self.r.path, [member1]))
+        skipped: list = []
+        with contextlib.redirect_stderr(io.StringIO()):
+            self.assertIsNone(A.pick(self.r.path, [own, carry], skipped=skipped))
+        self.assertEqual([c for c, _w in skipped], [carry])
+
+    def test_a_pick_keeps_the_carry_of_a_change_that_itself_changes_digested_code(self):
+        self.r.write(IDENTITY_CODE, "val a = 9\n// note\n")
+        own = self.r.commit("the change's own identity code")
+        self.r.write(TABLE, "base\ncarried\n")
+        carry = self.r.commit(SUBJECT)
+        self.main_moves("docs/notes.md", "notes\n", "docs only")
+        conflict, skipped = self.pick([own, carry], "origin/main")
+        self.assertEqual((conflict, skipped), (None, []), "the change's own code is no move of main")
+        self.assertEqual(A.git(self.r.path, "show", f"HEAD:{TABLE}"), "base\ncarried\n")
+
+    def test_a_real_conflict_in_the_changes_own_commit_still_refuses_beside_a_carry(self):
+        self.r.write("worker/src/main/Code.scala", "mine\n")
+        own = self.r.commit("the change")
+        self.r.write(TABLE, "base\ncarried\n")
+        self.r.write(VERDICT, "what-if verdict\n")
+        carry = self.r.commit(SUBJECT)
+        wt = self.r.worktree("other", base=self.fork)
+        self.r.write("worker/src/main/Code.scala", "theirs\n", at=wt)
+        self.r.write(IDENTITY_CODE, "val a = 2\n// note\n", at=wt)
+        self.r.commit("main's edit and identity code", at=wt)
+        self.r.push(at=wt)
+        conflict, _skipped = self.pick([own, carry], "origin/main")
         self.assertEqual(conflict, ["worker/src/main/Code.scala"])
 
     # ---- what makes a carry stale: only an input the identity stamps digest (build.sbt's stamp task, IdentityRulesSources)
@@ -180,7 +237,7 @@ class DroppableCommitsTest(unittest.TestCase):
         self.assertNotIn("carry", self.landed_why())
 
     def test_the_carry_tables_are_no_overlap(self):
-        self.assertEqual(A.without_generated(self.r.path, [TABLE, RANGES, "worker/src/main/Code.scala"]),
+        self.assertEqual(A.without_generated(self.r.path, [TABLE, RANGES, VERDICT, "worker/src/main/Code.scala"]),
                          ["worker/src/main/Code.scala"])
 
 
