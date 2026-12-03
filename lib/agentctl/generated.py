@@ -94,14 +94,19 @@ CODE_FILES = (".scala", ".sbt")
 
 def droppable_stale(repo: str, rule: Dict[str, Any], commit: str, onto: str) -> bool:
     """Whether a file the rule's `stale_paths` name (exactly what the movies stamps digest: red-repos.json) changed in code
-    between commit's fork from onto and onto: the commit's digests are for a base that is gone. A file added, removed or
-    moved counts (the digest keys each file by its path); a Scala file changed only in comments or whitespace does not."""
+    between commit's fork from onto and onto: the commit's digests are for a base that is gone."""
     fork = git(repo, "merge-base", commit, onto, check=False).stdout.strip()
     if not fork or fork == onto:
         return False
     rows = [r.split("\t") for r in git(repo, "diff", "--name-status", "--no-renames", fork, onto, check=False).stdout.splitlines()]
     hits = [(r[0], r[1]) for r in rows if len(r) > 1 and any(fnmatch.fnmatch(r[1], g) for g in rule["stale_paths"])]
-    return any(status != "M" or not file.endswith(CODE_FILES) or code_changed(repo, fork, onto, file) for status, file in hits)
+    return any(digest_moved(repo, fork, onto, status, file) for status, file in hits)
+
+
+def digest_moved(repo: str, fork: str, onto: str, status: str, file: str) -> bool:
+    """Whether the change of `file` moves a digest: one added, removed or moved does (the digest keys each file by its path),
+    as does a resource; a Scala file changed only in comments or whitespace does not."""
+    return status != "M" or not file.endswith(CODE_FILES) or code_changed(repo, fork, onto, file)
 
 
 def code_changed(repo: str, fork: str, onto: str, file: str) -> bool:
