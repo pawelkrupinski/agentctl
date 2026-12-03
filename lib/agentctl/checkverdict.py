@@ -8,7 +8,7 @@
 # runs would have landed silently. Per WEEK of the window. Thin data is said (`n` runs, `changes` checked).
 
 from typing import Any, Iterable
-from agentctl.checkcoverage import CHECK_COVERAGE, UNCHECKED, coverage_key
+from agentctl.checkcoverage import CHECK_COVERAGE, MOVED_TO_MAIN, UNCHECKED, coverage_key
 from agentctl.checkfollowup import change_slug
 from agentctl.checkrecord import CheckRec
 from agentctl.percentile import pct
@@ -19,7 +19,10 @@ WEEK = 7 * 86400.0
 
 
 def recommendation(row: dict[str, Any]) -> str:
-    """keep / move to main after landing / drop, from the row's own numbers (the rule is the owner's to change: these constants)."""
+    """keep / move to main after landing / drop, from the row's own numbers (the rule is the owner's to change: these constants);
+    a check already moved (MOVED_TO_MAIN) says so instead."""
+    if row["check"] in MOVED_TO_MAIN:
+        return f"moved to main after landing ({MOVED_TO_MAIN[row['check']]})"
     if row["catches"] and (row["catches_per_100"] >= KEEP_PER_100 or row["silent_per_week"] > 0):
         return "keep"
     thin = " (thin data)" if row["n"] < THIN_RUNS else ""

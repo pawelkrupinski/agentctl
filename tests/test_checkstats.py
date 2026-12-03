@@ -265,6 +265,12 @@ class VerdictTest(unittest.TestCase):
         self.assertEqual(sbt["recommendation"], "keep", "100 catches per 100 changes")
         self.assertTrue(t["hook:itrest"]["n"] == 1 and t["hook:itrest"]["catches"] == 0, "infra is no catch")
 
+    def test_a_check_moved_to_main_says_so_whatever_its_numbers(self):
+        # the owner, 2026-12-03: the identity area, the it rows, ESLint, ... left the landing path for Main's rows
+        t = self.table()
+        self.assertEqual(t["hook:itrest"]["recommendation"], "moved to main after landing (2026-12-03)")
+        self.assertTrue(all(A.CHECK_COVERAGE[k].startswith("main:") for k in A.MOVED_TO_MAIN), "moved where Main runs it")
+
     def test_catches_per_100_changes_and_the_text(self):
         t = self.table()
         self.assertAlmostEqual(t["hook:sbt"]["catches_per_100"], 100.0)

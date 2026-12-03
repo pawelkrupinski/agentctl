@@ -33,6 +33,14 @@ CHECK_COVERAGE: dict[str, str] = {
     "job:check (rest)": "main:ci test + it rows", "job:check (identity)": "main:ci test (worker-identity*), convergence",
     "job:drift": "main:identity-model-convergence takes-drift rows",
 }
+# OFF THE LANDING PATH, ON MAIN AFTER LANDING (the owner, 2026-12-03, on this map's verdict: 0.4-1.4 catches per 100
+# changes, each a Main red if removed, 0 silent escapes; 0 catches for drift and identitydrift): movies' pre-push hook never
+# selects these (scripts/lib/pre_push_hook/plan/pre_push_plan.py AFTER_LANDING, PREPUSH_AFTER_LANDING asks for one by name)
+# and the landing check has no identity shards; their row's `main:` job runs each after landing instead. The batch drift
+# check (`job:drift`) left the same day (355251d3). Records from before still count; the verdict says `moved` for them.
+MOVED_TO_MAIN: dict[str, str] = {key: "2026-12-03" for key in (
+    "hook:identity", "hook:itrest", "hook:itidentity", "hook:eslint", "hook:snapshot", "hook:driftguards",
+    "hook:actionlint", "hook:drift", "hook:identitydrift", "job:check (identity)", "job:drift")}
 # Steps that are the pre-push hook's but run no check of their own (floor, plan): no row needed.
 UNCHECKED = ("job:plan", "job:preflight")
 

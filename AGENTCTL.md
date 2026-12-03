@@ -3227,7 +3227,10 @@ recommendation (keep / move to main after landing / drop). The follow-up of each
 (`checkfollowup.py`: cleared on the same sha, fixed by code, fixed by bookkeeping only -- the diff of GitHub's compare touches
 baselines, stamp-carry rows or regenerated snapshots, or nothing --, or dropped after 48 h) and recorded as a record of its own.
 `checkcoverage.CHECK_COVERAGE` says for each check which Main / takes / convergence job runs it again after landing, or `none`
-(a test holds every step of movies' pre-push registry to a row).
+(a test holds every step of movies' pre-push registry to a row); `MOVED_TO_MAIN` names the checks already taken off the
+landing path (the owner, 2026-12-03: the identity area and its landing-check shards, itrest, itidentity, eslint, snapshot,
+driftguards, actionlint, drift, identitydrift; the batch drift check the same day), whose recommendation then reads `moved to
+main after landing (<date>)`.
 
 **Online (2026-12-03).** Every record, follow-up and CLOSED drift red of Main is also one line in the fleet's VictoriaLogs on
 monitoring-1 (`source:agentctl`, `record: agentctl.check` / `agentctl.check_followup` / `agentctl.drift_red`, its own
