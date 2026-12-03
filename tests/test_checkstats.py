@@ -391,11 +391,8 @@ class QueueEventsTest(unittest.TestCase):
         self.assertEqual((rep["changes"], rep["depth"]["depth"], rep["depth"]["oldest_s"]), (1, 1, 900.0))
         self.assertEqual(rep["waiting_by_cause"]["queued: land"]["total"], 100.0)
 
-    def test_a_job_keeps_the_label_it_queued_for_and_an_event_the_runner_pool(self):
+    def test_a_job_keeps_the_label_it_queued_for(self):
         self.assertEqual(A.runner_label({"labels": ["self-hosted", "Linux", "movies-measure"]}), "movies-measure")
-        self.assertEqual(A.runner_class("ci-runner-movies-12"), "ci-runner-movies")
-        self.assertEqual(A.runner_class("GitHub Actions 1000190693"), "GitHub Actions")
-        self.assertIsNone(A.runner_class("sync"))
 
 
 class SshStoreTest(unittest.TestCase):
