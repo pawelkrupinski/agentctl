@@ -6,7 +6,7 @@ import os
 import subprocess
 from typing import Any, Optional
 from agentctl.core import NO_SIGN, git
-from agentctl.generated import conflict_stages, generated_entry, merge_file, snapshots_both_changed, unmerged
+from agentctl.generated import conflict_stages, droppable_rule, droppable_stale, generated_entry, merge_file, snapshots_both_changed, unmerged
 from agentctl.onmain import deliberate_empty, equivalent_on, is_empty_commit, patch_id, upstream_patch_ids
 from agentctl.worktreelife import WorktreeGuard
 from agentctl.generatedregen import regenerate
@@ -250,19 +250,20 @@ def conflict_resolve(wt, regen=True, notes=None, regenerated=None, provisional=N
     return files if not gen or _regenerated(wt, gen, regenerated, provisional, notes) else None
 
 
-def pick(wt, commits, dropped=None, regen=True, regenerated=None, provisional=None, resolved=None):
+def pick(wt, commits, dropped=None, regen=True, regenerated=None, provisional=None, resolved=None, skipped: Any = None):
     """pick_commits under WorktreeGuard (EVERY EXIT PUTS THE WORKTREE BACK, slots.py): no cherry-pick is left in
     progress in the tree, whatever ends it."""
     with WorktreeGuard(wt):
-        return pick_commits(wt, commits, dropped, regen, regenerated, provisional, resolved)
+        return pick_commits(wt, commits, dropped, regen, regenerated, provisional, resolved, skipped)
 
 
 class Pick:
     """pick_commits' walk over the commits: one at a time, a method per outcome of a pick."""
 
-    def __init__(self, wt: Any, regen: Any, dropped: Any, regenerated: Any, provisional: Any, resolved: Any) -> None:
+    def __init__(self, wt: Any, regen: Any, dropped: Any, regenerated: Any, provisional: Any, resolved: Any,
+                 skipped: Any = None) -> None:
         self.wt, self.regen, self.dropped, self.regenerated, self.provisional = wt, regen, dropped, regenerated, provisional
-        self.resolved = resolved
+        self.resolved, self.skipped = resolved, skipped
         self.start = git(wt, "rev-parse", "HEAD").strip()
         self.on_head: Any = {}
 
@@ -288,6 +289,9 @@ class Pick:
         if via and not deliberate_empty(wt, c):
             self.drop(c, via)
             return None
+        rule = droppable_rule(wt, c)
+        if rule:
+            return self.step_commit(c, rule, before)
         notes: list[Any] = []
         mine: Any = [] if self.resolved is not None else None
         r = self.cherry_pick(c, notes, mine)
@@ -299,6 +303,26 @@ class Pick:
         if mine:
             self.annotate(c, mine)
         self.drop_if_empty(c, before)
+        return None
+
+    def step_commit(self, c: Any, rule: Any, before: Any) -> None:
+        """The repo's own step's commit (generated.py THE STEP'S OWN COMMIT IS NEVER THE CHANGE'S): picked, or left out when
+        its proof is for a base main has moved past or it conflicts with main's own; never a conflict of the change."""
+        wt = self.wt
+        if droppable_stale(wt, rule, c, before):
+            return self.skip(c, "its proof is for a base main has moved past")
+        if self.cherry_pick(c, [], None).returncode != 0:
+            git(wt, "cherry-pick", "--abort", check=False)
+            git(wt, "reset", "--hard", "-q", before)
+            return self.skip(c, "it conflicts with main's own")
+        self.drop_if_empty(c, before)
+        return None
+
+    def skip(self, c: Any, why: str) -> None:
+        """A droppable commit left out of this pick (generated.py THE STEP'S OWN COMMIT IS NEVER THE CHANGE'S): said in
+        `skipped`, the change's stamps bumping."""
+        if self.skipped is not None:
+            self.skipped.append((c, why))
         return None
 
     def cherry_pick(self, c: Any, notes: Any, mine: Any) -> Any:
@@ -352,7 +376,7 @@ class Pick:
                 if files else [r.stderr.strip()[:200]])
 
 
-def pick_commits(wt, commits, dropped=None, regen=True, regenerated=None, provisional=None, resolved=None):
+def pick_commits(wt, commits, dropped=None, regen=True, regenerated=None, provisional=None, resolved=None, skipped: Any = None):
     """Cherry-pick commits onto wt's HEAD, one at a time: None, or the conflicting files (the pick aborted, HEAD back
     where it was). A commit already in HEAD's history (patch-equivalent), or empty once picked, is DROPPED, never kept
     as an empty commit: appended to `dropped` as (commit, the commit of HEAD carrying it, or None). A deliberate empty
@@ -368,7 +392,7 @@ def pick_commits(wt, commits, dropped=None, regen=True, regenerated=None, provis
     each appended as {commit, file, hunks} and named on the picked commit by an `Auto-Resolved:` trailer. With regen,
     a SNAPSHOT both sides changed is regenerated even when git merged it cleanly (SNAPSHOTS ARE REGENERATED, NEVER
     MERGED), the commit amended with it."""
-    return Pick(wt, regen, dropped, regenerated, provisional, resolved).run(commits)
+    return Pick(wt, regen, dropped, regenerated, provisional, resolved, skipped).run(commits)
 
 
 # A BOUNCE NAMES WHAT CAUSED IT (2026-11-19: lane F2b's `no longer applies on origin/main 2cfa0ee95e` named neither

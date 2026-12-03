@@ -113,7 +113,8 @@ def red_repo_entry(x: Dict[str, Any]) -> Dict[str, Any]:
     signed = red_repo_flag(repo, x, "signed", True)
     return {"repo": repo, "gate": [tuple(g) for g in gate], "family": x.get("family"), "push": push,
             "clone": os.path.expanduser(clone) if clone else None,
-            "generated": generated_parse(repo, x.get("generated")), "red_workflows": keeps,
+            "generated": generated_parse(repo, x.get("generated")),
+            "droppable_commits": droppable_parse(repo, x.get("droppable_commits")), "red_workflows": keeps,
             "signed": signed, "note": x.get("note")}
 
 
@@ -127,6 +128,25 @@ def red_repos_parse(raw):
     if not any(c["repo"] == RED_PRIMARY for c in out):
         out.insert(0, red_repos_parse({"repos": RED_REPOS_DEFAULT})[0])
     return sorted(out, key=lambda c: c["repo"] != RED_PRIMARY)
+
+
+def droppable_parse(repo: str, raw: Any) -> List[Dict[str, Any]]:
+    """A repo's DROPPABLE COMMITS (generated.py THE STEP'S OWN COMMIT IS NEVER THE CHANGE'S): [{subject, paths, stale_paths}],
+    the commits its land-before-queue step writes (movies' "Carry the identity stamps"): `subject` their subject's start,
+    `paths` the only files they may touch, `stale_paths` the globs of main's files whose change since the commit's base
+    leaves it unproven (the commit is then dropped, the step's output a bump). Raises ValueError."""
+    rules = [{"subject": g.get("subject"), "paths": g.get("paths"), "stale_paths": g.get("stale_paths") or []}
+             for g in raw or []]
+    if not all(droppable_ok(r) for r in rules):
+        raise ValueError(f"{repo}: a `droppable_commits` entry needs `subject`, `paths: [<repo path or glob>, ...]` "
+                         f"and optionally `stale_paths: [<glob>, ...]`: {raw!r}")
+    return rules
+
+
+def droppable_ok(rule: Dict[str, Any]) -> bool:
+    stale = rule["stale_paths"]
+    return (isinstance(rule["subject"], str) and bool(rule["subject"]) and generated_command_ok(rule["paths"], None)
+            and isinstance(stale, list) and all(isinstance(p, str) and p for p in stale))
 
 
 def generated_parse(repo, raw):

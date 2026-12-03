@@ -6,6 +6,11 @@
      "red_workflows": true,
      "signed": false,
      "push": "land",
+     "droppable_commits": [
+       {"_doc": "THE STEP'S OWN COMMIT (2026-12-03: movies-observation-race refused for a stale `Carry the identity stamps` commit of its earlier land conflicting with main's own carry; movies-snapshot-4b5 rejected for its carry row no longer proving over identity code an earlier batch landed): scripts/land-before-queue writes it, so a land's rebase drops it and the step writes it again, a queue pick drops one that conflicts or whose base main moved past (stale_paths: production code, the build and the title rules) -- the stamps bump, the change lands (the owner, 2026-11-30: re-evaluation cost is OK; generated.py THE STEP'S OWN COMMIT IS NEVER THE CHANGE'S)",
+        "subject": "Carry the identity stamps",
+        "paths": ["test/resources/identity-stamp-carry.tsv", "test/resources/identity-stamp-carry-ranges.tsv"],
+        "stale_paths": ["*src/main/*", "build.sbt", "project/*", "test/resources/title-rules*", "conf/*"]}],
      "generated": [
        {"_doc": "BASELINES: merged by rows, else regenerated; ORDER-SENSITIVE (a change sharing one with a check in flight waits for the next batch: the queue simulator, 2026-11-25, the six baseline lanes of 2026-11-19 over 20 seeds -- held 40 checks, unheld 108 and a later p90; generated.py ONLY A VOIDED CHECK HOLDS)",
         "paths": ["test/resources/coupling-baseline.tsv", "test/resources/coupling-fanout-refs.tsv"],

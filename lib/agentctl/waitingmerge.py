@@ -26,6 +26,17 @@ def record_regenerated(e: dict[str, Any], regenerated: Any) -> None:
         e.pop("regenerated", None)
 
 
+def record_carry_dropped(d: Any, e: dict[str, Any], skipped: Any, conflict: Any) -> None:
+    """THE STEP'S OWN COMMIT IS NEVER THE CHANGE'S (generated.py): the repo's step commits left out of this build, kept on
+    the entry and said in its log -- the change's stamps bump, it is not rejected."""
+    if skipped and not conflict:
+        e["carry_dropped"] = [c for c, _why in skipped]
+        wlog(d, f"{e['id']}: dropped the step's own commit(s) {', '.join(f'{c[:10]} ({why})' for c, why in skipped)}: "
+                "its stamps bump, the change lands")
+    else:
+        e.pop("carry_dropped", None)
+
+
 def record_provisional(d: Any, e: dict[str, Any], provisional: Any, conflict: Any) -> None:
     """A row both sides changed on a host with no regen command: the tree's row kept, for the checks' ratchet to judge."""
     if provisional and not conflict:
@@ -63,7 +74,9 @@ def apply_entry(st, d, wt, e, base, regen: bool = True, autoresolve: bool = Fals
     entry may still be rejected). Nothing left of it on main: 'landed' -- the caller says LANDED, never pushes empty."""
     first = git(wt, "rev-parse", "HEAD").strip() == base
     dropped, regenerated, provisional, resolved = [], [], [], [] if autoresolve else None
-    conflict = pick(wt, e["commits"], dropped, regen, regenerated, provisional, resolved)
+    skipped: list[Any] = []
+    conflict = pick(wt, e["commits"], dropped, regen, regenerated, provisional, resolved, skipped)
+    record_carry_dropped(d, e, skipped, conflict)
     record_autoresolved(d, e, resolved, conflict)
     record_regenerated(e, regenerated)
     record_provisional(d, e, provisional, conflict)

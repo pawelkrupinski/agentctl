@@ -1,0 +1,137 @@
+"""THE STEP'S OWN COMMIT IS NEVER THE CHANGE'S (2026-12-03, generated.py): the commits a repo's land-before-queue step
+writes (movies' `Carry the identity stamps`) are dropped by a land's rebase and by a queue pick that they conflict in or
+whose base main has moved past; a real code conflict still refuses."""
+import contextlib, io, json, os, sys, tempfile, unittest
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+from test_agentctl import A, Repo, sh  # noqa: E402
+from fake_clock import FakeClock  # noqa: E402
+
+TABLE = "test/resources/identity-stamp-carry.tsv"
+RANGES = "test/resources/identity-stamp-carry-ranges.tsv"
+SUBJECT = "Carry the identity stamps: the change"
+
+
+class DroppableCommitsTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        t = os.path.realpath(self.tmp.name)
+        saved = {k: os.environ.get(k) for k in ("AGENTCTL_STATE_ROOT", "AGENTCTL_RED_REPOS")}
+        os.environ["AGENTCTL_STATE_ROOT"] = os.path.join(t, "state")
+        self.r = Repo(t)
+        repos = os.path.join(t, "red-repos.json")
+        with open(repos, "w") as f:
+            json.dump({"repos": [{"repo": A.slug(self.r.path), "gate": [["Main", "main.yml"]], "droppable_commits": [
+                {"subject": "Carry the identity stamps", "paths": [TABLE, RANGES], "stale_paths": ["*src/main/*"]}]}]}, f)
+        os.environ["AGENTCTL_RED_REPOS"] = repos
+        for c in A.PROCESS_CACHES:
+            c.clear()
+
+        def restore():
+            for k, v in saved.items():
+                os.environ.pop(k, None) if v is None else os.environ.__setitem__(k, v)
+            for c in A.PROCESS_CACHES:
+                c.clear()
+        self.addCleanup(restore)
+        self.r.write(TABLE, "base\n")
+        self.r.write("worker/src/main/Code.scala", "code\n")
+        self.r.commit("the tables")
+        self.r.push()
+        self.fork = sh(self.r.path, "git", "rev-parse", "HEAD")
+
+    def main_moves(self, rel, text, msg):
+        """Main moves on from the fork by one commit (made in a side worktree, pushed)."""
+        wt = self.r.worktree("other", base=self.fork)
+        self.r.write(rel, text, at=wt)
+        self.r.commit(msg, at=wt)
+        self.r.push(at=wt)
+
+    def change_with_carry(self, change_file="change.txt"):
+        """The change's own commit and the step's carry commit above it, on the fork."""
+        self.r.write(change_file, "the change\n")
+        own = self.r.commit("the change")
+        self.r.write(TABLE, "base\ncarried\n")
+        self.r.write(RANGES, "range\n")
+        carry = self.r.commit(SUBJECT)
+        return own, carry
+
+    def sync(self):
+        sh_ = lambda *args: A.subprocess.run(args, cwd=self.r.path, capture_output=True, text=True)  # noqa: E731
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
+            rc, head = A.sync(self.r.path, "origin/main", sh_, FakeClock(), A.CurrentStore(A.process_store), None, {})
+        return rc, head, out.getvalue()
+
+    def pick(self, commits, onto):
+        sh(self.r.path, "git", "checkout", "-q", "--detach", onto)
+        skipped: list = []
+        with contextlib.redirect_stderr(io.StringIO()):
+            conflict = A.pick(self.r.path, commits, skipped=skipped)
+        return conflict, skipped
+
+    # ---- a land's rebase
+    def test_a_land_whose_carry_conflicts_with_mains_own_drops_it_and_lands(self):
+        self.change_with_carry()
+        self.main_moves(TABLE, "base\nmains\n", "Carry the identity stamps: main's own")
+        rc, head, out = self.sync()
+        self.assertIsNone(rc, out)
+        self.assertEqual(A.git(self.r.path, "show", f"{head}:{TABLE}"), "base\nmains\n", "main's table, not the stale carry")
+        self.assertEqual(A.git(self.r.path, "show", f"{head}:change.txt"), "the change\n")
+        self.assertIn("dropping the step's own commit", out)
+
+    def test_a_land_drops_a_carry_that_would_apply_cleanly_but_is_stale(self):
+        self.change_with_carry()
+        self.main_moves("worker/src/main/Code.scala", "code2\n", "identity code")
+        rc, head, out = self.sync()
+        self.assertIsNone(rc, out)
+        self.assertEqual(A.git(self.r.path, "show", f"{head}:{TABLE}"), "base\n")
+
+    def test_a_real_code_conflict_still_refuses_the_land(self):
+        self.r.write("worker/src/main/Code.scala", "mine\n")
+        self.r.commit("the change")
+        self.main_moves("worker/src/main/Code.scala", "theirs\n", "main's edit")
+        rc, _head, out = self.sync()
+        self.assertEqual(rc, 1)
+        self.assertIn("conflicts in: worker/src/main/Code.scala", out)
+
+    # ---- the queue's pick
+    def test_a_pick_drops_a_conflicting_carry_commit_and_keeps_the_change(self):
+        own, carry = self.change_with_carry()
+        self.main_moves(TABLE, "base\nmains\n", "Carry the identity stamps: main's own")
+        conflict, skipped = self.pick([own, carry], "origin/main")
+        self.assertIsNone(conflict)
+        self.assertEqual([c for c, _w in skipped], [carry])
+        self.assertEqual(A.git(self.r.path, "show", f"HEAD:{TABLE}"), "base\nmains\n")
+        self.assertTrue(os.path.exists(os.path.join(self.r.path, "change.txt")))
+
+    def test_a_pick_turns_a_stale_row_into_a_bump_not_a_rejection(self):
+        own, carry = self.change_with_carry()
+        self.main_moves("worker/src/main/Code.scala", "code2\n", "identity code")
+        conflict, skipped = self.pick([own, carry], "origin/main")
+        self.assertIsNone(conflict)
+        self.assertEqual([c for c, _w in skipped], [carry])
+        self.assertEqual(A.git(self.r.path, "show", f"HEAD:{TABLE}"), "base\n", "no carry row: the stamps bump")
+
+    def test_a_pick_keeps_a_carry_whose_base_main_did_not_move_past(self):
+        own, carry = self.change_with_carry()
+        self.main_moves("docs/notes.md", "notes\n", "docs only")
+        conflict, skipped = self.pick([own, carry], "origin/main")
+        self.assertEqual((conflict, skipped), (None, []))
+        self.assertEqual(A.git(self.r.path, "show", f"HEAD:{TABLE}"), "base\ncarried\n")
+
+    def test_a_pick_still_reports_a_real_conflict(self):
+        self.r.write("worker/src/main/Code.scala", "mine\n")
+        own = self.r.commit("the change")
+        self.main_moves("worker/src/main/Code.scala", "theirs\n", "main's edit")
+        conflict, _skipped = self.pick([own], "origin/main")
+        self.assertEqual(conflict, ["worker/src/main/Code.scala"])
+
+    def test_the_carry_tables_are_no_overlap(self):
+        self.assertEqual(A.without_generated(self.r.path, [TABLE, RANGES, "worker/src/main/Code.scala"]),
+                         ["worker/src/main/Code.scala"])
+
+
+if __name__ == "__main__":
+    unittest.main()

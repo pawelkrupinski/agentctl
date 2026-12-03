@@ -8,7 +8,8 @@ from agentctl.core import NO_SIGN, git, print_error, remote
 from agentctl.onmain import landed_state
 from agentctl.worktreelife import WorktreeGuard
 from agentctl.conflicts import conflict_resolve
-from agentctl.landsteps import fix_replay_blocks, land_before_queue
+from agentctl.generated import droppable_rule
+from agentctl.landsteps import LAND_BEFORE_QUEUE, fix_replay_blocks, land_before_queue
 from agentctl.landrefusal import landing_refusal
 from agentctl.prepushcheck import check_range
 
@@ -53,11 +54,26 @@ def fetch_for_land(sh: Any, clock: Any) -> Any:
     return None
 
 
+def rebase_command(repo: Any) -> list[str]:
+    """The rebase onto origin/main, leaving out the commits the repo's own step wrote (generated.py THE STEP'S OWN COMMIT
+    IS NEVER THE CHANGE'S): its land-before-queue step writes them again on the new base, so a stale or conflicting one
+    of an earlier land never refuses this one. A todo list edit by sed: no editor is opened."""
+    main = f"{remote()}/main"
+    mine = git(repo, "rev-list", "--reverse", f"{main}..HEAD", check=False).stdout.split()
+    own = [c for c in mine if droppable_rule(repo, c)]
+    if not own:
+        return [*NO_SIGN, "rebase", "--quiet", main]
+    print_error(f"dropping the step's own commit(s) {', '.join(c[:10] for c in own)} before the rebase: "
+                f"{LAND_BEFORE_QUEUE} writes them again on the new base")
+    drop = f"sed -i.bak -E '/^(pick|p|edit|e) ({'|'.join(own)}) /d'"
+    return ["-c", f"sequence.editor={drop}", "-c", "core.abbrev=40", *NO_SIGN, "rebase", "-i", "--quiet", main]
+
+
 def rebase_onto_main(repo: Any, sh: Any) -> Any:
     """Rebase onto origin/main: None, or the NOT LANDED line of one that failed (aborted: none is left in progress).
     agentctl's own rewrites never sign (issue 20261115T112749-d27361): main's commits are unsigned, and a global
     commit.gpgsign=true with an empty ssh-agent (an unattended fixer) failed every rebase behind main."""
-    r = sh("git", *NO_SIGN, "rebase", "--quiet", f"{remote()}/main")
+    r = sh("git", *rebase_command(repo))
     for _ in range(50):  # each stop whose conflicts are docs or generated files only: resolved (conflict_resolve), and on
         if not r.returncode or not conflict_resolve(repo):
             break

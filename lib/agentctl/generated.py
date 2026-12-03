@@ -50,9 +50,52 @@ def generated_entry(repo: Optional[str], path: str) -> Optional[Dict[str, Any]]:
 
 
 def without_generated(repo: Optional[str], paths: List[str]) -> List[str]:
-    """paths less the repo's registered generated files (GENERATED FILES ARE NO OVERLAP)."""
+    """paths less the repo's registered generated files (GENERATED FILES ARE NO OVERLAP) and the files only a droppable
+    commit writes (droppable_registry)."""
     reg = generated_registry(repo)
-    return [p for p in paths if not reg or not generated_entry(repo, p)] if paths else paths
+    return [p for p in paths if not (reg and generated_entry(repo, p)) and not droppable_path(repo, p)] if paths else paths
+
+
+# THE STEP'S OWN COMMIT IS NEVER THE CHANGE'S (2026-12-03: movies-observation-race refused `no longer applies ... conflicts
+# in identity-stamp-carry-ranges.tsv and identity-stamp-carry.tsv`: its own earlier land had left the `Carry the identity
+# stamps` commit scripts/land-before-queue wrote on its branch, and it conflicted with main's own carry commit; movies-
+# snapshot-4b5 was rejected for that commit's row alone, no longer proving over identity code an earlier batch landed). A
+# repo registers such commits (red-repos.json `droppable_commits`): a pick DROPS one that conflicts or whose proof main's
+# move invalidated (`stale_paths` changed on main since the commit's base) -- the stamps then bump, which the owner accepts
+# (2026-11-30) -- and a land's rebase drops them all before it, its step writing them again on the new base. Their files
+# are no overlap. Tests: tests/test_droppable_commits.py.
+def droppable_registry(repo: Optional[str]) -> List[Dict[str, Any]]:
+    """The repo's registered droppable commits (red-repos.json `droppable_commits`): [] when none."""
+    key = os.path.realpath(repo or ".")
+    if key not in _generated_slugs:
+        generated_registry(repo)
+    conf = red_repo_conf(_generated_slugs[key]) if _generated_slugs.get(key) else None
+    return (conf or {}).get("droppable_commits") or []
+
+
+def droppable_path(repo: Optional[str], path: str) -> bool:
+    return any(fnmatch.fnmatch(path, p) for g in droppable_registry(repo) for p in g["paths"])
+
+
+def droppable_rule(repo: str, commit: str) -> Optional[Dict[str, Any]]:
+    """The registered rule commit is the output of (its subject, and every file it touches within the rule's paths), or None."""
+    rules = droppable_registry(repo)
+    if not rules:
+        return None
+    subject = git(repo, "log", "-1", "--format=%s", commit, check=False).stdout.strip()
+    files = git(repo, "diff-tree", "--no-commit-id", "--name-only", "-r", commit, check=False).stdout.split()
+    return next((g for g in rules if subject.startswith(g["subject"]) and files
+                 and all(any(fnmatch.fnmatch(f, p) for p in g["paths"]) for f in files)), None)
+
+
+def droppable_stale(repo: str, rule: Dict[str, Any], commit: str, onto: str) -> bool:
+    """Whether main's files the rule's `stale_paths` name changed between commit's fork from onto and onto: the commit's
+    proof is for a base that is gone."""
+    fork = git(repo, "merge-base", commit, onto, check=False).stdout.strip()
+    if not fork or fork == onto:
+        return False
+    moved = git(repo, "diff", "--name-only", "--no-renames", fork, onto, check=False).stdout.split()
+    return any(fnmatch.fnmatch(f, g) for f in moved for g in rule["stale_paths"])
 
 
 def without_derived(repo: Optional[str], paths: Optional[List[str]]) -> Optional[List[str]]:
