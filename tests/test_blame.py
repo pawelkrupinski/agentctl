@@ -161,15 +161,16 @@ class DriftTest(BlameBase):
         b = self.blame()
         self.assertEqual((b["state"], b["groups"][b["culprit"]]["change"]), ("confirmed", "ch-d"))
 
-    def debounced_runs(self, green, covered, red_head):
+    def debounced_runs(self, green, covered, red_head, job=DRIFT_JOB, ran=()):
         """Identity takes on main under the drift debounce (movies, 2026-12-03): a green run that ran the drift row at
-        `green`, green runs that left the drift rows out at each of `covered`, then a red drift run at `red_head`."""
+        `green`, green runs that left the drift rows out at each of `covered` -- or ran it, those also in `ran` --, then
+        a red drift run at `red_head`."""
         takes = {"name": "leg (poland) / takes (poland)", "status": "completed", "conclusion": "success"}
-        drift = {"name": f"leg (poland) / {DRIFT_JOB}", "status": "completed", "conclusion": "success"}
+        drift = {"name": f"leg (poland) / {job}", "status": "completed", "conclusion": "success"}
         listed = [run(40, 20, "Identity takes", "identity-takes.yml", red_head, conclusion="failure")]
         for i, sha in enumerate(reversed(covered)):
             listed.append(run(38 - i, 18 - i, "Identity takes", "identity-takes.yml", sha))
-            self.put(f"run-{38 - i}.json", {"jobs": [takes]})
+            self.put(f"run-{38 - i}.json", {"jobs": [takes, drift] if sha in ran else [takes]})
         listed.append(run(30, 10, "Identity takes", "identity-takes.yml", green, created="2026-10-27T06:00:00Z"))
         self.put("run-30.json", {"jobs": [takes, drift]})
         self.r.push()
@@ -178,7 +179,23 @@ class DriftTest(BlameBase):
                                                       steps=[{"name": "Run tests", "conclusion": "failure"}])],
                                  "headSha": red_head, "url": "u", "number": 20, "status": "completed",
                                  "conclusion": "failure", "workflowName": "Identity takes"})
-        self.put("run-40.log", f"leg (poland) / {DRIFT_JOB}\tRun tests\t2026-10-27T08:00:00Z {DRIFT_LINE}\n")
+        self.put("run-40.log", f"leg (poland) / {job}\tRun tests\t2026-10-27T08:00:00Z {DRIFT_LINE}\n")
+
+    def test_a_rotating_drift_rows_green_on_another_seed_group_is_no_boundary(self):
+        """movies 2026-12-03: one `takes-drift (<country>)` row a country replays one of DRIFT_GROUPS seed groups a run.
+        The green run at `a` ran the row on the OTHER group, so the red's seeds last passed at `g`: the range starts
+        there and `a` itself can be the culprit."""
+        g = self.sha
+        a = self.land("a", {"identity/a.scala": "a\n"})
+        b = self.land("b", {"b.txt": "b\n"})
+        c = self.land("c", {"c.txt": "c\n"})
+        self.debounced_runs(g, [a, b], c, job="takes-drift (poland)", ran=(a,))
+        self.verdicts.update({g: "pass", a: "fail", b: "fail", c: "fail"})
+        for _ in range(6):
+            self.tick()
+        bl = self.blame()
+        self.assertEqual(bl["base"], g, bl)  # not a, whose green replayed the other group
+        self.assertEqual((bl["state"], bl["groups"][bl["culprit"]]["change"]), ("confirmed", "ch-a"), bl)
 
     def test_a_debounced_drift_red_across_three_covered_commits_names_the_culprit(self):
         """The drift debounce leaves the drift rows out of runs within 30 minutes of a green drift run: the red's range
@@ -305,6 +322,12 @@ class DriftTest(BlameBase):
         self.assertIn("row 1 replayed seed 1-2, not 7", v["evidence"])
         self.assertEqual(A.drift_seed_check("no pins here\ntakes-drift-1 (poland) [seed 7]: ok"),
                          "the run never said which seeds it pinned")
+        # one row a country (movies 2026-12-03): each row held to the seeds its country's red row replayed
+        said = "identity-drift-ci: red seeds germany=37 poland=1,23 (the red's own)\n"
+        self.assertIsNone(A.drift_seed_check(said + "takes-drift (germany) [seed 37]: failure\ntakes-drift (poland) [seed 1,23]: ok"))
+        self.assertEqual(A.drift_seed_check(said + "takes-drift (germany) [seed 8]: ok"), "germany replayed seeds 8, not 37")
+        self.assertEqual(A.drift_seed_check("takes-drift (germany) [seed 8]: ok"),
+                         "the run never said which seeds the red's rows replayed")
 
 
 class Convergence629Test(BlameBase):
@@ -351,6 +374,8 @@ class Convergence629Test(BlameBase):
     def test_the_real_job_name_is_a_drift_row_and_the_parent_is_replayed_with_the_reds_seeds(self):
         self.assertTrue(A.is_drift_job(self.JOB))
         self.assertTrue(A.is_drift_job("takes-drift-1 (germany)"))
+        self.assertTrue(A.is_drift_job("leg (germany) / takes-drift (germany)"))
+        self.assertFalse(A.is_drift_job("leg (germany) / takes-drift-aa (germany)"))
         self.assertFalse(A.is_drift_job("leg (united-kingdom) / takes (united-kingdom)"))
         parent, _ = self.replay()
         self.tick()

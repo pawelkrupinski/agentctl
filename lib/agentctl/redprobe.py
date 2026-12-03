@@ -57,9 +57,32 @@ def drift_overlay(repo, commit):
         shutil.rmtree(os.path.dirname(idx), ignore_errors=True)
 
 
+# movies 2026-12-03: one `takes-drift (<country>)` row a country, replaying a seed group; identity-drift-ci pins the red's
+# GROUPS and says what each red row replayed, `red seeds germany=37 united-kingdom=11,12 (the red's own)`.
+RED_SEEDS = re.compile(r"red seeds ((?:[a-z-]+=[0-9,]+ ?)+) \(the red's own\)")
+GROUP_ROW = re.compile(r"^takes-drift \(([^)]*)\) \[seed ([^\]]*)\]:", re.M)
+
+
+def drift_group_check(out):
+    """None when every one-a-country row replayed the seeds its country's red row did (RED_SEEDS), else why not."""
+    m = RED_SEEDS.search(out)
+    rows = GROUP_ROW.findall(out)
+    if not m:
+        return "the run never said which seeds the red's rows replayed"
+    if not rows:
+        return "no drift row named the seeds it replayed"
+    red = dict(pair.split("=", 1) for pair in m.group(1).split())
+    bad = [f"{country} replayed seeds {seed}, not {red.get(country, '(none)')}" for country, seed in rows
+           if seed.strip() != red.get(country)]
+    return "; ".join(bad) or None
+
+
 def drift_seed_check(out):
     """None when every row identity-drift-ci reports replayed the seed it pinned (`seeds S1,S2 (the red's own)`; a row
-    names its seed on its verdict line, `takes-drift-N (<country>) [seed S]: ...`), else why not."""
+    names its seed on its verdict line, `takes-drift-N (<country>) [seed S]: ...`), else why not. One row a country
+    (GROUP_ROW): drift_group_check."""
+    if GROUP_ROW.search(out):
+        return drift_group_check(out)
     m = DRIFT_PINS.search(out)
     rows = DRIFT_ROW.findall(out)
     if not m:

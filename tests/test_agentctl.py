@@ -191,7 +191,7 @@ GATE_FIXTURE_JOBS = {
         "a", "b", "ablate", "check", "preflight", "timings", "convergence (united-kingdom)", "leg (spain)",
         "takes (poland)", "takes (united-kingdom)", "takes-drift-1 (poland)", "takes-drift-2 (germany)",
         "takes-drift-2 (united-kingdom)"),
-    "identity-takes.yml": ("takes (poland)", "takes-drift-1 (poland)"),
+    "identity-takes.yml": ("takes (poland)", "takes-drift-1 (poland)", "takes-drift (poland)"),
 }
 GATING_CHECKS_TEMPLATE = "kind\tworkflow\tname\tproven\tnote\n" + "".join(
     f"workflow\t{f}\t-\t1\tTHE GATE\n" for f, _n in GATE_WORKFLOW_FILES) + "".join(

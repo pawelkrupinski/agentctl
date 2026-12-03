@@ -42,7 +42,14 @@ CONVERGENCE_FLOWS = {"Identity model convergence", "Identity takes"}  # the drif
 # inner job, prefixed by its caller), or bare `takes-drift-2 (united-kingdom)` -- read like movies'
 # scripts/ci/convergence_reuse.py jobs_by_name (the inner name after ` / `). 2026-11-01: `^takes-drift` missed the
 # prefixed name, #629's kind came out None, and #628's green on the parent (OTHER rotating seeds) was taken as a pass.
-DRIFT_JOB = re.compile(r"^takes-drift-\d+ \(")
+# 2026-12-03: one `takes-drift (<country>)` row a country (movies' drift_seeds.py), the `-<n>` rows before it.
+DRIFT_JOB = re.compile(r"^takes-drift(?:-\d+)? \(")
+# THE ROTATING SEED GROUPS (movies 2026-12-03, scripts/ci/drift_seeds.py GROUPS): a country's `takes-drift (<country>)`
+# row replays one of DRIFT_GROUPS seed groups a run, the next group after a green, the same after a red. A green run of
+# the row may thus have replayed ANOTHER group than the red's: the red's seeds last passed at the DRIFT_GROUPS-th newest
+# green run that ran the row (or nearer, never further: a run replaying every group counts once, conservatively).
+DRIFT_GROUPS = 2
+ROTATING_DRIFT_JOB = re.compile(r"^takes-drift \(")
 
 
 BOT_AUTHOR = re.compile(r"dependabot|renovate|scala-steward|github-actions\[bot\]", re.I)
@@ -111,14 +118,16 @@ def ran_row(jobs: Any, rows: Any) -> bool:
 
 def drift_judged_runs(o_r: Any, ob: Any, run_jobs: Any) -> Any:
     """ob's runs (newest first) for a drift red, less every decided run that did not run the red's own drift row --
-    up to the newest green run that did (run_jobs(o_r, run id) reads a run's jobs). Past DRIFT_BOUNDARY_READS reads with
+    up to the newest green run that did -- the DRIFT_GROUPS-th for a rotating `takes-drift (<country>)` row, whose nearer
+    greens may have replayed another seed group (run_jobs(o_r, run id) reads a run's jobs). Past DRIFT_BOUNDARY_READS reads with
     no such green run the list ends there: no green boundary, so no blame (never one from a run that judged nothing).
     Any other red's runs are ob's own."""
     runs = ob.get("runs_list") or []
     if run_jobs is None or blame_kind(o_r, ob) != "drift":
         return runs
     rows = {job_inner(str(j)) for j in ob.get("jobs") or [ob.get("job")] if j}
-    return until_green_that_ran(runs, lambda r: ran_row(run_jobs(o_r, r.get("databaseId")), rows))
+    greens = DRIFT_GROUPS if any(ROTATING_DRIFT_JOB.match(r) for r in rows) else 1
+    return until_green_that_ran(runs, lambda r: ran_row(run_jobs(o_r, r.get("databaseId")), rows), greens)
 
 
 def within_reads(runs: Any) -> Any:
@@ -131,17 +140,21 @@ def within_reads(runs: Any) -> Any:
     return runs
 
 
-def until_green_that_ran(runs: Any, ran: Any) -> Any:
-    """runs (newest first) less every decided run for which ran(run) is false, ending at the newest green run that ran
-    (the rest of the list follows it whole); past DRIFT_BOUNDARY_READS decided runs the list ends where it is."""
+def until_green_that_ran(runs: Any, ran: Any, greens: int = 1) -> Any:
+    """runs (newest first) less every decided run for which ran(run) is false, ending at the `greens`-th newest green
+    run that ran (the greens before it left out too: a rotating row's green on another seed group is no boundary; the
+    rest of the list follows it whole); past DRIFT_BOUNDARY_READS decided runs the list ends where it is."""
     kept = []
     window = within_reads(runs)
     for i, r in enumerate(window):
         if is_decided(r) and not ran(r):
             continue
-        kept.append(r)
         if r.get("conclusion") == "success":
-            return kept + runs[i + 1:]
+            greens -= 1
+            if greens <= 0:
+                return kept + [r] + runs[i + 1:]
+            continue
+        kept.append(r)
     return kept
 
 
