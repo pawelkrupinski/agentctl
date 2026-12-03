@@ -27,12 +27,14 @@ def marker_dir(environ: Mapping[str, str]) -> str:
 def _key(directory: str) -> bytes:
     path = os.path.join(directory, "key")
     os.makedirs(directory, exist_ok=True)
+    tmp = f"{path}.{os.getpid()}"  # written whole, then linked into place: a reader never sees a half-written key
+    with os.fdopen(os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "wb") as f:
+        f.write(secrets.token_bytes(32))
     try:
-        fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
-        with os.fdopen(fd, "wb") as f:
-            f.write(secrets.token_bytes(32))
+        os.link(tmp, path)
     except FileExistsError:
-        pass
+        pass  # another first user won the race: its key is the one read below
+    os.unlink(tmp)
     with open(path, "rb") as f:
         return f.read()
 

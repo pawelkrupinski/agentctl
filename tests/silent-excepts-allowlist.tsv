@@ -34,3 +34,4 @@ lib/agentctl/testtmp.py	_suite_root_in_use	FileNotFoundError, ProcessLookupError
 devtools/stats.py	part_lists	ValueError, KeyError, TypeError	a malformed line, field or entry is skipped; the rest still count
 lib/agentctl/fixerleases.py	FixerLeases.note	StoreUnavailable	the store cannot be reached: the release / cancel is retried by the next tick, and the lease expires on its own
 lib/agentctl/fixerleases.py	FixerLeases.release_cancelled	StoreUnavailable	the store cannot be reached: the release / cancel is retried by the next tick, and the lease expires on its own
+devtools/suitemark.py	_key	FileExistsError	a lost race to create the key is no failure: the winner's complete key (linked whole) is read instead
