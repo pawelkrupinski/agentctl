@@ -152,3 +152,17 @@ def precheck_records(eid: str, text: str, end: float, host: str, sha: Optional[s
                     "note": None})
         start += secs
     return out
+
+
+DRIFT_OUTCOMES = {"clean": "pass", "red": "red_test", "none": "infra"}
+
+
+def drift_records(batch_id: str, outcomes: Iterable[CheckRec]) -> list[CheckRec]:
+    """A batch's drift checks (batchdriftstats.drift_outcome: tip, verdict clean|red|none, secs, at) as records: a red
+    check is red_test (a real divergence, as far as the check can tell), no verdict is infra. The batch's own record is
+    the store's; this is the view of it beside every other check (the GitHub run behind it is identity-takes.yml's)."""
+    return [{"schema": CHECK_SCHEMA, "key": f"drift:{batch_id}:{o['tip']}:{o['at']}", "source": "drift", "level": "job",
+             "workflow": "batch-drift", "scope": "landing", "check": "drift", "id": batch_id, "sha": o["tip"], "branch": None,
+             "run_id": None, "attempt": 1, "start": float(o["at"]) - float(o["secs"]), "end": float(o["at"]),
+             "duration_s": float(o["secs"]), "queue_s": None, "outcome": DRIFT_OUTCOMES.get(o["verdict"], "infra"),
+             "refused": None, "host": "ci-runner", "note": o.get("line")} for o in outcomes]

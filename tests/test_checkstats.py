@@ -72,6 +72,16 @@ class RecordTest(unittest.TestCase):
         self.assertEqual(unchecked[-1]["outcome"], "infra")
 
 
+    def test_a_batch_drift_check_is_a_record_beside_the_others(self):
+        outs = [{"tip": "t1", "verdict": "red", "secs": 3000, "at": 10000.0, "line": "takes-drift red"},
+                {"tip": "t1", "verdict": "clean", "secs": 2900, "at": 20000.0, "line": ""},
+                {"tip": "t2", "verdict": "none", "secs": 100, "at": 30000.0, "line": ""}]
+        recs = A.drift_records("batch-1", outs)
+        self.assertEqual([(r["outcome"], r["duration_s"], r["start"]) for r in recs],
+                         [("red_test", 3000.0, 7000.0), ("pass", 2900.0, 17100.0), ("infra", 100.0, 29900.0)])
+        self.assertEqual(A.retried_and_flakes(recs)[1], {"drift:batch-1:t1:10000.0"}, "red then clean on one tip: the drift lane's flake")
+
+
 class LogTest(unittest.TestCase):
     def contract(self, log):
         r = {"key": "k1", "end": 10.0}

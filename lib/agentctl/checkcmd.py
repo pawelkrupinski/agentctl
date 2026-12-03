@@ -10,9 +10,9 @@
 import argparse
 import re
 from typing import Any, Callable, Optional
-from agentctl.checkrecord import CheckRec, precheck_records
+from agentctl.checkrecord import CheckRec, drift_records, precheck_records
 from agentctl.checklog import CheckLog, FileCheckLog, read_texts
-from agentctl.core import host_role
+from agentctl.core import host_role, print_error
 from agentctl.checksync import CheckRunSource, check_sync
 from agentctl.checkview import render_check_json, render_check_text, render_check_tsv, check_report
 from agentctl.paths import state_root, scratch
@@ -57,11 +57,23 @@ def state_dirs() -> list[str]:
 
 def cmd_check_analyze(a: argparse.Namespace, now: Callable[[], float], log: CheckLog, source: CheckRunSource,
                       pause: Callable[[float], Any], host: str, say: Callable[[str], Any] = print,
-                      precheck_dirs: Optional[list[str]] = None) -> int:
-    """sync (unless --no-sync), then the report of `--since` as text, --tsv or --json."""
+                      precheck_dirs: Optional[list[str]] = None, extra: Callable[[], list[CheckRec]] = list) -> int:
+    """sync (unless --no-sync), then the report of `--since` as text, --tsv or --json. `extra`: records the log does not
+    hold (the store's batch drift checks), read once and added to the view only."""
     t = now()
     if not a.no_sync:
         say(_synced(a, t, log, source, pause, host, precheck_dirs))
-    rep = check_report(log.read(0.0), t - a.since if a.since else 0.0, steps=a.steps)
+    rep = check_report([*log.read(0.0), *extra()], t - a.since if a.since else 0.0, steps=a.steps)
     say(render_check_json(rep) if a.json else render_check_tsv(rep).rstrip("\n") if a.tsv else render_check_text(rep))
     return 0
+
+
+def batch_drift_records(store: Any) -> list[CheckRec]:
+    """The batch drift checks the store's batch items hold (`drift_checks`), as records; none when the store has none
+    of them (an older one) or cannot be read."""
+    try:
+        batches = store.items("batch")
+    except Exception as e:  # a store down must not take the GitHub-derived statistics with it
+        print_error(f"the batch drift checks could not be read from the store ({e})")
+        return []
+    return [r for b in batches for r in drift_records(b["id"], (b.get("data") or {}).get("drift_checks") or [])]
