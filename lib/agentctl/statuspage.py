@@ -10,11 +10,13 @@ from agentctl.laptoproleholder import LAPTOP_ROLE_LEASE, standby_of
 from agentctl.remotestore import store_unreachable_text
 from agentctl.statusheader import status_header
 from agentctl.statusopen import status_page_open
+from agentctl.shiplag import ShipLag, lag_warning
 from agentctl.ports import InboxSink, RunsReader, TimeSource
 
 
 def cmd_status(a: Any, store: Any, *, clock: TimeSource, runs: RunsReader, tick_facts: dict[str, Any], production: dict[str, bool],
-               identity_known: dict[Any, Any], inbox: InboxSink) -> Any:
+               identity_known: dict[Any, Any], inbox: InboxSink,
+               ship_lag: ShipLag) -> Any:
     if getattr(a, "open", False):
         return status_page_open()
     t = clock.time()
@@ -31,7 +33,8 @@ def cmd_status(a: Any, store: Any, *, clock: TimeSource, runs: RunsReader, tick_
     text = render_status(h, t)
     line = red_fix_liveness_line(store, t, clock=clock, runs=runs, tick_facts=tick_facts, production=production,
                                  identity_known=identity_known, inbox=inbox)
-    print((f"STANDBY: {standby}\n" if standby else "") + with_liveness(text, line))
+    behind = lag_warning(ship_lag.read(), t)
+    print((f"STANDBY: {standby}\n" if standby else "") + with_liveness(text, line) + (f"\n{behind}" if behind else ""))
     return 0
 
 

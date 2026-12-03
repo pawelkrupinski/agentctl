@@ -9,10 +9,11 @@
 # event is shipped when the store is reachable and its key is then noted in the shipped-keys file, so a store that was out
 # of reach costs a delay, and a replay after losing the note is made idempotent by asking the store which keys it holds.
 
-from typing import Any, Iterable, Protocol
+from typing import Any, Iterable, Optional, Protocol
 from agentctl.checkcoverage import covered_by, coverage_key
 from agentctl.checkfollowup import change_slug
 from agentctl.checkrecord import CheckRec
+from agentctl.shiplag import ShipLag, lag_state
 from agentctl.statefile import note_failure
 from agentctl.timefmt import iso_at
 
@@ -129,18 +130,29 @@ def _post(todo: list[dict[str, Any]], store: LogStore, shipped: ShippedKeys, sen
         sent[0] += len(batch)
 
 
-def ship(events: list[dict[str, Any]], store: LogStore, shipped: ShippedKeys, records: tuple[str, ...] = CHECK_RECORDS + (EVENT_DRIFT,)) -> dict[str, int]:
+def ship(events: list[dict[str, Any]], store: LogStore, shipped: ShippedKeys, records: tuple[str, ...] = CHECK_RECORDS + (EVENT_DRIFT,),
+         lag: Optional[ShipLag] = None, now: float = 0.0) -> dict[str, int]:
     """Post the events whose key is not noted shipped: {shipped, pending}. A store out of reach (or one that fails mid-way)
-    leaves the rest pending for the next call; the local log still holds everything."""
+    leaves the rest pending for the next call; the local log still holds everything. With `lag`, each call notes how long the
+    backlog has stood and why, for the status page (`now`, read once by the caller)."""
+    out, reason = _ship(events, store, shipped, records)
+    if lag is not None:
+        lag.write(lag_state(lag.read(), out["pending"], now, reason))
+    return out
+
+
+def _ship(events: list[dict[str, Any]], store: LogStore, shipped: ShippedKeys, records: tuple[str, ...]) -> tuple[dict[str, int], str]:
     noted = shipped.read()
     todo = [e for e in events if e["key"] not in noted]
-    if not todo or not store.available():
-        return {"shipped": 0, "pending": len(todo)}
+    if not todo:
+        return {"shipped": 0, "pending": 0}, ""
+    if not store.available():
+        return {"shipped": 0, "pending": len(todo)}, "no live ssh master for monitoring-1"
     sent = [0]
     try:
         todo = _unstored(todo, store, shipped, records)
         _post(todo, store, shipped, sent)
     except Exception as e:  # the rest waits for the next call
         note_failure("events could not be shipped to VictoriaLogs", e)
-        return {"shipped": sent[0], "pending": len(todo) - sent[0]}
-    return {"shipped": sent[0], "pending": 0}
+        return {"shipped": sent[0], "pending": len(todo) - sent[0]}, f"post failed: {str(e)[:100]}"
+    return {"shipped": sent[0], "pending": 0}, ""

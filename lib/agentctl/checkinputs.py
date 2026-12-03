@@ -5,7 +5,7 @@ import re
 from typing import Any, Callable, Iterable
 from agentctl.checkevents import LogStore, check_event, drift_red_event, ship
 from agentctl.driftredstats import DRIFT_JOB, FIXED, drift_red_row
-from agentctl.checklog import CheckLog, FileCheckLog, FileShippedKeys, read_texts
+from agentctl.checklog import CheckLog, FileCheckLog, FileShipLag, FileShippedKeys, read_texts
 from agentctl.checkvlssh import SshLogStore
 from agentctl.checkrecord import CheckRec, precheck_records
 from agentctl.core import host_role, run_cmd
@@ -38,13 +38,13 @@ def check_log_store() -> LogStore:
 def local_precheck_recorder() -> Callable[[str, str, float, str], Any]:
     """precheck_recorder over this host's check log, and the new records shipped at once while the store is reachable
     (never a failure of the precheck: the log keeps them for the next sync)."""
-    log, host, store, shipped = FileCheckLog(), host_role(), check_log_store(), FileShippedKeys()
+    log, host, store, shipped, lag = FileCheckLog(), host_role(), check_log_store(), FileShippedKeys(), FileShipLag()
 
     def record(eid: str, out: str, end: float, head: str) -> None:
         recs = precheck_records(eid, out, end, host, head)
         log.append(recs)
         try:
-            ship([check_event(r) for r in recs], store, shipped)
+            ship([check_event(r) for r in recs], store, shipped, lag=lag, now=end)
         except Exception as e:
             note_failure("precheck events not shipped", e)
     return record

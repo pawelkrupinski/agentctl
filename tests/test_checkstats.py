@@ -334,6 +334,28 @@ class EventsTest(unittest.TestCase):
         out = A.ship(events, store, noted)
         self.assertEqual((out["shipped"], out["pending"], len(noted.read())), (A.SHIP_BATCH, 3, A.SHIP_BATCH))
 
+    def test_a_backlog_that_stands_for_hours_warns_on_the_status_page_and_clears_when_shipped(self):
+        events = [{"key": f"k{i}", "record": "agentctl.check", "_time": "2026-12-03T10:00:00Z"} for i in range(3)]
+        store, noted, lag, hour = A.InMemoryLogStore(up=False), A.InMemoryShippedKeys(), A.InMemoryShipLag(), 3600.0
+        A.ship(events, store, noted, lag=lag, now=1000.0)
+        self.assertIsNone(A.lag_warning(lag.read(), 1000.0 + hour), "an hour behind is a delay, not an alarm")
+        A.ship(events, store, noted, lag=lag, now=1000.0 + 7 * hour)
+        warning = A.lag_warning(lag.read(), 1000.0 + 7 * hour) or ""
+        self.assertIn("SHIPPING BEHIND: 3 event(s)", warning)
+        self.assertIn("ssh -fN monitoring-1", warning)
+        self.assertIn("no live ssh master", warning)
+        store.up = True
+        A.ship(events, store, noted, lag=lag, now=1000.0 + 8 * hour)
+        self.assertIsNone(A.lag_warning(lag.read(), 1000.0 + 20 * hour))
+
+    def test_a_store_that_refuses_is_reported_with_its_reason_and_keeps_the_backlog(self):
+        events = [{"key": f"k{i}", "record": "agentctl.check", "_time": "2026-12-03T10:00:00Z"} for i in range(2)]
+        store, noted, lag = A.InMemoryLogStore(), A.InMemoryShippedKeys(), A.InMemoryShipLag()
+        store.fail_after = 0
+        A.ship(events, store, noted, lag=lag, now=0.0)
+        self.assertEqual((lag.read()["pending"], noted.read()), (2, set()))
+        self.assertIn("post failed: store refused", A.lag_warning(lag.read(), 7 * 3600.0) or "")
+
     def test_the_stored_text_lines_read_back_as_the_records_they_were(self):
         store = A.InMemoryLogStore()
         recs = self.synced().read()

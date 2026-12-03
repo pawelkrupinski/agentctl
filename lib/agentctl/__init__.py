@@ -95,7 +95,7 @@ MODULES = ("caches", "procrunner", "conditionregistry", "escalationtable", "pspa
            "statusmachine", "redrunview", "reportholders", "gateexplain", "gaterows", "localreport", "outsidereport",
            "cireport", "ciwhycmd", "landnotlanded", "landverdict", "landpushstep", "watchloop", "watchland",
            "watchcmd", "statusreds", "tickstate", "statussections", "status", "redstatus", "statusendpoint",
-           "statusopen", "statusserve", "statuspage", "redsubcommands", "redcommands", "landfollow",
+           "checkrecord", "checklog", "shiplag", "statusopen", "statusserve", "statuspage", "redsubcommands", "redcommands", "landfollow",
            "redtickprelude", "invariantreds", "redlease", "redenforce", "redleasedstep", "redoffered", "storeapi",
            "storecmd", "redpendingended", "redpending", "redstep", "redtickstep", "syncdispatch", "redtick",
            "redtickothers", "checkslot", "landbaselinerun", "localrun", "landbaseline", "localrecheck",
@@ -109,6 +109,6 @@ MODULES = ("caches", "procrunner", "conditionregistry", "escalationtable", "pspa
            "landuntil", "landqueued", "cliparserland", "landworktree", "slots", "cliparser", "serversteps",
            "fixertrust", "synclanding", "syncupkeep", "syncloop", "tickcmd", "processorsession", "syncprocessor",
            "serverprocessor", "cliprocessor", "clihandlersred", "vaultretry", "clihandlersstatus", "clihandlersloop",
-           "checkrecord", "checklog", "checkview", "checkcoverage", "checksync", "checkghsource",
+           "checkview", "checkcoverage", "checksync", "checkghsource",
            "checkfollowup", "checkevents", "checkvlssh", "queueevents", "queuecmd", "checkverdict", "checkinputs", "clihandlerslanding", "checkcmd", "checkanalyze", "timelinewiring",
            "clihandlersrecords", "clihandlersplain", "clihandlers", "cli")

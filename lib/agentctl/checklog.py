@@ -9,7 +9,7 @@ from typing import Any, Iterable, Optional, Protocol
 from agentctl.checkrecord import CheckRec
 from agentctl.filelock import FileLock
 from agentctl.paths import state_root
-from agentctl.statefile import note_failure
+from agentctl.statefile import note_failure, read_record, write_json
 
 
 class CheckLog(Protocol):
@@ -110,3 +110,18 @@ class FileShippedKeys:
         with FileLock(self.path + ".lock"):
             with open(self.path, "a") as f:
                 f.write("".join(k + "\n" for k in keys))
+
+
+class FileShipLag:
+    """The shipping lag note, <state root>/checkstats/ship-lag.json (read by `status`; written by every ship call)."""
+
+    def __init__(self, path: Optional[str] = None) -> None:
+        self.path = path or state_root("checkstats", "ship-lag.json")
+
+    def read(self) -> dict[str, Any]:
+        got = read_record(self.path, {})
+        return got if isinstance(got, dict) else {}
+
+    def write(self, state: dict[str, Any]) -> None:
+        os.makedirs(os.path.dirname(self.path), exist_ok=True)
+        write_json(self.path, state)

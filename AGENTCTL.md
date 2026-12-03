@@ -3246,6 +3246,7 @@ main after landing (<date>)`.
 monitoring-1 (`source:agentctl`, `record: agentctl.check` / `agentctl.check_followup` / `agentctl.drift_red`, its own
 `_time`, fields `ckey` / `change` / `covered` for LogsQL), through `checkevents.ship`: the local check log is the write buffer,
 `<state root>/checkstats/shipped.keys` notes what is stored, and a store out of reach leaves the rest pending (a replay with
+**Shipping lag is loud** (2026-12-03: the boards stayed empty, nothing said why): shipping needs a live ssh master to monitoring-1 (`ssh -O check monitoring-1`; ControlPersist 1h, so it is mostly absent and a tool never authenticates fresh). Every ship call writes `<state root>/checkstats/ship-lag.json` (`shiplag.py`); `agentctl status` prints `SHIPPING BEHIND: ...` once events have waited 6 h, naming the reason and the fix: `ssh -fN monitoring-1` (one Touch ID), then `agentctl analyze --type check` and `--type queue` ship the backlog.
 the note lost asks the store for its keys first, so nothing is posted twice). The leaf (`checkvlssh.py`) rides the shared ssh
 master (`ssh monitoring-1 curl`, only while `ssh -O check` finds one: never a fresh Touch ID prompt). `analyze --type check`
 syncs, ships, then reads the stored events (`--source auto|logs|local`; auto falls back to the local log), so the CLI and

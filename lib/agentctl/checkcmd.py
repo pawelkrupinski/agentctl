@@ -9,7 +9,7 @@
 
 import argparse
 from typing import Any, Callable, Optional
-from agentctl.checkevents import CHECK_RECORDS, InMemoryLogStore, InMemoryShippedKeys, LogStore, ShippedKeys, check_event, event_record, ship
+from agentctl.checkevents import CHECK_RECORDS, InMemoryLogStore, InMemoryShippedKeys, LogStore, ShipLag, ShippedKeys, check_event, event_record, ship
 from agentctl.checkfollowup import followup_sync
 from agentctl.checkinputs import precheck_log_records
 from agentctl.checklog import CheckLog
@@ -65,12 +65,12 @@ def _records(a: argparse.Namespace, log: CheckLog, store: LogStore, say: Callabl
 def cmd_check_analyze(a: argparse.Namespace, now: Callable[[], float], log: CheckLog, source: CheckRunSource,
                       pause: Callable[[float], Any], host: str, say: Callable[[str], Any] = print,
                       precheck_dirs: Optional[list[str]] = None, store: LogStore = InMemoryLogStore(up=False),
-                      shipped: ShippedKeys = InMemoryShippedKeys(), extra_events: Callable[[], list[dict[str, Any]]] = list) -> int:
+                      shipped: ShippedKeys = InMemoryShippedKeys(), lag: Optional[ShipLag] = None, extra_events: Callable[[], list[dict[str, Any]]] = list) -> int:
     """sync (unless --no-sync), ship what the store lacks, then the view of `--since`."""
     t = now()
     if not a.no_sync:
         say(_synced(a, t, log, source, pause, host, precheck_dirs))
-    sent = ship([check_event(r) for r in log.read(0.0)] + extra_events(), store, shipped)
+    sent = ship([check_event(r) for r in log.read(0.0)] + extra_events(), store, shipped, lag=lag, now=t)
     say(f"shipped: {sent['shipped']} event(s) to VictoriaLogs, {sent['pending']} waiting for it")
     say(_shown(a, t, _records(a, log, store, say)))
     return 0
