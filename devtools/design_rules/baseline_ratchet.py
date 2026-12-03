@@ -57,6 +57,11 @@ class Spec:
     # (sha, its `split of` value, its step's Coupling rises) -> the rises its split does not excuse; None: no split rule
     split_check: Optional[Callable[[str, List[str], List["Grown"]], List[str]]] = None
     unadmitted: Tuple[str, ...] = ()          # kinds no trailer admits a rise of (the shell gate's all, nosync's sync-use)
+    number: Callable[[str], float] = float    # how a row's value is read (the Scala ratchets' integers: a whole number or an error)
+
+    def read(self, text: str) -> "Rows":
+        """The rows of a baseline's (or a measure's) text, each value read by the spec's `number`."""
+        return parse_rows(text, self.number)
 
     @property
     def kinds(self) -> Tuple[str, ...]:
@@ -237,8 +242,8 @@ def unjustified_growth(spec: Spec, rng: str, baseline: Rows, renames: Renames) -
     found = False
     for trailer, kinds in spec.admitted.items():
         def rose(a: str, b: str, kinds: Tuple[str, ...] = kinds) -> List[str]:
-            return growth(spec, kinds, parse(a), parse(b), renames)
-        net_grew = bool(growth(spec, kinds, parse(old_text), baseline, renames))  # a step's rise counts though a later step falls it
+            return growth(spec, kinds, spec.read(a), spec.read(b), renames)
+        net_grew = bool(growth(spec, kinds, spec.read(old_text), baseline, renames))  # a step's rise counts though a later step falls it
         unjustified = trailers.unjustified_rises(rng, spec.baseline, trailer, rose, net_grew=net_grew)
         if unjustified:
             found = True
@@ -256,7 +261,7 @@ def split_values(sha: str, repo: tool_git.GitRepo) -> List[str]:
 def commit_split_refusals(spec: Spec, sha: str, values: List[str], renames: Renames, repo: tool_git.GitRepo) -> List[str]:
     """What one `split of` commit's own baseline step raised that none of its splits excuses."""
     assert spec.split_check is not None
-    old, new = (parse(trailers.text_at(rev, spec.baseline, repo)) for rev in (f"{sha}^", sha))
+    old, new = (spec.read(trailers.text_at(rev, spec.baseline, repo)) for rev in (f"{sha}^", sha))
     kinds = spec.trailers.get("Coupling", ())
     grown = [g for kind in kinds for g in grown_rows(spec, kind, old, new, renames)] if old else []
     return [f"{sha[:9]}: {why}" for why in spec.split_check(sha, values, grown)] if grown else []
@@ -291,7 +296,7 @@ def say_split_refusals(spec: Spec, ranges: List[str], renames: Renames) -> bool:
 def unadmitted_rises(spec: Spec, ranges: List[str], baseline: Rows, renames: Renames) -> List[str]:
     """`<range>: <rise>` for what each pushed range raised in the baseline in an unadmitted kind: refused, trailer or not."""
     return [f"{rng}: {g}" for rng in ranges if spec.unadmitted for old_text in [trailers.text_at(rng.split("..")[0], spec.baseline)]
-            if old_text for g in growth(spec, spec.unadmitted, parse(old_text), baseline, renames)]
+            if old_text for g in growth(spec, spec.unadmitted, spec.read(old_text), baseline, renames)]
 
 
 def say_unadmitted_rises(spec: Spec, rises: List[str]) -> bool:
@@ -323,7 +328,7 @@ def baseline_rows(spec: Spec) -> Optional[Rows]:
     """The checked-in baseline's rows; None when there is none."""
     try:
         with open(spec.baseline) as f:
-            return parse(f.read())
+            return spec.read(f.read())
     except FileNotFoundError:
         return None
 
@@ -407,7 +412,7 @@ def run(spec: Spec, command: str, current_file: str, ranges: List[str]) -> int:
     """`check` (exit 1 on a violation) or `update`; 2 on an error."""
     try:
         with open(current_file) as f:
-            current = parse(f.read())
+            current = spec.read(f.read())
         if command == "update":
             return int(not update_saying_rises(spec, current))
         return 0 if check(spec, current, ranges) else 1
