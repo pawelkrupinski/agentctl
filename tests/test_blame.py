@@ -161,6 +161,58 @@ class DriftTest(BlameBase):
         b = self.blame()
         self.assertEqual((b["state"], b["groups"][b["culprit"]]["change"]), ("confirmed", "ch-d"))
 
+    def debounced_runs(self, green, covered, red_head):
+        """Identity takes on main under the drift debounce (movies, 2026-12-03): a green run that ran the drift row at
+        `green`, green runs that left the drift rows out at each of `covered`, then a red drift run at `red_head`."""
+        takes = {"name": "leg (poland) / takes (poland)", "status": "completed", "conclusion": "success"}
+        drift = {"name": f"leg (poland) / {DRIFT_JOB}", "status": "completed", "conclusion": "success"}
+        listed = [run(40, 20, "Identity takes", "identity-takes.yml", red_head, conclusion="failure")]
+        for i, sha in enumerate(reversed(covered)):
+            listed.append(run(38 - i, 18 - i, "Identity takes", "identity-takes.yml", sha))
+            self.put(f"run-{38 - i}.json", {"jobs": [takes]})
+        listed.append(run(30, 10, "Identity takes", "identity-takes.yml", green, created="2026-10-27T06:00:00Z"))
+        self.put("run-30.json", {"jobs": [takes, drift]})
+        self.r.push()
+        self.put("runs.json", listed + [run(29, 14, "Main", "main.yml", red_head)])
+        self.put("run-40.json", {"jobs": [takes, dict(drift, conclusion="failure",
+                                                      steps=[{"name": "Run tests", "conclusion": "failure"}])],
+                                 "headSha": red_head, "url": "u", "number": 20, "status": "completed",
+                                 "conclusion": "failure", "workflowName": "Identity takes"})
+        self.put("run-40.log", f"leg (poland) / {DRIFT_JOB}\tRun tests\t2026-10-27T08:00:00Z {DRIFT_LINE}\n")
+
+    def test_a_debounced_drift_red_across_three_covered_commits_names_the_culprit(self):
+        """The drift debounce leaves the drift rows out of runs within 30 minutes of a green drift run: the red's range
+        starts at the newest run that RAN its row (never a green run that left it out), so the commit that broke it is
+        found among every commit the left-out runs covered."""
+        g = self.sha
+        a = self.land("a", {"a.txt": "a\n"})
+        b = self.land("b", {"identity/b.scala": "b\n"})
+        c = self.land("c", {"c.txt": "c\n"})
+        self.debounced_runs(g, [a, b], c)
+        self.verdicts.update({g: "pass", a: "pass", b: "fail", c: "fail"})
+        for _ in range(6):
+            self.tick()
+        bl = self.blame()
+        self.assertEqual(bl["base"], g, bl)  # not b, whose green run never ran the row
+        self.assertEqual((bl["state"], bl["groups"][bl["culprit"]]["change"]), ("confirmed", "ch-b"), bl)
+
+    def test_a_drift_red_with_no_green_run_of_its_row_in_reach_is_not_blamed(self):
+        """Past its bound of job reads with no green run that ran the row, the range has no green boundary: no blame,
+        never one from a green run that judged nothing."""
+        import agentctl.blameopen as blameopen
+        g = self.sha
+        a = self.land("a", {"a.txt": "a\n"})
+        c = self.land("c", {"c.txt": "c\n"})
+        self.debounced_runs(g, [a], c)
+        saved, blameopen.DRIFT_BOUNDARY_READS = blameopen.DRIFT_BOUNDARY_READS, 2  # the red run and the left-out one
+        try:
+            self.tick()
+        finally:
+            blameopen.DRIFT_BOUNDARY_READS = saved
+        bl = self.blame()
+        self.assertEqual(bl["state"], "none", bl)
+        self.assertIn("no green run", bl["why"])
+
     def test_while_the_culprit_is_decided_no_fixer_is_dispatched_and_the_offer_says_why(self):
         g = self.sha
         h = self.land("d", {"identity/x.scala": "x\n"})

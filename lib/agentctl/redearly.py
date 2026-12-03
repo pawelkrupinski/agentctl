@@ -27,7 +27,7 @@ def early_opened(it: dict[str, Any], acts: list[str], *, inbox: InboxSink) -> di
 
 
 def early_attach(store: Any, it: dict[str, Any], ob: dict[str, Any], repo: str | None, o_r: str, t: float,
-                 acts: list[str]) -> dict[str, Any]:
+                 acts: list[str], *, run_jobs: Any = None) -> dict[str, Any]:
     """An early red observed again: by its run's completed verdict (SETTLED), or by a later job failing the same way
     (one red: red_attach_obs adds the job; its holder told)."""
     d = it["data"]
@@ -38,7 +38,7 @@ def early_attach(store: Any, it: dict[str, Any], ob: dict[str, Any], repo: str |
         if more:
             early_tell(store, d, f"also failing the same way now: {', '.join(more)}")
         return it
-    acts += early_settle(store, it, ob, repo, o_r, t, f"run #{ob['run'].get('number')} failed so")
+    acts += early_settle(store, it, ob, repo, o_r, t, f"run #{ob['run'].get('number')} failed so", run_jobs=run_jobs)
     return dict(store.item("red", it["id"]))
 
 
@@ -58,13 +58,13 @@ def early_unobserved(store: Any, it: dict[str, Any], obs: dict[str, Any] | None,
 
 
 def early_settle(store: Any, it: dict[str, Any], ob: dict[str, Any], repo: str | None, o_r: str, t: float,
-                 why: str) -> list[str]:
+                 why: str, *, run_jobs: Any = None) -> list[str]:
     """The run completed failing: the early red is the run's verdict from now on -- `early` cleared, its culprit
     search opened now from the completed observation (red_culprit_search), its holder told."""
     d = it["data"]
     upd: dict[str, Any] = {"early": None, "early_settled": {**(d.get("early") or {}), "at": t, "why": why}}
     if ob:
-        upd.update(red_culprit_search(store, dict(ob, early=None), repo, t, o_r))
+        upd.update(red_culprit_search(store, dict(ob, early=None), repo, t, o_r, run_jobs=run_jobs))
     store.update_item("red", it["id"], it["version"], upd)
     early_tell(store, d, f"run #{(d.get('early') or {}).get('number')} completed: {why}")
     return [f"settled early red {red_what(d)}: {why}"]

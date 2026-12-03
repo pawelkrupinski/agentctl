@@ -8,15 +8,16 @@ from agentctl.repos import RED_PRIMARY
 from agentctl.redrepos import red_gate_flows, red_identity, red_is_other
 from agentctl.runsigs import classifier_version, run_sigs
 from agentctl.redrecord import red_active, red_obs_for
-from agentctl.blameopen import blame_open, culprit_of
+from agentctl.blameopen import blame_open, culprit_of, drift_judged_runs
 from agentctl.redunits import red_obs_of_units, red_units, sigs_no_verdict
 from agentctl.redauthors import red_authors
 from agentctl.runresolve import resolve_run
 
 
-def red_open(store, ob, repo, t, o_r=None):
+def red_open(store, ob, repo, t, o_r=None, *, run_jobs=None):
     """A new red item (state red) from its first observation; its author recorded from the change that landed it. o_r:
-    its repo (red_repo_key already in ob's key); the primary's reds carry none."""
+    its repo (red_repo_key already in ob's key); the primary's reds carry none. run_jobs(o_r, run id): a run's jobs, for a
+    drift red's boundaries (drift_judged_runs); None reads none."""
     key = ob["key"]
     iid, n = key, 1
     while store.item("red", iid) is not None:  # an earlier spell of the same red is terminal: a new item
@@ -34,16 +35,21 @@ def red_open(store, ob, repo, t, o_r=None):
             data["author"] = red_author(repo, store, ob, t)
         except (Exception, SystemExit) as e:
             print_error(f"red: no author for {key} ({str(e)[:120]})")
-    data.update(red_culprit_search(store, ob, repo, t, o_r))
+    data.update(red_culprit_search(store, ob, repo, t, o_r, run_jobs=run_jobs))
     return store.put_item("red", iid, "red", data)
 
 
-def red_culprit_search(store, ob, repo, t, o_r):
+def red_culprit_search(store, ob, repo, t, o_r, *, run_jobs=None):
     """{culprit, blame} of a red opened from observation ob: THE CULPRIT (blame.py) searched from a completed run's
     verdict -- a gate test red only. An EARLY red (redearly.py: its run still in progress) gets none: it carries its
-    `early`, and early_settle opens the search when its run completes failing."""
+    `early`, and early_settle opens the search when its run completes failing. A drift red's range is read over the
+    runs that ran its row (drift_judged_runs: run_jobs reads a run's jobs)."""
     if ob.get("early"):
         return {"early": ob["early"], "culprit": None, "blame": None}
+    try:
+        ob = dict(ob, runs_list=drift_judged_runs(o_r or RED_PRIMARY, ob, run_jobs))
+    except (Exception, SystemExit) as e:  # an unread job list: the red's own runs, as before the debounce
+        print_error(f"red open: drift boundaries unread ({str(e)[:160]})")
     out = {}
     try:
         if ob["kind"] == "test" and ob["red_kind"] in ("gate", "outside"):

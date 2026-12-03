@@ -8,7 +8,7 @@ from agentctl.core import git, remote
 from agentctl.workflows import job_inner
 from agentctl.gitrepo import commit_known, is_ancestor
 from agentctl.repos import RED_PRIMARY
-from agentctl.ciwhy import decided_runs, streak_runs
+from agentctl.ciwhy import decided_runs, is_decided, streak_runs
 from agentctl.lander import commit_keys
 from agentctl.landerindex import lander_index, lander_of_commit, lander_records
 
@@ -93,6 +93,45 @@ def blame_kind(o_r, d):
     if d.get("workflow") in CONVERGENCE_FLOWS:
         return "drift" if jobs and all(is_drift_job(j) for j in jobs) else None
     return "checks" if o_r == RED_PRIMARY else "run"
+
+
+# THE DEBOUNCED DRIFT ROWS (movies 2026-12-03, identity-no-drift.md "The drift legs' cost"): Identity takes on main
+# leaves its takes-drift rows out of a run within 30 minutes of a green drift run (and the drift skip gate leaves out a
+# country's), so a run that decided may never have run the red's drift row. Such a run is no boundary of the red's
+# range: its green says nothing of the row, and its red is another check's. The red's range runs from the newest run
+# that RAN the row and passed, over every commit the left-out runs covered.
+DRIFT_BOUNDARY_READS = 12  # the decided runs whose jobs are read for the newest that ran the red's row
+
+
+def ran_row(jobs: Any, rows: Any) -> bool:
+    """Whether a run's `jobs` hold one of the drift `rows` (inner names) run to a verdict."""
+    return any(job_inner(str(j.get("name") or "")) in rows and j.get("conclusion") in ("success", "failure", "timed_out")
+               for j in jobs or [])
+
+
+def drift_judged_runs(o_r: Any, ob: Any, run_jobs: Any) -> Any:
+    """ob's runs (newest first) for a drift red, less every decided run that did not run the red's own drift row --
+    up to the newest green run that did (run_jobs(o_r, run id) reads a run's jobs). Past DRIFT_BOUNDARY_READS reads with
+    no such green run the list ends there: no green boundary, so no blame (never one from a run that judged nothing).
+    Any other red's runs are ob's own."""
+    runs = ob.get("runs_list") or []
+    if run_jobs is None or blame_kind(o_r, ob) != "drift":
+        return runs
+    rows = {job_inner(str(j)) for j in ob.get("jobs") or [ob.get("job")] if j}
+    kept, reads = [], 0
+    for i, r in enumerate(runs):
+        if not is_decided(r):
+            kept.append(r)
+            continue
+        if reads >= DRIFT_BOUNDARY_READS:
+            return kept
+        reads += 1
+        if not ran_row(run_jobs(o_r, r.get("databaseId")), rows):
+            continue
+        kept.append(r)
+        if r.get("conclusion") == "success":
+            return kept + runs[i + 1:]
+    return kept
 
 
 class NoBlame(Exception):

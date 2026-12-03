@@ -24,9 +24,9 @@ def tick_open_reds(store: Any, o_r: Any, repo: Any, t: Any, obs: Any, acts: Any,
 def open_observed(store: Any, o_r: Any, repo: Any, t: Any, key: Any, ob: Any, active: Any, settled_of: Any, acts: Any, *, clock: TimeSource, retired: dict[Any, Any], runs: RunsReader, inbox: InboxSink) -> Any:
     it = active.get(key)
     if it:
-        active[key] = red_attach_obs(store, early_attach(store, it, ob, repo, o_r, t, acts), ob)
+        active[key] = red_attach_obs(store, early_attach(store, it, ob, repo, o_r, t, acts, run_jobs=runs.run_jobs), ob)
     elif (key, str(ob["run"].get("databaseId"))) not in settled_of() \
             and not red_retired(o_r, {"red_kind": ob["red_kind"], "workflow": ob["workflow"],
                                       "last_run": ob["run"], "jobs": ob["jobs"]}, t,
                                       runs=runs, clock=clock, retired=retired):
-        active[key] = early_opened(red_open(store, ob, repo, t, o_r), acts, inbox=inbox)  # a retired check's run opens no red
+        active[key] = early_opened(red_open(store, ob, repo, t, o_r, run_jobs=runs.run_jobs), acts, inbox=inbox)  # a retired check's run opens no red
