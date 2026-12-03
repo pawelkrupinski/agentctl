@@ -80,7 +80,8 @@ def stale_problems(repo: str, main_ref: str = "origin/main") -> list[str]:
     return check_range(repo, main_ref, "HEAD", [], 0)
 
 
-def push_under_lock() -> int:
+def sync_with_main() -> int:
+    """Fetch and rebase onto origin/main and hold the result to prepush-check: 0 when HEAD may be pushed, else 1 (said)."""
     if git("fetch", "-q", "origin", "main").returncode:
         print("selfpush: NOT PUSHED -- git fetch origin main failed")
         return 1
@@ -97,6 +98,11 @@ def push_under_lock() -> int:
     problems = stale_problems(os.getcwd())
     if problems:
         print("selfpush: NOT PUSHED -- prepush-check refused:\n  " + "\n  ".join(problems))
+    return 1 if problems else 0
+
+
+def push_under_lock() -> int:
+    if sync_with_main():
         return 1
     os.environ["AGENTCTL_SELFPUSH"] = "1"
     if git("push", "origin", "HEAD:main").returncode:
