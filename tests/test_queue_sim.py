@@ -126,9 +126,9 @@ class GeneratedOverlapTest(unittest.TestCase):
     seeds 0-19, 4 check trees: before, mean 8.2 ticks from queued to landed, max 18 (one at a time, whatever the trees);
     after, mean 5.3, max 11."""
 
-    def run_seeds(self, seeds, script=None, trees=4):
-        sims = [queue_sim.Sim(seed, calm=True, trees=trees, script=list(script or queue_sim.BASELINES_2026_11_19)).run()
-                for seed in seeds]
+    def run_seeds(self, seeds, script=None, trees=4, profile=None):
+        sims = [queue_sim.Sim(seed, calm=True, trees=trees, script=list(script or queue_sim.BASELINES_2026_11_19),
+                              profile=profile).run() for seed in seeds]
         self.assertEqual(failures(sims), [])
         return sims
 
@@ -144,7 +144,7 @@ class GeneratedOverlapTest(unittest.TestCase):
 
     def test_the_six_changes_land_sooner(self):
         import statistics
-        sims = self.run_seeds(range(20))
+        sims = self.run_seeds(range(20), profile={"baseline_hold": True})  # the registry as declared until 2026-12-03
         waits = [w for sim in sims for w in queue_sim.landing_waits(sim).values()]
         self.assertLessEqual(max(waits), 12, "before: 18 ticks, the six one at a time")
         self.assertLess(statistics.mean(waits), 6.5, "before: 8.2 ticks")
@@ -567,8 +567,8 @@ MUTATIONS = {
         '        note_hold(st, e, "batch", f"its push waits for batch {first[\'id\']} ({first[\'state\']}), which it is not in", t,\n'
         '                  batch=first["id"])\n', "", "chaoshold"),
     "generated files are no overlap": (
-        "        shared = held_files(repo, shared, strict)\n",
-        "", "nobatchgen"),
+        "    shared = held_files(repo, both, strict)\n",
+        "    shared = both  # MUTATION\n", "nobatchgen"),
     # (11) the combined tree pushed unverified: main moved with no file overlap, and no verify round ran
     "a moved main's combined tree is verified": (
         "        if why is not None or tree_hook:  # a new round, not an attempt",
