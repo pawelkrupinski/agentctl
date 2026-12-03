@@ -423,6 +423,84 @@ class QueueEventsTest(unittest.TestCase):
         self.assertEqual(A.runner_label({"labels": ["self-hosted", "Linux", "movies-measure"]}), "movies-measure")
 
 
+class FakePost:
+    """The HTTPS leaf's fake: answers the queued statuses (an OSError instance is raised), records each request."""
+
+    def __init__(self, *answers):
+        self.answers, self.requests = list(answers), []
+
+    def __call__(self, url, body, headers):
+        self.requests.append((url, body, headers))
+        a = self.answers.pop(0) if self.answers else 200
+        if isinstance(a, Exception):
+            raise a
+        return a
+
+
+class HttpsInsertStoreTest(unittest.TestCase):
+    EVENTS = [{"key": f"k{i}", "record": "agentctl.check", "_time": "2026-12-03T10:00:00Z"} for i in range(3)]
+
+    def store(self, *answers, reads_up=False):
+        post, pauses = FakePost(*answers), []
+        return A.HttpsInsertStore(post, "tok-123", A.InMemoryLogStore(up=reads_up), pauses.append), post, pauses
+
+    def test_it_posts_json_lines_with_the_bearer_token_and_the_stream_fields_and_needs_no_ssh(self):
+        store, post, _ = self.store()
+        noted = A.InMemoryShippedKeys()
+        out = A.ship(self.EVENTS, store, noted)
+        self.assertEqual(out, {"shipped": 3, "pending": 0})
+        url, body, headers = post.requests[0]
+        self.assertEqual(url, "https://logs.kinowo.net/insert/jsonline?_stream_fields=source,record&_time_field=_time&_msg_field=_msg")
+        self.assertEqual(headers["Authorization"], "Bearer tok-123")
+        self.assertEqual([json.loads(x)["key"] for x in body.decode().splitlines()], ["k0", "k1", "k2"])
+        self.assertEqual(noted.read(), {"k0", "k1", "k2"})
+
+    def test_a_401_keeps_the_backlog_notes_the_reason_and_is_not_retried(self):
+        store, post, pauses = self.store(401)
+        noted, lag = A.InMemoryShippedKeys(), A.InMemoryShipLag()
+        out = A.ship(self.EVENTS, store, noted, lag=lag, now=5.0)
+        self.assertEqual(out, {"shipped": 0, "pending": 3})
+        self.assertEqual((len(post.requests), pauses, noted.read()), (1, [], set()))
+        self.assertIn("token refused", lag.read()["reason"])
+
+    def test_a_5xx_is_retried_after_a_pause_and_then_stored(self):
+        store, post, pauses = self.store(503, 502, 200)
+        out = A.ship(self.EVENTS, store, A.InMemoryShippedKeys())
+        self.assertEqual((out, len(post.requests), pauses), ({"shipped": 3, "pending": 0}, 3, [2.0, 4.0]))
+
+    def test_an_outage_that_outlasts_the_retries_keeps_the_backlog(self):
+        store, post, _ = self.store(500, OSError("unreachable: timed out"), 504)
+        noted, lag = A.InMemoryShippedKeys(), A.InMemoryShipLag()
+        out = A.ship(self.EVENTS, store, noted, lag=lag, now=5.0)
+        self.assertEqual((out, len(post.requests), noted.read()), ({"shipped": 0, "pending": 3}, 3, set()))
+        self.assertIn("post failed", lag.read()["reason"])
+        out = A.ship(self.EVENTS, self.store()[0], noted)  # the next call posts what waited
+        self.assertEqual(out, {"shipped": 3, "pending": 0})
+
+    def test_a_413_is_final_and_names_the_status(self):
+        store, post, _ = self.store(413)
+        with self.assertRaises(OSError) as cm:
+            store.insert(self.EVENTS)
+        self.assertIn("HTTP 413", str(cm.exception))
+        self.assertEqual(len(post.requests), 1)
+
+    def test_reads_stay_on_the_ssh_store(self):
+        store, _, _ = self.store(reads_up=False)
+        self.assertFalse(store.available())
+        self.assertTrue(store.can_insert())
+
+    def test_the_token_comes_from_the_environment_first_then_the_vault_and_never_from_nowhere(self):
+        self.assertEqual(A.vl_token(" env-tok\n", lambda: "vault"), "env-tok")
+        self.assertEqual(A.vl_token("", lambda: "vault\n"), "vault")
+        self.assertIsNone(A.vl_token("", lambda: None))
+        self.assertIsNone(A.vl_token("", lambda: ""))
+
+    def test_a_replay_with_no_note_and_no_ssh_posts_instead_of_waiting(self):
+        store, post, _ = self.store(reads_up=False)
+        out = A.ship(self.EVENTS, store, A.InMemoryShippedKeys())
+        self.assertEqual(out["shipped"], 3)
+
+
 class SshStoreTest(unittest.TestCase):
     def store(self, rc=0, out=""):
         calls = []

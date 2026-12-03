@@ -104,6 +104,7 @@ adapter	py	lib/agentctl/knobread.py	env
 adapter	py	lib/agentctl/checklog.py	files
 adapter	py	lib/agentctl/checkghsource.py	process
 adapter	py	lib/agentctl/checkvlssh.py	process
+adapter	py	lib/agentctl/checkvlhttp.py	network
 #
 # Distance D, where abstractions exist: the one package of modules.
 distance	py	lib/agentctl

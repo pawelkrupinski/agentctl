@@ -13,11 +13,11 @@ from agentctl.queuecmd import cmd_queue_analyze
 
 def analyze_check(a: Any, store: Any, clock: Clock) -> int:
     """`--type check`: GitHub through `gh` into this host's check log, shipped, then shown."""
-    return cmd_check_analyze(a, clock.time, FileCheckLog(), GhCheckRunSource(clock.sleep), clock.sleep, host_role(), store=check_log_store(),
+    return cmd_check_analyze(a, clock.time, FileCheckLog(), GhCheckRunSource(clock.sleep), clock.sleep, host_role(), store=check_log_store(clock.sleep),
                              shipped=FileShippedKeys(), lag=FileShipLag(), extra_events=lambda: drift_events(store.items("red"), clock.time()))
 
 
 def analyze_queue(a: Any, store: Any, clock: Clock) -> int:
     """`--type queue`: the store's waiting, shipped, then shown."""
-    return cmd_queue_analyze(a, store, clock.time(), check_log_store(), FileShippedKeys(), FileShipLag())
+    return cmd_queue_analyze(a, store, clock.time(), check_log_store(clock.sleep), FileShippedKeys(), FileShipLag())
 

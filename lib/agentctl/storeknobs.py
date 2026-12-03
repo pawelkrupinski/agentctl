@@ -181,6 +181,14 @@ def knob_stats_url() -> str:
     return env_text("AGENTCTL_STATS_URL")  # the stats collector's URL
 
 
+def knob_vl_token() -> str:
+    return env_text("AGENTCTL_VL_TOKEN")  # the bearer token of the fleet's write-only VictoriaLogs door (the vault's movies AGENTCTL_VL_TOKEN)
+
+
+def knob_vl_url() -> str:
+    return env_text("AGENTCTL_VL_URL")  # the write door's base URL (default https://logs.kinowo.net)
+
+
 def knob_store_secret() -> str:
     return env_text("AGENTCTL_STORE_SECRET")  # the store's shared secret (default: the built-in one)
 

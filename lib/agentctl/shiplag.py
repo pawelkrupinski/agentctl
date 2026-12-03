@@ -1,8 +1,9 @@
 # agentctl, part `shiplag`: THE SHIPPING LAG NOTE -- how long events have waited for VictoriaLogs and why, written by every ship call, read by `agentctl status`, which warns once a backlog stands for hours
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's only.
 #
-# Shipping needs a live ssh master to monitoring-1 (checkvlssh.py: a fresh ssh is a Touch ID prompt, so never made by a tool). With
-# none, nothing ships and, before this note, nothing said so: the 2026-12-03 board stayed empty while `analyze` printed "0 shipped".
+# Shipping needs the write token (checkvlhttp.py: HTTPS to logs.kinowo.net, no ssh) or, failing that, a live ssh master to
+# monitoring-1 (checkvlssh.py: a fresh ssh is a Touch ID prompt, so never made by a tool). With neither, nothing ships and,
+# before this note, nothing said so: the 2026-12-03 board stayed empty while `analyze` printed "0 shipped".
 
 from typing import Any, Optional, Protocol
 
@@ -43,4 +44,4 @@ def lag_warning(state: dict[str, Any], now: float, hours: float = LAG_ALERT_HOUR
     if not state.get("pending") or since is None or now - float(since) < hours * 3600:
         return None
     return (f"SHIPPING BEHIND: {state['pending']} event(s) not in VictoriaLogs for {(now - float(since)) / 3600:.0f} h "
-            f"({state.get('reason') or 'unknown'}); open the ssh master with `ssh -fN monitoring-1` (one Touch ID) and run `agentctl analyze --type check`")
+            f"({state.get('reason') or 'unknown'}); unlock the vault (`secrets unlock movies`: AGENTCTL_VL_TOKEN) or open the ssh master with `ssh -fN monitoring-1` (one Touch ID), then run `agentctl analyze --type check`")

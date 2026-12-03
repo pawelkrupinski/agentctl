@@ -3,6 +3,8 @@
 #
 # The laptop has no route to the fleet's private 10.20.0.11:9428 and logs.kinowo.net publishes `/select` behind a Google
 # login only, so reads and writes go through `ssh monitoring-1 curl` (the documented path: identity-investigation skill).
+# WRITES PREFER HTTPS (checkvlhttp.HttpsInsertStore, chosen by checkinputs.check_log_store whenever a token is at hand); this
+# leaf posts only as the fallback when none is, and always serves the reads.
 # NEVER A FRESH AUTHENTICATION (the owner's rule: every Touch ID-gated ssh is a prompt): the store is `available` only while
 # `ssh -O check` finds a live ControlMaster, and each call then rides it.
 
@@ -26,6 +28,12 @@ class SshLogStore:
 
     def available(self) -> bool:
         return bool(self.run(["ssh", "-O", "check", self.host], timeout=10).returncode == 0)
+
+    def can_insert(self) -> bool:
+        return self.available()
+
+    def down_reason(self) -> str:
+        return "no live ssh master for monitoring-1 and no AGENTCTL_VL_TOKEN"
 
     def insert(self, lines: list[dict[str, Any]]) -> None:
         body = "\n".join(json.dumps(x, sort_keys=True) for x in lines)

@@ -4,8 +4,8 @@
 # The owner (2026-12-03): "EVENTS go to VictoriaLogs: one JSON line per check run, refusal, follow-up classification",
 # "keep in grafana or victoria logs, whichever makes more sense ... locally acceptable but online is better". THE STORE is
 # the fleet's own VictoriaLogs on monitoring-1 (the one every host's vector ships to, Grafana's `victorialogs` datasource);
-# the laptop has no route to it but ssh, so the leaf (checkvlssh.py) posts through the shared ssh master, and ONLY while a
-# master is up (a fresh ssh is a Touch ID prompt). THE LOCAL LOG IS THE WRITE BUFFER: a record is appended there first; an
+# the laptop has no route to it but ssh, so reads go through the shared ssh master (checkvlssh.py, ONLY while one is up: a
+# fresh ssh is a Touch ID prompt) and, since 2026-12-04, WRITES go over HTTPS with a bearer token (checkvlhttp.py: no master). THE LOCAL LOG IS THE WRITE BUFFER: a record is appended there first; an
 # event is shipped when the store is reachable and its key is then noted in the shipped-keys file, so a store that was out
 # of reach costs a delay, and a replay after losing the note is made idempotent by asking the store which keys it holds.
 
@@ -27,10 +27,15 @@ EVENT_ONLY = ("record", "source_of", "_time", "_msg", "_stream", "_stream_id", "
 
 
 class LogStore(Protocol):
-    """The store events are kept in: `available` says whether a post or a query can be made now without a prompt, `events`
-    the stored events of the named records at or after `since` (fields as text, as VictoriaLogs returns them)."""
+    """The store events are kept in: `can_insert` says whether a post can be made now without a prompt (`down_reason` why
+    not), `available` whether a QUERY can (reads ride the ssh master: `/select` is behind a Google login), `events` the
+    stored events of the named records at or after `since` (fields as text, as VictoriaLogs returns them)."""
 
     def available(self) -> bool: ...
+
+    def can_insert(self) -> bool: ...
+
+    def down_reason(self) -> str: ...
 
     def insert(self, lines: list[dict[str, Any]]) -> None: ...
 
@@ -53,6 +58,12 @@ class InMemoryLogStore:
 
     def available(self) -> bool:
         return self.up
+
+    def can_insert(self) -> bool:
+        return self.up
+
+    def down_reason(self) -> str:
+        return "no live ssh master for monitoring-1"
 
     def insert(self, lines: list[dict[str, Any]]) -> None:
         if self.fail_after is not None and len(self.lines) >= self.fail_after:
@@ -114,7 +125,7 @@ def drift_red_event(row: dict[str, Any], red_id: str) -> dict[str, Any]:
 def _unstored(todo: list[dict[str, Any]], store: LogStore, shipped: ShippedKeys, records: tuple[str, ...]) -> list[dict[str, Any]]:
     """The events to post: with no key noted yet (a first run, or the note lost) the store is asked which it holds, noted, and
     those left out, so a replay posts nothing twice."""
-    if shipped.read():
+    if shipped.read() or not store.available():  # reads need the ssh master: without one a replay may double a line
         return todo
     held = {str(x.get("key")) for x in store.events(records, 0.0)}
     shipped.add(held)
@@ -146,8 +157,8 @@ def _ship(events: list[dict[str, Any]], store: LogStore, shipped: ShippedKeys, r
     todo = [e for e in events if e["key"] not in noted]
     if not todo:
         return {"shipped": 0, "pending": 0}, ""
-    if not store.available():
-        return {"shipped": 0, "pending": len(todo)}, "no live ssh master for monitoring-1"
+    if not store.can_insert():
+        return {"shipped": 0, "pending": len(todo)}, store.down_reason()
     sent = [0]
     try:
         todo = _unstored(todo, store, shipped, records)
