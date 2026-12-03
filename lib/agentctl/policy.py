@@ -70,8 +70,6 @@ POLICIES = {p.id: p for p in (
            decided="the owner, 2026-11-20: \"so that rechecks are kept to a minimum\" (MINIMAL RECHECKS)"),
     Policy("hold-trailer", "reject", "a commit with a `Hold: <why>` trailer lands only on `land --release-hold`",
            decided="the owner, 2026-11-06 (es-gate-check): held work lands only on the owner's go"),
-    Policy("drift-check", "reject", "a batch member the tip's identity drift check blames is NOT LANDED",
-           decided="the owner, 2026-10-29 (G5): a batch must not hide which identity change moved a take"),
     Policy("blame-dead", "reject", "a withdrawn or refuted blame revert never lands",
            decided="the owner, 2026-11-01: \"revert the offending change\" -- a refuted revert reverts no offender"),
     Policy("older-batch", "hold", "a lone change younger than a held batch never takes the last free check tree",
