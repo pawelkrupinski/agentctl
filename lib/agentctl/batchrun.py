@@ -1,12 +1,14 @@
 # agentctl, part `batchrun`: a batch's check: its tip assembled in a check tree, run remotely or here, bisected when it fails
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
+from functools import partial
 from agentctl.statefile import read_text_or
 from agentctl.core import host_role, remote
 from agentctl.repos import precheck_hook
 from agentctl.queue import VERIFY_MODE
 from agentctl.checkrun import remote_check, remote_checks_supported
 from agentctl.batchlocal import local_batch_check
+from agentctl.runnerwait import runner_wait_alert
 from agentctl.ports import InboxSink
 
 
@@ -38,16 +40,17 @@ def batch_check(repo, d, tree, base, tip, clock, st, cls="check", depth: str = "
     mode = {"full": BATCH_FULL_MODE, "verify": VERIFY_MODE, "red": RED_PRECHECK_MODE}.get(depth) or batch_mode(hook)
     rng_base = (range_base or base) if depth == "verify" else base
     if host_role() == "server" and remote_checks_supported(tree):  # ci-runner: the CI check tier (owner decision 1)
-        return _remote_batch_check(repo, tip, base, rng_base, mode, depth, cls, clock, st, runs)
+        return _remote_batch_check(repo, tip, base, rng_base, mode, depth, cls, clock, st, runs, inbox)
     return local_batch_check(repo, d, tree, base, tip, rng_base, hook, mode, cls, machine=machine, inbox=inbox)
 
 
-def _remote_batch_check(repo, tip, base, rng_base, mode, depth, cls, clock, st, runs):
+def _remote_batch_check(repo, tip, base, rng_base, mode, depth, cls, clock, st, runs, inbox: InboxSink):
     """The batch's check on CI. (a push batch's branch: check/verify-<range base>-batch-<tip>, the workflow's
     --verify-only <range base>..HEAD)"""
     e = {"id": f"batch-{tip[:10]}", "head": tip, **({"full_base": rng_base} if depth == "verify" else {})}
     # a gate red's fix in it (cls red): check/red-<...>, the lane ci-runner serves first, as a lone fix's check
-    ok, out = remote_check(repo, e, base, tip, mode, clock, st, red=cls == "red")
+    ok, out = remote_check(repo, e, base, tip, mode, clock, st, red=cls == "red",
+                           notice=partial(runner_wait_alert, store=st, inbox=inbox))
     if runs is not None and e.get("remote_run"):
         runs[tip] = e["remote_run"]
     return (ok, out, False) if ok is not None else (False, out, True)

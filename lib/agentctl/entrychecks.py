@@ -3,12 +3,14 @@
 
 import os
 import time
+from functools import partial
 from typing import Any
 from agentctl.core import host_role, remote, spawn_tool
 from agentctl.waitingdir import wlog
 from agentctl.storetoken import detached_env
 from agentctl.checkrun import remote_check, remote_checks_supported, remote_matches
 from agentctl.entrylocalchecks import local_entry_checks
+from agentctl.runnerwait import runner_wait_alert
 from agentctl.ports import InboxSink
 
 
@@ -28,13 +30,13 @@ def run_entry_checks(repo, d, e, tree, base, head, mode, cls, log_path, clock, s
     """(ok, output, where) of the change's checks: on the CI tier when the repo has the remote check workflow (owner
     decision 1; the reconciler is ci-runner's, the laptop runs no checks since its tick went), else in the tree,
     admitted by the governor. ok None: stalled."""
-    got = remote_entry_checks(repo, d, e, tree, base, head, mode, cls, clock, st, own)
+    got = remote_entry_checks(repo, d, e, tree, base, head, mode, cls, clock, st, own, inbox)
     return got if got is not None else local_entry_checks(st, repo, d, e, tree, base, head, mode, cls, log_path,
                                                                   machine=machine, inbox=inbox)
 
 
 def remote_entry_checks(repo: Any, d: Any, e: Any, tree: Any, base: Any, head: Any, mode: Any, cls: Any, clock: Any, st: Any,
-                        own: Any) -> Any:
+                        own: Any, inbox: InboxSink) -> Any:
     """run_entry_checks' answer from the CI tier, or None when the checks run here (no remote workflow, or its run gave
     no verdict and this machine may check)."""
     adopted = remote_matches(e, base, head, mode)
@@ -42,7 +44,8 @@ def remote_entry_checks(repo: Any, d: Any, e: Any, tree: Any, base: Any, head: A
     if not (adopted or remote_checks_supported(tree)):
         return None
     wlog(d, f"{e['id']}: checks on {why}")
-    ok, out = remote_check(repo, e, base, head, mode, clock, st, own, red=cls == "red")
+    ok, out = remote_check(repo, e, base, head, mode, clock, st, own, red=cls == "red",
+                           notice=partial(runner_wait_alert, store=st, inbox=inbox))
     if ok is not None:
         return ok, out, f"on ci-runner ({why})"
     if not checks_here():

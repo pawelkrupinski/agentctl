@@ -871,7 +871,7 @@ class QueueTest(WaitingTest):
         eid, _ = self.queued(wt)
         seen = []
 
-        def remote(repo, e, base, head, mode, clock, st, own=None, red=False):
+        def remote(repo, e, base, head, mode, clock, st, own=None, red=False, notice=None):
             seen.append((base, head, mode))
             e["remote_run"] = 4242
             return True, "precommit-check.yml run 4242 (#77): success"
@@ -889,7 +889,7 @@ class QueueTest(WaitingTest):
         os.remove(self.pushes)
         wt, _ = self.agent("a", "web/src/main/A.scala", "a\n")
         eid, _ = self.queued(wt)
-        A.remote_check = lambda repo, e, base, head, mode, clock, st, own=None, red=False: (None, "no run started")
+        A.remote_check = lambda repo, e, base, head, mode, clock, st, own=None, red=False, notice=None: (None, "no run started")
         saved = A.checks_here
         A.checks_here = lambda: True  # the laptop: its own tools
         self.addCleanup(setattr, A, "checks_here", saved)
@@ -905,7 +905,7 @@ class QueueTest(WaitingTest):
         os.remove(self.pushes)
         wt, _ = self.agent("a", "web/src/main/A.scala", "a\n")
         eid, _ = self.queued(wt)
-        A.remote_check = lambda repo, e, base, head, mode, clock, st, own=None, red=False: (None, "push of check/x failed: remote: boom")
+        A.remote_check = lambda repo, e, base, head, mode, clock, st, own=None, red=False, notice=None: (None, "push of check/x failed: remote: boom")
         self.check(eid, rounds=1)  # the tests run as ci-runner (AGENTCTL_ROLE=server)
         self.assertEqual(self.calls_of("--range"), [], "nothing checked in a ci-runner tree")
         self.assertEqual(self.pushed(), [])
@@ -971,7 +971,7 @@ class QueueTest(WaitingTest):
         wt, _ = self.agent("a", "web/src/main/A.scala", "a\n", msg="a: one")
         eid, _ = self.queued(wt)
         saved_check = A.remote_check
-        A.remote_check = lambda repo, e, base, head, mode, clock, st, own=None, red=False: (False, out)
+        A.remote_check = lambda repo, e, base, head, mode, clock, st, own=None, red=False, notice=None: (False, out)
         self.addCleanup(setattr, A, "remote_check", saved_check)
         self.check(eid, rounds=1)
         d, _c, _w = A.waiting_state(self.r.path)
@@ -1092,7 +1092,7 @@ class QueueTest(WaitingTest):
         self.assertTrue(ok, out)
         self.assertIn(("DELETE", "git/refs/heads/check/fast-batch-x"), calls)  # the branch names the mode for the workflow
         seen, saved = [], (A.remote_check, A.remote_checks_supported, A.precheck_hook, A.batch_mode)
-        A.remote_check = lambda repo, e, base, tip, mode, clock, st, own=None, red=False: seen.append((e["id"], mode)) or (True, "ok")
+        A.remote_check = lambda repo, e, base, tip, mode, clock, st, own=None, red=False, notice=None: seen.append((e["id"], mode)) or (True, "ok")
         A.remote_checks_supported = lambda tree: True
         A.precheck_hook = lambda tree: "/hook"
         A.batch_mode = lambda hook: "--fast-only"
@@ -1109,7 +1109,7 @@ class QueueTest(WaitingTest):
         seen, saved = [], (A.remote_check, A.remote_checks_supported, A.precheck_hook, A.batch_mode)
         self.addCleanup(lambda: [setattr(A, n, v) for n, v in zip(
             ("remote_check", "remote_checks_supported", "precheck_hook", "batch_mode"), saved)])
-        A.remote_check = lambda repo, e, base, tip, mode, clock, st, own=None, red=False: seen.append((e["id"], red)) or (True, "ok")
+        A.remote_check = lambda repo, e, base, tip, mode, clock, st, own=None, red=False, notice=None: seen.append((e["id"], red)) or (True, "ok")
         A.remote_checks_supported = lambda tree: True
         A.precheck_hook = lambda tree: "/hook"
         A.batch_mode = lambda hook: "--fast-only"
@@ -1720,7 +1720,7 @@ class RemotePickupTest(QueueTest):
         other, _ = self.agent("b", "worker/src/main/B.scala", "b\n", msg="b: two")
         sh(other, "git", "push", "-q", "origin", "HEAD:main")
         saved_rc = A.remote_check
-        A.remote_check = lambda repo, e_, base, head, mode, clock, st, own=None, red=False: (True, "precommit-check.yml: success")
+        A.remote_check = lambda repo, e_, base, head, mode, clock, st, own=None, red=False, notice=None: (True, "precommit-check.yml: success")
         self.addCleanup(setattr, A, "remote_check", saved_rc)
         seen = []
         real = A.run_entry_checks

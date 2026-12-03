@@ -350,6 +350,43 @@ class GithubForgeTest(unittest.TestCase):
         self.assertIsNone(rem.get("status"), "GitHub's index has not reached the run: no ghost, whatever the bound")
         self.assertTrue(rem.get("unlisted_at"))
 
+    # 2026-12-03: run 47102041003's check (rest) job sat queued 1.5 h, listed by GitHub but unseen by ci-runner's scheduler (a
+    # stale pin of it): the listed run was never a ghost, and nothing said a runner had not come for hours
+    def serve_runner_wait(self, queued_for):
+        """Run 101's check job queued `queued_for` seconds ago, its plan done."""
+        now = A.epoch_now()
+        iso = lambda t: time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(t))
+        self.gh_api(f"repos/{O_R}/actions/runs/101/jobs?per_page=100", {"jobs": [
+            {"id": 900, "name": "plan", "status": "completed", "conclusion": "success", "created_at": iso(now - queued_for - 5)},
+            {"id": 901, "name": "check (rest)", "status": "queued", "conclusion": None, "created_at": iso(now - queued_for)}]})
+
+    def test_a_check_job_queued_past_the_runner_wait_names_itself_and_its_condition_clears_when_a_runner_takes_it(self):
+        self.serve_runner_wait(A.REMOTE_RUNNER_WAIT + 60)
+        jobs = [{"name": "plan", "status": "completed", "created_at": "2026-12-03T12:04:37Z"},
+                {"name": "check (rest)", "status": "queued", "created_at": "2026-12-03T12:04:37Z"}]
+        self.assertEqual(A.runner_waiting_jobs(jobs, A.iso_epoch("2026-12-03T12:04:37Z") + A.REMOTE_RUNNER_WAIT + 1), ["check (rest)"])
+        self.assertEqual(A.runner_waiting_jobs(jobs, A.iso_epoch("2026-12-03T12:04:37Z") + 60), [], "a short wait is a queue")
+        got = A.run_probe(A.probe_check_runner_wait, {"o_r": O_R, "run": 101})
+        self.assertFalse(got.ok, got.detail)
+        self.assertIn("check (rest)", got.detail)
+        self.serve_runner_wait(60)
+        self.assertTrue(A.run_probe(A.probe_check_runner_wait, {"o_r": O_R, "run": 101}).ok)
+
+    def test_a_polled_check_whose_job_waits_past_the_bound_opens_one_stalled_condition(self):
+        opened = []
+        saved = A.open_condition
+        A.open_condition = lambda kind, text, probe, acts, **kw: None if probe.ok else opened.append((kind, text, probe, kw))
+        self.addCleanup(lambda: setattr(A, "open_condition", saved))
+        self.serve_runner_wait(A.REMOTE_RUNNER_WAIT + 60)
+        rem = {"run": 101, "branch": "check/7", "jobs": [
+            {"name": "check (rest)", "status": "queued", "created_at": "2026-12-03T12:04:37Z"}]}
+        A.runner_wait_alert(O_R, rem, A.iso_epoch("2026-12-03T12:04:37Z") + A.REMOTE_RUNNER_WAIT + 1, store=None, inbox=None)
+        self.assertEqual([(k, kw["key"], p.kind) for k, _t, p, kw in opened], [("STALLED", "check-runner-wait-101", "check_runner_wait")])
+        self.assertIn("check (rest)", opened[0][1])
+        A.runner_wait_alert(O_R, {**rem, "jobs": [{"name": "check (rest)", "status": "in_progress", "created_at": "2026-12-03T12:04:37Z"}]},
+                            A.iso_epoch("2026-12-03T12:04:37Z") + 9999, store=None, inbox=None)
+        self.assertEqual(len(opened), 1, "a job a runner took is no alert")
+
     def test_run_url(self):
         url = A.forge_run_url(O_R, 12, {"databaseId": 101})
         self.assertEqual(url, f"https://github.com/{O_R}/actions/runs/101")

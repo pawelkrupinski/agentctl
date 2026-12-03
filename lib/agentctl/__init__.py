@@ -49,7 +49,7 @@ MODULES = ("caches", "procrunner", "conditionregistry", "escalationtable", "pspa
            "vendordrift", "authorliveness", "inboxacknowledge", "batchround", "processorloop", "redblock",
            "redblocklease", "upkeepinvariants", "strandedchanges", "queuebatchfirst", "batchpushready",
            "batchplanfault", "redauthors", "escalationnotify", "redquotawaits", "checkcap", "cloneheal",
-           "queueinfra", "checkbase", "conditiontick", "runfailurekeys", "queuefailure", "checkoutcome",
+           "queueinfra", "runnerwait", "checkbase", "conditiontick", "runfailurekeys", "queuefailure", "checkoutcome",
            "treerebase", "verdictrules", "runresolve", "runsigs", "runnercapacity", "redgatelabels", "branchroute",
            "branchreport", "branches", "redepisode", "redunits", "redgate", "redunkicked", "redgone", "redseen",
            "localleftovers", "localrecord", "landcleared", "redearlyread", "redrununits", "tokensocket",

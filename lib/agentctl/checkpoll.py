@@ -190,8 +190,9 @@ def remote_decided_by_run(o_r: str, rem: Any, run: Any, name: str, status: Any, 
         rem["out"] = f"{REMOTE_WORKFLOW} run {rem['run']} {status}"
 
 
-def remote_check_polled(o_r: str, e: Any, rem: Any, clock: Any, st: Any, d: str | None) -> Any:
-    """The remote record after one read of GitHub: a found run recorded as the dispatch's, a changed record saved."""
+def remote_check_polled(o_r: str, e: Any, rem: Any, clock: Any, st: Any, d: str | None, notice: Any = None) -> Any:
+    """The remote record after one read of GitHub: a found run recorded as the dispatch's, a changed record saved, and the
+    caller's `notice(o_r, rem, now)` told of it (runnerwait.runner_wait_alert: a job queued for a runner far too long)."""
     try:
         new = remote_poll(o_r, rem, clock.time())
         if new.get("run") is not None and rem.get("run") is None:
@@ -202,6 +203,8 @@ def remote_check_polled(o_r: str, e: Any, rem: Any, clock: Any, st: Any, d: str 
         if new != rem:
             rem = new
             save_remote(d, e, rem, st)
+        if notice:
+            notice(o_r, rem, clock.time())
     except Terminated:
         raise
     except (Exception, SystemExit) as ex:  # GitHub down for a while: keep reading until the bound

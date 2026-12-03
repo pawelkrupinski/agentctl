@@ -286,7 +286,7 @@ class BatchCheckTest(unittest.TestCase):
         case.fake("host_role", lambda rng: rng.choice(["server", "sync", "local"]))
         case.fake("remote_checks_supported", lambda rng, tree: rng.random() < 0.7)
 
-        def remote_check(rng, repo, e, base, tip, mode, clock, st, red=False):
+        def remote_check(rng, repo, e, base, tip, mode, clock, st, red=False, notice=None):
             e["remote_run"] = rng.choice([None, 55])
             return rng.choice([True, False, None]), "out"
         case.fake("remote_check", remote_check)
