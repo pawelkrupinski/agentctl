@@ -343,7 +343,7 @@ mixed	lib/agentctl/alerts.py:reconcile_alerts	6
 mixed	lib/agentctl/allowedpaths.py:allowed_dir	3
 mixed	lib/agentctl/allowedpaths.py:allowed_roots	4
 mixed	lib/agentctl/backlogselect.py:batch_round	4
-mixed	lib/agentctl/batchdrift.py:batch_drift_check	10
+mixed	lib/agentctl/batchdrift.py:batch_drift_check	4
 mixed	lib/agentctl/batchdriftenv.py:drift_env	9
 mixed	lib/agentctl/batchlocal.py:local_batch_check	6
 mixed	lib/agentctl/batchlocal.py:sbt_stop	3

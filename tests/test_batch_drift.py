@@ -8,6 +8,12 @@ sys.path.insert(0, HERE)
 from test_agentctl import A, Repo, sh  # noqa: E402
 
 FAKE_DRIFT = """#!/bin/sh
+case " $* " in *" --no-wait "*)
+  echo "$@" >> "$FAKE_DRIFT_DISPATCHES"
+  echo "run on measure/ci-lander/x-drift-1"
+  echo $((4241 + $(wc -l < "$FAKE_DRIFT_DISPATCHES" | tr -d ' ')))
+  exit 0 ;;
+esac
 echo "$@" >> "$FAKE_DRIFT_LOG"
 n=$(wc -l < "$FAKE_DRIFT_LOG" | tr -d ' ')
 rc=$(echo "$FAKE_DRIFT_RCS" | cut -d, -f"$n")
@@ -22,11 +28,12 @@ class DriftBase(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         t = os.path.realpath(self.tmp.name)
         self.saved = {k: os.environ.get(k) for k in ("AGENTCTL_STATE_ROOT", "AGENTCTL_REDS_DIR", "AGENTCTL_INBOX_DIR",
-                                                     "FAKE_DRIFT_LOG", "FAKE_DRIFT_RCS")}
+                                                     "FAKE_DRIFT_LOG", "FAKE_DRIFT_RCS", "FAKE_DRIFT_DISPATCHES")}
         os.environ["AGENTCTL_STATE_ROOT"] = os.path.join(t, "state")
         os.environ["AGENTCTL_REDS_DIR"] = os.path.join(t, "reds")
         os.environ["AGENTCTL_INBOX_DIR"] = os.path.join(t, "inbox")
         os.environ["FAKE_DRIFT_LOG"] = os.path.join(t, "drift.log")
+        os.environ["FAKE_DRIFT_DISPATCHES"] = os.path.join(t, "dispatches.log")
         os.environ["FAKE_DRIFT_RCS"] = ""
         self.r = Repo(t)
         self.base = sh(self.r.path, "git", "rev-parse", "HEAD")
@@ -59,6 +66,13 @@ class DriftBase(unittest.TestCase):
              "created": A.ts()}
         A.ChangeRecords(self.st, self.d).save(e)
         return e
+
+    def dispatches(self):
+        p = os.environ["FAKE_DRIFT_DISPATCHES"]
+        if not os.path.exists(p):
+            return []
+        with open(p) as f:
+            return f.read().splitlines()
 
     def calls(self):
         p = os.environ["FAKE_DRIFT_LOG"]
@@ -102,7 +116,70 @@ class DriftCheckTest(DriftBase):
         self.assertTrue(A.batch_drift_check(self.r.path, self.d, self.r.path, self.base, tip)[0])
         self.assertIs(A.batch_drift_check(self.r.path, self.d, self.r.path, self.base, tip, against_main=True)[0], False)
         self.assertIsNone(A.batch_drift_check(self.r.path, self.d, self.r.path, self.base, tip)[0])  # no verdict: go on
-        self.assertEqual(self.calls(), [tip, f"{tip} --against main", tip])
+        self.assertEqual(self.calls(), [f"{tip} --run 4242", f"{tip} --against main --run 4243", f"{tip} --run 4244"])
+
+
+class FakeDriftRuns:
+    """The forge's view of the drift runs: run id -> status word (a run GitHub has none of: absent)."""
+
+    def __init__(self, **statuses):
+        self.statuses = statuses
+
+    def status(self, rid):
+        return self.statuses.get(rid)
+
+
+class DriftAdoptionTest(DriftBase):
+    """2026-12-03, batch #177: each reconciler restart started the executor again and its drift check dispatched a
+    second ~50 minute Identity takes run while the first had finished green. A restarted executor adopts its run."""
+
+    def check(self, tip, runs):
+        return A.batch_drift_check(self.r.path, self.d, self.r.path, self.base, tip, runs=runs)[0]
+
+    def interrupted_first_check(self):
+        """A drift check whose executor died while waiting (the script's rc 3 stands for it: the id is kept)."""
+        self.script()
+        tip = self.change("identity/a.scala", n=2)
+        os.environ["FAKE_DRIFT_RCS"] = "3,0,0"
+        self.assertIsNone(self.check(tip, FakeDriftRuns()))
+        self.assertEqual(len(self.dispatches()), 1)
+        return tip
+
+    def test_a_restart_during_the_check_adopts_the_run_in_flight(self):
+        tip = self.interrupted_first_check()
+        self.assertTrue(self.check(tip, FakeDriftRuns(**{"4242": "running"})))
+        self.assertEqual(len(self.dispatches()), 1, "no second dispatch")
+        self.assertEqual(self.calls(), [f"{tip} --run 4242", f"{tip} --run 4242"])
+
+    def test_a_restart_after_the_run_completed_collects_it_with_no_dispatch(self):
+        tip = self.interrupted_first_check()
+        self.assertTrue(self.check(tip, FakeDriftRuns(**{"4242": "success"})))
+        self.assertEqual(len(self.dispatches()), 1)
+
+    def test_a_cancelled_run_is_dispatched_once_more(self):
+        tip = self.interrupted_first_check()
+        self.assertTrue(self.check(tip, FakeDriftRuns(**{"4242": "cancelled"})))
+        self.assertEqual(len(self.dispatches()), 2)
+        self.assertEqual(self.calls()[-1], f"{tip} --run 4243")
+
+    def test_a_run_github_does_not_know_is_dispatched_once_more(self):
+        tip = self.interrupted_first_check()
+        self.assertTrue(self.check(tip, FakeDriftRuns()))
+        self.assertEqual(len(self.dispatches()), 2)
+
+    def test_a_verdict_drops_the_run_so_a_confirming_check_is_a_fresh_run(self):
+        self.script()
+        tip = self.change("identity/a.scala", n=2)
+        os.environ["FAKE_DRIFT_RCS"] = "1,0"
+        runs = FakeDriftRuns(**{"4242": "success"})
+        self.assertIs(self.check(tip, runs), False)
+        self.assertTrue(self.check(tip, runs))
+        self.assertEqual(len(self.dispatches()), 2)
+
+    def test_a_run_of_the_other_baseline_is_not_adopted(self):
+        tip = self.interrupted_first_check()
+        A.batch_drift_check(self.r.path, self.d, self.r.path, self.base, tip, True, runs=FakeDriftRuns(**{"4242": "success"}))
+        self.assertEqual(len(self.dispatches()), 2)
 
 
 class SplitTest(DriftBase):
