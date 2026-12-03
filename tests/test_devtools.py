@@ -471,8 +471,19 @@ class SelfPushTest(unittest.TestCase):
         self.log = os.path.join(self.tmp, "hook.log")
         hooks = os.path.join(self.tmp, "hooks")
         os.makedirs(hooks)
-        with open(os.path.join(hooks, "pre-push"), "w") as f:  # the suite's stand-in: marks its start and end
-            f.write(f"#!/bin/sh\necho start >> {self.log}\nsleep 1\necho end >> {self.log}\n")
+        self.mark = os.path.join(DEV, "suitemark.py")
+        self.mover = os.path.join(self.tmp, "mover.sh")  # run once inside the suite: main moving while it runs
+        with open(os.path.join(hooks, "pre-push"), "w") as f:  # the real hook's gate around a stand-in suite
+            f.write(f"""#!/bin/sh
+tree=$(git rev-parse HEAD^{{tree}})
+if python3 {self.mark} verify "$tree"; then echo skip >> {self.log}; exit 0; fi
+echo start >> {self.log}
+[ -f {self.mover} ] && sh {self.mover} && rm {self.mover}
+sleep 1
+echo end >> {self.log}
+[ -n "$AGENTCTL_SUITE_RECORD" ] && python3 {self.mark} record "$tree"
+exit 0
+""")
         os.chmod(os.path.join(hooks, "pre-push"), 0o755)
         self.origin = os.path.join(self.tmp, "origin.git")
         self.git(self.tmp, "init", "-q", "--bare", "-b", "main", self.origin)
@@ -500,15 +511,106 @@ class SelfPushTest(unittest.TestCase):
         return subprocess.Popen([sys.executable, os.path.join(DEV, "selfpush.py")], cwd=repo, env=self.env,
                                 stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
 
-    def test_two_concurrent_pushes_serialise_and_each_runs_the_suite_once(self):
+    def events(self):
+        with open(self.log) as f:
+            return f.read().split()
+
+    def main_moves_during_the_suite(self, name, text, first_line=False):
+        """Another agent lands a change on main while this push's suite runs."""
+        other = self.clone("other")
+        script = os.path.join(self.tmp, "mover.sh")
+        edit = f"sed -i.bak '1s/.*/{text}/' {name} && rm {name}.bak" if first_line else f"echo {text} > {name}"
+        with open(script, "w") as f:
+            f.write(f"cd {other} && {edit} && git add {name} && git commit -qm mv && git push -q origin HEAD:main\n")
+
+    def run_push(self, repo):
+        p = self.start(repo)
+        out = p.communicate(timeout=120)[0]
+        self.assertEqual(p.returncode, 0, out)
+        return out
+
+    def test_an_unchanged_main_pushes_without_running_the_suite_again(self):
+        a = self.clone("a")
+        self.commit(a, "a.txt", "a")
+        self.run_push(a)
+        self.assertEqual(self.events(), ["start", "end", "skip"])  # once, outside the lock; the push found its marker
+
+    def test_a_main_moved_in_unrelated_files_pushes_without_running_it_again(self):
+        a = self.clone("a")
+        self.commit(a, "a.txt", "a")
+        self.main_moves_during_the_suite("elsewhere.txt", "moved")
+        out = self.run_push(a)
+        self.assertEqual(self.events(), ["start", "end", "skip"], out)
+        self.assertIn("carries", out)
+        self.assertEqual(sorted(self.git(self.origin, "ls-tree", "--name-only", "main").split()),
+                         ["a.txt", "base.txt", "elsewhere.txt"])
+
+    def test_a_main_moved_in_a_file_the_change_touches_runs_the_suite_again(self):
+        other = self.clone("seed2")
+        self.commit(other, "shared.txt", "\n".join("l%d" % i for i in range(10)) + "\n")
+        self.git(other, "push", "-q", "origin", "HEAD:main")
+        a = self.clone("a")
+        with open(os.path.join(a, "shared.txt"), "a") as f:
+            f.write("tail\n")
+        self.git(a, "commit", "-qam", "edit")
+        self.main_moves_during_the_suite("shared.txt", "head", first_line=True)
+        out = self.run_push(a)
+        self.assertEqual(self.events(), ["start", "end", "start", "end"], out)
+
+    def test_a_tampered_marker_does_not_verify_and_a_carry_needs_a_genuine_one(self):
+        import suitemark
+        d, other = os.path.join(self.tmp, "marks"), os.path.join(self.tmp, "marks2")
+        tree = "a" * 40
+        self.assertFalse(suitemark.verify(d, tree))
+        suitemark.record(d, tree)
+        self.assertTrue(suitemark.verify(d, tree))
+        marker = os.path.join(d, tree)
+        with open(marker) as f:
+            genuine = f.read()
+        for forged in ("", "junk", genuine.upper() + "x"):
+            with open(marker, "w") as f:
+                f.write(forged)
+            self.assertFalse(suitemark.verify(d, tree), forged)
+            self.assertFalse(suitemark.carry(d, tree, "b" * 40, {"x"}, {"y"}), forged)
+        suitemark.record(other, tree)  # another machine's key: its marker copied here is no proof
+        shutil.copy(os.path.join(other, tree), marker)
+        self.assertFalse(suitemark.verify(d, tree))
+        suitemark.record(d, tree)
+        self.assertFalse(suitemark.carry(d, tree, "b" * 40, {"x"}, {"x", "y"}))  # overlapping
+        self.assertFalse(suitemark.carry(d, None, "b" * 40, {"x"}, {"y"}))
+        self.assertTrue(suitemark.carry(d, tree, "b" * 40, {"x"}, {"y"}))
+        self.assertTrue(suitemark.verify(d, "b" * 40))
+
+    def test_the_real_hook_skips_on_a_genuine_marker_and_refuses_a_forged_one(self):
+        a = self.clone("a")
+        self.commit(a, "a.txt", "a")
+        tree = self.git(a, "rev-parse", "HEAD^{tree}").strip()
+        sha = self.git(a, "rev-parse", "HEAD").strip()
+        # the repo under test needs the tool beside the hook; the suite itself is absent, so running it fails
+        shutil.copytree(os.path.join(ROOT, "devtools"), os.path.join(a, "devtools"), ignore=shutil.ignore_patterns("__pycache__"))
+        hook = ["sh", os.path.join(ROOT, "hooks", "pre-push")]
+        feed = f"refs/heads/x {sha} refs/heads/main {'0' * 40}\n"
+        run = lambda: subprocess.run(hook, input=feed, capture_output=True, text=True, env=self.env, cwd=a)
+        import suitemark
+        d = suitemark.marker_dir(self.env)
+        suitemark.record(d, tree)
+        genuine = run()
+        self.assertEqual(genuine.returncode, 0, genuine.stderr)
+        self.assertIn("not run again", genuine.stderr)
+        with open(os.path.join(d, tree), "w") as f:
+            f.write("0" * 64)
+        forged = run()
+        self.assertNotEqual(forged.returncode, 0, forged.stderr)
+        self.assertNotIn("not run again", forged.stderr)
+
+    def test_two_concurrent_pushes_each_run_the_suite_once_and_both_land(self):
         a, b = self.clone("a"), self.clone("b")
         self.commit(a, "a.txt", "a")
         self.commit(b, "b.txt", "b")
         procs = [self.start(a), self.start(b)]
         outs = [p.communicate(timeout=60)[0] for p in procs]
         self.assertEqual([p.returncode for p in procs], [0, 0], outs)
-        with open(self.log) as f:
-            self.assertEqual(f.read().split(), ["start", "end", "start", "end"])  # never overlapping, once each
+        self.assertEqual(sorted(self.events()), ["end", "end", "skip", "skip", "start", "start"])  # the suite once each, the pushes skip it
         files = self.git(self.origin, "ls-tree", "--name-only", "main").split()
         self.assertEqual(sorted(files), ["a.txt", "b.txt", "base.txt"])
 
