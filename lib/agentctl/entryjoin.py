@@ -21,7 +21,7 @@ from agentctl.ports import InboxSink
 # tip the one it was checked at, its commits and counting fixes as land's join records them) and its item moves to
 # `waiting`; the batch lands, rejects or supersedes it under the id its `land` printed. A `joined` entry still on disk
 # (from before) is decided (waitingdir.entry_final): it was retired with its projection (docs/design/one-change-model.md).
-QUEUE_ONLY_FIELDS = ("backlog_batch", "batch_alone", "push_alone", "drift_split", "remote_run")  # a check's, not a wait's
+QUEUE_ONLY_FIELDS = ("backlog_batch", "batch_alone", "push_alone", "remote_run")  # a check's, not a wait's
 
 
 def queue_join(st, repo, d, e, tree, head, why=None, *, runs, inbox: InboxSink):

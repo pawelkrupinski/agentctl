@@ -71,14 +71,10 @@ BACKLOG_BATCH_MAX = 8  # a backlog batch's members at most: its bisect is 3 pref
 # tests of every module a member or what landed meanwhile touches; on ci-runner check/verify-<base>-batch-<tip>), and
 # pushed ONCE (the hook skipping the plan the members' full checks passed, as a lone verified change's push does).
 # Fail: bisected by prefix as the backlog batch is (the culprit confirmed, rejected only when the failure is its own),
-# the passing prefix pushed, the rest queued again for their verify round. More than one identity-model commit in it:
-# G5's drift check of its tip (check_batch); after a drift split, one identity change per batch (drift_serialize). A
+# the passing prefix pushed, the rest queued again for their verify round. A
 # change checked while a push batch runs is no member: its push waits for the batch (batch_goes_first) and it joins
 # the next one. At most BACKLOG_BATCH_MAX members.
 PUSH_BATCH_MIN = 2  # changes owing a verify round that make a push batch
-
-
-DRIFT_STALL = 30 * 60  # s with no output before the drift check is ended (no verdict: the batch goes on)
 
 
 # The batch is an ITEM, not a branch: while main is red, checked changes wait (entries `waiting`); at green -- or with a
@@ -297,8 +293,6 @@ def knob_hold_idle_ttl() -> float:
     return env_number("AGENTCTL_HOLD_IDLE_TTL", HOLD_IDLE_TTL)
 
 
-def knob_drift_stall() -> float:
-    return env_number("AGENTCTL_DRIFT_STALL", DRIFT_STALL)
 
 
 def knob_fixer_land_wait() -> float:

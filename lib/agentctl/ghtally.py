@@ -22,7 +22,7 @@ from agentctl.core import print_error
 GH_TALLY_SECONDS = 300
 GH_TALLY_PLUMBING = {"forge_env", "gh_tally", "gh_json", "api", "_gh_api_once", "forge_run_list", "forge_actions_runs",
                      "forge_actions_run", "forge_branches", "forge_branch_sha", "forge_delete_branch",
-                     "forge_release_asset", "tool_env", "drift_env",
+                     "forge_release_asset", "tool_env",
                      "<lambda>", "<listcomp>", "<dictcomp>", "<genexpr>", "wrapper", "inner"}
 _gh_tally_lock = threading.Lock()
 _gh_tally_state: dict[str, Any] = {"since": epoch_now(), "calls": {}, "free": 0}

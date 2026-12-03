@@ -4,7 +4,7 @@
 import argparse
 import glob
 import os
-from typing import Any, Callable
+from typing import Any
 from agentctl.clock import Clock
 from agentctl.statemachines import StaleVersion, update_fresh
 from agentctl.core import git, print_error
@@ -45,14 +45,6 @@ def keep_log(eid: str, out: str) -> str | None:
         print_error(f"the precheck log of {eid} could not be kept ({e})")
         return None
     return path
-
-
-def _kept(a: Any, out: str | None, clock: Clock, record: Callable[[str, str, float, str], Any] | None) -> str | None:
-    """The precheck's output kept durably (keep_log), and its steps recorded as check statistics (`record`: entry, output,
-    end, head -- checkcmd.precheck_recorder) when one is wired: the record outlives the log's prune."""
-    if record is not None:
-        record(a.entry, out or "", clock.time(), a.head)
-    return keep_log(a.entry, out or "")
 
 
 def _inbox_failure_noted(a: Any, store: Any, why: str) -> None:
@@ -112,7 +104,7 @@ def _cancel_refused(a: Any, store: Any, lines: Any, last: Any, log: str | None, 
     return _refusal_told(a, verdict, lines, store, clock, inbox=inbox)
 
 
-def cmd_land_precheck(a, store, *, clock, missing_row_said, runs, inbox: InboxSink, record: Callable[[str, str, float, str], Any] | None = None):
+def cmd_land_precheck(a, store, *, clock, missing_row_said, runs, inbox: InboxSink):
     """The detached half of start_fast_precheck: run the repo's precheck, and on a refusal cancel the queued change."""
     # Its own process group, ended WHOLE at the bound (review 2026-11-07: subprocess.run killed only the script, so what
     # it started -- sbt, a test JVM -- lived on, and kept the output pipe, and so this wait, open): run_watched.
@@ -120,7 +112,7 @@ def cmd_land_precheck(a, store, *, clock, missing_row_said, runs, inbox: InboxSi
     rc, out = run_watched([os.path.join(a.repo, FAST_PRECHECK), "--base", a.base, "--head", a.head], a.repo, None,
                           os.path.join(scratch(), f"agentctl-precheck-{a.entry}"), "precheck",
                           stall=FAST_PRECHECK_BOUND, wall=FAST_PRECHECK_BOUND)
-    log = _kept(a, out, clock, record)
+    log = keep_log(a.entry, out or "")
     note_precheck(a.entry, clock.time() - t0, rc, out, store, log=log)
     if rc is None:
         print(f"{out or ''}PRECHECK UNCHECKED: past its {FAST_PRECHECK_BOUND} s bound, ended with its children: "

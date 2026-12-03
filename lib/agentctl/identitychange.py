@@ -42,7 +42,7 @@ def hook_identity_flag(hook: Any) -> Any:
 
 
 def identity_change(repo, e, known):
-    """Whether the change is an identity change (G5's drift check of a batch holding more than one): G5's identity-model commits, or the hook's
+    """Whether the change is an identity change (a batch may hold one): G5's identity-model commits, or the hook's
     --identity-change naming a path that can move takes (a hook without it: its --plan selecting the `identity` area). None when it cannot tell (no plan, unreadable commits): checked alone. Kept per
     entry and head in `known` (the process's, caches.py; never written to the entry: an executor may be saving it meanwhile)."""
     key = (e["id"], e.get("head"))
@@ -72,14 +72,9 @@ def identity_change(repo, e, known):
     return verdict
 
 
-# THE BATCH TIP'S DRIFT CHECK (G5, convergence-failures-2026-10-29 §4: E4's 13-commit and E9's 24-commit batches masked
-# which identity change broke convergence). A batch holding MORE THAN ONE identity-model commit (IDENTITY_MODEL_GLOBS)
-# runs the drift-only pre-land check -- movies' scripts/identity-drift-ci (a drift-only convergence run on ci-runner's
-# landing tier; `--against main` for a batch landing on a red gate) -- on its tip after its own check passed and before
-# it is pushed. No script at the tip: a logged no-op. NO VERDICT (exit 2): the push goes on (an infra blip never holds
-# a batch). DRIFT RED splits the batch: its identity changes are marked (drift_split) and assembled again one per
-# batch beside the rest, so the non-identity part lands at once and a lone red identity change -- confirmed by a second
-# run -- is rejected with the drift report as its reason.
+# THE IDENTITY MODEL'S PATHS (G5, convergence-failures-2026-10-29 §4). A batch's tip was drift-checked before its push
+# until 2026-12-03 (the owner: "remove it from landing check": 8 runs since 12-02, none red, 50-110 min each); Main's
+# own takes-drift rows now judge an identity change after it lands, a red there a normal gate red (driftredstats.py).
 IDENTITY_MODEL_GLOBS = ("identity/*", "worker/src/main/*/identity/*", "worker/src/main/identity/*",
                         "worker/src/test/scala/scripts/IdentityDrift*")
 

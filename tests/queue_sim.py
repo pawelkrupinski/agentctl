@@ -825,7 +825,7 @@ class Sim:
     # ---------------------------------------------------------------- set up / tear down
     FAKES = ("git", "git_ok", "fetch_main", "apply_entry", "check_tree", "range_paths", "named_reader", "cherry_landed",
              "change_landed", "hook_query", "hook_read", "commit_fixes", "gate_reds", "gov_class_of", "blame_land_refusal",
-             "fix_replay_refusal", "run_entry_checks", "base_failure_keys", "batch_check", "batch_drift_check", "run_watched", "start_watch", "mark_gate_dirty",
+             "fix_replay_refusal", "run_entry_checks", "base_failure_keys", "batch_check", "run_watched", "start_watch", "mark_gate_dirty",
              "spawn_executor", "spawn_batch_executor", "precheck_hook", "verify_areas_supported", "remote_matches",
              "remote_checks_supported", "slug", "cancel_entry_remote", "stats_post", "check_runs_of", "gate_runs_pass",
              "clone_shared", "spawn_waiting_processor", "offer_token", "tool_env", "stats_echo", "pair_conflict", "pair_resolvable",
@@ -890,7 +890,6 @@ class Sim:
         A.run_entry_checks = self.run_entry_checks
         A.base_failure_keys = self.base_failure_keys
         A.batch_check = self.batch_check
-        A.batch_drift_check = lambda *a, **k: (None, "")
         A.run_watched = self.run_watched
         A.start_watch = self.start_watch
         A.mark_gate_dirty = lambda: None

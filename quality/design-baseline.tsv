@@ -36,8 +36,6 @@ effect	lib/agentctl/alertprobe.py:files	1
 effect	lib/agentctl/alerts.py:files	4
 effect	lib/agentctl/allowedpaths.py	1
 effect	lib/agentctl/allowedpaths.py:files	1
-effect	lib/agentctl/batchdrift.py:files	1
-effect	lib/agentctl/batchdriftenv.py:files	2
 effect	lib/agentctl/batchlocal.py:files	1
 effect	lib/agentctl/batchpushready.py:files	1
 effect	lib/agentctl/batchpushrun.py:files	2
@@ -343,8 +341,6 @@ mixed	lib/agentctl/alerts.py:reconcile_alerts	6
 mixed	lib/agentctl/allowedpaths.py:allowed_dir	3
 mixed	lib/agentctl/allowedpaths.py:allowed_roots	4
 mixed	lib/agentctl/backlogselect.py:batch_round	4
-mixed	lib/agentctl/batchdrift.py:batch_drift_check	4
-mixed	lib/agentctl/batchdriftenv.py:drift_env	9
 mixed	lib/agentctl/batchlocal.py:local_batch_check	6
 mixed	lib/agentctl/batchlocal.py:sbt_stop	3
 mixed	lib/agentctl/batchplan.py:unread_note	4

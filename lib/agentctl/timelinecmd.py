@@ -14,10 +14,13 @@ from agentctl.checkrows import change_rows_lines, rows_lines, rows_report
 from agentctl.eventtrace import EventQuery, traces
 from agentctl.eventreader import check_runs_since, read_events
 from agentctl.filelog import undrained_rows
+from agentctl.driftredstats import drift_lines, drift_report, drift_tsv
 
 ITEM_TYPES = ("change", "red", "watch", "batch", "condition", "hold", "revert", "issue", "branch-red",
               "gov-ticket", "inbox", "entry", "sbt-server", "escalation")  # the last five: file-held state (filelog.py)
+ANALYZE_TYPES = (*ITEM_TYPES, "drift")  # drift: Main's drift reds' stat (driftredstats), not an item type
 WEEK = 7 * 86400
+DRIFT_HEAD = "main's drift reds: "
 HISTORY_MAX = 5  # items one `history` prints at most
 
 
@@ -70,9 +73,18 @@ def cmd_history(a: argparse.Namespace, store: Any, now: Callable[[], float]) -> 
     return 0
 
 
+def cmd_drift_stats(a: argparse.Namespace, store: Any, since: float, now: float) -> int:
+    """`analyze --type drift`: Main's drift reds over the window, per landed change, with the hours each took to fix."""
+    rep = drift_report(store.items("red"), since, now)
+    print(drift_tsv(rep) if a.tsv else as_json(rep) if a.json else "\n".join(drift_lines(rep)), end="" if a.tsv else "\n")
+    return 0
+
+
 def cmd_analyze(a: argparse.Namespace, store: Any, now: Callable[[], float]) -> int:
     t = now()
     since = t - a.since if a.since else 0.0
+    if a.type == "drift":
+        return cmd_drift_stats(a, store, since, t)
     events = read_events(store, EventQuery(a.type, since=since), undrained_rows())
     if a.tsv:
         trs = traces(events, t, a.type).values()
@@ -103,7 +115,8 @@ def timeline_step(store: Any, now: float, write: Callable[[str, list[str]], Any]
         out.append(f"backfill: {n.get('attributed', 0)} attribution(s), {n.get('opened', 0)} opening event(s) derived"
                    + (f", {runs} old check run(s)' rows fetched" if runs else ""))
     said = weekly_time_sinks(store, now, write)
-    return out + ([said] if said else [])
+    drift = weekly_drift_stats(store, now, write)
+    return out + [line for line in (said, drift) if line]
 
 
 def weekly_time_sinks(store: Any, now: float, write: Callable[[str, list[str]], Any]) -> str | None:
@@ -121,6 +134,16 @@ def weekly_time_sinks(store: Any, now: float, write: Callable[[str, list[str]], 
     return line
 
 
+def weekly_drift_stats(store: Any, now: float, write: Callable[[str, list[str]], Any]) -> str | None:
+    """Once a week (the store's meta `drift_stats_at`): Main's drift reds of the last 7 days, to the inbox."""
+    if now - float(store.meta_get("drift_stats_at", 0) or 0) < WEEK:
+        return None
+    lines = drift_lines(drift_report(store.items("red"), now - WEEK, now))
+    write("DRIFT REDS (7 d): " + lines[0].removeprefix(DRIFT_HEAD), lines)
+    store.meta_set("drift_stats_at", now)
+    return lines[0]
+
+
 def add_timeline_commands(sub: Any) -> None:
     h = sub.add_parser("history", help="one item's timeline: each state's duration, cause, actor, its commits")
     h.add_argument("ref", help="a change, red or watch id (or a unique part), a sha, a branch or worktree")
@@ -128,12 +151,7 @@ def add_timeline_commands(sub: Any) -> None:
     an = sub.add_parser("analyze", help="the queue's time sinks: time per state, variants, rework, refusals, waiting "
                                         "by cause, throughput, outliers, attribution coverage")
     an.add_argument("--since", type=parse_since, default=parse_since("7d"), help="a window (7d, 36h; 0: all)")
-    an.add_argument("--type", default="change", choices=ITEM_TYPES + ("check",),
-                    help="`check`: every check's timings, reds, flakes and infra (GitHub's runs and the precheck logs)")
-    an.add_argument("--sync-days", dest="backfill_days", type=int, default=0, metavar="N",
-                    help="--type check: read GitHub N days back (default: --since); run again to go on past the budget")
-    an.add_argument("--no-sync", action="store_true", help="--type check: show the check log as it is")
-    an.add_argument("--steps", action="store_true", help="--type check: also the pre-push steps of failed jobs")
+    an.add_argument("--type", default="change", choices=ANALYZE_TYPES)
     fmt = an.add_mutually_exclusive_group()
     fmt.add_argument("--json", action="store_true")
     fmt.add_argument("--tsv", action="store_true", help="every state segment as a TSV row")

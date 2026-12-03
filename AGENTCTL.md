@@ -1775,8 +1775,7 @@ The reconciler then takes it, a step per tick:
   the change tick gives them no check tree of their own (`its check waits for the next backlog batch`) and the batch
   tick makes them ONE batch item with depth `full`, created only once a check tree is free for it. EVERY CHANGE IS A
   MEMBER (the owner, 2026-11-20: "batching waiting changes ... structurally"): an IDENTITY change joins it like any other,
-  the batch's one full check running the union of its members' areas, G5's drift check (below) telling which identity
-  change moved takes when it holds more than one. An IDENTITY change is a path that can move takes (the
+  the batch's one full check running the union of its members' areas (no drift check on its tip since 2026-12-03, below). An IDENTITY change is a path that can move takes (the
   hook's `--identity-change` names it -- movies: identity/src/main,
   the worker's identity adapters, the title rules, words and normalizer, identity-judgements.tsv; a hook without it: its
   `--plan` selecting the `identity` area -- or a G5 identity-model commit; since 2026-11-19 a common/ change whose
@@ -2121,9 +2120,7 @@ The reconciler then takes it, a step per tick:
   as a verify round). Fail: bisected by prefix as the backlog batch is, the culprit rejected only when its failure is
   its own, the passing prefix pushed, the rest queued again for their verify round (the next push batch). A DECIDED MEMBER IS
   NEVER PUSHED (queue simulator, 2026-11-18): a member superseded or cancelled while its batch checked left the batch's
-  members but not its assembled tip, and landed with the others; now the batch is assembled again without it. More than
-  one identity-model commit in it: G5's drift check of its tip, and after a drift split one identity change per batch
-  (`drift_serialize`). A change checked while a push batch verifies is no member of it: its push waits for the batch
+  members but not its assembled tip, and landed with the others; now the batch is assembled again without it. A change checked while a push batch verifies is no member of it: its push waits for the batch
   (`its push waits for batch <id>`) and it joins the next one. batch.py `push_candidates`, `push_batch_full_round`,
   `union_base`; tests: `tests/test_backlog_batch.py` `PushBatchTest`.
 - **THE BATCH IS THE MECHANISM (the owner, 2026-11-20: "is anyone working on batching waiting changes ... structurally,
@@ -2182,13 +2179,17 @@ The reconciler then takes it, a step per tick:
   push of the tip; every change is LANDED with its own watch. Fail: bisect by prefix, the culprit confirmed before it
   is rejected, the passing prefix landed at once, the rest in the next batch. A stall is retried once, then the batch
   is HELD 30 min (`HELD:` in the inbox). A waiting change that reached main another way meanwhile is LANDED.
-- **The batch tip's drift check (G5, 2026-10-29: E4's 13-commit and E9's 24-commit batches hid which identity change
-  broke convergence).** A batch holding MORE THAN ONE identity-model commit (`identity/**`,
-  `worker/src/main/**/identity/**`, `worker/src/test/scala/scripts/IdentityDrift*`) runs movies'
-  `scripts/identity-drift-ci <tip>` (`--against main` for a fix batch on a red gate) after its check passed and before
-  the push. No script at the tip: a logged no-op. No verdict (exit 2): the push goes on. DRIFT RED splits the batch:
-  its identity changes are marked and assembled again one per batch beside everything else, so the non-identity part
-  lands at once; a lone identity change red on a second run too is rejected with the drift report.
+- **The drift check runs on Main, after landing (the owner, 2026-12-03: "remove it from landing check").** G5 (2026-10-29: E4's
+  13-commit and E9's 24-commit batches hid which identity change broke convergence) ran movies' `scripts/identity-drift-ci <tip>`
+  on a batch tip holding more than one identity-model commit, 50-110 min before the push, and split a red batch one identity
+  change per batch. It is gone (`batchdrift*`, `drift_serialize`, the `drift_split` mark, `AGENTCTL_DRIFT_STALL`): a batch lands on
+  its other checks and Main's convergence / Identity takes `takes-drift-*` rows are gate rows, a red there a normal red with a
+  fixer and the revert path. `scripts/identity-drift-ci` itself stays for `red probe` (`--for-red`) and the movies tools.
+  Evidence: its outcomes were never recorded; from GitHub, 8 batch drift runs on `measure/ci-lander/*-drift-*` since 2026-12-02,
+  all clean, 0 catches; Main's Identity takes `takes-drift-*` rows failed 3 times in 527 runs since 2026-11-08 (11-09 pl, 11-09 uk,
+  11-11 us), none since. What the move costs is counted: `agentctl analyze --type drift [--since 30d] [--json|--tsv]` and the
+  weekly `DRIFT REDS (7 d)` inbox line show Main's drift reds per landed change and the hours each took to fix
+  (`driftredstats.py`, from the red items).
 - **The watch.** A `watch` item per landed sha, evaluated each minute by the tick: **Main** (the main.yml run whose
   head is the sha, else the newest whose head contains it) and the **convergence** (the first convergence run on main
   created after the push whose head contains it; none within 60 min: said, not waited for) and **Identity takes**
@@ -3194,25 +3195,6 @@ state, age and hold, and the open gate red. An alert, never a hold. The owner, 2
 90 -> 60 min (policy `queue-stall`, effect `alert`). Replayed over the 14:00Z copy's change moves: 20 firings at 60 min
 (74.0 h of stall) against 8 at 90 (60.1 h); the 41.4-h stall of 11-23 named at 08:45Z instead of never.
 
-### analyze --type check: every check's timings, reds, flakes and infra (2026-12-03)
-
-```
-agentctl analyze --type check [--since 7d] [--sync-days N] [--no-sync] [--steps] [--json|--tsv]
-```
-
-One immutable record per run of one check (`lib/agentctl/checkrecord.py`: check, step, change or batch id, sha, start, end,
-duration, runner queue, outcome `pass|red_test|red_ratchet|infra|cancelled`, the step that refused, host), kept in the
-append-only `<state root>/checkstats/checks.jsonl` behind the `CheckLog` port (`checklog.py`; `InMemoryCheckLog` its twin).
-GITHUB IS THE SOURCE (`checksync.py`): the runs and jobs of precommit-check.yml (the landing check), identity-takes.yml
-(the drift checks on `measure/ci-lander/*`), main.yml and identity-model-convergence.yml, every attempt, newest first, as far
-back as `--sync-days` (GitHub's retention), bounded per pass (150 runs, 40 failed jobs' logs, paced; run it again to go on);
-a failed job's log names the pre-push step that refused (`pre-push <step> FAILED`) and the step's time. What never touches
-GitHub is read from the laptop's precheck logs (`land-precheck/`, newest 50) and, from now on, recorded as each precheck ends
-(`landprecheck.py`). A retry (a later attempt or run of the same check on the same sha) and a FLAKE (a red a later pass on
-that sha answers) are derived by the view (`checkview.py`), never stored; a real refusal is a red that is no flake. Whether a red
-is a test or a ratchet is the refusing step's name (checkrecord.RATCHET_STEPS: a heuristic). `--steps` adds the hook steps of
-failed jobs (they overlap their job's time).
-
 ### stats: the pipeline's records in VictoriaLogs (2026-11-17)
 
 The owner, 2026-11-17: "keep landing stats -- timings, time between landing and landed in victoria logs, modules touched
@@ -3396,7 +3378,6 @@ store token, the role (`ROLE`, `HOST`), and the tests' hooks.
 | `dispatch_find` | `AGENTCTL_DISPATCH_FIND` | `12` | polls for a just-dispatched run to be listed |
 | `dispatch_find_poll` | `AGENTCTL_DISPATCH_FIND_POLL` | `5` | s between those polls |
 | `drift_ci` | `AGENTCTL_DRIFT_CI` | - | the drift CI script (default scripts/identity-drift-ci of the repository) |
-| `drift_stall` | `AGENTCTL_DRIFT_STALL` | `1800` | s with no output before the drift check is ended (no verdict: the batch goes on) |
 | `early_max_runs` | `AGENTCTL_EARLY_MAX_RUNS` | `6` | in-progress runs read per tick, the gate's first |
 | `ever_green_recheck` | `AGENTCTL_EVER_GREEN_RECHECK` | `600` | s before a never-green answer is asked of GitHub again |
 | `fetch_timeout` | `AGENTCTL_FETCH_TIMEOUT` | `180` | an unattended fetch's bound |

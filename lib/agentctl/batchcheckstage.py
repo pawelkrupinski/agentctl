@@ -1,12 +1,10 @@
-# agentctl, part `batchcheckstage`: the check of a batch's tip: an infra failure checked again, a stall held, a pass pushed after its drift check
+# agentctl, part `batchcheckstage`: the check of a batch's tip: an infra failure checked again, a stall held, a pass pushed
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
 from typing import Any, Optional
 from agentctl.waitingdir import wlog
 from agentctl.batchitem import batch_move
 from agentctl.batchinfra import BATCH_INFRA_RETRIES, batch_infra_failure
-from agentctl.batchdrift import batch_drift_check
-from agentctl.batchdriftsplit import batch_drift_split
 from agentctl.batchround import BatchRound
 from agentctl.batchrun import batch_check
 from agentctl.landpatterns import REDGATE
@@ -14,7 +12,7 @@ from agentctl.ports import InboxSink
 
 
 class BatchCheckStage:
-    """The check of the assembled tip (an infra failure checked again, a stall held, a pass pushed after its drift check):
+    """The check of the assembled tip (an infra failure checked again, a stall held, a pass pushed):
     its verdict as the run's result, or None for a failure to bisect."""
 
     def __init__(self, r: BatchRound, *, inbox: InboxSink) -> None:
@@ -55,11 +53,6 @@ class BatchCheckStage:
         return None
 
     def passed(self) -> int:
-        drift, dout = batch_drift_check(self.r.repo, self.r.d, self.r.tree, self.r.base, self.r.tip,
-                                        self.r.it["data"].get("cls") == "red")
-        self.r.reread()
-        if drift is False:
-            return batch_drift_split(self.r.repo, self.r.d, self.r.st, self.r.it, self.r.members, self.r.tree, dout)
-        batch_move(self.r.st, self.r.it, "pushing", {"runs": self.r.runs},
-                   text=f"batch {self.r.bid}: {self.r.tip[:10]} passed its check" + (" and its drift check" if drift else ""))
+        """A pass is pushed: the batch lands on its checks, and Main's own drift rows judge it after (the owner, 2026-12-03)."""
+        batch_move(self.r.st, self.r.it, "pushing", {"runs": self.r.runs}, text=f"batch {self.r.bid}: {self.r.tip[:10]} passed its check")
         return 0

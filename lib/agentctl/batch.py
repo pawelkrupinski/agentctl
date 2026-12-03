@@ -7,7 +7,6 @@ from agentctl.govknobs import CHECK_LEASE_TTL
 from agentctl.core import print_error
 from agentctl.waitingdir import wlog
 from agentctl.waiting import batch_order, must_wait
-from agentctl.batchselect import drift_serialize
 from agentctl.ports import InboxSink
 
 
@@ -30,12 +29,11 @@ def say_batch(d, lines, said):
 # assembling again every 5 min -- and an assembling batch goes first, so three checked changes that could land on red
 # waited behind it for over an hour. Now red, a batch assembles only when something in it may land now (batch_ready);
 # otherwise it is blocked-red, which holds no solo change, until the gate turns or a change that may go joins.
-def batch_ready(repo, waiting, reds, st, *, production, runs, tick_facts, inbox: InboxSink):
-    """The changes a batch takes now, in batch order: red, only those that may land on red; after a drift-red batch at
-    most one identity-model change (drift_serialize)."""
+def batch_ready(repo, waiting, reds, st, *, production, runs, tick_facts, inbox: InboxSink) -> list[dict[str, Any]]:
+    """The changes a batch takes now, in batch order: red, only those that may land on red."""
     order = batch_order(repo, waiting, reds, st, production=production, runs=runs, tick_facts=tick_facts, inbox=inbox)
-    return drift_serialize(repo, [e for e in order if not reds or not must_wait(repo, e["commits"], reds, st, production=production, runs=runs, tick_facts=tick_facts, inbox=inbox)]
-                           )[:waiting_batch_max()]
+    return [e for e in order if not reds or not must_wait(repo, e["commits"], reds, st, production=production, runs=runs, tick_facts=tick_facts, inbox=inbox)
+            ][:waiting_batch_max()]
 
 
 # A WAITING BATCH IS BOUNDED LIKE A BACKLOG BATCH (2026-11-20, the simulated 2026-11-19: with every production change
@@ -55,11 +53,5 @@ def batch_row_ids(bt: dict[str, Any] | None, rows: list[dict[str, Any]]) -> set[
     members = set((bt.get("data") or {}).get("members") or [])
     wts = {r["worktree"] for r in rows if r["id"] in members}
     return {r["id"] for r in rows if r["id"] in members or (r["state"] == "waiting" and r["worktree"] in wts)}
-
-
-# THE DRIFT CHECK WAITS QUIETLY (2026-10-30): identity-drift-ci prints its header and then nothing while its CI run goes
-# on, so the batch executor's leases (CHECK_LEASE_TTL, 10 min, renewed on output or CPU only) lapsed at 10 min every
-# time (#1, #3, #4: "lease ... was lost: ending drift", no verdict), and the freed check tree went to a change. It runs
-# quiet_ok: every poll renews, and DRIFT_STALL alone ends it.
 
 
