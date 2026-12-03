@@ -1913,7 +1913,10 @@ The reconciler then takes it, a step per tick:
   A WAITING CHANGE HOLDS NOTHING IT ASSEMBLES WITH (2026-11-20, Main #2716: metrics-packages and phase7-houses sat
   `held: its check waits for movies-misc-cx (waiting)` -- held until green, behind a change that lands only at green):
   the younger is checked now and meets it in the batch at green; only a conflicting one waits (told `CONFLICTS`).
-  `land cancel` clears every hold naming the cancelled change (`clear_holds_on`). overlapcheck.py `overlap_hold`,
+  A DECIDED CHANGE HOLDS NOTHING (2026-12-03: http-tick-now and web-leftovers said `held: its check waits for X
+  (checking)` after X landed, until the next tick's lap called it stuck and W1 filed it): the move that decides a change
+  -- landed, rejected, cancelled, superseded (queueslots.py `set_change`), or a store-only cancel -- releases every hold
+  naming it at once (`clear_holds_on`: a `released` hold the next tick decides afresh). overlapcheck.py `overlap_hold`,
   `pair_conflict`, `hold_for_overlap`; tests: `tests/test_backlog_batch.py` OverlapTest, `tests/test_queue_sim.py`
   CollisionTest (the three collisions of 2026-11-17 replayed: no check spent on a change that could not land, no full
   recheck).

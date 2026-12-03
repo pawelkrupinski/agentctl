@@ -99,6 +99,8 @@ class RegistryTest(unittest.TestCase):
         self.assertEqual(paths, {
             "test/resources/coupling-baseline.tsv": ["scripts/coupling-report", "--update"],
             "test/resources/coupling-fanout-refs.tsv": ["scripts/coupling-report", "--update"],
+            # its class verdicts (2026-12-03: two lanes recording them held each other as a source)
+            "test/resources/coupling-collaborators.tsv": ["scripts/coupling-report", "--update"],
             **{f"test/resources/{n}-baseline.tsv": ["scripts/quality-report", "--update"]
                for n in ("complexity", "length", "duplication", "scala-mixed")},
             # every other baseline a movies `--update` writes (2026-12-02: scala-mixed's lanes queued one behind another)
@@ -185,6 +187,9 @@ class GeneratedQueueHelpers:
         self.r.commit(msg or f"{name}: its change", at=wt)
         return self.queued(wt)[0]
 
+    def hold_of(self, eid):
+        return (A.process_store().item("change", eid)["data"] or {}).get("hold") or {}
+
     def drive_as(self, role):
         """The batch driven to rest as on `role`'s host (regen_here: the laptop's sync role runs regen commands, the
         server's -- the tests' default -- none)."""
@@ -239,6 +244,21 @@ class GeneratedQueueTest(GeneratedQueueHelpers, test_backlog_batch.BacklogBatchT
         self.assertEqual((hold["kind"], hold["blocker"], hold["files"]),
                          ("overlap", eo, ["worker/src/fixtures/scala/tools/TestWiring.scala"]),
                          "held for the source alone, never the baseline")
+
+    def test_a_landed_blocker_releases_the_changes_held_behind_it_in_the_same_step(self):
+        """2026-12-03: http-tick-now (07:05Z) and web-leftovers (06:14Z) went on saying `held: its check waits for X
+        (checking)` after X landed, until a later tick's lap called the hold stuck (`its blocking change X is landed`)
+        -- and W1, reading between the two, filed it. The move that lands a change releases every hold naming it."""
+        wiring = "worker/src/fixtures/scala/tools/TestWiring.scala"
+        eo = self.change("older", {"ce\tservices": 6}, {wiring: "o\n"})
+        ey = self.change("younger", {"ce\ttools": 1}, {wiring: "y\n"})
+        case_tick(self.r.path, self.d, *on_clock(A.Clock()))
+        self.assertEqual((self.hold_of(ey).get("kind"), self.hold_of(ey).get("blocker")), ("overlap", eo))
+        st = A.CurrentStore(A.process_store)
+        A.set_change(st, self.d, self.entry(eo), "landed", cause="landed")
+        hold = self.hold_of(ey)
+        self.assertEqual((hold.get("kind"), hold.get("blocker")), ("released", None), "released by the landing itself")
+        self.assertIsNone(A.change_hold_stuck(st, hold, st.item("change", ey), A.epoch_now()), "no stuck hold for W1")
 
     # ------------------------------------------------------------------------------------------- the batch
     def test_adjacent_rows_conflict_in_git_and_merge_in_the_backlog_batch(self):

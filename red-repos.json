@@ -12,8 +12,9 @@
         "paths": ["test/resources/identity-stamp-carry.tsv", "test/resources/identity-stamp-carry-ranges.tsv"],
         "stale_paths": ["identity/src/main/*", "common/src/main/*", "geodata/src/main/*", "base/src/main/*", "http/src/main/*", "build.sbt", "project/IdentityRulesSources.scala", "project/SourceDigest.scala", "project/StampCarry.scala"]}],
      "generated": [
-       {"_doc": "BASELINES: merged by rows, else regenerated; ORDER-SENSITIVE (a change sharing one with a check in flight waits for the next batch: the queue simulator, 2026-11-25, the six baseline lanes of 2026-11-19 over 20 seeds -- held 40 checks, unheld 108 and a later p90; generated.py ONLY A VOIDED CHECK HOLDS)",
-        "paths": ["test/resources/coupling-baseline.tsv", "test/resources/coupling-fanout-refs.tsv"],
+       {"_doc": "BASELINES: merged by rows, else regenerated; ORDER-SENSITIVE (a change sharing one with a check in flight waits for the next batch: the queue simulator, 2026-11-25, the six baseline lanes of 2026-11-19 over 20 seeds -- held 40 checks, unheld 108 and a later p90; generated.py ONLY A VOIDED CHECK HOLDS; re-measured 2026-12-03 with batch and verify rounds of 12-16 ticks, movies' ~2-h rounds: held mean 22.4 ticks to land, 40 checks, unheld 22.7, 100 checks). coupling-collaborators.tsv is coupling-report --update's too (2026-12-03: identityprojection-mixed and snapshot-4b6 held each other on it as a source).",
+        "paths": ["test/resources/coupling-baseline.tsv", "test/resources/coupling-fanout-refs.tsv",
+                  "test/resources/coupling-collaborators.tsv"],
         "regen": "scripts/coupling-report --update", "order_sensitive": true},
        {"paths": ["test/resources/complexity-baseline.tsv", "test/resources/length-baseline.tsv",
                   "test/resources/duplication-baseline.tsv", "test/resources/scala-mixed-baseline.tsv"],

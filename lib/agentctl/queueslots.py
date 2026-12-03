@@ -5,7 +5,7 @@ import os
 import subprocess
 from typing import Any
 from agentctl.procrunner import process_runner
-from agentctl.statemachines import StaleVersion, change_event, change_state_of, machine_state
+from agentctl.statemachines import StaleVersion, change_event, change_state_of, machine_state, open_items
 from agentctl.timefmt import ts
 from agentctl.govknobs import QUEUE_POOL, knob_check_lease_ttl, knob_check_trees
 from agentctl.core import git, print_error
@@ -127,6 +127,28 @@ def set_change(st: Any, d: str, e: dict[str, Any], to: str, data: dict[str, Any]
     data = {**(_item_data(cur, to, data, fields) or {}), RECORD_KEY: entry_record(e)}
     if not _move_item(st, e["id"], cur, to, data, event, cause, detail):
         ChangeRecords(st, d).save(e)
+    elif machine_state("change", to).terminal:  # A DECIDED CHANGE HOLDS NOTHING: released in the move that decides it
+        clear_holds_on(st, e["id"])
+
+
+# A DECIDED CHANGE HOLDS NOTHING (2026-12-03: http-tick-now at 07:05Z and web-leftovers at 06:14Z said `held: its check
+# waits for X (checking)` after X landed, until the next tick's lap called the hold stuck -- `its blocking change X is
+# landed` -- and W1, reading between the two, filed a change "2 h old"). The move that decides a change (landed,
+# rejected, cancelled, superseded: set_change, or a store-only cancel) releases every hold naming it at once.
+def clear_holds_on(st: Any, eid: str) -> None:
+    """Every open change's recorded hold naming change eid as its blocker, released (eid is gone: the next tick reads
+    each one's hold again); never a phantom blocker in `land status`, and never NO hold: until that tick the change
+    waits on its `released` hold (THE SEVEN [change-unheld] ISSUES OF 2026-11-23: a cancel cleared the holds behind
+    it, and the watchdog's pass before the next tick filed each change past its deadline as unheld)."""
+    for it in open_items(st, "change"):
+        if ((it.get("data") or {}).get("hold") or {}).get("blocker") != eid:
+            continue
+        released = {"kind": "released", "why": f"its blocker {eid} ended: the next tick decides it afresh",
+                    "blocker": None, "files": None, "batch": None, "since": st.clock()}
+        try:
+            st.update_item("change", it["id"], it["version"], {"hold": released})
+        except StaleVersion:
+            pass  # moved meanwhile: the next tick records its hold
 
 
 def _move_item(st: Any, cid: str, cur: dict[str, Any], to: str, data: Any, event: dict[str, Any] | None, cause: str,

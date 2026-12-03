@@ -4,13 +4,13 @@
 import os
 from typing import Any
 from agentctl.statefile import note_failure, read_record
-from agentctl.statemachines import StaleVersion, change_event, machine_state, open_items
+from agentctl.statemachines import change_event, machine_state
 from agentctl.timefmt import ts
 from agentctl.core import SHORT, print_error
 from agentctl.repos import server_repo, slug
 from agentctl.jvmreap import signal
 from agentctl.waitingdir import ChangeRecords, entry_final, waiting_state, wlog
-from agentctl.queueslots import entry_owned, set_change
+from agentctl.queueslots import clear_holds_on, entry_owned, set_change
 from agentctl.queuerecheck import same_change_source
 from agentctl.dispatchrun import cancel_run
 
@@ -76,21 +76,4 @@ def cancel_submitted(st: Any, eid: str, how: str = "cancel", repo: str | None = 
     set_change(st, d, e, "cancelled", cause="agent", event={"text": f"{e['id']}: {said}"}, why=recorded,
                decided=ts())
     cancel_entry_remote(st, e, f"its queue entry was {how}led")
-    clear_holds_on(st, eid)
     return {"id": eid, "status": "cancelled"}
-
-
-def clear_holds_on(st, eid) -> None:
-    """Every open change's recorded hold naming change eid as its blocker, released (eid is gone: the next tick reads
-    each one's hold again); never a phantom blocker in `land status`, and never NO hold: until that tick the change
-    waits on its `released` hold (THE SEVEN [change-unheld] ISSUES OF 2026-11-23: a cancel cleared the holds behind
-    it, and the watchdog's pass before the next tick filed each change past its deadline as unheld)."""
-    for it in open_items(st, "change"):
-        if ((it.get("data") or {}).get("hold") or {}).get("blocker") != eid:
-            continue
-        released = {"kind": "released", "why": f"its blocker {eid} ended: the next tick decides it afresh",
-                    "blocker": None, "files": None, "batch": None, "since": st.clock()}
-        try:
-            st.update_item("change", it["id"], it["version"], {"hold": released})
-        except StaleVersion:
-            pass  # moved meanwhile: the next tick records its hold
