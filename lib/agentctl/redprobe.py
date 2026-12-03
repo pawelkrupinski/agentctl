@@ -63,7 +63,7 @@ RED_SEEDS = re.compile(r"red seeds ((?:[a-z-]+=[0-9,]+ ?)+) \(the red's own\)")
 GROUP_ROW = re.compile(r"^takes-drift \(([^)]*)\) \[seed ([^\]]*)\]:", re.M)
 
 
-def drift_group_check(out):
+def drift_group_check(out: str) -> str | None:
     """None when every one-a-country row replayed the seeds its country's red row did (RED_SEEDS), else why not."""
     m = RED_SEEDS.search(out)
     rows = GROUP_ROW.findall(out)
