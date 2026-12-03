@@ -568,6 +568,14 @@ class ReviveBase(BlameBase):
             time.sleep(0.1)
         return cond()
 
+    def fixer_wrapper_exited(self):
+        """The first fixer's wrapper PROCESS has exited. Its record's `ended` is stamped BEFORE the wrapper retires its
+        worktree (fixeroutcome.finish: release_all, ended, then end_fixer_tree), so a test that goes on at `ended` races
+        that git work against its own next tick (the flake of 2026-12-03: a fresh fixer's `git worktree add` against
+        the lander's `git worktree remove`): it waits for the exit instead."""
+        recs = A.fixer_records()
+        return bool(recs) and bool(recs[0].get("ended")) and not A.record_alive(recs[0])
+
     def session_argv(self):
         """The launched session's record. fake_claude renames it (os.replace) when it refuses a resume, so a name listed
         may be gone when opened (push of 2026-11-26: FileNotFoundError on sess-a.json): the listing is read again."""
@@ -627,11 +635,19 @@ class ReviveTest(ReviveBase):
         self.assertIn("transcript is gone", rec["blame_note"])
         self.assertIn("It was REVERTED", rec["blame_note"])
 
+    def test_a_refused_launchs_wrapper_has_retired_the_landers_worktree_once_it_has_exited(self):
+        wt, _tr = self.red_landed_by()
+        os.environ["FAKE_CLAUDE_BG_FAIL"] = "Workspace not trusted. Run `claude` in the repo once"
+        self.tick(dispatch=True)
+        self.assertTrue(self.wait(lambda: (A.fixer_records() or [{}])[0].get("ended")))
+        self.assertTrue(self.wait(self.fixer_wrapper_exited))
+        self.assertFalse(os.path.isdir(wt))  # end_fixer_tree is done: nothing of it can race the next tick
+
     def test_a_refused_launch_is_said_once_and_a_fresh_fixer_follows_at_once(self):
         self.red_landed_by()
         os.environ["FAKE_CLAUDE_BG_FAIL"] = "Workspace not trusted. Run `claude` in the repo once"
         self.tick(dispatch=True)
-        self.assertTrue(self.wait(lambda: (A.fixer_records() or [{}])[0].get("ended")))
+        self.assertTrue(self.wait(self.fixer_wrapper_exited))
         os.environ.pop("FAKE_CLAUDE_BG_FAIL")
         fails = [e for e in A.inbox_entries() if e["verdict"].startswith("LAUNCH FAILED")]
         self.assertEqual(len(fails), 1)
