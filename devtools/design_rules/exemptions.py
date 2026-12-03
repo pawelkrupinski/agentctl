@@ -128,13 +128,6 @@ def data_table_reason(key: str, why: str) -> List[str]:
                   for rx, phrase in coupling_reasons.GENERIC_REASONS if re.search(rx, lowered)]
 
 
-def long_reason(minimum: int) -> Reason:
-    """A why of `minimum`+ characters, nothing more (the shell keeps' lint, older than the specific why)."""
-    def problems(_key: str, why: str) -> List[str]:
-        return [] if len(why.strip()) >= minimum else [f"its why is under {minimum} characters"]
-    return problems
-
-
 def row_problems(rows: Dict[Key, Tuple[str, str]], reason: Reason = specific_reason) -> List[str]:
     out: List[str] = []
     for (kind, key), (added, why) in sorted(rows.items()):

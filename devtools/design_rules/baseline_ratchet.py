@@ -29,7 +29,7 @@ import os
 import subprocess
 import sys
 from dataclasses import dataclass
-from typing import Callable, Dict, List, Optional, Protocol, Set, Tuple, TypeVar
+from typing import Callable, Dict, List, Mapping, Optional, Protocol, Set, Tuple, TypeVar
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # trailers.py beside it, under `python3 -I` too
 import trailers  # noqa: E402  (puts scripts/lib on the path)
@@ -166,18 +166,39 @@ def limit_of(rows: Rows, kind: str) -> float:
     return rows[("limit", kind)]
 
 
+ANY_NEW = float("-inf")   # a `limit` for past_rows: a key with no baseline row is past it, whatever its value (frozen kinds)
+
+
+def past_rows(base: Mapping[str, N], now: Mapping[str, N], limit: float,
+              credited: Callable[[str, N], bool]) -> List[Tuple[str, N, Optional[N]]]:
+    """THE ONE COMPARE of a kind's rows (every ratchet's, the Scala coupling one's too): `(key, value, its baseline row)` for
+    each row of `now` past its baseline row, and `(key, value, None)` for each without one past `limit` that `credited`
+    (a move: the key's row carried over under a new name) does not excuse. Sorted by key."""
+    out: List[Tuple[str, N, Optional[N]]] = []
+    for key, value in sorted(now.items()):
+        if key in base:
+            if value > base[key]:
+                out.append((key, value, base[key]))
+        elif value > limit and not credited(key, value):
+            out.append((key, value, None))
+    return out
+
+
+def fallen_rows(base: Mapping[str, N], now: Mapping[str, N]) -> List[Tuple[str, N, Optional[N]]]:
+    """THE ONE FALL of a kind's rows: `(key, its baseline row, its measured value or None when it has none)` for each baseline
+    row the measure is below (a missing row counts 0). Sorted by key."""
+    return [(key, value, now.get(key)) for key, value in sorted(base.items()) if now.get(key, 0) < value]
+
+
 def kind_violations(spec: Spec, current: Rows, baseline: Rows, kind: str, renames: Renames) -> List[str]:
     out: List[str] = []
     limit = limit_of(baseline, kind)
     if limit_of(current, kind) > limit:
         out.append(f"the measure's {kind} limit {show(limit_of(current, kind))} is past the baseline's {show(limit)}")
     base, now = of_kind(spec, baseline, kind), of_kind(spec, current, kind)
-    for key, value in sorted(now.items()):
-        if key in base:
-            if value > base[key]:
-                out.append(f"{kind} {key}: {show(value)}, past its baseline {show(base[key])}")
-        elif value > limit and not moved_from(key, value, base, now, renames):
-            out.append(f"{kind} {key}: {show(value)}, past the limit {show(limit)} (no baseline row)")
+    for key, value, was in past_rows(base, now, limit, lambda k, v: moved_from(k, v, base, now, renames) is not None):
+        out.append(f"{kind} {key}: {show(value)}, past its baseline {show(was)}" if was is not None
+                   else f"{kind} {key}: {show(value)}, past the limit {show(limit)} (no baseline row)")
     return out
 
 
@@ -227,10 +248,8 @@ def growth(spec: Spec, kinds: Tuple[str, ...], old: Rows, new: Rows, renames: Re
 def falls(spec: Spec, current: Rows, baseline: Rows) -> List[str]:
     out: List[str] = []
     for kind in spec.kinds:
-        now = of_kind(spec, current, kind)
-        for key, value in sorted(of_kind(spec, baseline, kind).items()):
-            if now.get(key, 0) < value:
-                out.append(f"{kind} {key} {show(value)} -> {show(now[key]) if key in now else 'within the limit'}")
+        out += [f"{kind} {key} {show(value)} -> {show(now) if now is not None else 'within the limit'}"
+                for key, value, now in fallen_rows(of_kind(spec, baseline, kind), of_kind(spec, current, kind))]
     return out
 
 
