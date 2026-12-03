@@ -48,7 +48,7 @@ MODULES = ("caches", "procrunner", "conditionregistry", "escalationtable", "pspa
            "maintainsweep", "fixertask", "changequeue", "redfixcandidates", "conditions", "serverclone",
            "queuestall", "batchitem", "alertroute", "alertclear", "vendordrift", "authorliveness",
            "inboxacknowledge", "batchround", "processorloop", "redblock", "redblocklease", "upkeepinvariants",
-           "strandedchanges", "queuebatchfirst", "batchpushready", "redauthors", "escalationnotify", "redquotawaits",
+           "strandedchanges", "queuebatchfirst", "batchpushready", "batchplanfault", "redauthors", "escalationnotify", "redquotawaits",
            "checkcap", "cloneheal", "queueinfra", "checkbase", "conditiontick", "runfailurekeys", "queuefailure",
            "checkoutcome", "treerebase", "verdictrules", "runresolve", "runsigs", "runnercapacity", "redgatelabels",
            "branchroute", "branchreport", "branches", "redepisode", "redunits", "redgate", "redunkicked", "redgone",

@@ -9,6 +9,7 @@ from agentctl.land import land_lock_if_free
 from agentctl.queueslots import tree_slot
 from agentctl.batchpushready import batch_stale, prepare_push
 from agentctl.batchpushrun import land_members, push_tip
+from agentctl.batchplanfault import hold_for_environment
 from agentctl.ports import InboxSink
 
 
@@ -45,6 +46,10 @@ class BatchPush:
         """The batch did not land (batchitem.batch_fail: assembled again, or held with its condition)."""
         return batch_fail(self.st, self.d, self.it, why, n, inbox=self.inbox)
 
+    def hold(self, fault: str, now: float) -> str:
+        """The batch held while the hook's plan cannot be read for the environment (batchplanfault)."""
+        return hold_for_environment(self.it, fault, now, self.say, self.inbox)
+
     def say(self, to: str, text: str, **data: Any) -> None:
         said = f"batch {self.bid}: {text}"
         if data:
@@ -60,7 +65,7 @@ class BatchPush:
             if stale:
                 return stale
             unready, env, pushed_at = prepare_push(self.st, self.d, self.it, self.members, self.tree, self.tip, self.base,
-                                                   self.say, self.fail, inbox=self.inbox)
+                                                   self.say, self.fail, self.hold)
             if unready:
                 return unready
             refused = push_tip(self.st, self.repo, self.d, self.it, self.tree, self.tip, env, len(self.members), self.say, self.fail)

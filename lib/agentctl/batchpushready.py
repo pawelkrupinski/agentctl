@@ -10,8 +10,6 @@ from agentctl.leases import lock_note
 from agentctl.landrun import tool_env
 from agentctl.queueslots import set_change
 from agentctl.queue import hook_read, range_paths
-from agentctl.procs import socket_host
-from agentctl.ports import InboxSink
 from agentctl.queuebatchfirst import DEEP_BATCHES
 
 
@@ -37,49 +35,18 @@ def batch_stale(repo: str, tree: str, it: dict[str, Any], members: list[dict[str
     return None
 
 
-PLAN_FAULT_DELAY = 120.0  # seconds between two reads of a plan whose read failed for the environment
-PLAN_FAULT_KEY = "plan_fault"
-
-
-def plan_fault_step(prior: Optional[dict[str, Any]], fault: str, now: float) -> tuple[str, dict[str, Any]]:
-    """(what the tick does, the record kept) for a plan read that failed for the ENVIRONMENT (pure): `wait` before the
-    delay is out (nothing written), the first fault and the later ones `retry`, the second `notify` once."""
-    if prior is None:
-        return "retry", {"n": 1, "at": now, "fault": fault, "notified": False}
-    if now - float(prior["at"]) < PLAN_FAULT_DELAY:
-        return "wait", prior
-    n = int(prior["n"]) + 1
-    notify = n >= 2 and not prior.get("notified")
-    return ("notify" if notify else "retry"), {**prior, "n": n, "at": now, "fault": fault, "notified": prior.get("notified") or notify}
-
-
-def hold_for_environment(it: dict[str, Any], fault: str, now: float, say: Callable[..., None], inbox: InboxSink) -> str:
-    """The batch HELD in `pushing` (never re-checked, never rejected: an infra fault like a lost runner) while the hook's plan
-    cannot be read for the environment: read again after PLAN_FAULT_DELAY; the second failure writes ONE inbox notice
-    naming the host and the missing command. Each retry re-enters `pushing`, so its deadline does not assemble it again."""
-    action, rec = plan_fault_step(it["data"].get(PLAN_FAULT_KEY), fault, now)
-    if action != "wait":
-        say("pushing", f"the hook's plan could not be read ({fault}): the machine's fault, held, read again in "
-                       f"{int(PLAN_FAULT_DELAY)} s", **{PLAN_FAULT_KEY: rec})
-    if action == "notify":
-        line = (f"batch {it['id']}: HELD on {socket_host()}: the hook's plan cannot be read, twice ({fault}) -- a command or "
-                "file the hook needs is missing from that host; the batch pushes once it is back, no re-check")
-        inbox.write("batch", line, [line], [], 1)
-    return f"batch {it['id']}: its plan is unreadable (environment: {fault}): held"
-
-
 def prepare_push(st: Any, d: str, it: dict[str, Any], members: list[dict[str, Any]], tree: str, tip: str, base: str,
-                 say: Callable[..., None], fail: Callable[[str, int], Any], *, inbox: InboxSink) -> tuple[Optional[str], Any, Any]:
+                 say: Callable[..., None], fail: Callable[[str, int], Any], hold: Callable[[str, float], str]) -> tuple[Optional[str], Any, Any]:
     """(why not, the push's environment, when the push began): the tree at the tip, the environment by the batch's depth
     and the members marked pushing; the tick's line says why not when the hook's plan for the push is unreadable
     (a verify batch's: `fail`ed, batchitem.batch_fail with why and its member count; a plan the ENVIRONMENT kept from
-    being read: the batch held, hold_for_environment)."""
+    being read: the batch `hold`s, batchplanfault)."""
     git(tree, "checkout", "-q", "--force", "--detach", tip, check=False)
     pushed_at = st.clock()
     env, fault = push_env(it["data"], tree, base, tip)
     depth = it["data"].get("depth")
     if fault:
-        return hold_for_environment(it, fault, pushed_at, say, inbox), None, pushed_at
+        return hold(fault, pushed_at), None, pushed_at
     if env is None:
         if depth == "verify":
             fail("the hook's plan for its push could not be read", len(members))

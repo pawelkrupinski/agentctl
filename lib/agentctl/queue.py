@@ -111,25 +111,33 @@ def environment_fault(returncode: int, stderr: str | None) -> str | None:
     return f"exit {returncode}: {last[:160] or 'no stderr'}"
 
 
-def hook_read(hook, tree, flag, paths) -> HookRead:
-    """The hook's dry-run answer for paths on stdin (`--plan`, `--compile-plan`), as words; None words when unreadable,
-    with `fault` set when the cause is the environment (environment_fault; a missing hook or worktree)."""
+def run_hook(hook: str | None, tree: str, flag: str, stdin: str) -> "subprocess.CompletedProcess[str] | OSError | subprocess.TimeoutExpired":
+    """The hook run with stdin: its process, or the error that kept it from answering (the only effect of a read)."""
     try:
-        r = process_runner().run([hook, flag], cwd=tree, input="".join(f"{p}\n" for p in paths), capture_output=True,
-                           text=True, timeout=120, env=tool_env())
-    except FileNotFoundError as e:  # the hook, its interpreter or its worktree is not there
-        print_error(f"hook {flag}: unreadable ({str(e)[:160]})")
-        return HookRead(None, f"missing: {str(e)[:160]}")
+        return process_runner().run([str(hook), flag], cwd=tree, input=stdin, capture_output=True,
+                                    text=True, timeout=120, env=tool_env())
     except (OSError, subprocess.TimeoutExpired) as e:
-        print_error(f"hook {flag}: unreadable ({str(e)[:160]})")
-        return HookRead(None)
-    if r.returncode != 0:
-        print_error(hook_failure(flag, r.returncode, r.stderr))
-        return HookRead(None, environment_fault(r.returncode, r.stderr))
-    return HookRead(r.stdout.split())
+        return e
 
 
-def hook_query(hook, tree, flag, paths):
+def plan_read(flag: str, ran: "subprocess.CompletedProcess[str] | OSError | subprocess.TimeoutExpired") -> HookRead:
+    """What a run of the hook says (pure but for the stderr line): its words; no words when unreadable, with `fault` when the
+    cause is the environment (environment_fault; a missing hook, interpreter or worktree)."""
+    if isinstance(ran, (OSError, subprocess.TimeoutExpired)):
+        print_error(f"hook {flag}: unreadable ({str(ran)[:160]})")
+        return HookRead(None, f"missing: {str(ran)[:160]}" if isinstance(ran, FileNotFoundError) else None)
+    if ran.returncode != 0:
+        print_error(hook_failure(flag, ran.returncode, ran.stderr))
+        return HookRead(None, environment_fault(ran.returncode, ran.stderr))
+    return HookRead(ran.stdout.split())
+
+
+def hook_read(hook: str | None, tree: str, flag: str, paths: Iterable[str]) -> HookRead:
+    """The hook's dry-run answer for paths on stdin (`--plan`, `--compile-plan`): run_hook's, read by plan_read."""
+    return plan_read(flag, run_hook(hook, tree, flag, "".join(f"{p}\n" for p in paths)))
+
+
+def hook_query(hook: str | None, tree: str, flag: str, paths: Iterable[str]) -> list[str] | None:
     """The words of hook_read's answer; None when unreadable."""
     return hook_read(hook, tree, flag, paths).words
 

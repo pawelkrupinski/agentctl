@@ -23,7 +23,7 @@ TIP, BASE = "t" * 40, "b" * 40
 def parts(module):
     """The modules the push lives in (batchpush: the entry and the class; batchpushready: what must hold before the push;
     batchpushrun: the push and the verdicts): a name a fake replaces is replaced in each of them that binds it."""
-    return [module] + [importlib.import_module(f"agentctl.{n}") for n in ("batchpushready", "batchpushrun")]
+    return [module] + [importlib.import_module(f"agentctl.{n}") for n in ("batchpushready", "batchpushrun", "batchplanfault")]
 
 
 def run_push(module, script):
