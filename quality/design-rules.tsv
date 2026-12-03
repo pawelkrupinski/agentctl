@@ -101,6 +101,8 @@ adapter	py	lib/agentctl/clock.py	clock
 adapter	py	lib/agentctl/procrunner.py	process
 adapter	py	lib/agentctl/configfile.py	env
 adapter	py	lib/agentctl/knobread.py	env
+adapter	py	lib/agentctl/checklog.py	files
+adapter	py	lib/agentctl/checkghsource.py	process
 #
 # Distance D, where abstractions exist: the one package of modules.
 distance	py	lib/agentctl

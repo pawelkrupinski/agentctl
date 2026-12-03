@@ -1,0 +1,99 @@
+# agentctl, part `checkverdict`: THE VERDICT TABLE -- per check: catches per 100 changes, flake rate, Main reds a week and silent escapes a week if it were removed, hours a week, and what to do with it
+# A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
+#
+# `agentctl analyze --type check --verdict`: a count over the log's records (checkrecord.py) and their follow-ups
+# (checkfollowup.py), a lookup in the coverage map (checkcoverage.py): nothing is reconstructed. A CATCH is a refusal
+# followed by fix_code or dropped; a flake is one `cleared`; a bookkeeping fix and an infra failure count in neither.
+# IF REMOVED: each catch the coverage map says a `main:` job also runs would have been a Main red; each it says nothing
+# runs would have landed silently. Per WEEK of the window. Thin data is said (`n` runs, `changes` checked).
+
+from typing import Any, Iterable
+from agentctl.checkcoverage import CHECK_COVERAGE, UNCHECKED, coverage_key
+from agentctl.checkfollowup import change_slug
+from agentctl.checkrecord import CheckRec
+from agentctl.percentile import pct
+
+KEEP_PER_100 = 3.0   # catches per 100 checked changes from which a check is kept whatever it costs
+THIN_RUNS = 30       # runs below which a verdict is said to rest on thin data
+WEEK = 7 * 86400.0
+
+
+def recommendation(row: dict[str, Any]) -> str:
+    """keep / move to main after landing / drop, from the row's own numbers (the rule is the owner's to change: these constants)."""
+    if row["catches"] and (row["catches_per_100"] >= KEEP_PER_100 or row["silent_per_week"] > 0):
+        return "keep"
+    thin = " (thin data)" if row["n"] < THIN_RUNS else ""
+    if row["covered_by"] and row["covered_by"].startswith("main:"):
+        return "move to main after landing" + thin
+    return ("drop" if row["covered_by"] else "keep: nothing else runs it, no catch seen") + thin
+
+
+def _row(key: str, runs: list[CheckRec], follows: list[CheckRec], changes: int, weeks: float) -> dict[str, Any]:
+    by = {c: sum(f["outcome"] == c for f in follows) for c in ("cleared", "fix_code", "fix_bookkeeping", "dropped")}
+    catches = by["fix_code"] + by["dropped"]
+    covered = CHECK_COVERAGE.get(key, "none")
+    covered = None if covered.startswith("none") else covered
+    durs = [float(r["duration_s"]) for r in runs if r.get("duration_s") is not None]
+    main_covered = bool(covered and covered.startswith("main:"))
+    row = {"check": key, "n": len(runs), "changes": changes, "refusals": len(follows), **by, "catches": catches,
+           "catches_per_100": 100.0 * catches / max(changes, 1),
+           "flake_rate": by["cleared"] / max(len(follows), 1), "covered_by": covered, "in_map": key in CHECK_COVERAGE,
+           "main_reds_per_week": catches / weeks if main_covered else 0.0,
+           "silent_per_week": catches / weeks if covered is None else 0.0,
+           "p50_s": pct(durs, 0.5), "p90_s": pct(durs, 0.9),
+           "hours_per_week": sum(durs) / 3600 / weeks if key.split(":")[0] != "hook" else None}
+    return {**row, "recommendation": recommendation(row)}
+
+
+def _by_check(recs: list[CheckRec]) -> tuple[dict[str, list[CheckRec]], dict[str, list[CheckRec]], dict[str, set[str]]]:
+    """(runs, follow-ups, changes checked) by coverage key / by scope."""
+    runs: dict[str, list[CheckRec]] = {}
+    follows: dict[str, list[CheckRec]] = {}
+    changes: dict[str, set[str]] = {"landing": set(), "laptop": set()}
+    for r in recs:
+        if r.get("source") == "followup":
+            follows.setdefault(r["ckey"], []).append(r)
+        else:
+            runs.setdefault(coverage_key(r["level"], r["source"], r["check"]), []).append(r)
+            changes[r["scope"]].add(change_slug(r.get("id")))
+    return runs, follows, changes
+
+
+def _weeks(recs: list[CheckRec], since: float, now: float) -> dict[str, float]:
+    """The window in weeks per scope (landing: GitHub's records, laptop: the precheck's), from `since`, else the scope's
+    oldest record -- the sources reach back unequally; under a day counts as a day."""
+    out = {}
+    for scope in ("landing", "laptop"):
+        start = since or min((float(r.get("start") or now) for r in recs if r["scope"] == scope), default=now)
+        out[scope] = max(now - start, 86400.0) / WEEK
+    return out
+
+
+def scope_of(key: str) -> str:
+    return "laptop" if key.startswith("precheck") else "landing"
+
+
+def verdict(records: Iterable[CheckRec], since: float, now: float) -> dict[str, Any]:
+    """The table over the records ended at or after `since`: {weeks, rows: [..by hours a week then catches]}. The records are
+    those of landing checks and the fast precheck (scope landing / laptop)."""
+    recs = [r for r in records if r.get("scope") in ("landing", "laptop") and float(r.get("end") or r.get("start") or 0) >= since]
+    weeks = _weeks(recs, since, now)
+    runs, follows, changes = _by_check(recs)
+    rows = [_row(k, runs.get(k, []), follows.get(k, []), len(changes[scope_of(k)]), weeks[scope_of(k)])
+            for k in sorted(set(runs) | set(follows)) if k not in UNCHECKED]
+    rows.sort(key=lambda r: (-(r["hours_per_week"] or 0), -r["catches"]))
+    return {"since": since, "weeks": weeks["landing"], "precheck_weeks": weeks["laptop"], "rows": rows}
+
+
+def render_verdict(rep: dict[str, Any]) -> str:
+    out = [f"verdict over {rep['weeks']:.1f} week(s) of landing checks, {rep['precheck_weeks']:.1f} of precheck: check  runs  changes  catches/100  flake  main reds/wk if removed  silent/wk  h/wk  p50  p90  covered by  -> recommendation"]
+    for r in rep["rows"]:
+        h = "n/a" if r["hours_per_week"] is None else f"{r['hours_per_week']:.1f}"
+        out.append(f"  {r['check']}  {r['n']}  {r['changes']}  {r['catches']} = {r['catches_per_100']:.1f}  {r['flake_rate']:.0%}  "
+                   f"{r['main_reds_per_week']:.2f}  {r['silent_per_week']:.2f}  {h}  {_s(r['p50_s'])}  {_s(r['p90_s'])}  "
+                   f"{r['covered_by'] or 'none'}{'' if r['in_map'] else ' (NO ROW)'}  -> {r['recommendation']}")
+    return "\n".join(out)
+
+
+def _s(x: Any) -> str:
+    return "-" if x is None else f"{x:.0f}s"

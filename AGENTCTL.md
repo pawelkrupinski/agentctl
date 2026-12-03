@@ -3195,6 +3195,35 @@ state, age and hold, and the open gate red. An alert, never a hold. The owner, 2
 90 -> 60 min (policy `queue-stall`, effect `alert`). Replayed over the 14:00Z copy's change moves: 20 firings at 60 min
 (74.0 h of stall) against 8 at 90 (60.1 h); the 41.4-h stall of 11-23 named at 08:45Z instead of never.
 
+### analyze --type check: every check's timings, reds, flakes and infra (2026-12-03)
+
+```
+agentctl analyze --type check [--since 7d] [--sync-days N] [--no-sync] [--steps] [--json|--tsv]
+```
+
+One immutable record per run of one check (`lib/agentctl/checkrecord.py`: check, step, change or batch id, sha, start, end,
+duration, runner queue, outcome `pass|red_test|red_ratchet|infra|cancelled`, the step that refused, host), kept in the
+append-only `<state root>/checkstats/checks.jsonl` behind the `CheckLog` port (`checklog.py`; `InMemoryCheckLog` its twin).
+GITHUB IS THE SOURCE (`checksync.py`): the runs and jobs of precommit-check.yml (the landing check), identity-takes.yml
+(the drift checks on `measure/ci-lander/*`), main.yml and identity-model-convergence.yml, every attempt, newest first, as far
+back as `--sync-days` (GitHub's retention), bounded per pass (150 runs, 40 failed jobs' logs, paced; run it again to go on);
+a failed job's log names the pre-push step that refused (`pre-push <step> FAILED`) and the step's time. What never touches
+GitHub is read from the laptop's precheck logs (`land-precheck/`, newest 50) and, from now on, recorded as each precheck ends
+(`landprecheck.py`). A retry (a later attempt or run of the same check on the same sha) and a FLAKE (a red a later pass on
+that sha answers) are derived by the view (`checkview.py`), never stored; a real refusal is a red that is no flake. Whether a red
+is a test or a ratchet is the refusing step's name (checkrecord.RATCHET_STEPS: a heuristic). `--steps` adds the hook steps of
+failed jobs (they overlap their job's time).
+
+`--verdict` is the verdict table, a count over the log and a lookup in the coverage map: per check (`hook:<step>`, `precheck:<step>`,
+`job:<landing job>`) its runs, the changes it checked, CATCHES per 100 changes (a refusal whose change was then fixed by code or
+tests, or dropped), the flake rate, MAIN REDS a week and SILENT ESCAPES a week if it were removed, hours a week and a
+recommendation (keep / move to main after landing / drop). The follow-up of each refusal is classified once, when it is known
+(`checkfollowup.py`: cleared on the same sha, fixed by code, fixed by bookkeeping only -- the diff of GitHub's compare touches
+baselines, stamp-carry rows or regenerated snapshots, or nothing --, or dropped after 48 h) and recorded as a record of its own.
+`checkcoverage.CHECK_COVERAGE` says for each check which Main / takes / convergence job runs it again after landing, or `none`
+(a test holds every step of movies' pre-push registry to a row). Every record and follow-up can also be one VictoriaLogs line
+(`record: agentctl.check` / `agentctl.check_followup`, its own `_time`) through stats.py's ingest, where the host has a stats URL.
+
 ### stats: the pipeline's records in VictoriaLogs (2026-11-17)
 
 The owner, 2026-11-17: "keep landing stats -- timings, time between landing and landed in victoria logs, modules touched

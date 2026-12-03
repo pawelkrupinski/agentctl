@@ -3,7 +3,7 @@
 
 from typing import Any
 from agentctl.clock import Clock
-from agentctl.timelinecmd import cmd_analyze, cmd_history
+from agentctl.timelinewiring import timeline_handlers
 from agentctl.clihandler import Handler, with_store
 from agentctl.leases import cmd_lease
 from agentctl.issues import cmd_issue
@@ -20,4 +20,4 @@ def records_handlers(store: Any, clock: Clock) -> dict[str, Handler]:
             "inbox": with_store(cmd_inbox, store), "lease": with_store(cmd_lease, store),
             "laptop": with_store(cmd_laptop, store), "supersede": with_store(cmd_supersede, store),
             "park": with_store(cmd_park, store), "unpark": cmd_unpark,
-            "history": lambda a: cmd_history(a, store, clock.time), "analyze": lambda a: cmd_analyze(a, store, clock.time)}
+            **timeline_handlers(store, clock)}
