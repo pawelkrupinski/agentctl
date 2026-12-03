@@ -14,7 +14,7 @@ from agentctl.redauthors import red_authors
 from agentctl.runresolve import resolve_run
 
 
-def red_open(store, ob, repo, t, o_r=None, *, run_jobs=None):
+def red_open(store, ob, repo, t, o_r=None, *, run_jobs: Any = None):
     """A new red item (state red) from its first observation; its author recorded from the change that landed it. o_r:
     its repo (red_repo_key already in ob's key); the primary's reds carry none. run_jobs(o_r, run id): a run's jobs, for a
     drift red's boundaries (drift_judged_runs); None reads none."""
@@ -39,7 +39,7 @@ def red_open(store, ob, repo, t, o_r=None, *, run_jobs=None):
     return store.put_item("red", iid, "red", data)
 
 
-def red_culprit_search(store, ob, repo, t, o_r, *, run_jobs=None):
+def red_culprit_search(store, ob, repo, t, o_r, *, run_jobs: Any = None):
     """{culprit, blame} of a red opened from observation ob: THE CULPRIT (blame.py) searched from a completed run's
     verdict -- a gate test red only. An EARLY red (redearly.py: its run still in progress) gets none: it carries its
     `early`, and early_settle opens the search when its run completes failing. A drift red's range is read over the

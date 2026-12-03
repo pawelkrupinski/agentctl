@@ -118,15 +118,26 @@ def drift_judged_runs(o_r: Any, ob: Any, run_jobs: Any) -> Any:
     if run_jobs is None or blame_kind(o_r, ob) != "drift":
         return runs
     rows = {job_inner(str(j)) for j in ob.get("jobs") or [ob.get("job")] if j}
-    kept, reads = [], 0
+    return until_green_that_ran(runs, lambda r: ran_row(run_jobs(o_r, r.get("databaseId")), rows))
+
+
+def within_reads(runs: Any) -> Any:
+    """runs up to (not including) the decided run past DRIFT_BOUNDARY_READS decided ones."""
+    seen = 0
     for i, r in enumerate(runs):
-        if not is_decided(r):
-            kept.append(r)
-            continue
-        if reads >= DRIFT_BOUNDARY_READS:
-            return kept
-        reads += 1
-        if not ran_row(run_jobs(o_r, r.get("databaseId")), rows):
+        seen += is_decided(r)
+        if seen > DRIFT_BOUNDARY_READS:
+            return runs[:i]
+    return runs
+
+
+def until_green_that_ran(runs: Any, ran: Any) -> Any:
+    """runs (newest first) less every decided run for which ran(run) is false, ending at the newest green run that ran
+    (the rest of the list follows it whole); past DRIFT_BOUNDARY_READS decided runs the list ends where it is."""
+    kept = []
+    window = within_reads(runs)
+    for i, r in enumerate(window):
+        if is_decided(r) and not ran(r):
             continue
         kept.append(r)
         if r.get("conclusion") == "success":
