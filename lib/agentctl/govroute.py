@@ -2,7 +2,7 @@
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
 import json
-from typing import Any
+from typing import Any, cast
 from agentctl.forge import runner_queue
 from agentctl.govtickets import gov_tickets
 from agentctl.govbudget import GOV_MEM_GB
@@ -27,28 +27,29 @@ MEASURE_LANE = "movies-measure"
 AHEAD_OF_MEASURE = ("movies-check", "movies-red-fix", "movies-landing", "movies-stage", MEASURE_LANE)
 
 
-def holds_measure(labels):
+def holds_measure(labels: list[str]) -> bool:
     """Whether a queued job with these labels starts before (or with) a new movies-measure job."""
     return any(str(label).startswith(AHEAD_OF_MEASURE) for label in labels)
 
 
-def queued_labels(q):
+def queued_labels(q: dict[str, Any]) -> list[list[str]]:
     """The label lists of every queued job on the page: the builders' `waiting_jobs` and movies' `hosted.queued`."""
-    hosted = (q.get("hosted") or {}).get("queued") or []
-    rows = list(q.get("waiting_jobs") or []) + [j for j in hosted if j.get("status", "queued") == "queued"]
-    return [j.get("labels") or label_list(j.get("label")) for j in rows]
+    hosted: list[dict[str, Any]] = (q.get("hosted") or {}).get("queued") or []
+    builders: list[dict[str, Any]] = q.get("waiting_jobs") or []
+    rows = builders + [j for j in hosted if j.get("status", "queued") == "queued"]
+    return [[str(x) for x in j.get("labels") or []] or label_list(j.get("label")) for j in rows]
 
 
-def label_list(label):
+def label_list(label: object) -> list[str]:
     """A row's `label` as the list it encodes (`'["movies-measure"]'`), or the bare string as a list of one."""
     try:
-        labels = json.loads(label or "[]")
+        labels: object = json.loads(str(label or "[]"))
     except (TypeError, ValueError):
         return [str(label)]
-    return [str(x) for x in labels] if isinstance(labels, list) else [str(labels)]
+    return [str(x) for x in cast(list[object], labels)] if isinstance(labels, list) else [str(labels)]
 
 
-def measure_lane_free(q=None):
+def measure_lane_free(q: dict[str, Any] | None = None) -> tuple[bool, str]:
     """(free?, why) of ci-runner's measure lane: free when the runners page is fresh and no movies job is queued on it
     or on a lane ahead of it."""
     q = runner_queue() if q is None else q
