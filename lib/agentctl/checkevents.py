@@ -9,6 +9,7 @@
 # event is shipped when the store is reachable and its key is then noted in the shipped-keys file, so a store that was out
 # of reach costs a delay, and a replay after losing the note is made idempotent by asking the store which keys it holds.
 
+import re
 from typing import Any, Iterable, Protocol
 from agentctl.checkcoverage import covered_by, coverage_key
 from agentctl.checkfollowup import change_slug
@@ -22,7 +23,7 @@ SHIP_BATCH = 500
 NUMERIC = ("start", "end", "duration_s", "queue_s")
 INTEGER = ("schema", "run_id", "attempt")
 RECORD_DEFAULTS = ("refused", "note", "host", "queue_s", "duration_s", "sha", "branch", "next_sha", "kind", "of_source", "ckey")
-EVENT_ONLY = ("record", "source_of", "_time", "_msg", "_stream", "_stream_id", "change", "covered")
+EVENT_ONLY = ("runner", "record", "source_of", "_time", "_msg", "_stream", "_stream_id", "change", "covered")
 
 
 class LogStore(Protocol):
@@ -76,6 +77,12 @@ def _epoch(line: dict[str, Any]) -> float:
     return iso_epoch(line.get("_time")) or 0.0
 
 
+def runner_class(host: Any) -> str | None:
+    """A runner's name without its number (`ci-runner-movies-12` -> `ci-runner-movies`, `GitHub Actions 1000190693` -> `GitHub Actions`):
+    the pool it belongs to, for the jobs whose label GitHub's record did not keep; None for a precheck's laptop role."""
+    return re.sub(r"[ -]?\d+$", "", str(host)) if host and host != "sync" else None
+
+
 def check_event(r: CheckRec) -> dict[str, Any]:
     """A record as a VictoriaLogs line: `record: agentctl.check` (or agentctl.check_followup), its time the record's own end.
     It carries what a LogsQL `stats` needs and the Python view derives alike: `ckey` (the coverage row), `change` (the change
@@ -86,7 +93,7 @@ def check_event(r: CheckRec) -> dict[str, Any]:
     covering = covered_by(str(ckey))
     return {**{k: v for k, v in r.items() if v is not None}, "record": EVENT_FOLLOWUP if followup else EVENT_CHECK,
             "source_of": r.get("source"), "source": "agentctl", "ckey": ckey, "change": change_slug(r.get("id")),
-            "covered": covering.split(":")[0] if covering else "none", "_time": iso_at(at),
+            "covered": covering.split(":")[0] if covering else "none", "runner": runner_class(r.get("host")), "_time": iso_at(at),
             "_msg": f"{EVENT_FOLLOWUP if followup else EVENT_CHECK} {r.get('workflow')}/{r.get('check')} {r.get('id')}: {r.get('outcome')}"}
 
 

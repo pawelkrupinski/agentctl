@@ -363,6 +363,41 @@ class EventsTest(unittest.TestCase):
         self.assertEqual((src.changed_paths("o/r", "a", "b"), src.changed_paths("o/r", "a", "c")), (["x"], None))
 
 
+class QueueEventsTest(unittest.TestCase):
+    def trace(self, terminal=True):
+        mv = [("queued", 0, "land"), ("checking", 100, "start"), ("rejected", 400, "checks-failed"), ("queued", 500, "re-land"),
+              ("checking", 600, "start"), ("landed" if terminal else "checked", 900, "pushed")]
+        events = [{"at": at, "seq": i, "kind": "move", "item_type": "change", "item_id": "c1", "from_state": mv[i - 1][0] if i else None,
+                   "to_state": to, "cause": cause, "actor": "a", "origin": "own", "dedupe": str(i)} for i, (to, at, cause) in enumerate(mv)]
+        return A.traces(events, 1000.0, "change")[("change", "c1")]
+
+    def test_every_closed_segment_is_a_line_with_its_state_cause_and_batch_and_the_open_one_is_not(self):
+        lines = A.segment_events(self.trace(terminal=False), "b7")
+        self.assertEqual([(l["state"], l["cause"], l["duration_s"], l["batch"]) for l in lines][:2], [("queued", "land", 100.0, "b7"), ("checking", "start", 300.0, "b7")])
+        self.assertTrue(all(l["key"].startswith("seg:c1:") for l in lines))
+        self.assertNotIn("checked", [l["state"] for l in lines], "the stay still going has no duration yet")
+
+    def test_a_change_that_ended_has_one_lead_time_with_its_rechecks_and_refusals_and_a_live_one_has_none(self):
+        lead = A.lead_event(self.trace(), "b7")
+        self.assertEqual((lead["lead_s"], lead["outcome"], lead["rechecks"], lead["refusals"], lead["key"]), (900.0, "landed", 1, 1, "lead:c1"))
+        self.assertIsNone(A.lead_event(self.trace(terminal=False), "b7"))
+
+    def test_the_report_is_the_same_from_stored_text_lines_and_from_the_lines_built_locally(self):
+        built = A.queue_events([self.trace()], {"c1": "b7"}) + [A.depth_event([{"state": "queued", "entered_at": 100.0}], 1000.0)]
+        store, noted = A.InMemoryLogStore(), A.InMemoryShippedKeys()
+        A.ship(built, store, noted, records=A.QUEUE_RECORDS)
+        rep = A.queue_report(built, 0.0, 1000.0)
+        self.assertEqual(A.queue_report(store.events(A.QUEUE_RECORDS, 0.0), 0.0, 1000.0)["lead"], rep["lead"])
+        self.assertEqual((rep["changes"], rep["depth"]["depth"], rep["depth"]["oldest_s"]), (1, 1, 900.0))
+        self.assertEqual(rep["waiting_by_cause"]["queued: land"]["total"], 100.0)
+
+    def test_a_job_keeps_the_label_it_queued_for_and_an_event_the_runner_pool(self):
+        self.assertEqual(A.runner_label({"labels": ["self-hosted", "Linux", "movies-measure"]}), "movies-measure")
+        self.assertEqual(A.runner_class("ci-runner-movies-12"), "ci-runner-movies")
+        self.assertEqual(A.runner_class("GitHub Actions 1000190693"), "GitHub Actions")
+        self.assertIsNone(A.runner_class("sync"))
+
+
 class SshStoreTest(unittest.TestCase):
     def store(self, rc=0, out=""):
         calls = []

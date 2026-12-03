@@ -3232,6 +3232,17 @@ master (`ssh monitoring-1 curl`, only while `ssh -O check` finds one: never a fr
 syncs, ships, then reads the stored events (`--source auto|logs|local`; auto falls back to the local log), so the CLI and
 the Grafana board "agentctl checks" count the same lines. A precheck's records ship as it ends.
 
+### analyze --type queue: the queue's waiting, online (2026-12-03)
+
+`agentctl analyze --type queue [--since 7d] [--source auto|logs|local] [--json]` ships, then prints: every CLOSED state segment of a
+change (`record: agentctl.queue_segment`: change, state, cause, actor, start, end, duration_s, batch; key `seg:<change>:<state>:<start>`),
+each ended change's lead time (`agentctl.change_lead`: lead_s first queued -> exit, outcome, rechecks, refusals; key `lead:<change>`)
+and a depth gauge (`agentctl.queue_depth`: live changes, oldest_s; one per run), through the same shipper as the check events
+(`queueevents.py`, `checkevents.ship`: idempotent, the first run is the backfill from the store). The report is computed from the
+event lines, whether read from VictoriaLogs or built from the local store, so the CLI and Grafana's "agentctl checks" board agree.
+Check records of GitHub jobs also carry `label` (the runner label the job queued for) and events `runner` (its pool), with
+`queue_s` = created -> started. The depth gauge is posted only when this command runs (no host that records it can reach the store).
+
 ### stats: the pipeline's records in VictoriaLogs (2026-11-17)
 
 The owner, 2026-11-17: "keep landing stats -- timings, time between landing and landed in victoria logs, modules touched

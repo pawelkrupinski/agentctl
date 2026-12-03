@@ -21,6 +21,7 @@
 #               (runner lost, setup, time cap, environment) | cancelled
 #   refused     the step that refused (the pre-push hook step, the precheck step), null otherwise
 #   host        the runner (GitHub's runner_name) or the laptop's role
+#   label       the runner label the job queued for (movies-check, movies-measure, movies-landing, ubuntu-latest); jobs read before 2026-12-03 have none
 #   note        a short why for an infra or red outcome, null otherwise
 
 import re
@@ -99,6 +100,15 @@ def _failed_step(job: CheckRec) -> Optional[str]:
     return next((s.get("name") for s in job.get("steps") or () if s.get("conclusion") == "failure"), None)
 
 
+GENERIC_LABELS = ("self-hosted", "linux", "x64", "arm64", "macos")
+
+
+def runner_label(job: CheckRec) -> Optional[str]:
+    """The label that named the runner the job waited for (movies-check, movies-measure, movies-landing, ubuntu-latest): the
+    job's first label that is no platform word; None when GitHub lists none."""
+    return next((l for l in job.get("labels") or [] if str(l).lower() not in GENERIC_LABELS), None)
+
+
 def job_record(workflow: str, run: CheckRec, job: CheckRec, refused: Optional[str] = None, note: str = "") -> Optional[CheckRec]:
     """A GitHub job of a run as a record; None for a job that did not run (skipped) or has not finished."""
     if job.get("status") != "completed" or job.get("conclusion") == "skipped":
@@ -111,7 +121,7 @@ def job_record(workflow: str, run: CheckRec, job: CheckRec, refused: Optional[st
             "workflow": workflow, "scope": check_scope(branch), "check": job.get("name"), "id": check_id(branch),
             "sha": run.get("head_sha"), "branch": branch, "run_id": run.get("id"), "attempt": attempt,
             "start": start, "end": end, "duration_s": _span(start, end), "queue_s": _span(created, start),
-            "outcome": outcome, "refused": refused, "host": job.get("runner_name"), "note": (note or None) and note[:200]}
+            "outcome": outcome, "refused": refused, "host": job.get("runner_name"), "label": runner_label(job), "note": (note or None) and note[:200]}
 
 
 def _span(a: Optional[float], b: Optional[float]) -> Optional[float]:

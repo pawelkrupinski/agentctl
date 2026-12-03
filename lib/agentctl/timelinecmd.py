@@ -151,8 +151,9 @@ def add_timeline_commands(sub: Any) -> None:
     an = sub.add_parser("analyze", help="the queue's time sinks: time per state, variants, rework, refusals, waiting "
                                         "by cause, throughput, outliers, attribution coverage")
     an.add_argument("--since", type=parse_since, default=parse_since("7d"), help="a window (7d, 36h; 0: all)")
-    an.add_argument("--type", default="change", choices=(*ANALYZE_TYPES, "check"),
-                    help="`check`: every check's timings, reds, flakes and infra (GitHub's runs and the precheck logs)")
+    an.add_argument("--type", default="change", choices=(*ANALYZE_TYPES, "check", "queue"),
+                    help="`check`: every check's timings, reds, flakes and infra (GitHub's runs and the precheck logs); "
+                         "`queue`: lead time, time per state and waiting cause, the queue now (VictoriaLogs, else the store)")
     an.add_argument("--sync-days", dest="backfill_days", type=int, default=0, metavar="N",
                     help="--type check: read GitHub N days back (default: --since); run again to go on past the budget")
     an.add_argument("--source", choices=("auto", "logs", "local"), default="auto",
