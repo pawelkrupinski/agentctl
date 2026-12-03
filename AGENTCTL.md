@@ -2926,6 +2926,9 @@ an `Allow-Empty: <why>` trailer. `land` runs it, and so does movies' hook. Exit 
 The refusal names the declared way out, a `Retires: <path>` line per deleted file it counted, and calls
 `AGENTCTL_MAX_FOREIGN` what it is: a bypass for every file, to be named in the report (issue 5917bb, 2026-11-20: a lane
 deleting its own scaffolding raised the cap to 6, unnamed).
+`devtools/selfpush.py` runs it too, after its rebase and with the cap at 0 (2026-12-03: agentctl 355251d3, a commit whose tree was older
+than its parent, deleted six modules a sibling lane had landed minutes before; selfpush's hook ran only the suite, which a
+consistent deletion passes): any file given back to an older main, or deleted without a `Retires:` trailer, is NOT PUSHED.
 A land never leaves a rebase in progress (issue 494caa): it refuses to start in a worktree with one in progress (the
 agent's to `--continue` or `--abort`: commits made on its detached HEAD would be lost to an abort), and aborts any rebase
 it started on every path it ends by (slots.py `sync`).

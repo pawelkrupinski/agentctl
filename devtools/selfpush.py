@@ -3,7 +3,7 @@
 
 Several agents push agentctl at once; each push runs the pre-push hook's full suite (6-10 min). A push rejected
 because main moved meanwhile was rebased and run AGAIN. Here every pusher takes ONE repository-wide lock (an flock
-under ~/.cache; waiting costs nothing, it holds no cores), then under it: fetch, rebase onto origin/main, push (the
+under ~/.cache; waiting costs nothing, it holds no cores), then under it: fetch, rebase onto origin/main, prepush-check (no file reverted or deleted undeclared), push (the
 pre-push hook, still the gate, runs the suite once on exactly that rebased tree). Main cannot move under the lock
 unless a push bypassed it: then the push is rejected, this tool says so and stops (no loop). A rebase conflict is
 aborted and the lock released. The hook's steps wait for governor cores up to 30 min WHILE this lock is held (others
@@ -26,6 +26,7 @@ from agentctl.filelock import FileLock  # noqa: E402
 from agentctl.binfollow import follow_commit, follow_words  # noqa: E402
 from agentctl.gitrepo import SubprocessGitRepo  # noqa: E402
 from agentctl.procrunner import ProcessRunner  # noqa: E402
+from agentctl.prepushcheck import check_range  # noqa: E402
 
 REPORT_EVERY = 30  # s between "waiting for the push lock" lines
 
@@ -72,6 +73,13 @@ def take_lock(wait: float, path: str) -> FileLock | None:
     return lock if lock.acquire() else None
 
 
+def stale_problems(repo: str, main_ref: str = "origin/main") -> list[str]:
+    """Why the rebased HEAD must not be pushed: prepush-check's own rule (the one `agentctl land` holds movies' pushes to),
+    with no allowance: ANY file the push would give back to an older main version (a stale tree, a squash) or delete
+    without a `Retires: <path>` trailer refuses it (2026-12-03: 355251d3 deleted six modules a sibling had landed)."""
+    return check_range(repo, main_ref, "HEAD", [], 0)
+
+
 def push_under_lock() -> int:
     if git("fetch", "-q", "origin", "main").returncode:
         print("selfpush: NOT PUSHED -- git fetch origin main failed")
@@ -85,6 +93,10 @@ def push_under_lock() -> int:
             git("rebase", "--abort")
         print("selfpush: NOT PUSHED -- the rebase onto origin/main conflicts (aborted, the tree is as it was); "
               "rebase by hand, then run this again")
+        return 1
+    problems = stale_problems(os.getcwd())
+    if problems:
+        print("selfpush: NOT PUSHED -- prepush-check refused:\n  " + "\n  ".join(problems))
         return 1
     os.environ["AGENTCTL_SELFPUSH"] = "1"
     if git("push", "origin", "HEAD:main").returncode:
