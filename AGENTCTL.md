@@ -2100,6 +2100,16 @@ The reconciler then takes it, a step per tick:
   undeclared generated files with a check in flight: one batch, one check, one push; py-scalafix checked alone beside
   a check in flight; a real conflict still held, naming the source alone; a source edited apart still held),
   `tests/test_derived.py`, `tests/test_batch_tiers.py`, `tests/test_generated.py` (movies' declarations).
+- **THE BASELINES NO LONGER HOLD (the owner, 2026-12-03, "1 yes").** Movies' generated BASELINES (coupling, quality,
+  js/py-quality, synchronized, design, shell, mobile and config baselines) are no longer declared `order_sensitive`: a
+  change sharing only those with a check in flight is checked now, beside it, and its push -- main moved under a
+  baseline both changed -- is a new round that merges the rows or regenerates over the combined tree. Still held: a
+  source both change, the snapshots, the measured boot-cost table and the hand-written tables. Measured: the queue
+  simulator over the 93 real arrivals of one day (20 seeds): mean time to land 29.1 -> 24.0 min, p90 77 -> 60, about 6%
+  more checks; the live last 24 h had 37 h queued on overlap-hold. A change of data (red-repos.json) only. Tests:
+  `tests/test_generated.py` (`RegistryTest` movies' declarations; `GeneratedQueueTest`: checked now beside a check truly
+  in flight, rows merged and a same-row regenerated at the push, a shared source and a snapshot still hold),
+  `tests/queue_sim.py` (profile `baseline_hold`: the old behaviour).
 - **THE PUSH BATCH (the owner, 2026-11-17: "combine them instead of landing them one by one", W1).** A checked change
   pushed alone: each on a main that moved since its full check paid a verify round of its own, and THE OLDEST
   VERIFICATION PUSHES FIRST held the younger ones meanwhile, so N checked changes landed serially (ref-scrapers

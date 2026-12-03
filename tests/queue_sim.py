@@ -846,8 +846,10 @@ class Sim:
         repos = os.path.join(self.tmp, "red-repos.json")
         with open(repos, "w") as f:
             json.dump({"repos": [{"repo": "sim/movies", "gate": [["Main", "main.yml"]], "push": "land",
-                                  # order-sensitive, as movies declares them (generated.py ONLY A VOIDED CHECK HOLDS)
-                                  "generated": [{"paths": list(BASELINES), "regen": "true", "order_sensitive": True}] + (
+                                  # as movies declares them (generated.py ONLY A VOIDED CHECK HOLDS): the snapshots
+                                  # order-sensitive, the baselines not since 2026-12-03 (profile baseline_hold: as before)
+                                  "generated": [{"paths": list(BASELINES), "regen": "true",
+                                                 "order_sensitive": bool(self.profile.get("baseline_hold"))}] + (
                                       [] if self.profile.get("before_tiers") else
                                       [{"paths": list(SNAPSHOTS), "regen": "true", "merge": "regen",
                                         "order_sensitive": True}])}]}, f)

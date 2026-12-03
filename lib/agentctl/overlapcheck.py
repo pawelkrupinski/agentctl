@@ -90,6 +90,19 @@ def conflicting(repo: Optional[str], files: Optional[list[str]], strict: bool) -
     return (without_derived(repo, files) if strict else without_generated(repo, files)) or None
 
 
+def held_and_conflicting(repo: Optional[str], older: dict[str, Any], younger: dict[str, Any],
+                         strict: bool) -> tuple[list[str], Optional[list[str]]]:
+    """(the files that hold the younger, the files of a textual conflict or None): held_files, and for a strict change
+    (its generated files could not be resolved in a batch) every generated file their patches conflict in too -- rows
+    that cannot merge or regenerate for it are a voided check, declared order-sensitive or not."""
+    both = shared_paths(repo, older, younger)
+    shared = held_files(repo, both, strict)
+    if not shared and not (strict and both):
+        return shared, None
+    conflict = conflicting(repo, pair_conflict(repo, older, younger), strict)
+    return ([p for p in both if p in shared or p in (conflict or [])] if strict else shared), conflict
+
+
 def overlap_of(repo, older, younger, known, strict=False):
     """(the files both change, the files they conflict in or None, the conflicting files the batch resolves), per pair
     of heads (known: the process's Caches.overlap_known); the repo's generated files are neither (GENERATED FILES ARE NO OVERLAP,
@@ -97,9 +110,7 @@ def overlap_of(repo, older, younger, known, strict=False):
     then its order-sensitive generated files are shared ones, and every textual conflict but a derived file's is one."""
     key = (*overlap_key(older), *overlap_key(younger), strict)
     if key not in known:
-        shared = shared_paths(repo, older, younger)
-        shared = held_files(repo, shared, strict)
-        conflict = conflicting(repo, pair_conflict(repo, older, younger), strict) if shared else None
+        shared, conflict = held_and_conflicting(repo, older, younger, strict)
         resolvable = [] if strict or not conflict else pair_resolvable(repo, older, younger, conflict)
         conflict = [f for f in conflict or [] if f not in resolvable] or None
         known[key] = (shared, conflict, resolvable)

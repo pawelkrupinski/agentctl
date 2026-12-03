@@ -102,12 +102,6 @@ class DerivedTest(test_generated.GeneratedQueueTest):
             return out.split("QUEUED ", 1)[1].split()[0]
         return self.queued(wt)[0]
 
-    def in_flight(self, eid):
-        """The change's check under way (its executor taken: checking)."""
-        case_tick(self.r.path, self.d, *on_clock(A.Clock()))
-        self.assertEqual(self.started, [eid])
-        A.set_change(A.CurrentStore(A.process_store), self.d, self.entry(eid), "checking", cause="agent")
-
     def regen_on_this_host(self):
         saved = A.regen_here
         A.regen_here = lambda: True  # the laptop's sync role: regen commands run
