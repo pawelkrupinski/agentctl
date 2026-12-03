@@ -46,7 +46,9 @@ class InMemoryLogStore:
     """The fake: lines posted (as text fields, like the real store returns them); `up` False is a store out of reach."""
 
     def __init__(self, up: bool = True) -> None:
-        self.up, self.lines, self.fail_after = up, [], None  # type: bool, list[dict[str, Any]], Any
+        self.up = up
+        self.lines: list[dict[str, Any]] = []
+        self.fail_after: int | None = None
 
     def available(self) -> bool:
         return self.up
@@ -108,26 +110,37 @@ def drift_red_event(row: dict[str, Any], red_id: str) -> dict[str, Any]:
             "_msg": f"{EVENT_DRIFT} {row['sha'][:10]}: {row['state']}"}
 
 
+def _unstored(todo: list[dict[str, Any]], store: LogStore, shipped: ShippedKeys, records: tuple[str, ...]) -> list[dict[str, Any]]:
+    """The events to post: with no key noted yet (a first run, or the note lost) the store is asked which it holds, noted, and
+    those left out, so a replay posts nothing twice."""
+    if shipped.read():
+        return todo
+    held = {str(x.get("key")) for x in store.events(records, 0.0)}
+    shipped.add(held)
+    return [e for e in todo if e["key"] not in held]
+
+
+def _post(todo: list[dict[str, Any]], store: LogStore, shipped: ShippedKeys, sent: list[int]) -> None:
+    """Post a batch at a time, noting each once stored; `sent` counts the events stored so a failure keeps the count."""
+    for i in range(0, len(todo), SHIP_BATCH):
+        batch = todo[i:i + SHIP_BATCH]
+        store.insert(batch)
+        shipped.add(e["key"] for e in batch)
+        sent[0] += len(batch)
+
+
 def ship(events: list[dict[str, Any]], store: LogStore, shipped: ShippedKeys, records: tuple[str, ...] = CHECK_RECORDS + (EVENT_DRIFT,)) -> dict[str, int]:
-    """Post the events whose key is not noted shipped, a batch at a time, noting each batch once it is stored: {shipped,
-    pending}. A store out of reach (or one that fails mid-way) leaves the rest pending for the next call. When nothing is
-    noted yet (a first run, or the note lost) the store is asked which keys it holds, so a replay posts nothing twice."""
+    """Post the events whose key is not noted shipped: {shipped, pending}. A store out of reach (or one that fails mid-way)
+    leaves the rest pending for the next call; the local log still holds everything."""
     noted = shipped.read()
     todo = [e for e in events if e["key"] not in noted]
     if not todo or not store.available():
         return {"shipped": 0, "pending": len(todo)}
+    sent = [0]
     try:
-        if not noted:
-            held = {str(x.get("key")) for x in store.events(records, 0.0)}
-            shipped.add(held)
-            todo = [e for e in todo if e["key"] not in held]
-        sent = 0
-        for i in range(0, len(todo), SHIP_BATCH):
-            batch = todo[i:i + SHIP_BATCH]
-            store.insert(batch)
-            shipped.add(e["key"] for e in batch)
-            sent += len(batch)
-    except Exception as e:  # the rest waits for the next call: the local log still holds every record
+        todo = _unstored(todo, store, shipped, records)
+        _post(todo, store, shipped, sent)
+    except Exception as e:  # the rest waits for the next call
         note_failure("events could not be shipped to VictoriaLogs", e)
-        return {"shipped": locals().get("sent", 0), "pending": len(todo) - locals().get("sent", 0)}
-    return {"shipped": sent, "pending": 0}
+        return {"shipped": sent[0], "pending": len(todo) - sent[0]}
+    return {"shipped": sent[0], "pending": 0}

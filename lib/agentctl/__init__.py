@@ -110,5 +110,5 @@ MODULES = ("caches", "procrunner", "conditionregistry", "escalationtable", "pspa
            "fixertrust", "synclanding", "syncupkeep", "syncloop", "tickcmd", "processorsession", "syncprocessor",
            "serverprocessor", "cliprocessor", "clihandlersred", "vaultretry", "clihandlersstatus", "clihandlersloop",
            "checkrecord", "checklog", "checkview", "checkcoverage", "checksync", "checkghsource",
-           "checkfollowup", "checkevents", "checkvlssh", "queueevents", "checkverdict", "checkinputs", "clihandlerslanding", "checkcmd", "timelinewiring",
+           "checkfollowup", "checkevents", "checkvlssh", "queueevents", "queuecmd", "checkverdict", "checkinputs", "clihandlerslanding", "checkcmd", "checkanalyze", "timelinewiring",
            "clihandlersrecords", "clihandlersplain", "clihandlers", "cli")

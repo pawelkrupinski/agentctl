@@ -8,7 +8,7 @@
 # from the online store or are built here from the local store: one derivation, so the CLI and the dashboard agree.
 
 import collections
-from typing import Any, Iterable
+from typing import Any, Callable, Iterable
 from agentctl.eventtrace import ItemTrace, ends_item
 from agentctl.timefmt import iso_at, iso_epoch
 from agentctl.timeline import dist, hum
@@ -64,24 +64,37 @@ def _f(x: Any) -> float:
     return float(x) if x not in (None, "") else 0.0
 
 
+def _durations(segs: list[dict[str, Any]], key: Callable[[dict[str, Any]], str | None]) -> dict[str, dict[str, float]]:
+    """dist of the segments' durations by `key` (None: left out), the largest total first."""
+    groups: dict[str, list[float]] = collections.defaultdict(list)
+    for s in segs:
+        k = key(s)
+        if k is not None:
+            groups[k].append(_f(s["duration_s"]))
+    return dict(sorted(((k, dist(v)) for k, v in groups.items()), key=lambda kv: -kv[1]["total"]))
+
+
+def _depth(lines: list[dict[str, Any]]) -> dict[str, Any] | None:
+    """The newest depth gauge, None when there is none."""
+    depths = sorted((x for x in lines if x.get("record") == EVENT_DEPTH), key=lambda x: x["_time"])
+    return {"depth": int(_f(depths[-1]["depth"])), "oldest_s": _f(depths[-1]["oldest_s"]), "at": depths[-1]["_time"]} if depths else None
+
+
+def _lead(leads: list[dict[str, Any]]) -> dict[str, Any]:
+    return {**dist([_f(x["lead_s"]) for x in leads]), "rechecks": sum(int(_f(x["rechecks"])) for x in leads),
+            "refusals": sum(int(_f(x["refusals"])) for x in leads)}
+
+
 def queue_report(lines: Iterable[dict[str, Any]], since: float, now: float) -> dict[str, Any]:
     """From the event lines (text or numbers): lead time and its re-checks/refusals, hours per state and per waiting cause,
     the newest depth gauge."""
+    lines = list(lines)
     segs = [x for x in lines if x.get("record") == EVENT_SEGMENT and _f(x.get("end")) >= since]
     leads = [x for x in lines if x.get("record") == EVENT_LEAD and (iso_epoch(x.get("_time")) or 0.0) >= since]
-    by_state: dict[str, list[float]] = collections.defaultdict(list)
-    by_cause: dict[str, list[float]] = collections.defaultdict(list)
-    for s in segs:
-        by_state[s["state"]].append(_f(s["duration_s"]))
-        if s["state"] in WAITING_STATES:
-            by_cause[f"{s['state']}: {s['cause']}"].append(_f(s["duration_s"]))
-    depths = sorted((x for x in lines if x.get("record") == EVENT_DEPTH), key=lambda x: x["_time"])
-    return {"since": since, "now": now, "changes": len(leads),
-            "lead": {**dist([_f(x["lead_s"]) for x in leads]), "rechecks": sum(int(_f(x["rechecks"])) for x in leads),
-                     "refusals": sum(int(_f(x["refusals"])) for x in leads)},
-            "states": dict(sorted(((k, dist(v)) for k, v in by_state.items()), key=lambda kv: -kv[1]["total"])),
-            "waiting_by_cause": dict(sorted(((k, dist(v)) for k, v in by_cause.items()), key=lambda kv: -kv[1]["total"])),
-            "depth": {"depth": int(_f(depths[-1]["depth"])), "oldest_s": _f(depths[-1]["oldest_s"]), "at": depths[-1]["_time"]} if depths else None}
+    return {"since": since, "now": now, "changes": len(leads), "lead": _lead(leads),
+            "states": _durations(segs, lambda s: s["state"]),
+            "waiting_by_cause": _durations(segs, lambda s: f"{s['state']}: {s['cause']}" if s["state"] in WAITING_STATES else None),
+            "depth": _depth(lines)}
 
 
 def queue_lines(rep: dict[str, Any]) -> list[str]:
