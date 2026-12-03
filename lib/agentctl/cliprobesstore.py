@@ -5,9 +5,8 @@ from functools import partial
 from typing import Any
 from agentctl.selfcode import code_version
 from agentctl.clock import Clock
-from agentctl.queuestall import probe_queue_moving
+from agentctl.queuestall import probe_check_runner_wait, probe_queue_moving
 from agentctl.vendordrift import probe_vendor_drift
-from agentctl.runnerwait import probe_check_runner_wait
 from agentctl.queueinfra import probe_infra_requeue, probe_push_credential
 from agentctl.rednewerprobe import probe_red_newer_verdict
 from agentctl.crashloop import probe_fixer_crash_loop

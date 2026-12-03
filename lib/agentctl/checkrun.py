@@ -3,7 +3,7 @@
 
 import os
 import re
-from typing import Any
+from typing import Any, Callable
 from agentctl.leasetable import LeaseLost
 from agentctl.core import print_error, remote
 from agentctl.repos import slug
@@ -34,7 +34,7 @@ def remote_matches(e, base, head, mode):
 REMOTE_POLL_CAP = 30  # s
 
 
-def remote_check(repo, e, base, head, mode, clock, st, own=None, red=False, notice=None):
+def remote_check(repo, e, base, head, mode, clock, st, own=None, red=False, notice: Callable[[str, dict[str, Any], float], None] | None = None):
     """(ok, output) of the change's checks on ci-runner; ok None when no verdict came (the caller checks locally).
     The run belongs to the ENTRY, not to this process: its record (`remote` in the entry) is saved the moment the branch is
     pushed and again when the run is found, so a checker that dies or is replaced mid-wait strands nothing -- the next one

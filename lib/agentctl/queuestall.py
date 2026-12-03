@@ -16,6 +16,8 @@ from agentctl.statemachines import machine_state
 from agentctl.queueknobs import QUEUE_STALL_AFTER, knob_queue_stall_after
 from agentctl.conditions import open_condition, run_probe
 from agentctl.agewords import fmt_age
+from agentctl.forgeapi import api
+from agentctl.timefmt import iso_epoch
 from agentctl.ports import InboxSink
 
 def _open_changes(changes: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -73,3 +75,24 @@ def queue_stall_step(store: Any, now: Callable[[], float], *, inbox: InboxSink) 
         return []
     open_condition("STALLED", probe.detail, probe, [], key="queue-stall", command="land", store=store, inbox=inbox)
     return [probe.detail]
+
+
+# THE RUNNER WAIT (2026-12-03: movies' landing-check run 47102041003, its `check (rest)` job queued 1.5 h, GitHub listing the run
+# but ci-runner's runner scheduler running a pin from before its listing fixes: nothing said so, and the batch it held waited
+# with four more behind it). A check job normally gets its runner in minutes (the busiest 2026-11 waits ~20 min); past this
+# nothing in the queue explains it, whatever the scheduler thinks it sees.
+REMOTE_RUNNER_WAIT = 30 * 60  # s a check job (not the plan) may be queued before a STALLED condition says so
+
+
+def runner_waiting_jobs(jobs: Any, now: float) -> list[str]:
+    """Names of the jobs (a jobs summary or the API's: name, status, created_at) but the plan's queued REMOTE_RUNNER_WAIT or more."""
+    return [j.get("name") or "?" for j in jobs or []
+            if j.get("name") != "plan" and j.get("status") == "queued"
+            and now - (iso_epoch(j.get("created_at")) or now) >= REMOTE_RUNNER_WAIT]
+
+
+def probe_check_runner_wait(a: dict[str, Any], now: Callable[[], float]) -> tuple[bool | None, str]:
+    """No job of run a['run'] waits for a runner past the bound any more (a runner took it, or the run ended); `now` the clock."""
+    jobs = (api(a["o_r"], "GET", f"actions/runs/{a['run']}/jobs", {"per_page": 100}) or {}).get("jobs") or []
+    waiting = runner_waiting_jobs(jobs, now())
+    return not waiting, f"run {a['run']}: " + (f"{', '.join(waiting)} still queued for a runner" if waiting else "no job waits for a runner")
