@@ -18,7 +18,9 @@ skipped the lock moved main) is reported and not retried. A direct `git push` st
 which prints a hint to use this tool. The hook's steps (suite, stress lane, simulator gate) run through
 `devtools/govstep.py`: the governor-ticket wait has its own bound (30 min, `$AGENTCTL_GOV_WAIT`) and each step's run
 bound starts when the ticket is granted; a wait past it is the distinct refusal "governor busy" (exit 75: load, nothing
-was judged), never a test failure. Brief other agents with this command.
+was judged), never a test failure. After its push, selfpush fast-forwards the live ~/bin to the pushed commit by itself (binfollow: only a clean `master`, never a
+merge or reset), and the sync loop follows every later green main commit: never hand-run the `merge --ff-only` in ~/bin.
+Brief other agents with this command.
 Push in small, coherent steps (a regression must be easy to bisect and revert); after a push check
 `~/bin/agentctl status` and `~/bin/agentctl red status` still work.
 

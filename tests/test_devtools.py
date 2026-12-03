@@ -541,6 +541,34 @@ class SelfPushTest(unittest.TestCase):
         self.assertNotIn("conflict", out)
         self.assertNotIn("no rebase in progress", out)  # no failing --abort
 
+    def live_and_worktree(self):
+        """The live checkout (on main) and a worktree of it with one commit to push, as an agent works in ~/bin-wt-<name>."""
+        live = self.clone("live")
+        work = os.path.join(self.tmp, "wt")
+        self.git(live, "worktree", "add", "-q", "-b", "work", work)
+        self.commit(work, "w.txt", "w")
+        return live, work
+
+    def test_a_push_fast_forwards_the_live_checkout_its_worktree_came_from(self):
+        """2026-12-03, "auto-update on every checkin": nothing moved ~/bin after a push but a hand-run merge."""
+        live, work = self.live_and_worktree()
+        p = self.start(work)
+        out = p.communicate(timeout=60)[0]
+        self.assertEqual(p.returncode, 0, out)
+        self.assertEqual(self.git(live, "rev-parse", "HEAD"), self.git(self.origin, "rev-parse", "main"), out)
+        self.assertIn("advanced ~/bin", out)
+
+    def test_a_dirty_live_checkout_is_left_alone_and_the_push_still_succeeds(self):
+        live, work = self.live_and_worktree()
+        before = self.git(live, "rev-parse", "HEAD")
+        with open(os.path.join(live, "base.txt"), "w") as f:
+            f.write("an edit in the live checkout")
+        p = self.start(work)
+        out = p.communicate(timeout=60)[0]
+        self.assertEqual(p.returncode, 0, out)
+        self.assertEqual(self.git(live, "rev-parse", "HEAD"), before)
+        self.assertIn("NOT advanced", out)
+
     def test_the_wait_line_is_printed_once_per_interval(self):
         import importlib.util, io, fcntl, contextlib
         spec = importlib.util.spec_from_file_location("selfpush", os.path.join(DEV, "selfpush.py"))

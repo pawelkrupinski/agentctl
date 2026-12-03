@@ -57,3 +57,29 @@ class InboxSink(Protocol):
               cwd: str | None = None, reply: bool = False, item: Any = None) -> Any: ...
 
     def ack(self, ids: Any) -> None: ...
+
+
+class CheckoutRepo(Protocol):
+    """A working checkout as binfollow asks of it (gitrepo.SubprocessGitRepo / InMemoryGitRepo): the commit graph (the subset
+    of GitRepo it reads), the branch it is on, whether it is safe to move, the remote's main, and the one move it ever
+    makes -- a fast-forward (never a merge, rebase or reset)."""
+
+    def resolve(self, rev: str) -> str | None: ...
+
+    def is_ancestor(self, a: str, b: str) -> bool: ...
+
+    def current_branch(self) -> str | None:
+        """The branch HEAD is on, None for a detached HEAD."""
+        ...
+
+    def dirty(self) -> bool:
+        """Whether a tracked file is modified or staged (a merge, cherry-pick or revert going on shows so; a rebase detaches HEAD)."""
+        ...
+
+    def fetch(self) -> bool:
+        """The remote's main fetched as origin/main; False when it could not be."""
+        ...
+
+    def fast_forward(self, to: str) -> bool:
+        """The checked-out branch moved to `to` when `to` contains HEAD; False (and nothing changed) otherwise."""
+        ...

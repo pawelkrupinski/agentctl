@@ -1319,6 +1319,20 @@ agent must be assigned to it".
   gate verdict, the outside-the-gate reds, the published summary and the red tick read it (older than 3 min: unread,
   never green). `ci-why --summary` is one line: `gate green · reds: Identity capture
   #2104 → drift; local → stale, rechecking` or `gate green · no reds` (at most 3 reds, then `+N more`).
+- **~/bin follows green by itself** (the owner, 2026-12-03, "auto-update on every checkin"; `binfollow.py`). Until then nothing
+  moved the live checkout: every update was a hand-run `git -C ~/bin merge --ff-only origin/main` (twice in one week ~/bin lagged
+  behind green: a governor waiter wedge, a stale alarm). Two triggers, one rule. The laptop's SYNC LOOP (the "bin follow" step
+  of `maintenance_steps`: it runs every few seconds on the laptop, where ~/bin is; ci-runner has no checkout and the step is
+  empty there) reads tests.yml's runs on main at most every 60 s, takes the newest green run's commit (fetching origin/main
+  only when that commit is not held yet) and fast-forwards ~/bin to it. `devtools/selfpush.py` calls the same rule with the
+  commit it just pushed (its pre-push hook ran the whole suite on exactly that tree), so a checkin is live at once, not at the
+  next tick. THE RULE: only `merge --ff-only`, never a merge, rebase or reset; only when ~/bin's HEAD is an ancestor of the
+  green commit, its tracked files are clean (no rebase/merge/pick going) and it is on `master` or `main`. Not on main, diverged,
+  dirty or a refused fast-forward is left untouched and said ONCE in the inbox (`bin follow: ...`, memo in the store's meta
+  `bin_follow_held` = kind@HEAD, cleared when the checkout moves or is quiet again); behind with no green commit ahead says nothing.
+  Each advance logs `bin follow: advanced ~/bin <from> -> <to>` (the sync log, and selfpush's output). Safe against a running
+  agentctl: modules load at process start and every service re-execs only onto COMMITTED code that passes its smoke check
+  (below), so a fast-forward between two ticks is exactly what a hand-run one was. Never hand-run the merge any more.
 - **Services re-exec only onto good code.** `restart_if_changed` needs the file to equal ~/bin's HEAD version (a dirty
   edit is never picked up) and HEAD to pass `py_compile` and `agentctl --selftest`; otherwise the old code keeps running
   and one inbox entry `CODE REFUSED` names the commit.
@@ -3591,5 +3605,5 @@ store token, the role (`ROLE`, `HOST`), and the tests' hooks.
   service log `~/.cache/agentctl/waiting/<repo>/service.log`, and `agentctl watchdog` (W5).
 - **Where is the fixer for red #N?** `claude agents` (by name), `agentctl red status`, `agentctl lease list red/`.
 - **WB: uncommitted edits in ~/bin.** Someone edited ~/bin's own checkout. Agentctl changes go in a worktree
-  (`git -C ~/bin worktree add ~/bin-wt-<name> -b <name> master`), landed by rebase + `git merge --ff-only`; the
-  processor only ever re-execs onto committed code.
+  (`git -C ~/bin worktree add ~/bin-wt-<name> -b <name> master`), pushed with `devtools/selfpush.py`, after which ~/bin
+  follows by itself ("~/bin follows green"); the processor only ever re-execs onto committed code.

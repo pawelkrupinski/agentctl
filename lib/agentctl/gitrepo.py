@@ -76,7 +76,24 @@ class SubprocessGitRepo:
         done = self.run("merge-base", "--is-ancestor", a, b)
         return done is not None and done.returncode == 0
 
+    def current_branch(self) -> Optional[str]:
+        done = self.run("symbolic-ref", "-q", "--short", "HEAD")
+        return (str(done.stdout).strip() if done and done.returncode == 0 else "") or None
 
+    def dirty(self) -> bool:
+        status = self.run("status", "--porcelain", "--untracked-files=no")  # a merge, pick or revert going on shows here; a rebase detaches HEAD
+        return status is None or status.returncode != 0 or bool(str(status.stdout).strip())  # unreadable is not safe
+
+    def fetch(self) -> bool:
+        done = self.run("fetch", "--quiet", "origin", "main")
+        return done is not None and done.returncode == 0
+
+    def fast_forward(self, to: str) -> bool:
+        done = self.run("merge", "--ff-only", "-q", to)
+        return done is not None and done.returncode == 0
+
+
+DETACHED = "(detached HEAD)"
 REV_SUFFIX = re.compile(r"(\^\{commit\}|\^\d*|~\d*)$")
 
 
@@ -88,6 +105,10 @@ class InMemoryGitRepo:
         self.parents: dict[str, tuple[str, ...]] = {}
         self.branches: dict[str, Optional[str]] = {"main": None}
         self.current = "main"
+        self.remote_main: Optional[str] = None  # what the remote's main is
+        self.unfetched: set[str] = set()  # commits only the remote holds, until fetch()
+        self.fetches = 0
+        self.edited = False  # a tracked change in the checkout
 
     def commit(self, *parents: str) -> str:
         head = self.branches[self.current]
@@ -103,6 +124,37 @@ class InMemoryGitRepo:
     def checkout(self, name: str) -> None:
         self.current = name
 
+    def detach(self, at: str = "HEAD") -> None:
+        self.branches[DETACHED] = self.resolve(at)
+        self.current = DETACHED
+
+    def edit(self) -> None:
+        self.edited = True
+
+    def publish(self, *shas: str) -> None:
+        """The remote's main is the last of `shas`, which this clone does not hold until it fetches."""
+        self.unfetched |= set(shas)
+        self.remote_main = shas[-1]
+
+    def current_branch(self) -> Optional[str]:
+        return None if self.current == DETACHED else self.current
+
+    def dirty(self) -> bool:
+        return self.edited
+
+    def fetch(self) -> bool:
+        self.fetches += 1
+        self.unfetched.clear()
+        self.branches["origin/main"] = self.remote_main
+        return True
+
+    def fast_forward(self, to: str) -> bool:
+        head, sha = self.resolve("HEAD"), self.resolve(to)
+        if not (head and sha and self.is_ancestor(head, sha)):
+            return False
+        self.branches[self.current] = sha
+        return True
+
     def resolve(self, rev: str) -> Optional[str]:
         suffix = REV_SUFFIX.search(rev)
         if suffix and suffix.group(0) != rev:
@@ -112,7 +164,11 @@ class InMemoryGitRepo:
             return self.branches[self.current]
         if rev in self.branches:
             return self.branches[rev]
-        found = [sha for sha in self.parents if len(rev) >= 4 and sha.startswith(rev)]
+        return self.by_prefix(rev)
+
+    def by_prefix(self, rev: str) -> Optional[str]:
+        """The one fetched commit `rev` is a prefix (4+ characters) of."""
+        found = [sha for sha in self.parents if len(rev) >= 4 and sha.startswith(rev) and sha not in self.unfetched]
         return found[0] if len(found) == 1 else None
 
     def step(self, sha: str, suffix: str) -> Optional[str]:

@@ -360,7 +360,7 @@ def dispatch_one(store: Any, t: float, launcher: EscalationLauncher, off: dict[s
 REPO_RULES = {
     "bin": ("agentctl is LIVE: read ~/bin/CLAUDE.md and ~/bin/AGENTCTL.md first. Work ONLY in your worktree (never "
             "edit ~/bin itself); push with `python3 devtools/selfpush.py` from it, which runs the full suite and the "
-            "simulator gate once; then fast-forward ~/bin (`git -C ~/bin merge --ff-only origin/main`)."),
+            "simulator gate once; selfpush then fast-forwards ~/bin to the pushed commit by itself (never by hand)."),
     "movies": ("Read ~/projects/movies/CLAUDE.md and ~/bin/briefs/movies-agent-preamble.md first. Work ONLY in your "
                "worktree; land with `~/bin/agentctl land` (run_in_background), never `git push`."),
 }

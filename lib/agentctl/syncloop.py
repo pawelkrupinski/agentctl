@@ -12,13 +12,13 @@ from agentctl.syncupkeep import upkeep_steps
 from agentctl.synclanding import landing_steps
 from agentctl.syncdispatch import DispatchSteps, dispatch_steps
 from agentctl.escalationnotify import notify_escalations
-from agentctl.ports import InboxSink, RunsReader, TimeSource
+from agentctl.ports import CheckoutRepo, InboxSink, RunsReader, TimeSource
 
 
 def sync_steps(repo: str, d: str, o_r: str, clock: TimeSource, store: Any,
                registry: ConditionRegistry, *, bounded: dict[str, Any], detached: list[Any], identity_known: dict[Any, Any],
                landed_looked: dict[str, float], machine: MachineProbe, production: dict[str, bool], ran_at: dict[str, float],
-               regen_answered: dict[Any, Any], route_seen: dict[str, Any], runs: RunsReader, status: StatusMemos,
+               regen_answered: dict[Any, Any], route_seen: dict[str, Any], runs: RunsReader, live: CheckoutRepo | None = None, status: StatusMemos,
                tick_facts: dict[str, Any], zombies_seen: set[int], inbox: InboxSink) -> Sequence[tuple[str, Callable[[], Any]]]:
     """The laptop's loop once the store is remote: it never ticks. clock, store and registry (the conditions' probes and
     actions): the process's (cli's)."""
@@ -31,6 +31,6 @@ def sync_steps(repo: str, d: str, o_r: str, clock: TimeSource, store: Any,
                            regen_answered=regen_answered, inbox=inbox),
             *dispatch_steps(holders, role.duty),
             *watch_steps(store, registry, clock.time, role.duty, inbox=inbox),
-            *upkeep_steps(repo, store, registry, clock, runs=runs, machine=machine, status=status, tick_facts=tick_facts,
+            *upkeep_steps(repo, store, registry, clock, runs=runs, live=live, machine=machine, status=status, tick_facts=tick_facts,
                           production=production, identity_known=identity_known, ran_at=ran_at, bounded=bounded,
                           route_seen=route_seen, inbox=inbox))

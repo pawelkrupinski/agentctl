@@ -21,6 +21,8 @@ class RealGraph:
 
     def __init__(self, path: str) -> None:
         self.path = path
+        os.makedirs(path)
+        self.origin = os.path.join(os.path.dirname(path), "origin")
         self.git("init", "-q", "-b", "main")
         self.empty_tree = self.git("hash-object", "-t", "tree", "-w", "/dev/null")
         self.repo = gitrepo.SubprocessGitRepo(path, A.ProcessRunner())
@@ -43,6 +45,23 @@ class RealGraph:
 
     def checkout(self, name: str) -> None:
         self.git("symbolic-ref", "HEAD", f"refs/heads/{name}")
+
+    def detach(self, sha: str) -> None:
+        self.git("update-ref", "--no-deref", "HEAD", sha)
+
+    def edit(self) -> None:
+        """A tracked change (a staged new file) in the checkout."""
+        with open(os.path.join(self.path, "edited.txt"), "w") as f:
+            f.write("edit\n")
+        self.git("add", "edited.txt")
+
+    def publish(self, sha: str) -> None:
+        """The remote's main is now `sha` (the clone has not fetched it)."""
+        if not os.path.isdir(self.origin):
+            subprocess.run(["git", "init", "-q", "--bare", self.origin], check=True, capture_output=True)
+            self.git("remote", "add", "origin", self.origin)
+        self.git("push", "-q", "-f", self.origin, f"{sha}:refs/heads/main")
+        subprocess.run(["git", "-C", self.path, "update-ref", "-d", "refs/remotes/origin/main"], capture_output=True)  # not fetched yet
 
 
 class Contract:
@@ -83,12 +102,52 @@ class Contract:
         for x, y in ((m, a), (b, c), (c, b), ("main", "side"), (UNKNOWN, m), (a, UNKNOWN), ("nope", "main")):
             self.assertFalse(repo.is_ancestor(x, y), (x, y))
 
+    def test_the_checked_out_branch_is_named_and_a_detached_head_has_none(self):
+        g, repo = self.graph()
+        a = g.commit()
+        self.assertEqual("main", repo.current_branch())
+        g.branch("side", a)
+        g.checkout("side")
+        self.assertEqual("side", repo.current_branch())
+        g.detach(a)
+        self.assertIsNone(repo.current_branch())
+
+    def test_a_tracked_edit_makes_the_checkout_dirty(self):
+        g, repo = self.graph()
+        g.commit()
+        self.assertFalse(repo.dirty())
+        g.edit()
+        self.assertTrue(repo.dirty())
+
+    def test_a_fast_forward_moves_the_branch_to_a_descendant_and_refuses_the_rest(self):
+        g, repo = self.graph()
+        a = g.commit()
+        b = g.commit()
+        g.branch("side", a)
+        g.checkout("side")
+        c = g.commit()
+        g.branch("work", a)
+        g.checkout("work")
+        self.assertTrue(repo.fast_forward(b))
+        self.assertEqual(b, repo.resolve("work"))
+        self.assertFalse(repo.fast_forward(c), "c does not contain b: no merge, no reset")
+        self.assertEqual(b, repo.resolve("work"))
+
+    def test_fetch_brings_the_remotes_main_as_origin_main(self):
+        g, repo = self.graph()
+        g.commit()
+        c = g.commit()
+        g.publish(c)
+        self.assertIsNone(repo.resolve("origin/main"))
+        self.assertTrue(repo.fetch())
+        self.assertEqual(c, repo.resolve("origin/main"))
+
 
 class SubprocessGitRepoTest(Contract, unittest.TestCase):
     def graph(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
-        g = RealGraph(tmp.name)
+        g = RealGraph(os.path.join(tmp.name, "work"))
         return g, g.repo
 
     def test_the_module_functions_ask_the_same_clone(self):

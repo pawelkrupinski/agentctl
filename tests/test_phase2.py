@@ -405,7 +405,7 @@ class ServerSideTest(Phase2Base):
                 status=case_context().caches.status, tick_facts=case_context().caches.tick_facts,
                 zombies_seen=case_context().caches.zombies_seen, inbox=case_context().inbox)]
         self.assertEqual(names, ["laptop role", "outbox", "file events", "state mirror", "children", "events", "notifier", "alerts", "workspace trust", "landed worktrees", "local queue", "landed changes", "regen holds", "claims", "dispatcher", "escalation dispatcher", "pins", "drift explorer", "revert notes", "fixer landing",
-                                 "vendor drift", "network watch", "tunnel probe", "red status snapshot", "upkeep", "root checkout", "recovery"])
+                                 "vendor drift", "network watch", "tunnel probe", "red status snapshot", "upkeep", "root checkout", "bin follow", "recovery"])
         server = [n for n, _ in A.server_steps(self.repo, self.tmp, lambda f: f, *on_clock(A.Clock()), registry(A), batch_said=case_context().caches.batch_said, behind_said=case_context().caches.behind_said,
                 blocker=case_context().caches.status.blocker, bounded=case_context().caches.bounded,
                 detached=case_context().runner.detached, flow_bounds=case_context().caches.flow_bounds,

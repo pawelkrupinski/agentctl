@@ -11,11 +11,11 @@ from agentctl.processorloop import ProcessorLoop
 from agentctl.tickstate import write_snapshot
 from agentctl.syncloop import sync_steps
 from agentctl.statusserve import status_page_start
-from agentctl.ports import InboxSink, RunsReader, TimeSource
+from agentctl.ports import CheckoutRepo, InboxSink, RunsReader, TimeSource
 
 
 def sync_processor(repo: str, clock: TimeSource, store: Any, registry: ConditionRegistry, once: bool, service: bool, *,
-                   runs: RunsReader, machine: MachineProbe, status: StatusMemos, status_page: dict[str, Any],
+                   runs: RunsReader, live: CheckoutRepo | None = None, machine: MachineProbe, status: StatusMemos, status_page: dict[str, Any],
                    tick_facts: dict[str, Any], production: dict[str, bool], identity_known: dict[Any, Any],
                    ran_at: dict[str, float], bounded: dict[str, Any], code_restart: dict[str, Any], step_errors: dict[str, Any],
                    detached: list[Any], zombies_seen: set[int], landed_looked: dict[str, float], regen_answered: dict[Any, Any],
@@ -30,7 +30,7 @@ def sync_processor(repo: str, clock: TimeSource, store: Any, registry: Condition
             status_page_start(machine, status_page, status)  # a daemon thread (see "the status page"); never fatal
         steps = sync_steps(repo, session.d, session.o_r, clock, store, registry, bounded=bounded, detached=detached,
                            identity_known=identity_known, landed_looked=landed_looked, machine=machine, production=production,
-                           ran_at=ran_at, regen_answered=regen_answered, route_seen=route_seen, runs=runs, status=status,
+                           ran_at=ran_at, regen_answered=regen_answered, route_seen=route_seen, runs=runs, live=live, status=status,
                            tick_facts=tick_facts, zombies_seen=zombies_seen, inbox=inbox)
         return ProcessorLoop(repo, session.d, clock, store, session.own, session.drop, steps, "sync", once, session.argv, bounded,
                              step_errors, code_restart, write_snapshot, inbox=inbox).run()

@@ -9,7 +9,11 @@ unless a push bypassed it: then the push is rejected, this tool says so and stop
 aborted and the lock released. The hook's steps wait for governor cores up to 30 min WHILE this lock is held (others
 queue behind it at no cores); that cannot deadlock: a ticket holder that runs this tool is under its own ticket, so the
 hook's steps take none and never wait. A wait past the bound is the hook's "governor busy" refusal, load not a failure. $AGENTCTL_PUSH_LOCK overrides the lock file; the hook's hint is silenced by
-AGENTCTL_SELFPUSH=1, which this tool sets for its push."""
+AGENTCTL_SELFPUSH=1, which this tool sets for its push.
+
+Once pushed it also fast-forwards the LIVE checkout this worktree belongs to (agentctl's ~/bin) to the pushed commit, the
+one the pre-push hook's suite just proved green (devtools -> lib/agentctl/binfollow.py: only a fast-forward, only a clean
+tree on main; otherwise it says so and leaves it, the sync loop's own follow tells the inbox)."""
 import argparse
 import os
 import subprocess
@@ -19,6 +23,9 @@ from typing import Mapping
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "lib"))
 from agentctl.clock import Clock  # noqa: E402
 from agentctl.filelock import FileLock  # noqa: E402
+from agentctl.binfollow import follow_commit, follow_words  # noqa: E402
+from agentctl.gitrepo import SubprocessGitRepo  # noqa: E402
+from agentctl.procrunner import ProcessRunner  # noqa: E402
 
 REPORT_EVERY = 30  # s between "waiting for the push lock" lines
 
@@ -31,6 +38,21 @@ def rebase_in_progress() -> bool:
     """A rebase stopped on a conflict (and so can be aborted); a rebase git refused to start has nothing to abort."""
     paths = [git("rev-parse", "--git-path", p, capture=True).stdout.strip() for p in ("rebase-merge", "rebase-apply")]
     return any(os.path.isdir(p) for p in paths)
+
+
+def live_checkout() -> str:
+    """The main worktree of this repository: the live ~/bin the worktrees were made from."""
+    common = git("rev-parse", "--path-format=absolute", "--git-common-dir", capture=True).stdout.strip()
+    return os.path.dirname(common)
+
+
+def follow_live(pushed: str) -> None:
+    """Fast-forward the live checkout to the pushed commit (green: the hook's suite ran on exactly this tree); says what it did."""
+    try:
+        words = follow_words(follow_commit(SubprocessGitRepo(live_checkout(), ProcessRunner()), pushed))
+    except Exception as e:  # the push stands whatever this does
+        words = f"~/bin NOT advanced -- {e}"
+    print(f"selfpush: {words}")
 
 
 def lock_path(environ: Mapping[str, str]) -> str:
@@ -70,6 +92,7 @@ def push_under_lock() -> int:
               "skipped this tool). Not retried; read the output above, then run this again")
         return 1
     print("selfpush: PUSHED " + git("rev-parse", "--short", "HEAD", capture=True).stdout.strip())
+    follow_live(git("rev-parse", "HEAD", capture=True).stdout.strip())
     return 0
 
 
