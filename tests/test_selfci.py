@@ -72,6 +72,22 @@ class SelfCiTest(unittest.TestCase):
         self.assertTrue(self.check([run(10, "success", 20, done_min=10), run(9, "success", 90)], pin=sha(9))[0])
         self.assertTrue(self.check(runs, pin=sha(10)[:12])[0])
 
+    def test_a_pin_ahead_of_the_kept_runs_listing_is_no_stuck_pin(self):
+        """2026-12-02 23:41Z: run #423 finished and the pin followed it within a minute, but the kept (5 min) runs listing
+        predated it: the fresh pin matched no run in it and the old green #422 was called unpinned for 2 h. A pin no kept
+        run names is a stale listing: the runs are read again, and judged on that."""
+        for f in ("selfci-runs.json", "selfci-pin.json", "selfci-why.json"):
+            if os.path.exists(A.state_root(f)):
+                os.unlink(A.state_root(f))
+        stale = [run(9, "success", 150, done_min=140)]
+        fresh = [run(10, "success", 3, done_min=1)] + stale
+        kw = dict(behind=lambda rev: 0, failure=lambda rid: None, ci_runs=case_context().runs)
+        self.assertTrue(A.inv_wa(self.clock, None, runs=lambda: stale, pin=lambda: sha(9), **kw)[0])
+        self.clock.advance(120)
+        os.unlink(A.state_root("selfci-pin.json"))  # the pin is read afresh (state.json's rev); only the runs are kept
+        ok, detail = A.inv_wa(self.clock, None, runs=lambda: fresh, pin=lambda: sha(10), **kw)
+        self.assertTrue(ok, detail)
+
     def test_no_decided_run_for_the_head_for_an_hour_alerts(self):
         ok, detail = self.check([run(10, "", 70, status="queued"), run(9, "success", 200)], pin=sha(9))
         self.assertFalse(ok)

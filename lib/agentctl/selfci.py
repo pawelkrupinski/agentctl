@@ -167,7 +167,13 @@ def readings(now_: float, runs: Callable[[], Any] | None, pin: Callable[[], str 
     pin_rev = pin_from_state() if pin is None else None
     if pin_rev is None:
         pin_rev = cached(state_root("selfci-pin.json"), now_, pin or read_pin_over_ssh, max(every, WA_SSH_EVERY))
-    return cached(state_root("selfci-runs.json"), now_, runs or partial(read_runs, runs=ci_runs), every), pin_rev
+    read_listing = runs or partial(read_runs, runs=ci_runs)
+    listing = cached(state_root("selfci-runs.json"), now_, read_listing, every)
+    if pin_rev and listing and not any(pins(pin_rev, r.get("headSha")) for r in listing):
+        # the pin is read afresh, the listing is kept: a pin no kept run names followed a run newer than the listing
+        # (2026-12-02: #423 green and pinned within a minute, #422 called unpinned for 2 h) -- read the runs again
+        listing = cached(state_root("selfci-runs.json"), now_, read_listing, 0)
+    return listing, pin_rev
 
 
 def holding_words(red_age: float | None, pin_rev: str | None, lag: int | None) -> str:
