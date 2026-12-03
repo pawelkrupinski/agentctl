@@ -109,6 +109,6 @@ MODULES = ("caches", "procrunner", "conditionregistry", "escalationtable", "pspa
            "landuntil", "landqueued", "cliparserland", "landworktree", "slots", "cliparser", "serversteps",
            "fixertrust", "synclanding", "syncupkeep", "syncloop", "tickcmd", "processorsession", "syncprocessor",
            "serverprocessor", "cliprocessor", "clihandlersred", "vaultretry", "clihandlersstatus", "clihandlersloop",
-           "checkrecord", "checklog", "checkview", "checkcoverage", "checkevents", "checksync", "checkghsource",
-           "checkfollowup", "checkverdict", "checkinputs", "clihandlerslanding", "checkcmd", "timelinewiring",
+           "checkrecord", "checklog", "checkview", "checkcoverage", "checksync", "checkghsource",
+           "checkfollowup", "checkevents", "checkvlssh", "checkverdict", "checkinputs", "clihandlerslanding", "checkcmd", "timelinewiring",
            "clihandlersrecords", "clihandlersplain", "clihandlers", "cli")

@@ -9,7 +9,7 @@
 
 import argparse
 from typing import Any, Callable, Optional
-from agentctl.checkevents import CheckEventSink, NoCheckEvents
+from agentctl.checkevents import CHECK_RECORDS, InMemoryLogStore, InMemoryShippedKeys, LogStore, ShippedKeys, check_event, event_record, ship
 from agentctl.checkfollowup import followup_sync
 from agentctl.checkinputs import precheck_log_records
 from agentctl.checklog import CheckLog
@@ -25,13 +25,13 @@ def state_dirs() -> list[str]:
 
 
 def _synced(a: argparse.Namespace, t: float, log: CheckLog, source: CheckRunSource, pause: Callable[[float], Any],
-            host: str, precheck_dirs: Optional[list[str]], sink: CheckEventSink) -> str:
+            host: str, precheck_dirs: Optional[list[str]]) -> str:
     """Take the precheck logs and GitHub's runs of the window into the log (`--sync-days` back, else `--since`) and record the
     follow-ups of the refusals now known (checkfollowup.py); its line."""
     window = t - 86400.0 * a.backfill_days if a.backfill_days else t - (a.since or 7 * 86400.0)
     log.append(precheck_log_records(state_dirs() if precheck_dirs is None else precheck_dirs, host))
-    said = check_sync(source, log, window, pause, sink)
-    sink.emit(followup_sync(log, t, lambda base, head: source.changed_paths(CHECK_REPO, base, head)))
+    said = check_sync(source, log, window, pause)
+    followup_sync(log, t, lambda base, head: source.changed_paths(CHECK_REPO, base, head))
     return (f"sync: {said['runs']} run(s) read, {said['new']} new record(s)"
             + (f", {said['pending']} run(s) left: run again to go on" if said["pending"] else ""))
 
@@ -46,12 +46,31 @@ def _shown(a: argparse.Namespace, t: float, records: list[CheckRec]) -> str:
     return render_check_json(rep) if a.json else render_check_tsv(rep).rstrip("\n") if a.tsv else render_check_text(rep)
 
 
+def _records(a: argparse.Namespace, log: CheckLog, store: LogStore, say: Callable[[str], Any]) -> list[CheckRec]:
+    """The records to show: the stored events (the same lines the dashboard counts) when the store is reachable and holds
+    some (`--source auto|logs`), else the local log -- the write buffer, which holds every record the store does."""
+    if a.source != "local" and store.available():
+        try:
+            lines = store.events(CHECK_RECORDS, 0.0)
+        except Exception as e:  # the local log answers instead, told
+            say(f"source: VictoriaLogs could not be read ({str(e)[:120]}): the local check log")
+            return log.read(0.0)
+        if lines:
+            say(f"source: VictoriaLogs ({len(lines)} events)")
+            return [event_record(x) for x in lines]
+    say("source: the local check log" + ("" if a.source == "local" else " (VictoriaLogs out of reach or empty)"))
+    return log.read(0.0)
+
+
 def cmd_check_analyze(a: argparse.Namespace, now: Callable[[], float], log: CheckLog, source: CheckRunSource,
                       pause: Callable[[float], Any], host: str, say: Callable[[str], Any] = print,
-                      precheck_dirs: Optional[list[str]] = None, sink: CheckEventSink = NoCheckEvents()) -> int:
-    """sync (unless --no-sync), then the view of `--since`."""
+                      precheck_dirs: Optional[list[str]] = None, store: LogStore = InMemoryLogStore(up=False),
+                      shipped: ShippedKeys = InMemoryShippedKeys(), extra_events: Callable[[], list[dict[str, Any]]] = list) -> int:
+    """sync (unless --no-sync), ship what the store lacks, then the view of `--since`."""
     t = now()
     if not a.no_sync:
-        say(_synced(a, t, log, source, pause, host, precheck_dirs, sink))
-    say(_shown(a, t, log.read(0.0)))
+        say(_synced(a, t, log, source, pause, host, precheck_dirs))
+    sent = ship([check_event(r) for r in log.read(0.0)] + extra_events(), store, shipped)
+    say(f"shipped: {sent['shipped']} event(s) to VictoriaLogs, {sent['pending']} waiting for it")
+    say(_shown(a, t, _records(a, log, store, say)))
     return 0

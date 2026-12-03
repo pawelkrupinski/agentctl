@@ -2,12 +2,14 @@
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
 import re
-from typing import Any, Callable
-from agentctl.checkevents import CheckEventSink, NoCheckEvents, VictoriaCheckEvents
-from agentctl.checklog import CheckLog, FileCheckLog, read_texts
+from typing import Any, Callable, Iterable
+from agentctl.checkevents import LogStore, check_event, drift_red_event, ship
+from agentctl.driftredstats import DRIFT_JOB, FIXED, drift_red_row
+from agentctl.checklog import CheckLog, FileCheckLog, FileShippedKeys, read_texts
+from agentctl.checkvlssh import SshLogStore
 from agentctl.checkrecord import CheckRec, precheck_records
-from agentctl.core import host_role
-from agentctl.stats import stats_post, stats_url
+from agentctl.core import host_role, run_cmd
+from agentctl.statefile import note_failure
 
 CHECK_PRECHECK_LOG = re.compile(r"^(?:agentctl-precheck-)?(\d{8}-\d{6}-.+?)(?:\.precheck)?\.(?:log|out)$")
 
@@ -28,12 +30,28 @@ def precheck_recorder(log: CheckLog, host: str) -> Callable[[str, str, float, st
     return lambda eid, out, end, head: log.append(precheck_records(eid, out, end, host, head))
 
 
+def check_log_store() -> LogStore:
+    """The fleet's VictoriaLogs through the ssh master (the composition root's)."""
+    return SshLogStore(run_cmd)
+
+
 def local_precheck_recorder() -> Callable[[str, str, float, str], Any]:
-    """precheck_recorder over this host's check log (the composition root's)."""
-    return precheck_recorder(FileCheckLog(), host_role())
+    """precheck_recorder over this host's check log, and the new records shipped at once while the store is reachable
+    (never a failure of the precheck: the log keeps them for the next sync)."""
+    log, host, store, shipped = FileCheckLog(), host_role(), check_log_store(), FileShippedKeys()
+
+    def record(eid: str, out: str, end: float, head: str) -> None:
+        recs = precheck_records(eid, out, end, host, head)
+        log.append(recs)
+        try:
+            ship([check_event(r) for r in recs], store, shipped)
+        except Exception as e:
+            note_failure("precheck events not shipped", e)
+    return record
 
 
-def check_event_sink() -> CheckEventSink:
-    """Where the check events go: VictoriaLogs through stats.py's ingest when this host has a stats URL, else nowhere."""
-    url = stats_url()
-    return VictoriaCheckEvents(url, stats_post) if url else NoCheckEvents()
+def drift_events(reds: Iterable[dict[str, Any]], now: float) -> list[dict[str, Any]]:
+    """One VictoriaLogs line per CLOSED drift red (an open one is shipped when it closes: its time to fix is then known)."""
+    return [drift_red_event(drift_red_row(r, now), str(r["id"])) for r in reds
+            if r["state"] in FIXED and (r.get("data") or {}).get("kind") != "infra"
+            and any(DRIFT_JOB in j for j in (r.get("data") or {}).get("jobs") or [])]

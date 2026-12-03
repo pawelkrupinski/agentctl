@@ -1,55 +1,133 @@
-# agentctl, part `checkevents`: THE CHECK EVENTS' SINK -- each check record as one structured line for VictoriaLogs (the fleet's log store), behind a port, with a fake
+# agentctl, part `checkevents`: THE EVENTS' SHIPPER -- each check record, follow-up, drift red (and queue event) as one structured line for VictoriaLogs, behind a port with a fake, shipped once and replayed from the local log when the store is out of reach
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 #
-# The owner (2026-12-03): "EVENTS go to VictoriaLogs: one structured JSON line per check run, refusal, follow-up
-# classification". The local check log (checklog.py) is the write buffer: a record is appended there first, and shipped
-# through stats.py's own ingest (the pass that already ships the pipeline's records, `source:agentctl`), with its original
-# `_time`, so a backfill keeps its dates. A sink that fails leaves the record in the log for the next sync.
+# The owner (2026-12-03): "EVENTS go to VictoriaLogs: one JSON line per check run, refusal, follow-up classification",
+# "keep in grafana or victoria logs, whichever makes more sense ... locally acceptable but online is better". THE STORE is
+# the fleet's own VictoriaLogs on monitoring-1 (the one every host's vector ships to, Grafana's `victorialogs` datasource);
+# the laptop has no route to it but ssh, so the leaf (checkvlssh.py) posts through the shared ssh master, and ONLY while a
+# master is up (a fresh ssh is a Touch ID prompt). THE LOCAL LOG IS THE WRITE BUFFER: a record is appended there first; an
+# event is shipped when the store is reachable and its key is then noted in the shipped-keys file, so a store that was out
+# of reach costs a delay, and a replay after losing the note is made idempotent by asking the store which keys it holds.
 
-from typing import Any, Callable, Iterable, Protocol
+from typing import Any, Iterable, Protocol
+from agentctl.checkcoverage import covered_by, coverage_key
+from agentctl.checkfollowup import change_slug
 from agentctl.checkrecord import CheckRec
+from agentctl.statefile import note_failure
 from agentctl.timefmt import iso_at
 
-
-class CheckEventSink(Protocol):
-    def emit(self, records: Iterable[CheckRec]) -> int: ...
-
-
-class NoCheckEvents:
-    """No store to ship to (a host with no stats URL): nothing is sent."""
-
-    def emit(self, records: Iterable[CheckRec]) -> int:
-        return 0
+EVENT_CHECK, EVENT_FOLLOWUP, EVENT_DRIFT = "agentctl.check", "agentctl.check_followup", "agentctl.drift_red"
+CHECK_RECORDS = (EVENT_CHECK, EVENT_FOLLOWUP)
+SHIP_BATCH = 500
+NUMERIC = ("start", "end", "duration_s", "queue_s")
+INTEGER = ("schema", "run_id", "attempt")
+RECORD_DEFAULTS = ("refused", "note", "host", "queue_s", "duration_s", "sha", "branch", "next_sha", "kind", "of_source", "ckey")
+EVENT_ONLY = ("record", "source_of", "_time", "_msg", "_stream", "_stream_id", "change", "covered")
 
 
-class InMemoryCheckEvents:
-    """The fake: the lines a sink would have posted."""
+class LogStore(Protocol):
+    """The store events are kept in: `available` says whether a post or a query can be made now without a prompt, `events`
+    the stored events of the named records at or after `since` (fields as text, as VictoriaLogs returns them)."""
 
+    def available(self) -> bool: ...
+
+    def insert(self, lines: list[dict[str, Any]]) -> None: ...
+
+    def events(self, records: tuple[str, ...], since: float) -> list[dict[str, Any]]: ...
+
+
+class ShippedKeys(Protocol):
+    def read(self) -> set[str]: ...
+
+    def add(self, keys: Iterable[str]) -> None: ...
+
+
+class InMemoryLogStore:
+    """The fake: lines posted (as text fields, like the real store returns them); `up` False is a store out of reach."""
+
+    def __init__(self, up: bool = True) -> None:
+        self.up, self.lines, self.fail_after = up, [], None  # type: bool, list[dict[str, Any]], Any
+
+    def available(self) -> bool:
+        return self.up
+
+    def insert(self, lines: list[dict[str, Any]]) -> None:
+        if self.fail_after is not None and len(self.lines) >= self.fail_after:
+            raise OSError("store refused")
+        self.lines += [{k: v if isinstance(v, str) else str(v) for k, v in x.items()} for x in lines]
+
+    def events(self, records: tuple[str, ...], since: float) -> list[dict[str, Any]]:
+        return [x for x in self.lines if x.get("record") in records and _epoch(x) >= since]
+
+
+class InMemoryShippedKeys:
     def __init__(self) -> None:
-        self.lines: list[dict[str, Any]] = []
+        self.keys: set[str] = set()
 
-    def emit(self, records: Iterable[CheckRec]) -> int:
-        new = [check_event(r) for r in records]
-        self.lines += new
-        return len(new)
+    def read(self) -> set[str]:
+        return set(self.keys)
+
+    def add(self, keys: Iterable[str]) -> None:
+        self.keys.update(keys)
 
 
-class VictoriaCheckEvents:
-    """The leaf over stats.py's `stats_post(url, records)`."""
-
-    def __init__(self, url: str, post: Callable[[str, list[dict[str, Any]]], Any]) -> None:
-        self.url, self.post = url, post
-
-    def emit(self, records: Iterable[CheckRec]) -> int:
-        lines = [check_event(r) for r in records]
-        if lines:
-            self.post(self.url, lines)
-        return len(lines)
+def _epoch(line: dict[str, Any]) -> float:
+    from agentctl.timefmt import iso_epoch
+    return iso_epoch(line.get("_time")) or 0.0
 
 
 def check_event(r: CheckRec) -> dict[str, Any]:
-    """A record as a VictoriaLogs line: `record: agentctl.check` (or agentctl.check_followup), its time the record's own end."""
+    """A record as a VictoriaLogs line: `record: agentctl.check` (or agentctl.check_followup), its time the record's own end.
+    It carries what a LogsQL `stats` needs and the Python view derives alike: `ckey` (the coverage row), `change` (the change
+    across its attempts), `covered` (main / landing / none: what runs the check again after landing)."""
     at = float(r.get("end") or r.get("start") or 0)
-    kind = "agentctl.check_followup" if r.get("source") == "followup" else "agentctl.check"
-    return {**{k: v for k, v in r.items() if v is not None}, "record": kind, "source_of": r.get("source"), "source": "agentctl",
-            "_time": iso_at(at), "_msg": f"{kind} {r.get('workflow')}/{r.get('check')} {r.get('id')}: {r.get('outcome')}"}
+    followup = r.get("source") == "followup"
+    ckey = r.get("ckey") if followup else coverage_key(str(r.get("level")), str(r.get("source")), str(r.get("check")))
+    covering = covered_by(str(ckey))
+    return {**{k: v for k, v in r.items() if v is not None}, "record": EVENT_FOLLOWUP if followup else EVENT_CHECK,
+            "source_of": r.get("source"), "source": "agentctl", "ckey": ckey, "change": change_slug(r.get("id")),
+            "covered": covering.split(":")[0] if covering else "none", "_time": iso_at(at),
+            "_msg": f"{EVENT_FOLLOWUP if followup else EVENT_CHECK} {r.get('workflow')}/{r.get('check')} {r.get('id')}: {r.get('outcome')}"}
+
+
+def event_record(line: dict[str, Any]) -> CheckRec:
+    """The inverse of check_event: a stored line (every field text) back as the record it was made from."""
+    rec: CheckRec = {k: v for k, v in line.items() if k not in EVENT_ONLY}
+    rec["source"] = line.get("source_of")
+    for k in NUMERIC:
+        rec[k] = float(rec[k]) if rec.get(k) not in (None, "") else None
+    for k in INTEGER:
+        rec[k] = int(float(rec[k])) if rec.get(k) not in (None, "") else None
+    return {**{k: None for k in RECORD_DEFAULTS}, **rec}
+
+
+def drift_red_event(row: dict[str, Any], red_id: str) -> dict[str, Any]:
+    """A closed drift red of Main (driftredstats.drift_red_row) as a line, its time the red's opening."""
+    return {"record": EVENT_DRIFT, "source": "agentctl", "key": f"drift:{red_id}", "_time": iso_at(float(row["opened_at"])),
+            "sha": row["sha"], "state": row["state"], "jobs": ",".join(row["jobs"]), "hours_to_fix": row["hours_to_fix"],
+            "_msg": f"{EVENT_DRIFT} {row['sha'][:10]}: {row['state']}"}
+
+
+def ship(events: list[dict[str, Any]], store: LogStore, shipped: ShippedKeys, records: tuple[str, ...] = CHECK_RECORDS + (EVENT_DRIFT,)) -> dict[str, int]:
+    """Post the events whose key is not noted shipped, a batch at a time, noting each batch once it is stored: {shipped,
+    pending}. A store out of reach (or one that fails mid-way) leaves the rest pending for the next call. When nothing is
+    noted yet (a first run, or the note lost) the store is asked which keys it holds, so a replay posts nothing twice."""
+    noted = shipped.read()
+    todo = [e for e in events if e["key"] not in noted]
+    if not todo or not store.available():
+        return {"shipped": 0, "pending": len(todo)}
+    try:
+        if not noted:
+            held = {str(x.get("key")) for x in store.events(records, 0.0)}
+            shipped.add(held)
+            todo = [e for e in todo if e["key"] not in held]
+        sent = 0
+        for i in range(0, len(todo), SHIP_BATCH):
+            batch = todo[i:i + SHIP_BATCH]
+            store.insert(batch)
+            shipped.add(e["key"] for e in batch)
+            sent += len(batch)
+    except Exception as e:  # the rest waits for the next call: the local log still holds every record
+        note_failure("events could not be shipped to VictoriaLogs", e)
+        return {"shipped": locals().get("sent", 0), "pending": len(todo) - locals().get("sent", 0)}
+    return {"shipped": sent, "pending": 0}

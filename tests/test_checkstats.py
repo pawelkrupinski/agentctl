@@ -1,7 +1,7 @@
 """Check statistics (checkrecord / checklog / checksync / checkview / checkcmd): the record of a check run, the append-only
 log behind a port, the sync from GitHub's runs and jobs (a fake with GitHub's shapes), the precheck logs as records, and the
 view's per-check numbers: a retry, a flake, a real refusal."""
-import argparse, io, os, sys, tempfile, unittest
+import argparse, io, json, os, subprocess, sys, tempfile, unittest
 from contextlib import redirect_stdout
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -176,7 +176,7 @@ class CommandTest(unittest.TestCase):
         log = A.InMemoryCheckLog()
         d = tempfile.mkdtemp()
         put(os.path.join(d, "20261203-015110-movies-x-abc.log"), PRECHECK_FAIL)
-        a = argparse.Namespace(since=0, backfill_days=0, no_sync=False, steps=False, verdict=False, json=False, tsv=True)
+        a = argparse.Namespace(since=0, backfill_days=0, no_sync=False, steps=False, verdict=False, json=False, tsv=True, source="auto")
         out = io.StringIO()
         with redirect_stdout(out):
             A.cmd_check_analyze(a, lambda: 1796300000.0, log, source(), lambda s: None, "sync", precheck_dirs=[d])
@@ -295,15 +295,64 @@ class CoverageTest(unittest.TestCase):
 
 
 class EventsTest(unittest.TestCase):
-    def test_a_sync_ships_each_new_record_once_with_its_own_time(self):
-        sink, log = A.InMemoryCheckEvents(), A.InMemoryCheckLog()
-        A.check_sync(source(), log, 0.0, lambda s: None, sink, workflows=("precommit-check.yml",))
-        n = len(sink.lines)
-        self.assertGreater(n, 0)
-        line = next(l for l in sink.lines if l["key"] == "gh:12:1:120")
+    def synced(self):
+        log = A.InMemoryCheckLog()
+        A.check_sync(source(), log, 0.0, lambda s: None, workflows=("precommit-check.yml",))
+        return log
+
+    def test_a_record_becomes_a_line_with_its_own_time_and_what_a_stats_query_groups_by(self):
+        line = next(A.check_event(r) for r in self.synced().read() if r["key"] == "gh:12:1:120")
         self.assertEqual((line["record"], line["source"], line["source_of"], line["_time"][:10]), ("agentctl.check", "agentctl", "gh", "2026-12-03"))
-        A.check_sync(source(), log, 0.0, lambda s: None, sink, workflows=("precommit-check.yml",))
-        self.assertEqual(len(sink.lines), n, "nothing is shipped twice")
+        self.assertEqual((line["ckey"], line["change"], line["covered"]), ("job:check (rest)", "c2", "main"))
+
+    def test_shipping_posts_each_record_once_and_a_store_out_of_reach_keeps_them_pending(self):
+        log, store, noted = self.synced(), A.InMemoryLogStore(up=False), A.InMemoryShippedKeys()
+        events = [A.check_event(r) for r in log.read()]
+        self.assertEqual(A.ship(events, store, noted), {"shipped": 0, "pending": len(events)})
+        store.up = True
+        self.assertEqual(A.ship(events, store, noted), {"shipped": len(events), "pending": 0})
+        self.assertEqual(A.ship(events, store, noted)["shipped"], 0, "nothing is shipped twice")
+        self.assertEqual(len(store.lines), len(events))
+
+    def test_a_lost_note_replays_without_duplicates_because_the_store_is_asked_for_its_keys(self):
+        events = [A.check_event(r) for r in self.synced().read()]
+        store = A.InMemoryLogStore()
+        A.ship(events, store, A.InMemoryShippedKeys())
+        A.ship(events, store, A.InMemoryShippedKeys())
+        self.assertEqual(len(store.lines), len(events))
+
+    def test_a_store_that_fails_midway_keeps_the_rest_pending(self):
+        events = [{"key": f"k{i}", "record": "agentctl.check", "_time": "2026-12-03T10:00:00Z"} for i in range(A.SHIP_BATCH + 3)]
+        store, noted = A.InMemoryLogStore(), A.InMemoryShippedKeys()
+        store.fail_after = A.SHIP_BATCH
+        out = A.ship(events, store, noted)
+        self.assertEqual((out["shipped"], out["pending"], len(noted.read())), (A.SHIP_BATCH, 3, A.SHIP_BATCH))
+
+    def test_the_stored_text_lines_read_back_as_the_records_they_were(self):
+        store = A.InMemoryLogStore()
+        recs = self.synced().read()
+        A.ship([A.check_event(r) for r in recs], store, A.InMemoryShippedKeys())
+        back = {r["key"]: r for r in map(A.event_record, store.events(A.CHECK_RECORDS, 0.0))}
+        want = next(r for r in recs if r["key"] == "gh:12:1:120")
+        for k in ("source", "outcome", "refused", "start", "end", "duration_s", "queue_s", "run_id", "attempt", "check", "id"):
+            self.assertEqual(back["gh:12:1:120"][k], want[k], k)
+
+    def test_analyze_reads_the_store_and_agrees_with_the_local_log_and_falls_back_when_it_is_out_of_reach(self):
+        log, store, noted = self.synced(), A.InMemoryLogStore(), A.InMemoryShippedKeys()
+        a = argparse.Namespace(since=0, backfill_days=0, no_sync=True, steps=False, verdict=True, json=True, tsv=False, source="auto")
+        said = []
+        A.cmd_check_analyze(a, lambda: 1796300000.0, log, source(), lambda s: None, "sync", said.append, store=store, shipped=noted)
+        store.up = False
+        A.cmd_check_analyze(a, lambda: 1796300000.0, log, source(), lambda s: None, "sync", said.append, store=store, shipped=noted)
+        self.assertEqual(said[2], said[5], "the same verdict from the store and from the local log")
+        self.assertIn("source: VictoriaLogs", said[1])
+        self.assertIn("local check log", said[4])
+
+    def test_a_closed_drift_red_is_a_line_and_an_open_one_waits(self):
+        reds = [{"id": "r1", "state": "verified", "entered_at": 5000.0, "data": {"jobs": ["takes-drift-1"], "opened_at": 1000.0, "last_run": {"headSha": "a" * 40}}},
+                {"id": "r2", "state": "open", "entered_at": 5000.0, "data": {"jobs": ["takes-drift-1"], "opened_at": 1000.0}}]
+        lines = A.drift_events(reds, 9000.0)
+        self.assertEqual([(l["key"], l["record"]) for l in lines], [("drift:r1", "agentctl.drift_red")])
 
     def test_a_followup_is_its_own_record_kind(self):
         f = A.followup_records(HISTORY, NOW, paths)[0]
@@ -312,6 +361,36 @@ class EventsTest(unittest.TestCase):
     def test_the_source_reads_the_files_two_attempts_differ_in(self):
         src = A.InMemoryCheckRunSource({}, {}, diffs={("a", "b"): ["x"]})
         self.assertEqual((src.changed_paths("o/r", "a", "b"), src.changed_paths("o/r", "a", "c")), (["x"], None))
+
+
+class SshStoreTest(unittest.TestCase):
+    def store(self, rc=0, out=""):
+        calls = []
+
+        def run(argv, **kw):
+            calls.append((argv, kw))
+            return subprocess.CompletedProcess(argv, rc, out, "boom")
+        return A.SshLogStore(run), calls
+
+    def test_it_is_available_only_while_an_ssh_master_is_up_and_never_authenticates_afresh(self):
+        store, calls = self.store(rc=255)
+        self.assertFalse(store.available())
+        self.assertEqual(calls[0][0], ["ssh", "-O", "check", "monitoring-1"])
+
+    def test_insert_posts_json_lines_on_stdin_through_curl_and_raises_on_a_refusal(self):
+        store, calls = self.store()
+        store.insert([{"key": "a", "_time": "2026-12-03T10:00:00Z"}])
+        argv, kw = calls[0]
+        self.assertIn("BatchMode=yes", argv)
+        self.assertIn("/insert/jsonline?_stream_fields=source,record", argv[-1])
+        self.assertEqual(json.loads(kw["input"])["key"], "a")
+        with self.assertRaises(OSError):
+            self.store(rc=22)[0].insert([{"key": "a"}])
+
+    def test_events_query_names_the_records_and_parses_the_rows(self):
+        store, calls = self.store(out='{"key":"a","start":"1"}\n')
+        self.assertEqual(store.events(("agentctl.check", "agentctl.drift_red"), 100.0), [{"key": "a", "start": "1"}])
+        self.assertIn("query=source:agentctl record:(agentctl.check OR agentctl.drift_red)", calls[0][0][-1] + " ".join(calls[0][0]))
 
 
 if __name__ == "__main__":

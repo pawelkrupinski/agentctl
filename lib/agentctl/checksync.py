@@ -12,7 +12,6 @@
 import datetime as dt
 from typing import Any, Callable, Iterable, Optional, Protocol
 from agentctl.checkrecord import CheckRec, hook_step_records, hook_steps, job_record, refused_step
-from agentctl.checkevents import CheckEventSink, NoCheckEvents
 from agentctl.checklog import CheckLog
 
 CHECK_REPO = "pawelkrupinski/movies"
@@ -78,24 +77,20 @@ def run_records(workflow: str, run: CheckRec, jobs: Iterable[CheckRec], logs: Ca
     return out
 
 
-def _pass(source: CheckRunSource, log: CheckLog, sink: CheckEventSink, known: set[str], o_r: str, pause: Callable[[float], Any],
+def _pass(source: CheckRunSource, log: CheckLog, o_r: str, pause: Callable[[float], Any],
           todo: list[tuple[str, CheckRec]], fetch_log: Callable[[CheckRec], Optional[str]]) -> tuple[int, int]:
-    """Read each run of `todo` (paced) and keep what it holds a run at a time (a pass cut short keeps what it read), shipping
-    the records the log did not hold to `sink`: (records read, records new)."""
+    """Read each run of `todo` (paced) and keep what it holds a run at a time (a pass cut short keeps what it read): (records read, records new)."""
     read = new = 0
     for i, (workflow, run) in enumerate(todo):
         if i:
             pause(CHECK_PACE)
         got = run_records(workflow, run, source.jobs(o_r, int(run["id"])), fetch_log)
-        fresh = [r for r in got if r["key"] not in known]
-        known.update(r["key"] for r in fresh)
         read, new = read + len(got), new + log.append(got)
-        sink.emit(fresh)
     return read, new
 
 
 def check_sync(source: CheckRunSource, log: CheckLog, since: float, pause: Callable[[float], Any],
-               sink: CheckEventSink = NoCheckEvents(), workflows: Iterable[str] = CHECK_WORKFLOWS, o_r: str = CHECK_REPO,
+               workflows: Iterable[str] = CHECK_WORKFLOWS, o_r: str = CHECK_REPO,
                run_budget: int = CHECK_RUN_BUDGET, log_budget: int = CHECK_LOG_BUDGET) -> dict[str, int]:
     """Append the check records of the runs created at or after `since` that the log lacks (newest first, at most
     run_budget runs and log_budget failed jobs' logs): {runs, records, new, pending}. Run it again to go on."""
@@ -113,5 +108,5 @@ def check_sync(source: CheckRunSource, log: CheckLog, since: float, pause: Calla
         pause(CHECK_PACE)
         return source.job_log(o_r, int(job["id"]))
 
-    read, new = _pass(source, log, sink, known, o_r, pause, todo[:run_budget], fetch_log)
+    read, new = _pass(source, log, o_r, pause, todo[:run_budget], fetch_log)
     return {"runs": min(len(todo), run_budget), "records": read, "new": new, "pending": max(0, len(todo) - run_budget)}

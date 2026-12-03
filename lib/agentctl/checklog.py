@@ -91,3 +91,22 @@ def read_texts(dirs: list[str], name: re.Pattern[str]) -> list[tuple[str, str, f
                 with open(path, errors="replace") as f:
                     out.append((m.group(1), f.read(), os.path.getmtime(path)))
     return out
+
+
+class FileShippedKeys:
+    """The keys of the events already stored, one a line in <state root>/checkstats/shipped.keys (append-only; a repeated key is harmless)."""
+
+    def __init__(self, path: Optional[str] = None) -> None:
+        self.path = path or state_root("checkstats", "shipped.keys")
+
+    def read(self) -> set[str]:
+        if not os.path.exists(self.path):
+            return set()
+        with open(self.path) as f:
+            return {line.rstrip("\n") for line in f if line.strip()}
+
+    def add(self, keys: Iterable[str]) -> None:
+        os.makedirs(os.path.dirname(self.path), exist_ok=True)
+        with FileLock(self.path + ".lock"):
+            with open(self.path, "a") as f:
+                f.write("".join(k + "\n" for k in keys))

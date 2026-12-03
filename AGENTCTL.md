@@ -3221,8 +3221,16 @@ recommendation (keep / move to main after landing / drop). The follow-up of each
 (`checkfollowup.py`: cleared on the same sha, fixed by code, fixed by bookkeeping only -- the diff of GitHub's compare touches
 baselines, stamp-carry rows or regenerated snapshots, or nothing --, or dropped after 48 h) and recorded as a record of its own.
 `checkcoverage.CHECK_COVERAGE` says for each check which Main / takes / convergence job runs it again after landing, or `none`
-(a test holds every step of movies' pre-push registry to a row). Every record and follow-up can also be one VictoriaLogs line
-(`record: agentctl.check` / `agentctl.check_followup`, its own `_time`) through stats.py's ingest, where the host has a stats URL.
+(a test holds every step of movies' pre-push registry to a row).
+
+**Online (2026-12-03).** Every record, follow-up and CLOSED drift red of Main is also one line in the fleet's VictoriaLogs on
+monitoring-1 (`source:agentctl`, `record: agentctl.check` / `agentctl.check_followup` / `agentctl.drift_red`, its own
+`_time`, fields `ckey` / `change` / `covered` for LogsQL), through `checkevents.ship`: the local check log is the write buffer,
+`<state root>/checkstats/shipped.keys` notes what is stored, and a store out of reach leaves the rest pending (a replay with
+the note lost asks the store for its keys first, so nothing is posted twice). The leaf (`checkvlssh.py`) rides the shared ssh
+master (`ssh monitoring-1 curl`, only while `ssh -O check` finds one: never a fresh Touch ID prompt). `analyze --type check`
+syncs, ships, then reads the stored events (`--source auto|logs|local`; auto falls back to the local log), so the CLI and
+the Grafana board "agentctl checks" count the same lines. A precheck's records ship as it ends.
 
 ### stats: the pipeline's records in VictoriaLogs (2026-11-17)
 

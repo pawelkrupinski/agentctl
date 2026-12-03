@@ -155,6 +155,8 @@ def add_timeline_commands(sub: Any) -> None:
                     help="`check`: every check's timings, reds, flakes and infra (GitHub's runs and the precheck logs)")
     an.add_argument("--sync-days", dest="backfill_days", type=int, default=0, metavar="N",
                     help="--type check: read GitHub N days back (default: --since); run again to go on past the budget")
+    an.add_argument("--source", choices=("auto", "logs", "local"), default="auto",
+                    help="--type check: read VictoriaLogs (auto: when reachable and not empty) or the local check log")
     an.add_argument("--no-sync", action="store_true", help="--type check: show the check log as it is")
     an.add_argument("--verdict", action="store_true", help="--type check: per check, catches per 100 changes, flake rate, "
                     "Main reds and silent escapes a week if removed, hours a week, and what to do with it")

@@ -63,3 +63,4 @@ def drift_tsv(rep: dict[str, Any]) -> str:
     return "".join("\t".join((r["sha"], r["state"], iso_at(r["opened_at"]),
                               "" if r["hours_to_fix"] is None else f"{r['hours_to_fix']:.2f}", ";".join(r["jobs"]))) + "\n"
                    for r in rep["rows"])
+
