@@ -9,6 +9,7 @@ from typing import Any, Iterable, Optional, Protocol
 from agentctl.checkrecord import CheckRec
 from agentctl.filelock import FileLock
 from agentctl.paths import state_root
+from agentctl.statefile import note_failure
 
 
 class CheckLog(Protocol):
@@ -58,8 +59,8 @@ class FileCheckLog:
             for line in f:
                 try:
                     out.append(json.loads(line))
-                except ValueError:
-                    continue
+                except ValueError as e:  # a torn write: told, the rest of the log still read
+                    note_failure("a line of the check log is no JSON", e)
         return out
 
     def append(self, records: Iterable[CheckRec]) -> int:
