@@ -7,6 +7,7 @@ from agentctl.ciruns import CiRuns
 from agentctl.clock import Clock
 from agentctl.clihandler import Handler, with_store
 from agentctl.ciwhycmd import cmd_ci_why
+from agentctl.checkcmd import local_precheck_recorder
 from agentctl.landprecheck import cmd_land_precheck
 from agentctl.slots import cmd_land
 from agentctl.waitcmd import cmd_wait
@@ -20,7 +21,7 @@ def landing_handlers(clock: Clock, store: Any, *, runs: CiRuns, code_restart: di
     land's work in its worktree (landworktree.land_in_worktree, wired by the root, clihandlers)."""
     return {"land": lambda a: cmd_land(a, clock, store, missing_row_said=missing_row_said, runs=runs, land_here=land_here),
             "land-precheck": with_store(partial(cmd_land_precheck, clock=clock, missing_row_said=missing_row_said, runs=runs,
-                                                   inbox=inbox), store),
+                                                   inbox=inbox, record=local_precheck_recorder()), store),
             "ci-why": with_store(partial(cmd_ci_why, runs=runs, clock=clock, retired=retired, missing_row_said=missing_row_said,
                                          never_green_at=never_green_at), store),
             "wait": lambda a: cmd_wait(a, code_restart, inbox=inbox)}

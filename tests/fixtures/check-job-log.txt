@@ -1,0 +1,8 @@
+2026-12-03T11:42:01.1234567Z ##[group]Run the hook
+2026-12-03T11:50:00.0000000Z ▸ pre-push driftguards ok (0s)
+2026-12-03T11:50:01.0000000Z ▸ pre-push nosync ok (67s)
+2026-12-03T11:50:02.0000000Z pre-push floor FAILED (1s): not a step
+2026-12-03T11:50:03.0000000Z ▸ pre-push lints ok (2s)
+2026-12-03T11:51:00.0000000Z ! pre-push sbt FAILED (230s)
+2026-12-03T11:51:30.0000000Z ▸ pre-push itrest ok (86s)
+2026-12-03T11:52:00.0000000Z ! pre-push blocked by: sbt (460s). Fix, or bypass with PREPUSH_SKIP="sbt" / --no-verify.

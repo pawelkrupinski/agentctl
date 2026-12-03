@@ -3194,6 +3194,25 @@ state, age and hold, and the open gate red. An alert, never a hold. The owner, 2
 90 -> 60 min (policy `queue-stall`, effect `alert`). Replayed over the 14:00Z copy's change moves: 20 firings at 60 min
 (74.0 h of stall) against 8 at 90 (60.1 h); the 41.4-h stall of 11-23 named at 08:45Z instead of never.
 
+### analyze --type check: every check's timings, reds, flakes and infra (2026-12-03)
+
+```
+agentctl analyze --type check [--since 7d] [--sync-days N] [--no-sync] [--steps] [--json|--tsv]
+```
+
+One immutable record per run of one check (`lib/agentctl/checkrecord.py`: check, step, change or batch id, sha, start, end,
+duration, runner queue, outcome `pass|red_test|red_ratchet|infra|cancelled`, the step that refused, host), kept in the
+append-only `<state root>/checkstats/checks.jsonl` behind the `CheckLog` port (`checklog.py`; `InMemoryCheckLog` its twin).
+GITHUB IS THE SOURCE (`checksync.py`): the runs and jobs of precommit-check.yml (the landing check), identity-takes.yml
+(the drift checks on `measure/ci-lander/*`), main.yml and identity-model-convergence.yml, every attempt, newest first, as far
+back as `--sync-days` (GitHub's retention), bounded per pass (150 runs, 40 failed jobs' logs, paced; run it again to go on);
+a failed job's log names the pre-push step that refused (`pre-push <step> FAILED`) and the step's time. What never touches
+GitHub is read from the laptop's precheck logs (`land-precheck/`, newest 50) and, from now on, recorded as each precheck ends
+(`landprecheck.py`). A retry (a later attempt or run of the same check on the same sha) and a FLAKE (a red a later pass on
+that sha answers) are derived by the view (`checkview.py`), never stored; a real refusal is a red that is no flake. Whether a red
+is a test or a ratchet is the refusing step's name (checkrecord.RATCHET_STEPS: a heuristic). `--steps` adds the hook steps of
+failed jobs (they overlap their job's time).
+
 ### stats: the pipeline's records in VictoriaLogs (2026-11-17)
 
 The owner, 2026-11-17: "keep landing stats -- timings, time between landing and landed in victoria logs, modules touched
