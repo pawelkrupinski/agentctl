@@ -3,6 +3,7 @@ log behind a port, the sync from GitHub's runs and jobs (a fake with GitHub's sh
 view's per-check numbers: a retry, a flake, a real refusal."""
 import argparse, io, json, os, subprocess, sys, tempfile, unittest
 from contextlib import redirect_stdout
+from types import SimpleNamespace
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -578,6 +579,14 @@ class HttpsInsertStoreTest(unittest.TestCase):
             raise AssertionError("no keychain off macOS")
         self.assertIsNone(A.keychain_vl_token(absent, "darwin"))
         self.assertIsNone(A.keychain_vl_token(never, "linux"))
+
+    def test_a_deferred_store_looks_up_its_token_only_on_first_use_and_once(self):
+        built = []
+        store = A.DeferredLogStore(lambda: built.append(1) or SimpleNamespace(can_insert=lambda: True))
+        self.assertEqual(built, [])
+        self.assertTrue(store.can_insert())
+        self.assertTrue(store.can_insert())
+        self.assertEqual(built, [1])
 
     def test_a_replay_with_no_note_and_no_ssh_posts_instead_of_waiting(self):
         store, post, _ = self.store(reads_up=False)

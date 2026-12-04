@@ -125,3 +125,34 @@ def vl_store(run: Any, token: Optional[str], pause: Callable[[float], Any], url:
     """The fleet's log store: the ssh master's (`run`), and with a `token` inserting over HTTPS at `url` (default the fleet's)."""
     reads = SshLogStore(run)
     return reads if token is None else HttpsInsertStore(urllib_post, token, reads, pause, url or DEFAULT_URL)
+
+
+class DeferredLogStore:
+    """A log store built on first use: the composition root hands one to every command, and the token lookup (a keychain
+    subprocess, maybe the vault) belongs to the commands that actually read or ship, not to every startup."""
+
+    def __init__(self, build: Callable[[], Any]) -> None:
+        self.build, self.store = build, None
+
+    def real(self) -> Any:
+        if self.store is None:
+            self.store = self.build()
+        return self.store
+
+    def available(self) -> bool:
+        return bool(self.real().available())
+
+    def can_insert(self) -> bool:
+        return bool(self.real().can_insert())
+
+    def down_reason(self) -> str:
+        return str(self.real().down_reason())
+
+    def insert(self, lines: list[dict[str, Any]]) -> None:
+        self.real().insert(lines)
+
+    def events(self, records: tuple[str, ...], since: float) -> list[dict[str, Any]]:
+        return list(self.real().events(records, since))
+
+    def query(self, logsql: str, since: float = 0.0) -> list[dict[str, Any]]:
+        return list(self.real().query(logsql, since))

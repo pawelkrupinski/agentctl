@@ -6,7 +6,7 @@ from typing import Any, Callable, Iterable, Optional
 from agentctl.checkevents import LogStore, check_event, drift_red_event, ship
 from agentctl.driftredstats import DRIFT_JOB, FIXED, drift_red_row
 from agentctl.checklog import CheckLog, FileCheckLog, FileShipLag, FileShippedKeys, read_texts
-from agentctl.checkvlhttp import keychain_vl_token, vl_store, vl_token
+from agentctl.checkvlhttp import DeferredLogStore, keychain_vl_token, vl_store, vl_token
 from agentctl.storeknobs import knob_vl_token, knob_vl_url
 from agentctl.storetoken import vault_vl_token
 from agentctl.checkrecord import CheckRec, precheck_records
@@ -41,8 +41,8 @@ def check_log_store(pause: Callable[[float], Any], vault: Callable[[], Optional[
                     keychain: Callable[[], Optional[str]] = login_keychain_token) -> LogStore:
     """The fleet's VictoriaLogs (the composition root's): inserts over HTTPS with the write token when one is at hand
     ($AGENTCTL_VL_TOKEN, else the login keychain's -- readable by a background run --, else `vault`'s), reads -- and
-    inserts, with no token -- through the ssh master."""
-    return vl_store(run_cmd, vl_token(knob_vl_token(), keychain, vault), pause, knob_vl_url())
+    inserts, with no token -- through the ssh master. Built on first use."""
+    return DeferredLogStore(lambda: vl_store(run_cmd, vl_token(knob_vl_token(), keychain, vault), pause, knob_vl_url()))
 
 
 def no_vault_token() -> Optional[str]:
