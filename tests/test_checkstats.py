@@ -437,6 +437,45 @@ class FakePost:
         return a
 
 
+class UrllibPostTest(unittest.TestCase):
+    """The network leaf against a real local server: statuses come back as numbers, a redirect is not followed, a dead port is an OSError."""
+
+    def serve(self, status):
+        import http.server, threading
+        seen = []
+
+        class H(http.server.BaseHTTPRequestHandler):
+            def do_POST(self):
+                seen.append((self.path, self.headers.get("Authorization"), self.rfile.read(int(self.headers["Content-Length"]))))
+                self.send_response(status)
+                self.send_header("Location", "http://127.0.0.1:9/signin")
+                self.send_header("Content-Length", "0")
+                self.end_headers()
+
+            def log_message(self, *a):
+                pass
+        srv = http.server.HTTPServer(("127.0.0.1", 0), H)
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        self.addCleanup(srv.server_close)
+        self.addCleanup(srv.shutdown)
+        return f"http://127.0.0.1:{srv.server_port}/insert/jsonline", seen
+
+    def test_statuses_are_returned_and_the_request_carries_the_bearer_and_body(self):
+        for status in (204, 401, 503):
+            url, seen = self.serve(status)
+            self.assertEqual(A.urllib_post(url, b'{"a":1}', {"Authorization": "Bearer t"}), status)
+            self.assertEqual(seen, [("/insert/jsonline", "Bearer t", b'{"a":1}')])
+
+    def test_a_redirect_is_returned_not_followed(self):
+        url, seen = self.serve(302)
+        self.assertEqual(A.urllib_post(url, b"x", {}), 302)
+        self.assertEqual(len(seen), 1)
+
+    def test_an_unreachable_host_is_an_oserror(self):
+        with self.assertRaises(OSError):
+            A.urllib_post("http://127.0.0.1:9/insert/jsonline", b"x", {})
+
+
 class HttpsInsertStoreTest(unittest.TestCase):
     EVENTS = [{"key": f"k{i}", "record": "agentctl.check", "_time": "2026-12-03T10:00:00Z"} for i in range(3)]
 
@@ -476,6 +515,12 @@ class HttpsInsertStoreTest(unittest.TestCase):
         self.assertIn("post failed", lag.read()["reason"])
         out = A.ship(self.EVENTS, self.store()[0], noted)  # the next call posts what waited
         self.assertEqual(out, {"shipped": 3, "pending": 0})
+
+    def test_a_failed_door_falls_back_to_a_live_ssh_master_and_a_redirect_is_never_a_store(self):
+        store, post, _ = self.store(302, reads_up=True)
+        reads = store.reads
+        out = A.ship(self.EVENTS, store, A.InMemoryShippedKeys())
+        self.assertEqual((out, len(post.requests), len(reads.lines)), ({"shipped": 3, "pending": 0}, 1, 3))
 
     def test_a_413_is_final_and_names_the_status(self):
         store, post, _ = self.store(413)

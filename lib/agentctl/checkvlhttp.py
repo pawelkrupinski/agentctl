@@ -21,11 +21,19 @@ FINAL = "!"
 Post = Callable[[str, bytes, dict[str, str]], int]  # url, body, headers -> HTTP status; an unreachable host raises OSError
 
 
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    """A redirect is an answer, never followed: logs.kinowo.net sends an unadmitted POST to Google's sign-in, whose 200 page
+    would read as a stored batch."""
+
+    def redirect_request(self, req: Any, fp: Any, code: Any, msg: Any, headers: Any, newurl: Any) -> None:
+        return None
+
+
 def urllib_post(url: str, body: bytes, headers: dict[str, str]) -> int:
-    """The network leaf: one POST, its status (an HTTP error status is returned, not raised)."""
+    """The network leaf: one POST, its status (an HTTP error or redirect status is returned, not raised or followed)."""
     req = urllib.request.Request(url, data=body, method="POST", headers=headers)
     try:
-        with urllib.request.urlopen(req, timeout=60) as r:
+        with urllib.request.build_opener(_NoRedirect).open(req, timeout=60) as r:
             r.read()
             return int(r.status)
     except urllib.error.HTTPError as e:
@@ -41,7 +49,8 @@ def retryable(status: int) -> bool:
 class HttpsInsertStore:
     """LogStore whose inserts go over HTTPS (`post`) and whose reads go to `reads` (the ssh store). A 5xx, a 429 or an
     unreachable host is tried again after a pause (`pause`, injected); a 401 or 403 is the token refused, raised at once with
-    nothing posted twice (a post either stored the batch or did not: the caller notes keys only after `insert` returns)."""
+    nothing posted twice (a post either stored the batch or did not: the caller notes keys only after `insert` returns).
+    When every try fails and the ssh store has a live master, that posts the batch instead."""
 
     def __init__(self, post: Post, token: str, reads: Any, pause: Callable[[float], Any], url: str = DEFAULT_URL) -> None:
         self.post, self.token, self.reads, self.pause, self.url = post, token, reads, pause, url.rstrip("/")
@@ -68,6 +77,9 @@ class HttpsInsertStore:
             if last.startswith(FINAL):
                 last = last[len(FINAL):]
                 break
+        if self.reads.can_insert():  # the door is down or refuses us: a live ssh master still stores the batch
+            self.reads.insert(lines)
+            return
         raise OSError(f"insert failed: {last}")
 
     def _once(self, url: str, body: bytes, headers: dict[str, str]) -> str:
