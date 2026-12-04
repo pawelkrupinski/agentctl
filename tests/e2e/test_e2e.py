@@ -459,7 +459,7 @@ class VendorDriftWorld(E2ETest):
         agent's) until `toy_suite(True)`."""
         w = self.w
         for rel in ("devtools/vendor.py", "devtools/vendorscope.py", "devtools/vendorsync.py", "devtools/selfpush.py",
-                    "devtools/lib/tool_git.py", "devtools/lib/tool_process.py"):
+                    "devtools/suitemark.py", "devtools/lib/tool_git.py", "devtools/lib/tool_process.py"):
             os.makedirs(os.path.dirname(os.path.join(self.bin, rel)), exist_ok=True)
             shutil.copyfile(os.path.join(H.BIN, rel), os.path.join(self.bin, rel))
         shutil.copytree(os.path.join(H.BIN, "lib"), os.path.join(self.bin, "lib"), ignore=shutil.ignore_patterns("__pycache__"))
