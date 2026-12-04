@@ -62,6 +62,13 @@ class RecordTest(unittest.TestCase):
         self.assertIsNone(A.job_record("w", r, {**j, "status": "in_progress"}))
         self.assertEqual(A.check_scope("main"), "main")
 
+    def test_a_precheck_key_names_the_host_that_wrote_it_so_two_hosts_never_share_one(self):
+        laptop = A.precheck_records("e1", PRECHECK_FAIL, 1000.0, "sync")
+        server = A.precheck_records("e1", PRECHECK_FAIL, 1000.0, "server")
+        self.assertTrue(laptop[0]["key"].startswith("precheck:e1:"))  # the laptop's keys, already shipped, stay as they were
+        self.assertTrue(server[0]["key"].startswith("precheck:server:e1:"))
+        self.assertFalse({r["key"] for r in laptop} & {r["key"] for r in server})
+
     def test_the_precheck_log_gives_each_step_and_which_one_refused(self):
         recs = A.precheck_records("e1", PRECHECK_FAIL, 1000.0, "sync", "f" * 40)
         self.assertEqual([(r["check"], r["outcome"], r["duration_s"]) for r in recs],
