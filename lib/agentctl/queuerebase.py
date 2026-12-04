@@ -1,9 +1,8 @@
 # agentctl, part `queuerebase`: a checked change brought onto main as it is now under the landing lock: its commits rebased, its verdict kept, or a new round asked
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
-from typing import Any, Optional
+from typing import Any, Callable, Optional, Protocol
 from agentctl.core import remote
-from agentctl.batchplanfault import ChangePlanHold, PlanFault
 from agentctl.repos import precheck_hook
 from agentctl.waitingdir import wlog
 from agentctl.conflicts import conflict_cause, conflict_paths
@@ -15,11 +14,20 @@ from agentctl.waiting import already_landed
 from agentctl.treerebase import generated_round, rebase_in_tree
 
 
+class PlanReads(Protocol):
+    """What a change's rebase asks of its hook-plan reads (batchplanfault.ChangePlanHold): the plan words, and the whole
+    rebase guarded so an environment fault holds the change (outcome `busy`) instead of asking a new round."""
+
+    def read(self, hook: Any, tree: str, flag: str, paths: Any) -> Optional[list[str]]: ...
+
+    def guarded(self, step: Callable[[str], Optional[str]], moved: str) -> Optional[str]: ...
+
+
 class ChangeRebase:
     """One checked change's way onto main as it is now (under the landing lock): what it is pushed as (base, head, where it
     was checked, the checks its hook may skip), after `onto` rebased it, kept its verdict or asked for a new round."""
 
-    def __init__(self, repo: str, d: str, e: dict[str, Any], tree: str, clock: Any, st: Any, *, plan: ChangePlanHold) -> None:
+    def __init__(self, repo: str, d: str, e: dict[str, Any], tree: str, clock: Any, st: Any, *, plan: PlanReads) -> None:
         self.repo, self.d, self.e, self.tree, self.clock, self.st, self.plan = repo, d, e, tree, clock, st, plan
         self.hook = precheck_hook(repo)
         self.base, self.head, self.where = e["checked_base"], e["tip"], e.get("checked_where") or ""
@@ -29,12 +37,7 @@ class ChangeRebase:
     def onto(self, moved: str) -> Optional[str]:
         """The change brought onto main at `moved`: None to push it, else the outcome (landed, queued, rejected; busy while
         the hook's plan cannot be read for the environment: held and noticed, never a full re-check of a passed change)."""
-        if self.plan.waiting():
-            return "busy"
-        try:
-            return self._onto(moved)
-        except PlanFault as fault:
-            return self.plan.hold(fault.fault)
+        return self.plan.guarded(self._onto, moved)
 
     def _onto(self, moved: str) -> Optional[str]:
         if moved != self.base:

@@ -60,10 +60,15 @@ class ChangePlanHold:
     def __init__(self, d: str, st: Any, e: dict[str, Any], clock: Any, inbox: InboxSink) -> None:
         self.d, self.st, self.e, self.clock, self.inbox = d, st, e, clock, inbox
 
-    def waiting(self) -> bool:
-        """Whether a fault inside the delay still holds the change (not read again yet)."""
+    def guarded(self, step: Callable[[str], Optional[str]], moved: str) -> Optional[str]:
+        """step(moved), or `busy` while a fault inside the delay still holds the change, or when its plan read now fails."""
         prior = self.e.get(PLAN_FAULT_KEY)
-        return bool(prior) and self.clock.time() - float(prior["at"]) < PLAN_FAULT_DELAY
+        if prior and self.clock.time() - float(prior["at"]) < PLAN_FAULT_DELAY:
+            return "busy"
+        try:
+            return step(moved)
+        except PlanFault as fault:
+            return self.hold(fault.fault)
 
     def read(self, hook: Any, tree: str, flag: str, paths: Any) -> Optional[list[str]]:
         """The hook's plan words, None when its own answer was unreadable; PlanFault when the machine is at fault."""
