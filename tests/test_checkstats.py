@@ -556,6 +556,29 @@ class HttpsInsertStoreTest(unittest.TestCase):
         self.assertIsNone(A.vl_token("", lambda: None))
         self.assertIsNone(A.vl_token("", lambda: ""))
 
+    def test_the_keychain_sits_between_the_environment_and_the_vault(self):
+        self.assertEqual(A.vl_token("", lambda: "keychain\n", lambda: "vault"), "keychain")
+        self.assertEqual(A.vl_token("env", lambda: "keychain", lambda: "vault"), "env")
+        self.assertEqual(A.vl_token("", lambda: None, lambda: "vault"), "vault")
+
+    def test_the_keychain_reader_asks_security_for_the_item_and_never_puts_a_value_in_argv(self):
+        calls = []
+
+        def run(args, timeout=60):
+            calls.append(list(args))
+            return subprocess.CompletedProcess(args, 0, "tok\n", "")
+        self.assertEqual(A.keychain_vl_token(run, "darwin"), "tok")
+        self.assertEqual(calls, [["security", "find-generic-password", "-s", "agentctl-vl-token", "-a", "agentctl", "-w"]])
+
+    def test_the_keychain_reader_is_silent_off_macos_and_when_the_item_is_absent(self):
+        def absent(args, timeout=60):
+            return subprocess.CompletedProcess(args, 44, "", "could not be found")
+
+        def never(args, timeout=60):
+            raise AssertionError("no keychain off macOS")
+        self.assertIsNone(A.keychain_vl_token(absent, "darwin"))
+        self.assertIsNone(A.keychain_vl_token(never, "linux"))
+
     def test_a_replay_with_no_note_and_no_ssh_posts_instead_of_waiting(self):
         store, post, _ = self.store(reads_up=False)
         out = A.ship(self.EVENTS, store, A.InMemoryShippedKeys())

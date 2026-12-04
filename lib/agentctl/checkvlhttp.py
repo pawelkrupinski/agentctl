@@ -101,9 +101,24 @@ class HttpsInsertStore:
         return list(self.reads.query(logsql, since))
 
 
-def vl_token(env_token: str, vault_read: Callable[[], Optional[str]]) -> Optional[str]:
-    """The bearer token: the environment's (ci-runner's unit, `secrets run`), else the vault's -- None when neither."""
-    return env_token.strip() or (vault_read() or "").strip() or None
+KEYCHAIN_SERVICE = "agentctl-vl-token"
+KEYCHAIN_ACCOUNT = "agentctl"
+
+
+def keychain_vl_token(run: Callable[..., Any], platform: str) -> Optional[str]:
+    """The token in the login keychain (generic password `agentctl-vl-token` / `agentctl`, stored without a Touch ID prompt so
+    a background run can read it): `security ... -w` prints the value on stdout, never argv. None off macOS and when the item
+    is absent or unreadable (silent: the vault is next)."""
+    if platform != "darwin":
+        return None
+    r = run(["security", "find-generic-password", "-s", KEYCHAIN_SERVICE, "-a", KEYCHAIN_ACCOUNT, "-w"], timeout=10)
+    return str(r.stdout).strip() or None if r.returncode == 0 else None
+
+
+def vl_token(env_token: str, *readers: Callable[[], Optional[str]]) -> Optional[str]:
+    """The bearer token: the environment's (ci-runner's unit, `secrets run`), else the first of `readers` (the keychain's, then
+    the vault's) that has one -- None when none does."""
+    return env_token.strip() or next((t for t in ((read() or "").strip() for read in readers) if t), None)
 
 
 def vl_store(run: Any, token: Optional[str], pause: Callable[[float], Any], url: str) -> Any:
