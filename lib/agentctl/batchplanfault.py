@@ -4,6 +4,8 @@
 from typing import Any, Callable, Optional
 from agentctl.procs import socket_host
 from agentctl.ports import InboxSink
+from agentctl.queue import hook_read
+from agentctl.waitingdir import ChangeRecords, wlog
 
 
 PLAN_FAULT_DELAY = 120.0  # seconds between two reads of a plan whose read failed for the environment
@@ -22,6 +24,12 @@ def plan_fault_step(prior: Optional[dict[str, Any]], fault: str, now: float) -> 
     return ("notify" if notify else "retry"), {**prior, "n": n, "at": now, "fault": fault, "notified": prior.get("notified") or notify}
 
 
+def plan_fault_notice(subject: str, fault: str) -> str:
+    """The inbox line of a plan that cannot be read, twice, for the environment (one wording for a batch and a change)."""
+    return (f"{subject}: HELD on {socket_host()}: the hook's plan cannot be read, twice ({fault}) -- a command or "
+            "file the hook needs is missing from that host; it pushes once it is back, no re-check")
+
+
 def hold_for_environment(it: dict[str, Any], fault: str, now: float, say: Callable[..., None], inbox: InboxSink) -> str:
     """The batch HELD in `pushing` (never re-checked, never rejected: an infra fault like a lost runner) while the hook's plan
     cannot be read for the environment: read again after PLAN_FAULT_DELAY; the second failure writes ONE inbox notice
@@ -31,7 +39,48 @@ def hold_for_environment(it: dict[str, Any], fault: str, now: float, say: Callab
         say("pushing", f"the hook's plan could not be read ({fault}): the machine's fault, held, read again in "
                        f"{int(PLAN_FAULT_DELAY)} s", **{PLAN_FAULT_KEY: rec})
     if action == "notify":
-        line = (f"batch {it['id']}: HELD on {socket_host()}: the hook's plan cannot be read, twice ({fault}) -- a command or "
-                "file the hook needs is missing from that host; the batch pushes once it is back, no re-check")
+        line = plan_fault_notice(f"batch {it['id']}", fault)
         inbox.write("batch", line, [line], [], 1)
     return f"batch {it['id']}: its plan is unreadable (environment: {fault}): held"
+
+
+class PlanFault(Exception):
+    """The hook's plan could not be read for the ENVIRONMENT (a missing interpreter: exit 127): the machine's fault, not a
+    verdict on the change."""
+
+    def __init__(self, fault: str) -> None:
+        super().__init__(fault)
+        self.fault = fault
+
+
+class ChangePlanHold:
+    """A checked change's plan reads (queuerebase): an environment fault keeps the change `checked` -- no round, no re-check --
+    read again after PLAN_FAULT_DELAY, the second failure writing ONE inbox notice (the batch path's step and wording)."""
+
+    def __init__(self, d: str, st: Any, e: dict[str, Any], clock: Any, inbox: InboxSink) -> None:
+        self.d, self.st, self.e, self.clock, self.inbox = d, st, e, clock, inbox
+
+    def waiting(self) -> bool:
+        """Whether a fault inside the delay still holds the change (not read again yet)."""
+        prior = self.e.get(PLAN_FAULT_KEY)
+        return bool(prior) and self.clock.time() - float(prior["at"]) < PLAN_FAULT_DELAY
+
+    def read(self, hook: Any, tree: str, flag: str, paths: Any) -> Optional[list[str]]:
+        """The hook's plan words, None when its own answer was unreadable; PlanFault when the machine is at fault."""
+        read = hook_read(hook, tree, flag, paths)
+        if read.words is None and read.fault:
+            raise PlanFault(read.fault)
+        return read.words
+
+    def hold(self, fault: str) -> str:
+        """The change held (outcome `busy`), the fault recorded and, at its second failure, noticed."""
+        e = self.e
+        action, rec = plan_fault_step(e.get(PLAN_FAULT_KEY), fault, self.clock.time())
+        e[PLAN_FAULT_KEY] = rec
+        ChangeRecords(self.st, self.d).save(e)
+        wlog(self.d, f"{e['id']}: the hook's plan could not be read ({fault}): the machine's fault, held, read again in "
+                     f"{int(PLAN_FAULT_DELAY)} s")
+        if action == "notify":
+            line = plan_fault_notice(f"change {e['id']}", fault)
+            self.inbox.write("land", line, [line], [], 1)
+        return "busy"

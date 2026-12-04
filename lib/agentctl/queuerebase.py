@@ -3,12 +3,13 @@
 
 from typing import Any, Optional
 from agentctl.core import remote
+from agentctl.batchplanfault import ChangePlanHold, PlanFault
 from agentctl.repos import precheck_hook
 from agentctl.waitingdir import wlog
 from agentctl.conflicts import conflict_cause, conflict_paths
 from agentctl.queueslots import queue_verdict, set_change
 from agentctl.queue import (
-    VERIFY_MODE, hook_query, module_overlap, range_paths, verify_areas_supported, verify_supported)
+    VERIFY_MODE, module_overlap, range_paths, verify_areas_supported, verify_supported)
 from agentctl.queuerecheck import own_diff_changed, read_overlap, recheck_logged, recheck_reason
 from agentctl.waiting import already_landed
 from agentctl.treerebase import generated_round, rebase_in_tree
@@ -18,15 +19,24 @@ class ChangeRebase:
     """One checked change's way onto main as it is now (under the landing lock): what it is pushed as (base, head, where it
     was checked, the checks its hook may skip), after `onto` rebased it, kept its verdict or asked for a new round."""
 
-    def __init__(self, repo: str, d: str, e: dict[str, Any], tree: str, clock: Any, st: Any) -> None:
-        self.repo, self.d, self.e, self.tree, self.clock, self.st = repo, d, e, tree, clock, st
+    def __init__(self, repo: str, d: str, e: dict[str, Any], tree: str, clock: Any, st: Any, *, plan: ChangePlanHold) -> None:
+        self.repo, self.d, self.e, self.tree, self.clock, self.st, self.plan = repo, d, e, tree, clock, st, plan
         self.hook = precheck_hook(repo)
         self.base, self.head, self.where = e["checked_base"], e["tip"], e.get("checked_where") or ""
         self.skip: Any = None
         self.full_base = e.get("full_base") or self.base
 
     def onto(self, moved: str) -> Optional[str]:
-        """The change brought onto main at `moved`: None to push it, else the outcome (landed, queued, rejected)."""
+        """The change brought onto main at `moved`: None to push it, else the outcome (landed, queued, rejected; busy while
+        the hook's plan cannot be read for the environment: held and noticed, never a full re-check of a passed change)."""
+        if self.plan.waiting():
+            return "busy"
+        try:
+            return self._onto(moved)
+        except PlanFault as fault:
+            return self.plan.hold(fault.fault)
+
+    def _onto(self, moved: str) -> Optional[str]:
         if moved != self.base:
             return self._rebased(moved)
         if self.e.get("checked_mode") == VERIFY_MODE:
@@ -91,7 +101,7 @@ class ChangeRebase:
         verify_why = read_overlap(tree, range_paths(tree, self.base, moved), range_paths(tree, moved, new_head)) \
             or ("the rebase changed its own diff" if own_diff_changed(tree, self.base, self.head, moved, new_head)
                 else None)
-        kept = None if verify_why else hook_query(tree_hook, tree, "--plan", range_paths(tree, moved, new_head))
+        kept = None if verify_why else self.plan.read(tree_hook, self.tree, "--plan", range_paths(tree, moved, new_head))
         if not verify_why and kept is None:
             verify_why = "the hook's plan could not be read"
         return kept, verify_why
@@ -128,7 +138,7 @@ class ChangeRebase:
     def _combined_tree_verified(self) -> Optional[str]:
         """The combined tree passed: the change's own checks stand (the hook skips them), unless its plan is unread."""
         e = self.e
-        self.skip = hook_query(precheck_hook(self.tree), self.tree, "--plan", range_paths(self.tree, self.base, self.head))
+        self.skip = self.plan.read(precheck_hook(self.tree), self.tree, "--plan", range_paths(self.tree, self.base, self.head))
         if self.skip is None:
             set_change(self.st, self.d, e, "queued", cause="main-moved",
                        event={"text": f"{e['id']}: the hook's plan could not be read: checked again"},

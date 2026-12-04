@@ -9,6 +9,7 @@ from agentctl.land import land_lock_if_free
 from agentctl.waitingdir import ChangeRecords
 from agentctl.queuepushtree import check_tree_for_push, in_push_tree
 from agentctl.queuerebase import ChangeRebase
+from agentctl.batchplanfault import ChangePlanHold
 from agentctl.queuegatewait import GateWait
 from agentctl.queuepushrun import ChangePush
 
@@ -30,7 +31,7 @@ def _push_change(repo: str, d: str, e: dict[str, Any], i: Any, clock: Any, st: A
                  inbox: InboxSink) -> Optional[str]:
     """push_change's push from check tree i, its gate's wait (`gate_wait`, made for the tree) read before it pushes."""
     tree = check_tree_for_push(repo, e, i)
-    rebase = ChangeRebase(repo, d, e, tree, clock, st)
+    rebase = ChangeRebase(repo, d, e, tree, clock, st, plan=ChangePlanHold(d, st, e, clock, inbox))
     with land_lock_if_free(repo, st) as held:
         if not held:
             return "busy"
