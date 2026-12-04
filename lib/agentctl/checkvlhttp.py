@@ -10,7 +10,7 @@ import json
 import urllib.error
 import urllib.request
 from typing import Any, Callable, Optional
-from agentctl.checkvlssh import INSERT_PARAMS
+from agentctl.checkvlssh import INSERT_PARAMS, SshLogStore
 
 DEFAULT_URL = "https://logs.kinowo.net"
 ATTEMPTS = 3
@@ -104,3 +104,9 @@ class HttpsInsertStore:
 def vl_token(env_token: str, vault_read: Callable[[], Optional[str]]) -> Optional[str]:
     """The bearer token: the environment's (ci-runner's unit, `secrets run`), else the vault's -- None when neither."""
     return env_token.strip() or (vault_read() or "").strip() or None
+
+
+def vl_store(run: Any, token: Optional[str], pause: Callable[[float], Any], url: str) -> Any:
+    """The fleet's log store: the ssh master's (`run`), and with a `token` inserting over HTTPS at `url` (default the fleet's)."""
+    reads = SshLogStore(run)
+    return reads if token is None else HttpsInsertStore(urllib_post, token, reads, pause, url or DEFAULT_URL)

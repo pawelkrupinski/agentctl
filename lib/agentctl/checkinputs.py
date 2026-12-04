@@ -6,11 +6,9 @@ from typing import Any, Callable, Iterable, Optional
 from agentctl.checkevents import LogStore, check_event, drift_red_event, ship
 from agentctl.driftredstats import DRIFT_JOB, FIXED, drift_red_row
 from agentctl.checklog import CheckLog, FileCheckLog, FileShipLag, FileShippedKeys, read_texts
-from agentctl.checkvlhttp import DEFAULT_URL, HttpsInsertStore, urllib_post, vl_token
-from agentctl.checkvlssh import SshLogStore
-from agentctl.clock import Clock
+from agentctl.checkvlhttp import vl_store, vl_token
 from agentctl.storeknobs import knob_vl_token, knob_vl_url
-from agentctl.storetoken import interactive_foreground, secrets_bin
+from agentctl.storetoken import vault_vl_token
 from agentctl.checkrecord import CheckRec, precheck_records
 from agentctl.core import host_role, run_cmd
 from agentctl.statefile import note_failure
@@ -34,28 +32,21 @@ def precheck_recorder(log: CheckLog, host: str) -> Callable[[str, str, float, st
     return lambda eid, out, end, head: log.append(precheck_records(eid, out, end, host, head))
 
 
-def vault_vl_token() -> Optional[str]:
-    """The vault's movies AGENTCTL_VL_TOKEN, only where `secrets` may run (an interactive or agent-session command: it can
-    prompt) and never through argv; None otherwise."""
-    binary = secrets_bin()
-    if not binary or not interactive_foreground():
-        return None
-    r = run_cmd([binary, "get", "movies", "AGENTCTL_VL_TOKEN"], timeout=20)
-    return str(r.stdout) if r.returncode == 0 else None
-
-
-def check_log_store(pause: Callable[[float], Any]) -> LogStore:
+def check_log_store(pause: Callable[[float], Any], vault: Callable[[], Optional[str]] = vault_vl_token) -> LogStore:
     """The fleet's VictoriaLogs (the composition root's): inserts over HTTPS with the write token when one is at hand
-    ($AGENTCTL_VL_TOKEN, else the vault's), reads -- and inserts, with no token -- through the ssh master."""
-    reads = SshLogStore(run_cmd)
-    token = vl_token(knob_vl_token(), vault_vl_token)
-    return reads if token is None else HttpsInsertStore(urllib_post, token, reads, pause, knob_vl_url() or DEFAULT_URL)
+    ($AGENTCTL_VL_TOKEN, else `vault`'s), reads -- and inserts, with no token -- through the ssh master."""
+    return vl_store(run_cmd, vl_token(knob_vl_token(), vault), pause, knob_vl_url())
 
 
-def local_precheck_recorder() -> Callable[[str, str, float, str], Any]:
+def no_vault_token() -> Optional[str]:
+    """land's vault: none (a landing never runs `secrets`: the environment's token or the ssh master ship its events)."""
+    return None
+
+
+def local_precheck_recorder(pause: Callable[[float], Any]) -> Callable[[str, str, float, str], Any]:
     """precheck_recorder over this host's check log, and the new records shipped at once while the store is reachable
     (never a failure of the precheck: the log keeps them for the next sync)."""
-    log, host, store, shipped, lag = FileCheckLog(), host_role(), check_log_store(Clock().sleep), FileShippedKeys(), FileShipLag()
+    log, host, store, shipped, lag = FileCheckLog(), host_role(), check_log_store(pause, no_vault_token), FileShippedKeys(), FileShipLag()
 
     def record(eid: str, out: str, end: float, head: str) -> None:
         recs = precheck_records(eid, out, end, host, head)

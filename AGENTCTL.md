@@ -3606,6 +3606,8 @@ store token, the role (`ROLE`, `HOST`), and the tests' hooks.
 | `unknown_grace` | `AGENTCTL_UNKNOWN_GRACE` | `300` | s an UNKNOWN condition must keep failing (seen again past this) before it opens |
 | `until_done_deadline` | `AGENTCTL_UNTIL_DONE_DEADLINE` | `14400` | s (--deadline): a batch at green, a verify round and a push fit well inside it |
 | `upkeep_every` | `AGENTCTL_UPKEEP_EVERY` | `3600` | - |
+| `vl_token` | `AGENTCTL_VL_TOKEN` | - | the bearer token of the fleet's write-only VictoriaLogs door (the vault's movies AGENTCTL_VL_TOKEN) |
+| `vl_url` | `AGENTCTL_VL_URL` | - | the write door's base URL (default https://logs.kinowo.net) |
 | `w1_max` | `AGENTCTL_W1_MAX` | `7200` | the oldest unlanded change ; while main is red, counted from the red's start |
 | `w2_max` | `AGENTCTL_W2_MAX` | `600` | a gate red with nobody on it |
 | `w5_max` | `AGENTCTL_W5_MAX` | `300` | the processor's duties beat (its bounded steps take up to 2 min) |

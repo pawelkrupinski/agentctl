@@ -248,3 +248,11 @@ def token_env(o_r, env=None):
     return env
 
 
+def vault_vl_token() -> str | None:
+    """The vault's movies AGENTCTL_VL_TOKEN, only where `secrets` may run (an interactive or agent-session command: it can
+    prompt) and never through argv; None otherwise."""
+    binary = secrets_bin()
+    if not binary or not interactive_foreground():
+        return None
+    r = run_cmd([binary, "get", "movies", "AGENTCTL_VL_TOKEN"], timeout=20)
+    return str(r.stdout) if r.returncode == 0 else None

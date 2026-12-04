@@ -21,7 +21,7 @@ def landing_handlers(clock: Clock, store: Any, *, runs: CiRuns, code_restart: di
     land's work in its worktree (landworktree.land_in_worktree, wired by the root, clihandlers)."""
     return {"land": lambda a: cmd_land(a, clock, store, missing_row_said=missing_row_said, runs=runs, land_here=land_here),
             "land-precheck": with_store(partial(cmd_land_precheck, clock=clock, missing_row_said=missing_row_said, runs=runs,
-                                                   inbox=inbox, record=local_precheck_recorder()), store),
+                                                   inbox=inbox, record=local_precheck_recorder(clock.sleep)), store),
             "ci-why": with_store(partial(cmd_ci_why, runs=runs, clock=clock, retired=retired, missing_row_said=missing_row_said,
                                          never_green_at=never_green_at), store),
             "wait": lambda a: cmd_wait(a, code_restart, inbox=inbox)}
