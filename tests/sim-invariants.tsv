@@ -10,13 +10,13 @@ I5	18	8d0f4d8602e4	0	the oldest change lands within a bound when nothing fails
 I6	19	79e380923308	0	no change lost (every item one of the queue's, LANDED is on main, every change decided after the drain)
 I7	19	d92ecabaa15f	0	exactly one agentctl.landing record per decided change
 I8	16	3630bc83ac7d	0	a change that no longer applies was told at queue time and never checked meanwhile
-I9	16	b46a457bb085	0	no full recheck for a file overlap with a change open when it was queued
+I9	17	73f6821c29f8	0	no full recheck for a file overlap with a change open when it was queued
 I10	23	2fce3f1a38e1	0	no change held behind a queued one for generated files alone
 I11	16	a4d2d3f2e0b7	0	no unverified combined tree reaches main
 Ib	18	f4ba9037b59c	0	every queued or checked change past its deadline has a recorded hold
 Ic	18	f4ba9037b59c	0	no change past its deadline is silent in `land status`
 Id	18	f4ba9037b59c	0	executors start in the documented priority order within a tick
-IX	20	86f920025f6b	0	no executor for a decided change
+IX	21	6445c35ea684	0	no executor for a decided change
 IW	14	8d0f4d8602e4	0	a red fix of an open gate red the store names never waits for green past N ticks
 IK	6	8d0f4d8602e4	0	a tools-only change failing only as the open gate red fails never waits for green past N ticks
 IR	13	f395939c0588	0	the queue never lands on a red gate a production commit naming no run of the open red

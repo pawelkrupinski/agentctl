@@ -380,6 +380,7 @@ class Sim:
         self.done_at = {}  # change cid -> the tick its entry was decided
         self.open_at_arrival = {}  # change cid -> the cids of the changes open (queued .. waiting) when it arrived
         self.waiting_at_arrival = {}  # change cid -> the changes `waiting` for green when it arrived or its check began
+        self.fix_at_start = set()  # change cids naming an open red (the gate's or an outside one) when a check of it began
         self.checks_of = {}  # entry id -> its own check rounds run (run_entry_checks)
         self.red_fix_checks = {}  # entry id -> whether its latest check began as a red fix's (the simulation's truth)
         self.batch_seen = {}  # batch id -> ticks spent in assembling / checking / pushing
@@ -664,7 +665,9 @@ class Sim:
         if not why or not why.startswith("both touch") or moved != self.main:
             return
         me = self.change_of_sha(tip)
-        if not me or me.kind == "redfix":  # a red fix never waits for an older change
+        # A RED FIX NEVER WAITS for an older change (queuechangewaits.py): the gate red's, or -- 2026-12-04, chaos-10-t4,
+        # an `outside-fix` checked at once beside an older change it shares a file with -- an outside red's
+        if not me or me.kind == "redfix" or me.cid in self.fix_at_start:
             return
         mine = {x for p in me.patches for x in self.patches[p].paths}
         for c in self.chain(base, moved):
@@ -800,6 +803,8 @@ class Sim:
         if me:  # who was `waiting` for green when its check began (A WAITING CHANGE HOLDS NOTHING, invariant 9)
             self.waiting_at_arrival.setdefault(me.cid, set()).update(
                 c.cid for c in self.changes if (self.entry(c) or {}).get("status") == "waiting")
+            if self.names_the_red(eid, set(self.reds) | set(self.outside)):  # a red fix: it never waits (invariant 9)
+                self.fix_at_start.add(me.cid)
         if e.get("status") not in ("queued", "checking"):
             self.violate("IX", f"an executor started for {eid}, which is {e.get('status')}")
         self._spawn(f"check-{eid}", lambda: case_check_entry(repo, eid, *on_clock(self.sim_clock)))
