@@ -232,7 +232,7 @@ def local_test_lines(tree: Any, plan: Any) -> Any:
         return []
 
 
-def share_words(share, code, out):
+def share_words(share: str, code: int, out: str) -> set[str] | None:
     """The checks one share's `checks` answer names; None when unreadable (an optional share a tree lacks, exit 2, names none)."""
     if code == 2 and share in OPTIONAL_SHARES:
         return set()
