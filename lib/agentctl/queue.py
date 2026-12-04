@@ -74,7 +74,12 @@ SELECTION_MODES = ("--plan", "--compile-plan", "--unit-plan", "--lint-plan")
 # what each share of the CI check runs for the change (precommit-share.sh `checks <share>`, the hook's own PREPUSH_LIST
 # under the share's environment), read on a check/<id> ref -- the change's own checks, its range the change since main.
 # No `oldrefs` since 2026-11-21: the old-ref compile runs on Main, after landing, and the script refuses the name.
-SHARES = ("rest", "identity", "plan")
+SHARES = ("rest", "sbt", "identity", "plan")
+# A share a tree may not know yet (precommit-share.sh refuses an unknown one, exit 2): `sbt` came 2026-12-04, when the
+# landing check's `check (rest)` split into `check (rest)` and `check (sbt)` (its heavy rows moved to the sbt share). A
+# tree without it ran them in the rest, so its refusal reads as nothing to add, not as an unreadable selection (the
+# 2026-11-21 lesson of the `oldrefs` share: every refusal made every rebase a full round).
+OPTIONAL_SHARES = frozenset({"sbt"})
 SHARE_KEY = "shares"
 # MODULE OVERLAP (the owner, 2026-11-18): a verify round whose two sides touch one sbt module also runs that change's
 # AREA tests -- a check/verifyareas-<full base>-<id> branch, which a precommit-share.sh naming the mode runs with the
@@ -242,6 +247,8 @@ def share_selection(tree):
                                env=env, stdin=subprocess.DEVNULL)
         except (OSError, subprocess.TimeoutExpired):
             return False
+        if r.returncode == 2 and share in OPTIONAL_SHARES:
+            continue
         if r.returncode != 0:
             return False
         words |= set(r.stdout.split())

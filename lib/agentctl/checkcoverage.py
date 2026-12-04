@@ -30,7 +30,8 @@ CHECK_COVERAGE: dict[str, str] = {
     "hook:scripttests": "none: tool-self-tests.yml runs them, but it is no gate row",
     "precheck:rebase": "landing:the landing check", "precheck:rules": "landing:the landing check",
     "precheck:lints": "landing:the landing check", "precheck:ratchets": "landing:the landing check",
-    "job:check (rest)": "main:ci test + it rows", "job:check (identity)": "main:ci test (worker-identity*), convergence",
+    "job:check (rest)": "main:ci test + it rows", "job:check (sbt)": "main:ci test + it rows",
+    "job:check (identity)": "main:ci test (worker-identity*), convergence",
     "job:drift": "main:identity-model-convergence takes-drift rows",
 }
 # OFF THE LANDING PATH, ON MAIN AFTER LANDING (the owner, 2026-12-03, on this map's verdict: 0.4-1.4 catches per 100

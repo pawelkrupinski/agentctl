@@ -748,6 +748,18 @@ class QueueTest(WaitingTest):
         self.SHARE = strict
         self.assertEqual(self.share_moves_under(strict + "# a comment\n"), ["--range", "--verify-only"])
 
+    def test_a_tree_without_the_sbt_share_is_still_read(self):
+        """2026-12-04: the landing check split `check (rest)` into rest and sbt; a tree from before refuses the `sbt`
+        share (exit 2) and, being the rest's heavy rows' old home, has nothing it would add: not an unreadable selection."""
+        old = self.SHARE.replace("*) echo ;;", "sbt) exit 2 ;; *) echo ;;")
+        self.SHARE = old
+        self.assertEqual(self.share_moves_under(old + "# a comment\n"), ["--range", "--verify-only"])
+
+    def test_the_sbt_share_adds_to_the_selection(self):
+        """...and a tree that has it counts its checks: the heavy rows only the sbt share names force the full round."""
+        self.assertEqual(self.share_moves_under(self.SHARE.replace("*) echo ;;", "sbt) echo e2ecorpus ;; *) echo ;;")),
+                         ["--range", "--range"])
+
     def test_an_unreadable_share_selection_rechecks(self):
         self.assertEqual(self.share_moves_under("#!/bin/sh\n# verifyareas-\nexit 3\n"), ["--range", "--range"])
 
