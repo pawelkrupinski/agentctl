@@ -15,6 +15,15 @@ from test_agentctl import A, Base, TOOL, sh  # noqa: E402
 from test_land import LandBase  # noqa: E402
 
 
+def wait_for_mark(p, mark):
+    """Block until the child has written `mark` (its readiness event) or exited -- never a wall-clock deadline: the
+    child's start-up (interpreter, imports, git) costs whatever the load makes it; the suite's per-test timeout is the
+    safety net. Returns whether the mark exists."""
+    while p.poll() is None and not os.path.exists(mark):
+        time.sleep(0.01)
+    return os.path.exists(mark)
+
+
 def conflict(r, at=None):
     """A branch `side` whose commit conflicts with main's next commit on f.txt; returns (main sha, side sha)."""
     path = at or r.path
@@ -84,13 +93,9 @@ class ExitGuardSignalTest(Base):
                 print("INTERRUPTED", e); sys.exit(130)
         """)
         p = subprocess.Popen([sys.executable, "-c", code], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
-        for _ in range(200):
-            if os.path.exists(mark):
-                break
-            time.sleep(0.05)
-        self.assertTrue(os.path.exists(mark), "the child reached its rebase")
+        self.assertTrue(wait_for_mark(p, mark), "the child reached its rebase")
         p.send_signal(signal.SIGTERM)
-        out, errs = p.communicate(timeout=180)  # the guard's cleanup runs git; a laptop at load 20 took over 30 s (2026-12-04)
+        out, errs = p.communicate(timeout=30)  # safety net only: the signal was sent after the child's readiness mark
         self.assertEqual(p.returncode, 130, errs)
         self.assertIn("INTERRUPTED SIGTERM", out)
         self.assertEqual(A.git_in_progress(self.r.path), set(), "the signal's exit put the worktree back")
@@ -107,15 +112,11 @@ class LandSignalTest(LandBase):
         env = {**os.environ, "AGENTCTL_QUEUE": "0"}
         p = subprocess.Popen([sys.executable, TOOL, "land", "--stash", "--no-watch"], cwd=self.r.path, env=env,
                              stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, start_new_session=True)
-        for _ in range(600):
-            if os.path.exists(mark) or p.poll() is not None:
-                break
-            time.sleep(0.05)
-        self.assertTrue(os.path.exists(mark), f"land reached its push hook: {p.poll()}")
+        self.assertTrue(wait_for_mark(p, mark), f"land reached its push hook: {p.poll()}")
         self.assertEqual(sh(self.r.path, "git", "status", "--porcelain", "--untracked-files=no"), "",
                          "its stash holds the edit while it lands")
         p.send_signal(signal.SIGTERM)
-        out, errs = p.communicate(timeout=60)
+        out, errs = p.communicate(timeout=30)
         self.assertEqual(p.returncode, 130, out + errs)
         self.assertIn("NOT LANDED: interrupted by SIGTERM", out)
         self.assertEqual(open(os.path.join(self.r.path, "f2.txt")).read(), "uncommitted edit\n", "the stash restored")

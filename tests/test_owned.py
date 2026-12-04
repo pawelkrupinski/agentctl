@@ -96,7 +96,7 @@ class OwnedTest(unittest.TestCase):
         p = self.holder()
         rec = A.Owned("test", "k1", argv=["x"]).record
         p.send_signal(signal.SIGTERM)
-        p.wait(timeout=180)
+        p.wait(timeout=30)
         self.assertFalse(os.path.exists(rec))
 
     def test_the_signal_handlers_are_in_place_before_the_record_shows(self):
