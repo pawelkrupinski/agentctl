@@ -44,6 +44,11 @@ def cancel_why(body: Any) -> str | None:
     return body.get("why") if isinstance(body, dict) else None
 
 
+def cancel_by(body: Any) -> str | None:
+    """Who cancelled (changecancel.cancel_authority's words) a cancel's body carries, or None."""
+    return body.get("by") if isinstance(body, dict) else None
+
+
 class StoreAPI:
     """The HTTP API's logic, apart from the socket (tests call handle() directly too)."""
 
@@ -150,7 +155,7 @@ class StoreAPI:
             return self._json(200, submit_change(st, b, self.repo))
         if re.fullmatch(r"/v1/changes/[^/]+:(cancel|abandon)", p):
             eid, how = urllib.parse.unquote(p[len("/v1/changes/"):]).rsplit(":", 1)
-            return self._json(200, cancel_submitted(st, eid, how, self.repo, why=cancel_why(b)))
+            return self._json(200, cancel_submitted(st, eid, how, self.repo, why=cancel_why(b), by=cancel_by(b)))
         if p == "/v1/tick":
             with open(state_root("tick.nudge"), "a"):
                 os.utime(state_root("tick.nudge"))

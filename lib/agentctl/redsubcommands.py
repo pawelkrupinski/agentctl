@@ -7,6 +7,7 @@ from agentctl.ports import InboxSink, RunsReader
 from agentctl.redcli import red_cmd_auto
 from agentctl.reddispatchcmd import red_cmd_dispatch
 from agentctl.redstatus import red_status
+from agentctl.redtrail import red_cmd_history
 from agentctl.fixerlife import red_fixer
 from agentctl.ownerlaunch import red_owner
 from agentctl.redblockcmd import red_block
@@ -22,6 +23,6 @@ def red_subcommands(registry: Any, *, now: Callable[[], float], runs: RunsReader
             "claim": partial(red_cmd_lease, runs=runs), "beat": partial(red_cmd_lease, runs=runs),
             "release": partial(red_cmd_lease, runs=runs),
             "status": lambda a, st, o_r: red_status(st, getattr(a, "verbose", False), getattr(a, "live", False), now=now, text_of=status_text),
-            "auto": red_cmd_auto, "owner": lambda a, st, o_r: red_owner(a, st, inbox=inbox),
+            "history": red_cmd_history, "auto": red_cmd_auto, "owner": lambda a, st, o_r: red_owner(a, st, inbox=inbox),
             "fixer": lambda a, st, o_r: red_fixer(a, st, inbox=inbox), "unblame": partial(red_cmd_unblame, runs=runs, inbox=inbox),
             "dispatch": partial(red_cmd_dispatch, runs=runs, blocker=blocker, inbox=inbox)}

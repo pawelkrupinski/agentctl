@@ -41,6 +41,16 @@ def rebase(entry, clock, inbox):
 
 
 class ChangePlanFault(unittest.TestCase):
+
+    def test_the_push_composes_its_rebase_with_the_plan_hold_from_the_module_that_owns_the_hold(self):
+        """queuediff gets the rebase WITH its plan hold from batchplanfault (its fan-out fell from 10 to 9: it no longer builds
+        the hold beside the rebase)."""
+        entry, clock, inbox = {"id": "e1"}, Clock(0), Inbox()
+        made = batchplanfault.change_rebase("repo", "d", entry, "tree", clock, object(), inbox=inbox)
+        self.assertIsInstance(made, ChangeRebase)
+        self.assertIsInstance(made.plan, ChangePlanHold)
+        self.assertEqual((made.plan.d, made.plan.e, made.plan.inbox), ("d", entry, inbox))
+
     def setUp(self):
         self.entry = {"id": "c1", "checked_base": "b" * 40, "tip": "t" * 40, "checked_mode": queuerebase.VERIFY_MODE}
         self.inbox, self.saved, self.logs = Inbox(), [], []

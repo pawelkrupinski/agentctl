@@ -29,7 +29,7 @@ ALERT_AUTHOR_KINDS = {"NOT_LANDED", "PRECHECK_REFUSED", "RED", "RED_AUTHOR", "FI
 # author` -- 2b8927680's author waited 3000 s for it). Each is an entry of its own, under its change's id: it closes
 # its worktree's live land alert and is never one itself (a later change's NOT LANDED would merge into it, over its
 # id). A command's own reply (with_inbox) stays `info`: it printed it.
-ALERT_AUTHOR_VERDICT_KINDS = {"LANDED", "SUPERSEDED"}
+ALERT_AUTHOR_VERDICT_KINDS = {"LANDED", "SUPERSEDED", "CHANGE_CANCELLED"}
 
 
 ALERT_FIXER_KINDS = {"FIXER_FAILED", "DIAGNOSED", "RED_DISPATCHED", "ORPHAN_FIXER", "LAUNCH_FAILED", "RED_FLAKE",
@@ -77,7 +77,7 @@ def _item_invariant(rec: Any, kind: str, v: str, wt: str) -> str | None:
 
 
 def _item_land(rec: Any, kind: str, v: str, wt: str) -> str | None:
-    if kind in ("NOT_LANDED", "LANDED", "SUPERSEDED") or (kind in ("WAITING", "QUEUED", "HELD") and rec.get("command") == "land"):
+    if kind in ("NOT_LANDED", "LANDED", "SUPERSEDED", "CHANGE_CANCELLED") or (kind in ("WAITING", "QUEUED", "HELD") and rec.get("command") == "land"):
         return f"wt:{wt}:land" if wt else f"change:{rec.get('entry')}"
     return None
 

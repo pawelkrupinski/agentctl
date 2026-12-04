@@ -59,21 +59,37 @@ def supersede_older_waiting(st, d, worktree, branch, eid) -> None:
 # fast precheck (lints), and all its next turn could read was "<id>: cancelled" and "cancelled through the store API"
 # -- the precheck's NOT LANDED never reached it. The canceller's reason (`why`) rides the cancel: the item's why and the
 # event its author's inbox shows name it.
-def cancel_submitted(st: Any, eid: str, how: str = "cancel", repo: str | None = None, why: str | None = None) -> dict[str, Any]:
-    d = waiting_state(repo or server_repo())[0]
+def cancel_text(eid: str, by: str, why: str | None) -> str:
+    """The line of a cancel's `change-cancelled` record, as its lander's inbox reads it (kind CHANGE_CANCELLED)."""
+    return f"CANCELLED {eid} by {by}" + (f": {why[:300]}" if why else "")
+
+
+def cancel_words(eid: str, how: str, why: str | None, by: str | None) -> tuple[str, str, dict[str, str]]:
+    """(the event's line, the item's recorded why, the event's extra refs) of a cancel through the store API."""
     said = f"{how}led" + (f": {why[:300]}" if why else "")
     recorded = f"{said} (through the store API)" if why else f"{how}led through the store API"
+    if by:
+        return cancel_text(eid, by, why), recorded, {"record": "change-cancelled"}
+    return f"{eid}: {said}", recorded, {}
+
+
+def cancel_submitted(st: Any, eid: str, how: str = "cancel", repo: str | None = None, why: str | None = None,
+                     by: str | None = None) -> dict[str, Any]:
+    """Item eid cancelled through the store API; `by` (who: its own worktree, its own session, the owner -- the canceller
+    checked it, changecancel.cancel_authority) makes the event the lander's `change-cancelled` record."""
+    d = waiting_state(repo or server_repo())[0]
+    line, recorded, refs = cancel_words(eid, how, why, by)
     hits = [e for e in [ChangeRecords(st, d).get(eid)] if e and not entry_final(e.get("status"))]
     if not hits:  # an item no entry carries (stranded): the item alone
         it = st.item("change", eid)
         if not it or machine_state("change", it["state"]).terminal:
             raise KeyError(eid)
         st.transition("change", eid, "cancelled", it["version"], data={"why": recorded},
-                      event={"cause": "agent", "text": f"{eid}: {said}", "refs": {"entry": eid}})
+                      event={"cause": "agent", "text": line, "refs": {"entry": eid, **refs}})
         clear_holds_on(st, eid)
         return {"id": eid, "status": "cancelled"}
     e = hits[0]
-    set_change(st, d, e, "cancelled", cause="agent", event={"text": f"{e['id']}: {said}"}, why=recorded,
+    set_change(st, d, e, "cancelled", cause="agent", event={"text": line, "refs": refs}, why=recorded,
                decided=ts())
     cancel_entry_remote(st, e, f"its queue entry was {how}led")
     return {"id": eid, "status": "cancelled"}

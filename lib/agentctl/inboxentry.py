@@ -46,7 +46,7 @@ INBOX_KINDS = [("REVERTED", r"REVERTED: "), ("REVERT_NOTICE", r"REVERT (NOTICE|U
                ("ENDED", r"ended by signal"), ("USAGE", r"exited: .*needs numeric|exited: usage:"),
                ("RED_STARVED", r"RED STARVED"),
                ("UNKNOWN", r"WATCH UNKNOWN|UNKNOWN:|crashed:|exited:|ended by signal|exit \d+ with no verdict"),
-               ("NOT_LANDED", r"NOT LANDED"), ("PRECHECK_REFUSED", r"PRECHECK REFUSED "), ("SUPERSEDED", r"SUPERSEDED "), ("LANDED", r"LANDED "), ("WAITING", r"WAITING "), ("QUEUED", r"QUEUED "), ("HELD", r"HELD:"),
+               ("CHANGE_CANCELLED", r"CANCELLED "), ("NOT_LANDED", r"NOT LANDED"), ("PRECHECK_REFUSED", r"PRECHECK REFUSED "), ("SUPERSEDED", r"SUPERSEDED "), ("LANDED", r"LANDED "), ("WAITING", r"WAITING "), ("QUEUED", r"QUEUED "), ("HELD", r"HELD:"),
                ("CHECK", r"CHECK CAP")]
 
 

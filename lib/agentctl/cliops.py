@@ -177,6 +177,8 @@ def add_red_others(rds: Subparsers) -> list[argparse.ArgumentParser]:
     rl = rds.add_parser("status", help="every red: its state, holder or offer, deadline")
     rl.add_argument("-v", "--verbose", action="store_true", help="also each red's attempts")
     rl.add_argument("--live", action="store_true", help="read the store now, not the sync's snapshot")
+    rh = rds.add_parser("history", help="a red's events from the store: its lease's take, renewal, release and lapse, by session")
+    rh.add_argument("key", help="the red's key (`red status` lists them)")
     rdp = rds.add_parser("dispatch", help="a red's offer at top priority: the dispatcher takes it now")
     rdp.add_argument("run")
     rub = rds.add_parser("unblame", help="WITHDRAW a red's blame (its culprit was wrongly decided, its revert not landed): "
@@ -195,7 +197,7 @@ def add_red_others(rds: Subparsers) -> list[argparse.ArgumentParser]:
     rpb.add_argument("--tokens", default="")
     rfo = rds.add_parser("owner", help=argparse.SUPPRESS)  # a family owner's wrapper (lib/agentctl/owner.py)
     rfo.add_argument("--family", required=True)
-    return [rr, rdp, ra, rf, rfo, rl, rpb]
+    return [rr, rh, rdp, ra, rf, rfo, rl, rpb]
 
 
 def add_red(sub: Subparsers) -> None:

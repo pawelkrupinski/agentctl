@@ -21,7 +21,8 @@ def land_queue_subcommand(a: Any, store: Any, *, clock: Clock, missing_row_said:
         print("usage: agentctl land cancel <id>")
         return 2
     w = argparse.Namespace(wcmd=LAND_SUBCOMMANDS[a.lcmd], repo=a.repo, entry=a.entry,
-                           hold_for=getattr(a, "hold_for", None), hold_why=getattr(a, "hold_why", None))
+                           hold_for=getattr(a, "hold_for", None), hold_why=getattr(a, "hold_why", None),
+                           owner=getattr(a, "owner", False))
     return queue_command(w, store, clock=clock, missing_row_said=missing_row_said, runs=runs)
 
 

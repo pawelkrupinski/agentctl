@@ -16,6 +16,8 @@ def add_land(sub: Subparsers) -> None:
     ld.add_argument("--for", dest="hold_for", type=float, metavar="MIN",
                     help="hold: minutes until the hold expires by itself (default 240, at most 1440)")
     ld.add_argument("--why", dest="hold_why", help="hold: the reason, shown on the status line and page")
+    ld.add_argument("--owner", action="store_true",
+                    help="cancel: the owner cancels a change that is not this worktree's or session's (refused otherwise)")
     ld.add_argument("--repo", help="checkout to land from (default: cwd)")
     ld.add_argument("--branch", help="local branch to land (default: the checked-out HEAD)")
     ld.add_argument("--stash", action="store_true", help="set uncommitted changes aside in a NAMED stash and restore them after")

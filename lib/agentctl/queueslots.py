@@ -57,6 +57,11 @@ def checker_lease(st, eid):
                      meta={"entry": eid}, store=st)
 
 
+def release_checker_lease(st: Any, eid: str) -> bool:
+    """The checker lease of entry eid taken back (a cancel: its holder's next renewal answers lost); True when it was live."""
+    return st.revoke(f"check/{eid}", "cancelled")
+
+
 def checker_alive(st, eid):
     """The live checker lease of entry eid (meta: its pid), or None."""
     return lease_live(f"check/{eid}", st)

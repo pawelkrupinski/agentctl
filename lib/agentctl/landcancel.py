@@ -1,60 +1,58 @@
-# agentctl, part `landcancel`: `land cancel`: dropping a queued change, through the store or this checkout's records
+# agentctl, part `landcancel`: `land cancel`: withdrawing a queued change, through the store or this checkout's records
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
 from typing import Any
-from agentctl.timefmt import argparse, ts
+from agentctl.timefmt import argparse
 from agentctl.core import host_role
+from agentctl.paths import claude_session_id
 from agentctl.waitingdir import ChangeRecords
-from agentctl.queueslots import set_change
 from agentctl.changerows import change_rows
-from agentctl.waitingcancel import cancel_entry_remote, cancel_submitted, stop_checker
+from agentctl.waitingcancel import cancel_submitted
+from agentctl.changecancel import Canceller, cancel_entry, cancel_refusal
 
 
 def land_cancel_command(a: argparse.Namespace, repo: str, d: str, st: Any) -> int:
-    """`land cancel <id>`: on the laptop through the store API (ONE QUEUE: ci-runner's); here the entry, its checker
-    and its CI run."""
+    """`land cancel <id> [--owner]`: a change in any open state, withdrawn by its own worktree or session (the owner with
+    the flag), never one mid-push. On the laptop through the store API (ONE QUEUE: ci-runner's); here the entry, its checker,
+    its lease and its CI run, and its lander told."""
+    who = Canceller(repo, claude_session_id(), bool(getattr(a, "owner", False)))
     if host_role() == "sync":
-        return cancel_through_store(a.entry, st, getattr(a, "why", None))
-    queued = [e for e in ChangeRecords(st, d).queued() if a.entry in e["id"]]
-    if len(queued) == 1:
-        return cancel_queued(st, d, queued[0])
-    return cancel_waiting(a.entry, repo, d, st)
+        return cancel_through_store(a.entry, st, who, getattr(a, "why", None))
+    hits = [e for e in ChangeRecords(st, d).open() if a.entry in e["id"]]
+    if len(hits) == 1:
+        e = hits[0]
+        return _refused_or(e["id"], cancel_refusal(who, e["id"], e["status"], e), lambda by: cancel_entry(st, d, e, by))
+    return cancel_stranded(a.entry, repo, st, who)
 
 
-def cancel_through_store(entry: str, st: Any, why: str | None = None) -> int:
+def _refused_or(eid: str, verdict: tuple[str, str], cancel: Any) -> int:
+    """`cancel(authority)` when the cancel is allowed (and said), else the refusal said: exit 1."""
+    by, why_not = verdict
+    if why_not:
+        print(f"not cancelled: {why_not}")
+        return 1
+    cancel(by)
+    print(f"cancelled {eid}")
+    return 0
+
+
+def cancel_through_store(entry: str, st: Any, who: Canceller, why: str | None = None) -> int:
     hits = [r["id"] for r in change_rows(st) if entry in r["id"]]
     if len(hits) != 1:
         print(f"no single open change matches {entry!r}: `agentctl land status`")
         return 1
-    st.cancel_change(hits[0], why=why) if why else st.cancel_change(hits[0])
-    print(f"cancelled {hits[0]}")
-    return 0
+    item = st.item("change", hits[0]) or {}
+    data = item.get("data") or {}
+    return _refused_or(hits[0], cancel_refusal(who, hits[0], item.get("state") or "", data),
+                       lambda by: st.cancel_change(hits[0], why=why, by=by))
 
 
-def cancel_queued(st: Any, d: str, e: dict[str, Any]) -> int:
-    """A queued entry cancelled, with its remote item and its checker (its CI run is cancelled with it)."""
-    set_change(st, d, e, "cancelled", cause="agent", event={"text": f"{e['id']}: cancelled"},
-               why="cancelled by `agentctl land cancel`", decided=ts())
-    cancel_entry_remote(st, e, "its queue entry was cancelled")
-    stop_checker(e)
-    print(f"cancelled {e['id']}")
-    return 0
-
-
-def cancel_waiting(entry: str, repo: str, d: str, st: Any) -> int:
-    """A waiting entry cancelled (the next batch is assembled without it), or a stranded item no entry carries."""
-    hits = [e for e in ChangeRecords(st, d).waiting() if entry in e["id"]]
-    if not hits:  # an item no entry carries (stranded): the item alone
-        ids = [r["id"] for r in change_rows(st) if entry in r["id"]]
-        if len(ids) == 1:
-            cancel_submitted(st, ids[0], repo=repo)
-            print(f"cancelled {ids[0]}")
-            return 0
-    if len(hits) != 1:
-        print(f"no single waiting change matches {entry!r}: `agentctl land status`")
+def cancel_stranded(entry: str, repo: str, st: Any, who: Canceller) -> int:
+    """An open change item no entry of this checkout carries (stranded), cancelled through its item alone."""
+    ids = [r["id"] for r in change_rows(st) if entry in r["id"]]
+    if len(ids) != 1:
+        print(f"no single open change matches {entry!r}: `agentctl land status`")
         return 1
-    e = hits[0]
-    set_change(st, d, e, "cancelled", cause="agent", event={"text": f"{e['id']}: cancelled"}, why="cancelled by `agentctl land cancel`",
-               decided=ts())  # the next batch is assembled without it
-    print(f"cancelled {e['id']}")
-    return 0
+    item = st.item("change", ids[0]) or {}
+    return _refused_or(ids[0], cancel_refusal(who, ids[0], item.get("state") or "", item.get("data") or {}),
+                       lambda by: cancel_submitted(st, ids[0], repo=repo, by=by))

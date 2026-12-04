@@ -2,7 +2,7 @@
 QUEUED <id>; the processor's checker runs the change's checks in a check tree of its own, within the governor, then
 pushes it (green), puts it on `waiting` (red) or rejects it, every verdict to the inbox with the agent's worktree; under
 pressure the checks run on ci-runner's check tier and the push carries the remote run for the hook to confirm."""
-import contextlib, io, json, os, re, subprocess, sys, tempfile, time, unittest
+import contextlib, io, json, os, re, subprocess, sys, tempfile, time, types, unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -1194,10 +1194,59 @@ class QueueTest(WaitingTest):
     def test_cancel_drops_a_queued_change(self):
         wt, _ = self.agent("a", "web/src/main/A.scala", "a\n")
         eid, _ = self.queued(wt)
-        rc, out = self.run_tool("land", "cancel", eid, cwd=self.r.path)
+        rc, out = self.run_tool("land", "cancel", eid, cwd=wt)
         self.assertEqual(rc, 0, out)
         self.assertEqual(self.check(eid), 0)
         self.assertEqual(self.pushed(), [], "a cancelled change is never checked or pushed")
+
+    def entry_of(self, eid):
+        return self.entries()[eid.rsplit("-", 1)[-1]]
+
+    def test_cancel_withdraws_a_checked_change_releases_its_lease_and_tells_its_lander(self):
+        """2026-12-04: a redundant entry (f194ab, stage-red) vanished only because its worktree was removed -- `land cancel`
+        reached a queued or waiting entry alone. A change in ANY open state (here: checked) is withdrawn by its own
+        worktree: its checker lease released, a CANCELLED record (kind CHANGE_CANCELLED) in its lander's inbox."""
+        wt, _ = self.agent("a", "web/src/main/A.scala", "a\n")
+        eid, _ = self.queued(wt)
+        d, _c, _w = A.waiting_state(self.r.path)
+        e = self.entry_of(eid)
+        A.set_change(A.process_store(), d, e, "checking", cause="check-running")
+        A.set_change(A.process_store(), d, e, "checked", cause="check-passed")
+        lease = A.checker_lease(A.process_store(), eid)
+        self.assertTrue(lease.acquire())
+        rc, out = self.run_tool("land", "cancel", eid, cwd=wt)
+        self.assertEqual(rc, 0, out)
+        self.assertEqual(self.entry_of(eid)["status"], "cancelled")
+        self.assertIsNone(A.checker_alive(A.process_store(), eid), "its lease is released with it")
+        told = [x for x in self.inbox() if x["kind"] == "CHANGE_CANCELLED"]
+        self.assertEqual(len(told), 1, [x["kind"] for x in self.inbox()])
+        self.assertRegex(told[0]["verdict"], rf"^CANCELLED {eid} by its own worktree")
+
+    def test_cancel_by_another_worktree_is_refused_and_the_owner_flag_overrides(self):
+        wt, _ = self.agent("a", "web/src/main/A.scala", "a\n")
+        other, _ = self.agent("b", "web/src/main/B.scala", "b\n")
+        eid, _ = self.queued(wt)
+        rc, out = self.run_tool("land", "cancel", eid, cwd=other)
+        self.assertEqual(rc, 1, out)
+        self.assertIn("--owner", out)
+        self.assertEqual(self.entry_of(eid)["status"], "queued", "a refused cancel changes nothing")
+        rc, out = self.run_tool("land", "cancel", eid, "--owner", cwd=other)
+        self.assertEqual(rc, 0, out)
+        self.assertEqual(self.entry_of(eid)["status"], "cancelled")
+        self.assertRegex([x for x in self.inbox() if x["kind"] == "CHANGE_CANCELLED"][0]["verdict"], r"by the owner")
+
+    def test_cancel_refuses_a_change_that_is_mid_push(self):
+        wt, _ = self.agent("a", "web/src/main/A.scala", "a\n")
+        eid, _ = self.queued(wt)
+        d, _c, _w = A.waiting_state(self.r.path)
+        e = self.entry_of(eid)
+        A.set_change(A.process_store(), d, e, "checking", cause="check-running")
+        A.set_change(A.process_store(), d, e, "checked", cause="check-passed")
+        A.set_change(A.process_store(), d, e, "pushing", cause="pushing")
+        rc, out = self.run_tool("land", "cancel", eid, "--owner", cwd=wt)
+        self.assertEqual(rc, 1, out)
+        self.assertIn("mid-push", out)
+        self.assertEqual(self.entry_of(eid)["status"], "pushing")
 
 
     def remote_refs(self):
@@ -2252,8 +2301,7 @@ class StopCheckerTest(unittest.TestCase):
             for pid in (dead.pid, os.getpid()):
                 A.read_record = lambda path, pid=pid: {"pid": pid}
                 os.kill = lambda p, sig: (killed.append(p), real_kill(p, sig))
-                with contextlib.redirect_stdout(io.StringIO()):
-                    self.assertEqual(A.cancel_queued(None, "/nowhere", {"id": "e-1"}), 0)
+                A.cancel_entry(types.SimpleNamespace(revoke=lambda *a: False), "/nowhere", {"id": "e-1"}, "its own worktree")
         finally:
             os.kill = real_kill
             for n, v in saved.items():

@@ -839,6 +839,7 @@ agentctl red block <run> --cmd "<command>" [--cause <outage>] [--until-green <wo
 agentctl red beat <run> --note "<what>"       # renew your lease by hand (a new note is progress; in a dispatched
                                                # fixer only its note: its wrapper renews the lease)
 agentctl red release <run> [--any]
+agentctl red history <key>                    # a red's events from the store: its lease's take, renewal, release and lapse, by session
 agentctl red status [-v] [--live]              # every red: its state, holder or offer, deadline (the laptop sync's
                                                # snapshot while under 3 min old, its age said; -v / --live read the store)
 agentctl red dispatch <run> [--force]          # the red's offer at top priority: the dispatcher takes it now
@@ -1652,7 +1653,7 @@ agentctl land --follow              # scripts: the checks here, the push, then t
 # red, and must_wait lets a gate red's fix go; the watchdog's WR escalates a gate red's fix on `waiting`, or any red
 # fix unlanded 40 min after it was queued ($AGENTCTL_WR_MAX).
 agentctl land status                # the changes with their states, the batch, the gate, the processor
-agentctl land cancel <id>           # drop a queued or waiting change (its executor is stopped)
+agentctl land cancel <id> [--owner] # withdraw a change in any open state but mid-push (its executor stopped, its lease and holds released)
 ```
 
 The owner: "agents never wait on a land". In movies (a repo whose hook can check a change apart), `land`:
@@ -2509,6 +2510,20 @@ Main takes ~20 min and the identity runs longer; a job can fail in minute 3 whil
   only TRIGGER the same tick (as `mark_gate_dirty` does after a push), never replace it: the poll stays the
   reconciliation for missed events and restarts. Adding it is the owner's call (a deploy and a webhook setting).
 
+**`land cancel <id>` withdraws a change cleanly** (2026-12-04: a redundant entry, f194ab, stage-red, vanished only because its
+worktree was removed). Any open state (queued, checking, checked, waiting) but one: a change MID-PUSH is refused (it ends by
+its own verdict, `landed` or back to `checked`). Only the change's own worktree (run it there) or its own session cancels it;
+the owner passes `--owner` from anywhere. The cancel releases the holds naming the change and its `check/<id>` lease, stops its
+checker and CI run, and writes a `change-cancelled` record (inbox kind `CHANGE_CANCELLED`, `CANCELLED <id> by <its own worktree
+| its own session | the owner>[: why]`) to the lander's inbox. `changecancel.py`; tests: `tests/test_queue.py` (`test_cancel_*`).
+
+**A red's lease leaves an audit trail** (2026-12-04: nobody could read WHEN a red's lease was taken -- the server store held no
+events for it). A `red/<key>` lease taken, renewed (at most one event a minute), released (outcome in its refs) or lapsed
+(found expired by its taker over or its own holder) writes `lease.taken | renewed | released | lapsed` on item (red, <key>) in the
+store's events table, in the lease's own transaction (`leasetable.lease_trail_event`), keyed by the session (the lease meta's,
+else the holder). `agentctl red history <key>` prints them with the red's other events (`redtrail.py`; tests:
+`tests/test_lease_events.py`).
+
 ### tick: the processor, the token, the gate
 
 ONE QUEUE (2026-10-30): the queue is ci-runner's store. `land status`, the status line and the status page all read
@@ -2528,7 +2543,7 @@ the lines around it, so its patch-id differed).
 
 ```
 agentctl land status                         # the changes, the batch, a HELD batch, the gate, the processor (any cwd)
-agentctl land cancel <id>                    # drop one change
+agentctl land cancel <id> [--owner]          # withdraw one change (2026-12-04; see below)
 agentctl land hold [--for MIN] [--why TEXT]  # take no batch until release or expiry (default 240 min; changes still queue)
 agentctl land release                        # lift the hold; also ends a HELD batch's wait
 agentctl tick [--once]                       # the processor (the tick loop)

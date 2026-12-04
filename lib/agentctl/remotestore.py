@@ -194,9 +194,11 @@ class RemoteStore(RemoteCalls):  # type: ignore[misc,valid-type]
     def submit(self, entry):
         return self.call("POST", "/v1/changes", entry, safe=bool(entry.get("id")))  # an id: the same change twice
 
-    def cancel_change(self, eid, how: str = "cancel", why: str | None = None):
-        """Cancel change eid; `why`: the canceller's reason, kept on the item and said in its event."""
-        return self.call("POST", f"/v1/changes/{urllib.parse.quote(eid, safe='')}:{how}", {"why": why} if why else {})
+    def cancel_change(self, eid, how: str = "cancel", why: str | None = None, by: str | None = None):
+        """Cancel change eid; `why`: the canceller's reason, kept on the item and said in its event; `by`: who (its own
+        worktree, its own session, the owner), making the event a `change-cancelled` record."""
+        body = {**({"why": why} if why else {}), **({"by": by} if by else {})}
+        return self.call("POST", f"/v1/changes/{urllib.parse.quote(eid, safe='')}:{how}", body)
 
     def nudge(self):
         return self.call("POST", "/v1/tick", {}, safe=True)

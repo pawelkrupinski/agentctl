@@ -6,6 +6,7 @@ from agentctl.procs import socket_host
 from agentctl.ports import InboxSink
 from agentctl.queue import hook_read
 from agentctl.waitingdir import ChangeRecords, wlog
+from agentctl.queuerebase import ChangeRebase
 
 
 PLAN_FAULT_DELAY = 120.0  # seconds between two reads of a plan whose read failed for the environment
@@ -89,3 +90,9 @@ class ChangePlanHold:
             line = plan_fault_notice(f"change {e['id']}", fault)
             self.inbox.write("land", line, [line], [], 1)
         return "busy"
+
+
+def change_rebase(repo: str, d: str, e: dict[str, Any], tree: str, clock: Any, st: Any, *, inbox: InboxSink) -> ChangeRebase:
+    """A checked change's rebase onto main, reading the hook's plan through its ChangePlanHold (the one place the two meet:
+    queuerebase reaches the hold through a Protocol, queuediff composes the push through this)."""
+    return ChangeRebase(repo, d, e, tree, clock, st, plan=ChangePlanHold(d, st, e, clock, inbox))
