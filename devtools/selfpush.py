@@ -25,6 +25,7 @@ import time
 from typing import Mapping
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "lib"))
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # suitemark sits beside this file, however it is loaded
 import suitemark  # noqa: E402
 from agentctl.clock import Clock  # noqa: E402
 from agentctl.filelock import FileLock  # noqa: E402
