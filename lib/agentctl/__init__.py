@@ -63,7 +63,7 @@ MODULES = ("caches", "procrunner", "conditionregistry", "escalationtable", "pspa
            "redpendingcase", "fixerleases", "redownerask", "landerbrief", "landerrevived", "redheldidle",
            "redleasedview", "redclaimone", "redownerfile", "blamewithdrawn", "offerfamily", "redpendingproof",
            "culpritrevert", "culpritnote", "redtierrevert", "landerfallback", "landerrevival", "culpritfix",
-           "redspawn", "offerspawn", "blamerefusal", "relandtree", "checkrefusal", "landerindex", "blameopen",
+           "redspawn", "offerspawn", "blamerefusal", "redfixclash", "relandtree", "checkrefusal", "landerindex", "blameopen",
            "blameprobe", "blame", "offerwaits", "blameworktree", "blamerecords", "fixeridentity", "fixerprompt",
            "escalationsession", "fixerlaunch", "ownerturnprompt", "revertnotes", "reverts", "processorawait",
            "reddiagnosis", "redpendingowner", "redpendingdeadline", "rednewerprobe", "upkeep", "tokenrecovery",

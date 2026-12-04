@@ -1,6 +1,7 @@
 # agentctl, part `redleasedview`: how a leased red reads: its holder, its worktree and family, when its lease lapses
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
+import os
 from collections.abc import Callable
 from typing import Any
 from agentctl.statefile import read_record
@@ -31,9 +32,11 @@ class LeasedView:
         m = lease_meta(row)
         who = m.get("who") or str(row.get("holder") or "?").split(":")[-1]
         exp = self.hhmm(red_lease_lapses(row, self.d, self.t))
-        return (f"{who} ({self.lease_worktree(m)}, leased{self.lease_family(m)}; lapses {exp} without progress)"
+        wt = self.lease_worktree(m)
+        sess = f", session {str(m['session'])[:8]}" if m.get("session") else ""
+        return (f"{who} ({wt}{sess}, leased{self.lease_family(m)}; lapses {exp} without progress)"
                 + (f" -- {m['note']}" if m.get("note") else "") + self.rec,
-                f"{who.replace('movies-wt-', '').replace('red-fixer-', 'fixer ')} leased")
+                f"{who.replace('movies-wt-', '').replace('red-fixer-', 'fixer ')} leased ({os.path.basename(wt)})")
 
     def lease_worktree(self, m: dict[str, Any]) -> str:
         wt = m.get("worktree")

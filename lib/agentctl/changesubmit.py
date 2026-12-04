@@ -11,6 +11,7 @@ from agentctl.waitingdir import ChangeRecords, waiting_state
 from agentctl.queuesubmit import SUBMIT_FIELDS
 from agentctl.blamerefusal import blame_land_refusal
 from agentctl.changequeue import queue_change
+from agentctl.redfixclash import fix_clash
 
 
 def check_submission(repo: str, body: dict[str, Any]) -> None:
@@ -32,6 +33,7 @@ def submit_change(st, body, repo=None):
     why = do_not_land(repo, commits, body.get("branch") or "") or blame_land_refusal(repo, commits, st, body.get("worktree"))
     if why:
         raise ValueError(f"NOT LANDED: {why}")
+    fix_clash(st, body)  # a red another change fixes already refuses; one another session holds tells both
     d = waiting_state(repo)[0]
     e, ahead = queue_change(st, d, {k: body.get(k) for k in SUBMIT_FIELDS}, body.get("id"))
     supersede_stranded(d, e, st)

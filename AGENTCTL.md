@@ -204,6 +204,12 @@ moves it forward; nothing is a detached process that can die with its state in i
     tick (`red_enforce`, after every red's step): a red with no live lease, open offer, fix on its way or live block
     is offered again and the dispatcher gives it a fixer;
   - `condition` (a non-green state with a probe, the recovery registry): open → closed.
+- **Two fixers, one red** (2026-12-04, Stage NixOS closures #188-#190: two lanes landed the same `group_eval_order` key, one
+  more red run; `redfixclash.py`). A submission (`POST /v1/changes`) naming a red by any name it was seen under (run number,
+  run or job id, key) is checked once against the store: a red whose fix another change already carries (queued, checking or
+  landed; not ended, refuted or the same worktree's) REFUSES it, `NOT LANDED: ... already fixed by <sha>/<entry>`; a red another
+  live session holds tells both sessions (`RED LEASE CLASH`, one inbox entry each, the holder's worktree and in-flight change
+  named) and the second fix goes on. `red status` / the status line say the lease holder's worktree and session before a fixer is briefed.
 - **Leases.** Holding work is a lease: a name, a holder, an epoch, a secret, a TTL renewed ONLY on new progress, and a
   maximum hold. A holder that stops making progress loses the lease and the work is offered again; an old holder's
   late write is fenced out by the epoch. The landing lock is the lease `land/<repo>` (TTL 2 min, max 45 min), a check

@@ -281,6 +281,19 @@ class Store(OfferTable):
     def record_events(self, rows: list[dict[str, Any]]) -> int:  # file-held state's moves (filelog.py, eventrows.py)
         return record_rows(self.db, rows)
 
+    def tell(self, rows: list[dict[str, Any]]) -> int:
+        """Notices for sessions: events carrying an audience (the projector writes each one's inbox entry), written beside
+        no item move -- a red's lease clash tells both fixers without touching the red's state or deadline. Idempotent by
+        dedupe; the rows new to the feed."""
+        with closing(self.db()) as c:
+            c.execute("BEGIN IMMEDIATE")
+            before = c.total_changes
+            for r in rows:
+                insert_event(c, {"at": self.clock(), "severity": "info", **r})
+            n = c.total_changes - before
+            c.execute("COMMIT")
+        return n
+
     def derived(self) -> dict[str, Any]:  # the backfill's derived rows, whole (backfill.py; a client before v2's reads)
         return derived_rows(self.db)
 
