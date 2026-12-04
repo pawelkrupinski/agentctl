@@ -1199,7 +1199,7 @@ class QueueTest(WaitingTest):
         self.assertEqual(self.check(eid), 0)
         self.assertEqual(self.pushed(), [], "a cancelled change is never checked or pushed")
 
-    def entry_of(self, eid):
+    def entry_by_id(self, eid):
         return self.entries()[eid.rsplit("-", 1)[-1]]
 
     def test_cancel_withdraws_a_checked_change_releases_its_lease_and_tells_its_lander(self):
@@ -1209,14 +1209,14 @@ class QueueTest(WaitingTest):
         wt, _ = self.agent("a", "web/src/main/A.scala", "a\n")
         eid, _ = self.queued(wt)
         d, _c, _w = A.waiting_state(self.r.path)
-        e = self.entry_of(eid)
+        e = self.entry_by_id(eid)
         A.set_change(A.process_store(), d, e, "checking", cause="check-running")
         A.set_change(A.process_store(), d, e, "checked", cause="check-passed")
         lease = A.checker_lease(A.process_store(), eid)
         self.assertTrue(lease.acquire())
         rc, out = self.run_tool("land", "cancel", eid, cwd=wt)
         self.assertEqual(rc, 0, out)
-        self.assertEqual(self.entry_of(eid)["status"], "cancelled")
+        self.assertEqual(self.entry_by_id(eid)["status"], "cancelled")
         self.assertIsNone(A.checker_alive(A.process_store(), eid), "its lease is released with it")
         told = [x for x in self.inbox() if x["kind"] == "CHANGE_CANCELLED"]
         self.assertEqual(len(told), 1, [x["kind"] for x in self.inbox()])
@@ -1229,24 +1229,24 @@ class QueueTest(WaitingTest):
         rc, out = self.run_tool("land", "cancel", eid, cwd=other)
         self.assertEqual(rc, 1, out)
         self.assertIn("--owner", out)
-        self.assertEqual(self.entry_of(eid)["status"], "queued", "a refused cancel changes nothing")
+        self.assertEqual(self.entry_by_id(eid)["status"], "queued", "a refused cancel changes nothing")
         rc, out = self.run_tool("land", "cancel", eid, "--owner", cwd=other)
         self.assertEqual(rc, 0, out)
-        self.assertEqual(self.entry_of(eid)["status"], "cancelled")
+        self.assertEqual(self.entry_by_id(eid)["status"], "cancelled")
         self.assertRegex([x for x in self.inbox() if x["kind"] == "CHANGE_CANCELLED"][0]["verdict"], r"by the owner")
 
     def test_cancel_refuses_a_change_that_is_mid_push(self):
         wt, _ = self.agent("a", "web/src/main/A.scala", "a\n")
         eid, _ = self.queued(wt)
         d, _c, _w = A.waiting_state(self.r.path)
-        e = self.entry_of(eid)
+        e = self.entry_by_id(eid)
         A.set_change(A.process_store(), d, e, "checking", cause="check-running")
         A.set_change(A.process_store(), d, e, "checked", cause="check-passed")
         A.set_change(A.process_store(), d, e, "pushing", cause="pushing")
         rc, out = self.run_tool("land", "cancel", eid, "--owner", cwd=wt)
         self.assertEqual(rc, 1, out)
         self.assertIn("mid-push", out)
-        self.assertEqual(self.entry_of(eid)["status"], "pushing")
+        self.assertEqual(self.entry_by_id(eid)["status"], "pushing")
 
 
     def remote_refs(self):
