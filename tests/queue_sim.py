@@ -1150,7 +1150,7 @@ class Sim:
         import argparse, contextlib, io
         with contextlib.redirect_stdout(io.StringIO()):
             A.waiting_command(argparse.Namespace(wcmd="cancel", repo=self.repo, entry=ch.eid, hold_for=None,
-                                                 hold_why=None), *on_clock(self.sim_clock), None, code_restart=case_context().caches.code_restart,
+                                                 hold_why=None, owner=True), *on_clock(self.sim_clock), None, code_restart=case_context().caches.code_restart,
                               machine=case_context().machine, missing_row_said=case_context().caches.missing_row_said,
                               policy_said=case_context().caches.policy_said,
                               production=case_context().caches.production, watch=None,
