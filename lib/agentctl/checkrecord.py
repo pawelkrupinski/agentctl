@@ -158,7 +158,7 @@ def precheck_records(eid: str, text: str, end: float, host: str, sha: Optional[s
     tests_failed = bool(re.search(r"\*\*\* FAILED \*\*\*|Tests unsuccessful|^(FAIL|ERROR): ", text, re.M))
     start = end - sum(s for _, _, s in rows)
     out = []
-    stem = "precheck:" if host == "sync" else f"precheck:{host}:"  # a key names its writer, so two hosts never post one event twice (the laptop's keep their shape)
+    stem = precheck_key_stem(host)
     for step, verdict, secs in rows:
         outcome = {"PASS": "pass", "UNCHECKED": "infra"}.get(verdict) or ("red_test" if tests_failed else "red_ratchet")
         out.append({"schema": CHECK_SCHEMA, "key": f"{stem}{eid}:{step}", "source": "precheck", "level": "job",
