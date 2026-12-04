@@ -90,7 +90,7 @@ class ExitGuardSignalTest(Base):
             time.sleep(0.05)
         self.assertTrue(os.path.exists(mark), "the child reached its rebase")
         p.send_signal(signal.SIGTERM)
-        out, errs = p.communicate(timeout=30)
+        out, errs = p.communicate(timeout=180)  # the guard's cleanup runs git; a laptop at load 20 took over 30 s (2026-12-04)
         self.assertEqual(p.returncode, 130, errs)
         self.assertIn("INTERRUPTED SIGTERM", out)
         self.assertEqual(A.git_in_progress(self.r.path), set(), "the signal's exit put the worktree back")
