@@ -97,6 +97,24 @@ class SlowFixture(unittest.TestCase):
 
 
 class SuiteBoundTest(unittest.TestCase):
+    def test_every_driver_has_returned_its_cut_test_before_the_bound_run_ends(self):
+        """2026-12-04 (run #452, seed 44366519): the cut list missed a test whose driver had not yet read its killed
+        worker's end when run_workers returned."""
+        sys.path.insert(0, os.path.dirname(RUN))
+        import run, threading
+        todo, bound = [], threading.Event()
+        bound.lock = threading.Lock()
+
+        def drive(i):
+            while not bound.is_set():
+                time.sleep(0.01)
+            time.sleep(0.5)  # the driver reads its worker's end late, as under load
+            with bound.lock:
+                todo.append(i)
+
+        self.assertTrue(run.run_workers(drive, 2, 0.2, [], bound))
+        self.assertEqual(sorted(todo), [0, 1])
+
     """issue 20261128T112820-7a62c1 (the push of 1f35bc46): past --suite-timeout the runner killed its workers, and
     each driver thread read the dead worker's empty line as "WORKER DIED: a test past the per-test timeout" for a test
     the BOUND killed, started a new worker and took the next test: 8 false FAILs hid that no test failed. The tests the

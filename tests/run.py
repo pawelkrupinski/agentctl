@@ -205,6 +205,8 @@ def run_workers(drive, jobs, suite_timeout, procs, bound):
             ending = list(procs)
         for p in ending:
             end_worker(p)
+        for t in threads:  # each driver puts its cut test back in `todo` once its worker's pipe closes: wait for that,
+            t.join(GRACE)  # or the caller reports the cut tests before the last driver has returned its own
 
 
 def main():
