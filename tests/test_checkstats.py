@@ -522,6 +522,15 @@ class HttpsInsertStoreTest(unittest.TestCase):
         out = A.ship(self.EVENTS, store, A.InMemoryShippedKeys())
         self.assertEqual((out, len(post.requests), len(reads.lines)), ({"shipped": 3, "pending": 0}, 1, 3))
 
+    def test_an_undeployed_route_keeps_the_backlog_and_notes_the_lag_while_it_answers_404_or_a_redirect(self):
+        for status in (404, 302):
+            store, post, _ = self.store(status, status, status)
+            noted, lag = A.InMemoryShippedKeys(), A.InMemoryShipLag()
+            out = A.ship(self.EVENTS, store, noted, lag=lag, now=5.0)
+            self.assertEqual(out, {"shipped": 0, "pending": 3}, status)
+            self.assertEqual(noted.read(), set(), status)
+            self.assertTrue(lag.read()["reason"], status)
+
     def test_a_413_is_final_and_names_the_status(self):
         store, post, _ = self.store(413)
         with self.assertRaises(OSError) as cm:
