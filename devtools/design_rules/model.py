@@ -5,7 +5,7 @@ design_lint.py) reads only these -- so a rule is written once, for every languag
 from __future__ import annotations
 
 import dataclasses
-from typing import Dict, FrozenSet, Optional, Tuple
+from typing import Dict, FrozenSet, Tuple
 
 # The effects an extractor names: what reads or changes the world (CLAUDE.md, "Fan-out counts only COLLABORATORS": the
 # clock, environment, files, network, database, randomness, threads, logging, a process). The INJECTED ones -- the
@@ -36,6 +36,19 @@ class DataType:
 
 
 @dataclasses.dataclass(frozen=True)
+class DispatchHead:
+    """An `if`, `switch` or `match` dispatching on a DECIDED value (the `mixed` rule leaves its branches uncounted; the
+    owner, 2026-12-04): the call it dispatches on ('' a local name, else the dotted name or module it goes through, or
+    `effect:<kind>`), the branches it adds to the cyclomatic complexity, each arm's EFFECT CANDIDATES (`effect:<kind>`,
+    or a call through an import: the lint tells an adapter's) and those made since the previous head, up to this one's
+    decision."""
+    call: str
+    branches: int
+    arms: Tuple[Tuple[str, ...], ...]
+    before: Tuple[str, ...] = ()
+
+
+@dataclasses.dataclass(frozen=True)
 class Function:
     """One function or method (nested ones apart, lambdas and anonymous callbacks folded into the function holding
     them): the effects its own body performs directly, the calls it makes through an import (a dotted name for Python,
@@ -45,9 +58,8 @@ class Function:
     effects: Dict[str, int] = dataclasses.field(default_factory=lambda: {})  # kind -> occurrences in its own body
     calls: FrozenSet[str] = frozenset()
     cyclomatic: int = 1
-    # JS/TS only: the modules ('' a local name) its heads' calls go through when ALL its decisions are thin dispatch heads
-    # (an `if` / `switch` on a decided value, no decision in a branch), else None -- the `mixed` rule's exemption
-    dispatch: Optional[Tuple[str, ...]] = None
+    # its top-level dispatch heads, in source order: the `mixed` rule's uncounted branches
+    dispatch: Tuple[DispatchHead, ...] = ()
 
 
 @dataclasses.dataclass(frozen=True)

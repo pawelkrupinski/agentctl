@@ -8,7 +8,7 @@ import ast
 import os
 from typing import Dict, FrozenSet, List, Optional, Set, Tuple
 
-from model import DataType, Function, Module, Name
+from model import DataType, DispatchHead, Function, Module, Name
 
 # dotted-name prefixes of each effect: `p.` matches what starts with it, `p` that name or its members
 EFFECT_NAMES: Dict[str, Tuple[str, ...]] = {
@@ -35,6 +35,10 @@ ABSTRACT_BASES = frozenset({"Protocol", "ABC"})
 # a `match` case where the parser has one (3.10+; macOS's python3 is 3.9)
 DECISIONS: Tuple[type, ...] = (ast.If, ast.IfExp, ast.For, ast.AsyncFor, ast.While, ast.ExceptHandler, ast.comprehension,
                               *((ast.match_case,) if hasattr(ast, "match_case") else ()))
+
+
+# a `match` statement where the parser has one (3.10+)
+MATCH: Optional[type] = getattr(ast, "Match", None)
 
 
 def effect_of(dotted: str) -> Optional[str]:
@@ -284,6 +288,109 @@ def imported_calls(nodes: List[ast.AST], names: Dict[str, str]) -> FrozenSet[str
     return frozenset(name for name in found if name)
 
 
+def candidates(nodes: List[ast.AST], names: Dict[str, str]) -> Tuple[str, ...]:
+    """The effect candidates among `nodes`: each injected effect (`effect:<kind>`) and each call through an import."""
+    kinds = [f"effect:{kind}" for kind, n in effects_of(nodes, names).items() for _ in range(n)]
+    calls = (imported_name(n, names) for n in nodes if isinstance(n, ast.Call))
+    return (*kinds, *sorted(name for name in calls if name and not effect_of(name)))
+
+
+def walked(trees: List[ast.AST]) -> List[ast.AST]:
+    return [n for t in trees for n in ast.walk(t)]
+
+
+def plain_value(node: ast.AST) -> bool:
+    """A value, or a call over values: no operator, comparison, lambda, comprehension or decision (an f-string only formats)."""
+    if isinstance(node, (ast.Constant, ast.Name)):
+        return True
+    if isinstance(node, ast.JoinedStr):
+        return not any(isinstance(n, (*DECISIONS, ast.BoolOp, ast.Lambda)) for n in ast.walk(node))
+    if isinstance(node, ast.Call):
+        return plain_value(node.func) and all(map(plain_value, node.args)) and all(plain_value(k.value) for k in node.keywords)
+    if isinstance(node, (ast.Attribute, ast.Await, ast.Starred)):
+        return plain_value(node.value)
+    if isinstance(node, (ast.Tuple, ast.List, ast.Set)):
+        return all(map(plain_value, node.elts))
+    return False
+
+
+def straight(body: List[ast.stmt]) -> bool:
+    """An arm holding no computation: values and calls over values, a name bound to one, one after another."""
+    def plain(stmt: ast.stmt) -> bool:
+        if isinstance(stmt, ast.Pass):
+            return True
+        if isinstance(stmt, (ast.Return, ast.Raise)):
+            value = stmt.value if isinstance(stmt, ast.Return) else stmt.exc
+            return value is None or plain_value(value)
+        if isinstance(stmt, ast.Assign):
+            return all(isinstance(t, ast.Name) for t in stmt.targets) and plain_value(stmt.value)
+        return isinstance(stmt, ast.Expr) and plain_value(stmt.value)
+    return all(map(plain, body))
+
+
+def call_over_values(node: ast.Call) -> Optional[ast.Call]:
+    """The call itself when it is over values and its receiver is no other call's result."""
+    head = node.func
+    while isinstance(head, ast.Attribute):
+        head = head.value
+    return node if isinstance(head, ast.Name) and plain_value(node) else None
+
+
+def decided_call(node: ast.expr, bound: Dict[str, ast.expr], depth: int = 0) -> Optional[ast.Call]:
+    """The call a decided value is: a call over values, a name bound to one, a member of one, its negation."""
+    if isinstance(node, ast.Call):
+        return call_over_values(node)
+    inner: Optional[ast.expr] = None
+    if isinstance(node, (ast.Attribute, ast.Await)):
+        inner = node.value
+    elif isinstance(node, ast.UnaryOp) and isinstance(node.op, ast.Not):
+        inner = node.operand
+    elif isinstance(node, ast.Name):
+        inner = bound.get(node.id)
+    return decided_call(inner, bound, depth + 1) if inner is not None and depth < 6 else None
+
+
+def arms_of(stmt: ast.stmt) -> Optional[Tuple[List[List[ast.stmt]], ast.expr, int]]:
+    """An `if`'s or an unguarded `match`'s arms, scrutinee and the branches it adds; None for anything else."""
+    if isinstance(stmt, ast.If):
+        return [stmt.body, stmt.orelse], stmt.test, 1
+    cases = getattr(stmt, "cases", None) if MATCH is not None and isinstance(stmt, MATCH) else None
+    if cases is None or any(c.guard is not None for c in cases):
+        return None
+    return [c.body for c in cases], getattr(stmt, "subject"), len(cases)
+
+
+def head_of(stmt: ast.stmt, bound: Dict[str, ast.expr], names: Dict[str, str]) -> Optional[Tuple[DispatchHead, ast.Call]]:
+    """A top-level `if` or `match` on a decided value whose every arm is straight (no guard, no `elif`): a dispatch head."""
+    found = arms_of(stmt)
+    call = decided_call(found[1], bound) if found else None
+    if found is None or call is None or not all(map(straight, found[0])):
+        return None
+    name = dotted(call.func, names)
+    kind = effect_of(name) if name else None
+    local = call.func.attr if isinstance(call.func, ast.Attribute) else getattr(call.func, "id", "")
+    on = f"effect:{kind}" if kind else imported_name(call, names) or f"local:{local}"
+    return DispatchHead(on, found[2], tuple(candidates(walked(list(arm)), names) for arm in found[0])), call
+
+
+def dispatch_heads(fn: ast.AST, names: Dict[str, str]) -> Tuple[DispatchHead, ...]:
+    """A function's dispatch heads among its top-level statements, each with the effect candidates since the previous one."""
+    bound: Dict[str, ast.expr] = {}
+    heads: List[DispatchHead] = []
+    since: List[ast.AST] = []
+    for stmt in getattr(fn, "body", []):
+        if isinstance(stmt, ast.Assign) and len(stmt.targets) == 1 and isinstance(stmt.targets[0], ast.Name):
+            bound[stmt.targets[0].id] = stmt.value
+        found = head_of(stmt, bound, names)
+        if found:
+            head, call = found
+            heads.append(DispatchHead(head.call, head.branches, head.arms, candidates(since + walked([call]), names)))
+            since = []
+        else:
+            since += walked([stmt])
+    return tuple(heads)
+
+
 def references(tree: ast.Module, names: Dict[str, str]) -> FrozenSet[Tuple[str, str]]:
     """(module, name) of each dotted name read through an import, at every prefix (`a.b.f`: (a, b), (a.b, f)) -- which
     prefix is the module splits.py tells by matching it to a file."""
@@ -307,7 +414,7 @@ def functions(tree: ast.Module, names: Dict[str, str]) -> Tuple[Function, ...]:
             if isinstance(child, FUNCTIONS):
                 own = own_nodes(child)
                 out.append(Function(prefix + child.name, child.lineno, effects_of(own, names),
-                                    imported_calls(own, names), cyclomatic(own)))
+                                    imported_calls(own, names), cyclomatic(own), dispatch_heads(child, names)))
                 visit(child, f"{prefix}{child.name}.")
             elif isinstance(child, ast.ClassDef):
                 visit(child, f"{prefix}{child.name}.")

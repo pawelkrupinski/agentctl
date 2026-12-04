@@ -14,10 +14,11 @@ stateful singletons; a tool's `main()` / a page's `init()` is its composition ro
 
   mixed      a FUNCTION that both performs an effect -- an injected one directly (model.INJECTED), or a call into an
              adapter module (`tool_git.Git.here()`, a resolved import of one) -- and decides: its cyclomatic
-             complexity at the `mixed-cyclomatic` limit or past it (3: a loop holding a branch, two branches). Outside
+             complexity at the `mixed-cyclomatic` limit or past it (3: a loop holding a branch, two branches), less the
+             branches that only DISPATCH on a pure decision's result (`counted`, below; the owner, 2026-12-04). Outside
              the adapter modules, whose functions ARE the leaves; and not a composition root (`main`, a page's
              `init`), which wires the adapters. Split it: the decision up (pure, the adapter its parameter), the IO
-             down. A row `mixed <file>:<function>`, its value the function's cyclomatic complexity
+             down. A row `mixed <file>:<function>`, its value the decisions it counts
              (the owner, 2026-11-27: "move side effects to leaves, with fake implementations for testing")
 
 Each is a row per module (its count) or function, frozen in test/resources/design-baseline.tsv: what is there today
@@ -26,7 +27,7 @@ from __future__ import annotations
 
 from typing import Dict, FrozenSet, Iterable, List, Tuple
 
-from model import INJECTED, INJECTED_BY_KIND, INJECTED_BY_USE, Function, Module
+from model import INJECTED, INJECTED_BY_KIND, INJECTED_BY_USE, DispatchHead, Function, Module
 from rules_table import Rules
 
 Row = Tuple[str, str, float]
@@ -75,9 +76,20 @@ def effectful(f: Function, adapters: FrozenSet[str]) -> bool:
     return any(f.effects.get(kind) for kind in INJECTED) or any(into_adapter(c, adapters) for c in f.calls)
 
 
-def thin_dispatch(f: Function, adapters: FrozenSet[str]) -> bool:
-    """A function whose only decisions dispatch on a value a call decided, that call no adapter's (so no effect's result)."""
-    return bool(f.dispatch) and not any(h and into_adapter(h, adapters) for h in f.dispatch)
+def counted(f: Function, adapters: FrozenSet[str], effectful_locals: FrozenSet[str]) -> int:
+    """Its decisions that count: its cyclomatic complexity less the branches of each head that only DISPATCHES on a pure
+    decision's result (the owner, 2026-12-04) -- its decided call no effect (an injected one, an adapter's, or a function of
+    its own module performing one: `effectful_locals`), at most one effect in each arm, and no effect since an earlier head
+    (IO interleaved between decisions). Inline deciding, guards and fat arms are no head at all."""
+    def is_effect(candidate: str) -> bool:
+        if candidate.startswith("local:"):
+            return candidate[len("local:"):] in effectful_locals
+        return candidate.startswith("effect:") or into_adapter(candidate, adapters)
+
+    def dispatches(index: int, head: DispatchHead) -> bool:
+        return (not is_effect(head.call) and all(sum(map(is_effect, arm)) <= 1 for arm in head.arms)
+                and not (index and any(map(is_effect, head.before))))
+    return f.cyclomatic - sum(h.branches for i, h in enumerate(f.dispatch) if dispatches(i, h))
 
 
 def adapter_names(rules: Rules, language: str) -> FrozenSet[str]:
@@ -95,8 +107,10 @@ def mixed_rows(m: Module, rules: Rules) -> List[Row]:
     adapters = adapter_names(rules, m.language)
     limit = rules.limit("mixed-cyclomatic")
     found: Dict[str, int] = {}
+    effectful_locals = frozenset(f.name.rsplit(".", 1)[-1] for f in m.functions if effectful(f, adapters))
     for f in m.functions:
-        if f.name not in COMPOSITION_ROOTS and f.cyclomatic >= limit and effectful(f, adapters) and not thin_dispatch(f, adapters):
+        decisions = counted(f, adapters, effectful_locals)
+        if f.name not in COMPOSITION_ROOTS and decisions >= limit and effectful(f, adapters):
             key = f"{m.path}:{f.name}"
-            found[key] = max(found.get(key, 0), f.cyclomatic)
+            found[key] = max(found.get(key, 0), decisions)
     return [("mixed", key, n) for key, n in sorted(found.items())]
