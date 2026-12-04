@@ -412,7 +412,7 @@ class WaitingTest(Base):
         self.assertIn("deploy window", out)
         self.run_tool("land", "release", cwd=self.r.path)
         self.assertIsNone(A.land_hold(A.process_store(), A.epoch_now()))
-        rc, out = self.run_tool("land", "cancel", "-1", cwd=self.r.path)
+        rc, out = self.run_tool("land", "cancel", "-1", cwd=wt1)  # its own worktree cancels it
         self.assertEqual(rc, 0, out)
         self.assertEqual(self.entries()["1"]["status"], "cancelled")
 
