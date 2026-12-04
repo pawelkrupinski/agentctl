@@ -1313,13 +1313,18 @@ agent must be assigned to it".
   held 20 changes in a day, p50 5.8 min, p90 29.5 min, 3.9 h, behind `INFRA_BACKOFF`'s 5-60 min). A failed check whose output
   says a HIGH-CONFIDENCE infra kind -- a laptop signature (`INFRA_CHECK_FAILURE`), a lost runner (`RUNNER LOST:`), a network-only
   failure -- AND names no failing test (a test line beside the signature now judges the failure as it is) is re-queued DUE AT
-  ONCE in its age-order place (`queueinfra.fast_infra_requeue`), no backoff. The failed runner is recorded on the entry
-  (`avoid_runners`; the check branch's push cannot name a runner, the scheduler places the job, so the record is the strike, and
-  the dispatch's exclusion once it can say one) and counted against the RUNNER: its second infra failure in a row (no quiet
+  ONCE in its age-order place (`queueinfra.fast_infra_requeue`), no backoff. The failed runner is counted against the RUNNER
+  (nothing is recorded on the change: precommit-check.yml asks for its lane and a per-run label, and ci-runner's scheduler starts
+  a fresh ephemeral runner in a slot it picks, so no dispatch can name or exclude one): its second infra failure in a row (no quiet
   spell of `RUNNER_STREAK_WINDOW`, 2 h) opens the `STALLED` condition `runner-infra-<runner>` in `agentctl status`, cleared by its
   `runner_infra` probe when the runner is quiet. At most `FAST_RETRY_CAP` (2) retries per change per check (`infra_fast`): the
   third failure is JUDGED AS A RED (rejected, its message saying the infra retries were spent). A time cap keeps its own backed-off
-  retries; a stall (no verdict, nothing to judge) keeps its two at-once retries (`STALL_KEEP_PLACE`), then the backoff.
+  retries; a stall (no verdict, nothing to judge) keeps its two at-once retries (`STALL_KEEP_PLACE`), then the backoff -- except a
+  GHOST (its run queued `REMOTE_GHOST` with no check job started and absent from GitHub's undecided-run listings, so cancelled),
+  which is dispatched afresh AT ONCE every time (`checkoutcome.requeue_stalled`): nothing failed, so a wait buys nothing
+  (2026-12-02, ratchet-unify-eb1345: 5 ghosts, the 3rd to 5th backed off 30 and 60 min). Their cause, ci-runner's scheduler
+  reading only GitHub's lagging status-filtered listings, was fixed in movies b062cbcdc9 (2026-12-02 19:23Z: it reads the
+  unfiltered newest page too); no ghost since.
 - **A stale local red.** `reds/local.json` is keyed to the main sha it was computed on. Once <remote>/main moves past it
   the record is shown as `Local checks: stale, rechecking` (never RED, no unit, no dispatch) and the failing checks are
   run again on the new main (the hook over <recorded main>..main, other checks skipped, governor check class): in the

@@ -4,6 +4,7 @@
 from typing import Any
 from agentctl.storeknobs import knob_remote_ghost
 from agentctl.core import print_error
+from agentctl.classify import GHOST_RUN_MARK
 from agentctl.procs import Terminated
 from agentctl.forgeapi import api
 from agentctl.forge import forge_actions_run, forge_actions_runs, forge_find_run, forge_status_index_caught_up
@@ -69,8 +70,8 @@ def remote_ghost(o_r: str, rem: dict[str, Any], jobs: Any, t: float, created_at:
     if t - float(rem["unlisted_at"]) >= knob_remote_ghost() and forge_status_index_caught_up(o_r, created_at):
         rem.update(status="abandoned", ghost=True, decided_at=t,
                    out=f"{REMOTE_WORKFLOW} run {rem['run']} queued {int((t - float(rem['unlisted_at'])) // 60)} min with "
-                       f"no check job started, and GitHub's undecided-run listing omits it (ci-runner's runner "
-                       f"scheduler cannot see it): cancelled, checked again")
+                       f"no check job started, and GitHub's undecided-run listing omits it ({GHOST_RUN_MARK}): "
+                       "cancelled, checked again")
     return rem
 
 

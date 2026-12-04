@@ -44,13 +44,13 @@ class FastInfraRetryTest(unittest.TestCase):
         self.assertEqual(e["retry_after"], self.clock.time())  # due now: the infra backoff is 300 s
         self.assertEqual(st.item("change", "e1")["data"].get("infra_attempts"), 1)
 
-    def test_the_retry_names_the_runner_to_avoid_and_a_second_failure_adds_the_next(self):
+    def test_the_retry_keeps_no_runner_to_avoid_on_the_change(self):
+        # the check branch's push cannot name or exclude a runner (precommit-check.yml asks for its lane and a per-run
+        # label; the scheduler starts a fresh ephemeral runner in a slot it picks): the strike is the runner's alone
         d, st, e = fresh()
         self.fail(st, d, e, f"{CHECK}\n{LOST}")
-        self.assertEqual(e["avoid_runners"], ["ci-runner-movies-3"])
-        e["status"] = "checking"
-        self.fail(st, d, e, f"{CHECK}\n{LOST.replace('movies-3', 'movies-5')}")
-        self.assertEqual(e["avoid_runners"], ["ci-runner-movies-3", "ci-runner-movies-5"])
+        self.assertNotIn("avoid_runners", e)
+        self.assertIsNotNone(st.meta_get("runner-infra:ci-runner-movies-3"))
 
     def test_the_cap_is_two_a_check_then_the_failure_is_judged_as_a_red_and_said_so(self):
         d, st, e = fresh()
@@ -85,7 +85,41 @@ class FastInfraRetryTest(unittest.TestCase):
         out = f"{CHECK}\nchecks ran past 80 minutes and were stopped"
         self.assertTrue(self.fail(st, d, e, out))
         self.assertGreater(e["retry_after"], self.clock.time() + 200)  # not high-confidence infra: no fast path
-        self.assertNotIn("avoid_runners", e)
+        self.assertIsNone(st.meta_get("runner-infra:ci-runner-movies-3"), "a time cap strikes no runner")
+
+
+GHOST = ("-- check (rest)\nprecommit-check.yml run 46922995494 queued 10 min with no check job started, and GitHub's "
+         "undecided-run listing omits it (ci-runner's runner scheduler cannot see it): cancelled, checked again")
+
+
+class GhostStallTest(unittest.TestCase):
+    """A GHOST STALL IS DISPATCHED AFRESH AT ONCE (2026-12-04: ratchet-unify-eb1345, 5 ghost stalls on 2026-12-02 while
+    GitHub's status-filtered listings lagged, the 3rd to 5th backed off 30 and 60 min): its run was cancelled and nothing
+    on the change or the laptop failed, so a wait buys nothing -- every ghost is due at once, a fresh run for the
+    scheduler to see; any other stall keeps STALL_KEEP_PLACE, then the backoff."""
+
+    def setUp(self):
+        self.saved, A.wlog = A.wlog, lambda d_, m: None
+        self.clock, self.inbox = FakeClock(), case_context().inbox
+
+    def tearDown(self):
+        A.wlog = self.saved
+
+    def stall(self, st, d, e, out):
+        e["status"] = "checking"
+        A.requeue_stalled(st, "/r", d, e, out, "on ci-runner (no verdict)", self.clock, inbox=self.inbox)
+        return e["retry_after"] - self.clock.time()
+
+    def test_every_ghost_stall_is_due_at_once(self):
+        d, st, e = fresh()
+        self.assertEqual([self.stall(st, d, e, GHOST) for _ in range(5)], [0] * 5)
+
+    def test_any_other_stall_backs_off_past_the_kept_place(self):
+        d, st, e = fresh()
+        waits = [self.stall(st, d, e, "-- check (rest)\nno precommit-check.yml run started for check/x in 15 min")
+                 for _ in range(A.STALL_KEEP_PLACE + 1)]
+        self.assertEqual(waits[:A.STALL_KEEP_PLACE], [0] * A.STALL_KEEP_PLACE)
+        self.assertGreater(waits[-1], 0)
 
 
 class RunnerConditionTest(unittest.TestCase):

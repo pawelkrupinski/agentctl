@@ -5,7 +5,7 @@ import re
 from typing import Any
 from agentctl.core import git
 from agentctl.networksignatures import network_failure
-from agentctl.classify import RUNNER_LOST_MARK, names_failing_test, network_only
+from agentctl.classify import GHOST_RUN_MARK, RUNNER_LOST_MARK, names_failing_test, network_only
 from agentctl.waitingdir import wlog
 from agentctl.queuefailure import CHECK_TIMEOUT, TIMEOUT_RETRIES, judge_failure, keys_text, on_gate_run
 from agentctl.queueslots import queue_verdict
@@ -33,11 +33,15 @@ def requeue_stalled(st: Any, repo: str, d: str, e: dict[str, Any], out: str, whe
     cause no record kept). ITS PLACE KEPT (2026-11-17, ref-srp-54ebae 2 h old: a 13-s stall's 5-min backoff let
     younger changes take every check tree, and it waited 15+ min more for one): the first STALL_KEEP_PLACE stalls in a
     row are due at once -- the tree it just freed goes to it, first by age; then the infra backoff as for any infra
-    cause."""
+    cause. A GHOST IS DISPATCHED AFRESH AT ONCE, EVERY TIME (2026-12-04: ratchet-unify-eb1345's 5 ghost stalls of
+    2026-12-02, while GitHub's status-filtered listings lagged and ci-runner's scheduler read only them, the 3rd to 5th
+    backed off 30 and 60 min): its run is cancelled and nothing here failed, so a wait buys nothing -- a fresh run is
+    what the scheduler can see. Each ghost takes REMOTE_GHOST to find, so this never spins; the STALLED condition still
+    opens at QUEUE_INFRA_RETRIES in a row."""
     last = ((out or "").strip().splitlines() or [""])[-1].strip()[:240]
     same = int(e.get("infra_same") or 0) if e.get("infra_reason") == STALLED_REASON else 0
     requeue_infra(st, d, e, f"its checks stalled ({where}{': ' + last if last else ''})", clock.time(),
-                  delay=0 if same < STALL_KEEP_PLACE else None, reason=STALLED_REASON, detail=out, repo=repo, inbox=inbox)
+                  delay=0 if same < STALL_KEEP_PLACE or GHOST_RUN_MARK in (out or "") else None, reason=STALLED_REASON, detail=out, repo=repo, inbox=inbox)
 
 
 def requeued_for_laptop_failure(st: Any, repo: str, d: str, e: dict[str, Any], out: str, where: str,

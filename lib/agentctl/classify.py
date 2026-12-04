@@ -72,6 +72,7 @@ RUNNER_LOST_LOG = re.compile(r"lost communication with the server|The runner has
                              r"The hosted runner encountered an error")
 RUNNER_LOST_KIND = "runner-lost"
 RUNNER_LOST_MARK = "RUNNER LOST: "  # the line a remote check's output carries for it (runexplain.runner_lost_notes)
+GHOST_RUN_MARK = "ci-runner's runner scheduler cannot see it"  # a ghost run's abandonment says it (checkpoll.remote_ghost)
 # The kinds that are no red: an incomplete verdict row, and a job that never got a runner or lost it.
 NO_RED_KINDS = frozenset({"incomplete", CAPACITY_KIND, RUNNER_LOST_KIND})
 # A job that says it could not judge because something OUTSIDE the code was unreachable (movies' recording health:

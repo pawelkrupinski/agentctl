@@ -94,10 +94,10 @@ def requeue_condition(st: Any, d: str, e: dict[str, Any], why: str, reason: str,
 # THE FAST RETRY (the owner, 2026-12-04: `queued: check-failed-infra` held 20 changes in a day, p50 5.8 min, p90 29.5 min
 # -- the 5-min INFRA_BACKOFF -- before a retry that nearly always passed). A check that failed on one of the HIGH-CONFIDENCE
 # infra kinds (a lost runner, the network, a laptop signature; never with a failing test named, never a time cap) is due AT
-# ONCE, in its age-order place; the runner that failed is recorded (`avoid_runners`: the check branch's push cannot name a
-# runner, the scheduler places the job, so the record is the strike and the dispatch's future exclusion) and counted against
-# the RUNNER, not the change. At most FAST_RETRY_CAP times per change per check: then the failure is judged as it is (a
-# red, and its rejection says the retries were spent).
+# ONCE, in its age-order place, and counted against the RUNNER, not the change (no exclusion is recorded on the change:
+# precommit-check.yml asks for its lane and a per-run label, and ci-runner's scheduler starts a fresh ephemeral runner in a
+# slot it picks, so no dispatch could name or avoid one). At most FAST_RETRY_CAP times per change per check: then the
+# failure is judged as it is (a red, and its rejection says the retries were spent).
 FAST_RETRY_CAP = 2
 RUNNER_STREAK_OPENS = 2  # infra failures of one runner in a row that open its condition
 RUNNER_STREAK_WINDOW = 7200  # seconds: a runner quiet this long starts again (the stand-in for "a check passed there")
@@ -119,20 +119,15 @@ def runner_named(out: str | None) -> str | None:
 
 def fast_infra_requeue(st: Any, d: str, e: dict[str, Any], why: str, reason: str, out: str, now: float, repo: str | None,
                        *, inbox: InboxSink) -> bool:
-    """Requeue change e for a high-confidence infra failure of its check, due at once, the failed runner recorded and
-    struck; False (only `infra_exhausted` set, which the rejection says) once FAST_RETRY_CAP retries of the check are
+    """Requeue change e for a high-confidence infra failure of its check, due at once, the failed runner struck; False (only `infra_exhausted` set, which the rejection says) once FAST_RETRY_CAP retries of the check are
     spent: the caller judges the failure as a red."""
     key, runner = check_key(out), runner_named(out)
     spent = int((e.get("infra_fast") or {}).get(key) or 0)
     if spent >= FAST_RETRY_CAP:
         e["infra_exhausted"] = f"{key}: {spent} infra retries spent, last: {why}"
         return False
-    avoid = list(e.get("avoid_runners") or [])
-    if runner and runner not in avoid:
-        avoid.append(runner)
-    extra = {"infra_fast": {**(e.get("infra_fast") or {}), key: spent + 1}}
     requeue_infra(st, d, e, why, now, delay=0, reason=reason, detail=out, repo=repo, inbox=inbox,
-                  extra={**extra, "avoid_runners": avoid} if avoid else extra)
+                  extra={"infra_fast": {**(e.get("infra_fast") or {}), key: spent + 1}})
     if runner:
         runner_strike(st, runner, now, inbox=inbox)
     return True
