@@ -232,6 +232,13 @@ def local_test_lines(tree: Any, plan: Any) -> Any:
         return []
 
 
+def share_words(share, code, out):
+    """The checks one share's `checks` answer names; None when unreadable (an optional share a tree lacks, exit 2, names none)."""
+    if code == 2 and share in OPTIONAL_SHARES:
+        return set()
+    return set(out.split()) if code == 0 else None
+
+
 def share_selection(tree):
     """The union of what precommit-share.sh's shares run for the change at the tree's HEAD (sorted words); None when the
     tree has no such script, False when a share cannot be read. Read as a change's own check (GITHUB_REF_NAME check/<x>,
@@ -247,11 +254,10 @@ def share_selection(tree):
                                env=env, stdin=subprocess.DEVNULL)
         except (OSError, subprocess.TimeoutExpired):
             return False
-        if r.returncode == 2 and share in OPTIONAL_SHARES:
-            continue
-        if r.returncode != 0:
+        answer = share_words(share, r.returncode, r.stdout)
+        if answer is None:
             return False
-        words |= set(r.stdout.split())
+        words |= answer
     return sorted(words)
 
 
