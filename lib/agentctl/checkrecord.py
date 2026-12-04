@@ -140,6 +140,11 @@ def hook_step_records(parent: CheckRec, steps: list[tuple[str, bool, int]]) -> l
     return out
 
 
+def precheck_key_stem(host: str) -> str:
+    """A key names its writer, so two hosts never post one event twice (the laptop's, already shipped, keep their shape)."""
+    return "precheck:" if host == "sync" else f"precheck:{host}:"
+
+
 def precheck_records(eid: str, text: str, end: float, host: str, sha: Optional[str] = None) -> list[CheckRec]:
     """The fast precheck's steps from its log (`precheck <step> PASS|FAIL (N s)`), placed back to back so the last one
     ends at `end`. A step the bound ended (`PRECHECK UNCHECKED: <step>`) is infra; a FAIL is red_test when the log shows
