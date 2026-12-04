@@ -1,6 +1,7 @@
 # agentctl, part `checkoutcome`: the checks' outcome: the laptop's failure requeued, the change's own failure judged (rejected, held for its regen, or waiting behind its base's red)
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
+import re
 from typing import Any
 from agentctl.core import git
 from agentctl.networksignatures import network_failure
@@ -8,10 +9,11 @@ from agentctl.classify import RUNNER_LOST_MARK, names_failing_test, network_only
 from agentctl.waitingdir import wlog
 from agentctl.queuefailure import CHECK_TIMEOUT, TIMEOUT_RETRIES, judge_failure, keys_text, on_gate_run
 from agentctl.queueslots import queue_verdict
-from agentctl.queueinfra import INFRA_CHECK_FAILURE, RUNNER_LOST_CHECK, STALLED_REASON, STALL_KEEP_PLACE, fast_infra_requeue, requeue_infra
+from agentctl.queueinfra import GITOPS_MISSING, INFRA_CHECK_FAILURE, RUNNER_LOST_CHECK, STALLED_REASON, STALL_KEEP_PLACE, fast_infra_requeue, requeue_infra
 from agentctl.checkregen import provisional_hint, regen_hold
 from agentctl.ports import InboxSink, RunsReader, TimeSource
 
+TEST_FAILED = re.compile(r"\*\*\* (FAILED|ABORTED)|\*\*\* \d+ TESTS? FAILED")
 NETWORK_REASON = "its checks could not reach the network"
 RUNNER_LOST_REASON = "its remote check lost its runner"
 
@@ -57,10 +59,13 @@ def requeued_for_laptop_failure(st: Any, repo: str, d: str, e: dict[str, Any], o
 
 def fast_infra_kind(out: str) -> tuple[str, str] | None:
     """(why, reason) when the output says one of the high-confidence infra kinds and names no failing test, else None."""
-    if names_failing_test((out or "").splitlines()):
-        return None
-    if m := INFRA_CHECK_FAILURE.search(out or ""):
+    lines = (out or "").splitlines()
+    failing = names_failing_test(lines)
+    # a laptop signature (sbt's own `[error] failed to connect`) only yields to a test's own FAILED line; missing manifests FAIL the specs: the symptom
+    if (m := INFRA_CHECK_FAILURE.search(out or "")) and (not any(TEST_FAILED.search(l) for l in lines) or re.search(GITOPS_MISSING, out)):
         return f"its checks failed on the laptop, not on the change ({m.group(0)})", "its checks failed on the laptop, not on the change"
+    if failing:
+        return None
     if lost := runner_lost_said(out):
         return f"its remote check lost its runner ({lost})", RUNNER_LOST_REASON
     if net := network_only(out):

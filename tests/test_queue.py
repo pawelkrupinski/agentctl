@@ -1135,22 +1135,19 @@ class QueueTest(WaitingTest):
         A.run_entry_checks = lambda *a, **k: (False, "sbt server did not start within 300 seconds\n[error] failed to "
                                                       "connect to server", "locally")
         self.addCleanup(setattr, A, "run_entry_checks", real)
-        self.assertEqual(self.check(eid), 0)
+        self.assertEqual(self.check(eid, rounds=1), 0)  # one round: a retry due at once would run the next
         e = self.entries()[eid.rsplit("-", 1)[-1]]
         self.assertEqual((e["status"], e["infra_retries"]), ("queued", 1))
-        self.assertGreater(e["retry_after"], self.clock.time())
+        self.assertLessEqual(e["retry_after"], self.clock.time(), "due at once: no backoff for a high-confidence infra kind")
         self.assertEqual([x for x in self.inbox() if x["kind"] == "NOT_LANDED"], [])
         d, _c, _w = A.waiting_state(self.r.path)
-        for _ in range(A.QUEUE_INFRA_RETRIES):
-            e = A.ChangeRecords(A.process_store(), d).get(eid)
-            e["retry_after"] = 0
-            put_change(A.CurrentStore(A.process_store), d, e)
-            self.check(eid, rounds=1)
+        self.check(eid, rounds=1)
         e = self.entries()[eid.rsplit("-", 1)[-1]]
-        self.assertEqual((e["status"], e["infra_retries"]), ("queued", 1 + A.QUEUE_INFRA_RETRIES),
-                         "infra never rejects a change (design §5.1)")
-        evs = [x for x in A.process_store().events() if x["item_id"] == eid and x["severity"] == "escalate"]
-        self.assertTrue(evs, "from the third infra re-queue on, each one escalates")
+        self.assertEqual((e["status"], e["infra_retries"]), ("queued", 2), "the second retry of the check is still free")
+        self.check(eid, rounds=1)
+        e = self.entries()[eid.rsplit("-", 1)[-1]]
+        self.assertNotEqual(e["status"], "queued", "past FAST_RETRY_CAP the failure is judged as a red, not retried again")
+        self.assertIn("infra retries spent", " ".join(x.get("verdict", "") for x in self.inbox() if x["kind"] == "NOT_LANDED"))
 
     def test_a_check_whose_environment_lacked_the_gitops_manifests_is_an_infra_retry_not_a_rejection(self):
         """2026-11-22, landing checks 44984605717 / 44998261508: Identity takes #349's fix was REJECTED twice because
@@ -1164,7 +1161,7 @@ class QueueTest(WaitingTest):
                                                       "missing because the GitOps manifests are no longer in this "
                                                       "repository.\n", "on ci-runner")
         self.addCleanup(setattr, A, "run_entry_checks", real)
-        self.assertEqual(self.check(eid), 0)
+        self.assertEqual(self.check(eid, rounds=1), 0)  # one round: a retry due at once would run the next
         e = self.entries()[eid.rsplit("-", 1)[-1]]
         self.assertEqual((e["status"], e["infra_retries"]), ("queued", 1))
         self.assertIn("GitOps manifests", e["why"])
