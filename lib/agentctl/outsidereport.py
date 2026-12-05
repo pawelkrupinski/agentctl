@@ -14,9 +14,11 @@ from agentctl.reportholders import ReportHolders, Row
 from agentctl.redblockcauses import CRASH_LOOP_CAUSE, DECISION_CAUSE
 
 
-def hushed(others: list[Row], holders: ReportHolders, silenced: Collection[str]) -> list[Row]:
-    """The outside rows whose every open red the owner silenced: they stay in the full report, never in the owner's line."""
-    return [o for o in others if (ks := holders.keys_of(o[0], o[1])) and all(k in silenced for k in ks)]
+def hushed(others: list[Row], holders: ReportHolders, silenced: Collection[str]) -> tuple[list[Row], list[str]]:
+    """(the outside rows whose every open red the owner silenced, those reds' keys): told to the owner nowhere
+    (silence.py), still in the full report."""
+    rows = [o for o in others if (ks := holders.keys_of(o[0], o[1])) and all(k in silenced for k in ks)]
+    return rows, sorted({k for o in rows for k in holders.keys_of(o[0], o[1])})
 
 
 def outside_runs(o_r: str, snap: Optional[dict[str, Any]], *, runs: CiRuns) -> tuple[list[Row], Any]:
@@ -56,8 +58,7 @@ class OutsideReport:
         reds = [o for o in others if o not in proven and not red_run_retired(o_r, o[0], o[1], runs=runs, clock=clock, retired=retired)]
         never = [o for o in reds if (o[0], o[1].get("databaseId")) in holders.untracked]  # never green on main: untracked
         self.proven, self.others, self.never = proven, [o for o in reds if o not in never], never
-        self.silenced = hushed(self.others, holders, silenced)  # told to the owner nowhere (silence.py), shown in the full report
-        self.silenced_keys = sorted({k for o in self.silenced for k in holders.keys_of(o[0], o[1])})
+        self.silenced, self.silenced_keys = hushed(self.others, holders, silenced)
 
     def _proven_fixed(self, o: Row) -> bool:
         """A RUN ITS CALLERS PROVED FIXED is no red, though it stays its callable-only workflow's newest run on main for
