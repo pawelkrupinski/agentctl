@@ -187,7 +187,7 @@ class MainWorkflowFilesTest(unittest.TestCase):
                                                          ".github/workflows/d.yml"]) for _ in range(rng.randint(0, 4))))
             return proc(rng, 0, rng.choice(WF_TEXTS))
         case.fake("git", git)
-        case.fake("workflow_triggers", lambda rng, txt: rng.choice([{"workflow_call"}, {"push"}, set(), {"workflow_call", "push"}]))
+        case.fake("workflow_triggers", lambda rng, txt: rng.choice([{"workflow_call"}, {"push"}, set(), {"workflow_call", "push"}, {"schedule", "push"}, {"repository_dispatch"}]))
         return ("o/r",)
 
     def test_main_workflow_files(self):

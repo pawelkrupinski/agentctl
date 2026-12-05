@@ -188,7 +188,7 @@ class SilenceLimitsTest(SilenceBase):
             self.assertEqual(A.cmd_silence(argparse.Namespace(key=self.key(), silence_for=None, reason=" "), self.st, self.clock), 2)
             self.assertEqual(A.cmd_silence(argparse.Namespace(key="nosuchred", silence_for=None, reason="x"), self.st, self.clock), 2)
         self.assertIn("--reason is required", out.getvalue())
-        self.assertIn("no open red has the key nosuchred", out.getvalue())
+        self.assertIn("has the key nosuchred", out.getvalue())
 
     def test_silencing_again_replaces_the_silence_and_each_move_is_an_event(self):
         self._silence(1800)

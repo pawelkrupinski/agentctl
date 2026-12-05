@@ -21,7 +21,7 @@ from agentctl.ports import InboxSink
 DEADLINE_TICKS = {"change": "tick_changes", "batch": "tick_batch", "watch": "tick_watches", "hold": "tick_land_hold",
                   "red": "red_tick", "branch-red": "settle_branch_reds", "condition": "recovery_tick",
                   "issue": "tick_issues", "lander": "tick_quiet_deadlines", "explorer-flip": "tick_quiet_deadlines",
-                  "revert": "tick_reverts", "silence": "tick_quiet_deadlines"}
+                  "revert": "tick_reverts", "silence": "tick_quiet_deadlines", "scheduled_health": "tick_quiet_deadlines"}
 
 
 QUIET_DEADLINE_TYPES = tuple(k for k, v in DEADLINE_TICKS.items() if v == "tick_quiet_deadlines")
