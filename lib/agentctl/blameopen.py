@@ -7,6 +7,7 @@ from typing import Any
 from agentctl.core import git, remote
 from agentctl.workflows import job_inner
 from agentctl.gitrepo import commit_known, is_ancestor
+from agentctl.trailers import commit_trailer_values
 from agentctl.repos import RED_PRIMARY
 from agentctl.ciwhy import decided_runs, is_decided, streak_runs
 from agentctl.lander import commit_keys
@@ -15,7 +16,9 @@ from agentctl.landerindex import lander_index, lander_of_commit, lander_records
 
 def culprit_of(repo, u):
     """The commit that turned this red, when one alone can have: the only commit between the last green run's head and
-    the first red run's head of the streak. None when unknown."""
+    the first red run's head of the streak. None when unknown, and when that commit carries `Fixes-Red:`: A RED'S FIX
+    IS NO CULPRIT (2026-12-05: Tool self-tests #876 failed on a flake right after blame's revert 88e17b2fe7 landed, and
+    the revert fallback queued a revert of that revert, re-applying the change that broke Main #3353)."""
     runs = u.get("runs") or []
     decided = decided_runs(runs)
     streak = streak_runs(runs)
@@ -26,7 +29,7 @@ def culprit_of(repo, u):
         return None
     r = git(repo, "rev-list", f"{green.get('headSha')}..{first.get('headSha')}", check=False)
     shas = r.stdout.split() if r.returncode == 0 else []
-    return shas[0] if len(shas) == 1 else None
+    return shas[0] if len(shas) == 1 and not commit_trailer_values(repo, shas[0], "Fixes-Red") else None
 
 
 PATHISH = re.compile(r"(?:\./)?((?:[\w.-]+/)+[\w.-]+)")
