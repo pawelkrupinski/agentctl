@@ -57,7 +57,7 @@ def cmd_inbox(a: argparse.Namespace, store: Any) -> int:
         return 0
     if a.ids[:1] == ["wait"]:
         return inbox_wait_command(a, store)
-    entries = inbox_matches(a, attempt(lambda: silenced_red_items(store, epoch_now()), frozenset(), catch=(Exception,)))
+    entries = inbox_matches(a, attempt(lambda: silenced_red_items(store, store.clock()), frozenset(), catch=(Exception,)))
     if getattr(a, "count", False):  # every match: a count capped by the listing's --limit read "30 unread" for 44
         print(len(entries))
         return 0
