@@ -32,7 +32,7 @@ class TickSnapshotTest(unittest.TestCase):
         item = {"id": "c1", "state": "queued", "deadline": 9.0, "level": 0, "data": {"worktree": "/w/one"}}
         items = {"change": [item], "batch": [], "red": [], "condition": [], "revert": []}
         rows = [{"worktree": "/w/one", "state": "queued"}, {"worktree": "/w/two", "state": "waiting"}]
-        snap = A.tick_snapshot(rows, items, ["ask"], hold("land#1", 300.0), 100.0, "v1", "rev")
+        snap = A.tick_snapshot(rows, items, ["ask"], hold("land#1", 300.0), 100.0, "v1", "rev", {})
         self.assertEqual((snap["tick_at"], snap["version"], snap["rev"]), (100.0, "v1", "rev"))
         self.assertEqual(snap["changes"], [{"id": "c1", "state": "queued", "deadline": 9.0, "level": 0,
                                             "worktree": "/w/one"}])
