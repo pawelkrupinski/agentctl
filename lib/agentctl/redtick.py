@@ -35,7 +35,7 @@ def red_tick(store, o_r, repo, snap, now_=None, dispatch=False, facts=None, sync
     acts += tick_capacity(o_r, snap, runs=runs, rerunner=rerunner, inbox=inbox)
     active = tick_open_reds(store, o_r, repo, t, obs, acts, clock=clock, retired=retired, runs=runs, inbox=inbox)
     acts += tick_stage("merging re-keyed reds failed", lambda: red_merge_rekeyed(store, active, obs, inbox=inbox), [])
-    acts += tick_standing(store, o_r, repo, t, registry, primary, inbox=inbox)
+    acts += tick_standing(store, o_r, repo, t, registry, primary, snap, clock=clock, inbox=inbox, never_green_at=never_green_at, runs=runs)
     for key, it in list(active.items()):
         acts += step_red(store, o_r, repo, snap, facts, key, it, obs, untracked, t, clock=clock, inbox=inbox, link_reads=link_reads,
                          never_green_at=never_green_at, retired=retired, runs=runs)

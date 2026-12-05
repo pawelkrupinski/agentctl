@@ -80,13 +80,19 @@ def stuck_timeout(o_r, name, bounds):
 def main_flow_meta(o_r):
     """main_workflow_files' by-products for origin/main: callable-only names, each name's path, each file's callers."""
     main_workflow_files(o_r)
-    return next(iter(_flow_meta.values()), {"callable": set(), "paths": {}, "callers": {}})
+    return next(iter(_flow_meta.values()), {"callable": set(), "scheduled": set(), "paths": {}, "callers": {}})
 
 
 def main_callable_flows(o_r):
     """The workflows on origin/main whose only trigger is workflow_call: they never run on their own, so no newer run
     of theirs can ever clear a red run of theirs on main (red_callable_evidence does)."""
     return main_flow_meta(o_r)["callable"]
+
+
+def main_scheduled_flows(o_r: str) -> dict[str, str]:
+    """{name: file} of the workflows on origin/main a cron or the external scheduler runs (scheduledhealth.py)."""
+    files = main_workflow_files(o_r)
+    return {name: files[name] for name in main_flow_meta(o_r)["scheduled"] if name in files}
 
 
 def _own_runs(o_r: Any, wfile: str, runs: Any) -> Any:

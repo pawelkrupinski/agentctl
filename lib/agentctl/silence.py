@@ -82,8 +82,8 @@ def _usage_refusal(a: argparse.Namespace, st: Any, key: str) -> str | None:
     """Why the command's own words are refused (no reason, or no open red of that key), or None."""
     if not (a.reason or "").strip():
         return "--reason is required: a silence says why it is fixed or being fixed"
-    if key not in red_active(st):
-        return f"no open red has the key {key} (`agentctl red status` lists them)"
+    if key not in red_active(st) and not any(it["data"].get("key") == key for it in st.items("scheduled_health", ["open"])):
+        return f"no open red or scheduled-workflow item has the key {key} (`agentctl red status` lists the reds; `agentctl inbox` the scheduled ones)"
     return None
 
 

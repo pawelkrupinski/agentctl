@@ -14,11 +14,11 @@ from agentctl.redrepos import red_family
 from agentctl.statemachines import machine_state
 from agentctl.redrecord import lease_is_live, red_lease
 from agentctl.owners import owner_alive
-from agentctl.silenceread import silenced_red_items
+from agentctl.silenceread import silenced_items
 from agentctl.watchknobs import knob_alert_after, knob_alert_red_owner_level
 
 
-ALERT_OWNER_KINDS = {"BLOCKED", "RED_BUDGET", "UNLANDED_ORPHAN", "ORPHAN_SUBMITTED", "REVERT_NOTICE"}  # a decision, what its bounded fixer
+ALERT_OWNER_KINDS = {"BLOCKED", "RED_BUDGET", "UNLANDED_ORPHAN", "ORPHAN_SUBMITTED", "REVERT_NOTICE", "NEVER_GREEN", "STAYED_RED"}  # a decision, what its bounded fixer
 
 
 # left undone, recovery queueing somebody's work (its owner may need to stop it), or a revert to route (reverts.py)
@@ -218,10 +218,10 @@ def _condition_opened(rec: Any, condition: Any) -> Any:
 
 def alert_route(rec, st, t: float, red=None, condition=None):
     """(audience, item) of an inbox record. st: the store to judge reds by (None: judge by the record alone);
-    condition: the open condition's data when the record is a condition's entry. A red the owner silenced
-    (silence.py) is never the owner's: `info`, its record kept for the status."""
+    condition: the open condition's data when the record is a condition's entry. A red or scheduled workflow
+    the owner silenced (silence.py) is never the owner's: `info`, its record kept for the status."""
     aud, item = _route(rec, st, t, red, condition)
-    if aud == "owner" and st is not None and item.startswith("red:") and item in silenced_red_items(st, t):
+    if aud == "owner" and st is not None and item in silenced_items(st, t):
         return "info", item
     return aud, item
 

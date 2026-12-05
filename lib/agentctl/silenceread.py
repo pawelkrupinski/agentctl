@@ -27,10 +27,14 @@ def silenced_keys(st: Any, now: float) -> dict[str, dict[str, Any]]:
     return active_silences(st.items("silence", ["silenced"]), now)
 
 
-def silenced_red_items(st: Any, now: float) -> frozenset[str]:
-    """`red:<id>` of every open red whose key is silenced: the inbox's item names (alertroute.alert_item)."""
+def silenced_items(st: Any, now: float) -> frozenset[str]:
+    """`red:<id>` of every open red and `scheduled_health:<id>` of every open scheduled-workflow item (scheduledhealth.py)
+    whose key is silenced: the inbox's item names (alertroute.alert_item)."""
     silenced = silenced_keys(st, now)
-    return frozenset(f"red:{it['id']}" for it in st.items("red") if it["data"].get("key") in silenced) if silenced else frozenset()
+    if not silenced:
+        return frozenset()
+    return frozenset(f"{typ}:{it['id']}" for typ in ("red", "scheduled_health") for it in st.items(typ)
+                     if it["data"].get("key") in silenced)
 
 
 def silence_note(rec: dict[str, Any]) -> str:

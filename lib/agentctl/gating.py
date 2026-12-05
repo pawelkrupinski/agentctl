@@ -171,7 +171,7 @@ def gate_flows(o_r):
 _flow_files = process_cache({})   # main sha -> {workflow name: file}
 
 
-_flow_meta = process_cache({})    # main sha -> {"callable": {name whose only trigger is workflow_call}, "paths": {name: path},
+_flow_meta = process_cache({})    # main sha -> {"callable": {name whose only trigger is workflow_call}, "scheduled": {name a cron or the scheduler runs}, "paths": {name: path},
 
 
 def note_workflow_file(txt: Any, path: Any, out: Any, meta: Any) -> None:
@@ -180,8 +180,11 @@ def note_workflow_file(txt: Any, path: Any, out: Any, meta: Any) -> None:
     name = m.group(1) if m else os.path.basename(path)
     out[name] = os.path.basename(path)
     meta["paths"][name] = path
-    if workflow_triggers(txt) == {"workflow_call"}:
+    triggers = workflow_triggers(txt)
+    if triggers == {"workflow_call"}:
         meta["callable"].add(name)
+    if triggers & {"schedule", "repository_dispatch"}:  # on a cron, or the external scheduler's slot (scheduledhealth.py)
+        meta["scheduled"].add(name)
     for called in re.findall(r"^\s*(?:-\s*)?uses:\s*\./\.github/workflows/([\w.-]+)\s*$", txt, re.M):
         meta["callers"].setdefault(called, []).append(name)
 
@@ -195,7 +198,7 @@ def main_workflow_files(o_r):
     if not main:
         return {}
     if main not in _flow_files:
-        out, meta = {}, {"callable": set(), "paths": {}, "callers": {}}
+        out, meta = {}, {"callable": set(), "scheduled": set(), "paths": {}, "callers": {}}
         for path in git(repo, "ls-tree", "--name-only", main, ".github/workflows/", check=False).stdout.split():
             if path.endswith((".yml", ".yaml")):
                 note_workflow_file(git(repo, "show", f"{main}:{path}", check=False).stdout, path, out, meta)

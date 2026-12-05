@@ -12,7 +12,7 @@ from agentctl.alertroute import alert_condition_audience, alert_red_audience
 from agentctl.inboxacknowledge import entries_of_audience, inbox_acknowledge
 from agentctl.inboxwait import inbox_wait
 from agentctl.core import attempt
-from agentctl.silenceread import not_silenced, silenced_keys, silenced_red_items
+from agentctl.silenceread import not_silenced, silenced_items, silenced_keys
 from agentctl.redview import red_view
 from agentctl.inboxdir import inbox_dir, inbox_entries
 
@@ -57,7 +57,7 @@ def cmd_inbox(a: argparse.Namespace, store: Any) -> int:
         return 0
     if a.ids[:1] == ["wait"]:
         return inbox_wait_command(a, store)
-    entries = inbox_matches(a, attempt(lambda: silenced_red_items(store, store.clock()), frozenset(), catch=(Exception,)))
+    entries = inbox_matches(a, attempt(lambda: silenced_items(store, store.clock()), frozenset(), catch=(Exception,)))
     if getattr(a, "count", False):  # every match: a count capped by the listing's --limit read "30 unread" for 44
         print(len(entries))
         return 0
@@ -75,7 +75,7 @@ def inbox_wait_command(a: argparse.Namespace, store: Any) -> int:
         return 2
     return inbox_wait(a.kinds, a.since_ack, a.timeout, a.verbose, getattr(a, "forever", False),
                       audience=getattr(a, "audience", None) or "owner",
-                      silenced=lambda now: attempt(lambda: silenced_red_items(store, now), frozenset(), catch=(Exception,)))
+                      silenced=lambda now: attempt(lambda: silenced_items(store, now), frozenset(), catch=(Exception,)))
 
 
 def inbox_matches(a: argparse.Namespace, silenced: frozenset[str] = frozenset()) -> list[dict[str, Any]]:

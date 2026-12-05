@@ -81,7 +81,7 @@ class SilencedDecisionTest(SilenceBase):
         want = A.wanted_kinds(None)
         self.assertEqual(len(A.unread_hits(want, True, {"owner"})), 1)
         self._silence(None)
-        silenced = A.silenced_red_items(self.st, self.t[0])
+        silenced = A.silenced_items(self.st, self.t[0])
         self.assertEqual(A.unread_hits(want, True, {"owner"}, silenced), [], "`inbox wait --audience owner` skips it")
         # a new entry of the silenced red is routed to nobody
         later = {**ev, "seq": ev["seq"] + 1}
@@ -110,7 +110,7 @@ class SilencedDecisionTest(SilenceBase):
         self.assertEqual(self.asks(), [])
         self.run_ticks(2)
         self.assertEqual(len(self.asks()), 1, "expired: the next tick's snapshot carries the ask again")
-        self.assertEqual(A.silenced_red_items(self.st, self.t[0]), frozenset())
+        self.assertEqual(A.silenced_items(self.st, self.t[0]), frozenset())
         self.assertEqual(self.silences_listed(), ["silenced: none"])
 
     def test_an_expired_silence_for_a_red_that_cleared_surfaces_nothing(self):

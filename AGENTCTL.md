@@ -197,7 +197,19 @@ moves it forward; nothing is a detached process that can die with its state in i
     history on main (the snapshot's runs, else `run list --status success`; a job: its success in a green run, every
     green run read), kept in the store (meta `ever_green`) once seen; a never-green answer is asked again after
     `EVER_GREEN_RECHECK` (10 min); anything unread keeps the red tracked. The first green run makes the next red an
-    ordinary one. A red of a `workflow_call`-only workflow (only a parse failure gives one
+    ordinary one.
+    **A SCHEDULED WORKFLOW NEVER GREEN IS ONE OWNER ITEM, THOUGH ITS REDS ARE UNTRACKED** (the owner, 2026-12-05: Live sites,
+    added 11-25, failed every night for ten days unnoticed; `scheduledhealth.py`, the red tick's primary pass over the
+    snapshot it holds, no new listing of runs). A workflow file on main with `schedule:` or `repository_dispatch:` (the
+    external scheduler's slot) outside the gate whose newest decided run is red is looked at: NEVER GREEN when GitHub knows no
+    success ever (`workflow_ever_green`) and it has 3 decided runs or a first run over 3 days old (three nightly failures are
+    no flake; three days covers a weekly one's second run); STAYED RED when it has been green but its newest 5 decided runs all
+    failed (one bad night is an ordinary tracked red, five is a nightly gone silent for the working week). Cancelled and
+    skipped runs decide nothing. Each is one `scheduled_health` item (key `scheduled:<file>`) and one inbox entry, `NEVER GREEN:`
+    / `STAYED RED:` (owner audience), naming the workflow, its first run date, the decided-run count and the latest failure's
+    ci-why verdict; the item clears itself when the workflow's newest decided run is green (its alert retires with it), and
+    an unread snapshot or ever-green answer opens and clears nothing. `agentctl silence scheduled:<file> --reason ...` mutes it
+    like a red (alertroute: its item is in `silenced_items`). Tests: `tests/test_scheduled_health.py`. A red of a `workflow_call`-only workflow (only a parse failure gives one
     runs of its own: Report run timings #38) is verified, in any open state, by its callers: its file changed on main
     since the failing run, and a caller's newest decided run on main containing that change passed (a red caller
     vetoes nothing). On ci-runner the reconciler's own clone is the repo these reads use. THE INVARIANT, enforced each
