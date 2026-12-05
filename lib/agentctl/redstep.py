@@ -24,7 +24,7 @@ class RedStep:
 
     def run(self) -> Any:
         i = self.item
-        for early in (self.evidence.retired, self.evidence.proven, partial(held_off, i)):
+        for early in (self.evidence.retired, self.evidence.proven, partial(held_off, i), self.evidence.missing_data):
             done = early()
             if done is not None:
                 return done

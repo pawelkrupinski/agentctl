@@ -3579,6 +3579,7 @@ store token, the role (`ROLE`, `HOST`), and the tests' hooks.
 | `max_checks` | `AGENTCTL_MAX_CHECKS` | - | the check slots' cap, overriding the budget's |
 | `max_foreign` | `AGENTCTL_MAX_FOREIGN` | `2` | files a push may revert to an older main before prepush-check refuses |
 | `min_interval` | `AGENTCTL_MIN_INTERVAL` | `60` | s the least poll interval of `agentctl wait` |
+| `missing_data_debounce` | `AGENTCTL_MISSING_DATA_DEBOUNCE` | `21600` | $AGENTCTL_MISSING_DATA_DEBOUNCE |
 | `movies_remote` | `AGENTCTL_MOVIES_REMOTE` | - | the movies repository's clone URL the server's clone fetches from (default: the clone's own) |
 | `movies_repo` | `AGENTCTL_MOVIES_REPO` | - | the movies checkout (default ~/projects/movies) |
 | `note_precheck_wait` | `AGENTCTL_NOTE_PRECHECK_WAIT` | `110` | s a precheck's note waits at most for the store or its item (the delays above, cut at this) |

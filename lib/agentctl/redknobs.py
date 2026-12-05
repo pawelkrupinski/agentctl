@@ -94,6 +94,17 @@ def knob_red_decision_block_max() -> float:
     return env_number("AGENTCTL_RED_DECISION_BLOCK_MAX", RED_DECISION_BLOCK_MAX)
 
 
+# A MISSING-DATA RED IS ANSWERED BY A NEW RECORDING, AT MOST ONCE PER THIS LONG (the owner, 2026-12-05: "just kick off the
+# recording whenever we're missing data, make it automatic"; redmissingdata.py). A recording takes ~2 h and its chained
+# verify ~1.5 h, so a red met inside 6 h of the last dispatch is that recording's own verdict still on its way, and
+# dispatching again would pay for the same paid-proxy scrape twice.
+MISSING_DATA_DEBOUNCE = 6 * 3600   # $AGENTCTL_MISSING_DATA_DEBOUNCE
+
+
+def knob_missing_data_debounce() -> float:
+    return env_number("AGENTCTL_MISSING_DATA_DEBOUNCE", MISSING_DATA_DEBOUNCE)
+
+
 def knob_red_old_run() -> float:
     return env_number("AGENTCTL_RED_OLD_RUN", RED_OLD_RUN)
 

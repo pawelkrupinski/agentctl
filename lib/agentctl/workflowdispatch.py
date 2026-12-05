@@ -27,13 +27,22 @@ def red_verify_dispatch(o_r, repo, workflow, sha, run_id=None):
         return (f"FIX UNVERIFIED until {workflow}'s next scheduled run (scheduled, and {RED_WORKFLOWS_FILE} says "
                 f"verify_dispatch no: never dispatched to verify)")
     inputs = verify_inputs(o_r, run_id, txt)
+    refused = post_dispatch(o_r, path, workflow, inputs, sha=sha, purpose=f"verify the fix {sha[:10]}", agent="red verify")
+    if refused:
+        return f"FIX UNVERIFIED: could not dispatch {workflow} ({refused})"
+    return f"dispatched {workflow} on main to verify {sha[:10]}" + (f" with {json.dumps(inputs)}" if inputs else "")
+
+
+def post_dispatch(o_r, path, workflow, inputs, *, sha, purpose, agent):
+    """workflow's file `path` dispatched on main with inputs, and the dispatch recorded; None when sent, else the
+    refusal's text (a red's verify and a missing-data red's new recording are both sent here)."""
     try:
         api(o_r, "POST", f"actions/workflows/{os.path.basename(path)}/dispatches", body={"ref": "main", "inputs": inputs})
-        record_dispatch(branch="main", workflow=workflow, sha=sha, agent="red verify", pid=os.getpid(), inputs=inputs,
-                        purpose=f"verify the fix {sha[:10]}", key=f"verify-{os.path.basename(path)}-{int(epoch_now())}")
+        record_dispatch(branch="main", workflow=workflow, sha=sha, agent=agent, pid=os.getpid(), inputs=inputs,
+                        purpose=purpose, key=f"{agent.replace(' ', '-')}-{os.path.basename(path)}-{int(epoch_now())}")
     except (Exception, SystemExit) as e:
-        return f"FIX UNVERIFIED: could not dispatch {workflow} ({http_error_text(e)[:240]})"
-    return f"dispatched {workflow} on main to verify {sha[:10]}" + (f" with {json.dumps(inputs)}" if inputs else "")
+        return http_error_text(e)[:240]
+    return None
 
 
 def http_error_text(e):

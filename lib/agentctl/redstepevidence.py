@@ -11,6 +11,7 @@ from agentctl.redfixes import red_run_on_way
 from agentctl.redhistory import red_callable_evidence
 from agentctl.rednewerprobe import red_old_run, red_resolve_old
 from agentctl.redstepitem import RedStepItem
+from agentctl.redmissingdata import red_missing_data
 
 
 class RedEvidence:
@@ -64,6 +65,10 @@ class RedEvidence:
             "status": "verify", "at": i.t, "entry": None, "sha": "", "awaiting": run.get("number"),
             "verify_dispatched": ts(), "verify": f"awaiting #{run.get('number')}, which contains {sha[:10]}"}})
         return [line]
+
+    def missing_data(self) -> Any:
+        """A RED THAT LACKED DATA is answered by a fresh recording, never a replay (the owner, 2026-12-05; redmissingdata.py)."""
+        return red_missing_data(self.item)
 
     def old_run(self) -> Any:
         """AN OLD RED SEEN ONLY NOW (audit #7 surfaces a rarely run workflow): verified by a fresh run, or fixed."""

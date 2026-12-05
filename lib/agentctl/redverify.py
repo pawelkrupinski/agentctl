@@ -9,6 +9,7 @@ from agentctl.runsigs import name_causes
 from agentctl.redrecord import red_what, snap_latest
 from agentctl.redfixcheck import fix_reaches_red
 from agentctl.redopen import red_open
+from agentctl.redmissingdata import lacked_data
 from agentctl.redfixbetween import fix_between, run_workflows
 from agentctl.ports import InboxSink, RunsReader
 
@@ -22,6 +23,8 @@ def _main_verify_due(it: Any, repo: Any, t: Any) -> bool:
     d = it["data"]
     if d.get("gate") or it["state"] not in RED_MAIN_VERIFY_STATES or not repo:
         return False
+    if lacked_data(d):
+        return False  # a replay of a recording that lacked data fails the same way: the new recording's verify proves the fix
     if (d.get("fix") or {}).get("status") == "landed":
         return False  # its own landed fix's verify (redpending.FixPending) is on its way
     mv = d.get("main_verify") or {}
