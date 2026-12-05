@@ -31,11 +31,6 @@ def log_lacks_data(log: str | None) -> bool:
     return bool(log and MISSING_DATA_LOG.search(log))
 
 
-def lacked_data(d: dict[str, Any]) -> bool:
-    """The red's newest run was read as lacking data (red_missing_data kept the verdict on the red, per run)."""
-    return bool(d.get("missing_data") and d.get("missing_data_run") == (d.get("last_run") or {}).get("databaseId"))
-
-
 def pin_window(now: float) -> bool:
     """Record scrape fixtures' own weekly-pin rule (its `weekly` step: `%u%H` from 712 to 111, UTC): Sunday 12:00 to
     Monday 12:00 holds the week's one pinning recording."""
@@ -77,29 +72,38 @@ def _lacks_data(i: RedStepItem, run_id: Any, read_log: Callable[[str, Any], str 
     return lacks
 
 
-def red_missing_data(i: RedStepItem, read_log: Callable[[str, Any], str | None] = read_failure) -> list[str] | None:
-    """A red open for a fixer whose workflow has an `on_missing_data` row and whose run lacked data: a new run of that
-    workflow (a fresh recording), or a wait when one is running or was just sent. None: not this case, an ordinary red."""
+def _recording_wanted(i: RedStepItem, read_log: Callable[[str, Any], str | None]) -> str | None:
+    """The workflow to dispatch for red i, when it is open for a fixer, its workflow's row names one and its newest run
+    lacked data; else None."""
     if not (i.st in ("red", "offered") and not i.live and not i.fix and not i.block):
         return None
     target = red_workflow_policy(i.repo, i.d.get("workflow"))["on_missing_data"]
     run_id = (i.d.get("last_run") or {}).get("databaseId")
-    if not (target and run_id and _lacks_data(i, run_id, read_log)):
+    return target if target and run_id and _lacks_data(i, run_id, read_log) else None
+
+
+def _send_recording(i: RedStepItem, target: str, path: str) -> list[str] | None:
+    """Dispatch `target` (file `path`) on main and park the red awaiting its verify; None when the forge refused."""
+    inputs = {"pin-hermetic": "true" if pin_window(i.t) else "false"}
+    refused = post_dispatch(i.o_r, path, target, inputs, sha="", agent="red missing data",
+                            purpose=f"a fresh recording for {red_what(i.d)}, which lacked data")
+    if refused:
         return None
-    path, txt = workflow_file_of(i.repo, f"{remote()}/main", target)
-    if not (path and "workflow_dispatch" in txt):
+    i.store.meta_set(f"missing-data-record:{target}", i.t)
+    line = f"dispatched {target} on main with {inputs}: a new recording, not a replay of the one {red_what(i.d)} lacked data in"
+    return _park(i, f"{red_what(i.d)} lacked data: {line}", line)
+
+
+def red_missing_data(i: RedStepItem, read_log: Callable[[str, Any], str | None] = read_failure) -> list[str] | None:
+    """A red open for a fixer whose workflow has an `on_missing_data` row and whose run lacked data: a new run of that
+    workflow (a fresh recording), or a wait when one is running or was just sent. None: not this case, an ordinary red
+    (also when the dispatch was refused: a fixer decides)."""
+    target = _recording_wanted(i, read_log)
+    path, txt = workflow_file_of(i.repo, f"{remote()}/main", target) if target else (None, "")
+    if not (target and path and "workflow_dispatch" in txt):
         return None
     last_at = i.store.meta_get(f"missing-data-record:{target}")
     # listing: the workflow's newest 10 runs; an undecided one older than that cannot be a recording still being judged
     running = in_flight_run(i.runs.main_runs(i.o_r, os.path.basename(path), limit=10))
     why = wait_reason(target, running, float(last_at) if last_at else None, i.t, knob_missing_data_debounce())
-    if why:
-        return _park(i, f"{red_what(i.d)} lacked data: {why}", why)
-    inputs = {"pin-hermetic": "true" if pin_window(i.t) else "false"}
-    refused = post_dispatch(i.o_r, path, target, inputs, sha="", agent="red missing data",
-                            purpose=f"a fresh recording for {red_what(i.d)}, which lacked data")
-    if refused:
-        return None  # the dispatch was refused: an ordinary red, a fixer decides
-    i.store.meta_set(f"missing-data-record:{target}", i.t)
-    line = f"dispatched {target} on main with {inputs}: a new recording, not a replay of the one {red_what(i.d)} lacked data in"
-    return _park(i, f"{red_what(i.d)} lacked data: {line}", line)
+    return _park(i, f"{red_what(i.d)} lacked data: {why}", why) if why else _send_recording(i, target, path)

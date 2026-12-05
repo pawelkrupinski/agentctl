@@ -96,16 +96,15 @@ def red_workflow_policies(repo: Optional[str], ref: Optional[str] = None) -> dic
     RED_WORKFLOWS_FILE at ref (main). on_missing_data names the workflow whose fresh run answers a red of this workflow
     that lacked data (the owner, 2026-12-05: a new recording, never a replay of the same one)."""
     txt = git(repo, "show", f"{ref or remote() + '/main'}:{RED_WORKFLOWS_FILE}", check=False).stdout if repo else ""
-    out = {}
-    for line in (txt or "").splitlines():
-        if not line.strip() or line.lstrip().startswith("#"):
-            continue
-        cols = [c.strip() for c in line.split("\t")]
-        cols += [""] * (5 - len(cols))
-        out[cols[0]] = {"verify_dispatch": cols[1].lower() == "yes",
-                        "replay": cols[2] if cols[2] not in ("", "-") else None, "why": cols[3],
-                        "on_missing_data": cols[4] if cols[4] not in ("", "-") else None}
-    return out
+    rows = (line for line in (txt or "").splitlines() if line.strip() and not line.lstrip().startswith("#"))
+    return dict(_policy_row([c.strip() for c in line.split("\t")]) for line in rows)
+
+
+def _policy_row(cols: list[str]) -> tuple[str, dict[str, Any]]:
+    """(workflow, its policy) of one RED_WORKFLOWS_FILE row; a column left out reads as `-`."""
+    cols = cols + [""] * (5 - len(cols))
+    return cols[0], {"verify_dispatch": cols[1].lower() == "yes", "replay": cols[2] if cols[2] not in ("", "-") else None,
+                     "why": cols[3], "on_missing_data": cols[4] if cols[4] not in ("", "-") else None}
 
 
 def red_workflows_on_main(repo: Optional[str], ref: Optional[str] = None) -> bool:

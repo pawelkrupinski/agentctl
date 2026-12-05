@@ -2,6 +2,7 @@
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
 import os
+from typing import Any
 from agentctl.govpool import json
 from agentctl.clock import epoch_now
 from agentctl.core import remote
@@ -33,7 +34,7 @@ def red_verify_dispatch(o_r, repo, workflow, sha, run_id=None):
     return f"dispatched {workflow} on main to verify {sha[:10]}" + (f" with {json.dumps(inputs)}" if inputs else "")
 
 
-def post_dispatch(o_r, path, workflow, inputs, *, sha, purpose, agent):
+def post_dispatch(o_r: str, path: str, workflow: str, inputs: dict[str, Any], *, sha: str, purpose: str, agent: str) -> str | None:
     """workflow's file `path` dispatched on main with inputs, and the dispatch recorded; None when sent, else the
     refusal's text (a red's verify and a missing-data red's new recording are both sent here)."""
     try:

@@ -6,10 +6,9 @@ from agentctl.redknobs import knob_red_main_verify_every
 from agentctl.core import git, remote
 from agentctl.workflowdispatch import red_verify_dispatch
 from agentctl.runsigs import name_causes
-from agentctl.redrecord import red_what, snap_latest
+from agentctl.redrecord import lacked_data, red_what, snap_latest
 from agentctl.redfixcheck import fix_reaches_red
 from agentctl.redopen import red_open
-from agentctl.redmissingdata import lacked_data
 from agentctl.redfixbetween import fix_between, run_workflows
 from agentctl.ports import InboxSink, RunsReader
 

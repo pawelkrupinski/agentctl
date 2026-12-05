@@ -762,7 +762,6 @@ mixed	lib/agentctl/waitloop.py:WaitLoop.run	7
 mixed	lib/agentctl/watchcmd.py:cmd_watch	6
 mixed	lib/agentctl/watchdogkick.py:kick_processor	7
 mixed	lib/agentctl/watchfinish.py:finish_watch	9
-mixed	lib/agentctl/workflowdispatch.py:red_verify_dispatch	9
 mixed	lib/agentctl/worktreefree.py:free_worktree	3
 mixed	lib/agentctl/worktreefree.py:process_session	6
 mixed	lib/agentctl/worktreefree.py:stop_session_holders	5

@@ -15,6 +15,11 @@ def snap_latest(snap: dict[str, Any] | None, workflow: Any) -> dict[str, Any]:
     return ((snap or {}).get("latest") or {}).get(workflow) or {}
 
 
+def lacked_data(d: dict[str, Any]) -> bool:
+    """The red's newest run was read as lacking data (red_missing_data kept the verdict on the red, per run)."""
+    return bool(d.get("missing_data") and d.get("missing_data_run") == (d.get("last_run") or {}).get("databaseId"))
+
+
 def red_lease(key: str) -> str:
     return f"red/{key}"
 
