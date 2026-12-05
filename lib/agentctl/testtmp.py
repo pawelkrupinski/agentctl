@@ -42,11 +42,15 @@ def _suite_root_in_use(p: str, t: float) -> bool:
     return t - newest <= TEST_TMP_MAX_AGE
 
 
+def _age_limit(p: str) -> int:
+    """How old a leftover may be before the sweep takes it: a pre-push's dir is held longer."""
+    return PREPUSH_TMP_MAX_AGE if os.path.basename(p).startswith("agentctl-prepush.") else TEST_TMP_MAX_AGE
+
+
 def _sweepable(p: str, t: float, suite_root: bool) -> bool:
     """A real directory past TEST_TMP_MAX_AGE (a pre-push's, PREPUSH_TMP_MAX_AGE) -- and, a suite root, not in use."""
-    limit = PREPUSH_TMP_MAX_AGE if os.path.basename(p).startswith("agentctl-prepush.") else TEST_TMP_MAX_AGE
     try:
-        if not os.path.isdir(p) or os.path.islink(p) or t - os.lstat(p).st_mtime <= limit:
+        if not os.path.isdir(p) or os.path.islink(p) or t - os.lstat(p).st_mtime <= _age_limit(p):
             return False
     except OSError:
         return False
