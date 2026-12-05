@@ -41,6 +41,10 @@ class ReportHolders:
     def state_of(self, name: str, run: dict[str, Any]) -> Any:
         return self.states.get((name, run.get("databaseId")))
 
+    def keys_of(self, name: str, run: dict[str, Any]) -> list[str]:
+        """The keys of the run's open reds (none for a run proven fixed or unheld)."""
+        return list((self.state_of(name, run) or {}).get("keys") or [])
+
     def short_of(self, name: str, run: dict[str, Any]) -> str:
         """The red's state in one word, `?` when nobody holds it."""
         st = self.state_of(name, run)

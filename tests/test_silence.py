@@ -88,6 +88,21 @@ class SilencedDecisionTest(SilenceBase):
         self.project(later)
         self.assertEqual([e for e in A.inbox_entries() if e.get("audience") == "owner" and e["id"].endswith(f"ev{later['seq']}-red-ask")], [])
 
+    def test_the_unread_owner_count_of_the_status_line_leaves_out_a_silenced_reds_entry(self):
+        self.project(next(e for e in self.owner_events() if "WAITING ON YOU" in e["refs"]["verdict"]))
+        args = argparse.Namespace(ids=[], unread=True, audience="owner", count=True, limit=0, ack=False, json=False, verbose=False)
+
+        def count():
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                A.cmd_inbox(args, self.st)
+            return out.getvalue().strip()
+        self.assertEqual(count(), "1")
+        self._silence(None)
+        self.assertEqual(count(), "0")
+        self.unsilence()
+        self.assertEqual(count(), "1")
+
     def test_the_owner_surfaces_it_again_when_the_silence_expires(self):
         self._silence(3600)
         self.assertEqual(self.asks(), [])
@@ -152,7 +167,7 @@ class SilenceNeverTouchesTheGateTest(SilenceBase):
                 with open(os.path.join(LIB, name)) as source:
                     if re.search(r"^from agentctl\.silenceread import", source.read(), re.M):
                         importers.add(name[:-3])
-        self.assertEqual(importers, {"ask", "alertroute", "inboxcli", "tickstate", "statusreds", "cliops"}, "a new reader of the silences must be a NOTIFICATION path; "
+        self.assertEqual(importers, {"ask", "alertroute", "inboxcli", "tickstate", "statusreds", "cliops", "gateline"}, "a new reader of the silences must be a NOTIFICATION path; "
                                                            "say so here, never the gate, landing, Fixes-Red or a refusal")
 
     def core_repo(self):

@@ -2412,3 +2412,47 @@ class RekeyedOpeningTest(unittest.TestCase):
         other = {"opened_at": 1000.0, "opened_run": {"headSha": "a" * 40}}
         merged = A.red_import_history(into, other)
         self.assertEqual((merged["opened_at"], merged["opened_run"]), (1000.0, {"headSha": "a" * 40}))
+
+
+class SilencedGateLineTest(ReOfferBase):
+    """`status --line` is the gate line the tick publishes (gateline.publish_gate_line): a red the owner silenced
+    (silence.py) is not in its `reds:` text and is counted ("N silenced"); the gate text is the same either way."""
+
+    def line(self, silenced=()):
+        return A.ci_why(MOVIES, summary=True, snap=A.ci_state_load(MOVIES, A.epoch_now()), repo=self.r.path, store=A.process_store(), runs=case_context().runs,
+                        clock=case_context().clock, retired=case_context().caches.retired, missing_row_said=case_context().caches.missing_row_said,
+                        never_green_at=case_context().caches.never_green_at, silenced=silenced)[1]
+
+    def published(self):
+        """The line as the tick publishes it: gateline reads the silences itself, from the store, at the snapshot's time."""
+        snap = A.ci_state_load(MOVIES, A.epoch_now())
+        A.publish_gate_line(MOVIES, snap, self.r.path, A.process_store(), clock=case_context().clock, retired=case_context().caches.retired,
+                            missing_row_said=case_context().caches.missing_row_said, never_green_at=case_context().caches.never_green_at,
+                            runs=case_context().runs)
+        return A.state_read()["summary"]["line"]
+
+    def silence(self, key, started=None, secs=3600):
+        """Silenced from `started` (default: now) for secs: a start long ago is a silence that has expired."""
+        now = A.epoch_now() if started is None else started
+        self.assertEqual(A.silence_set(self.st, key, secs, "its fix is underway", "tester", now)["state"], "silenced")
+
+    def test_a_silenced_outside_red_leaves_the_line_and_is_counted_and_returns_when_it_expires(self):
+        key = self.outside_capture_red()["data"]["key"]
+        before = self.line()
+        self.assertIn("reds: Identity capture #2104", before)
+        self.silence(key)
+        gate_text = before.split(" · ")[0]
+        self.assertEqual(self.published(), f"{gate_text} · 1 silenced", "no reds text, no `no reds`, the count")
+        self.assertNotIn("Identity capture", self.published())
+        self.silence(key, started=A.epoch_now() - 7200)  # the silence ended: the same publish shows the red again
+        self.assertEqual(self.published(), before)
+
+    def test_the_gate_text_is_unchanged_by_a_silence(self):
+        key = self.outside_capture_red()["data"]["key"]
+        plain = self.line()
+        self.silence(key)
+        self.assertEqual(self.published().split(" · ")[0], plain.split(" · ")[0])
+        full = A.ci_why(MOVIES, snap=A.ci_state_load(MOVIES, A.epoch_now()), repo=self.r.path, store=A.process_store(), runs=case_context().runs,
+                        clock=case_context().clock, retired=case_context().caches.retired, missing_row_said=case_context().caches.missing_row_said,
+                        never_green_at=case_context().caches.never_green_at)[1]
+        self.assertIn("Identity capture: RED", full, "the full report still lists it")

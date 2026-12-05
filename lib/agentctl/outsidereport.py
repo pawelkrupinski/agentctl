@@ -1,7 +1,7 @@
 # agentctl, part `outsidereport`: ci-why's reds outside the gate: the runs of the workflows no push waits for
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
-from typing import Any, Optional
+from typing import Any, Collection, Optional
 from agentctl.timefmt import age_since
 from agentctl.repos import gated_repo
 from agentctl.ciruns import CiRuns
@@ -12,6 +12,11 @@ from agentctl.outsideflows import outside_gate
 from agentctl.ask import clean_cut
 from agentctl.reportholders import ReportHolders, Row
 from agentctl.redblockcauses import CRASH_LOOP_CAUSE, DECISION_CAUSE
+
+
+def hushed(others: list[Row], holders: ReportHolders, silenced: Collection[str]) -> list[Row]:
+    """The outside rows whose every open red the owner silenced: they stay in the full report, never in the owner's line."""
+    return [o for o in others if (ks := holders.keys_of(o[0], o[1])) and all(k in silenced for k in ks)]
 
 
 def outside_runs(o_r: str, snap: Optional[dict[str, Any]], *, runs: CiRuns) -> tuple[list[Row], Any]:
@@ -42,7 +47,8 @@ def outage_line(cause: str, until: Any, names: list[str], ask: tuple[Any, Any]) 
 class OutsideReport:
     """The runs outside the gate, sorted: proven fixed (no red), red, and never green on main (untracked)."""
 
-    def __init__(self, o_r: str, others: list[Row], others_err: Any, holders: ReportHolders, *, runs: CiRuns, clock: Clock, retired: dict[Any, Any]) -> None:
+    def __init__(self, o_r: str, others: list[Row], others_err: Any, holders: ReportHolders, *, runs: CiRuns, clock: Clock, retired: dict[Any, Any],
+                 silenced: Collection[str] = ()) -> None:
         self.others_err = others_err
         self.holders = holders
         self.clock = clock
@@ -50,6 +56,8 @@ class OutsideReport:
         reds = [o for o in others if o not in proven and not red_run_retired(o_r, o[0], o[1], runs=runs, clock=clock, retired=retired)]
         never = [o for o in reds if (o[0], o[1].get("databaseId")) in holders.untracked]  # never green on main: untracked
         self.proven, self.others, self.never = proven, [o for o in reds if o not in never], never
+        self.silenced = hushed(self.others, holders, silenced)  # told to the owner nowhere (silence.py), shown in the full report
+        self.silenced_keys = sorted({k for o in self.silenced for k in holders.keys_of(o[0], o[1])})
 
     def _proven_fixed(self, o: Row) -> bool:
         """A RUN ITS CALLERS PROVED FIXED is no red, though it stays its callable-only workflow's newest run on main for
@@ -85,7 +93,7 @@ class OutsideReport:
         """The reds outside the gate, ONE line per outage naming the reds it blocks."""
         reds: list[str] = []
         causes: dict[str, tuple[Any, list[str], tuple[Any, Any]]] = {}
-        for name, r, _since, _count in self.others:
+        for name, r, _since, _count in (o for o in self.others if o not in self.silenced):
             st = self.holders.state_of(name, r)
             cause = outage_cause(st)
             if cause:

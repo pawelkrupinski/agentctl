@@ -30,7 +30,7 @@ def _active_view(store: Any, its: list[dict[str, Any]]) -> dict[str, Any]:
     blk = red_block_of(it, store) if it["state"] == "blocked-external" else None
     ask = red_ask(it, blk)
     return {"state": it["state"], "text": text + more, "short": short, "cause": it["data"].get("cause"),
-            "until": (blk or {}).get("until"), "ask": ask["q"] if ask else None, "ask_how": ask["how"] if ask else None}
+            "keys": sorted(x["data"]["key"] for x in its), "until": (blk or {}).get("until"), "ask": ask["q"] if ask else None, "ask_how": ask["how"] if ask else None}
 
 
 def red_view_of_units(store: Any, units: Any) -> dict[Any, dict[str, Any]]:

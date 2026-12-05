@@ -57,7 +57,7 @@ def cmd_inbox(a: argparse.Namespace, store: Any) -> int:
         return 0
     if a.ids[:1] == ["wait"]:
         return inbox_wait_command(a, store)
-    entries = inbox_matches(a)
+    entries = inbox_matches(a, attempt(lambda: silenced_red_items(store, epoch_now()), frozenset(), catch=(Exception,)))
     if getattr(a, "count", False):  # every match: a count capped by the listing's --limit read "30 unread" for 44
         print(len(entries))
         return 0
@@ -78,12 +78,13 @@ def inbox_wait_command(a: argparse.Namespace, store: Any) -> int:
                       silenced=lambda now: attempt(lambda: silenced_red_items(store, now), frozenset(), catch=(Exception,)))
 
 
-def inbox_matches(a: argparse.Namespace) -> list[dict[str, Any]]:
-    """The inbox entries the audience, the ids and `--unread` of the command line select, oldest first."""
+def inbox_matches(a: argparse.Namespace, silenced: frozenset[str] = frozenset()) -> list[dict[str, Any]]:
+    """The inbox entries the audience, the ids and `--unread` of the command line select, oldest first. `--unread` leaves
+    out the entries of the items the owner silenced (silence.py): they are not his to read while it lasts."""
     entries = entries_of_audience(inbox_entries(), getattr(a, "audience", None))
     if a.ids:
         entries = [e for e in entries if entry_named_by(e, a.ids)]
-    return [e for e in entries if not e["read"]] if a.unread else entries
+    return [e for e in entries if not e["read"] and e.get("item") not in silenced] if a.unread else entries
 
 
 def entry_named_by(e: dict[str, Any], ids: list[str]) -> bool:
