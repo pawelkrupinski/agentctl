@@ -9,6 +9,7 @@ from agentctl.tokensocket import token_sock_path
 
 
 TEST_TMP_MAX_AGE = 3600
+PREPUSH_TMP_MAX_AGE = 8 * 3600  # a pre-push's temp dir (hooks/pre-push): its governor wait (30 min) and its suite run (up to 4x its bound) can pass an hour
 
 
 def user_temp_dir() -> str:
@@ -42,9 +43,10 @@ def _suite_root_in_use(p: str, t: float) -> bool:
 
 
 def _sweepable(p: str, t: float, suite_root: bool) -> bool:
-    """A real directory past TEST_TMP_MAX_AGE -- and, a suite root, not in use."""
+    """A real directory past TEST_TMP_MAX_AGE (a pre-push's, PREPUSH_TMP_MAX_AGE) -- and, a suite root, not in use."""
+    limit = PREPUSH_TMP_MAX_AGE if os.path.basename(p).startswith("agentctl-prepush.") else TEST_TMP_MAX_AGE
     try:
-        if not os.path.isdir(p) or os.path.islink(p) or t - os.lstat(p).st_mtime <= TEST_TMP_MAX_AGE:
+        if not os.path.isdir(p) or os.path.islink(p) or t - os.lstat(p).st_mtime <= limit:
             return False
     except OSError:
         return False

@@ -133,6 +133,26 @@ class HostDifferencesTest(unittest.TestCase):
             self.assertEqual((os.path.isdir(dead), os.path.isdir(live), os.path.isdir(busy)), (False, True, True))
             self.assertEqual(n, 1)
 
+    def test_the_sweep_leaves_a_running_pre_pushs_temp_dir_for_hours_but_removes_it_when_forgotten(self):
+        """2026-12-05: a pre-push suite slowed by load 70-110 (governor wait plus a 2 h run) lost its agentctl-prepush.*
+        dir to the one-hour sweep mid-run (`tail: .../out: No such file`) and the push was refused with no test failing."""
+        import tempfile
+        with tempfile.TemporaryDirectory() as tmp:
+            user = os.path.join(tmp, "user")
+            running, forgotten, other = (os.path.join(user, n) for n in ("agentctl-prepush.run", "agentctl-prepush.old", "agentctl-x"))
+            for p in (running, forgotten, other):
+                os.makedirs(p)
+            now = A.epoch_now()
+            for p, age in ((running, 3 * 3600), (forgotten, 2 * A.PREPUSH_TMP_MAX_AGE), (other, 3 * 3600)):
+                os.utime(p, (now - age, now - age))
+            saved = A.user_temp_dir
+            A.user_temp_dir = lambda: user
+            try:
+                A.sweep_test_temp(tmp_root=tmp)
+            finally:
+                A.user_temp_dir = saved
+            self.assertEqual([os.path.isdir(p) for p in (running, forgotten, other)], [True, False, False])
+
     def test_a_garbled_knob_falls_back_to_its_default(self):
         os.environ["AGENTCTL_WATCH_POLL"] = "sixty"
         try:
