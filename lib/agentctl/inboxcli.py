@@ -12,7 +12,7 @@ from agentctl.alertroute import alert_condition_audience, alert_red_audience
 from agentctl.inboxacknowledge import entries_of_audience, inbox_acknowledge
 from agentctl.inboxwait import inbox_wait
 from agentctl.core import attempt
-from agentctl.silence import silenced_keys, silenced_red_items
+from agentctl.silenceread import not_silenced, silenced_keys, silenced_red_items
 from agentctl.redview import red_view
 from agentctl.inboxdir import inbox_dir, inbox_entries
 
@@ -26,7 +26,8 @@ def escalated_now(store):
     st = store
     out = []
     t = epoch_now()
-    for it in st.items("red", ["offered", "fix-pending"]):  # only what is the OWNER's (THE ALERT MODEL, alerts.py)
+    silenced = silenced_keys(st, t)  # a red the owner silenced (silence.py) is not escalated to him
+    for it in not_silenced(st.items("red", ["offered", "fix-pending"]), silenced):  # only what is the OWNER's (THE ALERT MODEL, alerts.py)
         if it["level"] and alert_red_audience({"kind": "RED_UNCLAIMED"}, it, st, t) == "owner":
             out.append(("red", it, f"{red_what(it['data'])}: {red_view(st, it)[1]}"))
     for it in st.items("condition", ["open"]):

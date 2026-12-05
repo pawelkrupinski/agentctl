@@ -9,7 +9,7 @@ from agentctl.statusheader import status_run_url
 from agentctl.redunblock import block_verdict_note
 from agentctl.redview import red_view
 from agentctl.statuslogs import status_strip_lease
-from agentctl.silence import silence_note, silenced_keys
+from agentctl.silenceread import silence_note, silenced_keys
 
 
 def _red_view_text(st: Any, it: Any, t: Any) -> Any:

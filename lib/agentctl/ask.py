@@ -14,7 +14,7 @@ from agentctl.verdict import VerdictKind, parse_verdict, verdict_kind
 from agentctl.redownerblock import red_ask_route, red_decision_block
 from agentctl.askreddecide import red_decide
 from agentctl.ports import RunsReader
-from agentctl.silence import silenced_keys
+from agentctl.silenceread import silenced_keys
 
 
 def clean_cut(text, n=60):
@@ -145,7 +145,7 @@ def red_owner_reminders(store, t):
     return [line for line in told if line]
 
 
-def owner_asks(store, now):
+def owner_asks(store: Any, now: float) -> list[dict[str, Any]]:
     """THE OWNER'S PENDING DECISIONS, structured (state.json `asks`, written by every tick's snapshot): one row per
     owner block whose question has been TOLD (n >= 1; a held question is not the owner's yet) -- {block, keys, reds,
     category, q, how, until, since}. Read from the reds and their block leases, never from text: an inbox entry or an

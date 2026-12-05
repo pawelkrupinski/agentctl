@@ -14,7 +14,7 @@ from agentctl.redrepos import red_family
 from agentctl.statemachines import machine_state
 from agentctl.redrecord import lease_is_live, red_lease
 from agentctl.owners import owner_alive
-from agentctl.silence import silenced_red_items
+from agentctl.silenceread import silenced_red_items
 from agentctl.watchknobs import knob_alert_after, knob_alert_red_owner_level
 
 

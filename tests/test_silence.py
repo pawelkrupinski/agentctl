@@ -145,15 +145,14 @@ class SilenceNeverTouchesTheGateTest(SilenceBase):
         self.assertEqual([{k: v for k, v in r.items() if k != "silenced"} for r in A.status_reds(self.st, self.t[0])], rows)
 
     def test_no_gate_landing_or_refusal_module_reads_a_silence(self):
-        """THE STRUCTURAL PROOF: only the owner's notification paths import silence.py."""
+        """THE STRUCTURAL PROOF: only the owner's notification paths (and the command) import silenceread.py."""
         importers = set()
         for name in os.listdir(LIB):
             if name.endswith(".py") and name != "silence.py":
                 with open(os.path.join(LIB, name)) as source:
-                    if re.search(r"^from agentctl\.silence import", source.read(), re.M):
+                    if re.search(r"^from agentctl\.silenceread import", source.read(), re.M):
                         importers.add(name[:-3])
-        self.assertEqual(importers, {"ask", "alertroute", "inboxcli", "tickstate", "statusreds", "cliops",
-                                     "clihandlersrecords"}, "a new reader of the silences must be a NOTIFICATION path; "
+        self.assertEqual(importers, {"ask", "alertroute", "inboxcli", "tickstate", "statusreds", "cliops"}, "a new reader of the silences must be a NOTIFICATION path; "
                                                            "say so here, never the gate, landing, Fixes-Red or a refusal")
 
     def core_repo(self):

@@ -8,7 +8,7 @@ from agentctl.redask import OWNER_CAUSES
 from agentctl.red import RED_HELP
 from agentctl.govclass import GOV_CLASSES
 from agentctl.dispatchcmd import DISPATCH_HELP
-from agentctl.silence import SILENCE_DEFAULT, SILENCE_MAX
+from agentctl.silenceread import SILENCE_DEFAULT, SILENCE_MAX
 from agentctl.timefmt import parse_duration
 
 # a parser's subcommands, as argparse's add_subparsers returns them (its class is private: the name is typeshed's)

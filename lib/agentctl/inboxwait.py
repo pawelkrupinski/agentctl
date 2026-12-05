@@ -16,6 +16,11 @@ from agentctl.inboxdir import inbox_dir, inbox_entries
 SILENCE_REFRESH = 30  # s between reads of the silences while the inbox itself is quiet: an expiry or an unsilence shows within it
 
 
+def read_due(inbox_changed: bool, since_read: float) -> bool:
+    """Whether the inbox is read again: it changed, or the silences it is filtered by may have."""
+    return inbox_changed or since_read >= SILENCE_REFRESH
+
+
 def no_silences(now: float) -> frozenset[str]:
     return frozenset()
 
@@ -46,7 +51,7 @@ def inbox_wait(kinds=None, since_ack=False, timeout=0, verbose=False, forever=Fa
     t0, seen, printed, read_at = wall_epoch(), None, set(), 0.0
     while True:
         stamp, now = inbox_stamp(d), wall_epoch()
-        if stamp != seen or now - read_at >= SILENCE_REFRESH:
+        if read_due(stamp != seen, now - read_at):
             seen, read_at = stamp, now
             hits = unread_hits(want, owner_any, auds, silenced(now))
             if forever:

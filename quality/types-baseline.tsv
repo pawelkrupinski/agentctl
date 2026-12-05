@@ -3,9 +3,9 @@
 # lands only in a commit carrying the kind's trailer (`Typing:`). CLAUDE.md, "The ratchets".
 limit	pyright-errors	0
 pyright-errors	alertclear	19
-pyright-errors	alertroute	51
+pyright-errors	alertroute	50
 pyright-errors	alerts	76
-pyright-errors	ask	38
+pyright-errors	ask	35
 pyright-errors	authorliveness	10
 pyright-errors	backfillexact	1
 pyright-errors	backlogselect	2

@@ -11,7 +11,7 @@ from agentctl.coderestart import start_rev
 from agentctl.changekind import HOLD_SHOWN
 from agentctl.changerows import change_rows
 from agentctl.ask import owner_asks
-from agentctl.silence import silence_note, silenced_keys
+from agentctl.silenceread import silence_note, silenced_keys
 from agentctl.revertnotes import revert_brief
 
 
@@ -25,7 +25,8 @@ def _brief(i: Any, silences: dict[str, Any] | None = None) -> dict[str, Any]:
     owner silenced) the note saying until when, by whom and why: still shown, only not told."""
     data = i["data"] or {}
     hold = {"hold": data["hold"].get("why")} if i["state"] in HOLD_SHOWN and data.get("hold") else {}
-    silence = (silences or {}).get(data.get("key"))
+    key = data.get("key")
+    silence = (silences or {}).get(key) if key else None
     return {"id": i["id"], "state": i["state"], "deadline": i["deadline"], "level": i["level"],
             "worktree": data.get("worktree"), **hold, **({"silenced": silence_note(silence)} if silence else {})}
 
