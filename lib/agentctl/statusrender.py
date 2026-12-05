@@ -18,7 +18,8 @@ def item_line(r: Dict[str, Any], t: float) -> str:
     return (f"  {r['id']}  {r['state']}  deadline in {int((r['deadline'] - t) // 60)} min"
             + (f"  (level {r['level']})" if r.get("level") else "")
             + (f"  held: {r['hold']}" if r.get("hold") else "")
-            + (f"  {r['cycle']}" if r.get("cycle") else ""))
+            + (f"  {r['cycle']}" if r.get("cycle") else "")
+            + (f"  [{r['silenced']}]" if r.get("silenced") else ""))
 
 
 def render_status(h: dict[str, Any], t: float) -> str:

@@ -9,6 +9,7 @@ from agentctl.statusheader import status_run_url
 from agentctl.redunblock import block_verdict_note
 from agentctl.redview import red_view
 from agentctl.statuslogs import status_strip_lease
+from agentctl.silence import silence_note, silenced_keys
 
 
 def _red_view_text(st: Any, it: Any, t: Any) -> Any:
@@ -32,6 +33,7 @@ def _red_note(st: Any, it: Any, t: Any, lease: Any) -> Any:
 def status_reds(st: Any, t: Any, repo: Any = None) -> Any:
     """Every open red: its machine state, its run, its holder and when the hold lapses, its last note."""
     leases = {r["name"]: r for r in st.list("red/")}
+    silences = silenced_keys(st, t)
     out = []
     for it in sorted(red_active(st).values(), key=lambda i: (not i["data"].get("gate"), i["entered_at"])):
         d = it["data"]
@@ -48,7 +50,7 @@ def status_reds(st: Any, t: Any, repo: Any = None) -> Any:
                     "deadline": it["deadline"], "level": it.get("level"), "lease": lease,
                     "fix": d.get("fix"), "attempts": d.get("attempts"), "family": red_family(d),
                     "note": _red_note(st, it, t, lease),
-                    "what": red_what(d),
+                    "what": red_what(d), "silenced": silence_note(silences[key]) if key in silences else None,
                     "history": _history_tail(d)})
     return out
 

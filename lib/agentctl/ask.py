@@ -14,6 +14,7 @@ from agentctl.verdict import VerdictKind, parse_verdict, verdict_kind
 from agentctl.redownerblock import red_ask_route, red_decision_block
 from agentctl.askreddecide import red_decide
 from agentctl.ports import RunsReader
+from agentctl.silence import silenced_keys
 
 
 def clean_cut(text, n=60):
@@ -47,10 +48,13 @@ def red_ask_line(d, ask, n=0):
             + (f" -- auto-clears when {ask['until']}" if ask.get("until") else ""))
 
 
-def ask_groups(store: Any) -> dict[str, list[Any]]:
-    """{block name: [(red item, its ask)] by item id} of the owner blocks holding a red with an owner-only question."""
+def ask_groups(store: Any, silenced: Any) -> dict[str, list[Any]]:
+    """{block name: [(red item, its ask)] by item id} of the owner blocks holding a red with an owner-only question,
+    but for the reds `silenced` (a silence.silenced_keys read) names: a silenced red is not put to the owner."""
     groups = {}
     for it in store.items("red", ["blocked-external"]):
+        if it["data"].get("key") in silenced:
+            continue
         b = red_block_of(it, store)
         ask = red_ask(it, b)
         if ask:
@@ -137,18 +141,19 @@ def red_owner_reminders(store, t):
     laptop's projector makes ONE inbox entry and its notifier one notification -- then reminded at ask_interval by a
     notification alone, until it lapses (its probe, the owner's answer, the red verified or cleared). ONE per block: a
     cause holding several reds asks once, naming them all (on its first red; the others carry the same record)."""
-    told = (remind_block(store, members, t) for members in ask_groups(store).values())
+    told = (remind_block(store, members, t) for members in ask_groups(store, silenced_keys(store, t)).values())
     return [line for line in told if line]
 
 
-def owner_asks(store):
+def owner_asks(store, now):
     """THE OWNER'S PENDING DECISIONS, structured (state.json `asks`, written by every tick's snapshot): one row per
     owner block whose question has been TOLD (n >= 1; a held question is not the owner's yet) -- {block, keys, reds,
     category, q, how, until, since}. Read from the reds and their block leases, never from text: an inbox entry or an
     issue QUOTING "WAITING ON YOU" is no decision (2026-11-19: the movies owner-decisions hook put an old issue's quote
-    of a red's question to the owner as a pending decision). Only an ask naming an OWNER_ONLY category (red_ask)."""
+    of a red's question to the owner as a pending decision). Only an ask naming an OWNER_ONLY category (red_ask), and
+    never a red the owner silenced (silence.py: it is back, from the next tick, when the silence ends)."""
     out = []
-    for name, members in sorted(ask_groups(store).items()):
+    for name, members in sorted(ask_groups(store, silenced_keys(store, now)).items()):
         if not any(int((m[0]["data"].get("ask") or {}).get("n") or 0) >= 1 for m in members):
             continue
         ask = members[0][1]

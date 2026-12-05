@@ -11,6 +11,7 @@ from agentctl.coderestart import start_rev
 from agentctl.changekind import HOLD_SHOWN
 from agentctl.changerows import change_rows
 from agentctl.ask import owner_asks
+from agentctl.silence import silence_note, silenced_keys
 from agentctl.revertnotes import revert_brief
 
 
@@ -19,12 +20,14 @@ def _open_items(st: Any, typ: str) -> list[Any]:
     return [i for i in st.items(typ) if typ in MACHINES and not machine_state(typ, i["state"]).terminal]
 
 
-def _brief(i: Any) -> dict[str, Any]:
-    """One open item as the snapshot shows it: its state, deadline, level, worktree and (a held one's) why."""
+def _brief(i: Any, silences: dict[str, Any] | None = None) -> dict[str, Any]:
+    """One open item as the snapshot shows it: its state, deadline, level, worktree, (a held one's) why and (a red the
+    owner silenced) the note saying until when, by whom and why: still shown, only not told."""
     data = i["data"] or {}
     hold = {"hold": data["hold"].get("why")} if i["state"] in HOLD_SHOWN and data.get("hold") else {}
+    silence = (silences or {}).get(data.get("key"))
     return {"id": i["id"], "state": i["state"], "deadline": i["deadline"], "level": i["level"],
-            "worktree": data.get("worktree"), **hold}
+            "worktree": data.get("worktree"), **hold, **({"silenced": silence_note(silence)} if silence else {})}
 
 
 def _snapshot_items(st: Any) -> dict[str, list[Any]]:
@@ -34,12 +37,12 @@ def _snapshot_items(st: Any) -> dict[str, list[Any]]:
 
 
 def tick_snapshot(rows: list[Any], items: dict[str, list[Any]], asks: list[Any], hold: dict[str, Any] | None,
-                  t: float, version: str, rev: Any) -> dict[str, Any]:
+                  t: float, version: str, rev: Any, silences: dict[str, Any]) -> dict[str, Any]:
     """The tick's part of state.json, from what the round read: the open items briefed, the queue's rows split into
     waiting and queued, the hold, the owner's asks and the tick's own time and code version. Pure."""
     return dict(tick_at=t, version=version, rev=rev,
                 changes=[_brief(i) for i in items["change"]], batch=[_brief(i) for i in items["batch"]],
-                reds=[_brief(i) for i in items["red"]], conditions=[_brief(i) for i in items["condition"]],
+                reds=[_brief(i, silences) for i in items["red"]], conditions=[_brief(i) for i in items["condition"]],
                 reverts=[revert_brief(i) for i in items["revert"]],
                 asks=asks, hold=hold_row(hold),
                 waiting=[r["worktree"] for r in rows if r["state"] == "waiting"],
@@ -52,6 +55,6 @@ def write_snapshot(d: str, store: Any, restarts: dict[str, Any]) -> None:
     rows = change_rows(st)  # ONE QUEUE: the store's items, never a host's entry files
     t, version, rev = epoch_now(), code_version(), start_rev(restarts)
     items = _snapshot_items(st)
-    asks = owner_asks(st) if "red" in MACHINES else []  # THE OWNER'S PENDING DECISIONS (ask.py)
+    asks = owner_asks(st, t) if "red" in MACHINES else []  # THE OWNER'S PENDING DECISIONS (ask.py)
     hold = land_hold(st, t)
-    state_update(**tick_snapshot(rows, items, asks, hold, t, version, rev))
+    state_update(**tick_snapshot(rows, items, asks, hold, t, version, rev, silenced_keys(st, t)))

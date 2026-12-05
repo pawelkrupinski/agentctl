@@ -8,6 +8,8 @@ from agentctl.redask import OWNER_CAUSES
 from agentctl.red import RED_HELP
 from agentctl.govclass import GOV_CLASSES
 from agentctl.dispatchcmd import DISPATCH_HELP
+from agentctl.silence import SILENCE_DEFAULT, SILENCE_MAX
+from agentctl.timefmt import parse_duration
 
 # a parser's subcommands, as argparse's add_subparsers returns them (its class is private: the name is typeshed's)
 Subparsers: TypeAlias = "argparse._SubParsersAction[argparse.ArgumentParser]"
@@ -291,6 +293,19 @@ def add_park(sub: Subparsers) -> None:
 def add_unpark(sub: Subparsers) -> None:
     upk = sub.add_parser("unpark", help="release a parked worktree: the orphan rules apply again")
     upk.add_argument("worktree")
+
+
+def add_silence(sub: Subparsers) -> None:
+    sp = sub.add_parser("silence", help="mute a known red for the owner for a bounded time while it is fixed (`silence list`: those in force)",
+                        description=f"Notification only: a silenced red is not put to the owner (the owner-decisions hook, the owner inbox, "
+                                    f"reminders) and stays in `agentctl status` / `red status`; the red gate, landing and Fixes-Red never "
+                                    f"read it. Default {SILENCE_DEFAULT // 3600} h, at most {SILENCE_MAX // 3600} h (longer is refused); it "
+                                    f"surfaces again by itself.")
+    sp.add_argument("key", help="the red's key (`agentctl red status`), or `list`")
+    sp.add_argument("--for", dest="silence_for", type=parse_duration, metavar="DUR", help="90m, 2h (default 2h)")
+    sp.add_argument("--reason", help="why (required): shown beside the red in status")
+    up = sub.add_parser("unsilence", help="end a silence now: the red reaches the owner again")
+    up.add_argument("key")
 
 
 def add_reap(sub: Subparsers) -> None:

@@ -3,7 +3,7 @@
 
 import os
 import time
-from typing import Any
+from typing import Any, Callable
 from agentctl.clock import wall_epoch
 from agentctl.watchknobs import knob_inbox_poll
 from agentctl.inboxentry import inbox_kind
@@ -13,7 +13,15 @@ from agentctl.alerts import alert_index, alert_lock
 from agentctl.inboxdir import inbox_dir, inbox_entries
 
 
-def inbox_wait(kinds=None, since_ack=False, timeout=0, verbose=False, forever=False, audience="owner"):
+SILENCE_REFRESH = 30  # s between reads of the silences while the inbox itself is quiet: an expiry or an unsilence shows within it
+
+
+def no_silences(now: float) -> frozenset[str]:
+    return frozenset()
+
+
+def inbox_wait(kinds=None, since_ack=False, timeout=0, verbose=False, forever=False, audience="owner",
+               silenced: Callable[[float], frozenset[str]] = no_silences):
     """THE NOTIFIER: block until an unread entry of `kinds` exists, print it (every one there is), exit 0; 2 at the
     timeout. kinds None: WAIT_KINDS_DEFAULT, and every alert addressed to the owner whatever its kind (an issue's
     escalation is OTHER, and it is the owner's to act on).
@@ -25,7 +33,9 @@ def inbox_wait(kinds=None, since_ack=False, timeout=0, verbose=False, forever=Fa
     (a new entry is an os.replace into the directory, an ack a file in acked/). No forge, no git.
     forever: never exits; streams each such entry once, one line each, as it appears (one background task a session).
     audience (THE ALERT MODEL, alerts.py): only entries addressed to it -- the owner's by default; "all" every one. An
-    alert updated in place is streamed again only when it is SURFACED again (it became the owner's, a new tier)."""
+    alert updated in place is streamed again only when it is SURFACED again (it became the owner's, a new tier).
+    silenced: the items (`red:<id>`) the owner silenced at a time (silence.py): their entries are not hits while it
+    lasts; read at arming, when the inbox changes and every SILENCE_REFRESH s."""
     d = inbox_dir()
     os.makedirs(d, exist_ok=True)
     owner_any = kinds is None
@@ -33,12 +43,12 @@ def inbox_wait(kinds=None, since_ack=False, timeout=0, verbose=False, forever=Fa
     with alert_lock(d):
         alert_index(d)  # the first use migrates the backlog into the model: no flood
     poll = knob_inbox_poll()
-    t0, seen, printed = wall_epoch(), None, set()
+    t0, seen, printed, read_at = wall_epoch(), None, set(), 0.0
     while True:
-        stamp = inbox_stamp(d)
-        if stamp != seen:
-            seen = stamp
-            hits = unread_hits(want, owner_any, auds)
+        stamp, now = inbox_stamp(d), wall_epoch()
+        if stamp != seen or now - read_at >= SILENCE_REFRESH:
+            seen, read_at = stamp, now
+            hits = unread_hits(want, owner_any, auds, silenced(now))
             if forever:
                 stream_hits(hits, printed, verbose)
             elif hits:
@@ -76,10 +86,10 @@ def inbox_stamp(d: str) -> tuple[int, int] | None:
         return None
 
 
-def unread_hits(want: Any, owner_any: Any, auds: Any) -> list[dict[str, Any]]:
+def unread_hits(want: Any, owner_any: Any, auds: Any, silenced: frozenset[str] = frozenset()) -> list[dict[str, Any]]:
     """The unread entries of the audiences `auds` (None: all) that are of a wanted kind -- or, when any kind is wanted
-    (`owner_any`), addressed to the owner."""
-    return [e for e in inbox_entries() if not e["read"]
+    (`owner_any`), addressed to the owner -- but for those of a silenced item."""
+    return [e for e in inbox_entries() if not e["read"] and e.get("item") not in silenced
             and (auds is None or alert_audience(e) in auds)
             and ((e.get("kind") or inbox_kind(e.get("verdict"), e.get("final", True))) in want
                  or (owner_any and alert_audience(e) == "owner"))]

@@ -11,6 +11,8 @@ from agentctl.redrecord import red_what
 from agentctl.alertroute import alert_condition_audience, alert_red_audience
 from agentctl.inboxacknowledge import entries_of_audience, inbox_acknowledge
 from agentctl.inboxwait import inbox_wait
+from agentctl.core import attempt
+from agentctl.silence import silenced_keys, silenced_red_items
 from agentctl.redview import red_view
 from agentctl.inboxdir import inbox_dir, inbox_entries
 
@@ -53,7 +55,7 @@ def cmd_inbox(a: argparse.Namespace, store: Any) -> int:
             print(line)
         return 0
     if a.ids[:1] == ["wait"]:
-        return inbox_wait_command(a)
+        return inbox_wait_command(a, store)
     entries = inbox_matches(a)
     if getattr(a, "count", False):  # every match: a count capped by the listing's --limit read "30 unread" for 44
         print(len(entries))
@@ -65,13 +67,14 @@ def cmd_inbox(a: argparse.Namespace, store: Any) -> int:
     return 0
 
 
-def inbox_wait_command(a: argparse.Namespace) -> int:
+def inbox_wait_command(a: argparse.Namespace, store: Any) -> int:
     """`agentctl inbox wait [--kinds K,...] [--audience A,...] [--since-ack] [--timeout S] [--forever]`."""
     if a.ids[1:]:
         print("usage: agentctl inbox wait [--kinds K,...] [--audience A,...] [--since-ack] [--timeout S] [--forever]")
         return 2
     return inbox_wait(a.kinds, a.since_ack, a.timeout, a.verbose, getattr(a, "forever", False),
-                      audience=getattr(a, "audience", None) or "owner")
+                      audience=getattr(a, "audience", None) or "owner",
+                      silenced=lambda now: attempt(lambda: silenced_red_items(store, now), frozenset(), catch=(Exception,)))
 
 
 def inbox_matches(a: argparse.Namespace) -> list[dict[str, Any]]:

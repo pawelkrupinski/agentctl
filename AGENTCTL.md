@@ -1616,6 +1616,35 @@ never a page -- or `escalate` (the 6-h cap, nothing recorded: agentctl's bug, an
 hold: the tick's own recovery at its 24-h bound, the regeneration run again and the owner told once; never stuck). W1
 and WR read the same tables.
 
+### silence: a known red muted for the owner for a bounded time (2026-12-05)
+
+The owner's "silence something for 2h while it's fixed": a red whose fix is underway (Verify scrape recording's, from
+replays of an old broken recording) kept reaching him through the owner-decisions prompt, the owner inbox and the
+reminders.
+
+```
+~/bin/agentctl silence <red key> --reason "<why>" [--for 2h]   # default 2h, at most 4h (a longer --for is refused)
+~/bin/agentctl silence list                                     # each silence in force: key, until, who, why
+~/bin/agentctl unsilence <red key>                              # ends it now
+# the Verify scrape recording red:  ~/bin/agentctl silence bf6a6cd2728f --for 2h --reason "old-recording replays; fix in <change>"
+```
+
+- `<key>` is the red's own key (`red status`, the `keys` of a state.json ask, the id `agentctl decide` takes); an unknown
+  key and a missing `--reason` are refused.
+- **Silenced:** the red's ask leaves state.json's `asks` (so the movies owner-decisions hook injects nothing), its
+  reminders stop, its inbox entries are routed `info` and an owner entry already written is skipped by `inbox wait` and
+  the status line's `ESCALATED`. A decision block shared by several reds (a vault) is told while any of its reds is not silenced.
+- **Not silenced:** `status` and `red status` still list the red, marked `[silenced until HH:MM by <who>: <reason>]`.
+  **Notification only:** the red gate, landing refusals, gate rows, the fixers' dispatch and `Fixes-Red:` never read a
+  silence (`tests/test_silence.py` holds the red items byte for byte and lists the only modules importing `silence.py`).
+- **Ends:** at its time (the next tick's snapshot carries the ask again; a red that cleared meanwhile surfaces nothing),
+  or `unsilence` (the next tick, seconds). Silencing again replaces the one in force.
+- **The cap, 4 h:** twice the default. A fix underway lands or fails within a working session; a red needing longer is a
+  decision (`agentctl decide`) or a parked change (`agentctl park`), and a longer silence would hide a red nobody works on.
+- **Audit:** a silence is a store item (`silence`, machine in `silence.py`): its data holds who, when, why and until, and
+  each silence, replacement and unsilence is an `info` event (the store's event feed). There is no weekly exceptions
+  report in agentctl to list them in.
+
 ### issue: agentctl defects, filed (one agentctl editor)
 
 ```

@@ -10,7 +10,7 @@ from agentctl.waiting import WAITING_HELP
 from agentctl.remotestore import DEFAULT_STORE_URL, STORE_PORT
 from agentctl.cliops import (
     Subparsers, add_config, add_decide, add_dispatch, add_gov, add_inbox, add_issue, add_laptop, add_lease,
-    add_maintain, add_park, add_reap, add_recover, add_red, add_revert, add_status, add_supersede, add_unpark,
+    add_maintain, add_park, add_reap, add_recover, add_red, add_revert, add_silence, add_status, add_supersede, add_unpark,
     add_vault_retry)
 from agentctl.cliparserland import add_land
 from agentctl.sweepcmd import SWEEP_IDLE_DAYS
@@ -216,7 +216,7 @@ def add_checks(sub: Subparsers) -> None:
 COMMANDS = (add_wait, add_state, add_prepush_check, add_cleanup, add_ci_why, add_land, add_env, add_orphans,
             add_waiting, add_watch, add_sweep, add_store, add_github_app, add_tick, add_queue, add_checks, add_gov,
             add_laptop, add_lease, add_status, add_recover, add_inbox, add_decide, add_vault_retry, add_red, add_issue, add_revert,
-            add_dispatch, add_maintain, add_supersede, add_park, add_unpark, add_reap, add_config,
+            add_dispatch, add_maintain, add_supersede, add_park, add_unpark, add_silence, add_reap, add_config,
             add_timeline_commands)
 
 

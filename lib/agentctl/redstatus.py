@@ -18,7 +18,7 @@ def red_lines(reds: list[dict[str, Any]], verbose: bool) -> list[str]:
     out = [f"reds ({len(reds)} open):" if reds else "reds: none open"]
     for r in reds:
         out.append(f"  {r['state']:<16} {r['what']} {r['key']}" + (f" [{r['family']}]" if r.get("family") else "")
-                   + f": {r['text']}")
+                   + f": {r['text']}" + (f" [{r['silenced']}]" if r.get("silenced") else ""))
         if verbose:
             out += [f"      {h.get('at')} {h.get('holder')}: {str(h.get('outcome'))[:140]}" for h in r["history"]]
     return out
