@@ -1456,9 +1456,8 @@ parent passes and its end fails:
   over it -- because an old commit's drift script ignores a forced seed and replays its default (2026-11-01: four
   "parent" runs on 73f1dcfcbb replayed seed 2). Every row's verdict line names the seed it replayed (`[seed S]`); one
   that is not the pinned seed is NO VERDICT (a fresh fixer), never "the parent passes".
-  **A run that did not run the red's drift row is no boundary** (2026-12-03, movies' drift debounce and drift skip
-  gate: Identity takes on main leaves its takes-drift rows out of a run within 30 minutes of a green drift run, and a
-  country's when its footprint cannot reach them): a drift red's runs are read less every decided run whose jobs hold
+  **A run that did not run the red's drift row is no boundary** (2026-12-03, movies' drift debounce: Identity takes
+  on main leaves its takes-drift rows out of a run within 30 minutes of a green drift run): a drift red's runs are read less every decided run whose jobs hold
   none of the red's rows run to a verdict (`drift_judged_runs`, up to `DRIFT_BOUNDARY_READS` 12 job reads), so its
   range starts at the newest green run that RAN the row and spans every commit the left-out runs covered; none in
   reach is no blame. Its jobs unreadable: the red's own runs, as before.

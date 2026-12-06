@@ -106,9 +106,8 @@ def blame_kind(o_r, d):
 
 
 # THE DEBOUNCED DRIFT ROWS (movies 2026-12-03, identity-no-drift.md "The drift legs' cost"): Identity takes on main
-# leaves its takes-drift rows out of a run within 30 minutes of a green drift run (and the drift skip gate leaves out a
-# country's), so a run that decided may never have run the red's drift row. Such a run is no boundary of the red's
-# range: its green says nothing of the row, and its red is another check's. The red's range runs from the newest run
+# leaves its takes-drift rows out of a run within 30 minutes of a green drift run, so a run that decided
+# may never have run the red's drift row. Such a run is no boundary of the red's range: its green says nothing of the row, and its red is another check's. The red's range runs from the newest run
 # that RAN the row and passed, over every commit the left-out runs covered.
 DRIFT_BOUNDARY_READS = 12  # the decided runs whose jobs are read for the newest that ran the red's row
 
