@@ -7,7 +7,7 @@ from agentctl.checkmark import mark_checking, mark_tip
 from agentctl.checkbase import adopted_run, round_base
 from agentctl.checkhead import round_ended, round_head
 from agentctl.checkrefusal import tip_refused
-from agentctl.ports import InboxSink, TimeSource
+from agentctl.ports import CloneHold, InboxSink, TimeSource
 
 
 class RoundTree(NamedTuple):
@@ -20,12 +20,12 @@ class RoundTree(NamedTuple):
     commits: Any
 
 
-def round_start(st: Any, repo: str, d: str, e: dict[str, Any], i: int, clock: TimeSource, said: dict[Any, Any], *, inbox: InboxSink) -> int | RoundTree:
+def round_start(st: Any, repo: str, d: str, e: dict[str, Any], i: int, clock: TimeSource, said: dict[Any, Any], *, inbox: InboxSink, holding: CloneHold) -> int | RoundTree:
     """The round up to its checks: main fetched, the change rebased onto it (or its remote run adopted), refused for its
     blame or an unreplayed fix. The round's exit code when it is over (0: checked already, requeued, landed already;
     1: the change is rejected), else what its checks stand on."""
     mark_checking(st, d, e)
-    base = round_base(st, repo, d, e, clock, inbox=inbox)
+    base = round_base(st, repo, d, e, clock, inbox=inbox, holding=holding)
     if base is None:
         return 0
     rem = e.get("remote") or {}

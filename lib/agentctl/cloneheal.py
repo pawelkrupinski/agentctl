@@ -14,7 +14,7 @@ from agentctl.repos import server_repo
 from agentctl.clones import CORRUPT_GIT, clone_exclusive, clone_gated, clone_shared, clone_side, heal_enabled
 from agentctl.conditions import open_condition, recovery_recheck, run_probe
 from agentctl.serverclone import clean_clone_tmps, clone_into_temp, clone_verify, server_clone_remote
-from agentctl.ports import InboxSink
+from agentctl.ports import CloneHold, InboxSink
 
 
 def _clone_server_repo(repo: str) -> None:
@@ -51,11 +51,12 @@ def ensure_server_clone(repo: str | None, store: Any, registry: ConditionRegistr
 _clone_repairing = threading.Lock()
 
 
-def probe_clone_health(a):
+def probe_clone_health(a, holding: CloneHold = CloneHold.NOT_HELD):
     """The clone verifies and a fetch of main works. A fetch failing without a corruption signature (the network,
-    GitHub) cannot tell (None)."""
+    GitHub) cannot tell (None). `holding`: HELD when the caller holds the clone shared already (a check round's
+    re-queue opening this condition), never stored with the condition: its re-runs take the clone themselves."""
     repo = a.get("repo") or server_repo()
-    with clone_shared(repo):
+    with clone_shared(repo, holding):
         if not os.path.isdir(os.path.join(repo, ".git")):
             return False, f"no clone at {repo}"
         ok, detail = clone_verify(repo)

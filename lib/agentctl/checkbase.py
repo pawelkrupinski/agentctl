@@ -6,17 +6,18 @@ from agentctl.core import git, remote
 from agentctl.clones import fetch_main, note_clone_suspect
 from agentctl.queueinfra import FETCH_MAIN_FAILED, requeue_infra
 from agentctl.gitrepo import commit_known, is_ancestor
-from agentctl.ports import InboxSink, TimeSource
+from agentctl.ports import CloneHold, InboxSink, TimeSource
 
 
-def fetched_main(st: Any, repo: str, d: str, e: dict[str, Any], clock: TimeSource, *, inbox: InboxSink) -> str | None:
-    """origin/main's sha after a fetch; None when it failed (the change requeued: never checked on a stale main)."""
+def fetched_main(st: Any, repo: str, d: str, e: dict[str, Any], clock: TimeSource, *, inbox: InboxSink, holding: CloneHold) -> str | None:
+    """origin/main's sha after a fetch; None when it failed (the change requeued: never checked on a stale main).
+    `holding`: the check round's hold of the clone, passed on to the re-queue's clone probe."""
     fetched, ferr = fetch_main(repo)  # a corruption signature marks the clone for repair (clone_heal_tick)
     if fetched:
         return git(repo, "rev-parse", f"{remote()}/main").strip()
     last = (ferr.strip().splitlines() or ["?"])[-1][:240]  # git's own words say why (2026-10-29: "Could not read 409b8bb...")
     requeue_infra(st, d, e, f"{FETCH_MAIN_FAILED}: {last}", clock.time(), reason=FETCH_MAIN_FAILED, detail=ferr,
-                  repo=repo, inbox=inbox)
+                  repo=repo, inbox=inbox, holding=holding)
     return None
 
 
@@ -47,7 +48,7 @@ def adopted_run(repo: str, e: dict[str, Any], rem: dict[str, Any], base: str) ->
                 and is_ancestor(repo, rem["base"], base))
 
 
-def round_base(st: Any, repo: str, d: str, e: dict[str, Any], clock: TimeSource, *, inbox: InboxSink) -> str | None:
+def round_base(st: Any, repo: str, d: str, e: dict[str, Any], clock: TimeSource, *, inbox: InboxSink, holding: CloneHold) -> str | None:
     """The main the round checks on, with the change's commits here; None when either failed (the change requeued)."""
-    base = fetched_main(st, repo, d, e, clock, inbox=inbox)
+    base = fetched_main(st, repo, d, e, clock, inbox=inbox, holding=holding)
     return base if base is not None and commits_here(st, repo, d, e, clock, inbox=inbox) else None

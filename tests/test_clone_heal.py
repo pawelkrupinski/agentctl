@@ -223,6 +223,32 @@ class HealTest(unittest.TestCase):
         self.assertIn("swapped in", line)
         self.assertTrue(A.clone_verify(self.repo)[0])
 
+    def test_a_hold_passed_down_is_not_taken_again_so_a_waiting_swap_cannot_wedge_its_own_user(self):
+        """A check round holds the clone shared; its re-queue's clone probe runs under that hold. With a swap waiting
+        (the gate held exclusive), taking the clone again would wait on the round's own hold: the hold is passed down
+        (CloneHold.HELD), never kept per thread."""
+        import threading
+        swap_waiting, done = threading.Event(), threading.Event()
+        with A.clone_shared(self.repo) as holding:
+            self.assertIs(holding, A.CloneHold.HELD)
+
+            def waiting_swap():
+                with A.clone_gated(self.repo):
+                    swap_waiting.set()
+                    done.wait(30)
+            t = threading.Thread(target=waiting_swap)
+            t.start()
+            swap_waiting.wait(10)
+            try:
+                with A.clone_shared(self.repo, holding) as nested:  # at once: the caller's own hold
+                    self.assertIs(nested, A.CloneHold.HELD)
+                r = A.run_probe(partial(A.probe_clone_health, holding=holding), {"repo": self.repo})
+                self.assertEqual((r.kind, r.args), ("clone_health", {"repo": self.repo}))  # the hold is never stored
+                self.assertTrue(r.ok, r.detail)
+            finally:
+                done.set()
+                t.join(10)
+
     def test_a_persons_checkout_is_never_healed(self):
         os.environ.pop("AGENTCTL_MOVIES_REMOTE")
         self.assertFalse(A.heal_enabled(self.repo))

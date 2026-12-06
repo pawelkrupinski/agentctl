@@ -18,7 +18,7 @@ from agentctl.waitingdir import ChangeRecords, wlog
 from agentctl.queueslots import set_change
 from agentctl.conditions import open_condition, run_probe
 from agentctl.cloneheal import probe_clone_health
-from agentctl.ports import InboxSink
+from agentctl.ports import CloneHold, InboxSink
 
 
 # a backlog batch (batch.py, THE BACKLOG BATCH) is up to BACKLOG_BATCH_MAX of them checked in ONE tree.
@@ -53,12 +53,13 @@ INFRA_BACKOFF = (300, 600, 1800, 3600)  # infra re-queues back off; from the thi
 
 def requeue_infra(st: Any, d: str, e: dict[str, Any], why: str, now: float, delay: float | None = None,
                   reason: str | None = None, detail: str | None = None, repo: str | None = None, *, inbox: InboxSink,
-                  extra: dict[str, Any] | None = None) -> Any:
+                  extra: dict[str, Any] | None = None, holding: CloneHold = CloneHold.NOT_HELD) -> Any:
     """Back to queued for a later look: infra NEVER rejects a change (design §5.1). The delay grows 5 -> 60 min; from
     QUEUE_INFRA_RETRIES on, each re-queue is an escalation (its event's severity). NEVER SILENTLY FOREVER (2026-10-29:
     a corrupt clone's fetch of main re-queued every change for hours, and nobody was told): re-queued for the same
     reason (reason: why without its details) QUEUE_INFRA_RETRIES times or for INFRA_SAME_MAX, it opens a condition
-    with the exact error (detail), which its own probe clears."""
+    with the exact error (detail), which its own probe clears. `holding`: HELD from a caller holding the clone shared
+    (a check round), passed on to the clone's probe."""
     n = e.get("infra_retries", 0) + 1
     wait = delay if delay is not None else INFRA_BACKOFF[min(n - 1, len(INFRA_BACKOFF) - 1)]
     sev = "escalate" if n >= QUEUE_INFRA_RETRIES else "info"
@@ -74,11 +75,11 @@ def requeue_infra(st: Any, d: str, e: dict[str, Any], why: str, now: float, dela
                infra_reason=reason, infra_same=n_same, infra_reason_since=since, **(extra or {}))
     wlog(d, f"{e['id']}: {why}: queued again in {int(wait // 60)} min (infra retry {n}"
             + (", escalated" if sev == "escalate" else "") + ")")
-    requeue_condition(st, d, e, why, reason, n_same, t - since, detail, repo, t, inbox=inbox)
+    requeue_condition(st, d, e, why, reason, n_same, t - since, detail, repo, t, inbox=inbox, holding=holding)
 
 
 def requeue_condition(st: Any, d: str, e: dict[str, Any], why: str, reason: str, n_same: int, age: float, detail: str | None,
-                      repo: str | None, now: float, *, inbox: InboxSink) -> None:
+                      repo: str | None, now: float, *, inbox: InboxSink, holding: CloneHold) -> None:
     """The condition a re-queue opens, if any. A push credential failure: ONE for the clone, at once (no retry brings it
     back). Any other reason: the infra one, once the same reason repeated QUEUE_INFRA_RETRIES times or for
     INFRA_SAME_MAX."""
@@ -86,7 +87,7 @@ def requeue_condition(st: Any, d: str, e: dict[str, Any], why: str, reason: str,
         if credential_failure(why) and push_credential_condition(st, d, why, detail, repo, now, inbox=inbox):
             return
         if n_same >= QUEUE_INFRA_RETRIES or age >= knob_infra_same_max():
-            infra_requeue_condition(st, d, e, why, reason, n_same, age, detail, repo, inbox=inbox)
+            infra_requeue_condition(st, d, e, why, reason, n_same, age, detail, repo, inbox=inbox, holding=holding)
     except (Exception, SystemExit) as x:
         print_error(f"{e['id']}: re-queued {n_same} times for {reason}, and its condition could not be opened ({str(x)[:160]})")
 
@@ -169,7 +170,7 @@ def infra_reason_of(why: str) -> str:
 
 
 def infra_requeue_condition(st: Any, d: str, e: dict[str, Any], why: str, reason: str, n: int, age: float, detail: str | None,
-                            repo: str | None, *, inbox: InboxSink) -> Any:
+                            repo: str | None, *, inbox: InboxSink, holding: CloneHold) -> Any:
     """The condition of a change re-queued n times for the same infra reason: main's fetch failing is the clone's
     (one per clone, cleared when it verifies and fetches main again); any other reason the change's own (cleared when
     it gets past it)."""
@@ -179,7 +180,7 @@ def infra_requeue_condition(st: Any, d: str, e: dict[str, Any], why: str, reason
     if reason == FETCH_MAIN_FAILED:
         repo = repo or repo_of_waiting(d)
         return open_condition("STALLED", f"{text}. Every change's check fetches main: the landing is blocked",
-                              run_probe(probe_clone_health, {"repo": repo}), [],
+                              run_probe(partial(probe_clone_health, holding=holding), {"repo": repo}), [],
                               key=f"main-fetch-{os.path.basename(os.path.abspath(repo))}", command="land", tail=tail, store=st, inbox=inbox)
     return open_condition("STALLED", text, run_probe(partial(probe_infra_requeue, st=st), {"d": d, "eid": e["id"], "reason": reason}), [],
                           key=f"infra-requeue-{e['id']}", command="land", cwd=e.get("worktree"), tail=tail, store=st, inbox=inbox)

@@ -6,13 +6,13 @@ from typing import IO, Any, Generator, Iterator
 import re
 import contextlib
 import fcntl
-import threading
 import time
 from agentctl.statefile import write_json
 from agentctl.clock import epoch_now, stopwatch
 from agentctl.storeknobs import knob_clone_lock_wait, knob_movies_remote
 from agentctl.core import git, git_ok, remote
 from agentctl.repos import server_repo
+from agentctl.ports import CloneHold
 
 
 def _clone_of_existing(path: Any) -> Any:
@@ -90,9 +90,6 @@ def fetch_main(repo: str) -> Any:
     return False, out
 
 
-_clone_lock_depth = threading.local()
-
-
 @contextlib.contextmanager
 def clone_gated(repo: str) -> Iterator[tuple[IO[str], IO[str]]]:
     """The clone's two lock files, open, the gate taken exclusive (its holder releases it: fcntl.LOCK_UN): (gate, lock)."""
@@ -127,24 +124,18 @@ def clone_exclusive(repo: str, wait: float | None = None) -> Generator[bool, Non
 
 
 @contextlib.contextmanager
-def clone_shared(repo):
-    """Use the clone: shared under its lock (the swap takes it exclusive). A no-op where it never heals, and nested."""
-    depth = getattr(_clone_lock_depth, "n", 0)
-    if depth or not heal_enabled(repo):
-        _clone_lock_depth.n = depth + 1
-        try:
-            yield
-        finally:
-            _clone_lock_depth.n = depth
+def clone_shared(repo: str, holding: CloneHold = CloneHold.NOT_HELD) -> Iterator[CloneHold]:
+    """Use the clone: shared under its lock (the swap takes it exclusive), yielding HELD for the frames below to pass on.
+    A no-op where it never heals, and where the caller passes holding=HELD (its own hold, nested)."""
+    if holding is CloneHold.HELD or not heal_enabled(repo):
+        yield CloneHold.HELD
         return
     with clone_gated(repo) as (gate, lk):  # a swap waiting for the lock holds the gate: no new user starves it
         try:
             fcntl.flock(lk, fcntl.LOCK_SH)
         finally:
             fcntl.flock(gate, fcntl.LOCK_UN)
-        _clone_lock_depth.n = 1
         try:
-            yield
+            yield CloneHold.HELD
         finally:
-            _clone_lock_depth.n = 0
             fcntl.flock(lk, fcntl.LOCK_UN)

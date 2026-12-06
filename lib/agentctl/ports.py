@@ -1,6 +1,7 @@
 # agentctl, part `ports`: the narrow views a command's call tree reads the world through: the time, CI runs, the inbox
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
+import enum
 from typing import Any, Protocol
 
 Run = dict[str, Any]  # a workflow run as gh lists it (RUN_FIELDS)
@@ -83,3 +84,11 @@ class CheckoutRepo(Protocol):
     def fast_forward(self, to: str) -> bool:
         """The checked-out branch moved to `to` when `to` contains HEAD; False (and nothing changed) otherwise."""
         ...
+
+
+class CloneHold(enum.Enum):
+    """Whether a caller already holds the clone shared (clones.clone_shared yields HELD): a frame under a hold passes it down,
+    so a nested use goes on without taking the lock again -- whose gate a waiting swap holds, so taking it again would
+    wait on the caller's own hold."""
+    NOT_HELD = "not held"  # an entry point: take the clone shared
+    HELD = "held"  # the caller holds it shared already

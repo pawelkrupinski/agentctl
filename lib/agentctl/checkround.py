@@ -15,7 +15,7 @@ def check_entry(repo: str, eid: str, clock: TimeSource, store: Any, *, missing_r
                 runs: RunsReader, tick_facts: dict[str, Any], inbox: InboxSink, check_round: Callable[..., int]) -> int:
     """THE EXECUTOR of one change's checks (`waiting check <id>`, detached): holding check/<entry> and a check tree slot
     (leases), it takes the change to checking and leaves it checked (with the tip and base it passed on), rejected (a
-    test failure, a conflict) or queued again (infra), by `check_round(store, repo, d, e, i, clock, own)`
+    test failure, a conflict) or queued again (infra), by `check_round(store, repo, d, e, i, clock, own, holding=)`
     (checkpass.run_check_round, wired by the caller). It never pushes: the tick does (push_change)."""
     d, _c, _w = waiting_state(repo)
     lease = checker_lease(store, eid)
@@ -36,8 +36,8 @@ def check_entry(repo: str, eid: str, clock: TimeSource, store: Any, *, missing_r
             return 0
         i, slot_h = slot
         try:
-            with clone_shared(repo):  # a clone swap (repair_clone) waits for the check
-                return check_round(store, repo, d, e, i, clock, own)
+            with clone_shared(repo) as holding:  # a clone swap (repair_clone) waits for the check
+                return check_round(store, repo, d, e, i, clock, own, holding=holding)
         finally:
             slot_h.release()
     finally:
