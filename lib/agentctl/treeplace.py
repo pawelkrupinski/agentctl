@@ -2,7 +2,7 @@
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
 import os
-from agentctl.knobread import env_text
+from agentctl.govknobs import knob_wt_volume
 
 # THE LANE TREES MOVED OFF THE FSEVENTS LOG (the owner, 2026-12-06): the sbt `target/` churn of ~20 worktrees under
 # ~/projects/movies-* fed fseventsd. A lane worktree is now `<projects>/wt/<clone>-<name>`, `wt` a symlink to
@@ -14,13 +14,8 @@ from agentctl.knobread import env_text
 # every red's fixer on a detached disk, and the sibling costs only the churn the volume exists to avoid.
 # GIT STORES REALPATHS: `git worktree list` says /Volumes/kinowo-cache/worktrees/movies-x while an agent stands in
 # ~/projects/wt/movies-x. A path from one is compared with a path from the other only through `same_place`.
-WT_VOLUME = "/Volumes/kinowo-cache"
 LANE_DIR = "wt"
 BIN_LINK = "bin-wt"
-
-
-def knob_wt_volume() -> str:
-    return env_text("AGENTCTL_WT_VOLUME", WT_VOLUME)  # the volume the lane trees go on (default /Volumes/kinowo-cache; a test's own directory)
 
 
 def wt_links(projects: str, home: str, volume: str) -> list[tuple[str, str]]:

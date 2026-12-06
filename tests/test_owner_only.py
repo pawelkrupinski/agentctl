@@ -57,7 +57,7 @@ class HarnessFaultTest(OwnerOnlyBase):
         self.assertNotIn("BLOCKED", self.view(it)[1], "the status line never reads it as the owner's")
         issues = self.st.items("issue", ("open",))
         self.assertEqual(len(issues), 1)
-        self.assertIn("~/bin-wt-", issues[0]["data"]["text"])
+        self.assertIn("~/bin-wt/", issues[0]["data"]["text"])
         # the block lapses, the red loops again: still ONE issue
         self.st.revoke(A.red_block_of(it, self.st)["name"], "lapsed")
         it = A.red_offer(self.st, self.st.item("red", it["id"]), "again", data={"crash_loop": None})

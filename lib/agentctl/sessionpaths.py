@@ -8,7 +8,8 @@ from agentctl.core import HOME, attempt
 from agentctl.texthash import hashlib_sha1
 from agentctl.claudefiles import claude_projects_root
 from agentctl.live import live_slug
-from agentctl.treeplace import link_spellings, knob_wt_volume
+from agentctl.govknobs import knob_wt_volume
+from agentctl.treeplace import link_spellings
 from agentctl.paths import recovery_dir
 import glob
 import json
@@ -134,7 +135,8 @@ def _transcript_ids(path: str) -> tuple[str, str]:
 def _claim_worktrees(want: dict[str, set[str]], out: dict[str, str], sid: str, proj: str, paths: set[str]) -> None:
     """Adds to out each worktree of want (not yet owned) the transcript's project is, or whose path its tool calls named."""
     for rp, forms in want.items():
-        if rp not in out and (proj in {live_slug(f) for f in forms} or any(p == f or p.startswith(f + "/") for p in paths for f in forms)):
+        slugs = {live_slug(rp), *(live_slug(f) for f in forms)}
+        if rp not in out and (proj in slugs or any(p == f or p.startswith(f + "/") for p in paths for f in forms)):
             out[rp] = f"session {sid[:12]}"
 
 

@@ -3730,7 +3730,7 @@ store token, the role (`ROLE`, `HOST`), and the tests' hooks.
 | `wm_max` | `AGENTCTL_WM_MAX` | `2700` | maintain's last pass (launchd every 15 min) |
 | `wp_rss_by_name` | `AGENTCTL_WP_RSS_BY_NAME` | `idea=8` | comma list of name=GB: the RSS limit of the process of that name, others WP_RSS_GB (IntelliJ's JVM sits at 4-5 GB) |
 | `wr_max` | `AGENTCTL_WR_MAX` | `2400` | a red fix still unlanded this long after it was queued ($AGENTCTL_WR_MAX; a CI-tier check ~17 min) |
-| `wt_volume` | `AGENTCTL_WT_VOLUME` | `/Volumes/kinowo-cache` | the no-log volume the lane trees (owner, red fixer, blame, revert) go on, as `~/projects/wt/<clone>-wt-<name>`; absent or read-only: the old sibling path |
+| `wt_volume` | `AGENTCTL_WT_VOLUME` | `/Volumes/kinowo-cache` | the volume the lane trees (owner, red fixer, blame, revert) go on, as ~/projects/wt/<clone>-wt-<name> (default /Volumes/kinowo-cache; absent or read-only: the old sibling path) |
 | `x` | `AGENTCTL_X` | `DEFAULT` | The knobs are what the code reads: each `env_number("AGENTCTL_X", DEFAULT)` and `os.environ.get("AGENTCTL_X", DEFAULT)` |
 
 <!-- end of the generated config reference -->

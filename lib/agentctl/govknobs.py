@@ -300,6 +300,10 @@ def knob_disk_path() -> str:
     return env_text("AGENTCTL_DISK_PATH")  # the path whose free space the disk checks read (default: the home directory)
 
 
+def knob_wt_volume() -> str:
+    return env_text("AGENTCTL_WT_VOLUME", "/Volumes/kinowo-cache")  # the volume the lane trees (owner, red fixer, blame, revert) go on, as ~/projects/wt/<clone>-wt-<name> (default /Volumes/kinowo-cache; absent or read-only: the old sibling path)
+
+
 def knob_prepush_dir() -> str:
     return env_text("AGENTCTL_PREPUSH_DIR")  # the directory the pre-push hook builds its checkout under (default: /Volumes/kinowo-cache/agentctl-prepush when mounted and writable, else the temp directory)
 

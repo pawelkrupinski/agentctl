@@ -4,7 +4,7 @@
 import os
 from agentctl.core import HOME, print_error, process_cache
 from agentctl.fixerknobs import knob_allowed_roots
-from agentctl.treeplace import knob_wt_volume
+from agentctl.govknobs import knob_wt_volume
 
 
 # BACKGROUND CODE TOUCHES ONLY THESE ROOTS. A path learned from another process (its cwd) or from a git registry
