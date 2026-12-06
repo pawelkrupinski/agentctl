@@ -77,3 +77,15 @@ def cron_next(crons, after):
 def workflow_crons(text):
     """The `on.schedule` crons of a workflow file's text."""
     return [m.group(2) for m in re.finditer(r"^\s*-\s*cron:\s*(['\"])(.+?)\1", text or "", re.M)]
+
+
+# THE NIGHTLY IS THE EXTERNAL SCHEDULER'S (2026-12-06: Record scrape fixtures' status said "awaiting next scheduled run at
+# 23:31Z", GitHub's cron slot, whose late run is cancelled as a duplicate; the run that proves a fix is the scheduler's
+# repository_dispatch, SCHEDULER_GRACE after the slot -- infra/nix/files/scheduled_dispatch.py's `--grace-minutes 15`).
+SCHEDULER_GRACE = 15 * 60
+
+
+def scheduler_run_at(text: str, slot: float) -> float:
+    """When the run of a workflow with cron slot `slot` really starts: the external scheduler's repository_dispatch,
+    SCHEDULER_GRACE after the slot, when the workflow listens to it; else the slot."""
+    return slot + SCHEDULER_GRACE if re.search(r"^\s*repository_dispatch\s*:", text or "", re.M) else slot

@@ -4,7 +4,7 @@
 import glob
 import os
 import re
-from typing import Any
+from typing import Any, Callable
 from agentctl.statefile import read_record, write_json
 from agentctl.clock import epoch_now
 from agentctl.timefmt import ts
@@ -74,6 +74,22 @@ def record_dispatch(branch=None, run_id=None, workflow=None, purpose="", inputs=
                           "agent": agent or agent_name(), "pid": pid,
                           "process_start": process_start(pid) if pid else None, "at": ts(), "epoch": epoch_now(),
                           "source": source}, key)
+
+
+def send_once(workflow: str, inputs: dict[str, Any], since: float, send: Callable[[], str | None]) -> str | None:
+    """ONE DISPATCH PER (WORKFLOW, INPUTS) PER TICK, ACROSS ALL CALLERS (2026-12-05: five call paths sent bursts of 2-4
+    identical dispatches within seconds; the workflow's concurrency group kept one pending run and cancelled the rest):
+    `send()` (None when sent, else the refusal) unless a dispatch of `workflow` on main with exactly these inputs was
+    recorded at or after `since` (epoch), whose run then serves this caller too (None)."""
+    if sent_since(dispatch_records(), workflow, inputs, since):
+        return None
+    return send()
+
+
+def sent_since(records: list[dict[str, Any]], workflow: str, inputs: dict[str, Any], since: float) -> bool:
+    """Pure: one of `records` is a dispatch on main of `workflow` with exactly these inputs, made at or after `since`."""
+    return any(r.get("branch") == "main" and r.get("workflow") == workflow and (r.get("inputs") or {}) == inputs
+               and float(r.get("epoch") or 0) >= since for r in records)
 
 
 def dispatch_records():

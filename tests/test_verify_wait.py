@@ -112,13 +112,16 @@ class ScheduledFixWaitsForItsSlotTest(VerifyWaitBase):
 
     def test_its_deadline_is_the_next_slot_plus_its_runs_p90_plus_slack_and_it_rests_quietly(self):
         out = self.step("2026-11-19T04:23:15Z")
-        self.assertIn("awaiting next scheduled run at 23:31Z", " ".join(out))
+        # THE NIGHTLY IS THE SCHEDULER'S (2026-12-06): the run that proves it is the 23:46Z repository_dispatch; GitHub's
+        # 23:31Z cron run is cancelled as a late duplicate, so the line names the former and says it is no new red
+        self.assertIn("awaiting the nightly run at 23:46Z (the scheduler's repository_dispatch; GitHub's 23:31Z cron run "
+                      "is cancelled as a late duplicate): it proves the fix, no new red", " ".join(out))
         it = self.item()
-        by = utc("2026-11-19T23:31:00Z") + (utc("2026-11-19T02:30:19Z") - utc("2026-11-18T23:46:04Z")) + A.RED_VERIFY_SLACK
+        by = utc("2026-11-19T23:46:00Z") + (utc("2026-11-19T02:30:19Z") - utc("2026-11-18T23:46:04Z")) + A.RED_VERIFY_SLACK
         self.assertEqual((it["state"], it["level"], it["deadline"]), ("fix-pending", 0, by))
         self.assertEqual(it["data"]["fix"]["next_run_at"], utc("2026-11-19T23:31:00Z"))
         self.assertEqual({e["severity"] for e in self.st.item_events("red", it["id"])}, {"info"})
-        self.assertIn("awaiting next scheduled run at 23:31Z", A.red_view(self.st, it, self.t[0])[1])
+        self.assertIn("awaiting the nightly run at 23:46Z", A.red_view(self.st, it, self.t[0])[1])
         # 07:23Z, where the fixed 3 h timer escalated it, and 12:00Z: nothing to say, nobody to tell
         self.assertEqual(self.step("2026-11-19T07:23:30Z"), [])
         self.assertEqual(self.step("2026-11-19T12:00:00Z"), [])

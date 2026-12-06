@@ -6,13 +6,28 @@ from typing import Any
 from agentctl.statefile import read_record
 from agentctl.paths import dispatches_dir
 from agentctl.forge import gh_json
+from agentctl.recordingpins import pinned_runs
 
 
 def verify_inputs(o_r: Any, run_id: Any, workflow_text: str) -> Any:
-    """The inputs a verify dispatch repeats: the failing run's own ({} with no run)."""
+    """The inputs a verify dispatch repeats: the failing run's own ({} with no run), the recording newer (fresh_recording);
+    None when it has none."""
     if not run_id:
         return {}
-    return run_dispatch_inputs(o_r, run_id) or run_title_inputs(o_r, run_id, workflow_text)
+    failing = run_dispatch_inputs(o_r, run_id) or run_title_inputs(o_r, run_id, workflow_text)
+    return fresh_recording(failing, pinned_runs())
+
+
+def fresh_recording(inputs: dict[str, str], newest: list[str]) -> dict[str, str] | None:
+    """A VERIFY NEVER REPLAYS THE FAILING RECORDING (2026-12-06: Verify scrape recording #60-#94 replayed the one broken
+    recording 47441897331 about 30 times; no fix can turn a replay of the failing data green, so it proves nothing).
+    `inputs` are the failing run's: unchanged when they name no recording, with the newest recording of `newest` (main's
+    pinned ones) in its place when that is newer than the failing one, else None: nothing to verify with."""
+    mine = str(inputs.get("recording") or "").strip()
+    if not mine.isdigit():
+        return inputs
+    newer = max((int(x) for x in newest if x.isdigit()), default=0)
+    return {**inputs, "recording": str(newer)} if newer > int(mine) else None
 
 
 def run_dispatch_inputs(o_r, run_id):

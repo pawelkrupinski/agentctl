@@ -888,6 +888,7 @@ class FixTest(ReOfferBase):
         # unlisted, it waits for its slot: test_verify_wait.py)
         self.outside_capture_red(red_workflows="Identity capture\tyes\t-\tcheap: dispatched to verify a fix\n")
         self.fix_commit(2104)
+        A.wire_clock(TickClock(self.t))  # the dedupe window (send_once) reads the process clock: it follows the ticks
         self.tick()
         it = self.only()
         self.assertEqual(it["state"], "fix-pending")
@@ -999,29 +1000,67 @@ class FixTest(ReOfferBase):
         it = self.only()
         self.assertEqual((it["state"], it["data"]["refuted"]), ("offered", [sha]))
 
+    VERIFY_RECORDING_WORKFLOW = (
+        "name: Verify scrape recording\nrun-name: Verify scrape recording recording=${{ inputs.recording }} "
+        "countries=${{ inputs.countries }}\non:\n  workflow_dispatch:\n    inputs:\n      recording:\n"
+        "        required: true\n        type: string\n      countries:\n        required: false\n"
+        "        type: string\n")
+
+    def verify_recording_dispatch(self, newest_pins, title="Verify scrape recording recording=4242 countries=pl,de unrelated=x"):
+        """(POSTs, line) of red_verify_dispatch for a failing run 70 titled `title`, main's pinned recordings newest_pins."""
+        if not os.path.exists(os.path.join(self.r.path, ".github/workflows/verify-scrape-recording.yml")):
+            self.r.write(".github/workflows/verify-scrape-recording.yml", self.VERIFY_RECORDING_WORKFLOW)
+            self.r.commit("the workflow")
+            self.r.push()
+            self.tick()
+        self.put("run-70.json", {"displayTitle": title, "number": 23, "status": "completed", "conclusion": "failure",
+                                 "jobs": []})
+        posted, saved = [], (A.api, A.record_dispatch, A.pinned_runs)
+        A.api = lambda o_r, method, path, params=None, body=None: posted.append((path, body))
+        A.record_dispatch = lambda **kw: None
+        A.pinned_runs = lambda: newest_pins
+        try:
+            line = A.red_verify_dispatch("pawelkrupinski/movies", self.r.path, "Verify scrape recording", "f" * 40, 70)
+        finally:
+            A.api, A.record_dispatch, A.pinned_runs = saved
+        return posted, line
+
     def test_a_verify_dispatch_takes_the_failing_runs_inputs_from_its_title_when_agentctl_did_not_start_it(self):
         # 2026-11-11, Verify scrape recording #23: dispatched by Record scrape fixtures (no agentctl record of its
         # inputs; GitHub serves none), the verifying dispatch went out without its required `recording` and GitHub
         # refused it (HTTP 422) -- no run could verify the red. The workflow's run-name carries `name=value` inputs.
-        self.r.write(".github/workflows/verify-scrape-recording.yml",
-                     "name: Verify scrape recording\nrun-name: Verify scrape recording recording=${{ inputs.recording }} "
-                     "countries=${{ inputs.countries }}\non:\n  workflow_dispatch:\n    inputs:\n      recording:\n"
-                     "        required: true\n        type: string\n      countries:\n        required: false\n"
-                     "        type: string\n")
+        # Its recording is the NEWER pinned one (A VERIFY NEVER REPLAYS THE FAILING RECORDING, below).
+        posted, line = self.verify_recording_dispatch(["5000"])
+        self.assertEqual(posted, [("actions/workflows/verify-scrape-recording.yml/dispatches",
+                                   {"ref": "main", "inputs": {"recording": "5000", "countries": "pl,de"}})], line)
+
+    def test_a_verify_never_replays_the_failing_recording(self):
+        # 2026-12-06: Verify scrape recording #60-#94 replayed the SAME broken recording 47441897331 about 30 times:
+        # no code fix can turn a replay of the failing data green, so no such dispatch proves a fix.
+        for pins in ([], ["4242"], ["100"]):  # none read, the failing one itself, an older one
+            posted, line = self.verify_recording_dispatch(pins)
+            self.assertEqual(posted, [], pins)
+            self.assertTrue(line.startswith("FIX UNVERIFIED:") and "no newer one exists" in line, line)
+
+    def test_two_callers_dispatching_one_workflow_with_one_input_set_send_one_dispatch(self):
+        # 2026-12-05: five call paths (pending deadline, pending owner, newer probe, diagnosis, quota waits) dispatched
+        # bursts of 2-4 identical runs within seconds, and the workflow's concurrency group cancelled all but one.
+        self.r.write(".github/workflows/verify-scrape-recording.yml", self.VERIFY_RECORDING_WORKFLOW)
         self.r.commit("the workflow")
         self.r.push()
         self.tick()
-        self.put("run-70.json", {"displayTitle": "Verify scrape recording recording=4242 countries=pl,de unrelated=x",
-                                 "number": 23, "status": "completed", "conclusion": "failure", "jobs": []})
-        posted, saved = [], (A.api, A.record_dispatch)
+        posted, saved = [], (A.api, A.pinned_runs)
         A.api = lambda o_r, method, path, params=None, body=None: posted.append((path, body))
-        A.record_dispatch = lambda **kw: None
+        A.pinned_runs = lambda: ["5000"]
+        self.put("run-70.json", {"displayTitle": "Verify scrape recording recording=4242", "number": 23,
+                                 "status": "completed", "conclusion": "failure", "jobs": []})
         try:
-            line = A.red_verify_dispatch("pawelkrupinski/movies", self.r.path, "Verify scrape recording", "f" * 40, 70)
+            lines = [A.red_verify_dispatch("pawelkrupinski/movies", self.r.path, "Verify scrape recording", sha, 70)
+                     for sha in ("a" * 40, "b" * 40)]
         finally:
-            A.api, A.record_dispatch = saved
-        self.assertEqual(posted, [("actions/workflows/verify-scrape-recording.yml/dispatches",
-                                   {"ref": "main", "inputs": {"recording": "4242", "countries": "pl,de"}})], line)
+            A.api, A.pinned_runs = saved
+        self.assertEqual(len(posted), 1, lines)
+        self.assertTrue(all(x.startswith("dispatched") for x in lines), lines)
 
 
     def test_a_change_landing_on_red_under_the_ci_fix_rule_is_no_fix_for_the_red(self):

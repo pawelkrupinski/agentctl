@@ -4,6 +4,7 @@
 from collections.abc import Callable
 from typing import Any
 from agentctl.timefmt import hhmmz
+from agentctl.redverifyslot import awaiting_nightly, awaiting_run
 from agentctl.redknobs import knob_red_fix_giveup
 from agentctl.redfixread import FIX_OPEN
 from agentctl.redwaits import RED_WAITS_ON
@@ -50,9 +51,9 @@ class FixPendingView:
             return (f"fix landed in {sha[:9]}, verify run dispatched {at}Z ({d.get('workflow')}; verified by {self.verify_by(f)}){rec}",
                     f"fix {sha[:7]} verify run dispatched {at}Z")
         if f.get("next_run_at") and before_deadline:  # red_verify_plan
-            return (f"fix landed in {sha[:9]}, awaiting next scheduled run at {hhmmz(f['next_run_at'])} "
+            return (f"fix landed in {sha[:9]}, {awaiting_run(f['next_run_at'], f.get('run_at') or f['next_run_at'])} "
                     f"({d.get('workflow')}; verified by {self.verify_by(f)}){rec}",
-                    f"fix {sha[:7]} awaiting next scheduled run at {hhmmz(f['next_run_at'])}")
+                    f"fix {sha[:7]} {awaiting_nightly(f['next_run_at'], f.get('run_at') or f['next_run_at'])}")
         return (f"fix landed in {sha[:9]}, awaiting a {d.get('workflow')} run containing it{rec}",
                 f"fix {sha[:7]} awaiting its run")
 

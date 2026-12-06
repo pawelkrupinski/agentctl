@@ -11,7 +11,7 @@ from agentctl.workflowcron import workflow_crons
 from agentctl.ghapp import urllib
 from agentctl.forgeapi import api
 from agentctl.redrepos import RED_WORKFLOWS_FILE, verify_dispatchable
-from agentctl.dispatchrecords import record_dispatch
+from agentctl.dispatchrecords import record_dispatch, send_once
 from agentctl.dispatchinputs import verify_inputs
 
 
@@ -28,22 +28,33 @@ def red_verify_dispatch(o_r, repo, workflow, sha, run_id=None):
         return (f"FIX UNVERIFIED until {workflow}'s next scheduled run (scheduled, and {RED_WORKFLOWS_FILE} says "
                 f"verify_dispatch no: never dispatched to verify)")
     inputs = verify_inputs(o_r, run_id, txt)
+    if inputs is None:
+        return (f"FIX UNVERIFIED: {workflow} would replay the failing run's own recording and no newer one exists: "
+                f"only a new recording or the next scheduled run can prove it")
     refused = post_dispatch(o_r, path, workflow, inputs, sha=sha, purpose=f"verify the fix {sha[:10]}", agent="red verify")
     if refused:
         return f"FIX UNVERIFIED: could not dispatch {workflow} ({refused})"
     return f"dispatched {workflow} on main to verify {sha[:10]}" + (f" with {json.dumps(inputs)}" if inputs else "")
 
 
+DISPATCH_DEDUPE_WINDOW = 300  # seconds: one tick's callers (dispatchrecords.send_once)
+
+
 def post_dispatch(o_r: str, path: str, workflow: str, inputs: dict[str, Any], *, sha: str, purpose: str, agent: str) -> str | None:
     """workflow's file `path` dispatched on main with inputs, and the dispatch recorded; None when sent, else the
     refusal's text (a red's verify and a missing-data red's new recording are both sent here)."""
-    try:
-        api(o_r, "POST", f"actions/workflows/{os.path.basename(path)}/dispatches", body={"ref": "main", "inputs": inputs})
-        record_dispatch(branch="main", workflow=workflow, sha=sha, agent=agent, pid=os.getpid(), inputs=inputs,
-                        purpose=purpose, key=f"{agent.replace(' ', '-')}-{os.path.basename(path)}-{int(epoch_now())}")
-    except (Exception, SystemExit) as e:
-        return http_error_text(e)[:240]
-    return None
+    now = epoch_now()  # read once: the dedupe window's start and the record's key
+
+    def send() -> str | None:
+        try:
+            api(o_r, "POST", f"actions/workflows/{os.path.basename(path)}/dispatches", body={"ref": "main", "inputs": inputs})
+            record_dispatch(branch="main", workflow=workflow, sha=sha, agent=agent, pid=os.getpid(), inputs=inputs,
+                            purpose=purpose, key=f"{agent.replace(' ', '-')}-{os.path.basename(path)}-{int(now)}")
+        except (Exception, SystemExit) as e:
+            return http_error_text(e)[:240]
+        return None
+
+    return send_once(workflow, inputs, now - DISPATCH_DEDUPE_WINDOW, send)
 
 
 def http_error_text(e):
