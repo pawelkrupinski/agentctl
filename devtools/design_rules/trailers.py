@@ -25,6 +25,11 @@ a `Fixes-Red:` commit touching only CI or report plumbing (`plumbing_only`).
                                                            the pushed commits, and every Fixes-Red commit of plumbing
                                                            alone; always exits 0 (pre-push runs it)
 
+`refusal(text)` is what the commit-msg hook says of a message (scripts/ci/check_commit_message.py reads the file and calls
+it, before anything is queued: 2026-12-06, three lanes' landings refused at the precheck, where amending a queued commit is
+barred). THIS FILE IS VENDORED by agentctl (devtools/design_rules/trailers.py): it imports the standard library and the
+other vendored files only, never a movies-only package (`seams`, `scripts/lib` beyond tool_git; vendored_imports_test.py).
+
 Every reading takes the repository as a `tool_git.GitRepo` (CLAUDE.md, "Side effects live at the leaves"): the unit
 tests hand it an InMemoryGitRepo; a caller passing none reads the checkout it runs in (`repository`)."""
 
@@ -187,6 +192,28 @@ def lint(ranges: List[str], repo: tool_git.GitRepo) -> List[str]:
             if hint:
                 out.append(f"trailers: {sha[:9]}: {hint}")
     return out
+
+
+def without_git_comments(text: str) -> str:
+    """The message git will record: no `#` comment line, nothing from the `>8` scissors line on."""
+    kept: List[str] = []
+    for line in text.splitlines():
+        if line.startswith("# ------------------------ >8"):
+            break
+        if not line.startswith("#"):
+            kept.append(line)
+    return "\n".join(kept) + "\n"
+
+
+def refusal(text: str, repo: Optional[tool_git.GitRepo] = None) -> str:
+    """What the commit-msg hook says of a message being committed: empty when every known trailer is placed."""
+    found = misplaced(without_git_comments(text), repo=repo)
+    if not found:
+        return ""
+    lines = [f"commit-msg: {explain(m)}" for m in found]
+    lines.append("Fixed shape: the trailers are the LAST paragraph, beside Co-Authored-By, no blank line between:")
+    lines += ["    <subject>", "", "    <why, in prose>", "", *[f"    {m.text}" for m in found], "    Co-Authored-By: ..."]
+    return "\n".join(lines) + "\n"
 
 
 def lint_arguments(argv: List[str]) -> bool:
