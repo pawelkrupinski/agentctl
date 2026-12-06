@@ -300,5 +300,9 @@ def knob_disk_path() -> str:
     return env_text("AGENTCTL_DISK_PATH")  # the path whose free space the disk checks read (default: the home directory)
 
 
+def knob_prepush_dir() -> str:
+    return env_text("AGENTCTL_PREPUSH_DIR")  # the directory the pre-push hook builds its checkout under (default: /Volumes/kinowo-cache/agentctl-prepush when mounted and writable, else the temp directory)
+
+
 def knob_gov_budget_gb(ram_gb: float) -> float:
     return env_number("AGENTCTL_GOV_BUDGET_GB", round(0.6 * ram_gb, 1))  # the memory in GB the governor hands out; default 0.6 x the machine's RAM

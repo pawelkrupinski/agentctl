@@ -18,8 +18,17 @@ while read -r _lref lsha _rref _rsha; do
     echo "pre-push: the suite already passed on tree $tree: not run again" >&2
     continue
   fi
-  tmp=$(mktemp -d "${TMPDIR:-/tmp}/agentctl-prepush.XXXXXX")
-  git worktree add -q --detach "$tmp/tree" "$lsha" || { rm -rf "$tmp"; exit 1; }
+  # WHERE THE TREE GOES (devtools/prepushdir.py, 2026-12-06: the laptop's file events swamped fseventsd): $AGENTCTL_PREPUSH_DIR,
+  # else the volume with FSEvents logging off when mounted and writable, else $TMPDIR. Its owner file lets the upkeep sweep
+  # (lib/agentctl/prepushdir.py) tell a dead hook's tree from a live one's.
+  base=$(python3 "$root/devtools/prepushdir.py" "${TMPDIR:-/tmp}" 2>/dev/null) || base=${TMPDIR:-/tmp}
+  mkdir -p "$base" 2>/dev/null || base=${TMPDIR:-/tmp}
+  tmp=$(mktemp -d "$base/agentctl-prepush.XXXXXX" 2>/dev/null) || tmp=$(mktemp -d "${TMPDIR:-/tmp}/agentctl-prepush.XXXXXX")
+  echo $$ >"$tmp/owner.pid"
+  # the tree is removed on every way out (a signal included), its registration pruned: `git worktree list` kept a `prunable` row per lost one
+  drop_tree() { git worktree remove --force "$tmp/tree" >/dev/null 2>&1; rm -rf "$tmp"; git worktree prune >/dev/null 2>&1; }
+  trap 'drop_tree; exit 1' HUP INT TERM
+  git worktree add -q --detach "$tmp/tree" "$lsha" || { drop_tree; exit 1; }
   echo "pre-push: tests/run.py on ${lsha%"${lsha#????????????}"} ..." >&2
   # govstep keeps the suite in the push's process group, where `agentctl land` reads its CPU as progress (GNU timeout's
   # own group hid it: land ended the push as stalled, 2026-11-06); run.py's own bound ends its workers.
@@ -136,8 +145,8 @@ except Exception: print(0)' 2>/dev/null)
       fi
     fi
   fi
-  git worktree remove --force "$tmp/tree" >/dev/null 2>&1
-  rm -rf "$tmp"
+  drop_tree
+  trap - HUP INT TERM
   [ $rc -ne 0 ] && exit $rc
   # only selfpush asks for the record; a direct push proves nothing for another
   [ -n "$AGENTCTL_SUITE_RECORD" ] && [ -n "$root" ] && python3 "$root/devtools/suitemark.py" record "$tree"

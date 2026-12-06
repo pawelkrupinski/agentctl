@@ -82,17 +82,8 @@ def _process_cwds(pids: Any) -> dict[int, str]:
     return res
 
 
-def all_cwds(pids: Any, pidinfo: Optional[PidInfo] = None) -> dict[int, str]:
-    """{pid: cwd} of the `pids` that can be read, every path kept: Linux from /proc/<pid>/cwd (review 2026-11-18: a Linux
-    host with no lsof -- python:3.14's Debian image -- crashed `cleanup` and `orphans` with FileNotFoundError), macOS
-    from libproc (libproc.py: `lsof` closed 245k descriptors at every start, 2026-12-06), else ONE `lsof -a -p <pids>
-    -d cwd` (always pid-scoped). `pidinfo` is the libproc reader (None: the real one, if this host has it)."""
-    pids = [int(x) for x in pids]
-    if os.path.isdir(os.path.join(PROC_ROOT, "self")):
-        return _process_cwds(pids)
-    reader = pidinfo or pidinfo_of_libproc()
-    if reader:
-        return read_cwds(pids, reader)
+def _lsof_cwds(pids: list[int]) -> dict[int, str]:
+    """{pid: cwd} through ONE `lsof -a -p <pids> -d cwd` per 200 pids (always pid-scoped): a host with neither /proc nor libproc."""
     res = {}
     for i in range(0, len(pids), 200):
         r = run_cmd(["lsof", "-nP", "-a", "-p", ",".join(map(str, pids[i:i + 200])), "-d", "cwd", "-Fpn"])
@@ -103,6 +94,18 @@ def all_cwds(pids: Any, pidinfo: Optional[PidInfo] = None) -> dict[int, str]:
             elif line.startswith("n") and pid:
                 res[pid] = line[1:]
     return res
+
+
+def all_cwds(pids: Any, pidinfo: Optional[PidInfo] = None) -> dict[int, str]:
+    """{pid: cwd} of the `pids` that can be read, every path kept: Linux from /proc/<pid>/cwd (review 2026-11-18: a Linux
+    host with no lsof -- python:3.14's Debian image -- crashed `cleanup` and `orphans` with FileNotFoundError), macOS
+    from libproc (libproc.py: `lsof` closed 245k descriptors at every start, 2026-12-06), else lsof. `pidinfo` is the
+    libproc reader (None: the real one, if this host has it)."""
+    pids = [int(x) for x in pids]
+    if os.path.isdir(os.path.join(PROC_ROOT, "self")):
+        return _process_cwds(pids)
+    reader = pidinfo or pidinfo_of_libproc()
+    return read_cwds(pids, reader) if reader else _lsof_cwds(pids)
 
 
 def pid_cwds(pids: Any, pidinfo: Optional[PidInfo] = None) -> dict[int, str]:

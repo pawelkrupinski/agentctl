@@ -5,6 +5,8 @@ import glob
 import os
 from typing import Optional
 from agentctl.clock import wall_epoch
+from agentctl.prepushsweep import sweep_dead_prepush_trees
+from agentctl.procrunner import ProcessRunner
 from agentctl.tokensocket import token_sock_path
 
 
@@ -73,3 +75,8 @@ def sweep_test_temp(now_: Optional[float] = None, tmp_root: str = "/tmp") -> int
                 shutil.rmtree(p, ignore_errors=True)
                 n += 1
     return n
+
+
+def sweep_dead_prepush(runner: ProcessRunner) -> int:
+    """The pre-push trees whose hook is gone (prepushsweep.py), in the volume's directory and the user's temp dir: how many went."""
+    return sweep_dead_prepush_trees(runner, user_temp_dir())

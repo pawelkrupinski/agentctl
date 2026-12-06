@@ -3622,6 +3622,7 @@ store token, the role (`ROLE`, `HOST`), and the tests' hooks.
 | `owner_idle` | `AGENTCTL_OWNER_IDLE` | `21600` | no red held this long: the owner ends |
 | `park_digest_days` | `AGENTCTL_PARK_DIGEST_DAYS` | `14` | - |
 | `pinned_recording` | `AGENTCTL_PINNED_RECORDING` | - | the pinned recording's id the identity checks use |
+| `prepush_dir` | `AGENTCTL_PREPUSH_DIR` | - | the directory the pre-push hook builds its checkout under (default: /Volumes/kinowo-cache/agentctl-prepush when mounted and writable, else the temp directory) |
 | `push_batch_min` | `AGENTCTL_PUSH_BATCH_MIN` | `2` | changes owing a verify round that make a push batch |
 | `push_stall_secs` | `AGENTCTL_PUSH_STALL_SECS` | `180` | - |
 | `push_wall_min` | `AGENTCTL_PUSH_WALL_MIN` | `45` | - |

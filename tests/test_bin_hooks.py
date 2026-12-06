@@ -50,6 +50,32 @@ class BinPrePushHookTest(unittest.TestCase):
 
 
     @unittest.skipUnless(TIMEOUT, "no GNU timeout on this machine: the hook cannot run here")
+    def test_the_tree_is_built_under_the_chosen_directory_owned_by_the_hook_and_removed_and_unregistered_after(self):
+        """2026-12-06: the trees of landings piled up under $TMPDIR (`prunable` rows in `git worktree list`) and their file
+        events swamped fseventsd. The hook builds under devtools/prepushdir.py's directory (here: $TMPDIR, the scratch repo has
+        no devtools), writes its pid beside the tree, and leaves neither the directory nor the registration."""
+        with tempfile.TemporaryDirectory() as tmp:
+            repo, scratch = os.path.join(tmp, "repo"), os.path.join(tmp, "trees")
+            os.makedirs(os.path.join(repo, "tests"))
+            os.makedirs(scratch)
+            mark = os.path.join(tmp, "seen")
+            with open(os.path.join(repo, "tests", "run.py"), "w") as f:
+                f.write(f"import os\nd = os.path.dirname(os.getcwd())\nopen({mark!r}, 'w').write(os.getcwd() + chr(10) + "
+                        f"open(os.path.join(d, 'owner.pid')).read())\nprint('OK')\n")
+            git(tmp, "init", "-q", repo)
+            git(repo, "add", "-A")
+            git(repo, "commit", "-qm", "base")
+            sha = git(repo, "rev-parse", "HEAD")
+            p = subprocess.run(["sh", HOOK, "origin", "x"], cwd=repo, input=f"refs/heads/main {sha} refs/heads/main {'0' * 39}1\n",
+                               capture_output=True, text=True, env=dict(ENV, TMPDIR=scratch), timeout=60)
+            self.assertEqual(p.returncode, 0, p.stderr)
+            cwd, owner = open(mark).read().strip().split("\n")
+            self.assertEqual(os.path.dirname(os.path.dirname(os.path.realpath(cwd))), os.path.realpath(scratch))
+            self.assertTrue(owner.isdigit(), "the hook's pid, written beside the tree")
+            self.assertEqual(os.listdir(scratch), [], "the directory is gone")
+            self.assertEqual(git(repo, "worktree", "list").count("\n"), 0, "and so is the registration")
+
+    @unittest.skipUnless(TIMEOUT, "no GNU timeout on this machine: the hook cannot run here")
     def test_the_suites_bound_grows_with_the_laptops_load(self):
         """2026-11-21: two pushes of d2be9d3 were refused as SUITE TIMEOUT after 280 s with no test failing (1005, then
         1522 of 1755 run) while other agents' what-ifs held the laptop at load 30 on 18 cores. The bound scales with

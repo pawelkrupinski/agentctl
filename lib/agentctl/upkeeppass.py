@@ -10,7 +10,7 @@ from agentctl.timefmt import ts
 from agentctl.core import print_error
 from agentctl.paths import state_root
 from agentctl.fixerrecords import fixer_records
-from agentctl.testtmp import TEST_TMP_MAX_AGE, sweep_test_temp
+from agentctl.testtmp import TEST_TMP_MAX_AGE, sweep_dead_prepush, sweep_test_temp
 from agentctl.redrecord import red_active
 from agentctl.worktreeclose import close_worktree
 
@@ -53,6 +53,9 @@ def run_upkeep(store):
         lines.append(f"cleanup failed: {str(e)[:200]}")
     lines += close_finished_fixer_trees(store)
     # the logs are maintain's to rotate, every 15 min (review 2026-11-26: this pass rotated them too)
+    dead = sweep_dead_prepush(process_runner())
+    if dead:
+        lines.append(f"removed {dead} pre-push tree(s) whose hook is gone")
     n = sweep_test_temp()
     if n:
         lines.append(f"removed {n} test temp dir(s) older than {TEST_TMP_MAX_AGE // 60} min")
