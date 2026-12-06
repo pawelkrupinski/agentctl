@@ -38,6 +38,11 @@ def recommendation(row: dict[str, Any]) -> str:
         return _fail_fast_words(row)
     if row["check"] in MOVED_TO_MAIN:
         return f"moved to main after landing ({MOVED_TO_MAIN[row['check']]})"
+    return _by_numbers(row)
+
+
+def _by_numbers(row: dict[str, Any]) -> str:
+    """keep / move to main after landing / drop from the row's own catches and coverage, with `(thin data)` under THIN_RUNS runs."""
     if row["catches"] and (row["catches_per_100"] >= KEEP_PER_100 or row["silent_per_week"] > 0):
         return "keep"
     thin = " (thin data)" if row["n"] < THIN_RUNS else ""
