@@ -9,7 +9,7 @@ import json
 import shlex
 from typing import Any
 from agentctl.core import run_cmd
-from agentctl.standingdecision import SourceEvidence, SourceRow
+from agentctl.standingdecision import SourceEvidence, SourceRow, evidence_line, evidence_refusal, source_named
 
 HOST = "monitoring-1"
 BASE = "http://10.20.0.11:9090"
@@ -57,3 +57,11 @@ def source_evidence(source: str | None, host: str = HOST) -> SourceEvidence:
     except (OSError, ValueError, KeyError, IndexError) as e:
         return SourceEvidence(problem=f"the metrics could not be read: {e}")
     return SourceEvidence(tuple(SourceRow(c, blocked.get(c, 0.0), n) for c, n in sorted(attempts.items())), firing)
+
+
+def standing_refusal(question: str) -> str:
+    """Why the metrics do not confirm a standing decision's text match ("" when they do), the evidence read shown."""
+    source = source_named(question)
+    evidence = source_evidence(source)  # read once: the words alone never decide
+    why = evidence_refusal(source, evidence)
+    return f"{why}; {evidence_line(source, evidence)}" if why else ""

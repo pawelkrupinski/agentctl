@@ -7,8 +7,8 @@ from agentctl.agewords import fmt_age
 from agentctl.paths import tilde
 from agentctl.redrecord import red_what
 from agentctl.redask import ask_refusal, ask_split, decide_cmd
-from agentctl.sourceevidence import source_evidence
-from agentctl.standingdecision import StandingDecision, evidence_line, evidence_refusal, source_named, standing_decision
+from agentctl.sourceevidence import standing_refusal
+from agentctl.standingdecision import StandingDecision, standing_decision
 from agentctl.redoffer import red_offer
 from agentctl.rednewerprobe import red_newer_probe
 from agentctl.verdict import without_decide
@@ -25,12 +25,10 @@ def red_decision_block(store, it, upd, decide, t, category=None):
     category = category or cat
     standing = standing_decision(category, question)
     if standing:
-        source = source_named(question)
-        evidence = source_evidence(source)  # read once: the words alone never decide
-        refusal = evidence_refusal(source, evidence)
+        refusal = standing_refusal(question)
         if not refusal:
             return red_standing_decided(store, it, upd, standing, question, t)
-        question = f"{question} [agentctl did not decide it by policy {standing.id}: {refusal}; {evidence_line(source, evidence)}]"
+        question = f"{question} [agentctl did not decide it by policy {standing.id}: {refusal}]"
     why = ask_refusal(category, question)
     if why:
         return red_ask_route(store, it, upd, why, question, t)
