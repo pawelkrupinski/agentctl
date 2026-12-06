@@ -10,6 +10,7 @@ from test_agentctl import A  # noqa: E402
 from harness import case_context  # noqa: E402
 from fake_probes import registry  # noqa: E402
 from test_vault_block import VaultBase  # noqa: E402
+from fake_runner import FakeRunner  # noqa: E402
 
 LIB = os.path.join(os.path.dirname(HERE), "lib", "agentctl")
 CORE = "bitcashier/core"
@@ -154,7 +155,26 @@ class StandingDecisionTest(OwnerOnlyBase):
         return self.red(key="5c0b1e5a0d11", workflow="Main", job="scrape sources", kind="test",
                         last_run={"number": 3001, "databaseId": 44420633777})
 
-    def asked(self, question):
+    def metrics(self, blocked=120, attempts=120, firing=True, master=True, country="uk"):
+        """Prometheus as monitoring-1's curl answers it (sourceevidence.py): ssh -O check, then one query per read."""
+        calls = []
+
+        def vector(value):
+            return {"status": "success", "data": {"result": [{"metric": {"country": country}, "value": [0, str(value)]}]}}
+
+        def run(argv, **kw):
+            calls.append(argv)
+            if argv[:2] == ["ssh", "-O"]:
+                return A.subprocess.CompletedProcess(argv, 0 if master else 255, "", "")
+            q = argv[-1]
+            body = (vector(1) if firing else {"status": "success", "data": {"result": []}}) if "ALERTS" in q else \
+                vector(blocked) if "http_403" in q else vector(attempts)
+            return A.subprocess.CompletedProcess(argv, 0, json.dumps(body), "")
+        A.wire_runner(FakeRunner(run=run))
+        return calls
+
+    def asked(self, question, **metrics):
+        self.metrics(**metrics)
         return self.launch(self.scraper_red(), outcome=BLOCKED + "; decide[policy-no-rule]: " + question
                            + "; rule: docs/scrape-source-policy.md: retire the source")
 
@@ -167,6 +187,49 @@ class StandingDecisionTest(OwnerOnlyBase):
         self.assertEqual(len(told), 1, told)
         self.assertTrue(told[0].startswith("POLICY DECIDED [scrape-source-blocked]"), told[0])
         self.assertNotIn("BLOCKED ON OWNER", told[0])
+
+    def asked_owner(self, **metrics):
+        it, _acts = self.asked("retire flicks.co.uk, 403 on every route for 30 h?", **metrics)
+        self.assertEqual(it["state"], "blocked-external")
+        verdict = self.owner_events()[0]["refs"]["verdict"]
+        self.assertTrue(verdict.startswith("RED BLOCKED ON OWNER [policy-no-rule]"), verdict)
+        self.assertIn("did not decide it by policy scrape-source-blocked", verdict)
+        return verdict
+
+    def test_evidence_below_the_threshold_asks_the_owner_with_the_evidence_shown(self):
+        verdict = self.asked_owner(blocked=60, attempts=120)
+        self.assertIn("under the policy's threshold", verdict)
+        self.assertIn("uk 60/120 http_403", verdict)
+
+    def test_too_few_attempts_ask_the_owner(self):
+        self.assertIn("under the policy's threshold", self.asked_owner(blocked=40, attempts=40))
+
+    def test_a_source_the_alert_does_not_fire_for_asks_the_owner(self):
+        self.assertIn("ScrapeSourceBlocked is not firing", self.asked_owner(firing=False))
+
+    def test_unreachable_metrics_ask_the_owner_and_never_authenticate_afresh(self):
+        calls = self.metrics(master=False)
+        it, _acts = self.launch(self.scraper_red(), outcome=BLOCKED + "; decide[policy-no-rule]: retire flicks.co.uk, "
+                                "403 on every route for 30 h?; rule: docs/scrape-source-policy.md: retire the source")
+        self.assertEqual(it["state"], "blocked-external")
+        self.assertIn("no live ssh master", self.owner_events()[0]["refs"]["verdict"])
+        self.assertEqual(calls, [["ssh", "-O", "check", "monitoring-1"]])
+
+    def test_a_question_naming_no_source_asks_the_owner(self):
+        it, _acts = self.asked("retire it, 403 on every route for 30 h?")
+        self.assertEqual(it["state"], "blocked-external")
+        self.assertIn("names no single source host", self.owner_events()[0]["refs"]["verdict"])
+
+    def test_the_evidence_pure_function(self):
+        from agentctl.standingdecision import SourceEvidence as E, SourceRow as R, evidence_refusal as refuse  # noqa: E402
+        good = E((R("uk", 120, 120),), ("uk",))
+        self.assertEqual(refuse("flicks.co.uk", good), "")
+        self.assertIn("no single source", refuse(None, good))
+        self.assertIn("unreadable", refuse("x.io", E(problem="unreadable")))
+        self.assertIn("no attempts", refuse("x.io", E()))
+        self.assertIn("not firing", refuse("x.io", E((R("uk", 120, 120),), ())))
+        self.assertIn("threshold", refuse("x.io", E((R("uk", 113, 120),), ("uk",))))
+        self.assertEqual(refuse("x.io", E((R("uk", 114, 120),), ("uk",))), "")
 
     def test_a_block_under_a_day_still_asks_the_owner(self):
         it, _acts = self.asked("retire flicks.co.uk, 403 on every route for 6 h?")
