@@ -9,7 +9,8 @@ import json
 import shlex
 from typing import Any
 from agentctl.core import run_cmd
-from agentctl.standingdecision import SourceEvidence, SourceRow, evidence_line, evidence_refusal, source_named
+from agentctl.standingdecision import (SourceEvidence, SourceRow, StandingDecision, evidence_line, evidence_refusal, source_named,
+                                       standing_decision)
 
 HOST = "monitoring-1"
 BASE = "http://10.20.0.11:9090"
@@ -59,9 +60,13 @@ def source_evidence(source: str | None, host: str = HOST) -> SourceEvidence:
     return SourceEvidence(tuple(SourceRow(c, blocked.get(c, 0.0), n) for c, n in sorted(attempts.items())), firing)
 
 
-def standing_refusal(question: str) -> str:
-    """Why the metrics do not confirm a standing decision's text match ("" when they do), the evidence read shown."""
+def standing_verdict(category: str | None, question: str) -> tuple[StandingDecision | None, str]:
+    """The standing decision the ask matches AND the metrics confirm, else (None, why not) -- the owner is asked, the evidence
+    read shown. Read once per ask: the words alone never decide."""
+    standing = standing_decision(category, question)
+    if standing is None:
+        return None, ""
     source = source_named(question)
-    evidence = source_evidence(source)  # read once: the words alone never decide
+    evidence = source_evidence(source)
     why = evidence_refusal(source, evidence)
-    return f"{why}; {evidence_line(source, evidence)}" if why else ""
+    return (None, f"{standing.id}: {why}; {evidence_line(source, evidence)}") if why else (standing, "")

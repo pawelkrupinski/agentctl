@@ -7,8 +7,7 @@ from agentctl.agewords import fmt_age
 from agentctl.paths import tilde
 from agentctl.redrecord import red_what
 from agentctl.redask import ask_refusal, ask_split, decide_cmd
-from agentctl.sourceevidence import standing_refusal
-from agentctl.standingdecision import StandingDecision, standing_decision
+from agentctl.sourceevidence import StandingDecision, standing_verdict
 from agentctl.redoffer import red_offer
 from agentctl.rednewerprobe import red_newer_probe
 from agentctl.verdict import without_decide
@@ -23,12 +22,11 @@ def red_decision_block(store, it, upd, decide, t, category=None):
     in an owner-only category (`[<category>] <decision>`, ask_split): any other ask is routed back (red_ask_route)."""
     cat, question = ask_split(decide)
     category = category or cat
-    standing = standing_decision(category, question)
+    standing, refusal = standing_verdict(category, question)
     if standing:
-        refusal = standing_refusal(question)
-        if not refusal:
-            return red_standing_decided(store, it, upd, standing, question, t)
-        question = f"{question} [agentctl did not decide it by policy {standing.id}: {refusal}]"
+        return red_standing_decided(store, it, upd, standing, question, t)
+    if refusal:
+        question = f"{question} [agentctl did not decide it by policy {refusal}]"
     why = ask_refusal(category, question)
     if why:
         return red_ask_route(store, it, upd, why, question, t)
