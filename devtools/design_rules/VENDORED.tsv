@@ -1,10 +1,10 @@
 # The byte-equal copies of the movies repository's files (devtools/vendor.py): copy, movies path, sha256.
-devtools/design_rules/model.py	scripts/design-rules/model.py	8a1398931f4b9baf540d20c492ca44c0cdb17f2ee0391ac14234b3292339edb9
+devtools/design_rules/model.py	scripts/design-rules/model.py	fc3431b18c15abce0067c5414bcec4c24ad51c951d3fee7595c956998eb474d6
 devtools/design_rules/naming.py	scripts/design-rules/naming.py	dc03700a69f8269c9c34dd68a9ae7d7f9e34996f680751d8e69fbc9d53a2c39d
 devtools/design_rules/collaborators.py	scripts/design-rules/collaborators.py	84708f4a9eb3de2709f19af78d1369bab5beb69e75a8d36be7840ff122fce589
 devtools/design_rules/design_lint.py	scripts/design-rules/design_lint.py	d8e49c021a93049642107080d3a14f2eae16415a52b87a04b7718da6e0d15c28
 devtools/design_rules/packages.py	scripts/design-rules/packages.py	6c35706caf516472c6fcf0ac1452a04fa59a1f5d43b5578433d6f2b73a7eac71
-devtools/design_rules/python_facts.py	scripts/design-rules/python_facts.py	f477439d85b7e7feebd78cac9b82788037d8ec88b2cdbc81420144630cc6a079
+devtools/design_rules/python_facts.py	scripts/design-rules/python_facts.py	f29dd125405b0039aa0cef0d4aba9be3a5cab46852f844f51e414935a52a7560
 devtools/design_rules/exemptions.py	scripts/design-rules/exemptions.py	70f45c07cf4f98317d140f14d434a73fd6ce5f7b6cb02e702088902813ba8c58
 devtools/design_rules/rules_table.py	scripts/lib/rules_table.py	8ae5d71b4bda759f5224eabdaacf06275c37104ef688b3b857119cf1dfc5bd00
 devtools/design_rules/imports.py	scripts/py-quality/imports.py	82f86f32368d3175b515ac4ae9729e506f2236a16d749f6ea9b3b59f3522908d
@@ -17,3 +17,4 @@ devtools/design_rules/splits.py	scripts/design-rules/splits.py	4423aab168a00ffe6
 quality/pyright/package.json	scripts/py-quality/package.json	69ba29f73c67a0f392497c0e8b20787ba9523cd971d5a1437edff3bcc715db3b
 quality/pyright/package-lock.json	scripts/py-quality/package-lock.json	2ad46f449086c7afb5e49b62bc6e5e7db04b0cc6a3b6c59d0f62607a197d4e4e
 devtools/design_rules/optional_booleans.py	scripts/design-rules/optional_booleans.py	46c1eecdc30eca013c120bfe4cb6637892dd656fe63ab0603edc3e48a71b8278
+devtools/design_rules/thread_locals.py	scripts/design-rules/thread_locals.py	a61c60d3498cefab8a080814ceafe8d60f88cbde21873fdea446260e2bc26154

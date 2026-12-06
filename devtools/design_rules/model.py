@@ -76,6 +76,7 @@ class Module:
     data_types: Tuple[DataType, ...] = ()
     imports: FrozenSet[str] = frozenset()  # the measured modules (paths) it uses
     optional_booleans: int = 0       # three-state booleans (`Option[Boolean]`, `bool | None`, `boolean | null`, `Bool?`, `Boolean?`): optional_booleans.py
+    thread_locals: int = 0           # `threading.local` / `contextvars.ContextVar` uses (Python only): thread_locals.py
     new: bool = False                # added by the ranges checked (the action-name rule warns on new ones only)
     functions: Tuple[Function, ...] = ()  # every function's own effects, calls and decisions (the `mixed` rule)
     # (imported module, name) of every name it reads through an import: the module a dotted import name (Python:

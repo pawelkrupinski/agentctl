@@ -9,6 +9,7 @@ import os
 from typing import Dict, FrozenSet, List, Optional, Set, Tuple
 
 import optional_booleans
+import thread_locals
 from model import DataType, DispatchHead, Function, Module, Name
 
 # dotted-name prefixes of each effect: `p.` matches what starts with it, `p` that name or its members
@@ -436,6 +437,6 @@ def module(path: str, tree: ast.Module, imports: FrozenSet[str]) -> Module:
         stateful_types=tuple(c.name for c in plain if is_stateful(c)),
         abstract_types=sum(1 for c in plain if base_names(c) & ABSTRACT_BASES),
         data_types=tuple(data_type(c) for c in types if is_dataclass(c)), imports=imports,
-        optional_booleans=optional_booleans.python_count(tree),
+        optional_booleans=optional_booleans.python_count(tree), thread_locals=thread_locals.python_count(tree),
         functions=functions(tree, local), references=references(tree, local))
 
