@@ -209,5 +209,67 @@ class SilenceLimitsTest(SilenceBase):
         self.assertIn("by tester: its fix is underway", line)
 
 
+class SilencedConditionTest(SilenceBase):
+    """2026-12-06 (the owner): an ESCALATED invariant (fseventsd CPU) could not be silenced: `silence` took reds and
+    scheduled-workflow items only. An open recovery or invariant condition now takes it too, notification only."""
+    KEY = "invariant-WP.27"
+
+    def setUp(self):
+        super().setUp()
+        text = "INVARIANT WP.27: fseventsd uses 140% CPU"
+        self.cond = self.st.put_item("condition", self.KEY, "open", {"key": self.KEY, "kind": "INVARIANT",
+                                                                     "opened_at": self.t[0], "text": text})
+        self.st.transition("condition", self.KEY, "open", self.cond["version"], level=1, event={
+            "severity": "escalate", "text": text, "refs": {"verdict": text, "key": self.KEY, "command": "recover"}})
+
+    def silence_key(self, key, secs=None):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            code = A.cmd_silence(argparse.Namespace(key=key, silence_for=secs, reason="the owner's fix is underway"),
+                                 self.st, self.clock, by="tester")
+        return code, out.getvalue()
+
+    def told_to_the_owner(self):
+        return [e for e in A.escalated_now(self.st) if e[0] == "condition"]
+
+    def test_an_escalated_invariant_is_silenced_and_unsilenced_with_the_default_and_the_cap(self):
+        self.assertEqual(len(self.told_to_the_owner()), 1, "escalated to the owner before the silence")
+        code, out = self.silence_key(self.KEY)
+        self.assertEqual(code, 0, out)
+        self.assertEqual(self.told_to_the_owner(), [], "no longer escalated to the owner")
+        self.assertEqual(A.silenced_keys(self.st, self.t[0])[self.KEY]["until"], self.t[0] + A.SILENCE_DEFAULT)
+        self.assertIn(f"condition:{self.KEY}", A.silenced_items(self.st, self.t[0]))
+        self.assertIn("condition:invariant-WP", A.silenced_items(self.st, self.t[0]), "its inbox entries name the invariant")
+        brief = A.tick_snapshot([], {"change": [], "batch": [], "red": [], "revert": [], "condition": self.st.items("condition")},
+                                [], None, self.t[0], "v", None, A.silenced_keys(self.st, self.t[0]))["conditions"]
+        self.assertIn("silenced until", brief[0]["silenced"])
+        self.assertEqual(self.silence_key(self.KEY, A.SILENCE_MAX + 60)[0], 2, "the 4 h cap holds for a condition too")
+        args = argparse.Namespace(key=self.KEY)
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(A.cmd_unsilence(args, self.st, self.clock, by="tester"), 0)
+        self.assertEqual(len(self.told_to_the_owner()), 1, "told again at once")
+
+    def test_the_notifier_does_not_route_a_silenced_conditions_escalation_to_the_owner(self):
+        ev = [e for e in self.st.item_events("condition", self.KEY) if e["severity"] == "escalate"][-1]
+        it = self.st.item("condition", self.KEY)
+        self.assertEqual(A.event_audience(self.st, ev, it, self.t[0]), "owner")
+        self.silence_key(self.KEY)
+        self.assertEqual(A.event_audience(self.st, ev, it, self.t[0]), "info")
+
+    def test_silencing_a_condition_changes_no_condition_item(self):
+        before = [(i["id"], i["state"], i["version"], i["deadline"], i["level"], i["data"]) for i in self.st.items("condition")]
+        self.silence_key(self.KEY)
+        self.assertEqual([(i["id"], i["state"], i["version"], i["deadline"], i["level"], i["data"])
+                          for i in self.st.items("condition")], before)
+
+    def test_an_unknown_or_closed_condition_key_is_still_refused(self):
+        code, out = self.silence_key("invariant-NOPE.1")
+        self.assertEqual(code, 2)
+        self.assertIn("has the key invariant-NOPE.1", out)
+        self.st.transition("condition", self.KEY, "closed", self.st.item("condition", self.KEY)["version"],
+                           event={"cause": "probe", "text": "closed"})
+        self.assertEqual(self.silence_key(self.KEY)[0], 2, "a closed condition is nothing to silence")
+
+
 if __name__ == "__main__":
     unittest.main()

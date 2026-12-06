@@ -272,7 +272,8 @@ def event_audience(st, ev, it, t: float):
     if ev.get("item_type") == "red":
         return alert_route(rec, st=st, t=t, red=it)[0]
     if ev.get("item_type") == "condition":
-        return _condition_audience(rec, it, t)
+        silenced = f"condition:{ev.get('item_id')}" in silenced_items(st, t)  # the owner's silence (silence.py): not his
+        return "info" if silenced else _condition_audience(rec, it, t)
     if ev.get("item_type") == "change":
         return "owner"  # a change stuck in the pipeline: nobody but the owner unsticks the pipeline
     aud = alert_route(rec, st=st, t=t)[0]

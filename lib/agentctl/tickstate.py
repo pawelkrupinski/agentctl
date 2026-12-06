@@ -43,7 +43,7 @@ def tick_snapshot(rows: list[Any], items: dict[str, list[Any]], asks: list[Any],
     waiting and queued, the hold, the owner's asks and the tick's own time and code version. Pure."""
     return dict(tick_at=t, version=version, rev=rev,
                 changes=[_brief(i) for i in items["change"]], batch=[_brief(i) for i in items["batch"]],
-                reds=[_brief(i, silences) for i in items["red"]], conditions=[_brief(i) for i in items["condition"]],
+                reds=[_brief(i, silences) for i in items["red"]], conditions=[_brief(i, silences) for i in items["condition"]],
                 reverts=[revert_brief(i) for i in items["revert"]],
                 asks=asks, hold=hold_row(hold),
                 waiting=[r["worktree"] for r in rows if r["state"] == "waiting"],

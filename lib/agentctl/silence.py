@@ -1,4 +1,4 @@
-# agentctl, part `silence`: `agentctl silence` / `unsilence`: a red muted for the owner for a bounded time while it is fixed
+# agentctl, part `silence`: `agentctl silence` / `unsilence`: a red, scheduled-workflow item or condition muted for the owner for a bounded time while it is fixed
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
 import argparse
@@ -82,8 +82,10 @@ def _usage_refusal(a: argparse.Namespace, st: Any, key: str) -> str | None:
     """Why the command's own words are refused (no reason, or no open red of that key), or None."""
     if not (a.reason or "").strip():
         return "--reason is required: a silence says why it is fixed or being fixed"
-    if key not in red_active(st) and not any(it["data"].get("key") == key for it in st.items("scheduled_health", ["open"])):
-        return f"no open red or scheduled-workflow item has the key {key} (`agentctl red status` lists the reds; `agentctl inbox` the scheduled ones)"
+    if key not in red_active(st) and not any(it["data"].get("key") == key for typ in ("scheduled_health", "condition")
+                                             for it in st.items(typ, ["open"])):
+        return (f"no open red, scheduled-workflow item or recovery / invariant condition has the key {key} "
+                f"(`agentctl red status` lists the reds; `agentctl inbox` the scheduled ones and the escalated conditions)")
     return None
 
 

@@ -1638,7 +1638,7 @@ replays of an old broken recording) kept reaching him through the owner-decision
 reminders.
 
 ```
-~/bin/agentctl silence <red key> --reason "<why>" [--for 2h]   # default 2h, at most 4h (a longer --for is refused)
+~/bin/agentctl silence <red or condition key> --reason "<why>" [--for 2h]   # default 2h, at most 4h (a longer --for is refused); a condition key (invariant-WP.27) too: notification only
 ~/bin/agentctl silence list                                     # each silence in force: key, until, who, why
 ~/bin/agentctl unsilence <red key>                              # ends it now
 # the Verify scrape recording red:  ~/bin/agentctl silence bf6a6cd2728f --for 2h --reason "old-recording replays; fix in <change>"

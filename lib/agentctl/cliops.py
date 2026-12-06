@@ -301,7 +301,7 @@ def add_silence(sub: Subparsers) -> None:
                                     f"reminders) and stays in `agentctl status` / `red status`; the red gate, landing and Fixes-Red never "
                                     f"read it. Default {SILENCE_DEFAULT // 3600} h, at most {SILENCE_MAX // 3600} h (longer is refused); it "
                                     f"surfaces again by itself.")
-    sp.add_argument("key", help="the red's key (`agentctl red status`), or `list`")
+    sp.add_argument("key", help="the key of an open red (`agentctl red status`), scheduled-workflow item or recovery / invariant condition (`invariant-WP.27`), or `list`")
     sp.add_argument("--for", dest="silence_for", type=parse_duration, metavar="DUR", help="90m, 2h (default 2h)")
     sp.add_argument("--reason", help="why (required): shown beside the red in status")
     up = sub.add_parser("unsilence", help="end a silence now: the red reaches the owner again")

@@ -30,7 +30,7 @@ def escalated_now(store):
     for it in not_silenced(st.items("red", ["offered", "fix-pending"]), silenced):  # only what is the OWNER's (THE ALERT MODEL, alerts.py)
         if it["level"] and alert_red_audience({"kind": "RED_UNCLAIMED"}, it, st, t) == "owner":
             out.append(("red", it, f"{red_what(it['data'])}: {red_view(st, it)[1]}"))
-    for it in st.items("condition", ["open"]):
+    for it in not_silenced(st.items("condition", ["open"]), silenced):  # a silenced condition is no escalation either
         d = it["data"]
         if it["level"] and alert_condition_audience(d.get("kind"), {"verdict": d.get("text")}, d.get("opened_at"), t) == "owner":
             out.append(("condition", it, str(it["data"].get("text") or it["data"].get("kind"))))

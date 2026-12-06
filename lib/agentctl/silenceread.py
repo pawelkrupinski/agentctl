@@ -28,13 +28,17 @@ def silenced_keys(st: Any, now: float) -> dict[str, dict[str, Any]]:
 
 
 def silenced_items(st: Any, now: float) -> frozenset[str]:
-    """`red:<id>` of every open red and `scheduled_health:<id>` of every open scheduled-workflow item (scheduledhealth.py)
-    whose key is silenced: the inbox's item names (alertroute.alert_item)."""
+    """`red:<id>` of every open red, `scheduled_health:<id>` of every open scheduled-workflow item (scheduledhealth.py)
+    and `condition:<id>` of every open recovery or invariant condition whose key is silenced: the inbox's item names
+    (alertroute.alert_item). An invariant's inbox entries name the invariant (`condition:invariant-WP`), so they are
+    named too."""
     silenced = silenced_keys(st, now)
     if not silenced:
         return frozenset()
-    return frozenset(f"{typ}:{it['id']}" for typ in ("red", "scheduled_health") for it in st.items(typ)
-                     if it["data"].get("key") in silenced)
+    names = {f"{typ}:{it['id']}" for typ in ("red", "scheduled_health", "condition") for it in st.items(typ)
+             if it["data"].get("key") in silenced}
+    return frozenset(names | {f"condition:{n.split(':', 1)[1].split('.')[0]}" for n in names
+                              if n.startswith("condition:invariant-")})
 
 
 def silence_note(rec: dict[str, Any]) -> str:
