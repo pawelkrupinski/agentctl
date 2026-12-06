@@ -284,9 +284,13 @@ class VerdictTest(unittest.TestCase):
         self.assertTrue(t["hook:itrest"]["n"] == 1 and t["hook:itrest"]["catches"] == 0, "infra is no catch")
 
     def test_a_check_moved_to_main_says_so_whatever_its_numbers(self):
-        # the owner, 2026-12-03: the identity area, the it rows, ESLint, ... left the landing path for Main's rows
+        # the owner, 2026-12-03: the snapshot stamp, the drift guards, ... left the landing path for Main's rows; identity,
+        # itidentity, itrest and eslint came back 2026-12-06 and are judged again (never "moved")
         t = self.table()
-        self.assertEqual(t["hook:itrest"]["recommendation"], "moved to main after landing (2026-12-03)")
+        self.assertEqual(A.MOVED_TO_MAIN["hook:snapshot"], "2026-12-03")
+        for back in ("hook:identity", "hook:itidentity", "hook:itrest", "hook:eslint"):
+            self.assertNotIn(back, A.MOVED_TO_MAIN)
+        self.assertFalse(t["hook:itrest"]["recommendation"].startswith("moved"), "judged on its numbers again")
         self.assertTrue(all(A.CHECK_COVERAGE[k].startswith("main:") for k in A.MOVED_TO_MAIN), "moved where Main runs it")
 
     def test_catches_per_100_changes_and_the_text(self):
@@ -778,10 +782,13 @@ class EscapeTest(unittest.TestCase):
         self.assertEqual([e for e in got if e["check"] == "ci / scope"], [], "no landing check runs the scope job")
 
     def test_a_red_after_the_check_moved_to_main_is_a_moved_escape(self):
-        late = [main_job("m7", "ci / e2e (corpus)", "red_ratchet", MOVED_AT, "sha-d"),
-                main_job("m8", "ci / e2e (corpus)", "pass", MOVED_AT + 4000, "sha-e")]
+        late = [main_job("m7", "ci / test (heavy1)", "red_ratchet", MOVED_AT, "sha-d"),
+                main_job("m8", "ci / test (heavy1)", "pass", MOVED_AT + 4000, "sha-e")]
         e = {x["ckey"]: x for x in A.escape_records(late)}
-        self.assertEqual(e["hook:eslint"]["outcome"], "moved")
+        self.assertEqual(e["hook:snapshot"]["outcome"], "moved")
+        back = [main_job("m9", "ci / e2e (corpus)", "red_ratchet", MOVED_AT, "sha-f"),
+                main_job("m10", "ci / e2e (corpus)", "pass", MOVED_AT + 4000, "sha-g")]
+        self.assertEqual({x["ckey"]: x for x in A.escape_records(back)}["hook:eslint"]["outcome"], "missed")
 
     def test_escapes_are_recorded_once_and_counted_per_check_in_the_verdict_without_being_checks(self):
         log = A.InMemoryCheckLog()

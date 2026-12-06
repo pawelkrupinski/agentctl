@@ -39,9 +39,12 @@ CHECK_COVERAGE: dict[str, str] = {
 # selects these (scripts/lib/pre_push_hook/plan/pre_push_plan.py AFTER_LANDING, PREPUSH_AFTER_LANDING asks for one by name)
 # and the landing check has no identity shards; their row's `main:` job runs each after landing instead. The batch drift
 # check (`job:drift`) left the same day (355251d3). Records from before still count; the verdict says `moved` for them.
+# BACK BEFORE LANDING (the owner, 2026-12-06: a week of this verdict caught 4.2 identity, 1.3 itidentity, 2.2 itrest and
+# 0.2 eslint per 100 changes, and ~10 Main reds escaped since the move, each holding every production landing 40-60 min):
+# those four left this table, so the verdict judges them again; the identity shards (`job:check (identity)`) stay gone.
 MOVED_TO_MAIN: dict[str, str] = {key: "2026-12-03" for key in (
-    "hook:identity", "hook:itrest", "hook:itidentity", "hook:eslint", "hook:snapshot", "hook:driftguards",
-    "hook:actionlint", "hook:drift", "hook:identitydrift", "job:check (identity)", "job:drift")}
+    "hook:snapshot", "hook:driftguards", "hook:actionlint", "hook:drift", "hook:identitydrift", "job:check (identity)",
+    "job:drift")}
 # Steps that are the pre-push hook's but run no check of their own (floor, plan): no row needed.
 UNCHECKED = ("job:plan", "job:preflight")
 
