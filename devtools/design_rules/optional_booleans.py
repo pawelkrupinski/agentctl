@@ -5,6 +5,8 @@ say what they mean, never a boolean that may be absent:
   Scala        `Option[Boolean]`                                          (counted from the text, comments and strings left out)
   Python       `Optional[bool]`, `bool | None`, `Union[bool, None]`       (counted from the `ast`)
   JS/TS        `boolean | null`, `boolean | undefined`, `flag?: boolean`  (counted by scripts/js-quality/facts.js)
+  Swift        `Bool?`, `Optional<Bool>`                                  (counted from the text, comments and strings left out)
+  Kotlin       `Boolean?`                                                 (counted from the text, comments and strings left out)
 
 A file's count is its row `optional-boolean <file>` of test/resources/design-baseline.tsv: frozen, only falling, a new
 one needing `Design: <why>` (a serialization or wire case, where the enum is converted at the adapter edge). A file whose
@@ -20,12 +22,29 @@ from model import Module
 KIND = "optional-boolean"
 SCALA_OPTION_BOOLEAN = re.compile(r"\bOption\[\s*(?:(?:java\.lang|scala)\.)?Boolean\s*\]")
 SCALA_NOT_CODE = re.compile(r'"""[\s\S]*?"""|"(?:\\.|[^"\\\n])*"|//[^\n]*|/\*[\s\S]*?\*/|\'(?:\\.|[^\'\\\n])+\'')
+SWIFT_OPTIONAL_BOOLEAN = re.compile(r"\bBool\s*\?|\bOptional\s*<\s*Bool\s*>")
+KOTLIN_OPTIONAL_BOOLEAN = re.compile(r"\bBoolean\s*\?")
 Row = Tuple[str, str, float]
+
+
+def code_of(text: str) -> str:
+    """A source's code: its comments, strings and character literals blanked (Scala, Swift and Kotlin share the shapes)."""
+    return SCALA_NOT_CODE.sub(" ", text)
 
 
 def scala_count(text: str) -> int:
     """The `Option[Boolean]` types of a Scala source's code: its comments, strings and character literals left out."""
-    return len(SCALA_OPTION_BOOLEAN.findall(SCALA_NOT_CODE.sub(" ", text)))
+    return len(SCALA_OPTION_BOOLEAN.findall(code_of(text)))
+
+
+def swift_count(text: str) -> int:
+    """The `Bool?` and `Optional<Bool>` types of a Swift source's code: its comments and strings left out."""
+    return len(SWIFT_OPTIONAL_BOOLEAN.findall(code_of(text)))
+
+
+def kotlin_count(text: str) -> int:
+    """The `Boolean?` types of a Kotlin source's code: its comments, strings and character literals left out."""
+    return len(KOTLIN_OPTIONAL_BOOLEAN.findall(code_of(text)))
 
 
 def union_members(node: ast.expr) -> List[ast.expr]:
