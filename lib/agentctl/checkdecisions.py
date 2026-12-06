@@ -43,7 +43,11 @@ OWNER_DECISIONS: dict[str, Decision] = {
 }
 
 # Landing-check seconds a refusal of a fail-fast precheck step saves: the gates, compile, ratchets and lints it skips.
-FAIL_FAST_SAVES_S: dict[str, float] = {"precheck:rules": 20 * 60.0}
+# MEASURED, not guessed: the landing check's critical-path p50 was 304 s after the rest-shards split (movies ebdd6ee1b0,
+# n=9, measured 2026-12-06 by the coordinator); re-measure from `agentctl analyze --type check` (the landing check's wall
+# time, median over a week) when the shards change.
+LANDING_CHECK_P50_S = 304.0
+FAIL_FAST_SAVES_S: dict[str, float] = {"precheck:rules": LANDING_CHECK_P50_S}
 
 
 def fail_fast_value_s(key: str, catches: int) -> Optional[float]:

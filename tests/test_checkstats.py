@@ -342,7 +342,7 @@ class VerdictTest(unittest.TestCase):
         self.assertTrue(set(A.OWNER_DECISIONS) <= set(A.CHECK_COVERAGE), "a decision is about a mapped check")
 
     def test_a_fail_fast_step_is_dropped_only_when_its_catches_save_less_than_it_costs(self):
-        self.assertEqual(A.fail_fast_value_s("precheck:rules", 3), 3 * 20 * 60.0)
+        self.assertEqual(A.fail_fast_value_s("precheck:rules", 3), 3 * 304.0)
         self.assertIsNone(A.fail_fast_value_s("precheck:lints", 3), "short-circuits nothing")
         row = {"check": "precheck:rules", "decision": None, "catches": 0, "catches_per_100": 0.0, "silent_per_week": 0.0, "n": 50,
                "covered_by": "landing:the landing check", "cost_s": 600.0}
