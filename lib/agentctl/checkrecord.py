@@ -46,7 +46,7 @@ RATCHET_STEPS = re.compile(r"quality|nosync|shellgate|catalogue|drift$|snapshot|
                            r"metricalerts|eslint|lint|rules|gating|baseline|generated|floor|fmt|format|rebase", re.I)
 INFRA_TEXT = re.compile(r"runner has received a shutdown signal|lost communication|operation was canceled|"
                         r"no space left|not acquired by runner|self-hosted runner|hosted runner encountered|"
-                        r"timeout|timed out|resource temporarily|connection reset|could not resolve|rate limit", re.I)
+                        r"timeout|timed out|ran past \d+ minutes|resource temporarily|connection reset|could not resolve|rate limit", re.I)
 INFRA_CONCLUSIONS = ("timed_out", "startup_failure", "stale")
 
 

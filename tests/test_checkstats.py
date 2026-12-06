@@ -50,6 +50,8 @@ class RecordTest(unittest.TestCase):
         self.assertEqual(A.job_outcome("timed_out"), "infra")
         self.assertEqual(A.job_outcome("failure", failed_step=None), "infra", "no step failed: the runner went")
         self.assertEqual(A.job_outcome("failure", failed_step="hook", note="The runner has received a shutdown signal"), "infra")
+        self.assertEqual(A.job_outcome("failure", failed_step="hook", note="the pre-push checks ran past 80 minutes and were stopped"),
+                         "infra", "the landing check's time cap is infra, not a test red")
         self.assertEqual(A.job_outcome("failure", refused="nosync", failed_step="hook"), "red_ratchet")
         self.assertEqual(A.job_outcome("failure", refused="sbt", failed_step="hook"), "red_test")
 
@@ -262,6 +264,26 @@ class FollowupTest(unittest.TestCase):
         self.assertEqual(len(A.followup_sync(log, NOW, paths, NO_TREES)), 4)
         self.assertEqual(A.followup_sync(log, NOW, paths, NO_TREES), [], "recorded once")
         self.assertNotIn("precommit-check/pre-push followup", A.check_report(log.read(), steps=True)["checks"])
+
+
+class ShardFollowupTest(unittest.TestCase):
+    CID = "20261201-100000-movies-a-aaaaaa"
+
+    def outcomes(self, *rows):
+        recs = [landing(k, c, o, DAY + i, sha, self.CID, source="job") for i, (k, c, o, sha) in enumerate(rows)]
+        return [(f["check"], f["outcome"]) for f in A.followup_records(recs, NOW, paths, NO_TREES)]
+
+    def test_a_shard_red_is_not_cleared_by_another_shard_passing_in_the_same_run(self):
+        got = self.outcomes(("r1", "check (identity 1/4)", "red_test", "s1"), ("r2", "check (identity 2/4)", "pass", "s1"),
+                            ("r3", "check (identity 3/4)", "pass", "s1"))
+        self.assertEqual(got, [("check (identity 1/4)", "dropped")])
+
+    def test_a_shard_red_then_the_same_shard_green_on_the_same_sha_is_a_flake(self):
+        got = self.outcomes(("r1", "check (identity 1/4)", "red_test", "s1"), ("r2", "check (identity 2/4)", "pass", "s1"),
+                            ("r3", "check (identity 1/4)", "pass", "s1"))
+        self.assertEqual(got, [("check (identity 1/4)", "cleared")])
+        self.assertEqual(A.followup_records([landing("r1", "check (identity 1/4)", "red_test", DAY, "s1", self.CID, source="job")],
+                                            NOW, paths, NO_TREES)[0]["ckey"], "job:check (identity)", "coverage stays folded")
 
 
 class VerdictTest(unittest.TestCase):
@@ -715,7 +737,7 @@ class IdenticalTreeFlakeTest(unittest.TestCase):
     def test_a_pass_on_another_sha_with_the_same_tree_clears_the_refusal(self):
         got = self.by_check(trees_of(s1="T", s3="T"))
         self.assertEqual((got["nosync"]["outcome"], got["nosync"]["cleared_by"], got["nosync"]["key"]),
-                         ("cleared", "tree", "followup:b1:tree"))
+                         ("cleared", "tree", "followup2:b1:tree"))
         self.assertEqual((got["jsquality"]["outcome"], got["jsquality"]["cleared_by"]), ("cleared", "sha"))
         self.assertEqual((got["sbt"]["outcome"], got["sbt"]["cleared_by"]), ("fix_code", None), "s1 and s2 differ")
 
@@ -735,9 +757,17 @@ class IdenticalTreeFlakeTest(unittest.TestCase):
         log = A.InMemoryCheckLog()
         log.append(HISTORY + old)
         new = A.followup_sync(log, NOW, paths, trees_of(s1="T", s3="T"))
-        self.assertEqual([f["key"] for f in new if f["check"] == "nosync"], ["followup:b1:tree"], "the backfill of the old one")
+        self.assertEqual([f["key"] for f in new if f["check"] == "nosync"], ["followup2:b1:tree"], "the backfill of the old one")
         row = {r["check"]: r for r in A.verdict(log.read(), 0.0, NOW)["rows"]}["hook:nosync"]
         self.assertEqual((row["refusals"], row["cleared"], row["fix_bookkeeping"], row["flake_tree"]), (1, 1, 0, 1))
+
+    def test_a_legacy_followup_is_ignored_and_derived_afresh(self):
+        legacy = [{**f, "key": str(f["key"]).replace("followup2:", "followup:")}
+                  for f in A.followup_records(HISTORY, NOW, paths, NO_TREES) if f["check"] == "jsquality"]
+        log = A.InMemoryCheckLog()
+        log.append(HISTORY + legacy)
+        self.assertEqual([f["key"] for f in A.followup_sync(log, NOW, paths, NO_TREES) if f["check"] == "jsquality"], ["followup2:c1"])
+        self.assertEqual({r["check"]: r for r in A.verdict(log.read(), 0.0, NOW)["rows"]}["hook:jsquality"]["refusals"], 1)
 
     def test_the_tree_flake_is_counted_per_check_and_said(self):
         recs = HISTORY + A.followup_records(HISTORY, NOW, paths, trees_of(s1="T", s3="T"))
@@ -816,7 +846,7 @@ class DerivedSyncTest(unittest.TestCase):
         cache = A.InMemoryTreeCache()
         A.derived_sync(log, src, NOW, lambda s: None, cache)
         keys = log.keys()
-        self.assertIn("followup:b1:tree", keys)
+        self.assertIn("followup2:b1:tree", keys)
         self.assertIn("escape:m1:hook:eslint", keys)
         n = len(keys)
         asked = [c for c in src.calls if c.startswith("tree")]

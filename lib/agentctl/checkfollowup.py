@@ -18,6 +18,7 @@ from agentctl.checkrecord import CHECK_REDS, CheckRec
 from agentctl.checktrees import TREE_GONE
 
 FOLLOWUP_WINDOW = 48 * 3600  # s a refusal waits for the change's next attempt before it counts as dropped
+FOLLOWUP_KEY = "followup2:"  # `followup:` records (2026-12-06 and before) grouped a check's shards as one and are ignored: the sync derives these afresh
 FOLLOWUPS = ("cleared", "fix_code", "fix_bookkeeping", "dropped")
 BOOKKEEPING = re.compile(r"(^|/)[^/]*baseline[^/]*\.tsv$|stamp-carry|gating-checks\.tsv|(^|/)expected-[^/]*\.(html|txt)$|"
                          r"read-model-snapshot\.json$|coupling-collaborators\.tsv|(^|/)[^/]*-ranges\.tsv$")
@@ -81,12 +82,13 @@ def followup_of(rows: list[CheckRec], i: int, now: float, paths_between: Callabl
     return ("dropped", None, None) if now - float(rows[i].get("end") or 0) >= FOLLOWUP_WINDOW else None
 
 
-def _grouped(records: Iterable[CheckRec]) -> dict[tuple[str, str], list[CheckRec]]:
-    """The landing and precheck records by (coverage key, change), oldest first."""
-    groups: dict[tuple[str, str], list[CheckRec]] = {}
+def _grouped(records: Iterable[CheckRec]) -> dict[tuple[str, str, str], list[CheckRec]]:
+    """The landing and precheck records by (coverage key, the check's own name, change), oldest first. The own name keeps
+    a shard `check (identity 1/4)` apart from its siblings, which the coverage key folds: another shard's pass clears nothing."""
+    groups: dict[tuple[str, str, str], list[CheckRec]] = {}
     for r in records:
         if r.get("source") != "followup" and r.get("scope") in ("landing", "laptop"):
-            groups.setdefault((coverage_key(r["level"], r["source"], r["check"]), change_slug(r.get("id"))), []).append(r)
+            groups.setdefault((coverage_key(r["level"], r["source"], r["check"]), r["check"], change_slug(r.get("id"))), []).append(r)
     return {k: sorted(v, key=lambda r: float(r.get("start") or 0)) for k, v in groups.items()}
 
 
@@ -95,15 +97,16 @@ FOLLOWUP_COPIED = ("schema", "workflow", "scope", "check", "id", "sha", "branch"
 
 def _followup_record(r: CheckRec, ckey: str, known: tuple[str, Optional[str], Optional[str]]) -> CheckRec:
     tree = known[2] == "tree"
-    return {**{k: r.get(k) for k in FOLLOWUP_COPIED}, "key": f"followup:{r['key']}" + (":tree" if tree else ""),
+    return {**{k: r.get(k) for k in FOLLOWUP_COPIED}, "key": f"{FOLLOWUP_KEY}{r['key']}" + (":tree" if tree else ""),
             "source": "followup", "ckey": ckey, "cleared_by": known[2],
             "outcome": known[0], "kind": r["outcome"], "refused": r.get("refused"), "next_sha": known[1],
             "of_source": r["source"], "duration_s": None, "queue_s": None}
 
 
 def current_followups(follows: Iterable[CheckRec]) -> list[CheckRec]:
-    """The follow-ups without those a `:tree` record of the same refusal supersedes (a tree-cleared refusal first read as a fix)."""
-    follows = list(follows)
+    """The follow-ups without the legacy `followup:` records (a shard's refusal read as cleared by a sibling shard's pass) and
+    without those a `:tree` record of the same refusal supersedes (a tree-cleared refusal first read as a fix)."""
+    follows = [f for f in follows if str(f["key"]).startswith(FOLLOWUP_KEY)]
     superseded = {str(f["key"]).removesuffix(":tree") for f in follows if str(f["key"]).endswith(":tree")}
     return [f for f in follows if str(f["key"]) not in superseded]
 
@@ -112,7 +115,7 @@ def followup_records(records: Iterable[CheckRec], now: float, paths_between: Cal
                      trees: Callable[[str], Optional[str]]) -> list[CheckRec]:
     """One follow-up record per refusal (red test or ratchet) of a landing check or the fast precheck whose follow-up is known."""
     out: list[CheckRec] = []
-    for (ckey, _), rows in _grouped(records).items():
+    for (ckey, _, _), rows in _grouped(records).items():
         for i, r in enumerate(rows):
             known = followup_of(rows, i, now, paths_between, trees) if r["outcome"] in CHECK_REDS else None
             if known:
