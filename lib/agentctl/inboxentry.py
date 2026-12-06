@@ -34,7 +34,7 @@ def caller_owner(cwd: str | None = None) -> str:
     return claude_session_id() or f"{os.environ.get('USER', '?')}@{cwd or safe_cwd()}"
 
 
-INBOX_KINDS = [("NEVER_GREEN", r"NEVER GREEN: "), ("STAYED_RED", r"STAYED RED: "), ("REVERTED", r"REVERTED: "), ("REVERT_NOTICE", r"REVERT (NOTICE|UNACKED): "),  # reverts.py: whole revert messages
+INBOX_KINDS = [("NEVER_GREEN", r"NEVER GREEN: "), ("STAYED_RED", r"STAYED RED: "), ("REVERTED", r"REVERTED: "), ("REVERT_NOTICE", r"REVERT (NOTICE|UNACKED): "), ("POLICY_DECIDED", r"POLICY DECIDED "),  # reverts.py: whole revert messages
                ("INVARIANT", r"INVARIANT "), ("CLOSED", r"CLOSED"), ("UNLANDED_ORPHAN", r"UNLANDED ORPHAN:"), ("RECOVERED", r"RECOVERED:"), ("RELANDING", r"RELANDING:"), ("NETWORK", r"NETWORK:"), ("PARKED", r"PARKED DIGEST:|UNPARKED "), ("ORPHAN_FIXER", r"ORPHAN FIXER DISPATCHED"), ("ORPHAN_SUBMITTED", r"ORPHAN SUBMITTED:"),  # first: they quote others
                ("LANDER_REVIVED", r"LANDER REVIVED"), ("LAUNCH_FAILED", r"LAUNCH FAILED"),
                ("BRANCH_RED", r"BRANCH RED"), ("RED_UNCLAIMED", r"RED UNCLAIMED"), ("RED_BUDGET", r"RED BUDGET"), ("RED_AUTHOR", r"RED AUTHOR"), ("RED_ESCALATE", r"RED ESCALATE"), ("BLOCKED", r"RED BLOCKED ON OWNER"),

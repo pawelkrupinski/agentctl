@@ -26,7 +26,7 @@ MODULES = ("caches", "procrunner", "conditionregistry", "escalationtable", "pspa
            "runverdict", "stats", "checkrunjobs", "ports", "serverhousekeeping", "ciruns", "notifyurl", "redretired",
            "ciwhy", "redfixread", "outsideflows", "onmain", "worktrees", "worktreelife", "fixerblockers",
            "recordingpins", "selfci", "runexplain", "redrecord", "silenceread", "silence", "leases", "owners",
-           "hostsleep", "redask", "ownerleases", "land", "issues", "landrefusals", "laptoproleholder",
+           "hostsleep", "standingdecision", "redask", "ownerleases", "land", "issues", "landrefusals", "laptoproleholder",
            "landwatchlook", "landwatch", "sbtorphans", "fixerrecord", "invariantinputs", "redhistory",
            "branchinputs", "redblocklift", "redworkflowname", "branchreds", "repodispatchoff", "redcommits",
            "fixeractivity", "fixerresume", "fixerdispatchlog", "fixerspawn", "fixerworktree", "redqueuefamily",

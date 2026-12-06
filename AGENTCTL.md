@@ -1166,7 +1166,11 @@ agent must be assigned to it".
   automatically? fix structurally").** Only what no agent can do reaches the owner, and every ask names its category:
   `vault` (Touch ID), `tty-trust` (a prompt needing his terminal), `money-credentials`, `irreversible`,
   `publish-external`, `policy-no-rule` (a policy no checked-in rule answers, asked WITH the rule row to add: `rule:
-  <file>: <row>`). `red block --owner-cause` causes map to one (`OWNER_CAUSE_CATEGORY`). Every owner line reads `RED
+  <file>: <row>`). STANDING DECISIONS (standingdecision.py, the owner 2026-12-03): a `policy-no-rule` ask whose question states a
+  decided shape -- today a scrape source answering 403 or a challenge on every route for over 24 h, no bypass proposed
+  (movies docs/scrape-source-policy.md) -- is never put to him: the red goes back to its fixer briefed with the policy
+  (RetiredSourceScraper, never bypass) and he gets one `POLICY DECIDED [<id>]` notice (inbox kind POLICY_DECIDED).
+  `red block --owner-cause` causes map to one (`OWNER_CAUSE_CATEGORY`). Every owner line reads `RED
   BLOCKED ON OWNER [<category>]: ...`; tests/test_owner_only.py lints every source (each `owner:` block lease names its
   `category`) and replays that night's six asks. An ask in no category is no ask (`red_ask` returns None) and at runtime
   is ROUTED BACK (`red_ask_route`): the red is offered again, its diagnosis the fixer's words plus "NOT AN OWNER

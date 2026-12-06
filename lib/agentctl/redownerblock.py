@@ -7,6 +7,7 @@ from agentctl.agewords import fmt_age
 from agentctl.paths import tilde
 from agentctl.redrecord import red_what
 from agentctl.redask import ask_refusal, ask_split, decide_cmd
+from agentctl.standingdecision import StandingDecision, standing_decision
 from agentctl.redoffer import red_offer
 from agentctl.rednewerprobe import red_newer_probe
 from agentctl.verdict import without_decide
@@ -21,6 +22,9 @@ def red_decision_block(store, it, upd, decide, t, category=None):
     in an owner-only category (`[<category>] <decision>`, ask_split): any other ask is routed back (red_ask_route)."""
     cat, question = ask_split(decide)
     category = category or cat
+    standing = standing_decision(category, question)
+    if standing:
+        return red_standing_decided(store, it, upd, standing, question, t)
     why = ask_refusal(category, question)
     if why:
         return red_ask_route(store, it, upd, why, question, t)
@@ -44,6 +48,20 @@ def red_decision_block(store, it, upd, decide, t, category=None):
     red_owner_block(store, it, line, t, data={**upd, "cause": DECISION_CAUSE, "block": lname},
                     refs={"key": key, "run": run, "workflow": d.get("workflow"), "verdict": line, "command": "red"})
     return [f"decision needed on {red_what(d)}: blocked on the owner"]
+
+
+def red_standing_decided(store: Any, it: Any, upd: dict[str, Any], standing: StandingDecision, question: str,
+                         t: float) -> list[str]:
+    """A fixer's ask the owner already decided (standingdecision.py): the red goes back to its fixer briefed with the policy,
+    and the owner gets one POLICY DECIDED notice instead of a question (nothing waits on him)."""
+    d = {**it["data"], **upd}
+    notice = (f"POLICY DECIDED [{standing.id}]: {red_what(d)} -- {' '.join(str(question).split())[:300]}; decided by "
+              f"{standing.decided} ({standing.policy}); its fixer is dispatched with the policy, nothing to answer")
+    note = f"{standing.brief} (DECIDED BY POLICY {standing.id}, {standing.decided}, {standing.policy}; asked: {str(question)[:300]})"
+    store.close_offer(f"red:{it['id']}", "routed")
+    red_offer(store, it, f"{red_what(d)}: decided by policy {standing.id}: offered to proceed", escalate=True, verdict=notice,
+              data={**upd, "gave_up_ask": None, "diagnosis": note[:900], "cause": None, "block": None, "ask": None})
+    return [f"decided {red_what(d)} by policy {standing.id}: its fixer proceeds, the owner told"]
 
 
 def red_ask_route(store: Any, it: Any, upd: dict[str, Any], why: str, words: object, t: float) -> list[str]:

@@ -140,6 +140,61 @@ class LanePolicyTest(OwnerOnlyBase):
         self.assertIn("rule: scripts/ci/lane-policy.tsv", told[0])
 
 
+BLOCKED = ("DIAGNOSED: ScrapeSourceBlocked: flicks.co.uk answered 403 to every route (direct, residential proxy, CI and "
+           "production) for 30 h")
+
+
+class StandingDecisionTest(OwnerOnlyBase):
+    """The owner decided the scrape-source policy on 2026-12-03 (movies docs/scrape-source-policy.md): a source answering
+    403 to every route for more than 24 h is retired, never bypassed. A fixer's `policy-no-rule` ask of exactly that shape
+    is decided by agentctl (standingdecision.py): the red goes back to its fixer with the policy as its brief, and the
+    owner gets one POLICY DECIDED notice. Any other shape still asks him."""
+
+    def scraper_red(self):
+        return self.red(key="5c0b1e5a0d11", workflow="Main", job="scrape sources", kind="test",
+                        last_run={"number": 3001, "databaseId": 44420633777})
+
+    def asked(self, question):
+        return self.launch(self.scraper_red(), outcome=BLOCKED + "; decide[policy-no-rule]: " + question
+                           + "; rule: docs/scrape-source-policy.md: retire the source")
+
+    def test_a_source_blocked_for_over_a_day_on_every_route_is_decided_and_the_owner_noticed(self):
+        it, acts = self.asked("retire flicks.co.uk, 403 on every route for 30 h?")
+        self.assertEqual(it["state"], "offered", acts)
+        self.assertIn("RetiredSourceScraper", it["data"]["diagnosis"])
+        self.assertIn("never bypass", it["data"]["diagnosis"].lower())
+        told = [e["refs"]["verdict"] for e in self.owner_events()]
+        self.assertEqual(len(told), 1, told)
+        self.assertTrue(told[0].startswith("POLICY DECIDED [scrape-source-blocked]"), told[0])
+        self.assertNotIn("BLOCKED ON OWNER", told[0])
+
+    def test_a_block_under_a_day_still_asks_the_owner(self):
+        it, _acts = self.asked("retire flicks.co.uk, 403 on every route for 6 h?")
+        self.assertEqual(it["state"], "blocked-external")
+        self.assertTrue(self.owner_events()[0]["refs"]["verdict"].startswith("RED BLOCKED ON OWNER [policy-no-rule]"))
+
+    def test_a_proposed_bypass_still_asks_the_owner(self):
+        it, _acts = self.asked("flicks.co.uk 403 on every route for 30 h: may we bypass the Cloudflare challenge?")
+        self.assertEqual(it["state"], "blocked-external")
+
+    def test_another_policy_question_still_asks_the_owner(self):
+        it, _acts = self.launch(self.stage_red(), outcome=LANES + "; decide[policy-no-rule]: where a movies-stage lane "
+                                "ranks; rule: scripts/ci/lane-policy.tsv: 3 movies-stage deploy-feeding")
+        self.assertEqual(it["state"], "blocked-external")
+
+    def stage_red(self):
+        return LanePolicyTest.stage_red(self)
+
+    def test_the_match_reads_the_question_alone(self):
+        from agentctl.standingdecision import standing_decision as sd  # noqa: E402
+        ok = "flicks 403 on every route for 2 days"
+        self.assertEqual(sd("policy-no-rule", ok).id, "scrape-source-blocked")
+        self.assertIsNone(sd("vault", ok))
+        self.assertIsNone(sd("policy-no-rule", "403 on some routes for 30 h"))
+        self.assertIsNone(sd("policy-no-rule", "403 on every route for exactly 24 h"))
+        self.assertIsNone(sd("policy-no-rule", "where a lane ranks"))
+
+
 class OwnerAsksSnapshotTest(OwnerOnlyBase):
     """THE OWNER'S PENDING DECISIONS, structured (ask.py owner_asks): state.json `asks` carries each told owner ask --
     what the movies owner-decisions hook reads, never inbox text. 2026-11-19: an open agentctl issue QUOTING a red's

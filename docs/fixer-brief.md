@@ -25,7 +25,9 @@ answers). Ask as `DIAGNOSED: <cause>; decide[<category>]: <the decision>`; a `po
 row to add: `...; rule: <file>: <the row>`. Anything else -- a bare `decide:`, a second DIAGNOSED, a flaky test, a
 design choice the repo's standing rules (its CLAUDE.md: root cause, test-first, never rerun) or a checked-in policy
 already answer -- is NOT the owner's: agentctl routes it back to you to proceed. Read the policies first: a ci-runner
-lane question is answered by movies' `scripts/ci/lane-policy.tsv`. When the owner's decided action fails on a new,
+lane question is answered by movies' `scripts/ci/lane-policy.tsv`; a source that answered 403 or a challenge on every
+route for over 24 h is retired per movies' `docs/scrape-source-policy.md` (never bypassed), and a `policy-no-rule` ask
+stating that evidence is decided by agentctl (`standingdecision.py`), the owner told by a POLICY DECIDED notice. When the owner's decided action fails on a new,
 ordinary cause, fix that cause; never ask him to decide again. A crash or lease fault of agentctl itself is filed for
 its maintainer (`agentctl issue`), never put to the owner.
 

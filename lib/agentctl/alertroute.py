@@ -18,7 +18,7 @@ from agentctl.silenceread import silenced_items
 from agentctl.watchknobs import knob_alert_after, knob_alert_red_owner_level
 
 
-ALERT_OWNER_KINDS = {"BLOCKED", "RED_BUDGET", "UNLANDED_ORPHAN", "ORPHAN_SUBMITTED", "REVERT_NOTICE", "NEVER_GREEN", "STAYED_RED"}  # a decision, what its bounded fixer
+ALERT_OWNER_KINDS = {"BLOCKED", "RED_BUDGET", "UNLANDED_ORPHAN", "ORPHAN_SUBMITTED", "REVERT_NOTICE", "POLICY_DECIDED", "NEVER_GREEN", "STAYED_RED"}  # a decision, what its bounded fixer
 
 
 # left undone, recovery queueing somebody's work (its owner may need to stop it), or a revert to route (reverts.py)
