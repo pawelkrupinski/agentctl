@@ -87,16 +87,27 @@ def evidence_line(source: str | None, evidence: SourceEvidence) -> str:
     return f"{source}: {rows}; ScrapeSourceBlocked firing in [{', '.join(evidence.firing)}]"
 
 
-def evidence_refusal(source: str | None, evidence: SourceEvidence) -> str:
-    """Why the evidence does not confirm the block ("" when it does): the source is named, its metrics were read, EVERY
-    country's series shows >= 95% http_403 of >= 60 attempts, and the alert (24 h held) fires for each."""
-    if source is None:
-        return "the question names no single source host to look up"
-    if evidence.problem or not evidence.rows:
-        return evidence.problem or f"no attempts recorded for {source}"
+def threshold_refusal(source: str, evidence: SourceEvidence) -> str:
+    """The rule of the metric: every country's series shows >= 95% http_403 of >= 60 attempts."""
     weak = [r.country for r in evidence.rows
             if r.attempts < MIN_ATTEMPTS or r.blocked < MIN_BLOCKED_SHARE * r.attempts]
-    if weak:
-        return f"{source} is under the policy's threshold (95% http_403 of 60 attempts) in {', '.join(weak)}"
+    return f"{source} is under the policy's threshold (95% http_403 of 60 attempts) in {', '.join(weak)}" if weak else ""
+
+
+def alert_refusal(source: str, evidence: SourceEvidence) -> str:
+    """The rule of the 24 h hold: ScrapeSourceBlocked fires for the source in every country."""
     quiet = [r.country for r in evidence.rows if r.country not in evidence.firing]
     return f"ScrapeSourceBlocked is not firing for {source} in {', '.join(quiet)}" if quiet else ""
+
+
+def readable_refusal(source: str | None, evidence: SourceEvidence) -> str:
+    """The rule of the lookup: the source is named and its metrics were read and hold attempts."""
+    if source is None:
+        return "the question names no single source host to look up"
+    return evidence.problem or ("" if evidence.rows else f"no attempts recorded for {source}")
+
+
+def evidence_refusal(source: str | None, evidence: SourceEvidence) -> str:
+    """Why the evidence does not confirm the block ("" when it does): the first rule it breaks."""
+    unreadable = readable_refusal(source, evidence)
+    return unreadable or threshold_refusal(str(source), evidence) or alert_refusal(str(source), evidence)
