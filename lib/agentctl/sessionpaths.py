@@ -8,6 +8,7 @@ from agentctl.core import HOME, attempt
 from agentctl.texthash import hashlib_sha1
 from agentctl.claudefiles import claude_projects_root
 from agentctl.live import live_slug
+from agentctl.treeplace import link_spellings, knob_wt_volume
 from agentctl.paths import recovery_dir
 import glob
 import json
@@ -115,11 +116,12 @@ def transcript_paths(path, cache):
 
 
 def _worktree_forms(wts: Any) -> dict[str, set[str]]:
-    """{realpath: the spellings a tool call may name it by} of the worktrees wts (the non-empty strings)."""
+    """{realpath: the spellings a tool call or a session's directory may name it by: as given, real, through the volume's links} of the worktrees wts (the non-empty strings)."""
     want = {}
     for w in wts:
         if isinstance(w, str) and w:
-            want[os.path.realpath(w)] = {w.rstrip("/"), os.path.realpath(w)}
+            real = os.path.realpath(w)
+            want[real] = {w.rstrip("/"), real, *link_spellings(real, os.path.join(HOME, "projects"), HOME, knob_wt_volume())}
     return want
 
 
@@ -132,7 +134,7 @@ def _transcript_ids(path: str) -> tuple[str, str]:
 def _claim_worktrees(want: dict[str, set[str]], out: dict[str, str], sid: str, proj: str, paths: set[str]) -> None:
     """Adds to out each worktree of want (not yet owned) the transcript's project is, or whose path its tool calls named."""
     for rp, forms in want.items():
-        if rp not in out and (proj == live_slug(rp) or any(p == f or p.startswith(f + "/") for p in paths for f in forms)):
+        if rp not in out and (proj in {live_slug(f) for f in forms} or any(p == f or p.startswith(f + "/") for p in paths for f in forms)):
             out[rp] = f"session {sid[:12]}"
 
 

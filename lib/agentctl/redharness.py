@@ -63,6 +63,6 @@ def red_harness_issue(store, d, n, tier, launches, cmd):
             return i["id"]
     text = (f"{tag} the fixers crash on {red_what(d)}: {n} launches in a row at the {tier} tier ended with no LANDED / "
             f"GAVE UP ({launches}). Diagnose agentctl (orphaned leases, wrapper deaths, lease ends counted twice, launch "
-            f"refusals) in a ~/bin-wt-<name> worktree, test-first, and close this issue with the fix's sha; its red is "
+            f"refusals) in a ~/bin-wt/<name> worktree, test-first, and close this issue with the fix's sha; its red is "
             f"offered again once it is closed. Logs: `{cmd}`")
     return issue_open(store, text, "agentctl (harness fault)")["id"]

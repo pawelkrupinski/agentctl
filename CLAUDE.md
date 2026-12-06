@@ -7,8 +7,8 @@ the sections and gives agentctl's own mechanics. The tool's reference is `AGENTC
 ## Work in a worktree, never in ~/bin
 
 `~/bin` is the LIVE agentctl every process runs (the laptop's processor re-execs onto its commits; ci-runner's
-auto-pin ships main within ~5 min). Work in `git -C ~/bin worktree add -b <name> ~/bin-wt-<name> master`, Bash edits
-included (an edit in ~/bin trips watchdog WB; `hooks/pre-commit` refuses any commit in the main checkout). Land: `git -C ~/bin-wt-<name> rebase master && git -C ~/bin merge
+auto-pin ships main within ~5 min). Work in `git -C ~/bin worktree add -b <name> ~/bin-wt/<name> master` (`~/bin-wt` is a symlink to the no-log volume, /Volumes/kinowo-cache/bin-wt, since 2026-12-06; agentctl makes the link, and the old sibling `~/bin-wt-<name>` still works where the volume is absent), Bash edits
+included (an edit in ~/bin trips watchdog WB; `hooks/pre-commit` refuses any commit in the main checkout). Land: `git -C ~/bin-wt/<name> rebase master && git -C ~/bin merge
 --ff-only <name> && git -C ~/bin push origin master:main`, then remove the worktree and `git branch -d` the branch.
 **Push from your worktree with `python3 devtools/selfpush.py`** (the owner, 2026-11-25): one repository-wide push lock
 (flock, `~/.cache/agentctl/selfpush.lock`; waiting for it costs no cores), then under it fetch, rebase onto

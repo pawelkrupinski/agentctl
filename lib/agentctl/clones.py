@@ -30,12 +30,15 @@ def main_clone(path: str) -> Any:
     """The main clone a worktree belongs to (its git common dir's checkout): what a DETACHED process works from, since
     the worktree it was started for may be removed under it (2026-10-27: a watch crashed with `git rev-parse
     --show-toplevel in ~/projects/movies-wt-gate-closed: cannot change to ...` after its agent removed the worktree at
-    LANDED). A path that is gone resolves by name: <clone>-wt-<name> -> <clone>."""
+    LANDED). A path that is gone resolves by name: <clone>-wt-<name> -> <clone> (or ~/projects/<clone> for a tree that was on the volume)."""
     if path and os.path.isdir(path):
         return _clone_of_existing(path)
     m = re.match(r"^(.*?)-wt-[^/]+/?$", path or "")
-    if m and os.path.isdir(m.group(1)):
-        return m.group(1)
+    if m:
+        # a gone lane tree on the volume (<projects>/wt/<clone>-wt-<name>, or its real path) names its clone beside `wt`
+        for clone in (m.group(1), os.path.join(os.path.expanduser("~"), "projects", os.path.basename(m.group(1)))):
+            if os.path.isdir(clone):
+                return clone
     raise RuntimeError(f"{path}: gone, and no main clone found for it")
 
 

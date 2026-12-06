@@ -12,7 +12,7 @@ lock="${cache%.txt}.lock"
 repo="${AGENTCTL_STATUSLINE_REPO:-${HOME}/projects/movies}"
 mkdir -p "$(dirname "$cache")"
 # WHEN IT SHOWS (owner 2026-11-04): while movies work is active. In a session working in a movies checkout
-# (~/projects/movies, ~/projects/movies-*) always; in any other session only while something is happening on
+# (~/projects/movies, ~/projects/movies-*, ~/projects/wt/movies-*) always; in any other session only while something is happening on
 # movies -- the cached line names a red, a change checking/waiting, a WAITING ON YOU / ESCALATED / BLOCKED, or an
 # agent touched a movies worktree's git index in the last 30 min. All idle: an empty status line.
 # AGENTCTL_STATUSLINE_ALWAYS=1 shows it everywhere; --refresh / --refresh-only (no session) always run.
@@ -25,7 +25,7 @@ try: d=json.load(sys.stdin)
 except Exception: d={}
 print((d.get("workspace") or {}).get("current_dir") or d.get("cwd") or "")' 2>/dev/null)
     case "${AGENTCTL_STATUSLINE_ALWAYS:-}:$dir/" in
-      1:*|*:"$HOME"/projects/movies/*|*:"$HOME"/projects/movies-*) in_movies=1 ;;
+      1:*|*:"$HOME"/projects/movies/*|*:"$HOME"/projects/movies-*|*:"$HOME"/projects/wt/movies-*|*:/Volumes/kinowo-cache/worktrees/movies-*) in_movies=1 ;;
     esac ;;
 esac
 movies_active() { # cheap: the cached line and a few stats, no git, no network

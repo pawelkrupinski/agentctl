@@ -3730,6 +3730,7 @@ store token, the role (`ROLE`, `HOST`), and the tests' hooks.
 | `wm_max` | `AGENTCTL_WM_MAX` | `2700` | maintain's last pass (launchd every 15 min) |
 | `wp_rss_by_name` | `AGENTCTL_WP_RSS_BY_NAME` | `idea=8` | comma list of name=GB: the RSS limit of the process of that name, others WP_RSS_GB (IntelliJ's JVM sits at 4-5 GB) |
 | `wr_max` | `AGENTCTL_WR_MAX` | `2400` | a red fix still unlanded this long after it was queued ($AGENTCTL_WR_MAX; a CI-tier check ~17 min) |
+| `wt_volume` | `AGENTCTL_WT_VOLUME` | `/Volumes/kinowo-cache` | the no-log volume the lane trees (owner, red fixer, blame, revert) go on, as `~/projects/wt/<clone>-wt-<name>`; absent or read-only: the old sibling path |
 | `x` | `AGENTCTL_X` | `DEFAULT` | The knobs are what the code reads: each `env_number("AGENTCTL_X", DEFAULT)` and `os.environ.get("AGENTCTL_X", DEFAULT)` |
 
 <!-- end of the generated config reference -->
@@ -3779,5 +3780,5 @@ store token, the role (`ROLE`, `HOST`), and the tests' hooks.
   service log `~/.cache/agentctl/waiting/<repo>/service.log`, and `agentctl watchdog` (W5).
 - **Where is the fixer for red #N?** `claude agents` (by name), `agentctl red status`, `agentctl lease list red/`.
 - **WB: uncommitted edits in ~/bin.** Someone edited ~/bin's own checkout. Agentctl changes go in a worktree
-  (`git -C ~/bin worktree add ~/bin-wt-<name> -b <name> master`), pushed with `devtools/selfpush.py`, after which ~/bin
+  (`git -C ~/bin worktree add ~/bin-wt/<name> -b <name> master`; `~/bin-wt` is a symlink to /Volumes/kinowo-cache/bin-wt), pushed with `devtools/selfpush.py`, after which ~/bin
   follows by itself ("~/bin follows green"); the processor only ever re-execs onto committed code.

@@ -9,6 +9,7 @@ from agentctl.core import PROTECTED_BRANCHES, print_error, git, git_ok, remote
 from agentctl.paths import state_root
 from agentctl.deletions import log_deletion
 from agentctl.waitingdir import waiting_state
+from agentctl.treeplace import tree_path
 from agentctl.worktrees import mark_internal
 
 
@@ -91,13 +92,13 @@ def end_fixer_tree(wt: str, gave_up: bool, why: str) -> None:
 
 
 def fresh_worktree(repo: str, kind: str, num: Any) -> tuple[str | None, str | None]:
-    """A fresh <clone>-wt-<kind>-<run>[-n] off <remote>/main (its branch named the same): (path, None) or (None, why).
+    """A fresh <clone>-wt-<kind>-<run>[-n] (on the no-log volume when it is there: treeplace) off <remote>/main (its branch named the same): (path, None) or (None, why).
     A blame probe's (kind blame/...) and a red fixer's (kind red) worktree alike."""
     _d, clone, _w = waiting_state(repo)
-    wt, branch, n = f"{clone}-wt-{kind}-{num}", f"{kind}-{num}", 1
+    wt, branch, n = tree_path(clone, f"wt-{kind}-{num}"), f"{kind}-{num}", 1
     while os.path.exists(wt) or git_ok(repo, "rev-parse", "--verify", "-q", f"refs/heads/{branch}"):
         n += 1
-        wt, branch = f"{clone}-wt-{kind}-{num}-{n}", f"{kind}-{num}-{n}"
+        wt, branch = tree_path(clone, f"wt-{kind}-{num}-{n}"), f"{kind}-{num}-{n}"
     git(repo, "worktree", "prune", check=False)
     git(repo, "fetch", "--quiet", remote(), "main", check=False)
     r = git(repo, "worktree", "add", "-q", "-b", branch, wt, f"{remote()}/main", check=False)

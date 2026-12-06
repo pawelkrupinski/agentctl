@@ -7,6 +7,7 @@ from typing import Any
 from agentctl.statefile import note_failure
 from agentctl.core import git, git_ok, remote
 from agentctl.waitingdir import waiting_state
+from agentctl.treeplace import tree_path
 from agentctl.worktrees import worktree_exclude
 
 
@@ -14,7 +15,7 @@ OWNER_NOTEBOOK = "RED-NOTEBOOK.md"
 
 
 def owner_worktree(repo, fam, rec):
-    """The owner's ONE worktree: the recorded one while it exists, else <clone>-wt-owner-<family> (created off
+    """The owner's ONE worktree: the recorded one while it exists, else <clone>-wt-owner-<family>, on the no-log volume when it is there (treeplace; created off
     origin/main, or its branch taken up again). The notebook and RED-INBOX.md are excluded from commits. It is LOCKED
     (`git worktree lock`), which `cleanup` keeps: an owner's tree is clean and its HEAD an ancestor of main between
     commits, so upkeep's hourly cleanup removed it -- once mid-turn (outside-gate turn 67, 2026-11-22T04:01Z: "my
@@ -24,7 +25,7 @@ def owner_worktree(repo, fam, rec):
         return rec["worktree"]
     _d, clone, _w = waiting_state(repo)
     slug_ = re.sub(r"[^A-Za-z0-9_.-]", "-", fam)
-    wt, branch = f"{clone}-wt-owner-{slug_}", f"owner-{slug_}"
+    wt, branch = tree_path(clone, f"wt-owner-{slug_}"), f"owner-{slug_}"
     if not os.path.isdir(wt):
         git(repo, "worktree", "prune", check=False)
         git(repo, "fetch", "--quiet", remote(), "main", check=False)

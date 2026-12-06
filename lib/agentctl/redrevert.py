@@ -5,6 +5,7 @@ import os
 from agentctl.core import NO_SIGN, git, git_ok, remote
 from agentctl.paths import reds_dir
 from agentctl.waitingdir import waiting_state
+from agentctl.treeplace import tree_path
 from agentctl.fixerenv import fixer_env
 from agentctl.redrepos import red_owner_only
 from agentctl.worktreelife import WorktreeGuard
@@ -19,7 +20,7 @@ def red_revert(o_r, repo, u, culprit):
     if red_owner_only(u.get("repo") or o_r):
         return False, f"no revert in {u.get('repo') or o_r}: its pushes are the owner's (red-repos.json owner-only)"
     _d, clone, _w = waiting_state(repo)
-    wt, branch = f"{clone}-wt-revert-{num}", f"revert-{num}"
+    wt, branch = tree_path(clone, f"wt-revert-{num}"), f"revert-{num}"
     if os.path.exists(wt) or git_ok(repo, "rev-parse", "--verify", "-q", f"refs/heads/{branch}"):
         return False, f"revert worktree {wt} or branch {branch} exists already"
     git(repo, "fetch", "--quiet", remote(), "main", check=False)

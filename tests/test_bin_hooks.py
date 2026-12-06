@@ -234,7 +234,7 @@ if __name__ == "__main__":
 
 class BinPreCommitMainCheckoutTest(unittest.TestCase):
     """2026-11-25: agents committed straight into the live ~/bin twice (8c8f7c8, 4167951). The pre-commit hook refuses
-    any commit made in a repository's main checkout; a linked worktree (~/bin-wt-*) commits freely."""
+    any commit made in a repository's main checkout; a linked worktree (~/bin-wt/*) commits freely."""
     HOOK = os.path.join(os.path.dirname(HERE), "hooks", "pre-commit")
 
     def commit_in(self, cwd):
@@ -251,6 +251,6 @@ class BinPreCommitMainCheckoutTest(unittest.TestCase):
             git(repo, "worktree", "add", "-q", "-b", "x", wt)
             main = self.commit_in(repo)
             self.assertEqual(main.returncode, 1, main.stderr)
-            self.assertIn("git -C ~/bin worktree add -b <branch> ~/bin-wt-<name> origin/main", main.stderr)
+            self.assertIn("git -C ~/bin worktree add -b <branch> ~/bin-wt/<name> origin/main", main.stderr)
             linked = self.commit_in(wt)
             self.assertEqual(linked.returncode, 0, linked.stderr)

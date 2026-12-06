@@ -4,6 +4,7 @@
 import os
 from agentctl.core import HOME, print_error, process_cache
 from agentctl.fixerknobs import knob_allowed_roots
+from agentctl.treeplace import knob_wt_volume
 
 
 # BACKGROUND CODE TOUCHES ONLY THESE ROOTS. A path learned from another process (its cwd) or from a git registry
@@ -12,7 +13,9 @@ from agentctl.fixerknobs import knob_allowed_roots
 def allowed_roots() -> list[str]:
     h = HOME
     roots = [f"{h}/projects", f"{h}/bitcashier", f"{h}/.cache/agentctl", f"{h}/.cache", f"{h}/Library/Logs", "/tmp", "/private/tmp",
-             "/var/folders", "/private/var/folders", os.path.realpath(os.environ.get("TMPDIR") or "/tmp")]
+             "/var/folders", "/private/var/folders", os.path.realpath(os.environ.get("TMPDIR") or "/tmp"),
+             # git lists the lane trees by their REAL paths: the no-log volume behind ~/projects/wt and ~/bin-wt
+             f"{knob_wt_volume()}/worktrees", f"{knob_wt_volume()}/bin-wt"]
     return roots + [x for x in knob_allowed_roots().split(":") if x]
 
 
@@ -28,13 +31,16 @@ def allowed_dir(path: str | None) -> bool:
 
 
 def under_bin(n: str) -> bool:
-    """n (normalised) is ~/bin, below it, or a sibling worktree ~/bin-wt-*."""
-    return n == f"{HOME}/bin" or n.startswith(f"{HOME}/bin/") or n.startswith(f"{HOME}/bin-wt-")
+    """n (normalised) is ~/bin, below it, a worktree of it under ~/bin-wt/ (the volume's link) or its real path, or an
+    older sibling ~/bin-wt-*."""
+    return (n == f"{HOME}/bin" or n.startswith(f"{HOME}/bin/") or n.startswith(f"{HOME}/bin-wt-")
+            or n == f"{HOME}/bin-wt" or n.startswith(f"{HOME}/bin-wt/")
+            or n == f"{knob_wt_volume()}/bin-wt" or n.startswith(f"{knob_wt_volume()}/bin-wt/"))
 
 
 def allowed_path(path: str | None) -> bool:
     """True when path (a string; never stat'ed here) is under an allowed root, or a sibling worktree of ~/bin
-    (~/bin, ~/bin-wt-*). Otherwise False, logged once."""
+    (~/bin, ~/bin-wt/*, ~/bin-wt-*). Otherwise False, logged once."""
     if not path:
         return False
     n = os.path.normpath(path)
