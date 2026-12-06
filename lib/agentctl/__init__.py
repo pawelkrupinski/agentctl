@@ -106,7 +106,7 @@ MODULES = ("caches", "procrunner", "conditionregistry", "escalationtable", "pspa
            "serverbatchsteps", "checkhead", "checkstart", "queuediff", "queuepushstep", "queuecheckedpush",
            "queuechangestart", "queuechangepass", "checkpass", "checkround", "queuepush", "serverchangesteps",
            "landawait", "landuntil", "fixertrust", "synclanding", "syncupkeep", "tickcmd", "processorsession",
-           "vaultretry", "clihandlersstatus", "checkview", "checkcoverage", "checksync", "checkghsource",
+           "vaultretry", "clihandlersstatus", "checkview", "checkcoverage", "checkdecisions", "checksync", "checkghsource",
            "checktrees", "checkfollowup", "checkescape", "checkderived", "checkevents", "checkvlssh", "checkvlhttp",
            "queueevents", "queuecmd", "checkverdict", "checkinputs", "checkcmd", "checkanalyze", "timelinewiring",
            "clihandlersrecords", "clihandlersplain", "redtrail", "redsubcommands", "redcommands", "clihandlersred",

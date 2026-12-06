@@ -11,6 +11,7 @@
 
 from typing import Any, Iterable
 from agentctl.checkcoverage import CHECK_COVERAGE, MOVED_TO_MAIN, UNCHECKED, coverage_key
+from agentctl.checkdecisions import decided_recommendation, fail_fast_value_s
 from agentctl.checkfollowup import change_slug, current_followups
 from agentctl.checkrecord import CheckRec
 from agentctl.percentile import pct
@@ -22,7 +23,15 @@ WEEK = 7 * 86400.0
 
 def recommendation(row: dict[str, Any]) -> str:
     """keep / move to main after landing / drop, from the row's own numbers (the rule is the owner's to change: these constants);
-    a check already moved (MOVED_TO_MAIN) says so instead."""
+    a check the owner decided on (checkdecisions.OWNER_DECISIONS) says his decision instead, flagged when its numbers cross the
+    decision's threshold; a fail-fast step is dropped only when its catches save less landing-check time than it costs; a check
+    already moved (MOVED_TO_MAIN) says so."""
+    if row["decision"]:
+        return row["decision"]
+    saved = row["fail_fast_saved_s"]
+    if saved is not None:
+        return (f"keep: fail-fast, saves {saved / 60:.0f} min of landing check for {row['cost_s'] / 60:.0f} min of its own" if saved >= row["cost_s"]
+                else f"drop: fail-fast, saves {saved / 60:.0f} min of landing check for {row['cost_s'] / 60:.0f} min of its own")
     if row["check"] in MOVED_TO_MAIN:
         return f"moved to main after landing ({MOVED_TO_MAIN[row['check']]})"
     if row["catches"] and (row["catches_per_100"] >= KEEP_PER_100 or row["silent_per_week"] > 0):
@@ -60,9 +69,11 @@ def _row(key: str, runs: list[CheckRec], follows: list[CheckRec], escapes: list[
            "flake_tree": flake_tree, **_escape_stats(escapes), "covered_by": covered, "in_map": key in CHECK_COVERAGE,
            "main_reds_per_week": catches / weeks if main_covered else 0.0,
            "silent_per_week": catches / weeks if covered is None else 0.0,
+           "cost_s": sum(durs), "fail_fast_saved_s": fail_fast_value_s(key, catches),
            "p50_s": pct(durs, 0.5), "p90_s": pct(durs, 0.9),
            "hours_per_week": sum(durs) / 3600 / weeks if key.split(":")[0] != "hook" else None}
-    return {**row, "recommendation": recommendation(row)}
+    decision = decided_recommendation(key, row["catches_per_100"], row["escapes"], row["silent_per_week"], weeks)
+    return {**row, "decision": decision, "recommendation": recommendation({**row, "decision": decision})}
 
 
 def _by_check(recs: list[CheckRec]) -> tuple[dict[str, list[CheckRec]], dict[str, list[CheckRec]], dict[str, list[CheckRec]], dict[str, set[str]]]:

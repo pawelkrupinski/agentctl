@@ -3341,6 +3341,7 @@ landing path (the owner, 2026-12-03: the identity area and its landing-check sha
 driftguards, actionlint, drift, identitydrift; the batch drift check the same day), whose recommendation then reads `moved to
 main after landing (<date>)`. identity, itidentity, itrest and eslint came back before landing on 2026-12-06 (the owner: 4.2 / 1.3 / 2.2 /
 0.2 catches per 100 changes, ~10 Main reds escaped) and left that table, so the verdict judges them again.
+`checkdecisions.OWNER_DECISIONS` holds the owner's decisions against the mechanical call (check, placement, date, why, the threshold): the verdict shows `decided: before landing (owner 2026-12-06)` and adds `decision may be stale: ...` only when the numbers cross it (under 0.5 catches per 100 with 0 escapes over 2 weeks, or for a check parked on Main 3 per 100 or a silent escape). A fail-fast precheck step (`FAIL_FAST_SAVES_S`, `precheck:rules`) is dropped only when catches x the landing-check seconds it saves is under its own cost.
 
 **Stats quality (2026-12-06).** (a) A FLAKE BY TREE: a refusal answered by a pass on another commit with the same git tree (a rebase, a
 message amend) is `cleared` with `cleared_by: tree` (record key `followup:<red key>:tree`, which supersedes the older

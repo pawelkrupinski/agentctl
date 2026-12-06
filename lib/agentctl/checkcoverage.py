@@ -28,7 +28,7 @@ CHECK_COVERAGE: dict[str, str] = {
     "hook:schedules": "none", "hook:dashboards": "none", "hook:metricalerts": "none", "hook:judgements": "none",
     "hook:flipbacklog": "none", "hook:ios": "none", "hook:estimates": "none",
     "hook:scripttests": "none: tool-self-tests.yml runs them, but it is no gate row",
-    "precheck:rebase": "landing:the landing check", "precheck:rules": "landing:the landing check",
+    "precheck:rebase": "landing:the landing check", "precheck:rules": "landing:the landing check (fail-fast: a FAIL skips the gates, compile, ratchets and lints)",
     "precheck:lints": "landing:the landing check", "precheck:ratchets": "landing:the landing check",
     "job:check (rest)": "main:ci test + it rows", "job:check (sbt)": "main:ci test + it rows",
     "job:check (identity)": "main:ci test (worker-identity*), convergence",

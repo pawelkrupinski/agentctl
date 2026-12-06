@@ -315,6 +315,41 @@ class VerdictTest(unittest.TestCase):
         self.assertFalse(t["hook:itrest"]["recommendation"].startswith("moved"), "judged on its numbers again")
         self.assertTrue(all(A.CHECK_COVERAGE[k].startswith("main:") for k in A.MOVED_TO_MAIN), "moved where Main runs it")
 
+    def test_a_decided_check_shows_the_owners_decision_not_the_mechanical_call(self):
+        # the owner, 2026-12-06: itrest runs before landing again; the mechanical call would say "move to main after landing"
+        t = self.table()
+        row = t["hook:itrest"]
+        self.assertTrue(row["recommendation"].startswith("decided: before landing (owner 2026-12-06)"), row["recommendation"])
+        self.assertNotIn("move to main", row["recommendation"])
+        self.assertEqual(t["hook:sbt"]["recommendation"], "keep", "an undecided check is still judged on its numbers")
+
+    def test_a_decided_check_is_flagged_only_when_its_numbers_cross_the_threshold(self):
+        before, main = A.OWNER_DECISIONS["hook:itrest"], A.OWNER_DECISIONS["hook:snapshot"]
+        self.assertEqual(A.stale_reason(before, 2.2, 0, 0.0, 3.0), "", "still catching")
+        self.assertEqual(A.stale_reason(before, 0.2, 0, 0.0, 1.0), "", "under two weeks says nothing")
+        self.assertEqual(A.stale_reason(before, 0.2, 1, 0.0, 3.0), "", "an escape keeps it")
+        self.assertIn("0.2 catches/100 < 0.5 with 0 escapes over 3.0 weeks", A.stale_reason(before, 0.2, 0, 0.0, 3.0))
+        self.assertEqual(A.stale_reason(main, 1.4, 0, 0.0, 3.0), "")
+        self.assertIn("silent escape", A.stale_reason(main, 1.4, 0, 0.5, 3.0))
+        self.assertIn("decision may be stale", self.table()["hook:itrest"]["recommendation"], "0 catches over 19 days")
+
+    def test_the_decisions_seeded_from_2026_12_06_and_2026_12_03(self):
+        for key in ("hook:identity", "hook:itidentity", "hook:itrest", "hook:eslint"):
+            self.assertEqual(A.OWNER_DECISIONS[key].placement, "before landing", key)
+        for key in ("hook:drift", "hook:actionlint", "hook:snapshot", "hook:driftguards", "hook:identitydrift"):
+            self.assertEqual(A.OWNER_DECISIONS[key].placement, "main after landing", key)
+        self.assertEqual(A.OWNER_DECISIONS["precheck:rules"].placement, "keep")
+        self.assertTrue(set(A.OWNER_DECISIONS) <= set(A.CHECK_COVERAGE), "a decision is about a mapped check")
+
+    def test_a_fail_fast_step_is_dropped_only_when_its_catches_save_less_than_it_costs(self):
+        self.assertEqual(A.fail_fast_value_s("precheck:rules", 3), 3 * 20 * 60.0)
+        self.assertIsNone(A.fail_fast_value_s("precheck:lints", 3), "short-circuits nothing")
+        row = {"check": "precheck:rules", "decision": None, "catches": 0, "catches_per_100": 0.0, "silent_per_week": 0.0, "n": 50,
+               "covered_by": "landing:the landing check", "cost_s": 600.0}
+        self.assertTrue(A.recommendation({**row, "fail_fast_saved_s": 1200.0}).startswith("keep: fail-fast"))
+        self.assertTrue(A.recommendation({**row, "fail_fast_saved_s": 0.0}).startswith("drop: fail-fast"))
+        self.assertEqual(A.recommendation({**row, "check": "precheck:lints", "fail_fast_saved_s": None}), "drop")
+
     def test_catches_per_100_changes_and_the_text(self):
         t = self.table()
         self.assertAlmostEqual(t["hook:sbt"]["catches_per_100"], 100.0)
