@@ -1,4 +1,4 @@
-# agentctl, part `invariantmachine`: the machine's invariants: ~/bin's checkout carries no stale edit (WB), no process holds the host's file table (WF), the processes and their time (WP, WT)
+# agentctl, part `invariantmachine`: the machine's invariants: ~/bin's checkout carries no stale edit (WB), no process holds the host's file table (WF), the processes and their time (WP, WT), the memory guard (WG)
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
 import os
@@ -6,6 +6,8 @@ from typing import Any, Callable
 from agentctl.clock import Clock
 from agentctl.watchknobs import knob_wb_max, knob_wf_pct
 from agentctl.procwatch import inv_wp_live, inv_wt
+from agentctl.memguardrun import inv_wg
+from agentctl.govtickets import gov_tickets
 from agentctl.invariantinputs import InvariantInputs
 from agentctl.core import git
 from agentctl.machine import MachineProbe
@@ -93,5 +95,6 @@ def inv_wf(clock: Clock, st: Any, *, machine: MachineProbe) -> Any:
 MACHINE_INVARIANTS: dict[str, Callable[[InvariantInputs], Any]] = {
     "WB": lambda i: inv_wb(i.clock, i.store, machine=i.machine),
     "WF": lambda i: inv_wf(i.clock, i.store, machine=i.machine),
+    "WG": lambda i: inv_wg(i.machine, gov_tickets(), i.inbox),
     "WP": lambda i: inv_wp_live(i.machine, now_=i.clock.time()),
     "WT": lambda i: inv_wt(i.machine, now_=i.clock.time())}

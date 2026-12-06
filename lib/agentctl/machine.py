@@ -6,13 +6,14 @@
 
 import ctypes
 import ctypes.util
+import functools
 import json
 import os
 import re
 import shutil
 import sys
 from abc import ABC, abstractmethod
-from typing import Any, Mapping, Optional, Sequence
+from typing import Any, Callable, Mapping, Optional, Sequence
 from agentctl.statefile import read_text_or
 from agentctl.psparse import PsRow, parse_ps
 from agentctl.cpu import machine_busy_cores
@@ -130,15 +131,31 @@ RUSAGE_INFO_V2 = 2
 PHYS_FOOTPRINT_OFFSET = 72  # rusage_info_v2: ri_uuid[16], then ri_phys_footprint is the 8th u64
 
 
-def process_footprint_kb(pid: int) -> Optional[int]:
-    """`pid`'s ri_phys_footprint in KB by proc_pid_rusage (libproc, macOS), None where it cannot be read."""
+def _rusage_reader() -> Optional[Callable[[int, int, Any], int]]:
+    """libproc's proc_pid_rusage, found once (it is asked about every process of the machine at each watchdog pass)."""
     path = ctypes.util.find_library("proc")
-    if not path:
-        return None
+    return ctypes.CDLL(path).proc_pid_rusage if path else None
+
+
+_rusage = functools.cache(_rusage_reader)
+
+
+def process_footprint_kb(pid: int) -> Optional[int]:
+    """`pid`'s ri_phys_footprint in KB by proc_pid_rusage (libproc, macOS); Linux: its resident set (/proc/<pid>/statm, no
+    compressed or swapped pages there); None where it cannot be read."""
+    reader = _rusage()
+    if not reader:
+        return linux_resident_kb(pid)
     buf = ctypes.create_string_buffer(512)
-    if ctypes.CDLL(path).proc_pid_rusage(pid, RUSAGE_INFO_V2, buf) != 0:
+    if reader(pid, RUSAGE_INFO_V2, buf) != 0:
         return None
     return int.from_bytes(buf.raw[PHYS_FOOTPRINT_OFFSET:PHYS_FOOTPRINT_OFFSET + 8], "little") // 1024
+
+
+def linux_resident_kb(pid: int, root: str = "/proc") -> Optional[int]:
+    """The KB resident in `pid` by /proc/<pid>/statm (its second field, in pages), None where there is no such file."""
+    fields = read_text_or(os.path.join(root, str(pid), "statm"), "").split()
+    return int(fields[1]) * os.sysconf("SC_PAGE_SIZE") // 1024 if len(fields) >= 2 and fields[1].isdigit() else None
 
 
 def disk_path(path: Optional[str]) -> str:

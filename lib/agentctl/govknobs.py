@@ -310,3 +310,32 @@ def knob_prepush_dir() -> str:
 
 def knob_gov_budget_gb(ram_gb: float) -> float:
     return env_number("AGENTCTL_GOV_BUDGET_GB", round(0.6 * ram_gb, 1))  # the memory in GB the governor hands out; default 0.6 x the machine's RAM
+
+# THE MEMORY GUARD (the owner, 2026-12-06, after two ad-hoc `python3 jfr_collapse.py` runs grew to 199 and 175 GB of footprint
+# and filled the 80 GB swap): an agent-descended process past MEM_GUARD_CAP_GB of phys_footprint, or the machine's top consumer
+# while swap holds MEM_GUARD_SWAP_PCT % and at least MEM_GUARD_SWAP_FLOOR_GB, is ended (SIGTERM, SIGKILL after MEM_GUARD_GRACE s);
+# a governor ticket's memory raises the cap for the work under it. $AGENTCTL_MEM_GUARD=0 turns the guard off.
+MEM_GUARD_CAP_GB = 24.0  # GB of phys_footprint an agent-descended process may hold before the memory guard ends it (a governor ticket's memory raises it)
+MEM_GUARD_SWAP_PCT = 85.0  # % of swap used from which the guard also ends the machine's top consumer, when it is the agent's
+MEM_GUARD_SWAP_FLOOR_GB = 8.0  # GB of footprint a top consumer needs for the swap rule to end it
+MEM_GUARD_GRACE = 10.0  # s between the guard's SIGTERM and its SIGKILL of a process
+
+
+def knob_mem_guard_cap_gb() -> float:
+    return env_number("AGENTCTL_MEM_GUARD_CAP_GB", MEM_GUARD_CAP_GB)
+
+
+def knob_mem_guard_swap_pct() -> float:
+    return env_number("AGENTCTL_MEM_GUARD_SWAP_PCT", MEM_GUARD_SWAP_PCT)
+
+
+def knob_mem_guard_swap_floor_gb() -> float:
+    return env_number("AGENTCTL_MEM_GUARD_SWAP_FLOOR_GB", MEM_GUARD_SWAP_FLOOR_GB)
+
+
+def knob_mem_guard_grace() -> float:
+    return env_number("AGENTCTL_MEM_GUARD_GRACE", MEM_GUARD_GRACE)
+
+
+def knob_mem_guard_off() -> bool:
+    return os.environ.get("AGENTCTL_MEM_GUARD", "") == "0"  # 0: the memory guard ends nothing (tests)

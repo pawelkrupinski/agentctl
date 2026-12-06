@@ -273,7 +273,22 @@ moves it forward; nothing is a detached process that can die with its state in i
   big server's creep, is no trend), or a CPU over 90% (a ticket's charged cores) for 20 min (lib/agentctl/procwatch.py: samples in procwatch.json; 2026-11-22 fseventsd at 21.5 GB and over
   100% for days); it names the process, its RSS and CPU trend and the fix -- a system daemon's is the OWNER's (`sudo
   killall fseventsd`, which launchd restarts; the Spotlight exclusion of ~/projects and /private/tmp): agentctl never
-  stops or reconfigures what it did not start -- and one of ours by the worktree it runs in; WT the test suite's roots
+  stops or reconfigures what it did not start -- and one of ours by the worktree it runs in; WG the MEMORY GUARD (the owner, 2026-12-06: two ad-hoc `python3 jfr_collapse.py` runs an agent typed grew to 199 and 175 GB of footprint
+  and filled the 80 GB swap; the governor admits only work that asks for a ticket, and an ad-hoc command never asks, while WP
+  watches RSS, which showed 5.5 GB of it): every pass reads every process's `ri_phys_footprint` (`MachineProbe.footprint_kb`:
+  compressed and swapped pages included) and ENDS, by its pid alone (SIGTERM, SIGKILL after `$AGENTCTL_MEM_GUARD_GRACE`, 10 s; the
+  command is re-read first, so a reused pid is never ended), an AGENT-DESCENDED process past `$AGENTCTL_MEM_GUARD_CAP_GB` (24 GB)
+  -- the memory of the governor ticket it runs under when that is more --, or the machine's top consumer, when it is agent-descended
+  and holds `$AGENTCTL_MEM_GUARD_SWAP_FLOOR_GB` (8 GB) or more, while swap holds `$AGENTCTL_MEM_GUARD_SWAP_PCT` (85) % of its total and the
+  process is past its ticket's memory. Agent-descended: it has a Claude Code session or one of our tools as an ancestor
+  (`jvmreap.AGENT_WORK`: claude, `agentctl land` / `waiting run` / `red fixer`, the pre-push hook, sbt-warm), or its working directory
+  starts with an agent tree (`~/projects/wt/`, `~/projects/movies-`, `~/bin-wt/`, `~/bin-wt-`, the no-log volume's `worktrees/` and `bin-wt/`).
+  NEVER stopped, whoever started them: a Claude session itself, a browser, Terminal, WindowServer, mongod, a Linux VM, Docker, an app of
+  /Applications, IntelliJ, anything outside the scope, the owner's own shells. Each stop writes an owner inbox entry (`MEMORY GUARD:
+  stopped pid ...`, kind MEMORY_GUARD) and, when the process's worktree is known, an `ended by signal` entry to the session that owns it,
+  naming the command and its footprint. `$AGENTCTL_MEM_GUARD=0` turns it off. Heavy ad-hoc work runs under
+  `scripts/gov-run --job <job> --mem <GB> -- <command>` (movies), so the governor charges it and the guard allows it that memory
+  (lib/agentctl/memguard.py the pure decision, memguardrun.py the pass; the watchdog runs it every 60 s), WT the test suite's roots
   past twice the sweep's bound in /tmp stay at 10 or fewer (upkeep removes the ones no runner holds), said with how many
   worktrees hold build output, W7 (phase 2, the sync role) the sync has projected every event older than
   5 min, W8 no change left the queue in the last hour (landed, rejected, superseded, cancelled) without an event
@@ -3562,7 +3577,7 @@ store token, the role (`ROLE`, `HOST`), and the tests' hooks.
 | `github_api` | `AGENTCTL_GITHUB_API` | `https://api.github.com` | the GitHub API base |
 | `github_lander_repos` | `AGENTCTL_GITHUB_LANDER_REPOS` | `pawelkrupinski/movies` | the repos the lander App writes to, comma-separated |
 | `gov_admit_max` | `AGENTCTL_GOV_ADMIT_MAX` | `7200` | a check waits this long for the governor at most |
-| `gov_budget_gb` | `AGENTCTL_GOV_BUDGET_GB` | `round(0.6 * ram_gb, 1` | the memory in GB the governor hands out; default 0.6 x the machine's RA |
+| `gov_budget_gb` | `AGENTCTL_GOV_BUDGET_GB` | `round(0.6 * ram_gb, 1` | the memory in GB the governor hands out; default 0.6 x the machine's RAM |
 | `gov_cpu_factor` | `AGENTCTL_GOV_CPU_FACTOR` | `1.0` | charged cores (or the load) + a job's own may reach this x the cores |
 | `gov_evict_settle` | `AGENTCTL_GOV_EVICT_SETTLE` | `3` | s to wait after evicting a ticket for its memory to free |
 | `gov_free_need_gb` | `AGENTCTL_GOV_FREE_NEED_GB` | `2.5` | free memory a new JVM needs NOW (beyond the reserve); its heap grows into the budget's share later |
@@ -3607,6 +3622,11 @@ store token, the role (`ROLE`, `HOST`), and the tests' hooks.
 | `machine_id` | `AGENTCTL_MACHINE_ID` | - | - |
 | `max_checks` | `AGENTCTL_MAX_CHECKS` | - | the check slots' cap, overriding the budget's |
 | `max_foreign` | `AGENTCTL_MAX_FOREIGN` | `2` | files a push may revert to an older main before prepush-check refuses |
+| `mem_guard` | `AGENTCTL_MEM_GUARD` | - | 0: the memory guard ends nothing (tests) |
+| `mem_guard_cap_gb` | `AGENTCTL_MEM_GUARD_CAP_GB` | `24.0` | GB of phys_footprint an agent-descended process may hold before the memory guard ends it (a governor ticket's memory raises it) |
+| `mem_guard_grace` | `AGENTCTL_MEM_GUARD_GRACE` | `10.0` | s between the guard's SIGTERM and its SIGKILL of a process |
+| `mem_guard_swap_floor_gb` | `AGENTCTL_MEM_GUARD_SWAP_FLOOR_GB` | `8.0` | GB of footprint a top consumer needs for the swap rule to end it |
+| `mem_guard_swap_pct` | `AGENTCTL_MEM_GUARD_SWAP_PCT` | `85.0` | % of swap used from which the guard also ends the machine's top consumer, when it is the agent's |
 | `min_interval` | `AGENTCTL_MIN_INTERVAL` | `60` | s the least poll interval of `agentctl wait` |
 | `missing_data_debounce` | `AGENTCTL_MISSING_DATA_DEBOUNCE` | `21600` | $AGENTCTL_MISSING_DATA_DEBOUNCE |
 | `movies_remote` | `AGENTCTL_MOVIES_REMOTE` | - | the movies repository's clone URL the server's clone fetches from (default: the clone's own) |

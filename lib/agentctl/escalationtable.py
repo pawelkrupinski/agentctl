@@ -83,6 +83,8 @@ DISPATCH_TABLE: dict[str, EscalationRoute] = {
                                 "why, and fix the code that lets it run away (never stop a process you did not "
                                 "start)", owner_when=r"agentctl never stops a process it did not start"
                                                     r"|the owner's to look at"),
+    "INVARIANT:WG": agent_route("the memory guard could not tell what holds the machine's memory: find why its reads fail "
+                                "(`agentctl watchdog`, lib/agentctl/memguardrun.py)"),
     "INVARIANT:WT": agent_route("the test suite's temporary roots pile up: find the runner that leaves them"),
     "INVARIANT:WU": agent_route("the store tunnel listens but does not answer: tell a wedged forward from a slow "
                                 "uplink (AGENTCTL.md, Troubleshooting) and fix agentctl's side"),

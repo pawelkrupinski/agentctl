@@ -7,7 +7,7 @@ import glob
 import json
 import os
 import time
-from typing import Any, Optional
+from typing import Any, Optional, Sequence
 from contextlib import suppress
 from agentctl.govpool import gov_dir_path
 from agentctl.filelog import note_event
@@ -92,3 +92,15 @@ def admit_rows() -> list[Any]:
             with suppress(ValueError):
                 rows.append(json.loads(line))
     return rows
+
+
+def ticket_holding(pid: int, ppids: dict[int, int], tickets: Sequence[dict[str, Any]]) -> Optional[dict[str, Any]]:
+    """The live governor ticket held by `pid` or one of its ancestors, or None."""
+    by_pid = {int(t.get("pid") or 0): t for t in tickets}
+    for _ in range(32):
+        if pid in by_pid:
+            return by_pid[pid]
+        if pid <= 1 or pid not in ppids:
+            return None
+        pid = ppids[pid]
+    return None

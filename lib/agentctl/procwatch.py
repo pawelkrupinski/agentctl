@@ -34,7 +34,7 @@ from agentctl.clock import wall_epoch
 from agentctl.watchknobs import knob_wp_rss_by_name
 from agentctl.core import HOME
 from agentctl.machine import MachineProbe
-from agentctl.govtickets import gov_tickets
+from agentctl.govtickets import gov_tickets, ticket_holding
 from agentctl.testtmp import TEST_TMP_MAX_AGE
 from agentctl.paths import state_root, tilde
 
@@ -181,18 +181,6 @@ def no_ceiling(pid: int, name: str) -> Optional[tuple[int, str]]:
     return None
 
 
-def _ticket_of(pid: int, ppids: dict[int, int], tickets: list[dict[str, Any]]) -> Optional[dict[str, Any]]:
-    """The live governor ticket held by `pid` or one of its ancestors, or None."""
-    by_pid = {int(t.get("pid") or 0): t for t in tickets}
-    for _ in range(32):
-        if pid in by_pid:
-            return by_pid[pid]
-        if pid <= 1 or pid not in ppids:
-            return None
-        pid = ppids[pid]
-    return None
-
-
 def wp_rss_gb(name: str) -> float:
     """The RSS limit in GB of the process called `name`: its `name=GB` entry of AGENTCTL_WP_RSS_BY_NAME, else WP_RSS_GB."""
     for entry in knob_wp_rss_by_name().split(","):
@@ -289,7 +277,7 @@ def process_watch(rows: list[ProcRow], state: dict[str, Any], now_: float, ticke
     seen, found = set(), []
     for row in rows:
         seen.add(str(row[0]))
-        ticket = _ticket_of(row[0], ppids, tickets or [])
+        ticket = ticket_holding(row[0], ppids, tickets or [])
         p = _process_sample(state, row, now_, ticket, ceiling_of or no_ceiling)
         why = _process_finding(p, now_, ticket)
         if why:
