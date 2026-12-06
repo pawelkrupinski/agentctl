@@ -106,6 +106,7 @@ adapter	py	lib/agentctl/checkghsource.py	process
 adapter	py	lib/agentctl/checkvlssh.py	process
 adapter	py	lib/agentctl/checkvlhttp.py	network
 adapter	py	lib/agentctl/prepushsweep.py	files process
+adapter	py	lib/agentctl/treeplace.py	files
 #
 # Distance D, where abstractions exist: the one package of modules.
 distance	py	lib/agentctl

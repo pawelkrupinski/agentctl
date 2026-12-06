@@ -185,7 +185,7 @@ effect	lib/agentctl/procs.py	1
 effect	lib/agentctl/procs.py:files	1
 effect	lib/agentctl/procs.py:network	1
 effect	lib/agentctl/procwatch.py	1
-effect	lib/agentctl/procwatch.py:files	4
+effect	lib/agentctl/procwatch.py:files	5
 effect	lib/agentctl/queue.py:files	3
 effect	lib/agentctl/queuechangewaits.py:files	1
 effect	lib/agentctl/queuefollow.py:files	1
@@ -358,7 +358,7 @@ mixed	lib/agentctl/cloneheal.py:relink_worktrees	7
 mixed	lib/agentctl/cloneheal.py:repair_clone	8
 mixed	lib/agentctl/clones.py:_clone_of_existing	4
 mixed	lib/agentctl/clones.py:clone_exclusive	5
-mixed	lib/agentctl/clones.py:main_clone	6
+mixed	lib/agentctl/clones.py:main_clone	7
 mixed	lib/agentctl/clones.py:note_clone_suspect	5
 mixed	lib/agentctl/coderestart.py:_smoke_committed	3
 mixed	lib/agentctl/coderestart.py:code_rev	5
@@ -672,6 +672,7 @@ mixed	lib/agentctl/serverclone.py:clone_temp_dirs	3
 mixed	lib/agentctl/serverclone.py:run_clone	4
 mixed	lib/agentctl/serverhousekeeping.py:maybe_archive_leases	3
 mixed	lib/agentctl/sessionpaths.py:_transcript_tail	5
+mixed	lib/agentctl/sessionpaths.py:_worktree_forms	4
 mixed	lib/agentctl/sessionpaths.py:session_transcripts	9
 mixed	lib/agentctl/sessionpaths.py:session_worktrees	7
 mixed	lib/agentctl/sessionroll.py:tail_entries	8
