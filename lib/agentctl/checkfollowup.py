@@ -5,13 +5,17 @@
 # dropped after. Not a flake (a later pass on the SAME sha), not infra, not a bookkeeping fix (the next sha differs only in
 # baselines, stamp-carry rows, regenerated snapshots, or in no file at all: a trailer). The follow-up is recorded the
 # moment it is known, as a record of its own (`source: followup`, `outcome` its class), so the verdict is a count over
-# records, never a reconstruction. An unresolved refusal younger than FOLLOWUP_WINDOW waits for its next attempt.
+# records, never a reconstruction. A refusal answered by a pass on ANOTHER sha whose git TREE is the same (a rebase, a message
+# amend: no code changed) is a flake too, `cleared` with `cleared_by: tree` (STATS QUALITY (a), 2026-12-06); a refusal whose
+# trees are not known yet (the pass's lookup budget) waits. Such a record has the key `followup:<red key>:tree` and
+# supersedes the older `followup:<red key>` of the same refusal (current_followups), so a backfill never double counts. An unresolved refusal younger than FOLLOWUP_WINDOW waits for its next attempt.
 
 import re
 from typing import Callable, Iterable, Optional
 from agentctl.checkcoverage import coverage_key
 from agentctl.checklog import CheckLog
 from agentctl.checkrecord import CHECK_REDS, CheckRec
+from agentctl.checktrees import TREE_GONE
 
 FOLLOWUP_WINDOW = 48 * 3600  # s a refusal waits for the change's next attempt before it counts as dropped
 FOLLOWUPS = ("cleared", "fix_code", "fix_bookkeeping", "dropped")
@@ -49,16 +53,32 @@ def _within(red: CheckRec, later: CheckRec) -> bool:
     return float(later.get("start") or 0) - float(red.get("end") or 0) < FOLLOWUP_WINDOW
 
 
-def followup_of(rows: list[CheckRec], i: int, now: float, paths_between: Callable[[str, str], Optional[list[str]]]) -> Optional[tuple[str, Optional[str]]]:
-    """(class, next sha) of the refusal rows[i] among its check's records on one change (oldest first), None while it
-    is still waiting for a next attempt."""
+def _same_tree(a: Optional[str], b: Optional[str], trees: Callable[[str], Optional[str]]) -> Optional[bool]:
+    """Both commits have the same git tree; None while either's tree is not known yet (a record with no sha has no tree)."""
+    if not a or not b:
+        return False
+    ta, tb = trees(a), trees(b)
+    if ta is None or tb is None:
+        return None
+    return ta != TREE_GONE and ta == tb
+
+
+def followup_of(rows: list[CheckRec], i: int, now: float, paths_between: Callable[[str, str], Optional[list[str]]],
+                trees: Callable[[str], Optional[str]]) -> Optional[tuple[str, Optional[str], Optional[str]]]:
+    """(class, next sha, cleared_by `sha` | `tree` | None) of the refusal rows[i] among its check's records on one change
+    (oldest first), None while it is still waiting for a next attempt or for the trees to compare."""
     if _later_pass(rows, i, True):
-        return "cleared", rows[i].get("sha")
+        return "cleared", rows[i].get("sha"), "sha"
     nxt = _later_pass(rows, i, False)
     if nxt:
+        same = _same_tree(rows[i].get("sha"), nxt.get("sha"), trees)
+        if same is None:
+            return None
+        if same:
+            return "cleared", nxt.get("sha"), "tree"
         paths = paths_between(str(rows[i].get("sha")), str(nxt.get("sha")))
-        return ("fix_bookkeeping" if bookkeeping_only(paths) else "fix_code"), nxt.get("sha")
-    return ("dropped", None) if now - float(rows[i].get("end") or 0) >= FOLLOWUP_WINDOW else None
+        return ("fix_bookkeeping" if bookkeeping_only(paths) else "fix_code"), nxt.get("sha"), None
+    return ("dropped", None, None) if now - float(rows[i].get("end") or 0) >= FOLLOWUP_WINDOW else None
 
 
 def _grouped(records: Iterable[CheckRec]) -> dict[tuple[str, str], list[CheckRec]]:
@@ -73,27 +93,37 @@ def _grouped(records: Iterable[CheckRec]) -> dict[tuple[str, str], list[CheckRec
 FOLLOWUP_COPIED = ("schema", "workflow", "scope", "check", "id", "sha", "branch", "host", "start", "end", "level", "run_id", "attempt", "note")
 
 
-def _followup_record(r: CheckRec, ckey: str, known: tuple[str, Optional[str]]) -> CheckRec:
-    return {**{k: r.get(k) for k in FOLLOWUP_COPIED}, "key": f"followup:{r['key']}", "source": "followup", "ckey": ckey,
+def _followup_record(r: CheckRec, ckey: str, known: tuple[str, Optional[str], Optional[str]]) -> CheckRec:
+    tree = known[2] == "tree"
+    return {**{k: r.get(k) for k in FOLLOWUP_COPIED}, "key": f"followup:{r['key']}" + (":tree" if tree else ""),
+            "source": "followup", "ckey": ckey, "cleared_by": known[2],
             "outcome": known[0], "kind": r["outcome"], "refused": r.get("refused"), "next_sha": known[1],
             "of_source": r["source"], "duration_s": None, "queue_s": None}
 
 
-def followup_records(records: Iterable[CheckRec], now: float,
-                     paths_between: Callable[[str, str], Optional[list[str]]]) -> list[CheckRec]:
+def current_followups(follows: Iterable[CheckRec]) -> list[CheckRec]:
+    """The follow-ups without those a `:tree` record of the same refusal supersedes (a tree-cleared refusal first read as a fix)."""
+    follows = list(follows)
+    superseded = {str(f["key"]).removesuffix(":tree") for f in follows if str(f["key"]).endswith(":tree")}
+    return [f for f in follows if str(f["key"]) not in superseded]
+
+
+def followup_records(records: Iterable[CheckRec], now: float, paths_between: Callable[[str, str], Optional[list[str]]],
+                     trees: Callable[[str], Optional[str]]) -> list[CheckRec]:
     """One follow-up record per refusal (red test or ratchet) of a landing check or the fast precheck whose follow-up is known."""
     out: list[CheckRec] = []
     for (ckey, _), rows in _grouped(records).items():
         for i, r in enumerate(rows):
-            known = followup_of(rows, i, now, paths_between) if r["outcome"] in CHECK_REDS else None
+            known = followup_of(rows, i, now, paths_between, trees) if r["outcome"] in CHECK_REDS else None
             if known:
                 out.append(_followup_record(r, ckey, known))
     return out
 
 
-def followup_sync(log: CheckLog, now: float, paths_between: Callable[[str, str], Optional[list[str]]]) -> list[CheckRec]:
+def followup_sync(log: CheckLog, now: float, paths_between: Callable[[str, str], Optional[list[str]]],
+                  trees: Callable[[str], Optional[str]]) -> list[CheckRec]:
     """Append the follow-ups the log does not hold yet (idempotent by key); the records appended are returned so the caller ships them."""
     have = log.keys()
-    new = [f for f in followup_records(log.read(0.0), now, paths_between) if f["key"] not in have]
+    new = [f for f in followup_records(log.read(0.0), now, paths_between, trees) if f["key"] not in have]
     log.append(new)
     return new

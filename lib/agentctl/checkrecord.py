@@ -71,6 +71,26 @@ def hook_steps(log: str) -> list[tuple[str, bool, int]]:
     return out
 
 
+# The hook prints `▸ pre-push STEP <step> START <epoch>` and `... STEP <step> END <epoch> <ok|FAILED|STALLED>` around each step
+# (movies' pre_push_checks.run_one), so a step's start and end are READ from the log, not placed.
+STEP_MARK = re.compile(r"pre-push STEP (\S+) (START|END) (\d+(?:\.\d+)?)")
+
+
+def hook_step_times(log: str) -> dict[str, tuple[float, float]]:
+    """(start, end) epochs of each step whose START and END markers the log shows; a step missing either is left out."""
+    starts: dict[str, float] = {}
+    out: dict[str, tuple[float, float]] = {}
+    for line in ANSI.sub("", log).splitlines():
+        m = STEP_MARK.search(line)
+        if not m:
+            continue
+        if m.group(2) == "START":
+            starts[m.group(1)] = float(m.group(3))
+        elif m.group(1) in starts:
+            out[m.group(1)] = (starts[m.group(1)], float(m.group(3)))
+    return out
+
+
 def refused_step(steps: Iterable[tuple[str, bool, int]]) -> Optional[str]:
     """The first step of hook_steps that failed, None when none did."""
     return next((s for s, ok, _ in steps if not ok), None)
@@ -128,16 +148,29 @@ def _span(a: Optional[float], b: Optional[float]) -> Optional[float]:
     return round(b - a, 1) if a is not None and b is not None and b >= a else None
 
 
-def hook_step_records(parent: CheckRec, steps: list[tuple[str, bool, int]]) -> list[CheckRec]:
-    """The pre-push steps of a failed job as records of their own (level step): timed by the hook, placed back to back
-    from the job's start (the hook runs some in parallel: the order is the log's, the duration the hook's own)."""
+def hook_step_records(parent: CheckRec, steps: list[tuple[str, bool, int]],
+                      times: Optional[dict[str, tuple[float, float]]] = None) -> list[CheckRec]:
+    """The pre-push steps of a job as records of their own (level step). A step the log marked (`times`) sits at its own
+    start and end; one without markers (a log of the older hook) is timed by the hook and placed back to back from the
+    job's start (the hook runs some in parallel: the order is the log's, the duration the hook's own)."""
     out, at = [], parent.get("start")
     for step, ok, secs in steps:
-        out.append({**parent, "key": f"step:{parent['key']}:{step}", "source": "hook", "level": "step", "check": step,
-                    "start": at, "end": None if at is None else at + secs, "duration_s": float(secs), "queue_s": None,
-                    "outcome": "pass" if ok else step_kind(step), "refused": None if ok else step, "note": None})
+        out.append(_step_record(parent, step, ok, *_placed((times or {}).get(step), at, secs)))
         at = None if at is None else at + secs
     return out
+
+
+def _placed(marked: Optional[tuple[float, float]], at: Optional[float], secs: int) -> tuple[Optional[float], Optional[float], float]:
+    """(start, end, seconds) of a step: its markers' when it has them, else `at` and the hook's own seconds."""
+    if marked:
+        return marked[0], marked[1], round(marked[1] - marked[0], 1)
+    return at, None if at is None else at + secs, float(secs)
+
+
+def _step_record(parent: CheckRec, step: str, ok: bool, start: Optional[float], end: Optional[float], took: float) -> CheckRec:
+    return {**parent, "key": f"step:{parent['key']}:{step}", "source": "hook", "level": "step", "check": step,
+            "start": start, "end": end, "duration_s": took, "queue_s": None,
+            "outcome": "pass" if ok else step_kind(step), "refused": None if ok else step, "note": None}
 
 
 def precheck_key_stem(host: str) -> str:
@@ -171,3 +204,5 @@ def precheck_records(eid: str, text: str, end: float, host: str, sha: Optional[s
 
 
 CHECK_REDS = ("red_test", "red_ratchet")
+# Records DERIVED from the others (checkfollowup.py, checkescape.py): never counted as a run of a check.
+DERIVED_SOURCES = ("followup", "escape")

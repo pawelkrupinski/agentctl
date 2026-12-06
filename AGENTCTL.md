@@ -3323,6 +3323,19 @@ landing path (the owner, 2026-12-03: the identity area and its landing-check sha
 driftguards, actionlint, drift, identitydrift; the batch drift check the same day), whose recommendation then reads `moved to
 main after landing (<date>)`.
 
+**Stats quality (2026-12-06).** (a) A FLAKE BY TREE: a refusal answered by a pass on another commit with the same git tree (a rebase, a
+message amend) is `cleared` with `cleared_by: tree` (record key `followup:<red key>:tree`, which supersedes the older
+`followup:<red key>` that had read it as a bookkeeping fix: the backfill); trees come from GitHub's `git/commits/<sha>` once per commit
+(`checktrees.py`, cached in `<state root>/checkstats/trees.json`, 60 asks a pass, a refusal whose trees are unknown yet waits); the verdict's
+`tree-flakes` column counts them per check. (b) STEP MARKERS: movies' pre-push prints `STEP <step> START <epoch>` / `STEP <step> END <epoch>
+<ok|FAILED|STALLED>` around each step; the sync reads them (`hook_step_times`) from failed jobs' logs and, within its own budget of 40 logs
+a pass, from passing `check (...)` jobs' of precommit-check.yml, so step records sit at their real start and end (a log without markers
+keeps the back-to-back placement); `--steps` shows p50/p90/hours per step. (c) THE ESCAPE RECORD (`checkescape.py`): each red job of
+Main / Identity takes / convergence on main whose fix (a later pass of the job on another sha) is known becomes one `agentctl.check_escape`
+record per landing check that runs the job (`MAIN_JOBS`): `outcome` `moved` (the job went red after the check left the landing path) or
+`missed` (while on it), `fixed_after_s`; a red cleared on the same sha is a Main flake, no escape. The verdict carries `escapes (moved)
+fix p50` per check.
+
 **Online (2026-12-03).** Every record, follow-up and CLOSED drift red of Main is also one line in the fleet's VictoriaLogs on
 monitoring-1 (`source:agentctl`, `record: agentctl.check` / `agentctl.check_followup` / `agentctl.drift_red`, its own
 `_time`, fields `ckey` / `change` / `covered` for LogsQL), through `checkevents.ship`: the local check log is the write buffer,

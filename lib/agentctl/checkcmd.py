@@ -10,11 +10,10 @@
 import argparse
 from typing import Any, Callable, Optional
 from agentctl.checkevents import CHECK_RECORDS, InMemoryLogStore, InMemoryShippedKeys, LogStore, ShipLag, ShippedKeys, check_event, event_record, ship
-from agentctl.checkfollowup import followup_sync
 from agentctl.checkinputs import precheck_log_records
 from agentctl.checklog import CheckLog
 from agentctl.checkrecord import CheckRec
-from agentctl.checksync import CHECK_REPO, CheckRunSource, check_sync
+from agentctl.checksync import CheckRunSource, check_sync
 from agentctl.checkverdict import render_verdict, verdict
 from agentctl.checkview import check_report, render_check_json, render_check_text, render_check_tsv
 from agentctl.paths import scratch, state_root
@@ -24,14 +23,18 @@ def state_dirs() -> list[str]:
     return [state_root("land-precheck"), state_root(), scratch()]
 
 
+def no_derived(log: CheckLog, now: float) -> None:
+    """No derived records (a dry run, a test)."""
+
+
 def _synced(a: argparse.Namespace, t: float, log: CheckLog, source: CheckRunSource, pause: Callable[[float], Any],
-            host: str, precheck_dirs: Optional[list[str]]) -> str:
+            host: str, precheck_dirs: Optional[list[str]], derived: Callable[[CheckLog, float], Any]) -> str:
     """Take the precheck logs and GitHub's runs of the window into the log (`--sync-days` back, else `--since`) and record the
-    follow-ups of the refusals now known (checkfollowup.py); its line."""
+    derived records now known (`derived`: checkderived.py); its line."""
     window = t - 86400.0 * a.backfill_days if a.backfill_days else t - (a.since or 7 * 86400.0)
     log.append(precheck_log_records(state_dirs() if precheck_dirs is None else precheck_dirs, host))
     said = check_sync(source, log, window, pause)
-    followup_sync(log, t, lambda base, head: source.changed_paths(CHECK_REPO, base, head))
+    derived(log, t)
     return (f"sync: {said['runs']} run(s) read, {said['new']} new record(s)"
             + (f", {said['pending']} run(s) left: run again to go on" if said["pending"] else ""))
 
@@ -65,11 +68,12 @@ def _records(a: argparse.Namespace, log: CheckLog, store: LogStore, say: Callabl
 def cmd_check_analyze(a: argparse.Namespace, now: Callable[[], float], log: CheckLog, source: CheckRunSource,
                       pause: Callable[[float], Any], host: str, say: Callable[[str], Any] = print,
                       precheck_dirs: Optional[list[str]] = None, store: LogStore = InMemoryLogStore(up=False),
-                      shipped: ShippedKeys = InMemoryShippedKeys(), lag: Optional[ShipLag] = None, extra_events: Callable[[], list[dict[str, Any]]] = list) -> int:
+                      shipped: ShippedKeys = InMemoryShippedKeys(), lag: Optional[ShipLag] = None, extra_events: Callable[[], list[dict[str, Any]]] = list,
+                      derived: Callable[[CheckLog, float], Any] = no_derived) -> int:
     """sync (unless --no-sync), ship what the store lacks, then the view of `--since`."""
     t = now()
     if not a.no_sync:
-        say(_synced(a, t, log, source, pause, host, precheck_dirs))
+        say(_synced(a, t, log, source, pause, host, precheck_dirs, derived))
     sent = ship([check_event(r) for r in log.read(0.0)] + extra_events(), store, shipped, lag=lag, now=t)
     say(f"shipped: {sent['shipped']} event(s) to VictoriaLogs, {sent['pending']} waiting for it")
     say(_shown(a, t, _records(a, log, store, say)))

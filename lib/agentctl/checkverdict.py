@@ -5,11 +5,13 @@
 # (checkfollowup.py), a lookup in the coverage map (checkcoverage.py): nothing is reconstructed. A CATCH is a refusal
 # followed by fix_code or dropped; a flake is one `cleared`; a bookkeeping fix and an infra failure count in neither.
 # IF REMOVED: each catch the coverage map says a `main:` job also runs would have been a Main red; each it says nothing
-# runs would have landed silently. Per WEEK of the window. Thin data is said (`n` runs, `changes` checked).
+# runs would have landed silently. Per WEEK of the window. The ESCAPES are the record of what really happened (checkescape.py):
+# the reds of Main that this check also runs, `moved` (after the check left the landing path) or `missed` (while on it), with
+# the median time to fix; `flake_tree` counts the refusals cleared by a pass on another commit with the same tree. Thin data is said (`n` runs, `changes` checked).
 
 from typing import Any, Iterable
 from agentctl.checkcoverage import CHECK_COVERAGE, MOVED_TO_MAIN, UNCHECKED, coverage_key
-from agentctl.checkfollowup import change_slug
+from agentctl.checkfollowup import change_slug, current_followups
 from agentctl.checkrecord import CheckRec
 from agentctl.percentile import pct
 
@@ -31,8 +33,22 @@ def recommendation(row: dict[str, Any]) -> str:
     return ("drop" if row["covered_by"] else "keep: nothing else runs it, no catch seen") + thin
 
 
-def _row(key: str, runs: list[CheckRec], follows: list[CheckRec], changes: int, weeks: float) -> dict[str, Any]:
-    by = {c: sum(f["outcome"] == c for f in follows) for c in ("cleared", "fix_code", "fix_bookkeeping", "dropped")}
+def _followup_counts(follows: list[CheckRec]) -> dict[str, int]:
+    """The follow-ups by class, and `tree`: those cleared by a pass on another commit with the same tree."""
+    return {**{c: sum(f["outcome"] == c for f in follows) for c in ("cleared", "fix_code", "fix_bookkeeping", "dropped")},
+            "tree": sum(f.get("cleared_by") == "tree" for f in follows)}
+
+
+def _escape_stats(escapes: list[CheckRec]) -> dict[str, Any]:
+    """How many Main reds this check also runs went through, how many after it left the landing path, the median hours to fix."""
+    fixes = [float(e["fixed_after_s"]) for e in escapes if e.get("fixed_after_s") is not None]
+    return {"escapes": len(escapes), "escapes_moved": sum(e["outcome"] == "moved" for e in escapes), "escape_fix_p50_s": pct(fixes, 0.5)}
+
+
+def _row(key: str, runs: list[CheckRec], follows: list[CheckRec], escapes: list[CheckRec], changes: int, weeks: float) -> dict[str, Any]:
+    follows = current_followups(follows)
+    by = _followup_counts(follows)
+    flake_tree = by.pop("tree")
     catches = by["fix_code"] + by["dropped"]
     covered = CHECK_COVERAGE.get(key, "none")
     covered = None if covered.startswith("none") else covered
@@ -40,7 +56,8 @@ def _row(key: str, runs: list[CheckRec], follows: list[CheckRec], changes: int, 
     main_covered = bool(covered and covered.startswith("main:"))
     row = {"check": key, "n": len(runs), "changes": changes, "refusals": len(follows), **by, "catches": catches,
            "catches_per_100": 100.0 * catches / max(changes, 1),
-           "flake_rate": by["cleared"] / max(len(follows), 1), "covered_by": covered, "in_map": key in CHECK_COVERAGE,
+           "flake_rate": by["cleared"] / max(len(follows), 1),
+           "flake_tree": flake_tree, **_escape_stats(escapes), "covered_by": covered, "in_map": key in CHECK_COVERAGE,
            "main_reds_per_week": catches / weeks if main_covered else 0.0,
            "silent_per_week": catches / weeks if covered is None else 0.0,
            "p50_s": pct(durs, 0.5), "p90_s": pct(durs, 0.9),
@@ -48,18 +65,21 @@ def _row(key: str, runs: list[CheckRec], follows: list[CheckRec], changes: int, 
     return {**row, "recommendation": recommendation(row)}
 
 
-def _by_check(recs: list[CheckRec]) -> tuple[dict[str, list[CheckRec]], dict[str, list[CheckRec]], dict[str, set[str]]]:
-    """(runs, follow-ups, changes checked) by coverage key / by scope."""
+def _by_check(recs: list[CheckRec]) -> tuple[dict[str, list[CheckRec]], dict[str, list[CheckRec]], dict[str, list[CheckRec]], dict[str, set[str]]]:
+    """(runs, follow-ups, escapes, changes checked) by coverage key / by scope."""
     runs: dict[str, list[CheckRec]] = {}
     follows: dict[str, list[CheckRec]] = {}
+    escapes: dict[str, list[CheckRec]] = {}
     changes: dict[str, set[str]] = {"landing": set(), "laptop": set()}
     for r in recs:
         if r.get("source") == "followup":
             follows.setdefault(r["ckey"], []).append(r)
+        elif r.get("source") == "escape":
+            escapes.setdefault(r["ckey"], []).append(r)
         else:
             runs.setdefault(coverage_key(r["level"], r["source"], r["check"]), []).append(r)
             changes[r["scope"]].add(change_slug(r.get("id")))
-    return runs, follows, changes
+    return runs, follows, escapes, changes
 
 
 def _weeks(recs: list[CheckRec], since: float, now: float) -> dict[str, float]:
@@ -67,7 +87,7 @@ def _weeks(recs: list[CheckRec], since: float, now: float) -> dict[str, float]:
     oldest record -- the sources reach back unequally; under a day counts as a day."""
     out = {}
     for scope in ("landing", "laptop"):
-        start = since or min((float(r.get("start") or now) for r in recs if r["scope"] == scope), default=now)
+        start = since or min((float(r.get("start") or now) for r in recs if r["scope"] == scope and r.get("source") != "escape"), default=now)
         out[scope] = max(now - start, 86400.0) / WEEK
     return out
 
@@ -79,21 +99,21 @@ def scope_of(key: str) -> str:
 def verdict(records: Iterable[CheckRec], since: float, now: float) -> dict[str, Any]:
     """The table over the records ended at or after `since`: {weeks, rows: [..by hours a week then catches]}. The records are
     those of landing checks and the fast precheck (scope landing / laptop)."""
-    recs = [r for r in records if r.get("scope") in ("landing", "laptop") and float(r.get("end") or r.get("start") or 0) >= since]
+    recs = [r for r in records if (r.get("scope") in ("landing", "laptop") or r.get("source") == "escape") and float(r.get("end") or r.get("start") or 0) >= since]
     weeks = _weeks(recs, since, now)
-    runs, follows, changes = _by_check(recs)
-    rows = [_row(k, runs.get(k, []), follows.get(k, []), len(changes[scope_of(k)]), weeks[scope_of(k)])
-            for k in sorted(set(runs) | set(follows)) if k not in UNCHECKED]
+    runs, follows, escapes, changes = _by_check(recs)
+    rows = [_row(k, runs.get(k, []), follows.get(k, []), escapes.get(k, []), len(changes[scope_of(k)]), weeks[scope_of(k)])
+            for k in sorted(set(runs) | set(follows) | set(escapes)) if k not in UNCHECKED]
     rows.sort(key=lambda r: (-(r["hours_per_week"] or 0), -r["catches"]))
     return {"since": since, "weeks": weeks["landing"], "precheck_weeks": weeks["laptop"], "rows": rows}
 
 
 def render_verdict(rep: dict[str, Any]) -> str:
-    out = [f"verdict over {rep['weeks']:.1f} week(s) of landing checks, {rep['precheck_weeks']:.1f} of precheck: check  runs  changes  catches/100  flake  main reds/wk if removed  silent/wk  h/wk  p50  p90  covered by  -> recommendation"]
+    out = [f"verdict over {rep['weeks']:.1f} week(s) of landing checks, {rep['precheck_weeks']:.1f} of precheck: check  runs  changes  catches/100  flake  tree-flakes  escapes (moved) fix p50  main reds/wk if removed  silent/wk  h/wk  p50  p90  covered by  -> recommendation"]
     for r in rep["rows"]:
         h = "n/a" if r["hours_per_week"] is None else f"{r['hours_per_week']:.1f}"
         out.append(f"  {r['check']}  {r['n']}  {r['changes']}  {r['catches']} = {r['catches_per_100']:.1f}  {r['flake_rate']:.0%}  "
-                   f"{r['main_reds_per_week']:.2f}  {r['silent_per_week']:.2f}  {h}  {_s(r['p50_s'])}  {_s(r['p90_s'])}  "
+                   f"{r['flake_tree']}  {r['escapes']} ({r['escapes_moved']}) {_s(r['escape_fix_p50_s'])}  {r['main_reds_per_week']:.2f}  {r['silent_per_week']:.2f}  {h}  {_s(r['p50_s'])}  {_s(r['p90_s'])}  "
                    f"{r['covered_by'] or 'none'}{'' if r['in_map'] else ' (NO ROW)'}  -> {r['recommendation']}")
     return "\n".join(out)
 

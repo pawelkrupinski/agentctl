@@ -10,7 +10,7 @@ import collections
 import json
 import datetime as dt
 from typing import Any, Callable, Iterable
-from agentctl.checkrecord import CHECK_REDS, CheckRec
+from agentctl.checkrecord import CHECK_REDS, DERIVED_SOURCES, CheckRec
 from agentctl.percentile import pct
 from agentctl.timeline import hum
 
@@ -44,7 +44,7 @@ def retried_and_flakes(records: Iterable[CheckRec]) -> tuple[set[str], set[str]]
     """(keys of the records a later attempt or run of the same check on the same sha superseded, keys of those that
     were red and are answered by a later pass on that sha). A precheck has no sha: its re-run is the same entry id."""
     groups: dict[tuple[Any, ...], list[CheckRec]] = collections.defaultdict(list)
-    for r in (x for x in records if x.get("source") != "followup"):
+    for r in (x for x in records if x.get("source") not in DERIVED_SOURCES):
         groups[(check_row_name(r), r.get("sha") or r.get("id"))].append(r)
     answers = [_answered(rows) for rows in groups.values()]
     return set().union(*(a for a, _ in answers)), set().union(*(b for _, b in answers))
@@ -92,7 +92,7 @@ def check_report(records: list[CheckRec], since: float = 0.0, steps: bool = Fals
     time): {window, records, checks: {name: row}, weekly: [{week, check, n, red, infra, hours}]}, checks by hours spent."""
     retried, flakes = retried_and_flakes(records)
     kept = [r for r in records if float(r.get("end") or r.get("start") or 0) >= since and (steps or r.get("level") != "step")
-            and r.get("source") != "followup"]
+            and r.get("source") not in DERIVED_SOURCES]
     checks = {k: _row(v, flakes, retried) for k, v in _grouped(kept, check_row_name).items()}
     weekly = [_weekly(v, w, c) for (w, c), v in sorted(_grouped(kept, lambda r: (_week(r), check_row_name(r))).items())]
     return {"since": since, "records": len(kept), "checks": dict(sorted(checks.items(), key=lambda kv: -kv[1]["hours"])),

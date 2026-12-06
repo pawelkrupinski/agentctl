@@ -18,11 +18,13 @@ from agentctl.statefile import note_failure
 from agentctl.timefmt import iso_at
 
 EVENT_CHECK, EVENT_FOLLOWUP, EVENT_DRIFT = "agentctl.check", "agentctl.check_followup", "agentctl.drift_red"
-CHECK_RECORDS = (EVENT_CHECK, EVENT_FOLLOWUP)
+EVENT_ESCAPE = "agentctl.check_escape"
+EVENT_OF_SOURCE = {"followup": EVENT_FOLLOWUP, "escape": EVENT_ESCAPE}
+CHECK_RECORDS = (EVENT_CHECK, EVENT_FOLLOWUP, EVENT_ESCAPE)
 SHIP_BATCH = 500
-NUMERIC = ("start", "end", "duration_s", "queue_s")
+NUMERIC = ("start", "end", "duration_s", "queue_s", "fixed_after_s")
 INTEGER = ("schema", "run_id", "attempt")
-RECORD_DEFAULTS = ("refused", "note", "host", "queue_s", "duration_s", "sha", "branch", "next_sha", "kind", "of_source", "ckey")
+RECORD_DEFAULTS = ("refused", "note", "host", "queue_s", "duration_s", "sha", "branch", "next_sha", "kind", "of_source", "ckey", "cleared_by", "fix_sha", "fixed_after_s")
 EVENT_ONLY = ("record", "source_of", "_time", "_msg", "_stream", "_stream_id", "change", "covered")
 
 
@@ -95,13 +97,13 @@ def check_event(r: CheckRec) -> dict[str, Any]:
     It carries what a LogsQL `stats` needs and the Python view derives alike: `ckey` (the coverage row), `change` (the change
     across its attempts), `covered` (main / landing / none: what runs the check again after landing)."""
     at = float(r.get("end") or r.get("start") or 0)
-    followup = r.get("source") == "followup"
-    ckey = r.get("ckey") if followup else coverage_key(str(r.get("level")), str(r.get("source")), str(r.get("check")))
+    record = EVENT_OF_SOURCE.get(str(r.get("source")), EVENT_CHECK)
+    ckey = r.get("ckey") if record != EVENT_CHECK else coverage_key(str(r.get("level")), str(r.get("source")), str(r.get("check")))
     covering = covered_by(str(ckey))
-    return {**{k: v for k, v in r.items() if v is not None}, "record": EVENT_FOLLOWUP if followup else EVENT_CHECK,
+    return {**{k: v for k, v in r.items() if v is not None}, "record": record,
             "source_of": r.get("source"), "source": "agentctl", "ckey": ckey, "change": change_slug(r.get("id")),
             "covered": covering.split(":")[0] if covering else "none", "_time": iso_at(at),
-            "_msg": f"{EVENT_FOLLOWUP if followup else EVENT_CHECK} {r.get('workflow')}/{r.get('check')} {r.get('id')}: {r.get('outcome')}"}
+            "_msg": f"{record} {r.get('workflow')}/{r.get('check')} {r.get('id')}: {r.get('outcome')}"}
 
 
 def event_record(line: dict[str, Any]) -> CheckRec:

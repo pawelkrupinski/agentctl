@@ -135,7 +135,7 @@ class SyncTest(unittest.TestCase):
 
     def test_the_log_budget_bounds_the_failed_jobs_logs_read(self):
         src = source()
-        self.sync(src, A.InMemoryCheckLog(), log_budget=1)
+        self.sync(src, A.InMemoryCheckLog(), log_budget=1, step_log_budget=0)
         self.assertEqual(sum(c.startswith("log") for c in src.calls), 1)
 
 
@@ -230,15 +230,25 @@ def paths(base, head):
     return DIFFS.get((base, head), ["test/resources/nosync-baseline.tsv"])
 
 
+def NO_TREES(sha):
+    """Every commit has a tree of its own: no refusal is cleared by an identical tree."""
+    return "tree-of-" + sha
+
+
+def trees_of(**same):
+    """A tree lookup in which the commits named share their tree: trees_of(s1="T", s3="T")."""
+    return lambda sha: same.get(sha, "tree-of-" + sha)
+
+
 class FollowupTest(unittest.TestCase):
     def test_a_refusal_is_cleared_fixed_by_code_fixed_by_bookkeeping_or_dropped(self):
-        by = {f["check"]: f["outcome"] for f in A.followup_records(HISTORY, NOW, paths)}
+        by = {f["check"]: f["outcome"] for f in A.followup_records(HISTORY, NOW, paths, NO_TREES)}
         self.assertEqual(by, {"sbt": "fix_code", "nosync": "fix_bookkeeping", "jsquality": "cleared", "stampcarry": "dropped"})
 
     def test_a_young_refusal_waits_and_an_infra_failure_is_no_refusal(self):
         young = [landing("y", "sbt", "red_test", NOW - 3600, "s9", "20261203-100000-movies-z-cccccc")]
-        self.assertEqual(A.followup_records(young, NOW, paths), [])
-        self.assertEqual([f for f in A.followup_records(HISTORY, NOW, paths) if f["check"] == "itrest"], [])
+        self.assertEqual(A.followup_records(young, NOW, paths, NO_TREES), [])
+        self.assertEqual([f for f in A.followup_records(HISTORY, NOW, paths, NO_TREES) if f["check"] == "itrest"], [])
 
     def test_bookkeeping_is_baselines_stamps_snapshots_and_an_empty_diff_but_never_an_unreadable_one(self):
         self.assertTrue(A.bookkeeping_only(["test/resources/x-baseline.tsv", "test/resources/identity-stamp-carry.tsv"]))
@@ -249,14 +259,14 @@ class FollowupTest(unittest.TestCase):
     def test_followups_are_recorded_once_and_the_view_does_not_count_them_as_checks(self):
         log = A.InMemoryCheckLog()
         log.append(HISTORY)
-        self.assertEqual(len(A.followup_sync(log, NOW, paths)), 4)
-        self.assertEqual(A.followup_sync(log, NOW, paths), [], "recorded once")
+        self.assertEqual(len(A.followup_sync(log, NOW, paths, NO_TREES)), 4)
+        self.assertEqual(A.followup_sync(log, NOW, paths, NO_TREES), [], "recorded once")
         self.assertNotIn("precommit-check/pre-push followup", A.check_report(log.read(), steps=True)["checks"])
 
 
 class VerdictTest(unittest.TestCase):
     def table(self):
-        recs = HISTORY + A.followup_records(HISTORY, NOW, paths)
+        recs = HISTORY + A.followup_records(HISTORY, NOW, paths, NO_TREES)
         return {r["check"]: r for r in A.verdict(recs, 0.0, NOW)["rows"]}
 
     def test_catches_flakes_counterfactual_and_the_recommendation_per_check(self):
@@ -282,7 +292,7 @@ class VerdictTest(unittest.TestCase):
     def test_catches_per_100_changes_and_the_text(self):
         t = self.table()
         self.assertAlmostEqual(t["hook:sbt"]["catches_per_100"], 100.0)
-        self.assertIn("hook:sbt", A.render_verdict(A.verdict(HISTORY + A.followup_records(HISTORY, NOW, paths), 0.0, NOW)))
+        self.assertIn("hook:sbt", A.render_verdict(A.verdict(HISTORY + A.followup_records(HISTORY, NOW, paths, NO_TREES), 0.0, NOW)))
         self.assertTrue(A.verdict([], 0.0, NOW)["rows"] == [])
 
 
@@ -391,7 +401,7 @@ class EventsTest(unittest.TestCase):
         self.assertEqual([(l["key"], l["record"]) for l in lines], [("drift:r1", "agentctl.drift_red")])
 
     def test_a_followup_is_its_own_record_kind(self):
-        f = A.followup_records(HISTORY, NOW, paths)[0]
+        f = A.followup_records(HISTORY, NOW, paths, NO_TREES)[0]
         self.assertEqual(A.check_event(f)["record"], "agentctl.check_followup")
 
     def test_the_source_reads_the_files_two_attempts_differ_in(self):
@@ -626,3 +636,182 @@ class SshStoreTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+MARKED = """2026-12-06T10:00:00.0000000Z ▸ pre-push a — for 3 changed path(s)
+2026-12-06T10:00:00.1000000Z ▸ pre-push STEP a START 1000.5
+2026-12-06T10:00:10.0000000Z ▸ pre-push a ok (10s)
+2026-12-06T10:00:10.1000000Z ▸ pre-push STEP a END 1010.5 ok
+2026-12-06T10:00:10.2000000Z ▸ pre-push STEP b START 1012.0
+2026-12-06T10:00:40.0000000Z ! pre-push b FAILED (28s)
+2026-12-06T10:00:40.1000000Z ▸ pre-push STEP b END 1040.0 FAILED
+"""
+
+
+class StepMarkersTest(unittest.TestCase):
+    """THE STEP MARKERS (the owner, 2026-12-03, STATS QUALITY (b)): the hook prints `STEP <step> START <epoch>` and
+    `STEP <step> END <epoch> <ok|FAILED|STALLED>`, so a step's time is read from the log, never estimated."""
+
+    def test_a_step_is_read_with_its_own_start_and_end(self):
+        self.assertEqual(A.hook_step_times(MARKED), {"a": (1000.5, 1010.5), "b": (1012.0, 1040.0)})
+        self.assertEqual(A.hook_step_times(LOG), {}, "a log of the old hook has no markers")
+
+    def test_a_step_with_no_end_marker_is_not_timed(self):
+        self.assertEqual(A.hook_step_times("▸ pre-push STEP a START 5.0\n"), {})
+
+    def test_records_sit_at_their_marked_times_and_fall_back_to_back_without_them(self):
+        parent = {"key": "gh:1:1:9", "start": 900.0, "end": 2000.0, "outcome": "red_test"}
+        steps = A.hook_steps(MARKED)
+        marked = A.hook_step_records(parent, steps, A.hook_step_times(MARKED))
+        self.assertEqual([(r["check"], r["start"], r["end"], r["duration_s"]) for r in marked],
+                         [("a", 1000.5, 1010.5, 10.0), ("b", 1012.0, 1040.0, 28.0)])
+        plain = A.hook_step_records(parent, steps)
+        self.assertEqual([(r["start"], r["end"]) for r in plain], [(900.0, 910.0), (910.0, 938.0)])
+
+    def test_a_passing_landing_job_gives_its_steps_too_and_the_two_budgets_are_apart(self):
+        src = source()
+        src._logs[110] = MARKED.replace("FAILED", "ok").replace("! pre-push", "▸ pre-push")
+        log = A.InMemoryCheckLog()
+        A.check_sync(src, log, 0.0, lambda s: None, workflows=("precommit-check.yml",), log_budget=0)
+        by = {r["key"]: r for r in log.read()}
+        self.assertEqual((by["step:gh:11:1:110:a"]["outcome"], by["step:gh:11:1:110:a"]["start"]), ("pass", 1000.5))
+        self.assertNotIn("step:gh:12:1:120:itrest", by, "the failed jobs' budget was 0")
+        src2, log2 = source(), A.InMemoryCheckLog()
+        A.check_sync(src2, log2, 0.0, lambda s: None, workflows=("precommit-check.yml",), step_log_budget=0)
+        self.assertNotIn("log 110", src2.calls, "a passing job's log is read only within its own budget")
+
+
+class TreeLookupTest(unittest.TestCase):
+    def test_a_commits_tree_is_asked_once_and_a_commit_gone_is_remembered_as_gone(self):
+        asked, cache = [], A.InMemoryTreeCache()
+        look = A.TreeLookup(lambda sha: asked.append(sha) or {"a": "T"}.get(sha), cache, budget=5)
+        self.assertEqual((look("a"), look("a"), look("zz"), look("zz")), ("T", "T", A.TREE_GONE, A.TREE_GONE))
+        self.assertEqual(asked, ["a", "zz"])
+
+    def test_past_its_budget_a_lookup_says_unknown_and_remembers_nothing(self):
+        cache = A.InMemoryTreeCache()
+        look = A.TreeLookup(lambda sha: "T", cache, budget=1)
+        self.assertEqual((look("a"), look("b")), ("T", None))
+        self.assertEqual(cache.get("b"), None)
+
+    def test_the_file_cache_keeps_trees_between_runs(self):
+        p = os.path.join(tempfile.mkdtemp(), "trees.json")
+        A.FileTreeCache(p).put("a", "T")
+        self.assertEqual(A.FileTreeCache(p).get("a"), "T")
+        self.assertIsNone(A.FileTreeCache(p).get("b"))
+
+
+class IdenticalTreeFlakeTest(unittest.TestCase):
+    """STATS QUALITY (a): a red that a pass on another commit with the SAME TREE answers is a flake (red then green with no
+    code change), recorded as `cleared` with `cleared_by: tree`; before, its compare diff read as a bookkeeping fix."""
+
+    def by_check(self, trees):
+        return {f["check"]: f for f in A.followup_records(HISTORY, NOW, paths, trees)}
+
+    def test_a_pass_on_another_sha_with_the_same_tree_clears_the_refusal(self):
+        got = self.by_check(trees_of(s1="T", s3="T"))
+        self.assertEqual((got["nosync"]["outcome"], got["nosync"]["cleared_by"], got["nosync"]["key"]),
+                         ("cleared", "tree", "followup:b1:tree"))
+        self.assertEqual((got["jsquality"]["outcome"], got["jsquality"]["cleared_by"]), ("cleared", "sha"))
+        self.assertEqual((got["sbt"]["outcome"], got["sbt"]["cleared_by"]), ("fix_code", None), "s1 and s2 differ")
+
+    def test_trees_not_yet_known_keep_the_refusal_waiting(self):
+        got = self.by_check(lambda sha: None)
+        self.assertNotIn("nosync", got)
+        self.assertNotIn("sbt", got)
+        self.assertEqual(got["jsquality"]["outcome"], "cleared", "same sha needs no tree")
+
+    def test_a_commit_gone_from_github_leaves_the_diff_to_decide(self):
+        got = self.by_check(lambda sha: A.TREE_GONE)
+        self.assertEqual((got["nosync"]["outcome"], got["sbt"]["outcome"]), ("fix_bookkeeping", "fix_code"))
+
+    def test_an_old_followup_is_superseded_by_its_tree_record_in_the_verdict(self):
+        old = [f for f in A.followup_records(HISTORY, NOW, paths, NO_TREES) if f["check"] == "nosync"]
+        self.assertEqual(old[0]["outcome"], "fix_bookkeeping")
+        log = A.InMemoryCheckLog()
+        log.append(HISTORY + old)
+        new = A.followup_sync(log, NOW, paths, trees_of(s1="T", s3="T"))
+        self.assertEqual([f["key"] for f in new if f["check"] == "nosync"], ["followup:b1:tree"], "the backfill of the old one")
+        row = {r["check"]: r for r in A.verdict(log.read(), 0.0, NOW)["rows"]}["hook:nosync"]
+        self.assertEqual((row["refusals"], row["cleared"], row["fix_bookkeeping"], row["flake_tree"]), (1, 1, 0, 1))
+
+    def test_the_tree_flake_is_counted_per_check_and_said(self):
+        recs = HISTORY + A.followup_records(HISTORY, NOW, paths, trees_of(s1="T", s3="T"))
+        rep = A.verdict(recs, 0.0, NOW)
+        row = {r["check"]: r for r in rep["rows"]}
+        self.assertEqual((row["hook:nosync"]["flake_tree"], row["hook:jsquality"]["flake_tree"]), (1, 0))
+        self.assertIn("tree-flakes", A.render_verdict(rep))
+        line = A.check_event(next(r for r in recs if r.get("cleared_by") == "tree"))
+        self.assertEqual((line["record"], line["cleared_by"]), ("agentctl.check_followup", "tree"))
+
+
+def main_job(key, check, outcome, start, sha, workflow="main.yml"):
+    return {"key": key, "check": check, "outcome": outcome, "start": start, "end": start + 600, "sha": sha, "id": "main",
+            "branch": "main", "workflow": workflow, "scope": "main", "level": "job", "source": "gh", "duration_s": 600.0,
+            "queue_s": 10.0, "run_id": int(key[-1:] or 0), "attempt": 1}
+
+
+MAIN_HISTORY = [main_job("m1", "ci / e2e (corpus)", "red_ratchet", 1000.0, "sha-a"),
+                main_job("m2", "ci / e2e (corpus)", "pass", 5000.0, "sha-b"),
+                main_job("m3", "ci / commit rules", "red_test", 2000.0, "sha-a"),
+                main_job("m4", "ci / commit rules", "pass", 2500.0, "sha-a"),
+                main_job("m5", "ci / test (rest)", "red_test", 3000.0, "sha-c"),
+                main_job("m6", "ci / scope", "red_test", 3000.0, "sha-c")]
+MOVED_AT = 1796256000.0 + 1000.0  # after 2026-12-03
+
+
+class EscapeTest(unittest.TestCase):
+    """STATS QUALITY (c): a red of Main that a landing check runs too, traced to the check, fixed on a later commit."""
+
+    def test_a_main_red_fixed_on_a_later_sha_is_an_escape_of_each_check_that_runs_the_job(self):
+        got = A.escape_records(MAIN_HISTORY)
+        by = {(e["ckey"], e["check"]): e for e in got}
+        e = by[("hook:eslint", "ci / e2e (corpus)")]
+        self.assertEqual((e["source"], e["sha"], e["fix_sha"], e["fixed_after_s"], e["key"]),
+                         ("escape", "sha-a", "sha-b", 5600.0 - 1600.0, "escape:m1:hook:eslint"))
+        self.assertEqual(e["outcome"], "missed", "a record from before the check moved: the landing check ran and let it through")
+
+    def test_a_red_cleared_on_the_same_sha_is_a_flake_and_an_open_or_unmapped_red_is_no_escape(self):
+        got = A.escape_records(MAIN_HISTORY)
+        self.assertEqual([e for e in got if e["check"] == "ci / commit rules"], [], "m4 passed on the same sha")
+        self.assertEqual([e for e in got if e["check"] == "ci / test (rest)"], [], "no later pass yet: waits")
+        self.assertEqual([e for e in got if e["check"] == "ci / scope"], [], "no landing check runs the scope job")
+
+    def test_a_red_after_the_check_moved_to_main_is_a_moved_escape(self):
+        late = [main_job("m7", "ci / e2e (corpus)", "red_ratchet", MOVED_AT, "sha-d"),
+                main_job("m8", "ci / e2e (corpus)", "pass", MOVED_AT + 4000, "sha-e")]
+        e = {x["ckey"]: x for x in A.escape_records(late)}
+        self.assertEqual(e["hook:eslint"]["outcome"], "moved")
+
+    def test_escapes_are_recorded_once_and_counted_per_check_in_the_verdict_without_being_checks(self):
+        log = A.InMemoryCheckLog()
+        log.append(HISTORY + MAIN_HISTORY)
+        n = len(A.escape_sync(log))
+        self.assertGreater(n, 0)
+        self.assertEqual(A.escape_sync(log), [])
+        self.assertNotIn("main/e2e", " ".join(A.check_report(log.read())["checks"]))
+        rep = A.verdict(log.read(), 0.0, NOW)
+        row = {r["check"]: r for r in rep["rows"]}
+        self.assertEqual((row["hook:eslint"]["escapes"], row["hook:eslint"]["escapes_moved"], row["hook:eslint"]["escape_fix_p50_s"]),
+                         (1, 0, 4000.0))
+        self.assertEqual(A.check_event(next(r for r in log.read() if r.get("source") == "escape"))["record"], "agentctl.check_escape")
+
+    def test_every_mapped_check_has_a_coverage_row_that_runs_on_main(self):
+        for key in A.MAIN_JOBS:
+            self.assertTrue(A.CHECK_COVERAGE[key].startswith("main:"), key)
+
+
+class DerivedSyncTest(unittest.TestCase):
+    def test_one_sync_records_the_tree_cleared_refusals_and_the_escapes_and_a_second_adds_nothing(self):
+        log = A.InMemoryCheckLog()
+        log.append(HISTORY + MAIN_HISTORY)
+        src = A.InMemoryCheckRunSource({}, {}, trees={"s1": "T", "s3": "T"})
+        cache = A.InMemoryTreeCache()
+        A.derived_sync(log, src, NOW, lambda s: None, cache)
+        keys = log.keys()
+        self.assertIn("followup:b1:tree", keys)
+        self.assertIn("escape:m1:hook:eslint", keys)
+        n = len(keys)
+        asked = [c for c in src.calls if c.startswith("tree")]
+        A.derived_sync(log, src, NOW, lambda s: None, cache)
+        self.assertEqual((len(log.keys()), [c for c in src.calls if c.startswith("tree")]), (n, asked), "the trees are cached, the records keyed")

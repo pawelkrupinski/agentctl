@@ -51,3 +51,11 @@ class GhCheckRunSource:
         except Exception:  # a commit GitHub no longer has (a deleted check branch's): the diff is unknown, never guessed
             return None
         return [str(f.get("filename")) for f in got.get("files") or []]
+
+    def commit_tree(self, o_r: str, sha: str) -> Optional[str]:
+        """The tree sha of a commit; None when GitHub no longer has the commit (a deleted check branch's)."""
+        try:
+            got = api(o_r, "GET", f"git/commits/{sha}") or {}
+        except Exception:  # a commit GitHub no longer has: unknown, never guessed
+            return None
+        return str((got.get("tree") or {}).get("sha") or "") or None
