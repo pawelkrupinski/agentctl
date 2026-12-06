@@ -24,6 +24,7 @@ from patience import Patience, SpawnSlowdown  # noqa: E402
 
 TOOL = os.path.join(BIN, "agentctl")
 USER = "e2e"
+STORE_BIND_ATTEMPTS = 5  # fresh ports the store is tried on when another scenario took the one read
 STEP_BOUND = float(os.environ.get("AGENTCTL_E2E_STEP_BOUND") or 45)  # s one subprocess step may take before it fails
 GATE_FILES = (("main.yml", "Main"), ("identity-model-convergence.yml", "Identity model convergence"),
               ("identity-takes.yml", "Identity takes"))
@@ -210,22 +211,36 @@ class World:
 
     # --- the pieces
     def start_store(self):
-        self.store = self.spawn("store", [self.server_tool, "store", "serve", "--listen", f"127.0.0.1:{self.port}",
-                                          "--allow-user", USER], self.server_env())
-        self.until(self.store_answers, "the store answers")
+        """The store on self.port. free_port() reads a port and releases it, so a scenario running beside this one (run.py
+        runs N at a time) can take it before the store binds: then the store dies on EADDRINUSE and the world takes another
+        port, up to STORE_BIND_ATTEMPTS times. Any other death fails at once, with the store's own log."""
+        for _ in range(STORE_BIND_ATTEMPTS):
+            self.store = self.spawn("store", [self.server_tool, "store", "serve", "--listen", f"127.0.0.1:{self.port}",
+                                              "--allow-user", USER], self.server_env())
+            if self.until(self.store_outcome, "the store answers") == "answers":
+                return
+            self.procs.remove(self.store)
+            self.store.stop()
+            self.port = free_port()
+            self.store_url = f"http://127.0.0.1:{self.port}"
+        raise AssertionError(f"the store could not bind a port in {STORE_BIND_ATTEMPTS} attempts")
 
     def stop_store(self):
         self.store.stop()
         self.procs.remove(self.store)
 
-    def store_answers(self):
-        try:
-            with socket.create_connection(("127.0.0.1", self.port), timeout=1):
-                return True
-        except OSError:
-            if not self.store.alive():
-                raise AssertionError(f"store serve died:\n{self.store.text()[-3000:]}")
-            return False
+    def store_outcome(self):
+        """"answers" once OUR store process says it is serving (it binds, which listens, before it says so: a connect to
+        the port could be another scenario's server, so the process's own log is the proof), "port taken" when it died
+        of EADDRINUSE, None while it starts; raises when it died of anything else."""
+        text = self.store.text()
+        if "store: serving" in text:
+            return "answers"
+        if not self.store.alive():
+            if "Address already in use" in text:
+                return "port taken"
+            raise AssertionError(f"store serve died:\n{text[-3000:]}")
+        return None
 
     def spawn(self, name, argv, env, cwd=None):
         p = Proc(argv, env, os.path.join(self.logs, f"{name}-{len(self.procs)}.log"), cwd=cwd or self.root)
