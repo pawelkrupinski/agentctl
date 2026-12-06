@@ -322,10 +322,13 @@ def _scan_rows(machine: MachineProbe) -> list[tuple[int, int, str, str, str, str
     return [(r.pid, r.ppid, r.tty, r.etime, r.cputime, r.args) for r in machine.process_rows(JVM_COLS)]
 
 
+def _java_pids(rows: list[tuple[int, int, str, str, str, str]]) -> list[int]:
+    return [r_[0] for r_ in rows if re.search(r"(^|/)java(\s|$)", r_[5].split(" ", 1)[0] if r_[5] else "")]
+
+
 def _scan_cwds(rows: list[tuple[int, int, str, str, str, str]], machine: MachineProbe) -> dict[int, str]:
     """The cwds of the java processes of `rows` (pid-scoped, never a machine-wide lsof), allowed paths only."""
-    jp = [r_[0] for r_ in rows if re.search(r"(^|/)java(\s|$)", r_[5].split(" ", 1)[0] if r_[5] else "")]
-    return {p: d for p, d in machine.cwds_of(jp).items() if allowed_path(d)}
+    return {p: d for p, d in machine.cwds_of(_java_pids(rows)).items() if allowed_path(d)}
 
 
 def _scan_kept(rows: list[tuple[int, int, str, str, str, str]], machine: MachineProbe) -> set[str]:
@@ -334,15 +337,15 @@ def _scan_kept(rows: list[tuple[int, int, str, str, str, str]], machine: Machine
     return {d for d in sorted(machine.kept_roots(kp)) if allowed_path(d)} if kp else set()
 
 
-def _scan_ports(machine: MachineProbe) -> set[int]:
-    """The pids listening on a protected port."""
-    return machine.listening_pids(str(jvm_knob("PROTECTED_PORTS", "9000")).split())
+def _scan_ports(rows: list[tuple[int, int, str, str, str, str]], machine: MachineProbe) -> set[int]:
+    """The java pids of `rows` listening on a protected port (only a java row is judged by it: jvm_candidates)."""
+    return machine.listening_pids(str(jvm_knob("PROTECTED_PORTS", "9000")).split(), _java_pids(rows))
 
 
 def jvm_scan(machine: MachineProbe) -> tuple[list[tuple[int, int, str, str, str, str]], dict[int, str], set[str], set[int]]:
     """The live process table for jvm_candidates, read through the machine."""
     rows = _scan_rows(machine)
-    return rows, _scan_cwds(rows, machine), _scan_kept(rows, machine) | serving_roots(), _scan_ports(machine)
+    return rows, _scan_cwds(rows, machine), _scan_kept(rows, machine) | serving_roots(), _scan_ports(rows, machine)
 
 
 def serving_roots() -> set[str]:

@@ -6,7 +6,7 @@ from typing import Any
 from agentctl.escalationtable import re
 from agentctl.blameknobs import knob_author_active_min
 from agentctl.core import attempt
-from agentctl.procs import lsof_cwds, process_alive, ps
+from agentctl.procs import pid_cwds, process_alive, ps
 from agentctl.gitrepo import commit_time
 from agentctl.jvmreap import AGENT_WORK
 from agentctl.worktrees import gitdir_activity
@@ -26,7 +26,7 @@ def agent_pids_in(wts):
         return {}
     pids = _agent_pids()
     out = {}
-    for pid, cwd in lsof_cwds(pids).items() if pids else ():
+    for pid, cwd in pid_cwds(pids).items() if pids else ():
         c = os.path.realpath(cwd)
         for w in want:
             if c == w or c.startswith(w + "/"):

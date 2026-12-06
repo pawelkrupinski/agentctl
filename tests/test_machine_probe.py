@@ -77,7 +77,7 @@ class Contract:
         self.assertTrue(all(isinstance(k, int) and isinstance(v, str) for k, v in p.cwds_of([os.getpid()]).items()))
         self.assertEqual(p.cwds_of([]), {})
         self.assertTrue(all(isinstance(d, str) for d in p.kept_roots([os.getpid()])))
-        self.assertTrue(all(isinstance(x, int) for x in p.listening_pids(["9"])))
+        self.assertTrue(all(isinstance(x, int) for x in p.listening_pids(["9"], [os.getpid()])))
 
 
 class HostMachineTest(Contract, unittest.TestCase):

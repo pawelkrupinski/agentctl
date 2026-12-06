@@ -28,10 +28,11 @@ import os
 import re
 import time
 from typing import Any, Callable, Optional, Sequence
+from agentctl.procs import all_cwds
 from agentctl.statefile import note_failure, read_record, read_text_or, write_json
 from agentctl.clock import wall_epoch
 from agentctl.watchknobs import knob_wp_rss_by_name
-from agentctl.core import HOME, run_cmd
+from agentctl.core import HOME
 from agentctl.machine import MachineProbe
 from agentctl.govtickets import gov_tickets
 from agentctl.testtmp import TEST_TMP_MAX_AGE
@@ -299,12 +300,8 @@ def process_watch(rows: list[ProcRow], state: dict[str, Any], now_: float, ticke
 
 
 def process_cwd(pid: int) -> Optional[str]:
-    """The process's working directory (lsof), or None."""
-    try:
-        out = run_cmd(["lsof", "-a", "-p", str(pid), "-d", "cwd", "-Fn"], timeout=10).stdout
-    except OSError:
-        return None
-    return next((l[1:] for l in out.splitlines() if l.startswith("n")), None)
+    """The process's working directory, or None."""
+    return all_cwds([pid]).get(pid)
 
 
 def process_fix(pid: int, name: str, cwd_of: Optional[Callable[[int], Optional[str]]] = None) -> str:

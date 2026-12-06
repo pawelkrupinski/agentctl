@@ -3,10 +3,11 @@
 
 import os
 import subprocess
-from typing import Any
+from typing import Any, Optional
 from agentctl.psparse import PsRow, parse_ps
 from agentctl.core import pid_alive, run_cmd
 from agentctl.allowedpaths import allowed_path
+from agentctl.libproc import PidInfo, pidinfo_of_libproc, read_cwds
 
 
 def process_start(pid: int) -> str:
@@ -77,18 +78,21 @@ def _process_cwds(pids: Any) -> dict[int, str]:
             cwd = os.readlink(os.path.join(PROC_ROOT, str(pid), "cwd"))
         except (FileNotFoundError, PermissionError, ProcessLookupError):  # gone, or not ours to read
             continue
-        if allowed_path(cwd):
-            res[pid] = cwd
+        res[pid] = cwd
     return res
 
 
-def lsof_cwds(pids: Any) -> dict[int, str]:
-    """{pid: cwd} keeping only allowed paths: on Linux from /proc/<pid>/cwd (review 2026-11-18: a Linux host with no
-    lsof -- python:3.14's Debian image -- crashed `cleanup` and `orphans` with FileNotFoundError), elsewhere through ONE
-    `lsof -a -p <pids> -d cwd` (always pid-scoped)."""
+def all_cwds(pids: Any, pidinfo: Optional[PidInfo] = None) -> dict[int, str]:
+    """{pid: cwd} of the `pids` that can be read, every path kept: Linux from /proc/<pid>/cwd (review 2026-11-18: a Linux
+    host with no lsof -- python:3.14's Debian image -- crashed `cleanup` and `orphans` with FileNotFoundError), macOS
+    from libproc (libproc.py: `lsof` closed 245k descriptors at every start, 2026-12-06), else ONE `lsof -a -p <pids>
+    -d cwd` (always pid-scoped). `pidinfo` is the libproc reader (None: the real one, if this host has it)."""
     pids = [int(x) for x in pids]
     if os.path.isdir(os.path.join(PROC_ROOT, "self")):
         return _process_cwds(pids)
+    reader = pidinfo or pidinfo_of_libproc()
+    if reader:
+        return read_cwds(pids, reader)
     res = {}
     for i in range(0, len(pids), 200):
         r = run_cmd(["lsof", "-nP", "-a", "-p", ",".join(map(str, pids[i:i + 200])), "-d", "cwd", "-Fpn"])
@@ -96,9 +100,14 @@ def lsof_cwds(pids: Any) -> dict[int, str]:
         for line in r.stdout.splitlines():
             if line.startswith("p"):
                 pid = int(line[1:])
-            elif line.startswith("n") and pid and allowed_path(line[1:]):
+            elif line.startswith("n") and pid:
                 res[pid] = line[1:]
     return res
+
+
+def pid_cwds(pids: Any, pidinfo: Optional[PidInfo] = None) -> dict[int, str]:
+    """{pid: cwd} of the `pids` keeping only allowed paths (allowed_path)."""
+    return {pid: cwd for pid, cwd in all_cwds(pids, pidinfo).items() if allowed_path(cwd)}
 
 
 SYSTEM_CMD = ("/System/", "/Applications/", "/usr/libexec/", "/Library/", "/usr/sbin/", "/sbin/", "/usr/bin/login")
@@ -111,4 +120,4 @@ def cwd_candidates() -> list[int]:
 
 
 def process_cwds() -> dict[int, str]:
-    return lsof_cwds(cwd_candidates())
+    return pid_cwds(cwd_candidates())

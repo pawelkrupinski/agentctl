@@ -301,7 +301,9 @@ class BackgroundTouchesOnlyAllowedRootsTest(unittest.TestCase):
                 touched.append(p)
             return real_stat(p, *a, **k)
         self.addCleanup(setattr, A, "PROC_ROOT", A.PROC_ROOT)
-        A.PROC_ROOT = os.path.join(tempfile.gettempdir(), "no-proc-here")  # the lsof route (macOS), on Linux too
+        self.addCleanup(setattr, A, "pidinfo_of_libproc", A.pidinfo_of_libproc)
+        A.PROC_ROOT = os.path.join(tempfile.gettempdir(), "no-proc-here")  # the lsof route, on Linux and macOS alike
+        A.pidinfo_of_libproc = lambda: None  # no libproc: the fallback this test holds to allowed roots
         subprocess.run, os.path.isdir, os.stat = fake_run, spy_isdir, spy_stat
         try:
             cwds = A.process_cwds()

@@ -343,7 +343,90 @@ class ProcessCwdsTest(Base):
                 raise FileNotFoundError(2, "No such file or directory", "lsof")
             return saved[1](args, **kw)
         A.run_cmd = no_lsof
-        self.assertEqual(A.lsof_cwds([101, 102, 103]), {101: wt}, "allowed paths only; a gone pid is skipped")
+        self.assertEqual(A.pid_cwds([101, 102, 103]), {101: wt}, "allowed paths only; a gone pid is skipped")
+
+
+class LibprocCwdsTest(Base):
+    """2026-12-06: `lsof` closes ~246k descriptors at every start (kern.maxfilesperproc) and the 6 s ticks that asked it
+    for a few cwds made 7.4M of 10.6M syscalls in 30 s, feeding a runaway fseventsd. On macOS the cwds come from libproc."""
+
+    def fake_pidinfo(self, cwds):
+        def pidinfo(pid):
+            if pid not in cwds:
+                return None
+            info = bytearray(A.VNODE_PATH_INFO_SIZE)
+            path = cwds[pid].encode()
+            info[A.CWD_PATH_OFFSET:A.CWD_PATH_OFFSET + len(path)] = path
+            return bytes(info)
+        return pidinfo
+
+    def no_lsof(self):
+        saved = A.PROC_ROOT, A.run_cmd
+        self.addCleanup(lambda: (setattr(A, "PROC_ROOT", saved[0]), setattr(A, "run_cmd", saved[1])))
+        A.PROC_ROOT = os.path.join(self.tmp.name, "no-proc-here")
+
+        def run_cmd(args, **kw):
+            if args[0] == "lsof":
+                raise AssertionError(f"lsof started: {args}")
+            return saved[1](args, **kw)
+        A.run_cmd = run_cmd
+
+    def test_the_cwds_come_from_libproc_with_no_lsof_started_and_only_allowed_paths_are_kept(self):
+        self.no_lsof()
+        wt = self.r.worktree("wt-libproc", branch="libproc")
+        pidinfo = self.fake_pidinfo({101: wt, 102: "/etc"})
+        self.assertEqual(A.pid_cwds([101, 102, 103], pidinfo), {101: wt}, "allowed paths only; an unreadable pid is skipped")
+        self.assertEqual(A.all_cwds([101, 102, 103], pidinfo), {101: wt, 102: "/etc"}, "every readable path")
+
+    def test_a_parsed_cwd_stops_at_the_nul_and_an_empty_or_short_info_holds_none(self):
+        self.assertEqual(A.parse_cwd(self.fake_pidinfo({1: "/a b/ü"})(1)), "/a b/ü")
+        self.assertIsNone(A.parse_cwd(bytes(A.VNODE_PATH_INFO_SIZE)))
+        self.assertIsNone(A.parse_cwd(b"short"))
+
+    def test_the_real_libproc_reads_this_process_cwd_where_the_host_has_it(self):
+        pidinfo = A.pidinfo_of_libproc()
+        if pidinfo is None:
+            self.skipTest("no libproc here (not macOS)")
+        self.assertEqual(A.read_cwds([os.getpid(), 2 ** 22 + 12345], pidinfo), {os.getpid(): os.path.realpath(os.getcwd())})
+
+    def listener_info(self, port, listening=True, protocol=6):
+        """A socket_fdinfo as libproc fills it (offsets read from a live listener), the port in network byte order."""
+        import struct
+        info = bytearray(A.SOCKET_FDINFO_SIZE)
+        struct.pack_into("=i", info, A.SOI_PROTOCOL, protocol)
+        struct.pack_into("=h", info, A.SOI_OPTIONS, A.SO_ACCEPTCONN if listening else 0)
+        struct.pack_into("!H", info, A.INSI_LPORT, port)
+        return bytes(info)
+
+    def test_a_pid_listening_on_a_wanted_port_is_found_and_a_connected_socket_or_another_port_is_not(self):
+        sockets = {10: [self.listener_info(9000)], 11: [self.listener_info(9000, listening=False)], 12: [self.listener_info(8080)],
+                   13: [self.listener_info(53, protocol=17), self.listener_info(9000)], 14: []}
+        self.assertEqual(A.pids_listening_on([10, 11, 12, 13, 14, 15], ["9000"], lambda pid: sockets.get(pid, [])), {10, 13})
+        self.assertEqual(A.pids_listening_on([10, 12], ["8080", "9000", "x"], lambda pid: sockets.get(pid, [])), {10, 12})
+
+    def test_the_real_libproc_sees_a_listener_this_process_opened_and_not_a_closed_one(self):
+        import socket
+        sockets = A.sockets_of_libproc()
+        if sockets is None:
+            self.skipTest("no libproc here (not macOS)")
+        with socket.socket() as srv:
+            srv.bind(("127.0.0.1", 0))
+            srv.listen()
+            port = str(srv.getsockname()[1])
+            self.assertEqual(A.pids_listening_on([os.getpid(), 2 ** 22 + 12345], [port], sockets), {os.getpid()})
+        self.assertEqual(A.pids_listening_on([os.getpid()], [port], sockets), set())
+
+    def test_the_host_machine_asks_libproc_for_the_java_pids_alone_and_starts_no_lsof(self):
+        if A.sockets_of_libproc() is None:
+            self.skipTest("no libproc here (not macOS)")
+        self.no_lsof()
+        import socket
+        with socket.socket() as srv:
+            srv.bind(("127.0.0.1", 0))
+            srv.listen()
+            port = str(srv.getsockname()[1])
+            self.assertEqual(A.HostMachine().listening_pids([port], [os.getpid()]), {os.getpid()})
+            self.assertEqual(A.HostMachine().listening_pids([port], []), set())
 
 
 class CleanupTest(Base):

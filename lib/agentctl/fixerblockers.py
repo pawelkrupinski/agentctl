@@ -4,7 +4,7 @@
 import os
 import re
 from agentctl.redknobs import knob_red_fixer
-from agentctl.procs import lsof_cwds, ps
+from agentctl.procs import pid_cwds, ps
 from agentctl.fixerrecords import own_fixer_record_path
 from agentctl.worktrees import worktree_of
 from agentctl.paths import claude_session_id
@@ -23,7 +23,7 @@ def land_cwds():
     out = {}
     for pid, _pp, _e, cmd in ps():
         if re.search(r"agentctl land\b", cmd) and pid != os.getpid():
-            cwd = lsof_cwds([pid]).get(pid)
+            cwd = pid_cwds([pid]).get(pid)
             wt = worktree_of(cwd) if cwd else None
             if wt:
                 out[os.path.realpath(wt)] = pid

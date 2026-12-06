@@ -18,7 +18,8 @@ from agentctl.psparse import PsRow, parse_ps
 from agentctl.cpu import machine_busy_cores
 from agentctl.core import HOME, run_cmd
 from agentctl.govknobs import knob_disk_path, knob_machine
-from agentctl.procs import lsof_cwds, process_cwds, ps_rows
+from agentctl.procs import pid_cwds, process_cwds, ps_rows
+from agentctl.libproc import pids_listening_on, sockets_of_libproc
 
 MEMORY_FIELDS = ("ram_gb", "free_gb", "pressure", "swap_used_mb", "swap_total_mb")
 
@@ -74,8 +75,8 @@ class MachineProbe(ABC):
         """The checkouts the `sbt-warm --keep` processes `pids` keep a server in."""
 
     @abstractmethod
-    def listening_pids(self, ports: Sequence[str]) -> set[int]:
-        """The pids listening on any of the TCP `ports`."""
+    def listening_pids(self, ports: Sequence[str], pids: Sequence[int]) -> set[int]:
+        """Those of the `pids` listening on any of the TCP `ports` (pid-scoped: never a machine-wide lsof)."""
 
     @abstractmethod
     def file_table(self) -> Optional[tuple[int, int]]:
@@ -257,15 +258,20 @@ class HostMachine(MachineProbe):
         return process_cwds()
 
     def cwds_of(self, pids: Sequence[int]) -> dict[int, str]:
-        return lsof_cwds(pids) if pids else {}
+        return pid_cwds(pids) if pids else {}
 
     def kept_roots(self, pids: Sequence[int]) -> set[str]:
-        return set(lsof_cwds(pids).values()) if pids else set()
+        return set(pid_cwds(pids).values()) if pids else set()
 
-    def listening_pids(self, ports: Sequence[str]) -> set[int]:
+    def listening_pids(self, ports: Sequence[str], pids: Sequence[int]) -> set[int]:
+        if not pids:
+            return set()
+        sockets = sockets_of_libproc()  # lsof starts by closing ~246k descriptors, once a port a tick (libproc.py)
+        if sockets:
+            return pids_listening_on(pids, ports, sockets)
         found: set[int] = set()
         for port in ports:
-            r = run_cmd(["lsof", "-nP", f"-iTCP:{port}", "-sTCP:LISTEN", "-t"])
+            r = run_cmd(["lsof", "-nP", "-a", "-p", ",".join(map(str, pids)), f"-iTCP:{port}", "-sTCP:LISTEN", "-t"])
             found |= {int(x) for x in r.stdout.split() if x.isdigit()}
         return found
 
@@ -361,7 +367,7 @@ class FixedMachine(MachineProbe):
     def kept_roots(self, pids: Sequence[int]) -> set[str]:
         return {str(root) for root in self.fields().get("kept_roots") or ()}
 
-    def listening_pids(self, ports: Sequence[str]) -> set[int]:
+    def listening_pids(self, ports: Sequence[str], pids: Sequence[int]) -> set[int]:
         return {int(pid) for pid in self.fields().get("listeners") or ()}
 
     def file_table(self) -> Optional[tuple[int, int]]:
