@@ -69,7 +69,7 @@ MODULES = ("caches", "procrunner", "conditionregistry", "escalationtable", "pspa
            "fixerprompt", "escalationsession", "fixerlaunch", "ownerturnprompt", "revertnotes", "reverts",
            "processorawait", "reddiagnosis", "redpendingowner", "redpendingdeadline", "rednewerprobe", "upkeep",
            "tokenrecovery", "redvault", "orphanlands", "alertprobe", "alerts", "eventprojection", "inboxwait",
-           "cliprocess", "cliwiring", "syncplumbing", "syncwatches", "redwaits", "redharness", "redownerblock",
+           "cliprocess", "cliwiring", "syncplumbing", "syncwatches", "redwaits", "redharness", "redaskroute", "redownerblock",
            "redcrash", "crashloop", "redleasedefect", "serverhousesteps", "redpendingfollow", "redfixheld",
            "redhold", "storemetrics", "invariantw2", "watchdogkick", "watchdogtell", "redleasefixed", "recovery",
            "netwatch", "landholdcmd", "envcheck", "tools", "clihandlerstools", "tunnelunresponsive", "tunnelwatch",
