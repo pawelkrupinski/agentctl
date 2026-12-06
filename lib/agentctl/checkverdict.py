@@ -21,6 +21,12 @@ THIN_RUNS = 30       # runs below which a verdict is said to rest on thin data
 WEEK = 7 * 86400.0
 
 
+def _fail_fast_words(row: dict[str, Any]) -> str:
+    """keep / drop for a fail-fast step: its catches' saved landing-check time against its own cost."""
+    saved, cost = row["fail_fast_saved_s"], row["cost_s"]
+    return f"{'keep' if saved >= cost else 'drop'}: fail-fast, saves {saved / 60:.0f} min of landing check for {cost / 60:.0f} min of its own"
+
+
 def recommendation(row: dict[str, Any]) -> str:
     """keep / move to main after landing / drop, from the row's own numbers (the rule is the owner's to change: these constants);
     a check the owner decided on (checkdecisions.OWNER_DECISIONS) says his decision instead, flagged when its numbers cross the
@@ -28,10 +34,8 @@ def recommendation(row: dict[str, Any]) -> str:
     already moved (MOVED_TO_MAIN) says so."""
     if row["decision"]:
         return row["decision"]
-    saved = row["fail_fast_saved_s"]
-    if saved is not None:
-        return (f"keep: fail-fast, saves {saved / 60:.0f} min of landing check for {row['cost_s'] / 60:.0f} min of its own" if saved >= row["cost_s"]
-                else f"drop: fail-fast, saves {saved / 60:.0f} min of landing check for {row['cost_s'] / 60:.0f} min of its own")
+    if row["fail_fast_saved_s"] is not None:
+        return _fail_fast_words(row)
     if row["check"] in MOVED_TO_MAIN:
         return f"moved to main after landing ({MOVED_TO_MAIN[row['check']]})"
     if row["catches"] and (row["catches_per_100"] >= KEEP_PER_100 or row["silent_per_week"] > 0):
@@ -63,16 +67,18 @@ def _row(key: str, runs: list[CheckRec], follows: list[CheckRec], escapes: list[
     covered = None if covered.startswith("none") else covered
     durs = [float(r["duration_s"]) for r in runs if r.get("duration_s") is not None]
     main_covered = bool(covered and covered.startswith("main:"))
+    per_100 = 100.0 * catches / max(changes, 1)
+    silent = catches / weeks if covered is None else 0.0
     row = {"check": key, "n": len(runs), "changes": changes, "refusals": len(follows), **by, "catches": catches,
-           "catches_per_100": 100.0 * catches / max(changes, 1),
+           "catches_per_100": per_100,
            "flake_rate": by["cleared"] / max(len(follows), 1),
            "flake_tree": flake_tree, **_escape_stats(escapes), "covered_by": covered, "in_map": key in CHECK_COVERAGE,
            "main_reds_per_week": catches / weeks if main_covered else 0.0,
-           "silent_per_week": catches / weeks if covered is None else 0.0,
+           "silent_per_week": silent,
            "cost_s": sum(durs), "fail_fast_saved_s": fail_fast_value_s(key, catches),
            "p50_s": pct(durs, 0.5), "p90_s": pct(durs, 0.9),
            "hours_per_week": sum(durs) / 3600 / weeks if key.split(":")[0] != "hook" else None}
-    decision = decided_recommendation(key, row["catches_per_100"], row["escapes"], row["silent_per_week"], weeks)
+    decision = decided_recommendation(key, per_100, len(escapes), silent, weeks)
     return {**row, "decision": decision, "recommendation": recommendation({**row, "decision": decision})}
 
 
