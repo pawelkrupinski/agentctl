@@ -3325,7 +3325,8 @@ baselines, stamp-carry rows or regenerated snapshots, or nothing --, or dropped 
 (a test holds every step of movies' pre-push registry to a row); `MOVED_TO_MAIN` names the checks already taken off the
 landing path (the owner, 2026-12-03: the identity area and its landing-check shards, itrest, itidentity, eslint, snapshot,
 driftguards, actionlint, drift, identitydrift; the batch drift check the same day), whose recommendation then reads `moved to
-main after landing (<date>)`.
+main after landing (<date>)`. identity, itidentity, itrest and eslint came back before landing on 2026-12-06 (the owner: 4.2 / 1.3 / 2.2 /
+0.2 catches per 100 changes, ~10 Main reds escaped) and left that table, so the verdict judges them again.
 
 **Stats quality (2026-12-06).** (a) A FLAKE BY TREE: a refusal answered by a pass on another commit with the same git tree (a rebase, a
 message amend) is `cleared` with `cleared_by: tree` (record key `followup:<red key>:tree`, which supersedes the older
