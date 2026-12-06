@@ -26,7 +26,7 @@ CHECK_COVERAGE: dict[str, str] = {
     "hook:nosync": "none", "hook:shellgate": "none", "hook:shellcheck": "none", "hook:stampcarry": "none",
     "hook:catalogue": "none", "hook:allowlists": "none", "hook:puremove": "none", "hook:newchecks": "none",
     "hook:schedules": "none", "hook:dashboards": "none", "hook:metricalerts": "none", "hook:judgements": "none",
-    "hook:flipbacklog": "none", "hook:ios": "none",
+    "hook:flipbacklog": "none", "hook:ios": "none", "hook:estimates": "none",
     "hook:scripttests": "none: tool-self-tests.yml runs them, but it is no gate row",
     "precheck:rebase": "landing:the landing check", "precheck:rules": "landing:the landing check",
     "precheck:lints": "landing:the landing check", "precheck:ratchets": "landing:the landing check",
