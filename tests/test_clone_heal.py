@@ -387,7 +387,7 @@ class RequeueLoopTest(unittest.TestCase):
         A.fetch_main = lambda repo: (False, "error: Could not read 409b8bb3c1\nfatal: remote did not send all "
                                             "necessary objects")
         try:
-            self.assertEqual(A.run_check_round(self.st, self.d, self.d, self.e, 1, *on_clock(A.Clock()), machine=case_context().machine, missing_row_said=case_context().caches.missing_row_said, policy_said=case_context().caches.policy_said, production=case_context().caches.production, runs=case_context().runs, tick_facts=case_context().caches.tick_facts, inbox=case_context().inbox), 0)
+            self.assertEqual(A.run_check_round(self.st, self.d, self.d, self.e, 1, *on_clock(A.Clock()), machine=case_context().machine, missing_row_said=case_context().caches.missing_row_said, policy_said=case_context().caches.policy_said, production=case_context().caches.production, runs=case_context().runs, tick_facts=case_context().caches.tick_facts, inbox=case_context().inbox, holding=A.CloneHold.HELD), 0)
         finally:
             A.precheck_hook, A.fetch_main = saved
         self.assertEqual(self.e["status"], "queued")
