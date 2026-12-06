@@ -172,6 +172,7 @@ SEEDED_DESIGN = {
     "stateful": "CACHE = {}\n\n\ndef remember(key):\n    CACHE[key] = 1\n",  # state
     "loads_io": "import os\n\nHERE = os.listdir('.')\n",  # import-io
     "runs_each": "import subprocess\n\n\ndef run_each(items):\n    for item in items:\n        if item:\n            subprocess.run([item])\n",  # mixed
+    "hidden_argument": "import threading\n\nSLOT = threading.local()\n",  # thread-local
     "inbox_cell": "from agentctl.inboxentry import inbox_write\n\n\ndef tell():\n    return inbox_write\n",  # inbox-locator
 }
 

@@ -20,6 +20,7 @@ import packages  # noqa: E402
 import python_facts  # noqa: E402
 import ratchet  # noqa: E402
 import rules_table  # noqa: E402
+import thread_locals  # noqa: E402
 
 RULES = rules_table.parse("\n".join([
     "limit\tfanout\t2\tpy", "limit\tdistance\t0.2\tpy", "limit\tdistance-min-modules\t2\tpy",
@@ -109,6 +110,25 @@ class PackageTest(unittest.TestCase):
         mods["tools/t.py"] = py("tools/t.py", PURE, ("lib/agentctl/m0.py",))
         collaborating = collaborators.collaborators(mods, RULES)
         self.assertEqual(1.0, kinds(packages.distance_rows("py", mods, collaborating, RULES))[("distance", "lib/agentctl")])
+
+
+class ThreadLocalTest(unittest.TestCase):
+    """The owner, 2026-12-06: no thread locals; the value is passed down."""
+
+    def rows(self, source):
+        return kinds(thread_locals.rows([py("lib/agentctl/x.py", source)]))
+
+    def test_threading_local_and_context_var_are_rows_however_imported(self):
+        src = ("import threading, contextvars\nfrom threading import local as tl\n"
+               "A = threading.local()\nB = contextvars.ContextVar('b')\nC = tl()\n")
+        self.assertEqual({("thread-local", "lib/agentctl/x.py"): 3}, self.rows(src))
+
+    def test_a_lock_and_a_name_that_is_only_called_local_are_no_row(self):
+        self.assertEqual({}, self.rows("import threading\nlocal = 1\nLOCK = threading.Lock()\n"))
+
+    def test_the_design_rows_of_a_checkout_hold_the_kind_at_zero_and_trailer_it(self):
+        self.assertIn("thread-local", design.ZERO_LIMITS)
+        self.assertIn("thread-local", design.TRAILERS["Design"])
 
 
 class DesignLintTest(unittest.TestCase):

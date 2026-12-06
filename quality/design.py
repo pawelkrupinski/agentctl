@@ -6,6 +6,7 @@ ratchet engine every ratchet uses (devtools/design_rules/baseline_ratchet.py).
   Naming:    suffix, abbreviation <file>:<name>    no Impl / Manager / Helper / Util / Processor names, no abbreviations
   Design:    effect, state, import-io <file>       no direct clock, subprocess or os.environ outside an `adapter` row's
                                                    module; no module-level mutable state; no IO at import
+             thread-local <file>                   a `threading.local` / `contextvars.ContextVar` use: pass the value down
              mixed <file>:<function>               a function performing an effect AND deciding (cyclomatic at the
                                                    `mixed-cyclomatic` limit or past it): its value the cyclomatic
   Coupling:  fanout <file>                         the COLLABORATOR modules it imports (a module touching the world, holding
@@ -41,14 +42,15 @@ import packages  # noqa: E402
 import python_facts  # noqa: E402
 import rules_table  # noqa: E402
 import splits  # noqa: E402
+import thread_locals  # noqa: E402
 import trailers  # noqa: E402
 
 RULES = "quality/design-rules.tsv"
 EXEMPTIONS = "quality/design-exemptions.tsv"
 BASELINE = "quality/design-baseline.tsv"
-TRAILERS = {"Naming": ("suffix", "abbreviation"), "Design": ("effect", "state", "import-io", "mixed"),
+TRAILERS = {"Naming": ("suffix", "abbreviation"), "Design": ("effect", "state", "import-io", "mixed", thread_locals.KIND),
             "Coupling": ("fanout", "distance", "layer", "unplaced", "dircycle", "databag", "datafanout")}
-ZERO_LIMITS = ("suffix", "abbreviation", "effect", "state", "import-io", "mixed", "layer", "unplaced", "dircycle")
+ZERO_LIMITS = ("suffix", "abbreviation", "effect", "state", "import-io", "mixed", thread_locals.KIND, "layer", "unplaced", "dircycle")
 LIBRARY = "lib/agentctl"
 MEASURED_DIRECTORIES = ("quality", "devtools")  # beside the entry and lib/agentctl; devtools/design_rules is vendored
 ALLOWED_PERMUTATIONS: dict[tuple[str, frozenset[str]], str] = {}  # (package, names): a clash being renamed -- its owner and why
@@ -134,7 +136,7 @@ def rows(root, added=frozenset()):
     rules = rules_of(root)
     mods = modules(root, added)
     collaborating = collaborators.collaborators(mods, rules)
-    found = naming.rows(mods.values(), rules) + design_lint.rows(mods.values(), rules)
+    found = naming.rows(mods.values(), rules) + design_lint.rows(mods.values(), rules) + thread_locals.rows(mods.values())
     found += [("fanout", p, n) for p, m in sorted(mods.items())
               if (n := collaborators.fanout(m, collaborating)) > rules.limit("fanout")]
     found += collaborators.rows(mods, rules) + packages.rows("py", mods, collaborating, rules)
