@@ -124,7 +124,7 @@ def run(script):
         try:
             once, service = script.get("once", False), script.get("service", False)
             if script.get("role", "sync") == "sync":
-                got = sync.sync_processor("REPO", Clock(), "ST", "REGISTRY", once, service,
+                got = sync.sync_processor("REPO", Clock(), "ST", "REGISTRY", once, service, governor=None,
                                             bounded=case_context().caches.bounded, code_restart=case_context().caches.code_restart,
                                             detached=case_context().runner.detached, identity_known=case_context().caches.identity_known,
                                             landed_looked=case_context().caches.landed_looked, machine=case_context().machine,

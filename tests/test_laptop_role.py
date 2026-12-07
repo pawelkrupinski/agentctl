@@ -100,7 +100,7 @@ class LaptopRoleTest(unittest.TestCase):
             saved_fn = getattr(A, name)
             setattr(A, name, lambda *a, _n=name, **k: ran.append(_n) or [])
             self.addCleanup(setattr, A, name, saved_fn)
-        steps = dict(A.sync_steps(None, None, "pawelkrupinski/movies", A.Clock(), self.st, registry(A), bounded=case_context().caches.bounded, detached=case_context().runner.detached,
+        steps = dict(A.sync_steps(None, None, "pawelkrupinski/movies", A.Clock(), self.st, registry(A), governor=None, bounded=case_context().caches.bounded, detached=case_context().runner.detached,
                 identity_known=case_context().caches.identity_known, landed_looked=case_context().caches.landed_looked,
                 machine=case_context().machine, production=case_context().caches.production,
                 ran_at=case_context().caches.ran_at, regen_answered=case_context().caches.regen_answered,

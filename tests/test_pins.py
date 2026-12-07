@@ -99,7 +99,7 @@ class SyncWritesTheStoreTest(PinsBase):
 
     def test_the_sync_loop_has_a_bounded_pins_step(self):
         self.laptop()
-        step = dict(A.sync_steps(self.repo, self.tmp, MOVIES, *on_clock(A.Clock()), registry(A), bounded=case_context().caches.bounded, detached=case_context().runner.detached,
+        step = dict(A.sync_steps(self.repo, self.tmp, MOVIES, *on_clock(A.Clock()), registry(A), governor=None, bounded=case_context().caches.bounded, detached=case_context().runner.detached,
                 identity_known=case_context().caches.identity_known, landed_looked=case_context().caches.landed_looked,
                 machine=case_context().machine, production=case_context().caches.production,
                 ran_at=case_context().caches.ran_at, regen_answered=case_context().caches.regen_answered,

@@ -39,7 +39,7 @@ class ReapTest(unittest.TestCase):
         src = code_source()
         self.assertEqual(src.count("subprocess.Popen("), 1)  # the process runner's (procrunner.py), the one start
         self.assertEqual(src.count(".popen("), 2)  # spawn_detached itself, and run_watched (which waits)
-        self.assertIn("children", [n for n, _ in A.sync_steps("/r", "/d", "o/r", *on_clock(A.Clock()), registry(A), bounded=case_context().caches.bounded, detached=case_context().runner.detached,
+        self.assertIn("children", [n for n, _ in A.sync_steps("/r", "/d", "o/r", *on_clock(A.Clock()), registry(A), governor=None, bounded=case_context().caches.bounded, detached=case_context().runner.detached,
                 identity_known=case_context().caches.identity_known, landed_looked=case_context().caches.landed_looked,
                 machine=case_context().machine, production=case_context().caches.production,
                 ran_at=case_context().caches.ran_at, regen_answered=case_context().caches.regen_answered,

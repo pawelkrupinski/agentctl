@@ -61,7 +61,7 @@ class UpkeepTest(unittest.TestCase):
         self.assertEqual(self.closed, [done])
         self.assertIn("delete worktree /x/movies-wt-old [old] abc: merged", lines)
         self.assertEqual((os.path.exists(old), os.path.exists(new), os.path.exists(foreign)), (False, True, True))
-        self.assertIn("upkeep", [n for n, _ in A.sync_steps("/r", utmp, "o/r", *on_clock(A.Clock()), registry(A), bounded=case_context().caches.bounded, detached=case_context().runner.detached,
+        self.assertIn("upkeep", [n for n, _ in A.sync_steps("/r", utmp, "o/r", *on_clock(A.Clock()), registry(A), governor=None, bounded=case_context().caches.bounded, detached=case_context().runner.detached,
                 identity_known=case_context().caches.identity_known, landed_looked=case_context().caches.landed_looked,
                 machine=case_context().machine, production=case_context().caches.production,
                 ran_at=case_context().caches.ran_at, regen_answered=case_context().caches.regen_answered,

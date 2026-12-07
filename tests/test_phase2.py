@@ -397,7 +397,7 @@ class ServerSideTest(Phase2Base):
             self.assertIsNone(A.store_url())
         finally:
             os.environ.pop("AGENTCTL_HOST")
-        names = [n for n, _ in A.sync_steps(self.repo, self.tmp, "o/r", *on_clock(A.Clock()), registry(A), bounded=case_context().caches.bounded, detached=case_context().runner.detached,
+        names = [n for n, _ in A.sync_steps(self.repo, self.tmp, "o/r", *on_clock(A.Clock()), registry(A), governor=None, bounded=case_context().caches.bounded, detached=case_context().runner.detached,
                 identity_known=case_context().caches.identity_known, landed_looked=case_context().caches.landed_looked,
                 machine=case_context().machine, production=case_context().caches.production,
                 ran_at=case_context().caches.ran_at, regen_answered=case_context().caches.regen_answered,

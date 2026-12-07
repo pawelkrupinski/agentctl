@@ -483,7 +483,7 @@ class SyncStepsTest(unittest.TestCase):
         def run(A):
             def go(repo, d, o_r, clock, store, picks):
                 steps = list(A.sync_steps(repo, d, o_r, clock, store, registry(A, vendor_drift=lambda a: (True, "")),
-                                          bounded=case_context().caches.bounded, detached=case_context().runner.detached,
+                                          governor=None, bounded=case_context().caches.bounded, detached=case_context().runner.detached,
                                                   identity_known=case_context().caches.identity_known, landed_looked=case_context().caches.landed_looked,
                                                   machine=case_context().machine, production=case_context().caches.production,
                                                   ran_at=case_context().caches.ran_at, regen_answered=case_context().caches.regen_answered,
