@@ -7,7 +7,7 @@ import re
 import signal
 import subprocess
 import time
-from typing import Any
+from typing import Any, TypedDict
 from agentctl.procrunner import process_runner
 from agentctl.queueknobs import knob_land_stall_min, knob_push_stall_secs, knob_push_wall_min
 from agentctl.fixerknobs import knob_stall_cpu_seconds
@@ -239,12 +239,17 @@ def tool_env():
     return env
 
 
-def push_bounds():
+class PushBounds(TypedDict):
+    stall: float
+    wall: float
+    hook_stall: float
+
+
+def push_bounds() -> PushBounds:
     """A push's bounds: `stall` for its transport; while its pre-push hook runs, the hook's own -- the check outside the
     lock's (LAND_STALL_MIN), its leases renewed at every poll (run_watched hook_stall); `wall` over all of it."""
-    return {"stall": knob_push_stall_secs(),
-            "wall": knob_push_wall_min() * 60,
-            "hook_stall": knob_land_stall_min() * 60}
+    return PushBounds(stall=knob_push_stall_secs(), wall=knob_push_wall_min() * 60,
+                      hook_stall=knob_land_stall_min() * 60)
 
 
 def push_argv(remote, src, dst: str = "main"):

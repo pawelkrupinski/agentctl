@@ -4,7 +4,7 @@
 import os
 import time
 from typing import Any
-from agentctl.core import host_role, remote, spawn_tool
+from agentctl.core import host_role, spawn_tool
 from agentctl.waitingdir import wlog
 from agentctl.storetoken import detached_env
 from agentctl.checkrun import remote_check, remote_checks_supported, remote_matches

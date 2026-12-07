@@ -1,8 +1,6 @@
 # agentctl, part `queuepush`: pushing a checked change: the oldest verification first, a red fix's verification kept.
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
-import re
-import time
 from typing import Any
 from agentctl.ports import InboxSink, RunsReader
 from agentctl.changekind import facts_tick

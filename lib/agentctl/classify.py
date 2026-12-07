@@ -16,7 +16,7 @@
 import re
 from typing import Any, Iterable, List, Optional, Tuple
 
-from agentctl.networksignatures import NETWORK_SIGNATURES, _union, network_failure
+from agentctl.networksignatures import NETWORK_SIGNATURES, pattern_union, network_failure
 
 
 # The roles of a step that runs before any of the change's code is judged: failing in one is infra.
@@ -58,7 +58,7 @@ INFRA_SIGNATURES = NETWORK_SIGNATURES + [
     ("no test results", r"No test results found for", "Verify #14 42335293225"),
     ("emulator boot", r"Timeout waiting for emulator to boot", "an Android emulator that never booted: the runner's KVM or image"),
 ]
-INFRA_LOG = _union(INFRA_SIGNATURES)
+INFRA_LOG = pattern_union(INFRA_SIGNATURES)
 # A job no runner ever took (iOS #526 43903912001: no hosted macOS runner; Tool self-tests #750, #771, #775: macOS arm64
 # capacity): GitHub's own annotation says so and no step ran, so nothing was tested -- a kind of its own, never a red:
 # the job is rerun once (runnercapacity.py), never a fixer's.

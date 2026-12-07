@@ -10,7 +10,6 @@ from agentctl.ports import TimeSource
 from agentctl.outsideflows import stuck_history, stuck_timeout
 from agentctl.red import STUCK_FACTOR, STUCK_FLOOR
 from agentctl.percentile import pct
-import time
 from typing import Any, Callable
 
 

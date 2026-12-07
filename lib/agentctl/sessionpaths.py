@@ -15,7 +15,6 @@ import glob
 import json
 import os
 import re
-import time
 from contextlib import suppress
 from typing import Any, Iterator
 
@@ -78,7 +77,7 @@ def _transcript_tail(path: str, cache: dict[str, Any]) -> tuple[dict[str, Any], 
     size = os.path.getsize(path)
     with open(path, "rb") as f:
         head = hashlib_sha1(f.read(512).decode("utf-8", "replace"))
-        rec = cache.get(path)
+        rec: dict[str, Any] | None = cache.get(path)
         if not rec or rec.get("head") != head or int(rec.get("offset") or 0) > size:
             rec = {"head": head, "offset": 0, "paths": []}
         f.seek(int(rec["offset"]))

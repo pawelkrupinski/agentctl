@@ -53,7 +53,7 @@ class TokenTest(unittest.TestCase):
         o_r = r.choice(["pawelkrupinski/movies"] * 4 + ["o/other"])
         env = {k: "e-" + k for k in ("GH_TOKEN", "AGENTCTL_STORE_TOKEN") if r.random() < 0.3}
         case.put("os", types.SimpleNamespace(**{**vars(os), "environ": env, "path": os.path}))
-        case.put("_tokens", r.choice([{}, {}, {"movies": "cached"}, {"bitcashier": "c2"}]))
+        case.put("token_cache", r.choice([{}, {}, {"movies": "cached"}, {"bitcashier": "c2"}]))
         case.put("_token_missing", r.choice([{}, {"movies": {"reads": 1}}]))
         case.fake("epoch_now", lambda rng: 1_500_000.0)
 
@@ -77,7 +77,7 @@ class TokenTest(unittest.TestCase):
         return (o_r,)
 
     def test_token(self):
-        check(self, "token", self.build, lambda A: with_state(A.token, "_tokens"), 6000)
+        check(self, "token", self.build, lambda A: with_state(A.token, "token_cache"), 6000)
 
 
 # ------------------------------------------------------------------------------------------------ gating
@@ -174,7 +174,7 @@ class MainWorkflowFilesTest(unittest.TestCase):
         r = case.rng
         repo = r.choice(["/clone", "/clone", None])
         case.put("_flow_files", r.choice([{}, {}, {"m" * 40: {"Cached": "c.yml"}}]))
-        case.put("_flow_meta", r.choice([{}, {"m" * 40: {"callable": set()}}]))
+        case.put("flow_meta", r.choice([{}, {"m" * 40: {"callable": set()}}]))
         case.fake("scan_repo_for", lambda rng, o: repo)
         case.fake("remote", lambda rng: "origin")
         case.patch(os.path, "isdir", lambda rng, p: rng.random() < 0.9)
@@ -191,7 +191,7 @@ class MainWorkflowFilesTest(unittest.TestCase):
         return ("o/r",)
 
     def test_main_workflow_files(self):
-        check(self, "main_workflow_files", self.build, lambda A: with_state(A.main_workflow_files, "_flow_files", "_flow_meta"), 4000)
+        check(self, "main_workflow_files", self.build, lambda A: with_state(A.main_workflow_files, "_flow_files", "flow_meta"), 4000)
 
 
 # ------------------------------------------------------------------------------------------------ land._watch_group

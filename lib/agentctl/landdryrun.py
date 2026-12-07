@@ -6,7 +6,7 @@ from agentctl.queueknobs import knob_baseline
 from agentctl.core import git, remote
 from agentctl.machine import MachineProbe
 from agentctl.ports import InboxSink, RunsReader
-from agentctl.landbaseline import NETWORK_SHAPED, judge_against_baseline
+from agentctl.landbaseline import judge_against_baseline
 from agentctl.landbaselinerun import run_on_baseline_tree
 from agentctl.landnotlanded import refused
 from agentctl.landchecksrun import check_hook
@@ -51,7 +51,7 @@ class DryRun:
         if not REDGATE.search(out) and knob_baseline() != "0":
             main_at = git(repo, "rev-parse", f"{remote()}/main", check=False).stdout.strip()
             new, known = judge_against_baseline(repo, self.hook, self.head, out, self.log_path, self.run_baseline)
-            if known is NETWORK_SHAPED:
+            if isinstance(known, str):  # landbaseline.NETWORK_SHAPED: no verdict on either run
                 return network_requeue(repo, self.head, out, self.log_path, self.clock, self.store, self.a, fix_replay_proofs=self.fix_replay_proofs,
                                    missing_row_said=self.missing_row_said, never_green_at=self.never_green_at, retired=self.retired,
                                    runs=self.runs, inbox=self.inbox)
@@ -59,7 +59,7 @@ class DryRun:
                 return self._known_red(out, known, main_at)
             if known:
                 print(f"KNOWN RED (not held against this change): {', '.join(sorted(known))}; NEW with this change: "
-                      f"{', '.join(sorted(new))}", flush=True)
+                      f"{', '.join(sorted(new or ()))}", flush=True)
         return refused(self.store, repo, out, self.log_path, "the pre-push checks failed", clock=self.clock,
                        missing_row_said=self.missing_row_said, never_green_at=self.never_green_at, retired=self.retired, runs=self.runs)
 

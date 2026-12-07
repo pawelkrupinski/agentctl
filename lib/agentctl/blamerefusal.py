@@ -5,7 +5,7 @@ import os
 from typing import Any
 import re
 from agentctl.statemachines import is_terminal
-from agentctl.core import HOME, _tokens, git
+from agentctl.core import HOME, token_cache, git
 from agentctl.trailers import fixes_red_in_message
 from agentctl.lander import blame_change_key
 from agentctl.culpritrevert import blame_culprit
@@ -99,7 +99,7 @@ def blame_records_quiet(st):
     """blame_records for `agentctl land` on the laptop: a land never needs a token (it never runs `secrets`), so a
     remote store is read only with a token already in hand; else nothing here -- ci-runner's submission and its checker
     refuse the revert with their own store (submit_change, _check_entry)."""
-    if st.needs_token and not (os.environ.get("AGENTCTL_STORE_TOKEN") or _tokens.get("movies")):
+    if st.needs_token and not (os.environ.get("AGENTCTL_STORE_TOKEN") or token_cache.get("movies")):
         return {}, {"runs": {}, "worktrees": set()}
     return blame_records(st)
 

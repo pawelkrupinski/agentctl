@@ -222,14 +222,14 @@ class StoreAuthTest(OwnerBase):
         with mock.patch.object(A, "token_from_processor", return_value="fresh-token"):
             self.assertEqual(A.store_reauth(), "fresh-token")
         self.assertEqual(os.environ["AGENTCTL_STORE_TOKEN"], "fresh-token")
-        A._tokens.clear()
+        A.token_cache.clear()
         with mock.patch.object(A, "token_from_processor", return_value="fresh-token"):
             self.assertIsNone(A.store_reauth(), "the same refused token is no fresh one")
 
     def test_every_fixer_and_owner_launch_carries_the_store_token(self):
         self.addCleanup(os.environ.pop, "AGENTCTL_STORE_TOKEN", None)
         os.environ["AGENTCTL_STORE_TOKEN"] = "store-token"
-        A._tokens.clear()
+        A.token_cache.clear()
         for o_r in ("pawelkrupinski/movies", "bitcashier/infra"):
             self.assertEqual(A.fixer_env(o_r, 1).get("AGENTCTL_STORE_TOKEN"), "store-token", o_r)
 

@@ -3,6 +3,11 @@
 
   python3 quality/typecheck.py [--root DIR] [--errors]    rows (--errors: every error, with its module and line)
 
+TWO KINDS OF ERROR (the owner, 2026-12-07: "don't allow these to raise for any reason in the future"; movies' py-quality
+splits the same way): `pyright-errors` is ANNOTATION DEBT (reportUnknown*, reportMissingParameterType,
+reportMissingTypeArgument: per-module rows, frozen, only falling, `Typing:` for a rise); `pyright-other` is every other error
+rule: limit 0 and NO row ever, no trailer or exemption admits one (quality/ratchet.py: the engine's `unadmitted`).
+
 ONE TYPE CHECKER FOR MOVIES AND AGENTCTL (the owner, 2026-11-29; movies docs/type-checker-choice.md): pyright at movies'
 pin (quality/pyright/, vendored byte-equal) under the checkout's quality/pyrightconfig.json (the root's
 pyrightconfig.json extends it, for editors) -- movies' strict rule set and warn-list, the cascade rules
@@ -17,6 +22,9 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import tools  # noqa: E402  (installs the pinned pyright)
 
+DEBT = "pyright-errors"
+OTHER = "pyright-other"
+DEBT_RULES = ("reportUnknown", "reportMissingParameterType", "reportMissingTypeArgument")
 LIB = os.path.join("lib", "agentctl")
 CONFIG = os.path.join("quality", "pyrightconfig.json")
 
@@ -30,15 +38,20 @@ def report(root, entry, run=subprocess.run):
     return json.loads(r.stdout)
 
 
+def kind_of(rule):
+    """The kind an error of pyright's `rule` counts under (an error with no rule, a syntax error, is OTHER)."""
+    return DEBT if rule is not None and rule.startswith(DEBT_RULES) else OTHER
+
+
 def parse(report_json, root):
-    """[(module, line, message)] of the report's errors in lib/agentctl (line 1-based)."""
+    """[(module, line, message, rule)] of the report's errors in lib/agentctl (line 1-based)."""
     lib = os.path.join(os.path.realpath(root), LIB)
     out = []
     for d in report_json.get("generalDiagnostics", []):
         path = os.path.realpath(d["file"])
         if d.get("severity") == "error" and os.path.dirname(path) == lib:
             message = d["message"].splitlines()[0] + (f"  [{d['rule']}]" if d.get("rule") else "")
-            out.append((os.path.basename(path)[:-3], d["range"]["start"]["line"] + 1, message))
+            out.append((os.path.basename(path)[:-3], d["range"]["start"]["line"] + 1, message, d.get("rule")))
     return out
 
 
@@ -48,16 +61,16 @@ def pyright_errors(root):
 
 def rows(errors):
     counts = {}
-    for module, _, _ in errors:
-        counts[module] = counts.get(module, 0) + 1
-    return [("pyright-errors", module, n) for module, n in sorted(counts.items())]
+    for module, _, _, rule in errors:
+        counts[(kind_of(rule), module)] = counts.get((kind_of(rule), module), 0) + 1
+    return [(kind, module, n) for (kind, module), n in sorted(counts.items())]
 
 
 def main(argv):
     root = argv[argv.index("--root") + 1] if "--root" in argv else os.path.dirname(HERE)
     errors = pyright_errors(root)
     if "--errors" in argv:
-        for module, line, message in errors:
+        for module, line, message, _ in errors:
             print(f"lib/agentctl/{module}.py:{line}: {message}")
         return
     for kind, key, value in rows(errors):

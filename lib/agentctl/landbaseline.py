@@ -21,7 +21,7 @@ from agentctl.localbaselineout import write_baseline_out
 NETWORK_SHAPED = "network-shaped"
 
 
-def baseline_failures(repo, hook, head, log_path, run_baseline: Callable[..., Any]):
+def baseline_failures(repo, hook, head, log_path, run_baseline: Callable[..., Any]) -> dict[str, set[str]] | str | None:
     """The change's checks run on plain origin/main's tree: {check: lines} failing there (cached per main tree and
     change paths), or None when it could not be run. run_baseline: landbaselinerun.run_on_baseline_tree, its slot's
     machine and inbox bound."""
@@ -55,14 +55,14 @@ def baseline_failures(repo, hook, head, log_path, run_baseline: Callable[..., An
     return fails
 
 
-def judge_against_baseline(repo, hook, head, out, log_path, run_baseline: Callable[..., Any]):
+def judge_against_baseline(repo, hook, head, out, log_path, run_baseline: Callable[..., Any]) -> tuple[dict[str, set[str]] | None, dict[str, set[str]] | str]:
     """(new failures, known): the change's failures that plain origin/main does not share, and those it does.
     known is NETWORK_SHAPED when both runs failed with a network signature (infra: no verdict on either)."""
     mine = check_failures(out)
     if not mine:
         return None, {}
     base = baseline_failures(repo, hook, head, log_path, run_baseline)
-    if base is NETWORK_SHAPED:
+    if isinstance(base, str):  # NETWORK_SHAPED, the only sentinel baseline_failures answers
         return None, (NETWORK_SHAPED if network_failure(out) else {})
     if base is None:
         return None, {}

@@ -11,7 +11,6 @@ from agentctl.repos import movies_repo_path
 from agentctl.cistate import ci_state_load, snapshot_gate_reds
 from agentctl.landedchange import close_landed_changes
 from agentctl.changerows import change_rows
-from agentctl.redfixstall import W1_HARD_FACTOR, change_progress
 from agentctl.w1judge import W1Judge, w1_since
 
 

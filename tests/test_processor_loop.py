@@ -120,7 +120,7 @@ def run(script):
         for part in parts:
             if hasattr(part, "TICK_STOP"):
                 stack.enter_context(mock.patch.object(part, "TICK_STOP", stopped))
-        before = list(session._IN_PROCESSOR)
+        before = list(session.IN_PROCESSOR)
         try:
             once, service = script.get("once", False), script.get("service", False)
             if script.get("role", "sync") == "sync":
@@ -151,8 +151,8 @@ def run(script):
                                               step_errors=case_context().caches.step_errors, tick_facts=case_context().caches.tick_facts,
                                               trailer_fixes=case_context().caches.trailer_fixes, zombies_seen=case_context().caches.zombies_seen)
         finally:
-            flag = session._IN_PROCESSOR[0]
-            session._IN_PROCESSOR[:] = before
+            flag = session.IN_PROCESSOR[0]
+            session.IN_PROCESSOR[:] = before
         return got, flag, log
 
 

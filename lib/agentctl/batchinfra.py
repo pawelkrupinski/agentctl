@@ -23,7 +23,7 @@ def batch_infra_failure(out):
     m = INFRA_CHECK_FAILURE.search(out or "") or RUNNER_LOST_CHECK.search(out or "")  # a lost runner judged nothing
     if m:
         return m.group(0)
-    lines = (out or "").splitlines()
+    lines = str(out or "").splitlines()
     hit = next((line for line in lines if INFRA_LOG.search(line)), None)
     return hit.strip()[:160] if hit and not names_failing_test(lines) else None
 

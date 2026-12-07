@@ -16,7 +16,6 @@ from agentctl.ports import InboxSink
 import json
 import os
 import re
-import time
 from typing import Any, Callable
 import urllib.error
 import urllib.request
@@ -134,7 +133,7 @@ def probe_waiting_ok(a: dict[str, Any]) -> tuple[bool | None, str]:
     return at > float(a.get("since") or 0), f"last good round {iso_at(at)}" if at else "no good round yet"
 
 
-def condition_key(kind: Any, probe: Any) -> Any:
+def condition_key(kind: Any, probe: Any) -> str:
     return re.sub(r"[^\w.-]+", "_", f"{kind}-{probe.kind}-" + "-".join(f"{v}" for _k, v in sorted(probe.args.items())
                                                                            if _k != "since"))[:150]
 

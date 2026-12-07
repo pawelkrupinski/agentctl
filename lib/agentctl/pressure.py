@@ -9,7 +9,7 @@ from agentctl.statefile import read_record, write_json, note_failure
 from agentctl.cpu import cpu_pressure
 from agentctl.machine import MachineProbe
 from agentctl.govtickets import gov_dir
-from agentctl.govknobs import LAPTOP_SWAP_WINDOW, knob_laptop_free_pct, knob_laptop_pressure_level, knob_laptop_swap_growth_mb, knob_laptop_swap_window
+from agentctl.govknobs import knob_laptop_free_pct, knob_laptop_pressure_level, knob_laptop_swap_growth_mb, knob_laptop_swap_window
 from agentctl.govknobs import knob_laptop_pressure
 
 

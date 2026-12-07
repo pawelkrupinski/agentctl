@@ -45,7 +45,7 @@ def lander_records(store, o_r=None):
 
 def _record_index_keys(rec: Any) -> Any:
     """The index keys one lander record answers to (see lander_index)."""
-    keys = [("sha", sha) for sha in rec.get("landed_commits") or {}]
+    keys: list[tuple[str, ...]] = [("sha", sha) for sha in rec.get("landed_commits") or {}]
     for k in rec.get("commit_keys") or []:
         if k.get("sha"):
             keys.append(("sha", k["sha"]))

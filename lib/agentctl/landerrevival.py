@@ -20,7 +20,7 @@ class LanderRevival:
     def __init__(self, store: Any, o_r: Any, repo: Any, off: Any, took: Any, u: Any, b: Any, inbox: InboxSink) -> None:
         self.inbox = inbox
         self.store, self.o_r, self.repo, self.off, self.took, self.u, self.b = store, o_r, repo, off, took, u, b
-        self.g = blame_culprit(b)
+        self.g = blame_culprit(b) or {}
         self.lander = self.g.get("lander") or {}
 
     def fall_back(self, failed: Any, why: str) -> Any:

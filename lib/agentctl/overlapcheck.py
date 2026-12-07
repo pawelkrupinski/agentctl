@@ -87,7 +87,11 @@ def held_files(repo: Optional[str], paths: list[str], strict: bool) -> list[str]
 
 def conflicting(repo: Optional[str], files: Optional[list[str]], strict: bool) -> Optional[list[str]]:
     """The files of a textual conflict that are one: no generated file's, or with strict none but a derived file's."""
-    return (without_derived(repo, files) if strict else without_generated(repo, files)) or None
+    if strict:
+        kept = without_derived(repo, files)
+    else:
+        kept = without_generated(repo, files) if files is not None else None
+    return kept or None
 
 
 def held_and_conflicting(repo: Optional[str], older: dict[str, Any], younger: dict[str, Any],

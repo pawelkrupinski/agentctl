@@ -98,7 +98,7 @@ def foreign_loops_on(run_id: Any) -> list[int]:
     """Other (non-agentctl) processes already polling this run id."""
     me = os.getpid()
     out = []
-    for pid, ppid, etime, cmd in ps():
+    for pid, _ppid, _etime, cmd in ps():
         if pid in (me, os.getppid()) or "agentctl" in cmd:
             continue
         if re.search(rf"run view {run_id}\b|runs/{run_id}\b", cmd) and "sleep" in cmd:

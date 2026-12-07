@@ -33,14 +33,16 @@ class WatchClaim:
             return "theirs"
         return None
 
-    def look(self):
-        """('mine' | 'theirs' | 'decided', item), or (None, None) when the store did not answer."""
+    def look(self) -> tuple[str | None, dict[str, Any]]:
+        """('mine' | 'theirs' | 'decided', item), or (None, {}) when the store did not answer."""
         t = self.clock.time()
         try:
             st = self.store
-            it = start_watch(st, self.repo, self.sha, self.pushed_at, worktree=self.repo, close=self.close, o_r=self.o_r,
+            it: Any = start_watch(st, self.repo, self.sha, self.pushed_at, worktree=self.repo, close=self.close, o_r=self.o_r,
                              session=claude_session_id(), follower=self.lease(t))
             for _ in range(3):
+                if it is None:  # watch_landed checks the repo is watched before it claims
+                    raise RuntimeError(f"the watch item of {self.sha[:10]} does not exist")
                 held = self.held(it, t)
                 if held:
                     return held, it
@@ -52,7 +54,7 @@ class WatchClaim:
             return "theirs", it
         except (Exception, SystemExit) as e:
             print_error(f"watch {self.sha[:10]}: the store did not answer ({str(e)[:120]}): watched here, unclaimed")
-            return None, None
+            return None, {}
 
     def wait_theirs(self, it):
         """Another live follower watches it: its verdict is read from the item, polled until decided, our own bound,

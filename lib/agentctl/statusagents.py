@@ -18,7 +18,7 @@ from agentctl.procs import process_alive
 from agentctl.live import live_annotate, live_transcript_ok
 from agentctl.statuslogs import status_agent_logs, status_transcript_last
 from agentctl.statusfixers import (
-    _agent_started, _fixer_shown, _lease_agents, _merge_fixer, _settled_agent, status_fixer_records)
+    agent_started, fixer_shown, lease_agents, merge_fixer, settled_agent, status_fixer_records)
 
 
 STATUS_AGENTS_MAX = 16
@@ -243,12 +243,12 @@ def status_agents(st, t, memos: StatusMemos, records=None):
     """Every agent holding a red lease (fixer or claim) and every fixer dispatched (alive, or ended within
     STATUS_AGENT_RECENT): pid alive, worktree, tier, lease progress, its worktree's last commits, its logs."""
     agents: dict[str, Any] = {}
-    _lease_agents(st, t, agents)
+    lease_agents(st, t, agents)
     for rec in records if records is not None else status_fixer_records(t):
-        if _fixer_shown(rec, t):
-            _merge_fixer(agents, rec)
-    out = [_settled_agent(a) for a in agents.values()]
-    out.sort(key=lambda a: (not a["leases"], not a.get("alive"), -_agent_started(a)))
+        if fixer_shown(rec, t):
+            merge_fixer(agents, rec)
+    out = [settled_agent(a) for a in agents.values()]
+    out.sort(key=lambda a: (not a["leases"], not a.get("alive"), -agent_started(a)))
     out = status_enrich_all(out[:STATUS_AGENTS_MAX], memos)
     try:
         return live_annotate(out, memos, t)

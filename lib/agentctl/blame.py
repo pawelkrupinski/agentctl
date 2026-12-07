@@ -8,7 +8,6 @@ from agentctl.blameopen import CONVERGENCE_FLOWS
 from agentctl.redrecord import red_what
 from agentctl.redoffer import red_offer
 from agentctl.fixerdispatchlog import red_dispatch_log
-import re
 from typing import Any
 from agentctl.blameprobe import blame_boundary, blame_probe_start
 from agentctl.blameverdict import blame_probe_result, blame_probe_stop
@@ -76,7 +75,7 @@ def _blame_confirmed(store: Any, it: Any, b: Any, k: Any, t: Any, *, inbox: Inbo
     d, g = it["data"], b["groups"][k]
     b = dict(b, state="confirmed", culprit=k, parent=blame_boundary(b, k), decided_at=t,
              evidence="; ".join(str(p.get("evidence") or "") for p in b.get("probes") or [] if p.get("evidence")))
-    who, text = blame_decision(b)
+    _who, text = blame_decision(b)
     line = (f"RED BLAME: {red_what(d)}: the culprit is {blame_change_name(g)} "
             f"({', '.join(c[:10] for c in g['commits'][:5])}, {g.get('subject') or ''!s:.80}), {text}: its parent "
             f"{b['parent'][:10]} passes the same check, its end fails ({b['evidence'][:200]})")

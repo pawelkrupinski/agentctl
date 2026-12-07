@@ -21,7 +21,7 @@ def lease_worktree_and_log(m: Any) -> tuple[Any, Any]:
     return wt, log
 
 
-def red_history(row, t):
+def red_history(row, t) -> dict[str, Any]:
     m = lease_meta(row)
     wt, log = lease_worktree_and_log(m)
     notes = m.get("notes") or m.get("note") or ""
@@ -53,7 +53,7 @@ def _callable_first_change(d: dict[str, Any], snap: Any, repo: Any, o_r: Any) ->
     run = d.get("last_run") or {}
     main = f"refs/remotes/{remote()}/main"
     meta = main_flow_meta(o_r)
-    path = meta["paths"].get(d.get("workflow"))
+    path = meta["paths"].get(d.get("workflow") or "")
     if not path or not run.get("headSha"):
         return None
     log = git(repo, "log", "--format=%H", f"{run['headSha']}..{main}", "--", path, check=False)

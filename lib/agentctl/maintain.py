@@ -10,6 +10,7 @@ from agentctl.ports import InboxSink
 from agentctl.agewords import fmt_age
 from functools import partial
 from typing import Any, Callable
+import io
 import os
 import sys
 from agentctl.maintainmachine import ios_section, logs_section, reap_section, spotlight_section
@@ -36,7 +37,7 @@ def cmd_maintain(a: Any, store: Any, machine: MachineProbe, inbox: InboxSink) ->
     """THE reaper (the owner, 2026-10-27: one service, not three): launchd net.bitcashier.agentctl-maintain runs it every
     15 min. Each pass: the reap (`orphans --kill --safe`: dead owners, stray wait loops, stuck sbt servers, stale JVMs);
     once a day, at the first pass from 09:00 local, the sweep. --dry-run lists and kills nothing."""
-    if hasattr(sys.stdout, "reconfigure"):  # its log shows each step as it happens
+    if isinstance(sys.stdout, io.TextIOWrapper):  # its log shows each step as it happens
         sys.stdout.reconfigure(line_buffering=True)
     print(f"== agentctl maintain {ts()}{' (DRY RUN)' if a.dry_run else ''}")
     if not a.dry_run:

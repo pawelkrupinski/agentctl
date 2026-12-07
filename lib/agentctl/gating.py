@@ -4,7 +4,7 @@
 import os
 import re
 from contextlib import suppress
-from typing import Any, NamedTuple
+from typing import Any, NamedTuple, TypedDict
 from agentctl.statefile import note_failure, read_record, write_json
 from agentctl.clock import epoch_now
 from agentctl.timefmt import ts
@@ -171,10 +171,22 @@ def gate_flows(o_r):
 _flow_files = process_cache({})   # main sha -> {workflow name: file}
 
 
-_flow_meta = process_cache({})    # main sha -> {"callable": {name whose only trigger is workflow_call}, "scheduled": {name a cron or the scheduler runs}, "paths": {name: path},
+class FlowMeta(TypedDict):
+    """The by-products of reading origin/main's workflow files (see flow_meta)."""
+    callable: set[str]
+    scheduled: set[str]
+    paths: dict[str, str]
+    callers: dict[str, list[str]]
 
 
-def note_workflow_file(txt: Any, path: Any, out: Any, meta: Any) -> None:
+def blank_flow_meta() -> FlowMeta:
+    return FlowMeta(callable=set(), scheduled=set(), paths={}, callers={})
+
+
+flow_meta: dict[str, FlowMeta] = process_cache({})    # main sha -> {"callable": {name whose only trigger is workflow_call}, "scheduled": {name a cron or the scheduler runs}, "paths": {name: path},
+
+
+def note_workflow_file(txt: Any, path: Any, out: Any, meta: FlowMeta) -> None:
     """One workflow file's name -> file, path, whether only workflow_call starts it, and the workflows it calls."""
     m = re.search(r"^name:\s*[\"']?(.+?)[\"']?\s*$", txt, re.M)
     name = m.group(1) if m else os.path.basename(path)
@@ -198,14 +210,14 @@ def main_workflow_files(o_r):
     if not main:
         return {}
     if main not in _flow_files:
-        out, meta = {}, {"callable": set(), "scheduled": set(), "paths": {}, "callers": {}}
+        out, meta = {}, blank_flow_meta()
         for path in git(repo, "ls-tree", "--name-only", main, ".github/workflows/", check=False).stdout.split():
             if path.endswith((".yml", ".yaml")):
                 note_workflow_file(git(repo, "show", f"{main}:{path}", check=False).stdout, path, out, meta)
         _flow_files.clear()
         _flow_files[main] = out
-        _flow_meta.clear()
-        _flow_meta[main] = meta
+        flow_meta.clear()
+        flow_meta[main] = meta
     return _flow_files[main]
 
 

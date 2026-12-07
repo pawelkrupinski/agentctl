@@ -24,7 +24,10 @@ def spawn_offer(store: Any, off: Any, offs: Any, gone: Any, acts: Any, pic: Any,
     extra = []
     if off["tier"] not in ("revert", "resume", "lander"):
         extra = take_family_siblings(store, off, offs, gone, fam, (holder_id, ttl, max_, meta))
-    ok, msg = (owner_spawn if owned else red_spawn)(store, po, prepo, *((fam,) if owned else ()), off, took, extra, inbox=inbox)
+    if owned:
+        ok, msg = owner_spawn(store, po, prepo, fam, off, took, extra, inbox=inbox)
+    else:
+        ok, msg = red_spawn(store, po, prepo, off, took, extra, inbox=inbox)
     if not ok:
         for x in [{"name": off["lease"], **took}] + extra:
             store.release(x["name"], x["epoch"], x["secret"], outcome=f"NOT STARTED: {str(msg)[:200]}")

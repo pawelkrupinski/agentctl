@@ -72,7 +72,7 @@ def fast_infra_kind(out: str) -> tuple[str, str] | None:
         return None
     if lost := runner_lost_said(out):
         return f"its remote check lost its runner ({lost})", RUNNER_LOST_REASON
-    if net := network_only(out):
+    if network_only(out):
         return f"{NETWORK_REASON} ({network_failure(out)})", NETWORK_REASON
     return None
 

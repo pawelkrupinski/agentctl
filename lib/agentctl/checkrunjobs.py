@@ -3,12 +3,11 @@
 
 import fnmatch
 import re
-import time
 from typing import Any
 from agentctl.clock import epoch_now
 from agentctl.timefmt import parse_time
 from agentctl.workflows import workflow_job_names, workflow_job_timeouts
-from agentctl.statsrecords import _number
+from agentctl.statsrecords import stat_number
 from agentctl.stats import stats_query, stats_url
 from agentctl.forgeapi import api
 
@@ -151,7 +150,7 @@ def remote_job_p90s(since):
     except Exception:  # the store down: the timeouts and the cap still bound
         return {}
     return {r["job"]: float(r["p90"]) for r in rows
-            if r.get("job") and _number(r.get("p90")) and int(_number(r.get("n")) or 0) >= REMOTE_P90_MIN}
+            if r.get("job") and stat_number(r.get("p90")) and int(stat_number(r.get("n")) or 0) >= REMOTE_P90_MIN}
 
 
 def remote_read_bounds(o_r, sha):

@@ -3,6 +3,7 @@
 
 import os
 from contextlib import suppress
+from typing import Any
 from agentctl.statefile import read_record, write_json
 from agentctl.timefmt import ts
 from agentctl.procs import process_start
@@ -18,7 +19,7 @@ from agentctl.ports import InboxSink
 def owner_spawn(store, o_r, repo, fam, off, took, extra=(), *, inbox: InboxSink):
     """Start (or restart, after it died) the family's owner: its worktree and notebook kept, the taken leases handed
     to it, its heartbeat taken for it (ONE START PER FAMILY), its wrapper detached. (ok, message)."""
-    rec = read_record(owner_record_path(fam)) or {"family": fam, "restarts": -1}
+    rec: dict[str, Any] = read_record(owner_record_path(fam)) or {"family": fam, "restarts": -1}
     wt = owner_worktree(repo, fam, rec)
     if not wt:
         return False, f"RED OWNER {fam}: NOT STARTED: no worktree"

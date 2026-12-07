@@ -11,7 +11,7 @@ from agentctl.ids import stamp
 from agentctl.storeknobs import knob_clone_lock_wait, knob_clone_repair_retry, knob_movies_remote
 from agentctl.core import git, git_ok, print_error, remote
 from agentctl.repos import server_repo
-from agentctl.clones import CORRUPT_GIT, clone_exclusive, clone_gated, clone_shared, clone_side, heal_enabled
+from agentctl.clones import CORRUPT_GIT, clone_exclusive, clone_shared, clone_side, heal_enabled
 from agentctl.conditions import open_condition, recovery_recheck, run_probe
 from agentctl.serverclone import clean_clone_tmps, clone_into_temp, clone_verify, server_clone_remote
 from agentctl.ports import CloneHold, InboxSink
@@ -38,8 +38,8 @@ def _verify_server_clone(repo: str, store: Any, registry: ConditionRegistry, ran
             repair_clone(repo, f"at startup the clone did not verify: {detail}", store, registry, ran_at, inbox=inbox)
 
 
-def ensure_server_clone(repo: str | None, store: Any, registry: ConditionRegistry, ran_at: dict[str, float], *, inbox: InboxSink) -> str:
-    repo = repo or server_repo()
+def ensure_server_clone(given: str | None, store: Any, registry: ConditionRegistry, ran_at: dict[str, float], *, inbox: InboxSink) -> str:
+    repo: str = given or server_repo()
     clean_clone_tmps(repo)
     if os.path.isdir(os.path.join(repo, ".git")):
         _verify_server_clone(repo, store, registry, ran_at, inbox=inbox)

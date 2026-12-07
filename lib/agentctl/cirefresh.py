@@ -19,7 +19,7 @@ def ci_state_refresh(o_r: str, write: bool = True, store: Any = None, *, clock: 
     later), return it. Raises when the gate cannot be read (nothing is written: the old snapshot ages out). store: the
     change items a check/ branch run's owner is read from (none: matched by the worktree holding its commit)."""
     gate = gate_runs(o_r, runs=runs)
-    snap = {"at": clock.time(), "repo": o_r, "outside_error": None, "outside": [],
+    snap: dict[str, Any] = {"at": clock.time(), "repo": o_r, "outside_error": None, "outside": [],
             "gate": gate_snap_rows(o_r, gate, runs=runs)}
     if gated_repo(o_r):
         snap.update(outside_snap(o_r, runs=runs))

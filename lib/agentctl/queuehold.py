@@ -125,7 +125,7 @@ def _hold_blocker_or_bound_stuck(st: Any, hold: Any, t: Any) -> Any:
         b = st.item("change", hold["blocker"])
         if b is None or machine_state("change", b["state"]).terminal:
             return f"its blocking change {hold['blocker']} is {'gone' if b is None else b['state']}"
-    hk = HOLDS.get(hold.get("kind"))
+    hk = HOLDS.get(hold.get("kind") or "")
     if hk and hold.get("since") and t - float(hold["since"]) > hk.bound:
         return f"held on {hk.label} for over {fmt_age(hk.bound)} (that hold's bound)"
     return None
@@ -133,7 +133,7 @@ def _hold_blocker_or_bound_stuck(st: Any, hold: Any, t: Any) -> Any:
 
 def hold_recovers_itself(hold: Any) -> bool:
     """A hold whose kind's recovery is `recover` (THE HOLD TABLE): the change tick runs it at the bound itself."""
-    hk: Any = HOLDS.get((hold or {}).get("kind"))
+    hk: Any = HOLDS.get((hold or {}).get("kind") or "")
     return bool(hk) and hk.recovery == "recover"
 
 

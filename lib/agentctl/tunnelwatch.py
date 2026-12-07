@@ -27,8 +27,13 @@ class TunnelCycle:
     def __init__(self, store: Any, t: float, probe: Any, kick: Any, uplink: Any, *, inbox: InboxSink) -> None:
         self.inbox = inbox
         self.store, self.t, self.probe, self.kick, self.uplink = store, t, probe, kick, uplink
-        self.res = run_probe(probe_tunnel) if probe is None else None  # the registry's probe: the one that will clear what it opens
-        self.r = (self.res.detail.rsplit(" ", 1)[-1] if self.res else probe())
+        self.r: str
+        if probe is None:
+            self.res = run_probe(probe_tunnel)  # the registry's probe: the one that will clear what it opens
+            self.r = self.res.detail.rsplit(" ", 1)[-1]
+        else:
+            self.res = None
+            self.r = probe()
         self.st = read_json_file(tunnel_state_path())
 
     def run(self) -> str:

@@ -2,14 +2,13 @@
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
 import re
-import time
 from typing import Any
 from agentctl.ciruns import CiRuns
 from agentctl.core import print_error, git, remote
 from agentctl.forge import RED_CONCLUSIONS
 from agentctl.repos import scan_repo_for
 from agentctl.workflows import BOUND_JOBS, GITHUB_JOB_TIMEOUT, JobBlock, scan_jobs
-from agentctl.gating import _flow_meta, main_workflow_files
+from agentctl.gating import FlowMeta, blank_flow_meta, flow_meta, main_workflow_files
 from agentctl.redrepos import red_gate_flows
 from agentctl.ciwhy import red_streak
 
@@ -77,10 +76,10 @@ def stuck_timeout(o_r, name, bounds):
     return bounds[(main, path)]
 
 
-def main_flow_meta(o_r):
+def main_flow_meta(o_r: str) -> FlowMeta:
     """main_workflow_files' by-products for origin/main: callable-only names, each name's path, each file's callers."""
     main_workflow_files(o_r)
-    return next(iter(_flow_meta.values()), {"callable": set(), "scheduled": set(), "paths": {}, "callers": {}})
+    return next(iter(flow_meta.values()), blank_flow_meta())
 
 
 def main_callable_flows(o_r):

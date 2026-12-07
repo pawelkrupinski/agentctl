@@ -1978,7 +1978,7 @@ The reconciler then takes it, a step per tick:
   change's (`held: its push waits for batch <id> (<state>), which it is not in`, `... for the next push batch`, `...
   for <id>'s combined-tree verification`, `its push waits for the landing lock or a push tree`, `its last push did not
   land ...`), `land status` prints it, and its `checked` deadline laps quietly while the hold is live (queuepush.py
-  `_push_checked`, `lap_change_deadline`). Tests: `tests/test_backlog_batch.py` PushBatchTest
+  `push_checked`, `lap_change_deadline`). Tests: `tests/test_backlog_batch.py` PushBatchTest
   `test_a_fix_of_an_open_red_outside_the_gate_*` (the 2026-11-19 queue replayed), `test_a_checked_change_*`.
 - **ONE CLASSIFIER: A CHANGE'S KIND (the owner, 2026-11-19: "fix that structurally"; changekind.py).** 08010c sat
   because "what kind of change is this" was decided ad hoc in a dozen places that disagreed. Now ONE function,

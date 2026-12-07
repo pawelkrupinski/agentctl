@@ -10,7 +10,7 @@ from agentctl.repos import RED_PRIMARY, red_repo_clone, red_repo_short, red_repo
 from agentctl.storetoken import red_read_token
 from agentctl.ports import InboxSink, RunsReader, TimeSource
 from agentctl.redgate import red_gate_snap
-from agentctl.redtick import _red_lock, red_tick
+from agentctl.redtick import red_lock, red_tick
 from agentctl.tokenrecovery import red_no_read_access
 
 
@@ -23,7 +23,7 @@ def tick_other_repo(store: Any, o_r: str, now_: Any, dispatch: bool, registry: C
     try:
         snap = red_gate_snap(o_r, store, clock=clock, runs=runs)
         clone = red_repo_clone(o_r)
-        with _red_lock:
+        with red_lock:
             acts = [f"{red_repo_short(o_r)}: {x}" for x in red_tick(store, o_r, clone, snap, now_=now_, dispatch=dispatch,
                                                                      registry=registry, runs=runs, clock=clock, retired=retired,
                                                                      never_green_at=never_green_at, missing_row_said=missing_row_said,

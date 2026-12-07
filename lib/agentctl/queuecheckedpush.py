@@ -4,12 +4,12 @@
 from typing import Any
 from agentctl.timefmt import hhmmz
 from agentctl.queuehold import note_hold
-from agentctl.queuepushstep import _push_checked
+from agentctl.queuepushstep import push_checked
 from agentctl.ports import InboxSink, RunsReader
 
 
 class CheckedPush:
-    """The change tick's step for a checked entry: its retry time first, then `_push_checked` (queuepushstep)."""
+    """The change tick's step for a checked entry: its retry time first, then `push_checked` (queuepushstep)."""
 
     def __init__(self, st: Any, t: Any, *, behind_said: dict[Any, Any], missing_row_said: set[str], production: dict[str, bool],
                  runs: RunsReader, tick_facts: dict[str, Any], inbox: InboxSink) -> None:
@@ -22,5 +22,5 @@ class CheckedPush:
         if e.get("retry_after", 0) > self.t:
             note_hold(self.st, e, "retry", f"its push is retried at {hhmmz(e['retry_after'])}", self.t)
             return []
-        return _push_checked(*push_args, behind_said=self.behind_said, missing_row_said=self.missing_row_said,
+        return push_checked(*push_args, behind_said=self.behind_said, missing_row_said=self.missing_row_said,
                              production=self.production, runs=self.runs, tick_facts=self.tick_facts, inbox=self.inbox)

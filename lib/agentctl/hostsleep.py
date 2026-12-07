@@ -25,7 +25,7 @@ from agentctl.owners import OWNER_TTL
 LEASE_LAPSE = re.compile(r"(lease expired|ORPHANED|STOPPED: the (red's|owner's) (heartbeat )?lease was lost)")
 
 
-_SLEEP_CACHE = [0.0, []]
+_SLEEP_CACHE: list[tuple[float, list[tuple[float, float]]]] = [(0.0, [])]
 
 
 def keep_awake(pid: int | None = None) -> "subprocess.Popen[Any] | None":
@@ -55,14 +55,16 @@ def _sleep_log_text() -> Any:
         return ""
 
 
-def sleep_intervals():
+def sleep_intervals() -> list[tuple[float, float]]:
     """[(start, end)] epoch seconds of the host's recent sleeps, from `pmset -g log` (or $AGENTCTL_SLEEP_LOG, a file in
     its format). [] when unreadable. Cached for a minute."""
     now = epoch_now()
-    if now - _SLEEP_CACHE[0] < 60 and not knob_sleep_log():
-        return _SLEEP_CACHE[1]
+    cached_at, cached = _SLEEP_CACHE[0]
+    if now - cached_at < 60 and not knob_sleep_log():
+        return cached
     text = _sleep_log_text()
-    out, start = [], None
+    out: list[tuple[float, float]] = []
+    start: float | None = None
     for m in re.finditer(r"^(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d [+-]\d{4}) (Sleep|Wake|DarkWake)\b", text, re.M):
         try:
             at = dt.datetime.strptime(m.group(1), "%Y-%m-%d %H:%M:%S %z").timestamp()
@@ -74,7 +76,7 @@ def sleep_intervals():
             out.append((start, at))
             start = None
     if not knob_sleep_log():
-        _SLEEP_CACHE[:] = [now, out]
+        _SLEEP_CACHE[0] = (now, out)
     return out
 
 

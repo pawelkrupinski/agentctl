@@ -7,7 +7,7 @@ from agentctl.redrecord import red_what
 from agentctl.fixerdispatchlog import dispatch_log
 from agentctl.culpritrevert import blame_culprit, blame_revert
 from agentctl.landerrevival import lander_revive
-from agentctl.landerfallback import _note_lander_tried, lander_fallback
+from agentctl.landerfallback import note_lander_tried, lander_fallback
 from agentctl.culpritrevert import blame_reland
 from agentctl.ports import InboxSink
 
@@ -32,16 +32,15 @@ def lander_spawn(store, o_r, repo, off, took, u, *, inbox: InboxSink):
     lander revived; an owner's change (no session): reverted and the owner told. Whatever cannot be done falls back to
     a fresh fixer under the same lease, briefed with the change (never a loop). (ok, message)."""
     pic = off["picture"]
-    b = dict(pic.get("blame") or {})
-    num = u["run"].get("number")
+    b: dict[str, Any] = dict(pic.get("blame") or {})
     it_id = off["item"].split(":", 1)[1]
     g = blame_culprit(b)
-    who, why = blame_decision(b)
+    who, _why = blame_decision(b)
     rv = b.get("revert") or blame_revert(o_r, repo, u, b)
     b["revert"] = rv
     line = _revert_line(pic, g, who, rv, u)
     _announce_revert(store, off, took, u, line, bool(rv.get("ok")) and who != "owner", inbox=inbox)
-    _note_lander_tried(store, it_id, b)
+    note_lander_tried(store, it_id, b)
     if who == "owner" and rv.get("ok"):
         return True, line  # nobody to revive: the lease lapses by its TTL, the revert's Fixes-Red holds the red meanwhile
     if who == "lander" and (rv.get("ok") or rv.get("conflict")):  # a revert that conflicts: it fixes forward instead

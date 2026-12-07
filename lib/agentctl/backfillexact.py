@@ -109,7 +109,7 @@ def upgrade_inferred(c: sqlite3.Connection) -> int:
     keys = ("seq", "cause", "at", "item_type", "item_id", "from_state", "to_state", "text")
     done = []
     for r in rows:
-        ev = dict(zip(keys, r))
+        ev: dict[str, Any] = dict(zip(keys, r))
         proof = exact_proof(h, ev, ev["cause"])
         if proof:
             done.append((proof[0], proof[1], ev["seq"]))

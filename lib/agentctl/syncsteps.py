@@ -17,7 +17,7 @@ def sync_outbox_dir() -> str:
     return state_root("outbox")
 
 
-def submit_remote(st, e):
+def submit_remote(st: Any, e: dict[str, Any]) -> dict[str, Any]:
     """Submit a change to the remote store; unreachable: kept in the outbox (QUEUED-LOCAL) for the sync to send; refused
     by the store: `refused`, its why (nothing kept: sending it again meets the same refusal)."""
     try:

@@ -20,7 +20,7 @@ def write_beat(name: str) -> None:
         note_failure("heartbeat not written", e)
 
 
-def beat_age(name):
+def beat_age(name: str) -> float | None:
     try:
         with open(beat_path(name)) as f:
             return epoch_now() - float(f.read().split()[0])

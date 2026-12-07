@@ -110,7 +110,7 @@ def red_verify_plan(o_r, repo, workflow, after, *, runs):
     workflow has no schedule or its file cannot be read."""
     path, txt = workflow_file_of(repo, f"{remote()}/main", workflow) if repo and workflow else (None, "")
     slot = cron_next(workflow_crons(txt), after) if path else None
-    if slot is None:
+    if path is None or slot is None:
         return None
     live = [r for r in workflow_main_runs(o_r, os.path.basename(path), runs) if not is_cancelled(r)]
     duration = pct(stuck_durations(live), 0.9) or RED_VERIFY_DURATION

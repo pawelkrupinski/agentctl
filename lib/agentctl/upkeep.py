@@ -4,7 +4,7 @@
 from functools import partial
 from typing import Any
 from agentctl.tickknobs import knob_upkeep_every
-from agentctl.govknobs import DISK_MIN_GB, knob_disk_min_gb, knob_disk_path
+from agentctl.govknobs import knob_disk_min_gb, knob_disk_path
 from agentctl.core import HOME, run_bounded
 from agentctl.paths import state_root
 from agentctl.conditions import run_probe

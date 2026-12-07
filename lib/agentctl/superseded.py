@@ -233,7 +233,7 @@ def superseded_duty(repo, store, dry_run=False, *, inbox: InboxSink):
 # re-submitted: a person cancelled it, so UNLANDED ORPHAN goes to a person at once. Any other orphan still gets its
 # one submit (design §11 I9) -- turning every orphan into a condition (option c) would leave real finished work, the
 # common case, waiting on the owner.
-def worktree_change_items(wt, store):
+def worktree_change_items(wt, store) -> dict[str, Any]:
     """{"open": [the open change items], "last": this worktree's newest change item (any state) or None}."""
     try:
         items = store.items("change")

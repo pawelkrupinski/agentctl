@@ -42,7 +42,7 @@ class FrozenClockTest(unittest.TestCase):
         real = A.gate_publish_cycle
         A.gate_publish_cycle = lambda repo, store, registry, **_: calls.append(1)
         try:
-            A._last_gate_publish[0] = 0
+            A.last_gate_publish[0] = 0
             A.maybe_publish_gate("r", None, registry(A), blocker=case_context().caches.status.blocker, bounded=case_context().caches.bounded,
                     clock=case_context().clock, flow_bounds=case_context().caches.flow_bounds, inbox=case_context().inbox,
                     lander_landed_at=case_context().caches.lander_landed_at, link_reads=case_context().caches.link_reads,

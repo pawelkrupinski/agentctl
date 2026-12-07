@@ -6,7 +6,6 @@ from typing import Any
 import datetime as dt
 import os
 import re
-import time
 from agentctl.statefile import read_record, write_json
 from agentctl.clock import epoch_now
 from agentctl.timefmt import ts

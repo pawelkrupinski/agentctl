@@ -86,8 +86,8 @@ def holder_lines(m: dict[str, Any], unread: dict[str, Any], verbose: bool) -> li
 def render_red_status(m: dict[str, Any], verbose: bool = False) -> str:
     """`agentctl red status` from the model's reds, families and dispatcher sections."""
     reds = m["reds"]
-    if isinstance(reds, dict) and "error" in reds:
-        return f"reds: unread ({reds['error']})"
+    if isinstance(reds, dict):  # {"error": why}: the reds could not be read
+        return f"reds: unread ({reds.get('error')})"
     unread = unread_sections(m)
     out = red_lines(reds, verbose) + revert_lines(m.get("reverts"), m.get("at", 0.0)) + [f"{k}: unread ({e})" for k, e in unread.items()]
     out += untracked_lines(m.get("untracked")) if verbose else []

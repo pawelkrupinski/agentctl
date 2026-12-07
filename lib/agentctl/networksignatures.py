@@ -6,7 +6,7 @@ import re
 from typing import Optional
 
 
-def _union(rows: list[tuple[str, str, str]]) -> re.Pattern[str]:
+def pattern_union(rows: list[tuple[str, str, str]]) -> re.Pattern[str]:
     return re.compile("|".join(f"(?:{p})" for _name, p, _incident in rows), re.I)
 
 
@@ -53,7 +53,7 @@ CREDENTIAL_SIGNATURES: list[tuple[str, str, str]] = [
 ]
 
 
-CREDENTIAL_FAILURE = _union(CREDENTIAL_SIGNATURES)
+CREDENTIAL_FAILURE = pattern_union(CREDENTIAL_SIGNATURES)
 
 
 def credential_failure(text: object) -> bool:
@@ -100,10 +100,10 @@ def is_transient_network(text: object) -> bool:
     return bool(TRANSIENT_NETWORK.search(str(text or "")))
 
 
-NETWORK_CHECK_FAILURE = _union(NETWORK_SIGNATURES)
+NETWORK_CHECK_FAILURE = pattern_union(NETWORK_SIGNATURES)
 
 
-TRANSIENT_PUSH = _union(PUSH_SIGNATURES)
+TRANSIENT_PUSH = pattern_union(PUSH_SIGNATURES)
 
 
 def network_failure(out: Optional[str]) -> Optional[str]:

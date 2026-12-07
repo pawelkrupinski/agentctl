@@ -103,6 +103,17 @@ class MappingTest(LiveBase):
         self.assertEqual(A.live_annotate([], case_context().caches.status, A.epoch_now()), [])
 
 
+class GlobsTest(LiveBase):
+    def test_an_unset_globs_knob_falls_back_to_the_claude_task_outputs(self):
+        # the knob reads "" (not None) when unset: the default glob used to be dead and no subagent output was found
+        del os.environ["AGENTCTL_LIVE_GLOBS"]
+        self.assertEqual(A.live_globs(), [f"/private/tmp/claude-{os.getuid()}/*/*/tasks/*.output"])
+
+    def test_a_set_globs_knob_is_split_on_the_path_separator(self):
+        os.environ["AGENTCTL_LIVE_GLOBS"] = os.pathsep.join(["/a/*", "/b/*"])
+        self.assertEqual(A.live_globs(), ["/a/*", "/b/*"])
+
+
 class PathTest(LiveBase):
     def test_only_jsonl_files_of_this_user_under_the_projects_root(self):
         p = self.transcript("/w/z", "ok")
@@ -408,8 +419,8 @@ class StreamServerTest(LiveBase):
         self.assertEqual(get("/stream?agent=fixer-31-1", method="POST"), 405)
 
     def test_streams_are_capped(self):
-        saved = A._live_streams
-        A._live_streams = __import__("threading").BoundedSemaphore(1)
+        saved = A.live_streams
+        A.live_streams = __import__("threading").BoundedSemaphore(1)
         try:
             s = self.open("/stream?agent=fixer-31-1")
             self.read_until(s, lambda es: any(e["event"] == "synced" for e in es))
@@ -418,7 +429,7 @@ class StreamServerTest(LiveBase):
             s2.close()
             s.close()
         finally:
-            A._live_streams = saved
+            A.live_streams = saved
 
     def test_pages(self):
         import urllib.request, urllib.error

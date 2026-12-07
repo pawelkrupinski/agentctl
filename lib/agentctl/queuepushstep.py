@@ -44,7 +44,7 @@ def _push_holders(st: Any, d: Any, t: Any, e: Any, fix: Any, todo: Any, pheld: A
     return first, older
 
 
-def _push_checked(repo: Any, d: Any, st: Any, clock: Any, t: Any, e: Any, fix: Any, todo: Any, pheld: Any, kinds: Any = None, *,
+def push_checked(repo: Any, d: Any, st: Any, clock: Any, t: Any, e: Any, fix: Any, todo: Any, pheld: Any, kinds: Any = None, *,
                   behind_said: dict[Any, Any], missing_row_said: set[str], production: dict[str, bool], runs: RunsReader,
                   tick_facts: dict[str, Any], inbox: InboxSink) -> Any:
     """The change tick's step for checked entry e: pushed, unless its push is held -- before an open batch it is not

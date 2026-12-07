@@ -6,7 +6,6 @@ import os
 from typing import Any, Callable
 from agentctl.clones import main_clone
 from agentctl.ports import InboxSink, TimeSource
-from agentctl.queuerepo import waiting_repo
 from agentctl.processorawait import await_entry
 
 

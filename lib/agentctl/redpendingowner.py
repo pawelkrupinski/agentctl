@@ -37,7 +37,7 @@ class OwnerFix:
     def verify_fix(self) -> list[str] | None:
         """An owner block's check passed: the next decided run says whether it is fixed."""
         case = self.case
-        d, f, it, t = case.d, case.f, case.it, case.t
+        d, f, it = case.d, case.f, case.it
         if f.get("status") != "verify":
             return None
         after = case.run_after_fix(case.latest_run())

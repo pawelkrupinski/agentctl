@@ -142,7 +142,7 @@ def _watch(repo, sha, pushed_at, o_r, flows, own, clock, fixes=(), claim=None, *
 
 
 def watch_unclaimed(repo: str, sha: str, pushed_at: float, clock: TimeSource, store: Any, o_r: str, flows: Any, how: Any,
-                    claim: "WatchClaim", close: Optional[str], fixes: Sequence[str], *, code_restart: dict[str, Any], missing_row_said: set[str], never_green_at: dict[Any, Any], retired: dict[Any, Any], runs: RunsReader, inbox: InboxSink) -> int:
+                    claim: Any, close: Optional[str], fixes: Sequence[str], *, code_restart: dict[str, Any], missing_row_said: set[str], never_green_at: dict[Any, Any], retired: dict[Any, Any], runs: RunsReader, inbox: InboxSink) -> int:
     """The watch run here: owned (one watcher per sha; on agentctl's new code it re-execs as `agentctl watch`), the claim
     kept when it is ours ("mine"), none when the store did not answer."""
     own = Owned("watch", f"{o_r}-{sha}", ["watch", "--repo", repo, "--sha", sha, "--pushed-at", str(pushed_at)]

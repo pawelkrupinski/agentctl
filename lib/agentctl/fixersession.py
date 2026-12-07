@@ -5,7 +5,7 @@ from agentctl.procrunner import process_runner
 from agentctl.statefile import mtime, note_failure, read_record
 from agentctl.clock import wall_epoch
 from agentctl.fixerknobs import knob_bg_idle_grace
-from agentctl.core import HOME, SHORT, _tokens, git
+from agentctl.core import HOME, SHORT, token_cache, git
 from agentctl.claudefiles import bg_transcript, claude_jobs_root, fixer_verdict
 from agentctl.procs import process_alive
 from agentctl.storetoken import no_vault, token, token_ns
@@ -16,7 +16,6 @@ import os
 import re
 import shlex
 import subprocess
-import time
 from typing import Any
 from contextlib import suppress
 
@@ -103,15 +102,15 @@ TRUST_ASK_PREFIX = "trust:"
 SESSION_DENIED_TOOLS = ("Bash(git push:*)", "Bash(*--no-verify*)", "Bash(*PREPUSH_SKIP*)")
 
 
-def bg_start(argv: list[str], cwd: str, env: dict[str, str]) -> tuple[str | None, str | None]:
-    """(id, None) once `claude --bg` backgrounded the session, else (None, why)."""
+def bg_start(argv: list[str], cwd: str, env: dict[str, str]) -> tuple[str | None, str]:
+    """(id, "") once `claude --bg` backgrounded the session, else (None, why)."""
     try:
         r = process_runner().run(argv, cwd=cwd, env=env, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=120)
     except (OSError, subprocess.TimeoutExpired) as e:
         return None, f"failed ({e})"
     m = BG_STARTED.search(r.stdout + r.stderr)
     # refused: its stderr says why (stdout only when stderr is empty) -- the block's LAUNCH FAILED text (red_crash_launches)
-    return (m.group(1), None) if m else (None, f"exit {r.returncode}: {(r.stderr.strip() or r.stdout.strip())[-300:]}")
+    return (m.group(1), "") if m else (None, f"exit {r.returncode}: {(r.stderr.strip() or r.stdout.strip())[-300:]}")
 
 
 # CLAUDE RUNS FROM A DIRECTORY THAT EXISTS (2026-11-22 04:27Z, outside-gate owner, wrapper pid 3227): a wrapper's cwd is
@@ -238,11 +237,12 @@ def bg_turn(path: str | None) -> dict[str, Any]:
     since}. Cached on the file's size and mtime; empty for an unreadable one."""
     empty = {"final": "", "pending": [], "closed": False}
     try:
-        sig = (os.path.getsize(path), os.path.getmtime(path))
-    except (OSError, TypeError):
+        known = str(path)  # no transcript yet (None): "None" is no file, so the stat below fails and the turn reads empty
+        sig = (os.path.getsize(known), os.path.getmtime(known))
+    except OSError:
         return empty
     try:
-        return _bg_turn_at(path, sig)
+        return _bg_turn_at(known, sig)
     except OSError:
         return empty
 
@@ -302,7 +302,7 @@ def store_reauth():
     -- the processor's socket, never a vault prompt. The new token (also in os.environ), or None when there is no other
     one: the caller then ends, its leases released or revoked with `store auth failed`."""
     old = os.environ.pop("AGENTCTL_STORE_TOKEN", None)
-    _tokens.pop(token_ns(SHORT["movies"]), None)
+    token_cache.pop(token_ns(SHORT["movies"]), None)
     try:
         with no_vault():
             new = token(SHORT["movies"])

@@ -7,7 +7,7 @@ import os
 import subprocess
 import sys
 import time
-from typing import Callable, Iterator, Mapping, Optional
+from typing import Callable, Generator, Mapping, Optional
 
 
 # THE GOVERNED FAN-OUT (the owner, 2026-11-25: "fix structurally" -- load 103 on 18 cores while `gov status` said
@@ -148,7 +148,7 @@ def give_back(held: Optional[tuple[int, str]]) -> None:
 @contextlib.contextmanager
 def governed(job: str, want: int, label: str, cls: str = "suite", env: Optional[Mapping[str, str]] = None,
              wait: Optional[float] = None, run: Callable[..., "subprocess.CompletedProcess[bytes]"] = subprocess.run,
-             say: Callable[[str], object] = sys.stderr.write, floor: Optional[int] = None) -> Iterator[Fanout]:
+             say: Callable[[str], object] = sys.stderr.write, floor: Optional[int] = None) -> Generator[Fanout, None, None]:
     """A parallel runner's width for `want` workers, under a ticket of the governor for as long as it runs. floor: a
     pool that can run narrower (THE GRANTED WIDTH) -- never a time-bounded one, like the suite (its bound is set for its
     full width: granted 1 core at load 17, the pre-push suite would only time out)."""

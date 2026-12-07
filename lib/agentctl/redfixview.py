@@ -25,7 +25,7 @@ class FixPendingView:
                     f"{d.get('holder') or 'its holder'} keeps it until a {d.get('workflow')} run decides it{rec}",
                     f"fix-unproven {str(f.get('sha') or f.get('entry') or '')[:7]}")
         status = f.get("status")
-        reader = {"landed": self.fix_landed, RED_WAITS_ON: self.fix_waits_on, "verify": self.fix_verifying}.get(status)
+        reader = {"landed": self.fix_landed, RED_WAITS_ON: self.fix_waits_on, "verify": self.fix_verifying}.get(status or "")
         if reader:
             return reader(f)
         if status in FIX_OPEN:  # queued, not landed: nothing has tested it yet -- it holds the red

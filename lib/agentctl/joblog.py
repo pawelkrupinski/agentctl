@@ -61,7 +61,9 @@ def relevant_lines(log_text, tail, strong_jobs=None):
     """{job: [last `tail` relevant lines]} from `gh run view --log-failed` output (job<TAB>step<TAB>line).
     Strong markers (*** FAILED, [error], ::error::, assertion, exit code) win; plain fail/error words only when a job
     has none, and never from INFO/DEBUG log lines. strong_jobs, a set: the jobs with a STRONG line are added to it."""
-    strong, weak, follow = {}, {}, {}
+    strong: dict[str, list[str]] = {}
+    weak: dict[str, list[str]] = {}
+    follow: dict[str, int] = {}
     for job, line in log_entries(log_text):
         if follow.get(job):  # the 2 lines after a scalatest `*** FAILED ***` carry its reason
             follow[job] -= 1
@@ -74,7 +76,7 @@ def relevant_lines(log_text, tail, strong_jobs=None):
             {"strong": strong, "weak": weak}[kind].setdefault(job, []).append(line[:300])
     if strong_jobs is not None:
         strong_jobs.update(strong)
-    return {j: (strong.get(j) or weak.get(j))[-tail:] for j in set(strong) | set(weak)}
+    return {j: (strong.get(j) or weak.get(j) or [])[-tail:] for j in set(strong) | set(weak)}
 
 
 # A DRIFT / FLIP ROW'S RED IS ITS LISTINGS (2026-11-01): the first error line of a takes-drift row ("0 divergence(s) ... and
@@ -146,7 +148,7 @@ def fetch_job_log_api(o_r, job_id):
     with stderr. gh's escape-sequence refusal is a failed read, never the log (a 99-byte "log", 2026-11-19)."""
     env = forge_env(o_r)
     flag = [ESCAPE_FLAG]
-    for attempt in (1, 2, 3):
+    for _attempt in (1, 2, 3):
         r = process_runner().run(forge_argv(o_r, "api", *flag, f"repos/{o_r}/actions/jobs/{job_id}/logs"), capture_output=True,
                            text=True, env=env, timeout=300)
         if r.returncode == 0 and not ESCAPE_REFUSAL.match(r.stdout or ""):
@@ -189,7 +191,7 @@ def read_log(o_r, *args):
     the connection under load) raises with its stderr: never an empty log, which ci-why read as a 0-length one, INFRA
     (convergence #2473, run 3656: the takes-drift rows' flip failures handed to a diagnose-only fixer)."""
     env = forge_env(o_r)
-    for attempt in (1, 2):
+    for _attempt in (1, 2):
         r = process_runner().run(forge_argv(o_r, "run", "view", *args), capture_output=True, text=True, env=env, timeout=300)
         if r.returncode == 0:
             return r.stdout

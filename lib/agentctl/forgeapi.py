@@ -2,6 +2,8 @@
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
 import os
+import subprocess
+import urllib.parse
 from typing import Any
 from agentctl.procrunner import process_runner
 from agentctl.escalationtable import re
@@ -12,7 +14,7 @@ from agentctl.storeknobs import knob_gh_cli
 from agentctl.ghtally import gh_tally, gh_tally_shape
 from agentctl.netretry import net_run
 from agentctl.paths import state_root
-from agentctl.ghapp import ghapp_enabled, ghapp_token, urllib
+from agentctl.ghapp import ghapp_enabled, ghapp_token
 
 
 # ---------------------------------------------------------------- forge: the read side
@@ -62,7 +64,7 @@ def _split_response(text):
 
 
 def _gh_api_run(method: str, path: str, argv: list[str], env: dict[str, str],
-                body: object) -> "subprocess.CompletedProcess[Any]":
+                body: object) -> subprocess.CompletedProcess[Any]:
     """One `gh api` run: a GET tried again through a blip (net_run); a mutation never is -- it may have been done
     before the line broke."""
     kw: dict[str, Any] = dict(capture_output=True, text=True, env=env, timeout=API_TIMEOUT,
@@ -80,7 +82,7 @@ def _gh_api_argv(method: str, url: str, cached: Any, body: object) -> list[str]:
     return argv
 
 
-def _gh_api_read(url: str, r: "subprocess.CompletedProcess[Any]", cached: Any) -> Any:
+def _gh_api_read(url: str, r: subprocess.CompletedProcess[Any], cached: Any) -> Any:
     """A GET's answer: the cache's on a 304, else the body, kept with its ETag."""
     status, hdrs, text = _split_response(r.stdout)
     if status == 304 and cached is not None:
@@ -95,7 +97,7 @@ def _gh_api_read(url: str, r: "subprocess.CompletedProcess[Any]", cached: Any) -
     return out
 
 
-def _gh_api_once(o_r, method, path, params=None, body=None):
+def gh_api_once(o_r, method, path, params=None, body=None):
     url = f"repos/{o_r}/{path}" + ("?" + urllib.parse.urlencode(params) if params else "")
     cached = read_record(etag_path(url)) if method == "GET" else None
     argv = _gh_api_argv(method, url, cached, body)
@@ -108,14 +110,17 @@ def _gh_api_once(o_r, method, path, params=None, body=None):
     return json.loads(r.stdout) if r.stdout.strip() else None
 
 
-def _commit_time(o_r: Any, sha: Any) -> Any:
+def forge_commit_time(o_r: Any, sha: Any) -> Any:
     c = api(o_r, "GET", f"commits/{sha}") or {}
-    return parse_time(((c.get("commit") or {}).get("committer") or {}).get("date"))
+    date = ((c.get("commit") or {}).get("committer") or {}).get("date")
+    if not isinstance(date, str):
+        raise ForgeHTTPError(f"commits/{sha}: no committer date")
+    return parse_time(date)
 
 
 def api(o_r, method, path, params=None, body=None):
     """GitHub's REST API under repos/<o_r>/, through `gh api` (forge.py)."""
-    return _gh_api_once(o_r, method, path, params, body)
+    return gh_api_once(o_r, method, path, params, body)
 
 
 API_TIMEOUT = 60

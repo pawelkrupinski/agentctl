@@ -121,7 +121,7 @@ def red_crash_loop(store, it, upd, streak, t, same_cause=None):
     or (the deep tier crash-looped too) an owner block that clears itself. same_cause (crash_cause): every launch died
     at launch of one thing -- a deeper tier dies of it too, so the red goes straight to the harness block."""
     d = {**it["data"], **upd}
-    key, n = d["key"], len(streak)
+    n = len(streak)
     tail = red_crash_evidence(streak)
     mark = len(d.get("history") or [])
     tier = it["data"].get("tier")

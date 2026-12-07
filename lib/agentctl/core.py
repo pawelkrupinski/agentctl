@@ -4,11 +4,8 @@
 
 import os
 import shlex
-import stat
 import subprocess
 import sys
-import threading
-import time
 from typing import Any, Callable, Iterable, Mapping, Sequence, TypeVar
 from agentctl.procrunner import process_runner
 from agentctl.selfcode import TOOL_PATH
@@ -144,7 +141,8 @@ def spawn_detached(argv: list[str], **kw: Any) -> "subprocess.Popen[Any]":
     """agentctl's own background process (a processor, executor, watch, fixer wrapper, owner): marked
     AGENTCTL_DETACHED, so it never runs `secrets` (interactive_foreground) -- its token comes in its environment or from
     the processor's socket."""
-    kw["env"] = {**(kw.get("env") if kw.get("env") is not None else os.environ), "AGENTCTL_DETACHED": "1"}
+    given_env = kw.get("env")
+    kw["env"] = {**(os.environ if given_env is None else given_env), "AGENTCTL_DETACHED": "1"}
     runner = process_runner()
     p = runner.popen(argv, **kw)
     runner.detached.append(p)  # the runner that started it keeps it until a reap waits for it
@@ -235,4 +233,4 @@ def run_bounded(name: str, fn: Callable[[], Any], secs: float, threads: dict[str
     return not t.is_alive()
 
 
-_tokens: dict[str, str] = process_cache({})
+token_cache: dict[str, str] = process_cache({})

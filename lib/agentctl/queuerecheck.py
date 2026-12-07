@@ -274,10 +274,11 @@ class OverlapRead:
             return f"its {mode.lstrip('-')} cannot be read"
         both = mine & theirs
         if mode == "--lint-plan" and both and self.per_file_mode:
-            alone = [hook_query(self.hook, self.tree, PER_FILE_MODE, ps) for ps in (self.change_paths, self.landed_paths)]
-            if None in alone:
+            alone_change = hook_query(self.hook, self.tree, PER_FILE_MODE, self.change_paths)
+            alone_landed = hook_query(self.hook, self.tree, PER_FILE_MODE, self.landed_paths)
+            if alone_change is None or alone_landed is None:
                 return f"its {PER_FILE_MODE.lstrip('-')} cannot be read"
-            both -= set(alone[0]) & set(alone[1])  # PER-FILE LINTS: judged alone, a spec meets both sides only by a shared file or its code
+            both -= set(alone_change) & set(alone_landed)  # PER-FILE LINTS: judged alone, a spec meets both sides only by a shared file or its code
         return _reads_main(mode, both)
 
 

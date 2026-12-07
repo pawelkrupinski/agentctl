@@ -216,7 +216,7 @@ class DefaultClockTest(unittest.TestCase):
         """The guard: an agentctl module's `time.time()` (tests/test_wall_reads.py keeps production from one) reads the
         test clock; `clock.wall_epoch()` (a file's mtime lives on the wall) is the wall and is counted in
         harness.WALL_READS, so the family's remaining readers stay visible."""
-        import agentctl.core as core
+        import agentctl.livestream as core  # any module that reads the clock through `time`
         before = len(harness.WALL_READS)
         self.assertAlmostEqual(self.wall() - core.time.time(), harness.TEST_CLOCK_LAG, delta=5)
         self.assertEqual(len(harness.WALL_READS), before)

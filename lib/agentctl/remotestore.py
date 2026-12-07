@@ -99,7 +99,7 @@ def _raise_http_error(e: urllib.error.HTTPError, method: str, path: str, url: st
     if lacks_call(e.code, path, b if isinstance(b, dict) else {}):
         write_json_file(lacking_path(), {**read_json_file(lacking_path()), f"{url} {path}": t})
         raise StoreLacksCall(lacking_text(url, path)) from None
-    cls = store_errors().get(b.get("error"))
+    cls = store_errors().get(b.get("error", ""))
     if cls:
         raise cls(b.get("message") or "")
     if e.code in (500, 502, 503, 504):  # the tunnel, the service between restarts, a busy database (a 500: retried
@@ -113,7 +113,7 @@ def _raise_http_error(e: urllib.error.HTTPError, method: str, path: str, url: st
 def _remote_call(call: StoreCall) -> Callable[..., object]:
     """RemoteStore's method for one call of the table: Store's method of that name, over the API."""
     def method(self: "RemoteStore", *args: object, **kwargs: object) -> object:
-        return self._rpc(call, args, kwargs)
+        return self.rpc(call, args, kwargs)
     method.__name__ = method.__qualname__ = call.name
     method.__doc__ = f"Store.{call.name}({call.args.replace(' ', ', ')}) over the API ({call.kind}, since v{call.since})."
     return method
@@ -184,9 +184,11 @@ class RemoteStore(RemoteCalls):  # type: ignore[misc,valid-type]
             reason = getattr(e, "reason", e)
             raise _StoreTransient(f"{method} {path}: {e}", isinstance(reason, ConnectionRefusedError)) from None
 
-    def _rpc(self, call: StoreCall, args: tuple[object, ...], kwargs: dict[str, object]) -> object:
-        return self.call("POST", f"/v1/store/{call.name}", {"args": list(args), "kwargs": kwargs},
-                         safe=call.retry_safe)["result"]
+    def rpc(self, call: StoreCall, args: tuple[object, ...], kwargs: dict[str, object]) -> object:
+        answer = self.call("POST", f"/v1/store/{call.name}", {"args": list(args), "kwargs": kwargs}, safe=call.retry_safe)
+        if answer is None:
+            raise StoreUnavailable(f"POST /v1/store/{call.name}: an empty answer")
+        return answer["result"]
 
     def state(self):
         return self.call("GET", "/v1/state")

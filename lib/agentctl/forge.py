@@ -5,9 +5,7 @@
 import json
 import os
 import re
-import time
 import urllib.parse
-import urllib.request
 from typing import Any
 from agentctl.statefile import read_record
 from agentctl.clock import epoch_now
@@ -16,7 +14,7 @@ from agentctl.storeknobs import knob_runners_page_cache
 from agentctl.core import HOME, print_error, process_cache
 from agentctl.ghtally import gh_tally_shape
 from agentctl.netretry import net_run
-from agentctl.forgeapi import ForgeHTTPError, GH_CLI, _commit_time, _gh_api_once, api, forge_env
+from agentctl.forgeapi import ForgeHTTPError, GH_CLI, forge_commit_time, gh_api_once, api, forge_env
 
 
 GITHUB_WEB = "https://github.com"
@@ -266,14 +264,17 @@ def forge_branches(o_r, prefix=""):
             if not b["name"].startswith(prefix):
                 continue
             sha = b["commit"]["sha"]
-            out.append((b["name"], sha, _commit_time(o_r, sha)))
+            out.append((b["name"], sha, forge_commit_time(o_r, sha)))
         if len(bs) < per:
             return out
         page += 1
 
 
 def forge_branch_sha(o_r: str, name: str) -> str:
-    return str(api(o_r, "GET", f"branches/{urllib.parse.quote(name, safe='')}")["commit"]["sha"])
+    branch = api(o_r, "GET", f"branches/{urllib.parse.quote(name, safe='')}")
+    if branch is None:
+        raise ForgeHTTPError(f"branches/{name}: no answer")
+    return str(branch["commit"]["sha"])
 
 
 def forge_delete_branch(o_r: str, name: str) -> None:
@@ -290,7 +291,7 @@ def gh_json(o_r: str, *args: str) -> Any:
     # A bare `gh api repos/<o_r>/...` read is a GET: through api()'s conditional GET, free (304) when unchanged
     # (2026-11-10's tally: branch_exists, the retire reads and ci-why's commit reads sent no If-None-Match)
     if len(args) == 2 and args[0] == "api" and args[1].startswith(f"repos/{o_r}/"):
-        return _gh_api_once(o_r, "GET", args[1][len(f"repos/{o_r}/"):])
+        return gh_api_once(o_r, "GET", args[1][len(f"repos/{o_r}/"):])
     env = forge_env(o_r, kind="gh " + " ".join(gh_tally_shape(a) for a in args[:3]))
     r = net_run(f"gh {' '.join(args[:3])}", forge_argv(o_r, *args), capture_output=True, text=True, env=env,
                 timeout=GH_JSON_TIMEOUT)

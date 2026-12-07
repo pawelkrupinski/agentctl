@@ -11,7 +11,6 @@ from agentctl.repos import RED_PRIMARY
 from agentctl.lander import commit_key, lander_name
 from agentctl.landerindex import lander_index, lander_of_commit, lander_records
 import re
-import time
 from typing import Any
 from agentctl.revertnotes import REVERT_OPEN
 from agentctl.revertnotes import revert_texts

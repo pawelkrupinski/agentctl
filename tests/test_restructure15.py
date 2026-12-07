@@ -162,7 +162,7 @@ class GhApiOnceTest(unittest.TestCase):
         def run(A):
             def go(*a):
                 try:
-                    return A._gh_api_once(*a)
+                    return A.gh_api_once(*a)
                 except A.ForgeHTTPError as e:
                     return "ForgeHTTPError " + str(e)
             return go

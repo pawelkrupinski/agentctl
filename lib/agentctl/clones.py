@@ -2,7 +2,7 @@
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
 import os
-from typing import IO, Any, Generator, Iterator
+from typing import IO, Any, Generator
 import re
 import contextlib
 import fcntl
@@ -91,7 +91,7 @@ def fetch_main(repo: str) -> Any:
 
 
 @contextlib.contextmanager
-def clone_gated(repo: str) -> Iterator[tuple[IO[str], IO[str]]]:
+def clone_gated(repo: str) -> Generator[tuple[IO[str], IO[str]], None, None]:
     """The clone's two lock files, open, the gate taken exclusive (its holder releases it: fcntl.LOCK_UN): (gate, lock)."""
     os.makedirs(os.path.dirname(clone_side(repo, "x")), exist_ok=True)
     with open(clone_side(repo, "clone-gate.lock"), "a+") as gate, open(clone_side(repo, "clone.lock"), "a+") as lk:
@@ -124,7 +124,7 @@ def clone_exclusive(repo: str, wait: float | None = None) -> Generator[bool, Non
 
 
 @contextlib.contextmanager
-def clone_shared(repo: str, holding: CloneHold = CloneHold.NOT_HELD) -> Iterator[CloneHold]:
+def clone_shared(repo: str, holding: CloneHold = CloneHold.NOT_HELD) -> Generator[CloneHold, None, None]:
     """Use the clone: shared under its lock (the swap takes it exclusive), yielding HELD for the frames below to pass on.
     A no-op where it never heals, and where the caller passes holding=HELD (its own hold, nested)."""
     if holding is CloneHold.HELD or not heal_enabled(repo):

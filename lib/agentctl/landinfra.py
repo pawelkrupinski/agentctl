@@ -22,7 +22,7 @@ def requeue_as_infra(repo: str, head: str, out: str, why: str, reason: str, fiel
     if submit_ref(repo, d, e):
         ChangeRecords(store, d).save(e)
     requeue_infra(store, d, e, why, clock.time(), reason=reason, detail=out, repo=repo, inbox=inbox)
-    e = ChangeRecords(store, d).get(e["id"]) or e
+    e = ChangeRecords(store, d).get(str(e["id"])) or e
     left = max(0, int((float(e.get("retry_after") or clock.time()) - clock.time()) // 60))
     print(f"QUEUED {e['id']} ({head[:10]}): infra, not a known red -- {why}; checked again in {left} min; "
           f"{queued_tail()}", flush=True)

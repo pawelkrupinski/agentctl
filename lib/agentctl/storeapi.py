@@ -208,9 +208,9 @@ class StoreApiEndpoint(BaseHTTPRequestHandler):
     def do_POST(self) -> Any:
         self._go("POST")
 
-    def log_message(self, fmt: Any, *args: Any) -> Any:  # the journal gets one line per non-2xx answer only
+    def log_message(self, format: str, *args: Any) -> None:  # the journal gets one line per non-2xx answer only
         if args and str(args[1] if len(args) > 1 else "").startswith(("4", "5")):
-            sys.stderr.write("agentctl-store: %s\n" % (fmt % args))
+            sys.stderr.write("agentctl-store: %s\n" % (format % args))
 
 
 def store_server(api, host, port):

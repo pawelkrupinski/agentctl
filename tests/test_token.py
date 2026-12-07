@@ -23,9 +23,9 @@ class TokenResolutionTest(Base):
         self.sock_dir = tempfile.mkdtemp(dir=os.environ["AGENTCTL_TEST_RUN_SOCK"], prefix="s-")
         self.saved["AGENTCTL_SOCK_DIR"] = os.environ.get("AGENTCTL_SOCK_DIR")
         os.environ["AGENTCTL_SOCK_DIR"] = self.sock_dir
-        self.saved_fb, self.saved_cache, self.saved_reds = A.SECRETS_FALLBACKS, dict(A._tokens), os.environ.get("AGENTCTL_REDS_DIR")
+        self.saved_fb, self.saved_cache, self.saved_reds = A.SECRETS_FALLBACKS, dict(A.token_cache), os.environ.get("AGENTCTL_REDS_DIR")
         os.environ["AGENTCTL_REDS_DIR"] = os.path.join(self.tmp.name, "reds")
-        A._tokens.clear()
+        A.token_cache.clear()
         A.SECRETS_FALLBACKS = ()
         os.environ["PATH"] = "/usr/bin:/bin"  # no `secrets`
         self.saved["AGENTCTL_INTERACTIVE"] = os.environ.get("AGENTCTL_INTERACTIVE")
@@ -34,9 +34,9 @@ class TokenResolutionTest(Base):
     def tearDown(self):
         self.doCleanups()  # the served drop closes first: a hand-off it took must land before the environment is restored
         A.SECRETS_FALLBACKS = self.saved_fb
-        A._tokens.clear()
-        A._tokens.update(self.saved_cache)
-        A._IN_PROCESSOR[0] = False
+        A.token_cache.clear()
+        A.token_cache.update(self.saved_cache)
+        A.IN_PROCESSOR[0] = False
         for k, v in list(self.saved.items()) + [("AGENTCTL_REDS_DIR", self.saved_reds)]:
             os.environ.pop(k, None) if v is None else os.environ.__setitem__(k, v)
         super().tearDown()
@@ -76,7 +76,7 @@ class TokenResolutionTest(Base):
             A.token(MOVIES)
         self.assertIn("not an interactive foreground run", str(cm.exception))
         self.assertFalse(os.path.exists(marker))
-        A._IN_PROCESSOR[0] = True
+        A.IN_PROCESSOR[0] = True
         os.environ["AGENTCTL_INTERACTIVE"] = "1"
         with self.assertRaises(A.NoToken):
             A.token(MOVIES)
@@ -98,8 +98,8 @@ class TokenResolutionTest(Base):
         os.environ.pop("AGENTCTL_DETACHED")
         self.assertEqual(A.token(MOVIES), "vault-token-0123456789")
         self.assertTrue(os.path.exists(marker))
-        A._tokens.clear()
-        A._IN_PROCESSOR[0] = True
+        A.token_cache.clear()
+        A.IN_PROCESSOR[0] = True
         with self.assertRaises(A.NoToken):
             A.token(MOVIES)  # the processor: never, in a Claude session or not
 
@@ -137,9 +137,9 @@ class TokenResolutionTest(Base):
 
     def test_the_processor_never_asks_its_own_socket(self):
         self.serve()
-        A._IN_PROCESSOR[0] = True
+        A.IN_PROCESSOR[0] = True
         self.assertIsNone(A.token_from_processor(MOVIES))
-        A._IN_PROCESSOR[0] = False
+        A.IN_PROCESSOR[0] = False
         self.assertEqual(A.token_from_processor(MOVIES), TOK)
 
     def test_no_source_fails_closed_naming_the_cause_with_one_inbox_entry(self):

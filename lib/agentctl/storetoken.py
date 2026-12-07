@@ -3,14 +3,13 @@
 
 import contextlib
 import os
-import re
 import sys
 from typing import Any
 from agentctl.clock import epoch_now
-from agentctl.storeknobs import TOKEN_MISSING_SUMMARY, knob_token_summary
+from agentctl.storeknobs import knob_token_summary
 from agentctl.blameknobs import knob_no_secrets
 from agentctl.fixerknobs import knob_detached, knob_interactive
-from agentctl.core import HOME, _tokens, print_error, on_ci_runner, process_cache, run_cmd
+from agentctl.core import HOME, token_cache, print_error, on_ci_runner, process_cache, run_cmd
 from agentctl.tokenerrors import NoReadAccess, NoToken
 from agentctl.ghapp import ghapp_config, ghapp_enabled, ghapp_token
 from agentctl.repos import slug
@@ -26,7 +25,7 @@ def token_ns(o_r):
 SECRETS_FALLBACKS = (os.path.join(HOME, ".local", "bin", "secrets"), "/opt/homebrew/bin/secrets", "/usr/local/bin/secrets")
 
 
-_IN_PROCESSOR = [False]  # the processor serves the socket itself: it must never ask it
+IN_PROCESSOR = [False]  # the processor serves the socket itself: it must never ask it
 
 
 _NO_VAULT = [False]  # inside no_vault(): `secrets` is never run, whoever runs this
@@ -58,7 +57,7 @@ def interactive_foreground():
     CLAUDE_CODE_SESSION_ID: the session's processes are the ones its vault unlock answers -- 2026-10-30: agents' `land`
     failed NoToken and had to be wrapped in `secrets run <ns> <key> --`). Never the processor, a launchd
     job, or anything agentctl started in the background (spawn_detached marks it AGENTCTL_DETACHED)."""
-    if _IN_PROCESSOR[0] or _NO_VAULT[0] or knob_no_secrets() or knob_detached():
+    if IN_PROCESSOR[0] or _NO_VAULT[0] or knob_no_secrets() or knob_detached():
         return False
     if knob_interactive():
         return True
@@ -72,8 +71,7 @@ def interactive_foreground():
 
 def token_from_processor(o_r: str) -> str | None:
     """Ask the always-on processor (private 0600 socket, same uid) for the token it holds. None when it is not there."""
-    import socket
-    if _IN_PROCESSOR[0] or token_ns(o_r) != "movies":
+    if IN_PROCESSOR[0] or token_ns(o_r) != "movies":
         return None
     try:
         path = processor_sock()
@@ -90,7 +88,7 @@ def seed_processor(tok: str) -> None:
     TOKEN HAND-OFF): any command allowed to run `secrets` -- an agent's ci-why or inbox in its Claude Code session, not
     only `land status` -- re-seeds a processor a restart left tokenless (2026-11-15: tokenless 16:58-18:36). Never
     fatal, never in the processor itself."""
-    if _IN_PROCESSOR[0]:
+    if IN_PROCESSOR[0]:
         return
     try:
         path = processor_sock()
@@ -176,10 +174,10 @@ def token(o_r):
         if _token_missing:
             token_back(ns)
         return os.environ[token_env_name(o_r)]
-    if ns not in _tokens:
-        _tokens[ns] = fetch_token(o_r, ns)
+    if ns not in token_cache:
+        token_cache[ns] = fetch_token(o_r, ns)
         token_back(ns)
-    return _tokens[ns]
+    return token_cache[ns]
 
 
 def take_token_notes() -> list[tuple[str, str]]:
@@ -236,7 +234,7 @@ def token_env(o_r, env=None):
     env = dict(os.environ if env is None else env)
     if ghapp_enabled():
         try:
-            env["GH_TOKEN"] = ghapp_token(o_r)
+            env["GH_TOKEN"] = str(ghapp_token(o_r))
         except (Exception, SystemExit) as e:
             print_error(f"no GitHub App token for {o_r} ({str(e)[:160]}); the command runs on its own auth")
     elif store_credential(o_r):

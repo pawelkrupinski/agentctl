@@ -8,7 +8,7 @@ from agentctl.repos import gated_repo, slug
 from agentctl.cistate import ci_state_load
 from agentctl.redblock import gate_unread_spell
 from agentctl.localrecheck import recheck_local
-from agentctl.redtick import _red_lock, red_tick
+from agentctl.redtick import red_lock, red_tick
 from agentctl.redtickothers import red_tick_others
 
 
@@ -17,7 +17,7 @@ def red_tick_repo(repo, store, registry, snap=None, dispatch=False, *, blocker, 
     o_r = slug(repo)
     if not gated_repo(o_r):
         return []
-    with _red_lock:
+    with red_lock:
         ran_at["red tick"] = clock.time()
         recheck_local(repo, wait=False, machine=machine, threads=bounded, inbox=inbox)
 

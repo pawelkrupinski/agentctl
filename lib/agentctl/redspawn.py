@@ -13,7 +13,7 @@ from agentctl.ports import InboxSink
 
 def _spawn_facts(o_r: str, pic: dict[str, Any], extra: Any) -> dict[str, Any]:
     """The red's facts a fixer or the revert fallback is started with, the run's other reds' jobs under the same fixer."""
-    u = {"workflow": pic["workflow"], "job": pic.get("job"), "jobs": pic.get("jobs"), "kind": pic.get("kind") or "test",
+    u: dict[str, Any] = {"workflow": pic["workflow"], "job": pic.get("job"), "jobs": pic.get("jobs"), "kind": pic.get("kind") or "test",
          "line": pic.get("line"), "run": pic.get("run") or {}, "refuted": pic.get("refuted"), "predicts": pic.get("predicts"),
          "flake": pic.get("red_kind") == "flake", "diagnosis": pic.get("diagnosis"), "key": pic["key"],
          "names": set(pic.get("names") or []), "prior_work": pic.get("prior_work"), "old_note": pic.get("old_note"),

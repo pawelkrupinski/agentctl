@@ -51,7 +51,7 @@ def worktree_activity(repo, wt, entries=()):
     return max(beats)
 
 
-def _author_liveness(repo: Any, by_wt: Any, t: Any) -> Any:
+def author_liveness(repo: Any, by_wt: Any, t: Any) -> Any:
     """by_wt's authors with their pids, activity and liveness (an agent process alive and active lately) filled in."""
     entries = attempt(inbox_entries, [], catch=(OSError,))
     running = agent_pids_in(list(by_wt))

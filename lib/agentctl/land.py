@@ -3,16 +3,15 @@
 
 import os
 import re
-import time
 import contextlib
 import json
-from typing import Any, Iterator
+from typing import Any, Generator
 from agentctl.clock import Clock
 from agentctl.queueknobs import (
     knob_land_lease_max, knob_land_lease_ttl, knob_land_lock_timeout, knob_land_wait_report_min)
 from agentctl.core import git, print_error
 from agentctl.repos import slug
-from agentctl.leases import LeaseHold, _landing
+from agentctl.leases import LeaseHold, landing_lease_hold
 
 
 def land_lease_name(repo: str) -> str:
@@ -33,7 +32,7 @@ def land_lease_hold(repo: str, store: Any) -> LeaseHold:
 
 
 @contextlib.contextmanager
-def land_lock(repo: str, clock: Clock, store: Any) -> Iterator[bool]:
+def land_lock(repo: str, clock: Clock, store: Any) -> Generator[bool, None, None]:
     """Hold the repository's landing lease, waiting for it (LAND_LOCK_TIMEOUT s at most) with a line saying who holds
     it and doing what, repeated every LAND_WAIT_REPORT_MIN minutes. Yields True when held, False when the wait timed
     out."""
@@ -46,7 +45,7 @@ def land_lock(repo: str, clock: Clock, store: Any) -> Iterator[bool]:
 
 
 @contextlib.contextmanager
-def land_lock_if_free(repo: str, store: Any) -> Iterator[bool]:
+def land_lock_if_free(repo: str, store: Any) -> Generator[bool, None, None]:
     """The landing lease when it is free now, else False: the tick's pushes, where busy now is tried again next tick
     (never a tick held for hours)."""
     h = land_lease_hold(repo, store)
@@ -79,12 +78,12 @@ def waited_for_lease(h: LeaseHold, clock: Clock) -> bool:
 
 
 @contextlib.contextmanager
-def holding_land_lease(h: LeaseHold) -> Iterator[None]:
-    _landing[0] = h
+def holding_land_lease(h: LeaseHold) -> Generator[None, None, None]:
+    landing_lease_hold[0] = h
     try:
         yield
     finally:
-        _landing[0] = None
+        landing_lease_hold[0] = None
         h.release()
 
 

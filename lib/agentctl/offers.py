@@ -33,9 +33,12 @@ class OfferTable(LeaseTable):
                           (kind, lease, tier, priority, deadline, json.dumps(picture), r["id"]))
                 oid = r["id"]
             else:
-                oid = c.execute("INSERT INTO offers (kind, item, lease, tier, priority, deadline, picture, opened_at) "
-                                "VALUES (?,?,?,?,?,?,?,?)", (kind, item, lease, tier, priority, deadline,
-                                                             json.dumps(picture), self.clock())).lastrowid
+                inserted = c.execute("INSERT INTO offers (kind, item, lease, tier, priority, deadline, picture, opened_at) "
+                                     "VALUES (?,?,?,?,?,?,?,?)", (kind, item, lease, tier, priority, deadline,
+                                                                  json.dumps(picture), self.clock())).lastrowid
+                if inserted is None:
+                    raise RuntimeError("sqlite gave no row id for the offer it inserted")
+                oid = inserted
             c.execute("COMMIT")
             return int(oid)
         finally:

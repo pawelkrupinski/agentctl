@@ -3,7 +3,7 @@
 
 from agentctl.caches import StatusMemos
 from agentctl.clock import epoch_now, wall_epoch
-from typing import Any
+from typing import IO, Any
 import json
 import os
 import re
@@ -51,7 +51,7 @@ LIVE_KEEP = ("type", "subtype", "timestamp", "uuid", "isMeta", "isSidechain", "i
              "operation", "attachment", "agentId", "toolUseID")
 
 
-_live_streams = threading.BoundedSemaphore(LIVE_STREAMS)
+live_streams = threading.BoundedSemaphore(LIVE_STREAMS)
 
 
 # MASKING (conservative: only what looks like a credential): known token shapes, PEM private keys, the value of a
@@ -143,12 +143,15 @@ class LiveTail:
 
     def __init__(self, path, offset=0, chunk=LIVE_CHUNK, line_max=LIVE_LINE_MAX):
         self.path, self.offset, self.chunk, self.line_max = path, max(0, int(offset)), chunk, line_max
-        self.f, self.ino, self.buf, self.skip = None, None, b"", 0
+        self.f: IO[bytes] | None = None
+        self.ino: tuple[int, int] | None = None
+        self.buf, self.skip = b"", 0
 
-    def _open(self):
-        self.f = open(self.path, "rb")
-        st = os.fstat(self.f.fileno())
+    def _open(self) -> IO[bytes]:
+        f = self.f = open(self.path, "rb")
+        st = os.fstat(f.fileno())
         self.ino = (st.st_dev, st.st_ino)
+        return f
 
     def close(self):
         if self.f:
@@ -164,26 +167,26 @@ class LiveTail:
         st = attempt(lambda: os.stat(self.path), None, catch=(OSError,))
         if self.f is None and st is None:
             return [], None, False
-        reset = self._follow(st)
+        f, reset = self._follow(st)
         pos = self.offset + len(self.buf) + self.skip
-        if os.fstat(self.f.fileno()).st_size < pos:
+        if os.fstat(f.fileno()).st_size < pos:
             self._restart()
             reset, pos = reset or "truncated", 0
-        self.f.seek(pos)
-        out = self._lines(self.f.read(self.chunk))
-        return out, reset, pos + self.chunk <= os.fstat(self.f.fileno()).st_size
+        f.seek(pos)
+        out = self._lines(f.read(self.chunk))
+        return out, reset, pos + self.chunk <= os.fstat(f.fileno()).st_size
 
-    def _follow(self, st: Any) -> Any:
-        """Open the file (st: its stat now) on the first look; a file replaced by another is opened again from 0
-        ("rotated"). The reset to report, or None."""
+    def _follow(self, st: Any) -> tuple[IO[bytes], str | None]:
+        """The open file (st: its stat now), opened on the first look; a file replaced by another is opened again from 0
+        ("rotated"). With the reset to report, or None."""
         if self.f is None:
-            self._open()
-        elif st is not None and (st.st_dev, st.st_ino) != self.ino:
+            return self._open(), None
+        if st is not None and (st.st_dev, st.st_ino) != self.ino:
             self.close()
-            self._open()
+            f = self._open()
             self._restart()
-            return "rotated"
-        return None
+            return f, "rotated"
+        return self.f, None
 
     def _lines(self, data: Any) -> Any:
         """[(end offset, line)] of the complete lines of data, the rest held in buf (or counted in skip once it is over line_max)."""
@@ -256,7 +259,8 @@ class LiveStream:
     """One stream of an agent's transcript: its tail, what is known of the agent (info), the frames of each step."""
 
     def __init__(self, e: Any, start: Any, write: Any, ping: Any, memos: StatusMemos) -> None:
-        self.e, self.write, self.ping, self.memos = e, write, ping, memos
+        self.e: dict[str, Any] = e
+        self.write, self.ping, self.memos = write, ping, memos
         self.tail = LiveTail(e["transcript"], start)
         self.info = _blank_info()
         if start:

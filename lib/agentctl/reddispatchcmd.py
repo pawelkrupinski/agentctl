@@ -25,7 +25,7 @@ def red_cmd_dispatch(a: Any, st: Any, o_r: Any, *, runs: RunsReader, blocker: di
         return 1
     for it in items:
         offer_by_hand(st, it)
-    repo = scan_repo_for(o_r, getattr(a, "repo", None) and os.path.abspath(a.repo))
+    repo = scan_repo_for(o_r, os.path.abspath(a.repo) if getattr(a, "repo", None) else None)
     lines = red_dispatcher(st, o_r, repo, st.clock(), blocker, inbox=inbox)
     print("\n".join(lines) if lines else "\n".join(
         not_dispatched_why(it, st.offer_of(f"red:{it['id']}")) for it in items))

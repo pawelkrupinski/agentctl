@@ -8,7 +8,7 @@ from agentctl.core import print_error, git
 from agentctl.allowedpaths import allowed_path
 from agentctl.runowners import worktree_holding
 from agentctl.gitrepo import commit_known
-from agentctl.authorliveness import _author_liveness
+from agentctl.authorliveness import author_liveness
 
 
 def _green_older_than(runs: Any, rid: Any) -> Any:
@@ -97,4 +97,4 @@ def red_authors(repo, store, u, now_=None):
     commits = red_commits(repo, u)
     if not repo or not commits:
         return []
-    return _author_liveness(repo, _by_worktree(commits, _commit_owners(repo, store, commits)), t)
+    return author_liveness(repo, _by_worktree(commits, _commit_owners(repo, store, commits)), t)

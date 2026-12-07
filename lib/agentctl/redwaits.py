@@ -3,7 +3,6 @@
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
 from typing import Any
-import re
 from agentctl.statemachines import is_terminal
 from agentctl.timefmt import iso_at, parse_time
 from agentctl.core import SHORT, attempt
@@ -99,7 +98,7 @@ def red_waits_on_step(store: Any, it: dict[str, Any], f: dict[str, Any], repo: A
     """A fix-pending red waiting on another red's commit (RED_WAITS_ON, above): resolved, or left waiting."""
     d = it["data"]
     sha, other = f.get("sha") or "", f.get("red")
-    o = red_of_key(store, other)
+    o = red_of_key(store, other or "")
     landed = _waits_on_landed(store, it, sha, other, ((o or {}).get("data") or {}).get("fix") or {}, repo, t)
     if landed:
         return landed

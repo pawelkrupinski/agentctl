@@ -2,8 +2,6 @@
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
 import json
-import urllib.error
-import urllib.request
 from typing import Any
 from agentctl.conditionregistry import ConditionRegistry
 from agentctl.statefile import read_json_file, unlink_file, write_json_file

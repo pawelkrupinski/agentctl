@@ -35,16 +35,18 @@ class Stash:
     """A NAMED stash (git's stash list is shared by every worktree of a clone): found again by its own sha, never by
     position, and restored exactly once."""
 
-    def __init__(self, repo):
-        self.repo, self.name, self.sha = repo, f"agentctl-land-{os.getpid()}-{int(epoch_now())}", None
+    def __init__(self, repo: str) -> None:
+        self.repo, self.name = repo, f"agentctl-land-{os.getpid()}-{int(epoch_now())}"
+        self.sha: str | None = None
 
-    def save(self):
+    def save(self) -> str:
+        """Stash the work tree under this name: the stash's sha."""
         git(self.repo, "stash", "push", "--include-untracked", "-m", self.name)
         for line in git(self.repo, "stash", "list", "--format=%H %gs").splitlines():
             sha, _, msg = line.partition(" ")
             if msg.endswith(self.name):
                 self.sha = sha
-                return
+                return sha
         raise RuntimeError(f"stash {self.name} not found after saving it")
 
     def restore(self):

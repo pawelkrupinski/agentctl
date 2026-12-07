@@ -24,7 +24,7 @@ def red_targets(store: Any, o_r: Any, target: Any, create: Any = True, *, runs: 
     hits = [h for h in red_item_of_run(store, t) if red_repo_of(h["data"]) == mine]
     if hits or not create:
         return hits
-    name, r, units = red_run_units(o_r, t, runs=runs)
+    _name, _r, units = red_run_units(o_r, t, runs=runs)
     out = []
     for key, ob in red_obs_for(o_r, red_obs_of_units(units)).items():
         it = active.get(key) or red_open(store, ob, None, store.clock(), o_r)

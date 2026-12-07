@@ -88,8 +88,9 @@ def _failed_step_details(lines: list[str]) -> dict[str, list[str]]:
     for line in lines:
         m = PRECHECK_STEP_FAIL.match(line)
         if m:
-            step = m.group(1)
-            details.setdefault(step, [])
+            name: str = m.group(1)
+            step = name
+            details.setdefault(name, [])
         elif step and line.startswith((" ", "\t")):
             details[step].append(line[4:] if line.startswith("    ") else line.strip())
         else:

@@ -11,10 +11,8 @@
 # red's fixer is at work on it, which its text then says first (redcover.py; escalationtable.py RED-COVERED).
 
 from functools import partial
-import json
 import os
 import re
-import time
 from typing import Any, Callable
 from agentctl.statefile import read_record, write_json
 from agentctl.timefmt import iso_epoch

@@ -61,7 +61,7 @@ def watch_look(repo, sha, o_r, flows, done, pushed_at, since, now_, on_run=None,
     Returns {kind: (run id, status, updatedAt)} of the runs followed (the stall judge's state)."""
     conv_start = knob_watch_conv_start()
     seen = {}
-    for kind, (name, wfile) in flows.items():
+    for kind, (_name, wfile) in flows.items():
         if kind in done:
             continue
         run = _pick_run(repo, sha, o_r, kind, wfile, pushed_at, runs=runs)

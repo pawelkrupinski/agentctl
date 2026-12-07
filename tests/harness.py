@@ -16,7 +16,7 @@ No test depends on the machine it runs on (docs/simplification-2026-10.md, Agent
   tests/fake_clock.py FakeClock (or a store on a fake clock) and wires a tests/fake_runner.py FakeRunner, never patches
   the time or subprocess module (a faked stdlib sleep once reached subprocess's own wait: 82fdc89). Every test starts
   and ends with the real runner wired (a forgotten restore cannot leak into the next test), and a test that leaves the
-  stdlib's time or subprocess patched fails. agentctl's process-wide flags (_IN_PROCESSOR, the token cache) are reset
+  stdlib's time or subprocess patched fails. agentctl's process-wide flags (IN_PROCESSOR, the token cache) are reset
   per test too: a leaked processor flag failed test_token at random.
 - ONE TIME ZONE: TZ is HARNESS_ZONE, a fixed POSIX zone (UTC+1, no DST, no tzdata), whatever the machine's. The
   expectations are recorded on the CET laptop and checked on UTC runners: a local wall time's epoch or a local-time
@@ -344,11 +344,11 @@ def _reset_process_state():
     _install_default_clock()
     _CASE_CONTEXT.clear()
     for mod in _agentctl_modules():
-        for name in ("_IN_PROCESSOR", "_NO_VAULT"):
+        for name in ("IN_PROCESSOR", "_NO_VAULT"):
             flag = mod.__dict__.get(name)
             if isinstance(flag, list) and flag:
                 flag[0] = False
-        toks = mod.__dict__.get("_tokens")
+        toks = mod.__dict__.get("token_cache")
         if isinstance(toks, dict):
             toks.clear()
         # every part's process-wide cache (core.process_cache), for every test -- not only Base's: a FakeForge test once

@@ -1,7 +1,6 @@
 # agentctl, part `fixerprompt`: the red fixer's prompt, put together: the brief, the task, the notes
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
-import re
 from typing import Any
 from agentctl.fixerknobs import FIXER_UNLANDED_NUDGE
 from agentctl.core import remote

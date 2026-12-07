@@ -95,7 +95,7 @@ def blame_decision(b: dict[str, Any] | None) -> tuple[str | None, str]:
     st = (b or {}).get("state")
     if st == "probing":
         return None, "deciding the culprit"
-    if st != "confirmed":
+    if b is None or st != "confirmed":
         return "fixer", (b or {}).get("why") or "no culprit"
     g = b["groups"][b["culprit"]]
     if not g.get("change") or not (g.get("lander") or {}).get("session"):

@@ -21,7 +21,7 @@ def workflow_settled(d: Any) -> bool:
 def workflow_rename(d: Any, name: Any, run: Any, at: Any) -> dict[str, Any]:
     """The update marking red data d named: renamed to `name` (the run's workflow file's) with a history line when
     that differs from the workflow it carries."""
-    upd = {"workflow_named": True}
+    upd: dict[str, Any] = {"workflow_named": True}
     if name and name != d.get("workflow"):
         upd["workflow"] = name
         upd["history"] = (d.get("history") or []) + [{"at": at, "holder": None,

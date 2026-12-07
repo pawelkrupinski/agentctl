@@ -105,7 +105,7 @@ Left, with the decision each takes when its callers are visited:
 
 | memo | decision |
 |---|---|
-| `onmain._carried`, `gating._gating_rows` (the `(repo, sha)` rows), `gating._flow_files` / `_flow_meta` | content-addressed: a pure memo (as above) once the function is split so the memo holds only the sha-keyed read; their other entries (`("api", o_r)`, `("names", o_r)`: a TTL; the single-slot `.clear()`) are not pure and stay with the commit-graph reader below |
+| `onmain._carried`, `gating._gating_rows` (the `(repo, sha)` rows), `gating._flow_files` / `flow_meta` | content-addressed: a pure memo (as above) once the function is split so the memo holds only the sha-keyed read; their other entries (`("api", o_r)`, `("names", o_r)`: a TTL; the single-slot `.clear()`) are not pure and stay with the commit-graph reader below |
 | `onmain._fetched`, `_api_seen` | a clock and a fetch's "when": the commit-graph reader object (`gitrepo.GitRepo`'s sibling, built once by cli), which owns the clone's fetch throttle |
 | `generated._generated_slugs`, `forge._workflow_names`, `repos._red_repos_cache`, `redrepos._families_cache`, `configfile` memos | config the process reads once (a repo's slug, the repos file, the config files, keyed by mtime): the honest home is a `Config` / repo-table reader object built once at cli; callers take it when visited. Not a pure memo: the file changes under the process (mtime key) and dropping the memo repeats the "unreadable" line on every call |
 | `allowedpaths._skipped_paths`, `laptoprole._laptop_role_seen`, `redepisode.episode_unread` | a "said once" / a result read back: `Caches` fields, once the call tree (`gate_red_units`, `queue_facts`: 18 test call sites, 40+ callers) takes the parameter |

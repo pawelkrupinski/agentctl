@@ -44,6 +44,8 @@ def land_loop(repo, main_ref, sh, log_path, a, clock, store, *, fix_replay_proof
         rc, head, reds = land_synced(repo, main_ref, sh, a, clock, store, log_path, fix_replay_proofs=fix_replay_proofs, missing_row_said=missing_row_said, production=production, runs=runs, tick_facts=tick_facts, inbox=inbox)
         if rc is not None:
             return rc
+        if head is None:
+            raise RuntimeError("land_synced answered neither an exit code nor a head")
         rc = land_check_first(repo, main_ref, log_path, a, clock, store, attempt, head, reds, fix_replay_proofs=fix_replay_proofs, machine=machine, missing_row_said=missing_row_said, never_green_at=never_green_at, production=production, retired=retired, runs=runs, tick_facts=tick_facts, inbox=inbox)
         if rc is not None:
             return rc

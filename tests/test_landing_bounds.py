@@ -96,7 +96,7 @@ class LeaseTest(unittest.TestCase):
         st = A.Store(path=os.path.join(d, "store.db"), clock=A.wall_epoch)  # a real wait: the lease lapses on the wall
         h = A.LeaseHold("land/x", 2, 300, store=st)
         self.assertTrue(h.acquire())
-        A._landing[0] = h
+        A.landing_lease_hold[0] = h
         script = os.path.join(d, "push.sh")
         with open(script, "w") as f:
             f.write("#!/bin/sh\necho 'Connection to localhost closed by remote host.'\nexec sleep 300\n")
@@ -105,7 +105,7 @@ class LeaseTest(unittest.TestCase):
             t0 = time.monotonic()
             rc, _out = A.run_watched([script], d, dict(os.environ), os.path.join(d, "log"), "push", stall=600)
         finally:
-            A._landing[0] = None
+            A.landing_lease_hold[0] = None
             h.release()
         self.assertIsNone(rc)  # the lease lapsed (no progress): its group ended, long before the stall bound
         self.assertLess(time.monotonic() - t0, 60)
@@ -144,7 +144,7 @@ class PushHookTest(unittest.TestCase):
         st = A.Store(path=os.path.join(d, "store.db"), clock=clock.now)
         h = A.LeaseHold("land/x", 2, 300, store=st)
         self.assertTrue(h.acquire())
-        A._landing[0] = h
+        A.landing_lease_hold[0] = h
         try:
             rc, out = A.run_watched([self.hook_push(d, 0, hook_body=wait_for(gate))], d, dict(os.environ),
                                     os.path.join(d, "log"), "push", stall=3, wall=120, hook_stall=60, clock=clock.now,
@@ -154,7 +154,7 @@ class PushHookTest(unittest.TestCase):
             self.assertEqual(h.renew("after"), "ok", "the landing lease is still this lander's")
             self.assertGreater(clock.now() - 1000.0, 2 * 2, "quiet past twice the lease's TTL")
         finally:
-            A._landing[0] = None
+            A.landing_lease_hold[0] = None
             h.release()
 
     def test_a_transport_hanging_after_the_hook_still_loses_the_lease(self):
@@ -162,13 +162,13 @@ class PushHookTest(unittest.TestCase):
         st = A.Store(path=os.path.join(d, "store.db"), clock=A.wall_epoch)  # a real wait: the lease lapses on the wall
         h = A.LeaseHold("land/x", 2, 300, store=st)
         self.assertTrue(h.acquire())
-        A._landing[0] = h
+        A.landing_lease_hold[0] = h
         try:
             t0 = time.monotonic()
             rc, out = A.run_watched([self.hook_push(d, 0, "exec sleep 300")], d, dict(os.environ),
                                     os.path.join(d, "log"), "push", stall=600, wall=900, hook_stall=600)
         finally:
-            A._landing[0] = None
+            A.landing_lease_hold[0] = None
             h.release()
         self.assertIsNone(rc)
         self.assertLess(time.monotonic() - t0, 60)

@@ -26,9 +26,9 @@ def episode_subject(detail: str) -> str:
 def new_episode(st: Dict[str, Any], wid: str, detail: str, t: float) -> bool:
     """Whether invariant wid's violation `detail` is a new episode -- another subject, or the last telling of this one
     over WATCHDOG_RETELL ago --, recorded in the watchdog's state `st` (told: {wid: [subject, at]}) when it is."""
-    told = dict(st.get("told") or {})
+    told: dict[str, list[Any]] = dict(st.get("told") or {})
     subject = episode_subject(detail)
-    last = told.get(wid) or [None, 0]
+    last: list[Any] = told.get(wid) or [None, 0]
     if last[0] == subject and t - float(last[1]) < knob_watchdog_retell():
         return False
     told[wid] = [subject, t]

@@ -2,7 +2,7 @@
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
 import argparse
-from typing import TypeAlias
+from typing import Any, Protocol
 from agentctl.inbox import WAIT_KINDS_DEFAULT
 from agentctl.redask import OWNER_CAUSES
 from agentctl.red import RED_HELP
@@ -11,8 +11,9 @@ from agentctl.dispatchcmd import DISPATCH_HELP
 from agentctl.silenceread import SILENCE_DEFAULT, SILENCE_MAX
 from agentctl.timefmt import parse_duration
 
-# a parser's subcommands, as argparse's add_subparsers returns them (its class is private: the name is typeshed's)
-Subparsers: TypeAlias = "argparse._SubParsersAction[argparse.ArgumentParser]"
+class Subparsers(Protocol):
+    """A parser's subcommands, as argparse's add_subparsers returns them (its own class is private): all the commands use."""
+    def add_parser(self, name: str, **kwargs: Any) -> argparse.ArgumentParser: ...
 
 
 def add_gov(sub: Subparsers) -> None:
@@ -208,7 +209,7 @@ def add_red(sub: Subparsers) -> None:
     rds = rd.add_subparsers(dest="rcmd", required=True)
     for p_ in add_red_claims(rds) + add_red_others(rds):
         p_.add_argument("--repo")
-    ram = rds.add_parser("am-fixer", help="exit 0 (and print who) inside a dispatched red fixer, else 1 (~/bin's "
+    rds.add_parser("am-fixer", help="exit 0 (and print who) inside a dispatched red fixer, else 1 (~/bin's "
                          "pre-commit hook asks)")
 
 

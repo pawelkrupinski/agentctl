@@ -1,6 +1,7 @@
 # agentctl, part `culpritrevert`: the culprit of a red: found, reverted and relanded
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
+from typing import Any
 from agentctl.timefmt import ts
 from agentctl.core import NO_SIGN, git, remote
 from agentctl.paths import reds_dir
@@ -13,17 +14,19 @@ from agentctl.landspawn import spawn_land
 
 
 # -- 3. the revert: the culprit's commits undone, landed as a gate fix
-def blame_culprit(b):
+def blame_culprit(b: dict[str, Any] | None) -> dict[str, Any] | None:
     """The culprit's group (confirmed, or refuted since), or None."""
     b = b or {}
     return b["groups"][b["culprit"]] if b.get("culprit") is not None and b.get("groups") else None
 
 
-def blame_revert(o_r, repo, u, b):
+def blame_revert(o_r, repo, u, b) -> dict[str, Any]:
     """ONE `git revert` of the culprit's commits (newest first, one commit) with `Reverts-Change:` and `Fixes-Red:`,
     landed by a detached `agentctl land` (a gate fix: it lands while main is red, through the normal hook). Returns
     {ok, msg, worktree, at}; a revert that does not apply is aborted (ok False)."""
     g = blame_culprit(b)
+    if g is None:
+        raise ValueError("blame_revert: no confirmed culprit to revert")
     num = u["run"].get("number")
     rec = {"at": ts(), "commits": g["commits"], "change": g.get("change")}
     if red_owner_only(u.get("repo") or o_r):

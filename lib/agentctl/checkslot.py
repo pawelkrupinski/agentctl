@@ -7,7 +7,7 @@ from agentctl.govknobs import knob_gov_admit_max
 from agentctl.core import print_error
 from agentctl.govbudget import GOV_MEM_GB, checks_cap, checks_dir, slot_holders
 from agentctl.govusage import GOV_JOB_CORES
-from agentctl.gov import gov_admit
+from agentctl.gov import gov_admit_waiting
 import contextlib
 import json
 import os
@@ -17,9 +17,10 @@ from agentctl.ports import InboxSink
 
 
 class Slot:
-    def __init__(self, label, cls="check", *, machine):
+    def __init__(self, label, cls="check", *, machine, ticket=None):
         self.machine = machine
-        self.label, self.cls, self.ticket, self.waited, self.t0 = label, cls, None, 0.0, None
+        self.label, self.cls, self.ticket, self.waited = label, cls, ticket, ticket.waited if ticket else 0.0
+        self.t0 = time.monotonic()  # wall: waits on and times real processes and threads
         self.samples, self.running, self.cap, self._last_sample = [], 0, 0, 0.0
         self.rc, self.out = None, ""  # the check's result: set by done(); None while it runs
 
@@ -47,19 +48,17 @@ class Slot:
 def check_slot(repo, label, cls="check", *, machine, inbox: InboxSink):
     """Hold a check ticket of the governor for a pre-commit check run (waiting, with a line saying why, until it is
     admitted). Records the run in runs.jsonl and adjusts the cap afterwards."""
-    slot = Slot(label, cls, machine=machine)
-    slot.ticket = gov_admit(cls, GOV_MEM_GB["check"], label, kind="check",
-                            max_wait=knob_gov_admit_max(), machine=machine)
-    slot.waited, slot.cap = slot.ticket.waited, checks_cap(machine.ram_gb())
+    ticket = gov_admit_waiting(cls, GOV_MEM_GB["check"], label, kind="check", max_wait=knob_gov_admit_max(), machine=machine)
+    slot = Slot(label, cls, machine=machine, ticket=ticket)
+    slot.cap = checks_cap(machine.ram_gb())
     slot.running = len(slot_holders())
-    slot.t0, slot.rc = time.monotonic(), None  # wall: waits on and times real processes and threads
     slot.sample(force=True)
     try:
         yield slot
     finally:
         slot.sample(force=True)
         record_check(slot, time.monotonic() - slot.t0)  # wall: waits on and times real processes and threads
-        slot.ticket.release()
+        ticket.release()
         try:
             maybe_adjust_cap(machine.ram_gb(), epoch_now(), inbox=inbox)
         except (OSError, ValueError, KeyError) as e:  # the cap's files unreadable: kept as it was

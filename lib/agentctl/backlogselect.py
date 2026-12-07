@@ -7,7 +7,6 @@ from agentctl.holdgraph import push_due
 from agentctl.queueknobs import knob_backlog_batch_max, knob_backlog_batch_min
 from agentctl.waitingdir import ChangeRecords
 from agentctl.ports import InboxSink, RunsReader, TimeSource
-from agentctl.batchitem import current_batch
 from agentctl.changekind import facts_for
 from agentctl.backlogbatchable import batchable_reader
 from agentctl.overlapcheck import overlap_hold
@@ -58,7 +57,7 @@ def batch_queued(st: Any, repo: str, d: str, entries: list[dict[str, Any]], fact
 
 
 def batch_round(d: str, reds: set[str], st: Any, t: float | None, facts: dict[str, Any] | None,
-                tick_facts: dict[str, Any]) -> tuple[float, Any, list[dict[str, Any]]] | None:
+                tick_facts: dict[str, Any]) -> tuple[float, dict[str, Any], list[dict[str, Any]]] | None:
     """What a backlog or push batch's round reads at a green gate: (now, the queue's facts -- queue_facts, read from
     the store, or the tick's (tick_facts), when None --, its queued entries); None at red: no batch is taken then."""
     if reds:

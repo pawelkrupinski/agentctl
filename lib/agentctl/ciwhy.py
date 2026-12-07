@@ -2,9 +2,7 @@
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
 import itertools
-import json
 import re
-import time
 from typing import Any, Callable
 from contextlib import suppress
 from agentctl.statefile import read_record, write_json

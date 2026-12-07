@@ -41,7 +41,7 @@ _live_reg_lock = threading.Lock()
 
 def live_globs():
     v = knob_live_globs()
-    return [g for g in (v.split(os.pathsep) if v is not None
+    return [g for g in (v.split(os.pathsep) if v
                         else [f"/private/tmp/claude-{os.getuid()}/*/*/tasks/*.output"]) if g]
 
 
@@ -174,7 +174,7 @@ def live_registry_read(memos: StatusMemos, t: float) -> dict[str, dict[str, Any]
     return read.reg
 
 
-def live_registry(memos: StatusMemos, fresh: bool = False):
+def live_registry(memos: StatusMemos, fresh: bool = False) -> dict[str, dict[str, Any]]:
     """The live registry (live_registry_read), read again past LIVE_REGISTRY_TTL (memos.registry: the last read)."""
     reg = memos.registry
     with _live_reg_lock:
@@ -226,7 +226,7 @@ def live_tail_info(path, tails, max_bytes = 256 << 10):
     hit = tails.get(path)
     if hit and hit[0] == sig:
         return dict(hit[1])
-    info = {"stop": None, "last_ts": None, "api_error": False}
+    info: dict[str, Any] = {"stop": None, "last_ts": None, "api_error": False}
     try:
         lines = tail_bytes(path, max_bytes)[0].decode("utf-8", "replace").splitlines()
     except OSError:

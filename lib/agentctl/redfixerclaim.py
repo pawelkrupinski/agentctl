@@ -41,7 +41,8 @@ def _noted_on_lease(own: str, rec: dict[str, Any], note: str) -> tuple[int, list
 def _held_by_fixer(store: Any, rec: dict[str, Any]) -> Callable[[dict[str, Any]], bool]:
     """Whether a red's lease is the fixer's own (its lease's holder, or the lease it is named by)."""
     primary = store.get(rec["lease"]) if rec.get("lease") else None
-    mine = primary["holder"] if lease_is_live(primary, store.clock()) else None
+    live = lease_is_live(primary, store.clock())
+    mine = primary["holder"] if primary is not None and live else None
 
     def held_by_me(it: dict[str, Any]) -> bool:
         row = store.get(red_lease(it["data"]["key"]))

@@ -6,7 +6,7 @@ from agentctl.clock import wall_epoch
 from agentctl.tickknobs import knob_gate_publish, knob_step_bound
 from agentctl.core import attempt, print_error, run_bounded
 from agentctl.gating import gate_dirty_path
-from agentctl.gatesummary import _last_gate_publish
+from agentctl.gatesummary import last_gate_publish
 from agentctl.gatecycle import gate_publish_cycle
 
 
@@ -15,10 +15,10 @@ def maybe_publish_gate(repo, store, registry, *, blocker, bounded, clock, flow_b
     """The processor's loop, at most every GATE_PUBLISH_INTERVAL s: read the gate (it holds the token) and publish the
     summary line for the status line. Never fatal; a failed read leaves the old file to age out (fail-closed)."""
     # a push to main since the last publish (mark_gate_dirty): publish now, not at the 45 s mark
-    marked = attempt(lambda: os.path.getmtime(gate_dirty_path()) > _last_gate_publish[0], False, catch=(OSError,))
-    if not marked and wall_epoch() - _last_gate_publish[0] < knob_gate_publish():
+    marked = attempt(lambda: os.path.getmtime(gate_dirty_path()) > last_gate_publish[0], False, catch=(OSError,))
+    if not marked and wall_epoch() - last_gate_publish[0] < knob_gate_publish():
         return
-    _last_gate_publish[0] = wall_epoch()  # the wall's: it is compared with a file's mtime above
+    last_gate_publish[0] = wall_epoch()  # the wall's: it is compared with a file's mtime above
 
     if not run_bounded("gate-publish", lambda: gate_publish_cycle(
             repo, store, registry, clock=clock, runs=runs, ran_at=ran_at, flow_bounds=flow_bounds, retired=retired,

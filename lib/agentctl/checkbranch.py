@@ -2,6 +2,7 @@
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
 import os
+import subprocess
 from typing import Any
 from agentctl.core import git, host_role, print_error, remote
 from agentctl.networksignatures import check_push_failure, credential_failure
@@ -51,12 +52,17 @@ CHECK_PUSH_DELAYS = (5, 20)
 
 def check_branch_push(repo, head, branch, sleep):
     """git push of head to the check branch, tried again through a transient failure; the last result."""
-    for delay in (*CHECK_PUSH_DELAYS, None):
-        r = git(repo, "push", "--quiet", "--force", remote(), f"{head}:refs/heads/{branch}", check=False)
-        if r.returncode == 0 or delay is None or credential_failure(r.stderr):  # no wait brings a credential back
+    for delay in CHECK_PUSH_DELAYS:
+        r = _push_to_check_branch(repo, head, branch)
+        if r.returncode == 0 or credential_failure(r.stderr):  # no wait brings a credential back
             return r
         print_error(f"push of {branch} failed ({(r.stderr or '').strip()[:160]}): again in {delay} s")
         sleep(delay)
+    return _push_to_check_branch(repo, head, branch)  # the last try: its result is the answer, whatever it is
+
+
+def _push_to_check_branch(repo: str, head: str, branch: str) -> "subprocess.CompletedProcess[str]":
+    return git(repo, "push", "--quiet", "--force", remote(), f"{head}:refs/heads/{branch}", check=False)
 
 
 def remote_check_pushed(repo: str, e: Any, base: str, head: str | None, mode: Any, clock: Any, st: Any, d: str | None, red: bool) -> tuple[Any, Any]:

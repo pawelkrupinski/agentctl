@@ -2,10 +2,9 @@
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
 import os
-import re
 from typing import Any, Callable
 from agentctl.leasetable import LeaseLost
-from agentctl.core import print_error, remote
+from agentctl.core import print_error
 from agentctl.repos import slug
 from agentctl.waitingdir import waiting_state, wlog
 from agentctl.owned import backoff

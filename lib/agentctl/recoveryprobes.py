@@ -2,7 +2,7 @@
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
 import os
-from agentctl.core import SHORT, _tokens
+from agentctl.core import SHORT, token_cache
 from agentctl.storetoken import red_read_token, token_env_name, token_from_processor
 from agentctl.forge import gh_json
 from agentctl.tunnel import default_route, tunnel_ports, tunnel_probe
@@ -21,7 +21,7 @@ def probe_tunnel(_a):
 def probe_token(a):
     """A token without `secrets`: the environment, this processor's own, or the processor's socket."""
     ns = a.get("ns") or "movies"
-    if os.environ.get("GH_TOKEN") or (ns == "movies" and os.environ.get(token_env_name(SHORT["movies"]))) or _tokens.get(ns):
+    if os.environ.get("GH_TOKEN") or (ns == "movies" and os.environ.get(token_env_name(SHORT["movies"]))) or token_cache.get(ns):
         return True, f"{ns} token present"
     tok = token_from_processor(SHORT["movies"]) if ns == "movies" else None
     return bool(tok), f"{ns} token " + ("held by the processor" if tok else "unavailable")

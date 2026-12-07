@@ -52,8 +52,11 @@ def red_old_run(d: dict[str, Any], t: float) -> float:
     """The age of an outside red's newest failing run when it is older than RED_OLD_RUN and not yet re-checked, else 0."""
     if d.get("red_kind") != "outside" or d.get("old_checked"):
         return 0
+    created = (d.get("last_run") or {}).get("createdAt")
+    if not isinstance(created, str):
+        return 0
     try:
-        age = t - parse_time((d.get("last_run") or {}).get("createdAt")).timestamp()
+        age = t - parse_time(created).timestamp()
     except (ValueError, TypeError, AttributeError):
         return 0
     return age if age > knob_red_old_run() else 0

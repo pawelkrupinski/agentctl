@@ -21,12 +21,12 @@ class LeaseStore(Protocol):
     def revoke(self, name: str, why: str) -> bool: ...
 
 
-_landing: list["LeaseHold | None"] = [None]  # the LeaseHold of the landing lease this process holds (land_lock)
+landing_lease_hold: list["LeaseHold | None"] = [None]  # the LeaseHold of the landing lease this process holds (land_lock)
 
 
 def lock_note(step: str) -> None:
     """Say in the held landing lease what the holder is doing now (waiters print it)."""
-    h = _landing[0]
+    h = landing_lease_hold[0]
     if h and h.lease:
         h.store.note(h.name, h.lease["epoch"], h.lease["secret"], f"{step} since {ts()}")
 
@@ -38,7 +38,7 @@ def lock_beat(progress: Any = None) -> None:
         return
     for h in list(_held_leases):
         if h.renew(progress) == "lost":
-            raise LeaseLost(f"the {'landing ' if h is _landing[0] else ''}lease {h.name} (epoch {(h.lease or {}).get('epoch')}) "
+            raise LeaseLost(f"the {'landing ' if h is landing_lease_hold[0] else ''}lease {h.name} (epoch {(h.lease or {}).get('epoch')}) "
                             "was lost")
 
 

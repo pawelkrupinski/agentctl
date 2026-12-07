@@ -2,13 +2,13 @@
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
 import contextlib
-from collections.abc import Iterator
+from collections.abc import Generator
 from typing import Any, Callable, NamedTuple
 from agentctl.clones import clone_shared
 from agentctl.core import SHORT, attempt
 from agentctl.repos import slug
 from agentctl.waitingdir import waiting_state
-from agentctl.storetoken import _IN_PROCESSOR
+from agentctl.storetoken import IN_PROCESSOR
 from agentctl.processorlink import TokenDrop, processor_owned
 from agentctl.ports import TimeSource
 
@@ -24,7 +24,7 @@ class ProcessorSession(NamedTuple):
 
 
 @contextlib.contextmanager
-def processor_session(repo: str, clock: TimeSource, once: bool, service: bool) -> Iterator[ProcessorSession | None]:
+def processor_session(repo: str, clock: TimeSource, once: bool, service: bool) -> Generator[ProcessorSession | None, None, None]:
     """The processor's ownership of `repo` and its token drop, held for the loop and released after it; None when another
     processor owns it."""
     d, _c, _wt = waiting_state(repo)
@@ -36,7 +36,7 @@ def processor_session(repo: str, clock: TimeSource, once: bool, service: bool) -
     with contextlib.ExitStack() as stack:
         stack.callback(own.release)
         o_r = attempt(lambda: slug(repo), SHORT["movies"], catch=(Exception, SystemExit))
-        _IN_PROCESSOR[0] = True
+        IN_PROCESSOR[0] = True
         drop = TokenDrop(d, o_r, clock).open()
         stack.callback(drop.close)
         yield ProcessorSession(d, o_r, own, drop, argv)

@@ -93,7 +93,8 @@ class Regeneration:
 
     def merge_rows(self) -> None:
         for f in self.files:
-            text = None if regen_only(generated_entry(self.wt, f)) else rows_merge(*(self.stages[f][n] for n in (1, 2, 3)))
+            stages = self.stages[f]
+            text = None if regen_only(generated_entry(self.wt, f)) else rows_merge(stages[1], stages[2], stages[3])
             if text is None:
                 self.pending.append(f)
                 continue

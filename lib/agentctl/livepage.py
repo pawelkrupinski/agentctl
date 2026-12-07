@@ -79,7 +79,7 @@ function liveClose(id){const p=LIVE[id];if(!p)return;liveStop(p);p.el.remove();d
 """
 
 
-AGENT_PAGE_HTML = r"""<!doctype html>
+AGENT_PAGE_TEMPLATE = r"""<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>agent output</title>
 <style>/*CSS*/</style></head><body><main>
@@ -99,7 +99,7 @@ document.getElementById("root").appendChild(livePane(ID,true).el);
 """
 
 
-STATUS_PAGE_HTML = r"""<!doctype html>
+STATUS_PAGE_TEMPLATE = r"""<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>agentctl status</title>
 <style>
@@ -241,8 +241,8 @@ load();setInterval(load,15000);
 """
 
 
-STATUS_PAGE_HTML = STATUS_PAGE_HTML.replace("/*LIVE_CSS*/", LIVE_CSS).replace("/*LIVE_JS*/", LIVE_JS)
+STATUS_PAGE_HTML = STATUS_PAGE_TEMPLATE.replace("/*LIVE_CSS*/", LIVE_CSS).replace("/*LIVE_JS*/", LIVE_JS)
 
 
-AGENT_PAGE_HTML = AGENT_PAGE_HTML.replace("/*CSS*/", STATUS_PAGE_HTML.split("<style>", 1)[1].split("</style>", 1)[0]) \
+AGENT_PAGE_HTML = AGENT_PAGE_TEMPLATE.replace("/*CSS*/", STATUS_PAGE_HTML.split("<style>", 1)[1].split("</style>", 1)[0]) \
     .replace("/*LIVE_JS*/", LIVE_JS)

@@ -2,7 +2,6 @@
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
 from agentctl.clock import epoch_now
-import time
 from contextlib import suppress
 from typing import Any
 from agentctl.timefmt import parse_time, ts

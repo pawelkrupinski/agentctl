@@ -20,7 +20,8 @@ each commit of a range is judged by its own step; one commit's trailer never exc
                                              method-lines, file-lines            Length:
                                              copies                              Duplication:
                                              cycle                               Coupling:
-  types       quality/types-baseline.tsv     pyright-errors (strict pyright)     Typing:
+  types       quality/types-baseline.tsv     pyright-errors (annotation debt)    Typing:
+                                             pyright-other (every other rule)    none: limit 0, no row, ever
   design      quality/design-baseline.tsv    suffix, abbreviation                Naming:    (quality/design.py: the
                                              effect, state, import-io            Design:     movies design rules,
                                              fanout, distance, layer, ...        Coupling:   vendored)
@@ -49,13 +50,13 @@ HEADER = ("# THE {title} BASELINE (quality/ratchet.py update writes it; hooks/pr
           "# lands only in a commit carrying the kind's trailer ({trailers}). CLAUDE.md, \"The ratchets\".\n")
 
 
-def spec(title, what, name, trailer_kinds, hint):
+def spec(title, what, name, trailer_kinds, hint, unadmitted=()):
     trailers = ", ".join(f"`{t}:`" for t in trailer_kinds)
     return baseline_ratchet.Spec(
         title=title, tool=name, baseline=f"quality/{name}-baseline.tsv",
         header=HEADER.format(title=title, what=what, trailers=trailers).rstrip("\n"), hint=hint,
         update_command="quality/ratchet.py update", held_rows="rows past a limit", trailers=trailer_kinds,
-        held=lambda _: True)
+        held=lambda _: True, unadmitted=unadmitted)
 
 
 SPECS = {
@@ -63,8 +64,10 @@ SPECS = {
                     {"Complexity": ("cognitive", "cyclomatic", "inner-defs"), "Length": ("method-lines", "file-lines"),
                      "Duplication": ("copies",), "Coupling": ("cycle",)},
                     "split the function at a real seam; extract a copied block into one function named after its concept"),
-    "types": spec("TYPES", "strict pyright errors per module (quality/typecheck.py)", "types", {"Typing": ("pyright-errors",)},
-                  "annotate it (strict pyright: python3 quality/typecheck.py --errors lists each error)"),
+    "types": spec("TYPES", "strict pyright's annotation debt per module (quality/typecheck.py; `pyright-other`, every other rule, has no row: no trailer admits one)",
+                  "types", {"Typing": (typecheck.DEBT,)},
+                  "annotate it (strict pyright: python3 quality/typecheck.py --errors lists each error); a `pyright-other` error is fixed, never recorded",
+                  unadmitted=(typecheck.OTHER,)),
     "design": spec("DESIGN", "Every module, name and directory past a design rule (quality/design.py)", "design",
                    design.TRAILERS,
                    "rename it, inject the clock / runner / settings, move the state into an object the root passes on, "
@@ -82,7 +85,7 @@ def current_rows(root, which=("quality", "types", "design"), analysers=None, typ
     if "types" in which:
         if type_rows is None:
             type_rows = typecheck.rows(typecheck.pyright_errors(root))
-        out["types"] = {("limit", "pyright-errors"): 0}
+        out["types"] = {("limit", typecheck.DEBT): 0, ("limit", typecheck.OTHER): 0}
         out["types"].update({(k, key): v for k, key, v in type_rows if v > 0})
     if "design" in which:
         out["design"] = {(k, key): v for k, key, v in design.rows(root)}
@@ -139,11 +142,26 @@ def check(root, ranges=(), **measured):
     return 0 if ok else 1
 
 
+def refused_rises(ratchet, rows):
+    """The rows of the ratchet's UNADMITTED kinds (`pyright-other`) that `rows` would add or raise: no trailer admits one, so
+    `update` never records it. Run in the checkout (the baseline is read from the working directory)."""
+    spec = SPECS[ratchet]
+    old = baseline_ratchet.baseline_rows(spec)
+    return baseline_ratchet.growth(spec, spec.unadmitted, old, rows, baseline_ratchet.Renames()) if old and spec.unadmitted else []
+
+
 def update(root, **measured):
+    refused = False
     for ratchet, rows in current_rows(root, **measured).items():
         with in_checkout(root):
-            baseline_ratchet.update(SPECS[ratchet], rows)
-    return 0
+            bad = refused_rises(ratchet, rows)
+            if bad:
+                print(f"{ratchet}: refusing to record a rise -- no trailer admits one of {', '.join(SPECS[ratchet].unadmitted)}; fix it:\n"
+                      + "\n".join(f"  - {r}" for r in bad), file=sys.stderr)
+                refused = True
+            else:
+                baseline_ratchet.update(SPECS[ratchet], rows)
+    return 1 if refused else 0
 
 
 SEEDED = '''

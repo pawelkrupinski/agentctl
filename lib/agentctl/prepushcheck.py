@@ -195,7 +195,7 @@ def check_range(repo, base, head, allow, max_foreign):
     stat = git(repo, "diff", "--shortstat", mb, head).strip()
     print(f"prepush-check: {base}...{head[:12]}: {stat or 'no changes'}")
     outside = [p for _, p in files if allow and not allowed(p, allow)]
-    problems = [f"{len(outside)} file(s) outside the allowed set {allow}: " + ", ".join(outside[:20])] if outside else []
+    problems: list[str | None] = [f"{len(outside)} file(s) outside the allowed set {allow}: " + ", ".join(outside[:20])] if outside else []
     problems.append(empty_commits_problem(repo, base, mb, head))
     reverts = foreign_reverts_of(repo, base, mb, head, files, allow)
     problems.append(reverts_problem(repo, base, head, reverts, max_foreign))

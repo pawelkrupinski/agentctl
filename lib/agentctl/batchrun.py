@@ -2,7 +2,7 @@
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
 from agentctl.statefile import read_text_or
-from agentctl.core import host_role, remote
+from agentctl.core import host_role
 from agentctl.repos import precheck_hook
 from agentctl.queue import VERIFY_MODE
 from agentctl.checkrun import remote_check, remote_checks_supported

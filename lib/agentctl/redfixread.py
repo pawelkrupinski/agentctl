@@ -4,7 +4,6 @@
 import os
 import re
 import subprocess
-import time
 from typing import Any
 from contextlib import suppress
 from agentctl.procrunner import process_runner
@@ -87,7 +86,8 @@ FIX_SOURCED = re.compile(r"(?:^|[\s;&|(])(?:\.|source)\s+['\"]?(?:\$\{?\w+\}?/)?
 
 def fix_tree_files(repo: str, sha: str) -> list[str]:
     r = git(repo, "ls-tree", "-r", "--name-only", sha, check=False)
-    return (r.stdout if r.returncode == 0 else "").splitlines()
+    listing: str = r.stdout if r.returncode == 0 else ""
+    return listing.splitlines()
 
 
 def fix_show(repo: str, sha: str, path: str) -> str | None:

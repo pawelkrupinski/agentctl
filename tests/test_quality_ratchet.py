@@ -63,6 +63,24 @@ class SeededViolationTest(unittest.TestCase):
         self.assertIn("TYPES GREW", out)
         self.assertIn("pyright-errors a: 3, past the limit 0 (no baseline row)", out)
 
+    def test_another_rules_error_row_is_refused_where_annotation_debt_is_not(self):
+        """THE SPLIT (the owner, 2026-12-07): `pyright-errors` is annotation debt (recordable under `Typing:`);
+        `pyright-other` is every other rule, limit 0 and no row, whatever the baseline or a trailer says."""
+        debt = quiet_check(tree({"a": "x = 1\n"}), type_rows=[("pyright-errors", "a", 3)])
+        other = quiet_check(tree({"a": "x = 1\n"}), type_rows=[("pyright-other", "a", 1)])
+        self.assertEqual((debt[0], other[0]), (1, 1))
+        self.assertIn("pyright-other a: 1, past the limit 0 (no baseline row)", other[1])
+
+    def test_update_records_debt_but_never_another_rules_error(self):
+        root = tree({"a": "x = 1\n"})
+        baseline = os.path.join(root, "quality", "types-baseline.tsv")
+        with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+            self.assertEqual(ratchet.update(root, which=WHICH, analysers={}, type_rows=[("pyright-errors", "a", 2)]), 0)
+            self.assertIn("pyright-errors\ta\t2\n", open(baseline).read())
+            self.assertEqual(ratchet.update(root, which=WHICH, analysers={}, type_rows=[("pyright-other", "a", 1)]), 1)
+        self.assertNotIn("pyright-other\ta", open(baseline).read())
+        self.assertIn("limit\tpyright-other\t0\n", open(baseline).read())
+
 
 class ImportGraphTest(unittest.TestCase):
     def test_parts_importing_each_other_are_in_a_cycle(self):  # the collaborator fan-out is the design ratchet's
@@ -121,6 +139,21 @@ class TrailerAttributionTest(unittest.TestCase):
     def git(self, root, *args):
         return subprocess.run(["git", "-C", root, *args], capture_output=True, text=True, check=True).stdout.strip()
 
+    def test_a_typing_trailer_admits_no_row_of_another_rules_errors(self):
+        root = tree({"a": "x = 1\n"})
+        with contextlib.redirect_stdout(io.StringIO()):
+            ratchet.update(root, which=WHICH, analysers={}, type_rows=[])
+        self.git(root, "init", "-q")
+        self.git(root, "add", "-A")
+        self.git(root, "commit", "-qm", "base")
+        base = self.git(root, "rev-parse", "HEAD")
+        with open(os.path.join(root, "quality", "types-baseline.tsv"), "a") as f:
+            f.write("pyright-other\ta\t1\n")  # written by hand: `update` would refuse it
+        self.git(root, "commit", "-qam", "record it\n\nTyping: a seeded error of another rule\nCo-Authored-By: t <t@t>")
+        rc, out = quiet_check(root, [f"{base}..HEAD"], type_rows=[("pyright-other", "a", 1)])
+        self.assertEqual(rc, 1)
+        self.assertIn("no trailer admits a rise", out)
+
     def test_a_grown_baseline_needs_its_kinds_trailer_in_the_commit_growing_it(self):
         root = tree({"a": "def short():\n    return 1\n"})
         with contextlib.redirect_stdout(io.StringIO()):
@@ -155,9 +188,10 @@ class TypecheckTest(unittest.TestCase):
             diagnostic(os.path.join(lib, "a.py"), 4, severity="warning"),  # a warning counts nowhere
             diagnostic(os.path.join(root, "quality", "x.py"), 1)]}  # outside lib/agentctl
         errors = typecheck.parse(report, root)
-        self.assertEqual([(m, line) for m, line, _ in errors], [("a", 2), ("b", 1), ("b", 3)])
+        self.assertEqual([(m, line) for m, line, *_ in errors], [("a", 2), ("b", 1), ("b", 3)])
         self.assertEqual(errors[0][2], "one  [reportArgumentType]")
-        self.assertEqual(typecheck.rows(errors), [("pyright-errors", "a", 1), ("pyright-errors", "b", 2)])
+        # reportMissingParameterType is annotation debt (its row); reportArgumentType is every other rule (pyright-other)
+        self.assertEqual(typecheck.rows(errors), [("pyright-errors", "b", 1), ("pyright-other", "a", 1), ("pyright-other", "b", 1)])
 
     def test_pyright_runs_over_the_checkouts_own_config_and_a_crash_is_no_measure(self):
         seen = []

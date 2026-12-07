@@ -61,7 +61,7 @@ def red_fix_stall(st: Any, it: Any, k: dict[str, Any], t: float, lim: float) -> 
 def held_stall(it: Any, data: dict[str, Any]) -> str | None:
     """THE HOLD TABLE: a red fix waits on its own resources only, never other work."""
     hold = (data.get("hold") or {}) if it["state"] in HOLD_SHOWN else {}
-    hk = HOLDS.get(hold.get("kind"))
+    hk = HOLDS.get(hold.get("kind") or "")
     return f"is held behind other work: {hold.get('why')}" if hk and not hk.red_fix_ok else None
 
 

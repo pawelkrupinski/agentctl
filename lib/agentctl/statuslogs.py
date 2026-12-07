@@ -22,7 +22,7 @@ STATUS_LOG_MAX = 2 << 20        # bytes /log serves (the file's tail)
 STATUS_LOG_SUFFIXES = (".log", ".out", ".txt")
 
 
-def status_strip_lease(r, t):
+def status_strip_lease(r, t) -> dict[str, Any] | None:
     """A lease row for the page: never its secret."""
     if not r:
         return None

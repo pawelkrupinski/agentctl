@@ -57,7 +57,7 @@ def ask_groups(store: Any, silenced: Any) -> dict[str, list[Any]]:
             continue
         b = red_block_of(it, store)
         ask = red_ask(it, b)
-        if ask:
+        if b and ask:
             groups.setdefault(b["name"], []).append((it, ask))
     for members in groups.values():
         members.sort(key=lambda x: x[0]["id"])
@@ -184,10 +184,11 @@ def red_decision_failed(store, it, upd, why, t):
     dec = red_decision({**it["data"], **upd}) or {}
     why = " ".join(str(why).split())[:400]
     own, category, asked = failed_decision_question(why, dec)
-    if ask_refusal(category, asked):
+    refusal = ask_refusal(category, asked)
+    if refusal:
         done = {**upd, "decision": {**dec, "status": "done", "failure": why, "failed_at": t}}
         return red_ask_route(store, it, done, "the decided action's new cause is ordinary: the standing rules decide it"
-                             if verdict_kind(why) == VerdictKind.DIAGNOSED else ask_refusal(category, asked), why, t)
+                             if verdict_kind(why) == VerdictKind.DIAGNOSED else refusal, why, t)
     upd = {**upd, "decision": {**dec, "status": "failed", "failure": why, "failed_at": t}}
     if own:  # its own owner-only question, asked as it is
         return red_decision_block(store, it, upd, f"[{category}] {own.words.strip()}", t)

@@ -198,7 +198,7 @@ def rows_order(orow: list[tuple[str, str]], trow: list[tuple[str, str]], merged:
     return order
 
 
-def rows_merge(base, ours, theirs, prefer_ours=False):
+def rows_merge(base: str, ours: str, theirs: str, prefer_ours: bool = False) -> str | None:
     """A generated table merged row by row (GENERATED FILES ARE NO OVERLAP): ours' order, theirs' added rows after the
     row they follow there; None when a row (or the header) changed on both sides differently (prefer_ours: then ours'
     row), or a side cannot be read as a table. A table whose keys repeat and that has no value column (valued_table)
@@ -213,7 +213,8 @@ def rows_merge(base, ours, theirs, prefer_ours=False):
         merged = {k: three_way(b.get(k), o.get(k), t.get(k), prefer_ours) for k in set(b) | set(o) | set(t)}
     except KeyError:
         return None
-    text = "".join(head) + "".join(merged[k] for k in rows_order(orow, trow, merged))
+    rows = {k: v for k, v in merged.items() if v is not None}
+    text = "".join(head) + "".join(rows[k] for k in rows_order(orow, trow, rows))
     return text if ours.endswith("\n") or not ours else text.rstrip("\n")
 
 
@@ -301,14 +302,14 @@ def block_cut(text: str, block: List[str]) -> Optional[Tuple[List[str], List[str
 def block_merge(base: str, ours: str, theirs: str, block: List[str]) -> Optional[str]:
     """The file merged three-way outside its generated block, ours' block in place (for the regen command to
     rewrite), or None when a side has no whole block or the hand-written lines conflict."""
-    cuts = [block_cut(x, block) for x in (base, ours, theirs)]
-    if None in cuts:
+    base_cut, ours_cut, theirs_cut = (block_cut(x, block) for x in (base, ours, theirs))
+    if base_cut is None or ours_cut is None or theirs_cut is None:
         return None
-    b, o, t = ("".join(c[0]) + BLOCK_HELD + "".join(c[2]) for c in cuts)
+    b, o, t = ("".join(c[0]) + BLOCK_HELD + "".join(c[2]) for c in (base_cut, ours_cut, theirs_cut))
     r = merge_file(o, b, t)
     if r.returncode != 0 or r.stdout.count(BLOCK_HELD) != 1:
         return None
-    return r.stdout.replace(BLOCK_HELD, "".join(cuts[1][1]))
+    return r.stdout.replace(BLOCK_HELD, "".join(ours_cut[1]))
 
 
 def regen_owed(wt: str, base: str, moved: str, head: Optional[str]) -> List[str]:

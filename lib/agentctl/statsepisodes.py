@@ -3,12 +3,11 @@
 
 from agentctl.clock import epoch_now
 import re
-import time
 from typing import Any, Iterable, Optional, cast
 from agentctl.timefmt import iso_at
 from agentctl.statemachines import terminal_states
 from agentctl.statsrecords import (
-    Rec, Span, Wait, _iso, _number, _peak, _repo, _sum, _text, _total, item_span, mins_of, state_spans, stats_common)
+    Rec, Span, Wait, stat_iso, stat_number, stat_peak, stat_repo, span_sum, stat_text, stat_total, item_span, mins_of, state_spans, stats_common)
 
 
 RED_VERDICT_CLASS = {"test": "test-failure", "infra": "infra-shaped", "stuck-run": "infra-shaped",
@@ -26,7 +25,7 @@ def red_record(item: Rec, events: Iterable[Rec], waits: Iterable[Wait] = (), sin
     d = item["data"] or {}
     evs, opened, close_ev, closed = item_span(item, events, "red", "opened_at", terminal_states("red"))
     spans = state_spans(evs, opened, "red")
-    rec = {"record": "agentctl.red", "red_id": item["id"], **_red_what(d), **_red_runs(d),
+    rec: Rec = {"record": "agentctl.red", "red_id": item["id"], **_red_what(d), **_red_runs(d),
            "opened_at": iso_at(opened), "closed_at": iso_at(closed), "duration_s": closed - opened,
            "outcome": item["state"], "closed_by": (close_ev or {}).get("text", "")[:200],
            **_red_fixers(evs, spans, opened, closed), **_red_fix(d, spans, opened, closed, item["state"]),
@@ -39,10 +38,10 @@ def red_record(item: Rec, events: Iterable[Rec], waits: Iterable[Wait] = (), sin
 
 def _red_what(d: Rec) -> Rec:
     kind: Any = d.get("kind")
-    return {"key": d.get("key"), "repo": _repo(d), "workflow": d.get("workflow"),
+    return {"key": d.get("key"), "repo": stat_repo(d), "workflow": d.get("workflow"),
             "gate": bool(d.get("gate")), "red_kind": d.get("red_kind"),
             "verdict_class": RED_VERDICT_CLASS.get(kind, kind), "family": d.get("family"),
-            "jobs": ",".join(d.get("jobs") or [])[:600], "signature": _text(d.get("signature") or d.get("line"), 200)}
+            "jobs": ",".join(d.get("jobs") or [])[:600], "signature": stat_text(d.get("signature") or d.get("line"), 200)}
 
 
 def _red_runs(d: Rec) -> Rec:
@@ -60,7 +59,7 @@ def _red_fixers(evs: list[Rec], spans: list[Span], opened: float, closed: float)
     return {"fixers_n": len(leased), "fixer_restarts": max(0, len(leased) - 1),
             "fixer_holders": ",".join(_holders(leased)), "first_fixer_at": iso_at(first) if leased else None,
             "time_to_fixer_s": (first - opened) if leased else None,
-            "leased_s": _sum(spans, "leased", closed), "offered_s": _sum(spans, "offered", closed)}
+            "leased_s": span_sum(spans, "leased", closed), "offered_s": span_sum(spans, "offered", closed)}
 
 
 def _holders(leased: list[Rec]) -> list[str]:
@@ -70,10 +69,10 @@ def _holders(leased: list[Rec]) -> list[str]:
 
 def _red_fix(d: Rec, spans: list[Span], opened: float, closed: float, outcome: str) -> Rec:
     fix = d.get("fix") or {}
-    fix_at = _number(fix.get("at")) if fix.get("status") in ("landed", "verified") or fix.get("sha") else None
-    return {"fix_pending_s": _sum(spans, "fix-pending", closed),
+    fix_at = stat_number(fix.get("at")) if fix.get("status") in ("landed", "verified") or fix.get("sha") else None
+    return {"fix_pending_s": span_sum(spans, "fix-pending", closed),
             "fix_sha": fix.get("sha"), "fix_entry": fix.get("entry"), "fix_status": fix.get("status"),
-            "fix_landed_at": _iso(fix_at), "red_to_fix_landed_s": (fix_at - opened) if fix_at and fix_at >= opened else None,
+            "fix_landed_at": stat_iso(fix_at), "red_to_fix_landed_s": (fix_at - opened) if fix_at and fix_at >= opened else None,
             "red_to_green_s": (closed - opened) if outcome == "verified" else None}
 
 
@@ -87,8 +86,8 @@ def _red_waits(d: Rec, waits: Iterable[Wait], opened: float, closed: float) -> R
 def _red_owner(d: Rec, evs: list[Rec], spans: list[Span], closed: float) -> Rec:
     dec = d.get("decision") or {}
     first_block = next((e["at"] for e in evs if e.get("to_state") == "blocked-external"), None)
-    return {"owner_blocked": bool(first_block or dec), "blocked_s": _sum(spans, "blocked-external", closed),
-            "decision_wait_s": (_number(dec.get("at")) - first_block) if dec.get("at") and first_block else None}
+    return {"owner_blocked": bool(first_block or dec), "blocked_s": span_sum(spans, "blocked-external", closed),
+            "decision_wait_s": (stat_number(dec.get("at")) - first_block) if dec.get("at") and first_block else None}
 
 
 def _escalated(evs: list[Rec]) -> list[Rec]:
@@ -108,12 +107,12 @@ def owner_decision_record(item: Rec, events: Iterable[Rec], since: Optional[floa
     blocks, asked = owner_asked(evs, ask)
     if not asked:
         return None
-    answered = _number(dec.get("at"))
+    answered = stat_number(dec.get("at"))
     end = answered or closed
-    rec = {"record": "agentctl.owner_decision", "red_id": item["id"], "belongs_to": f"red:{item['id']}",
-           "workflow": (d.get("workflow")), "gate": bool(d.get("gate")), "repo": _repo(d),
-           "question": _text(dec.get("question") or ask.get("q"), 400), "answer": _text(dec.get("answer"), 400),
-           "asked_at": iso_at(asked), "answered_at": _iso(answered), "wait_s": end - asked,
+    rec: Rec = {"record": "agentctl.owner_decision", "red_id": item["id"], "belongs_to": f"red:{item['id']}",
+           "workflow": (d.get("workflow")), "gate": bool(d.get("gate")), "repo": stat_repo(d),
+           "question": stat_text(dec.get("question") or ask.get("q"), 400), "answer": stat_text(dec.get("answer"), 400),
+           "asked_at": iso_at(asked), "answered_at": stat_iso(answered), "wait_s": end - asked,
            "answer_path": answer_path(asked, answered, closed), "red_closed_at": iso_at(closed),
            "red_outcome": item["state"], "reminders_n": sum(1 for e in evs if e.get("kind") == "red.remind"),
            "asks_n": max(1, len(blocks)), "decision_failed": str(ask.get("q") or "").startswith("you decided"),
@@ -125,7 +124,7 @@ def owner_decision_record(item: Rec, events: Iterable[Rec], since: Optional[floa
 def owner_asked(evs: list[Rec], ask: Rec) -> tuple[list[float], Optional[float]]:
     """(the times the red was blocked on the owner, when it first asked), the ask's own record when no block shows."""
     blocks = [e["at"] for e in evs if e.get("to_state") == "blocked-external" and e.get("from_state") != "blocked-external"]
-    return blocks, (blocks[0] if blocks else None) or _number(ask.get("first_at")) or _number(ask.get("since"))
+    return blocks, (blocks[0] if blocks else None) or stat_number(ask.get("first_at")) or stat_number(ask.get("since"))
 
 
 def answer_path(asked: float, answered: Optional[float], closed: float) -> str:
@@ -141,12 +140,12 @@ def condition_record(item: Rec, events: Iterable[Rec], since: Optional[float] = 
     evs, opened, _close_ev, closed = item_span(item, events, "condition", "opened_at", ("closed",))
     esc = _escalated(evs)
     key = d.get("key") or item["id"]
-    closed_by = _text(d.get("closed_by"), 200)
-    rec = {"record": "agentctl.condition", "condition_id": item["id"], "key": key, "kind": d.get("kind"),
+    closed_by = stat_text(d.get("closed_by"), 200)
+    rec: Rec = {"record": "agentctl.condition", "condition_id": item["id"], "key": key, "kind": d.get("kind"),
            "invariant": invariant_of(key, d), "host": d.get("host"), "opened_at": iso_at(opened),
            "escalated_at": iso_at(esc[0]["at"]) if esc else None, "closed_at": iso_at(closed),
-           "duration_s": closed - opened, "violation": _text(d.get("text"), 400),
-           "until": _text(d.get("until"), 200), "closed_by": closed_by,
+           "duration_s": closed - opened, "violation": stat_text(d.get("text"), 400),
+           "until": stat_text(d.get("until"), 200), "closed_by": closed_by,
            "manual_close": closed_by.startswith(("closed by hand", "INVALID:")), **_escalation_counts(esc),
            "_time": iso_at(closed)}
     rec["_msg"] = f"agentctl.condition {key}: {d.get('kind')} open {mins_of(rec['duration_s'])}, {len(esc)} escalation(s)"
@@ -164,15 +163,15 @@ GATE_RUN_FIELDS = ("workflow", "repo", "run_id", "run_number", "run_attempt", "s
 
 def gate_run_record(run: Rec, jobs: Iterable[Rec], since: Optional[float] = None) -> Rec:
     """agentctl.gate_run of a completed gate run, from the collector's source:ci kind:run row and its kind:job rows."""
-    jobs = [j for j in jobs if _number(j.get("duration_s")) is not None]
-    end = _number(run.get("end")) or 0
-    rec = {"record": "agentctl.gate_run", **{k: run.get(k) for k in GATE_RUN_FIELDS},
-           "conclusion": run.get("run_conclusion"), "started_at": _iso(_number(run.get("start"))), "ended_at": _iso(end),
-           "duration_s": _number(run.get("wall_s")), "path_queue_s": _number(run.get("path_queue_s")),
-           "path_work_s": _number(run.get("path_work_s")), "critical_path": _text(run.get("critical_path"), 600),
-           **_critical_job(run, jobs), **_slowest_job(jobs), "jobs_n": len(jobs), "runner_min": _number(run.get("runner_min")),
-           "runner_wait_s": _total(jobs, "queue_s"), "run_s": _total(jobs, "duration_s"),
-           "job_queue_max_s": _peak(jobs, "queue_s"),
+    jobs = [j for j in jobs if stat_number(j.get("duration_s")) is not None]
+    end = stat_number(run.get("end")) or 0
+    rec: Rec = {"record": "agentctl.gate_run", **{k: run.get(k) for k in GATE_RUN_FIELDS},
+           "conclusion": run.get("run_conclusion"), "started_at": stat_iso(stat_number(run.get("start"))), "ended_at": stat_iso(end),
+           "duration_s": stat_number(run.get("wall_s")), "path_queue_s": stat_number(run.get("path_queue_s")),
+           "path_work_s": stat_number(run.get("path_work_s")), "critical_path": stat_text(run.get("critical_path"), 600),
+           **_critical_job(run, jobs), **_slowest_job(jobs), "jobs_n": len(jobs), "runner_min": stat_number(run.get("runner_min")),
+           "runner_wait_s": stat_total(jobs, "queue_s"), "run_s": stat_total(jobs, "duration_s"),
+           "job_queue_max_s": stat_peak(jobs, "queue_s"),
            "failed_jobs": ",".join(sorted(cast(str, j.get("job")) for j in jobs if j.get("conclusion") == "failure"))[:600],
            "_time": iso_at(end or epoch_now())}
     rec["_msg"] = (f"agentctl.gate_run {run.get('workflow')} #{run.get('run_number')}: {run.get('run_conclusion')} "
@@ -184,12 +183,12 @@ def _critical_job(run: Rec, jobs: list[Rec]) -> Rec:
     """The critical path's last job (the collector's), else the job that ended last."""
     hops = [h.strip() for h in str(run.get("critical_path") or "").split("→") if h.strip()]
     crit = next((j for j in jobs if hops and j.get("job") == hops[-1]), None) or \
-        max(jobs, key=lambda j: _number(j.get("end")) or 0, default=None)
+        max(jobs, key=lambda j: stat_number(j.get("end")) or 0, default=None)
     crit = crit or {}
-    return {"critical_job": crit.get("job"), "critical_job_s": _number(crit.get("duration_s")),
-            "critical_job_queue_s": _number(crit.get("queue_s"))}
+    return {"critical_job": crit.get("job"), "critical_job_s": stat_number(crit.get("duration_s")),
+            "critical_job_queue_s": stat_number(crit.get("queue_s"))}
 
 
 def _slowest_job(jobs: list[Rec]) -> Rec:
-    slow = max(jobs, key=lambda j: _number(j.get("duration_s")) or 0, default=None) or {}
-    return {"slowest_job": slow.get("job"), "slowest_job_s": _number(slow.get("duration_s"))}
+    slow = max(jobs, key=lambda j: stat_number(j.get("duration_s")) or 0, default=None) or {}
+    return {"slowest_job": slow.get("job"), "slowest_job_s": stat_number(slow.get("duration_s"))}

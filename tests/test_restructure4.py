@@ -39,7 +39,7 @@ class TickChangesPassTest(unittest.TestCase):
                 ("change_item_fields", lambda rng, e: {"f": e["id"]}), ("set_change", lambda rng, *a, **k: None),
                 ("classify_change", lambda rng, *a, inbox=None: {"red_fix": rng.random() < 0.3}),
                 ("record_change_kind", lambda rng, *a: None), ("note_hold", lambda rng, *a, **k: None),
-                ("_push_checked", lambda rng, *a, inbox=None: [f"pushed{rng.randint(0, 9)}"] * rng.randint(0, 2)),
+                ("push_checked", lambda rng, *a, inbox=None: [f"pushed{rng.randint(0, 9)}"] * rng.randint(0, 2)),
                 ("checker_alive", lambda rng, *a: rng.random() < 0.3), ("requeue_infra", lambda rng, *a, inbox=None: None),
                 ("lap_change_deadline", lambda rng, *a: None),
                 ("main_conflict", lambda rng, *a: maybe(rng, ("a" * 12, ["p"]), 0.25)),

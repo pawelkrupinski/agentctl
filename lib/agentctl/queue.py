@@ -4,7 +4,6 @@
 import os
 import re
 import subprocess
-import time
 from typing import Any, Iterable, NamedTuple
 from agentctl.procrunner import process_runner
 from agentctl.statefile import read_text_or
@@ -261,7 +260,7 @@ def share_selection(tree):
     return sorted(words)
 
 
-def sbt_module_of(path):
+def sbt_module_of(path: str) -> str | None:
     """The sbt module a path is in (`worker` for worker/src/...), or None."""
     parts = path.split("/")
     return parts[0] if len(parts) > 2 and parts[1] == "src" else None
@@ -269,8 +268,8 @@ def sbt_module_of(path):
 
 def module_overlap(landed_paths, change_paths):
     """The sbt modules both sides touch (MODULE OVERLAP), sorted."""
-    landed = {sbt_module_of(p) for p in landed_paths} - {None}
-    return sorted(landed & ({sbt_module_of(p) for p in change_paths} - {None}))
+    landed = {m for p in landed_paths if (m := sbt_module_of(p))}
+    return sorted(landed & {m for p in change_paths if (m := sbt_module_of(p))})
 
 
 def verify_areas_supported(tree):

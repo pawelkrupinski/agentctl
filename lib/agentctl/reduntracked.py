@@ -2,7 +2,6 @@
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
 import json
-import time
 from typing import Any
 from agentctl.statemachines import is_terminal
 from agentctl.redknobs import knob_ever_green_recheck
@@ -45,7 +44,7 @@ EVER_GREEN_JOB_RUNS = 10              # runs of the snapshot's list read for a j
 EVER_GREEN_LOOKBACK_LISTED = 50       # green runs of the workflow listed for the look back, at most
 EVER_GREEN_LOOKBACK_READS = 25        # of them, runs whose jobs are read (those of the window aside), at most
 UNTRACKED_KINDS = ("gate", "outside", "stuck-run", "predicts")
-_UNREAD = object()  # newest_green_main raised: the answer is unknown, not 'never green'
+_UNREAD: dict[str, Any] = {}  # newest_green_main raised: the answer is unknown, not 'never green'
 
 
 def ever_green_record(store):

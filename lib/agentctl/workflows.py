@@ -60,8 +60,9 @@ def _workflow_job_lines(lines: list[str], start: int) -> dict[str, Any]:
             break
         m = re.match(r"^(\s+)([\w-]+):\s*$", l)
         if m and (ind is None or len(m.group(1)) == ind):
-            ind, cur = len(m.group(1)), m.group(2)
-            jobs[cur] = []
+            job: str = m.group(2)
+            ind, cur = len(m.group(1)), job
+            jobs[job] = []
             continue
         if cur:
             jobs[cur].append(l)

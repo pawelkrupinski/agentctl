@@ -3,7 +3,6 @@
 
 import threading
 from typing import Any
-from agentctl.conditionregistry import ConditionRegistry
 from agentctl.redrepos import red_is_other
 from agentctl.ask import red_owner_reminders
 from agentctl.redtickstage import tick_dispatch, tick_stage, tick_standing
@@ -16,7 +15,7 @@ from agentctl.redrekey import red_merge_rekeyed
 
 
 # -- the tick's red step (the processor; ci-why never acts)
-_red_lock = threading.Lock()
+red_lock = threading.Lock()
 
 
 def red_tick(store, o_r, repo, snap, now_=None, dispatch=False, facts=None, sync=False, early=None, *, registry, blocker, clock, inbox,

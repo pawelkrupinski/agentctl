@@ -101,7 +101,7 @@ class FixFollow:
 
     def follow_fix(self, fix: dict[str, Any]) -> None:
         case = self.case
-        d, f, it = case.d, case.f, case.it
+        f, it = case.f, case.it
         if fix["status"] == "landed" and f.get("status") != "landed":
             # VERIFICATION STARTS WHEN THE FIX LANDS: the state's deadline (and red_fix_since) run from here, never
             # from the hours it waited in the queue behind a red gate

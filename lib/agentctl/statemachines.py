@@ -255,8 +255,8 @@ def change_event(e: dict[str, Any], verdict: str, tail: Any = (), code: int | No
                      "command": "land", "entry": e["id"], **refs}}
 
 
-def check_move(typ: Any, iid: Any, cur: Any, to: Any, expect_version: Any) -> Any:
-    """Raise StaleVersion / TerminalState / IllegalTransition unless the item at `cur` may move to `to`."""
+def check_move(typ: Any, iid: Any, cur: dict[str, Any] | None, to: Any, expect_version: Any) -> dict[str, Any]:
+    """Raise StaleVersion / TerminalState / IllegalTransition unless the item at `cur` may move to `to`; else that item."""
     if not cur or cur["version"] != expect_version:
         raise StaleVersion(f"{typ} {iid}: version {cur and cur['version']}, expected {expect_version}")
     if machine_state(typ, cur["state"]).terminal and to != cur["state"]:
@@ -265,6 +265,7 @@ def check_move(typ: Any, iid: Any, cur: Any, to: Any, expect_version: Any) -> An
         # THE TABLE IS THE LAW (2026-11-20): a move MACHINES does not list is refused and recorded (transition)
         raise IllegalTransition(f"{typ} {iid}: {cur['state']} -> {to} is no move of machine {typ!r} "
                                 f"(its exits: {', '.join(machine_state(typ, cur['state']).exits) or 'none'})")
+    return cur
 
 
 def level_after(cur: Any, spec: Any, to: Any, event: Any, level: Any) -> Any:

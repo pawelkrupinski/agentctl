@@ -320,4 +320,4 @@ def kill_orphan(kind: Any, pid: Any, found: Any, procs: Any, cwds: Any) -> Any:
 
 
 def orphan_detail(found: Any, pid: Any) -> Any:
-    return next((f"{w} | {what}" for k, p, _e, w, what in found if p == pid), "")
+    return next((f"{w} | {what}" for _k, p, _e, w, what in found if p == pid), "")

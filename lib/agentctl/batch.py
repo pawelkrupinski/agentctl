@@ -2,8 +2,7 @@
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
 from typing import Any
-from agentctl.queueknobs import BACKLOG_BATCH_MAX, knob_backlog_batch_max
-from agentctl.govknobs import CHECK_LEASE_TTL
+from agentctl.queueknobs import knob_backlog_batch_max
 from agentctl.core import print_error
 from agentctl.waitingdir import wlog
 from agentctl.waiting import batch_order, must_wait

@@ -86,7 +86,8 @@ def queue_full(o_r: Any, number: Any, q: dict[str, Any] | None) -> str | None:
     serving runner is up with all its slots busy or that no runner serves (held by the scheduler: label_held_says),
     else None (a free slot, a runner down, or nothing known: stuck)."""
     waits, mine = waiting_jobs(q, o_r, number)
-    if not mine:
+    if not mine or q is None:  # the jobs come from the snapshot: none without one
         return None
     says = [label_full_says(q, waits, mine, label) for label in sorted({str(w.get("label")) for w in mine})]
-    return None if None in says else "queued: " + "; ".join(says)
+    full = [s for s in says if s is not None]
+    return "queued: " + "; ".join(full) if len(full) == len(says) else None

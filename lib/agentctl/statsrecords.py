@@ -56,7 +56,7 @@ REJECT_CLASSES = (
 )
 
 
-def _number(v: Any) -> Optional[float]:
+def stat_number(v: Any) -> Optional[float]:
     try:
         return float(v)
     except (TypeError, ValueError):
@@ -108,7 +108,7 @@ def state_spans(events: Iterable[Rec], start_at: float, first_state: str = "queu
     return [(s.state, s.start, s.end, s.left_by) for s in stays(events, first_state, start_at, reminders=False)]
 
 
-def _sum(spans: Iterable[Span], state: str, until: Optional[float] = None) -> float:
+def span_sum(spans: Iterable[Span], state: str, until: Optional[float] = None) -> float:
     return sum(((left if left is not None else until or entered) - entered) for s, entered, left, _e in spans
                if s == state)
 
@@ -118,25 +118,25 @@ def _either(a: Rec, b: Rec, key: str) -> Any:
     return a.get(key) or b.get(key)
 
 
-def _text(v: Any, n: int) -> str:
+def stat_text(v: Any, n: int) -> str:
     return str(v or "")[:n]
 
 
-def _repo(d: Rec) -> str:
+def stat_repo(d: Rec) -> str:
     return d.get("repo") or "pawelkrupinski/movies"
 
 
-def _iso(at: Optional[float]) -> Optional[str]:
+def stat_iso(at: Optional[float]) -> Optional[str]:
     return iso_at(at) if at else None
 
 
-def _total(rows: Iterable[Rec], key: str) -> Optional[float]:
+def stat_total(rows: Iterable[Rec], key: str) -> Optional[float]:
     """The rows' key summed (an unreadable value counts 0), rounded."""
-    return _r(sum(_number(r.get(key)) or 0 for r in rows))
+    return _r(sum(stat_number(r.get(key)) or 0 for r in rows))
 
 
-def _peak(rows: Iterable[Rec], key: str) -> Optional[float]:
-    return max((_number(r.get(key)) or 0 for r in rows), default=None)
+def stat_peak(rows: Iterable[Rec], key: str) -> Optional[float]:
+    return max((stat_number(r.get(key)) or 0 for r in rows), default=None)
 
 
 def item_span(item: Rec, events: Iterable[Rec], item_type: str, start_key: str,
@@ -145,7 +145,7 @@ def item_span(item: Rec, events: Iterable[Rec], item_type: str, start_key: str,
     at its first event; it ends at the newest event entering one of end_states, else when it entered its state."""
     d = item["data"] or {}
     evs = [e for e in events if e.get("item_type", item_type) == item_type]
-    start = _number(d.get(start_key)) or (evs[0]["at"] if evs else item["entered_at"])
+    start = stat_number(d.get(start_key)) or (evs[0]["at"] if evs else item["entered_at"])
     end_ev = next((e for e in reversed(evs) if e.get("to_state") in end_states), None)
     return evs, start, end_ev, end_ev["at"] if end_ev else item["entered_at"]
 
@@ -162,7 +162,7 @@ def landing_records(item: Rec, events: Iterable[Rec], entry: Optional[Rec] = Non
     rounds = check_rounds(spans, evs, ordered)
     outcome, why = change_exit(item, d, exit_ev)
     reason_class = exit_class(outcome, why, d)
-    rec = {"record": "agentctl.landing", "change_id": item["id"], **_landing_who(d, entry),
+    rec: Rec = {"record": "agentctl.landing", "change_id": item["id"], **_landing_who(d, entry),
            "landed_sha": d.get("landed_sha") if outcome == "landed" else None, "outcome": outcome,
            "reason_class": reason_class, "reason": why.splitlines()[0][:300] if why else "",
            **_landing_phases(spans, start, end, outcome), **_rounds_summary(rounds, d), **_fix_kind(d, entry),
@@ -183,8 +183,8 @@ def check_rounds(spans: list[Span], evs: list[Rec], runs: Iterable[Rec]) -> list
     for run in runs:  # a run belongs to the round it started in (an adopted run: the round before it)
         rd = _round_of(rounds, run.get("start") or 0)
         if rd is not None and not rd.get("run_id"):
-            rd.update(run_id=run.get("run_id"), run_queue_s=_number(run.get("path_queue_s")),
-                      run_work_s=_number(run.get("path_work_s")), run_wall_s=_number(run.get("wall_s")))
+            rd.update(run_id=run.get("run_id"), run_queue_s=stat_number(run.get("path_queue_s")),
+                      run_work_s=stat_number(run.get("path_work_s")), run_wall_s=stat_number(run.get("wall_s")))
     return rounds
 
 
@@ -202,7 +202,7 @@ def check_round(n: int, entered: float, left: Optional[float], result_ev: Option
     result = result_ev.get("to_state") or "unfinished"
     reason = "first" if n == 1 or reason_ev is None else recheck_class(reason_ev.get("text"))
     return {"round": n, "mode": round_mode(result_ev.get("text") or "", result, reason), "reason_class": reason,
-            "reason": _text((reason_ev or {}).get("text"), 300) if n > 1 else "",
+            "reason": stat_text((reason_ev or {}).get("text"), 300) if n > 1 else "",
             "started": entered, "ended": left, "check_s": None if left is None else left - entered,
             "queued_before_s": _queued_before(spans, entered), "result": "requeued" if result == "queued" else result}
 
@@ -245,7 +245,7 @@ def exit_class(outcome: Optional[str], why: str, d: Rec) -> Optional[str]:
 
 def _landing_who(d: Rec, entry: Rec) -> Rec:
     lander = _either(d, entry, "lander") or {}
-    return {"repo": _repo(lander), "lander_agent": lander.get("agent"),
+    return {"repo": stat_repo(lander), "lander_agent": lander.get("agent"),
             "lander_session": _either(lander, d, "session"), "lander_host": lander.get("host"),
             "worktree": _either(d, entry, "worktree"), "branch": _either(lander, entry, "branch"),
             "head_sha": _either(d, entry, "head"), "base_sha": entry.get("base"),
@@ -257,10 +257,10 @@ def _landing_phases(spans: list[Span], start: float, end: float, outcome: Option
     pushing = [s for s in spans if s[0] == "pushing" and s[2] is not None]
     return {"submitted_at": iso_at(start), "exited_at": iso_at(end), "total_s": end - start,
             "queue_wait_s": (first_check - start) if first_check else None,
-            "queued_s": _sum(spans, "queued", end), "checking_s": _sum(spans, "checking", end),
-            "checked_wait_s": _sum(spans, "checked", end), "pushing_s": _sum(spans, "pushing", end),
+            "queued_s": span_sum(spans, "queued", end), "checking_s": span_sum(spans, "checking", end),
+            "checked_wait_s": span_sum(spans, "checked", end), "pushing_s": span_sum(spans, "pushing", end),
             "push_to_landed_s": (cast(float, pushing[-1][2]) - pushing[-1][1]) if pushing and outcome == "landed" else None,
-            "waiting_s": _sum(spans, "waiting", end)}
+            "waiting_s": span_sum(spans, "waiting", end)}
 
 
 def _rounds_summary(rounds: list[Rec], d: Rec) -> Rec:
@@ -293,23 +293,23 @@ def _landing_checks(runs: list[Rec], jobs: list[Rec]) -> Rec:
     """Its precommit-check runs (in start order) and their jobs."""
     return {"areas": ",".join(sorted({a for a in (job_area(j.get("job")) for j in jobs) if a})),
             "check_runs": ",".join(str(r.get("run_id")) for r in runs),
-            "check_runner_wait_s": _total(runs, "path_queue_s") if runs else None,
-            "check_run_s": _total(runs, "path_work_s") if runs else None,
-            "check_jobs_n": len(jobs) or None, "check_job_queue_max_s": _peak(jobs, "queue_s"),
-            "check_job_queue_sum_s": _total(jobs, "queue_s") if jobs else None,
-            "check_job_run_sum_s": _total(jobs, "duration_s") if jobs else None}
+            "check_runner_wait_s": stat_total(runs, "path_queue_s") if runs else None,
+            "check_run_s": stat_total(runs, "path_work_s") if runs else None,
+            "check_jobs_n": len(jobs) or None, "check_job_queue_max_s": stat_peak(jobs, "queue_s"),
+            "check_job_queue_sum_s": stat_total(jobs, "queue_s") if jobs else None,
+            "check_job_run_sum_s": stat_total(jobs, "duration_s") if jobs else None}
 
 
 def _precheck_and_batch(d: Rec, entry: Rec) -> Rec:
     pre = d.get("precheck") or {}
-    return {"precheck_s": _number(pre.get("duration_s")), "precheck_outcome": pre.get("outcome"),
+    return {"precheck_s": stat_number(pre.get("duration_s")), "precheck_outcome": pre.get("outcome"),
             "precheck_step": pre.get("step"), "batch": _either(d, entry, "batch"),
             "batch_id": _either(d, entry, "batch_id"), "superseded_by": _either(d, entry, "superseded_by")}
 
 
 def _round_record(item: Rec, rec: Rec, rd: Rec) -> Rec:
     r = {"record": "agentctl.landing_round", "change_id": item["id"], "repo": rec["repo"], "outcome": rec["outcome"],
-         "lander_agent": rec["lander_agent"], **rd, "started": iso_at(rd["started"]), "ended": _iso(rd["ended"])}
+         "lander_agent": rec["lander_agent"], **rd, "started": iso_at(rd["started"]), "ended": stat_iso(rd["ended"])}
     r["_msg"] = (f"agentctl.landing_round {item['id']} #{rd['round']}: {rd['mode']} ({rd['reason_class']}), "
                  f"{mins_of(rd['check_s'])} -> {rd['result']}")
     r["_time"] = iso_at(rd["started"])
@@ -322,7 +322,7 @@ def mins_of(s: Optional[float]) -> str:
 
 def stats_common(rec: Rec, at: float, since: Optional[float]) -> Rec:
     """The fields every record has, None values dropped, durations rounded."""
-    out = {"source": "agentctl", "schema": STATS_SCHEMA, "backfill": bool(since is not None and at < since)}
+    out: Rec = {"source": "agentctl", "schema": STATS_SCHEMA, "backfill": bool(since is not None and at < since)}
     for k, v in rec.items():
         if v is None or v == "":
             continue
@@ -333,8 +333,8 @@ def stats_common(rec: Rec, at: float, since: Optional[float]) -> Rec:
 def watch_record(item: Rec, change_id: Optional[str] = None, since: Optional[float] = None) -> Rec:
     """agentctl.landing_watch of a decided watch item (keyed by the landed sha)."""
     d = item["data"] or {}
-    pushed, at = _number(d.get("pushed_at")), item["entered_at"]
-    rec = {"record": "agentctl.landing_watch", "landed_sha": item["id"], "change_id": change_id,
+    pushed, at = stat_number(d.get("pushed_at")), item["entered_at"]
+    rec: Rec = {"record": "agentctl.landing_watch", "landed_sha": item["id"], "change_id": change_id,
            "repo": d.get("o_r"), "verdict": item["state"], "verdict_line": str(d.get("verdict") or "")[:300],
            "pushed_at": iso_at(pushed) if pushed else None, "watch_s": (at - pushed) if pushed else None,
            "_time": iso_at(at)}

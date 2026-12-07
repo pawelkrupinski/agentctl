@@ -5,8 +5,8 @@
 from agentctl.clock import epoch_now
 import os
 import re
-import sys
 import threading
+import inspect
 from types import FrameType
 from typing import Any
 from agentctl.core import print_error
@@ -20,7 +20,7 @@ from agentctl.core import print_error
 #   agentctl: github calls (pid P, 300 s): 41 gh processes (movies 30, core 11), 12 of them 304 (free): 20 movies
 #   red_tick>run_jobs: gh run view ...  -- every site, by repository (the lander's quota is movies' alone)
 GH_TALLY_SECONDS = 300
-GH_TALLY_PLUMBING = {"forge_env", "gh_tally", "gh_json", "api", "_gh_api_once", "forge_run_list", "forge_actions_runs",
+GH_TALLY_PLUMBING = {"forge_env", "gh_tally", "gh_json", "api", "gh_api_once", "forge_run_list", "forge_actions_runs",
                      "forge_actions_run", "forge_branches", "forge_branch_sha", "forge_delete_branch",
                      "forge_release_asset", "tool_env",
                      "<lambda>", "<listcomp>", "<dictcomp>", "<genexpr>", "wrapper", "inner"}
@@ -31,7 +31,8 @@ _gh_tally_state: dict[str, Any] = {"since": epoch_now(), "calls": {}, "free": 0}
 def gh_tally_site() -> str:
     """`outer>inner`: the two nearest agentctl functions above the forge plumbing that made the call."""
     names: list[str] = []
-    f: FrameType | None = sys._getframe(1)
+    here: FrameType | None = inspect.currentframe()
+    f: FrameType | None = here.f_back if here else None
     while f is not None and len(names) < 2:
         if f.f_code.co_name not in GH_TALLY_PLUMBING and f.f_code.co_name != "<module>":
             names.append(f.f_code.co_name)

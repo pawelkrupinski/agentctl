@@ -22,15 +22,16 @@ class BatchCheckStage:
     def check_once(self) -> tuple[Any, str, Any]:
         """The batch's check, again while its failure is an infra failure's (AN INFRA FAILURE IS NO BISECT)."""
         data = self.r.it["data"]
-        for attempt in range(BATCH_INFRA_RETRIES + 1):
+        attempt = 0
+        while True:
             ok, out, stalled = batch_check(self.r.repo, self.r.d, self.r.tree, self.r.base, self.r.tip, self.r.clock, self.r.st,
                                            data.get("cls") or "check", self.r.depth, self.r.runs, range_base=self.r.range_base,
                                            machine=self.r.machine, inbox=self.inbox)
             infra = None if ok or stalled else batch_infra_failure(out)
             if not infra or attempt == BATCH_INFRA_RETRIES:
-                break
+                return ok, out, stalled
             wlog(self.r.d, f"batch {self.r.bid}: {self.r.tip[:10]} failed on infra ({infra}): checked again, not bisected")
-        return ok, out, stalled
+            attempt += 1
 
     def check(self) -> Optional[int]:
         """The check of the tip: its verdict as the run's result, or None for a failure to bisect."""

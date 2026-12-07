@@ -13,7 +13,10 @@ def root_checkout(wt: Any, o_r: Any) -> Any:
     roots = set()
     for f in (lambda: scan_repo_for(o_r), lambda: repo_path_for(o_r), movies_repo_path):
         try:
-            roots.add(os.path.realpath(f()))
+            root = f()
+            if root is None:
+                raise LookupError("no clone on this machine")
+            roots.add(os.path.realpath(root))
         except (Exception, SystemExit) as e:
             print_error(f"red claim: a repo root could not be found ({str(e)[:160]})")
     return os.path.realpath(wt) in roots

@@ -8,10 +8,9 @@ from typing import Any
 from agentctl.statefile import note_failure, read_record, write_json
 from agentctl.clock import epoch_now
 from agentctl.timefmt import ts
-from agentctl.classify import KEY_REFUSED_LOG, NOISE, STRONG, WEAK, classify_job, norm_line
+from agentctl.classify import norm_line
 from agentctl.paths import reds_dir
 from agentctl.forge import RED_CONCLUSIONS
-from agentctl.joblog import ANNOTATION, choose_job_lines, job_log_lines, relevant_lines
 from agentctl.ciruns import CiRuns
 from agentctl.runexplain import explain_run_jobs
 from agentctl.runresolve import resolve_run
@@ -100,7 +99,7 @@ def classifier_version() -> str:
     return f"v{CLASSIFIER_VERSION}"
 
 
-def save_run_sigs(o_r: str, run: dict[str, Any], workflow: str, per_job: Any) -> list[dict[str, Any]]:
+def save_run_sigs(o_r: str, run: dict[str, Any], workflow: str | None, per_job: Any) -> list[dict[str, Any]]:
     """per_job: [(job, kind, first relevant line)] of a completed red run -> its signatures, cached on disk."""
     sigs = []
     for j, k, l in per_job:
@@ -140,7 +139,7 @@ def _unread_not_due(unread: Any, t: Any) -> Any:
     return bool(unread and unread.get("classifier") == classifier_version() and t < float(unread.get("due") or 0))
 
 
-def run_sigs(o_r: str, run: dict[str, Any], workflow: str, now_: float | None = None) -> list[dict[str, Any]]:
+def run_sigs(o_r: str, run: dict[str, Any], workflow: str | None, now_: float | None = None) -> list[dict[str, Any]]:
     """The signatures of a completed red run: [{job, kind, line, sig}] (cached; explain_run fills the cache). A run whose
     log went unread answers what it last read until its backoff is due (RUNSIG_UNREAD_FIRST)."""
     t = epoch_now() if now_ is None else now_

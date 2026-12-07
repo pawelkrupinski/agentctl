@@ -5,7 +5,6 @@
 import fnmatch
 from dataclasses import dataclass
 from typing import Any
-import re
 from agentctl.redknobs import knob_brief
 from agentctl.core import git, remote
 from agentctl.ports import InboxSink, RunsReader
@@ -169,7 +168,7 @@ def first_bare(rows: list[CommitFixes] | None, gnames: set[str]) -> tuple[str, s
 def red_wait(facts: dict[str, Any], names: set[str], gnames: set[str], bare: tuple[str, set[str]] | None) -> str | None:
     """Why a change not covered waits while the gate is red (None when it is green): its first bare production
     commit (wait_words), else (unread commits) that its names name no run of the gate red."""
-    gate = set(facts.get("gate") or ())
+    gate: set[str] = set(facts.get("gate") or ())
     if not gate:
         return None
     why = wait_words(bare[0], bare[1], gate, gnames - gate) if bare \

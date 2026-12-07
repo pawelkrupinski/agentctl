@@ -162,13 +162,14 @@ def note_precheck(eid, secs, rc, out, store, sleep=time.sleep, log: str | None =
     rec = {"precheck": {"duration_s": round(secs, 1), "outcome": outcome, **({"step": step} if step else {}),
                            **({"log": log} if log else {})}}
     delays = _precheck_delays(knob_note_precheck_wait())
-    for delay in (*delays, None):
-        done, why = _note_precheck_once(store, eid, rec)
+    done, why = _note_precheck_once(store, eid, rec)
+    for delay in delays:
         if done:
             return True
-        if delay is None:
-            break
         sleep(delay)
+        done, why = _note_precheck_once(store, eid, rec)
+    if done:
+        return True
     if why != "its item does not exist":  # no item: a change the store never held (a fixer's own land) -- nothing to say
         print_error(f"the precheck of {eid} could not be noted on its item ({why})")
     return False

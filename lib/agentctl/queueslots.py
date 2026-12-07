@@ -7,7 +7,7 @@ from typing import Any
 from agentctl.procrunner import process_runner
 from agentctl.statemachines import StaleVersion, change_event, change_state_of, machine_state, open_items
 from agentctl.timefmt import ts
-from agentctl.govknobs import QUEUE_POOL, knob_check_lease_ttl, knob_check_trees
+from agentctl.govknobs import knob_check_lease_ttl, knob_check_trees
 from agentctl.core import git, print_error
 from agentctl.causes import checked_cause, reject_cause, reject_class
 from agentctl.waitingdir import ChangeRecords, RECORD_KEY, change_item_fields, entry_record, waiting_state, wlog

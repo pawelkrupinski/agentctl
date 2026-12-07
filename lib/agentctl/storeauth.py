@@ -1,7 +1,6 @@
 # agentctl, part `storeauth`: the store API's auth: its secret and the per-user tokens it issues, revokes and reads back
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
-import json
 import os
 import re
 from agentctl.timefmt import ts

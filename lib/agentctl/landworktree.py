@@ -38,8 +38,8 @@ def land_in_worktree(repo, a, clock, store, *, code_restart, fix_replay_proofs, 
     try:
         if dirty:
             stash = Stash(repo)
-            stash.save()
-            print_error(f"stashed local changes as {stash.name} ({stash.sha[:10]})")
+            stash_sha = stash.save()
+            print_error(f"stashed local changes as {stash.name} ({stash_sha[:10]})")
         queued = land_queued(repo, main_ref, sh, a, clock, store, fix_replay_proofs=fix_replay_proofs, missing_row_said=missing_row_said, runs=runs, inbox=inbox)
         if queued is not None:
             return queued

@@ -120,7 +120,7 @@ test `Repo` (a bare remote + clone, built a few hundred times per run) is copied
 - The clock rule (82fdc89's proxy, universal): every agentctl module -- each `agentctl.*` module after the split too
   -- gets fresh `time` and `subprocess` proxies before and after every test; a test that leaves the stdlib's clock or
   subprocess faked fails.
-- agentctl's `_IN_PROCESSOR` flag and token cache are reset per test. This was the flaky test from Agent A's note:
+- agentctl's `IN_PROCESSOR` flag and token cache are reset per test. This was the flaky test from Agent A's note:
   a processor run left the flag set, and test_token's secrets test then failed at random.
 - tests/test_harness.py checks each rule. The suite is green under `env -i PATH=/usr/bin:/bin HOME=/nonexistent`.
 Commit 8f054a9.

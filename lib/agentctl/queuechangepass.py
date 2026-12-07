@@ -7,7 +7,7 @@ from agentctl.statemachines import change_state_of
 from agentctl.waitingdir import change_item_fields
 from agentctl.queueslots import checker_alive, set_change
 from agentctl.changekind import classify_change, record_change_kind
-from agentctl.ports import InboxSink, RunsReader, TimeSource
+from agentctl.ports import InboxSink, RunsReader
 from agentctl.queuechangestart import ChangeStart
 from agentctl.queuequeuedhold import QueuedHold
 from agentctl.queuechangewaits import queued_waiting_on_changes

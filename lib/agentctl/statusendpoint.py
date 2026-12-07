@@ -13,7 +13,7 @@ from agentctl.machine import MachineProbe
 from agentctl.paths import reds_dir, state_root
 from agentctl.live import live_lookup
 from agentctl.livestream import (
-    LIVE_SEND_TIMEOUT, LIVE_STREAMS, _live_streams, live_mask_text, live_peer_closed, live_stream)
+    LIVE_SEND_TIMEOUT, LIVE_STREAMS, live_streams, live_mask_text, live_peer_closed, live_stream)
 from agentctl.status import status_cached
 from agentctl.statuslogs import STATUS_LOG_MAX, STATUS_LOG_SUFFIXES, status_log_body
 import http.server
@@ -81,7 +81,12 @@ class StatusPageEndpoint(http.server.BaseHTTPRequestHandler):
         """What the status reads of the server this request came to keep between refreshes."""
         return cast("StatusServer", self.server).memos
 
-    def log_message(self, *_a: Any) -> None:
+    @property
+    def machine(self) -> MachineProbe:
+        """The machine probe of the server this request came to."""
+        return cast("StatusServer", self.server).machine
+
+    def log_message(self, format: str, *args: Any) -> None:
         pass
 
     def send(self, code: int, body: str | bytes, ctype: str) -> None:
@@ -132,7 +137,7 @@ class StatusPageEndpoint(http.server.BaseHTTPRequestHandler):
         self.send(200, STATUS_PAGE_HTML, "text/html; charset=utf-8")
 
     def api(self, _u: Any) -> None:
-        self.send(200, json.dumps(status_cached(self.server.machine, self.memos), default=str), "application/json")
+        self.send(200, json.dumps(status_cached(self.machine, self.memos), default=str), "application/json")
 
     def agent_page(self, u: Any) -> None:
         if not live_lookup(urllib.parse.unquote(u.path[len("/agent/"):]), self.memos):
@@ -158,14 +163,14 @@ class StatusPageEndpoint(http.server.BaseHTTPRequestHandler):
             return self.send(400, "from: a byte offset\n", PLAIN)
         if self.command == "HEAD":
             return self.send(200, "", "text/event-stream")
-        if not _live_streams.acquire(blocking=False):
+        if not live_streams.acquire(blocking=False):
             return self.send(503, f"{LIVE_STREAMS} live streams already open\n", PLAIN)
         try:
             self.pump(e, start)
         except (ConnectionError, TimeoutError):  # gone, or too slow to take a frame
             pass
         finally:
-            _live_streams.release()
+            live_streams.release()
 
     def stream_offset(self, q: dict[str, list[str]]) -> str | None:
         """The byte offset a stream starts at (Last-Event-ID, else ?from=, else 0), digits; None when it is no offset."""

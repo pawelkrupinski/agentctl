@@ -106,8 +106,7 @@ def inv_wm(clock: Clock, st: Any) -> Any:
     age = beat_age("maintain")
     if age is None:
         return None, "no maintain beat yet"
-    return age < knob_wm_max(), \
-        f"maintain last ran {fmt_age(age) + ' ago' if age is not None else 'never'}"
+    return age < knob_wm_max(), f"maintain last ran {fmt_age(age)} ago"
 
 
 # each invariant of this part is checked as fn(inputs): ONE signature for the table, its own parameters bound here

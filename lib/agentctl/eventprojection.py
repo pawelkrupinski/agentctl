@@ -1,7 +1,6 @@
 # agentctl, part `eventprojection`: what the server's tick does with the events: the inbox entries and alerts they project.
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
-import json
 import os
 import re
 from typing import Any

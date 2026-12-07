@@ -6,6 +6,7 @@ import subprocess
 import sys
 from typing import Any, Sequence
 from agentctl.procrunner import process_runner
+from agentctl.owned import Owned
 import re
 from agentctl.selfcode import TOOL_PATH, code_files, code_version
 from agentctl.clock import epoch_now
@@ -114,7 +115,7 @@ def _note_restart_refused(why: Any, memo: dict[str, Any]) -> None:
         print_error(f"agentctl changed on disk but not restarted: {why}")
 
 
-def restart_if_changed(memo: dict[str, Any], owned: Sequence["Owned"] = (), argv: list[str] | None = None, *, inbox: InboxSink) -> None:
+def restart_if_changed(memo: dict[str, Any], owned: Sequence[Owned] = (), argv: list[str] | None = None, *, inbox: InboxSink) -> None:
     """Re-exec this process on agentctl's new code (same pid; argv: given, else the first owner's, else this process's)
     once the file on disk changed. memo: the process's restart memo (Caches.code_restart: when the code was last
     checked, the refusal said last, each commit's smoke check).

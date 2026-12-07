@@ -2,6 +2,7 @@
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
 import os
+from typing import Any
 from agentctl.clock import wall_epoch
 from agentctl.core import print_error
 from agentctl.govtickets import gov_dir
@@ -76,3 +77,12 @@ def gov_admit(cls, mem=None, label="", kind="job", fd=None, ticket=None, wait=Tr
         return GovTicket(path, rec, f)
     finally:
         gov_waiter_done(me)
+
+
+def gov_admit_waiting(cls: str, mem: float | None = None, label: str = "", kind: str = "job", *, max_wait: float | None = None,
+                      machine: Any) -> GovTicket:
+    """gov_admit for a caller that waits: only a `--try` admission is ever refused, so the ticket is never None."""
+    ticket = gov_admit(cls, mem, label, kind=kind, max_wait=max_wait, machine=machine)
+    if ticket is None:
+        raise RuntimeError(f"the governor did not admit {label}")
+    return ticket

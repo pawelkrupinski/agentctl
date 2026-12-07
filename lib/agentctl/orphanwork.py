@@ -40,12 +40,18 @@ def _idle(t: float, stamped: float | None, path: str | None) -> float:
     return min(ages) if ages else t
 
 
+def _bg_session_listed(bid: str) -> dict[str, Any] | None:
+    """bg_session through the claude CLI found here; {} (unread) when there is none."""
+    cli = claude_cli()
+    return bg_session(cli, bid) if cli else {}
+
+
 def _session_verdict(rec: Any, pid: Any, t: Any, idle: Any, grace: Any) -> Any:
     """(at work?, why) when the background session is unreadable, or over while the wrapper still holds the turn; else None."""
     bid = rec.get("bg_id")
     if not bid:
         return None
-    ent = bg_session(claude_cli(), bid)
+    ent = _bg_session_listed(bid)
     if ent == {}:
         return None, "`claude agents` unread"
     if (ent is None or bg_turn_over(ent, rec.get("transcript"))) and idle > grace:
@@ -116,7 +122,7 @@ def fixer_work(row, t):
     bid = m.get("bg_id")
     if not bid:
         return None, "its session is starting"
-    ent = bg_session(claude_cli(), bid)
+    ent = _bg_session_listed(bid)
     if ent == {}:
         return None, "`claude agents` unread"
     ended = _session_ended(row, t, m, bid, ent)

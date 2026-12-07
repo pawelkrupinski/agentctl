@@ -39,10 +39,6 @@ def config_flatten(d, prefix=""):
 
 def config_load():
     """Put the config files' knobs into the environment where it does not set them (env overrides config)."""
-    try:
-        import tomllib
-    except ImportError:  # Python < 3.11: no config files, the environment and the defaults only
-        return
     vals = {}
     for path in config_files():  # later files win over earlier ones
         data = config_read(path)

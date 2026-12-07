@@ -20,12 +20,14 @@ def status_fixer_records(t):
     return fixer_records(max_age=STATUS_RECORD_MAX_AGE, now_=t)
 
 
-def _lease_agents(st: Any, t: Any, agents: dict[str, Any]) -> None:
+def lease_agents(st: Any, t: Any, agents: dict[str, Any]) -> None:
     """Every live red lease (fixer or claim) joins its holder's agent, keyed by pid (else by holder)."""
     for r in st.list("red/"):
         if not lease_is_live(r, t):
             continue
         ls = status_strip_lease(r, t)
+        if ls is None:  # a live lease is a row: its stripped form is never None
+            continue
         k = f"pid:{ls['pid']}" if ls.get("pid") else f"holder:{r.get('holder')}"
         a = agents.setdefault(k, {"pid": ls.get("pid"), "holder": r.get("holder"), "kind": ls.get("kind"),
                                   "tier": ls.get("tier"), "workflow": ls.get("workflow"), "run": ls.get("run"),
@@ -33,13 +35,13 @@ def _lease_agents(st: Any, t: Any, agents: dict[str, Any]) -> None:
         a["leases"].append(ls)
 
 
-def _fixer_shown(rec: dict[str, Any], t: Any) -> bool:
+def fixer_shown(rec: dict[str, Any], t: Any) -> bool:
     """A fixer record is shown while its fixer is alive or ended within STATUS_AGENT_RECENT."""
     ended = iso_epoch(rec.get("ended"))
     return bool(rec.get("alive")) or bool(ended and t - ended <= STATUS_AGENT_RECENT)
 
 
-def _merge_fixer(agents: dict[str, Any], rec: dict[str, Any]) -> None:
+def merge_fixer(agents: dict[str, Any], rec: dict[str, Any]) -> None:
     """A fixer record joins the agent of its pid (a lease holder's), or is an agent of its own."""
     a = agents.setdefault(f"pid:{rec.get('pid')}", {"pid": rec.get("pid"), "holder": None, "kind": "fixer", "leases": []})
     for f in ("workflow", "run", "worktree", "transcript"):
@@ -51,7 +53,7 @@ def _merge_fixer(agents: dict[str, Any], rec: dict[str, Any]) -> None:
               "jobs": rec.get("jobs")})
 
 
-def _settled_agent(a: dict[str, Any]) -> dict[str, Any]:
+def settled_agent(a: dict[str, Any]) -> dict[str, Any]:
     """The agent's derived fields: no pid, not alive; its leases' last progress; when it started (its first lease's)."""
     if not a.get("pid"):
         a["alive"] = False
@@ -62,6 +64,6 @@ def _settled_agent(a: dict[str, Any]) -> dict[str, Any]:
     return a
 
 
-def _agent_started(a: dict[str, Any]) -> float:
+def agent_started(a: dict[str, Any]) -> float:
     s = a.get("started")
     return float(s) if isinstance(s, (int, float)) else iso_epoch(s) or 0.0

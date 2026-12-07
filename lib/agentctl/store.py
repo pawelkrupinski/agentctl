@@ -4,7 +4,6 @@
 import json
 import os
 from contextlib import closing
-import re
 import sqlite3
 import time
 from typing import Any, Callable, cast
@@ -112,7 +111,7 @@ class Store(OfferTable):
             rows = [self._item(c, typ, r["id"]) for r in c.execute("SELECT id FROM items WHERE type=? ORDER BY id", (typ,))]
         finally:
             c.close()
-        return [r for r in rows if states is None or r["state"] in states]
+        return [r for r in rows if r is not None and (states is None or r["state"] in states)]
 
     def put_item(self, typ, iid, state, data=None):
         """Create the item in `state` (version 1); an existing item is left as it is. Returns the item."""
@@ -141,14 +140,17 @@ class Store(OfferTable):
             now_ = self.clock()
             row = c.execute("SELECT id FROM items WHERE type=? AND state=? AND deadline>? ORDER BY deadline DESC LIMIT 1",
                             (typ, state, now_)).fetchone()
-            if row is None:
+            if row is not None:
+                item_id = row["id"]
+            else:
                 n = c.execute("INSERT INTO meta VALUES (?,'1') ON CONFLICT(k) DO UPDATE SET v=v+1 RETURNING v", (seq_key,)).fetchone()[0]
                 secs = machine_state(typ, state).deadline if deadline_s is None else deadline_s
                 c.execute("INSERT INTO items VALUES (?,?,?,?,?,?,?,?)",
                           (typ, f"{prefix}{n}", state, 1, now_, now_ + secs, 0, json.dumps(data)))
                 insert_event(c, opened_event(typ, f"{prefix}{n}", state, now_, data.get("opened_by")))
+                item_id = f"{prefix}{n}"
             c.execute("COMMIT")
-            return cast(dict[str, Any], self._item(c, typ, row["id"] if row else f"{prefix}{n}")), row is None
+            return cast(dict[str, Any], self._item(c, typ, item_id)), row is None
         finally:
             c.close()
 
@@ -161,13 +163,13 @@ class Store(OfferTable):
         c = self.db()
         try:
             c.execute("BEGIN IMMEDIATE")
-            cur = self._item(c, typ, iid)
+            found = self._item(c, typ, iid)
             try:
-                check_move(typ, iid, cur, to, expect_version)
+                cur = check_move(typ, iid, found, to, expect_version)
             except Exception as refusal:
                 c.execute("ROLLBACK")
-                if isinstance(refusal, IllegalTransition):  # recorded once the write lock is back
-                    self._record_illegal(typ, iid, cur["state"], to, (event or {}).get("text"))
+                if isinstance(refusal, IllegalTransition) and found is not None:  # recorded once the write lock is back
+                    self._record_illegal(typ, iid, found["state"], to, (event or {}).get("text"))
                 raise
             now_, same = self.clock(), to == cur["state"]
             level = level_after(cur, spec, to, event, level)

@@ -7,7 +7,6 @@ from agentctl.clock import epoch_now
 from agentctl.core import print_error
 from agentctl.repos import movies_repo_path, red_repo_clone, slug
 from agentctl.clones import main_clone
-from agentctl.onmain import contains
 from agentctl.landwatchlook import watch_look
 
 
@@ -26,7 +25,7 @@ def failed_jobs(o_r, rid, runs):
     return [j["name"] for j in runs.run_jobs(o_r, rid) if j.get("conclusion") in ("failure", "timed_out", "cancelled")]
 
 
-def start_watch(st, repo, sha, pushed_at, worktree=None, close=None, session=None, o_r=None, follower=None):
+def start_watch(st, repo, sha, pushed_at, worktree=None, close=None, session=None, o_r=None, follower=None) -> dict[str, Any] | None:
     """The landed sha's watch item: created once, a second start leaves it as it is (the sha's ONE watch, whichever
     host or follower starts it). follower: {followed_by, followed_until}, a `land --follow` that watches it itself
     (claim_watch)."""
@@ -92,7 +91,7 @@ def watch_verdict(o_r, sha, flows, done, *, runs):
         return "red", _watch_red_lines(o_r, sha, flows, reds, runs=runs), [(flows[k][0], r.get("number")) for k, r in reds]
     if len(done) == len(flows):
         parts = [f"{flows[k][0].split()[0] if k == 'main' else k} " +
-                 (f"#{r.get('number')} green" if r else "none started") for k, (r, ok) in done.items()]
+                 (f"#{r.get('number')} green" if r else "none started") for k, (r, _ok) in done.items()]
         return "ok", "WATCH OK: " + ", ".join(sorted(parts, key=lambda x: not x.startswith("Main"))), []
     return None
 

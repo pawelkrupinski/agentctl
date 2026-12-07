@@ -57,7 +57,7 @@ def batch_checking_started(tick: BatchTick, asm: Any) -> list[str]:
 
 def member_checking(st: Any, d: str, it: Any, e: Any, n: Any, tip: str, depth: Any) -> None:
     """Entry e is checking in batch `it` (`n` members at `tip`); a conflict the assembly resolved is told to its author."""
-    verify = {"verify": True, "rounds": e.get("rounds", 0) + (e.get("status") == "checked")} if depth == "verify" else {}
+    verify: dict[str, Any] = {"verify": True, "rounds": e.get("rounds", 0) + (e.get("status") == "checked")} if depth == "verify" else {}
     resolved = "; ".join(f"{m['file']} ({', '.join(m['hunks'])})" for m in e.get("autoresolved") or [])
     set_change(st, d, e, "checking", cause="batch", data={"autoresolved": resolved or None},
                event={"text": f"{e['id']}: checking in {batch_kind(it)} {it['id']} "

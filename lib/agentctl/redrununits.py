@@ -21,10 +21,11 @@ def red_run_units(o_r: str, n: Any, *, runs: RunsReader) -> tuple[Any, Any, list
     if r is None:
         return name, None, []
     if r.get("status") == "completed" and r.get("conclusion") in RED_CONCLUSIONS:
-        listed = runs.main_runs_of(o_r).runs_of(name) or [r]
+        workflow = name or ""
+        listed = runs.main_runs_of(o_r).runs_of(workflow) or [r]
         gate = name in {g for g, _ in red_gate_flows(o_r)}
         try:
-            sigs = run_sigs(o_r, r, name)
+            sigs = run_sigs(o_r, r, workflow)
         except (Exception, SystemExit):
             sigs = []
         return name, r, red_units(o_r, name, r, listed, sigs, gate)

@@ -4,7 +4,6 @@
 from agentctl.clock import epoch_now
 import os
 import re
-import time
 from contextlib import suppress
 from typing import Any
 from agentctl.core import attempt

@@ -2,12 +2,10 @@
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
 import glob
-import json
 import os
 import re
 import signal
 import sys
-import time
 from typing import Any
 from agentctl.statefile import read_record, unlink_file, write_json
 from agentctl.selfcode import code_version

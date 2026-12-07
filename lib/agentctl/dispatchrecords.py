@@ -68,7 +68,7 @@ def record_dispatch(branch=None, run_id=None, workflow=None, purpose="", inputs=
         raise SystemExit("agentctl: a dispatch is recorded by its branch or its run id")
     wt = worktree or worktree_of(safe_cwd())
     pid = pid or _claude_pid()
-    return save_dispatch({"branch": branch, "run_id": int(run_id) if str(run_id or "").isdigit() else None,
+    return save_dispatch({"branch": branch, "run_id": int(run_id) if run_id and str(run_id).isdigit() else None,
                           "workflow": workflow, "purpose": purpose, "inputs": inputs, "worktree": wt, "sha": sha,
                           "session": claude_session_id(),
                           "agent": agent or agent_name(), "pid": pid,

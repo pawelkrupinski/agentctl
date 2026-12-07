@@ -607,7 +607,7 @@ class CachedGateTest(CiWhyTest):
         subprocess.run(["git", "init", "-q", clone], check=True)
         subprocess.run(["git", "-C", clone, "remote", "add", "origin", "git@github.com:pawelkrupinski/movies.git"], check=True)
         self.scenario([])
-        A._last_gate_publish[0] = 0
+        A.last_gate_publish[0] = 0
         A.maybe_publish_gate(clone, A.CurrentStore(A.process_store), registry(A), blocker=case_context().caches.status.blocker, bounded=case_context().caches.bounded,
                 clock=case_context().clock, flow_bounds=case_context().caches.flow_bounds, inbox=case_context().inbox,
                 lander_landed_at=case_context().caches.lander_landed_at, link_reads=case_context().caches.link_reads,

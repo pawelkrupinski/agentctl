@@ -28,4 +28,4 @@ def publish_gate_summary(o_r: str, line: str, epoch: float) -> None:
     state_update(summary={"at": int(epoch), "repo": o_r, "line": line})
 
 
-_last_gate_publish = [0.0]
+last_gate_publish = [0.0]

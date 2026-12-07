@@ -3,7 +3,7 @@
 
 from typing import Any
 from contextlib import contextmanager, suppress
-from collections.abc import Iterator
+from collections.abc import Generator
 from agentctl.statemachines import StaleVersion, is_terminal, machine_state, open_items
 from agentctl.agewords import fmt_age
 from agentctl.ports import InboxSink, RunsReader, TimeSource
@@ -84,7 +84,7 @@ def queue_facts(gate: Any, st: Any) -> dict[str, Any]:
 # database and gate reading. Outside a tick (a checker, `land`, the status page, a test) every call reads afresh. Nothing
 # in a queue tick moves a red item (the red tick, later in the pass, does), so the tick's facts stay true through it.
 @contextmanager
-def facts_tick(tick: dict[str, Any]) -> Iterator[None]:
+def facts_tick(tick: dict[str, Any]) -> Generator[None, None, None]:
     """The scope of one tick's facts (nested scopes share the outer one's), kept in `tick` (the process's
     Caches.tick_facts)."""
     outer = tick.get("memo") is not None

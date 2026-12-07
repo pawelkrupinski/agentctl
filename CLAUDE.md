@@ -54,7 +54,8 @@ movies model (movies "Code quality ratchets" and "Coupling"), on the movies repo
 | | | method-lines 50, file-lines 500 | `Length:` |
 | | | copies 0 (clone groups of 50+ tokens) | `Duplication:` |
 | | | cycle 0 (a part in a reference cycle) | `Coupling:` |
-| types | `quality/types-baseline.tsv` | pyright-errors 0 per module (strict pyright, movies' pin and rules) | `Typing:` |
+| types | `quality/types-baseline.tsv` | pyright-errors 0 per module: ANNOTATION DEBT (reportUnknown*, reportMissingParameterType, reportMissingTypeArgument; strict pyright, movies' pin and rules) | `Typing:` |
+| | | pyright-other 0, NO row ever: every other strict error rule (an argument, a return, an attribute, an unused name, ...) | none: refused outright (the owner, 2026-12-07: "don't allow these to raise for any reason in the future") |
 | design | `quality/design-baseline.tsv` | suffix / abbreviation 0 (the design rules, below) | `Naming:` |
 | | | effect / state / import-io 0 | `Design:` |
 | | | fanout 9 (COLLABORATORS a part imports), distance 0.2, layer, databag, datafanout | `Coupling:` |
@@ -76,7 +77,7 @@ movies model (movies "Code quality ratchets" and "Coupling"), on the movies repo
   `~/.cache/agentctl-quality/pyright-<lock digest>/`. ONE TYPE CHECKER for movies and agentctl (the owner, 2026-11-29;
   the evidence: movies `docs/type-checker-choice.md`): strict pyright under `quality/pyrightconfig.json` (the root's `pyrightconfig.json` extends it, for editors), movies' rule set and
   warn-list (the Unknown{Variable,Argument,Member,Lambda}Type cascade and reportMissingImports are warnings; a row
-  counts errors only). A tool that cannot be installed blocks
+  counts errors only; `pyright-other` is the engine's `unadmitted` kind, like movies' nosync `sync-use`: no trailer, exemption or `update` admits a row). A tool that cannot be installed blocks
   the push with the fix; it is never skipped. `ratchet.py selftest` (the hook runs it first) seeds a violation of every
   kind and must see each refused. Measures: `quality/measure.py` (`--all` for every row), `quality/typecheck.py
   --errors` (every pyright error, with its module and line).

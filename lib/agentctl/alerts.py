@@ -13,7 +13,6 @@ from agentctl.inboxdir import inbox_dir, inbox_entries
 import contextlib
 import os
 import re
-import time
 from typing import Any
 
 
@@ -60,7 +59,7 @@ def alert_lock(d=None):
         yield
 
 
-def alert_index_load(d):
+def alert_index_load(d: Any) -> dict[str, Any] | None:
     idx = read_record(alert_index_path(d)) or {}
     return idx if idx.get("v") == ALERT_INDEX_VERSION else None
 
@@ -130,11 +129,11 @@ def _fold_item(d: Any, es: Any) -> Any:
     return live
 
 
-def alert_migrate(d):
+def alert_migrate(d: Any) -> dict[str, Any]:
     """THE SWITCH-OVER: every unread entry routed and stamped (audience, item); one item's older unread alerts folded
     into its newest (acked, counted in it). Returns the new index."""
     t = epoch_now()
-    idx = {"v": ALERT_INDEX_VERSION, "items": {}, "seen": [], "migrated_at": t}
+    idx: dict[str, Any] = {"v": ALERT_INDEX_VERSION, "items": {}, "seen": [], "migrated_at": t}
     groups = _unread_by_item(d, t)
     for item, es in groups.items():
         idx["items"][item] = _fold_item(d, es)["id"]
@@ -143,7 +142,7 @@ def alert_migrate(d):
     return idx
 
 
-def alert_index(d):
+def alert_index(d: Any) -> dict[str, Any]:
     """The index, migrating the inbox the first time (call under alert_lock)."""
     idx = alert_index_load(d)
     return idx if idx is not None else alert_migrate(d)

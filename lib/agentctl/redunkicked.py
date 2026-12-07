@@ -80,7 +80,10 @@ def kick_overdue(newest: dict[str, Any], ct: float, t: float) -> bool:
     `newest` was created before the push (an unreadable creation time: nothing to judge)?"""
     if t - ct < knob_unkicked_after():
         return False
-    return not attempt(lambda: parse_time(newest.get("createdAt")).timestamp() >= ct, True,
+    created = newest.get("createdAt")
+    if not isinstance(created, str):
+        return False
+    return not attempt(lambda: parse_time(created).timestamp() >= ct, True,
                        catch=(ValueError, TypeError, AttributeError))
 
 

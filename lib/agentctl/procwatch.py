@@ -258,7 +258,7 @@ def _process_sample(state: dict[str, Any], row: ProcRow, now_: float, ticket: Op
     """Process pid's kept record moved on by one sample (a new one when the pid now runs another command)."""
     pid, _ppid, rss, cpu, name = row
     key = str(pid)
-    p = state.get(key) if (state.get(key) or {}).get("name") == name else None
+    p: dict[str, Any] | None = state.get(key) if (state.get(key) or {}).get("name") == name else None
     p = p or {"name": name, "rss": [], "hot_since": None}
     if "ceiling" not in p and ceiling_kind(name):
         p["ceiling"] = ceiling_of(pid, name)

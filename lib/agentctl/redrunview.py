@@ -13,8 +13,9 @@ from agentctl.redview import red_view
 def _settled_view(settled: dict[Any, Any], keys: list[Any], run_key: tuple[Any, Any]) -> dict[str, Any]:
     """A run none of whose reds is active: proven fixed by its callers' runs (never offered again), else observed."""
     done = [settled.get((x, str(run_key[1]))) for x in keys]
-    if all(done):  # its newest run for good, proven fixed by its callers' runs
-        proof = done[0]["data"].get("proof") or "proven fixed by its callers' runs"
+    first = done[0] if done else None
+    if first is not None and all(done):  # its newest run for good, proven fixed by its callers' runs
+        proof = first["data"].get("proof") or "proven fixed by its callers' runs"
         return {"state": "verified", "text": f"verified: {proof}", "short": "verified", "cause": None}
     return {"state": "red", "text": "observed: offered at the next tick", "short": "offering", "cause": None}
 

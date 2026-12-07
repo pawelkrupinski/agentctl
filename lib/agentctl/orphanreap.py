@@ -35,8 +35,9 @@ def revoke_orphan(store: Any, row: Any, why: str, *, inbox: InboxSink) -> str | 
     if not store.revoke(row["name"], f"ORPHANED: {row['holder']} holds it with no work ({why})"):
         return None
     m = lease_meta(row)
-    if "wrapper" in why and "gone" in why and m.get("bg_id"):
-        bg_stop(claude_cli(), m["bg_id"])
+    cli = claude_cli()
+    if cli and "wrapper" in why and "gone" in why and m.get("bg_id"):
+        bg_stop(cli, m["bg_id"])
     line = f"RED ORPHANED LEASE: {row['name']} ({row['holder']}): {why}: revoked, offered again"
     inbox.write("red", line, [line], [], 1)
     return line

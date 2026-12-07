@@ -93,7 +93,7 @@ def status_data(store, now_: float, bound=None, keep=False, only=None, *, machin
 
     def need():
         if st is None:
-            raise RuntimeError(st_err["error"])
+            raise RuntimeError((st_err or {}).get("error"))
         return st
     sources = status_section_sources(t, repo, need, memos, store_probe=status_store_probe,
                                        dispatcher=lambda st, now: status_dispatcher(st, now, machine, memos.blocker))

@@ -1,7 +1,6 @@
 # agentctl, part `repos`: the repositories agentctl serves: red-repos.json (each repository's clone, short name, gate workflows and push policy) and the movies and server clones' paths.
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
-import json
 import os
 import re
 import shlex
@@ -275,7 +274,7 @@ def red_repo_clone(o_r):
         return None
 
 
-def repo_path_for(o_r):
+def repo_path_for(o_r: str) -> str | None:
     # ci-runner's reconciler has none of REPOS (HOME is its state root): its own clone is movies' scan repo, or
     # main_workflow_files reads nothing there -- no workflow outside the newest 200 runs is listed and no callable-only
     # red is ever proven (2026-10-29: Report run timings #38 stayed offered under f8f51e8)
@@ -295,7 +294,7 @@ def server_repo() -> Any:
     return movies_repo_path()
 
 
-def red_repo(o_r):
+def red_repo(o_r: str) -> str | None:
     """The clone whose worktrees, landers and waiting entries name the fixers ($AGENTCTL_RED_REPO; '-' for none)."""
     v = knob_red_repo()
     if v == "-":
@@ -303,7 +302,7 @@ def red_repo(o_r):
     return v or repo_path_for(o_r)
 
 
-def scan_repo_for(o_r, repo=None):
+def scan_repo_for(o_r: str, repo: str | None = None) -> str | None:
     if knob_red_repo():
         return red_repo(o_r)
     return repo or repo_path_for(o_r)
