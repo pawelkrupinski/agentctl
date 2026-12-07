@@ -14,6 +14,7 @@ from agentctl.redoffer import red_offer
 from agentctl.redverifyslot import red_fix_unverifiable
 from agentctl.redlease import red_lease_ended
 from agentctl.redhold import offer_names_holder, red_unheld
+from agentctl.redorphan import red_orphan_pass
 
 
 def red_fix_gone_why(store, it, t):
@@ -63,4 +64,4 @@ def red_enforce(store, facts, t, *, link_reads, runs, inbox: InboxSink):
             continue
         with suppress(StaleVersion):
             _enforce_unheld(store, it, t, acts, link_reads=link_reads, runs=runs, inbox=inbox)
-    return acts
+    return acts + red_orphan_pass(store, t)  # the backstop for what a held-looking state leaves resting (redorphan.py)

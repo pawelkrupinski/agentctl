@@ -96,7 +96,7 @@ MODULES = ("caches", "procrunner", "conditionregistry", "escalationtable", "pspa
            "gateexplain", "gaterows", "localreport", "outsidereport", "cireport", "ciwhycmd", "landnotlanded",
            "landverdict", "landpushstep", "watchloop", "watchland", "watchcmd", "statusreds", "tickstate",
            "statussections", "status", "redstatus", "statusendpoint", "checkrecord", "checklog", "shiplag",
-           "statusopen", "statusserve", "statuspage", "landfollow", "invariantreds", "redlease", "redenforce",
+           "statusopen", "statusserve", "statuspage", "landfollow", "redorphan", "invariantreds", "redlease", "redenforce",
            "redleasedstep", "storeapi", "storecmd", "redpendingended", "redpending", "checkslot", "landbaselinerun",
            "localrun", "landbaseline", "localrecheck", "cliselftest", "batchlocal", "entrylocalchecks", "batchrun",
            "entrychecks", "landchecksrun", "gatesnapshot", "gateline", "queuequeuedhold", "landinfra",

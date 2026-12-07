@@ -294,6 +294,15 @@ def knob_red_fix_decide() -> float:
     return env_number("AGENTCTL_RED_FIX_DECIDE", RED_FIX_DECIDE)
 
 
+# THE BACKSTOP (the owner, 2026-12-07; redorphan.py): a gate red in fix-pending with no live holder and no submitted fix
+# for this long is offered to a fixer, whatever path left it there.
+RED_ORPHAN_AFTER = 15 * 60
+
+
+def knob_red_orphan_after() -> float:
+    return env_number("AGENTCTL_RED_ORPHAN_AFTER", RED_ORPHAN_AFTER)
+
+
 def knob_red_fix_giveup() -> float:
     return env_number("AGENTCTL_RED_FIX_GIVEUP", RED_FIX_GIVEUP)
 

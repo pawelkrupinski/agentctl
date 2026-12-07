@@ -3683,6 +3683,7 @@ store token, the role (`ROLE`, `HOST`), and the tests' hooks.
 | `red_liveness_max` | `AGENTCTL_RED_LIVENESS_MAX` | `3600` | the gate red this long with a red fix stalled: the status line says so |
 | `red_main_verify_every` | `AGENTCTL_RED_MAIN_VERIFY_EVERY` | `10800` | - |
 | `red_old_run` | `AGENTCTL_RED_OLD_RUN` | `172800` | an outside red whose newest run is older than this is checked by a fresh run before it is fixed |
+| `red_orphan_after` | `AGENTCTL_RED_ORPHAN_AFTER` | `900` | - |
 | `red_orphan_grace` | `AGENTCTL_RED_ORPHAN_GRACE` | `300` | an ended session's turn still held this long is orphaned |
 | `red_others_every` | `AGENTCTL_RED_OTHERS_EVERY` | `60` | seconds between the other watched repos' red ticks: one gate read each |
 | `red_renew` | `AGENTCTL_RED_RENEW` | `60` | a fixer's wrapper renews its lease this often |

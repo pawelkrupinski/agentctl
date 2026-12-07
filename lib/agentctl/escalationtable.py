@@ -95,6 +95,8 @@ DISPATCH_TABLE: dict[str, EscalationRoute] = {
     # the watchdog's invariants (invariants.py INVARIANTS), each agentctl's own machinery
     "INVARIANT:W1": agent_route("an unlanded change of the queue is past its bound: find what holds it (its item, "
                                 "its hold, the gate, the checks) and fix the queue code that let it sit", "opus"),
+    "INVARIANT:WO": agent_route("a gate red rests in fix-pending with nobody on it and the tick's backstop (redorphan.py) "
+                                "could not give it a fixer: find why its dispatch fails"),
     "INVARIANT:WR": agent_route("a red fix waits for green or sits unlanded: find why the queue holds it and fix that",
                                 "opus"),
     "INVARIANT:W2": agent_route("a red has no lease, offer, fix or owner block: find the red machine's gap", "opus"),

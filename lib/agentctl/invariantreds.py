@@ -9,6 +9,7 @@ from agentctl.redfixinvariant import inv_wr
 from agentctl.invariantw2 import inv_w2
 from agentctl.selfci import SELF_REPO, inv_wa
 from agentctl.redcover import red_cover
+from agentctl.redorphan import inv_wo
 
 
 # each invariant of this part is checked as fn(inputs): ONE signature for the table, its own parameters bound here
@@ -17,4 +18,5 @@ RED_INVARIANTS: dict[str, Callable[[InvariantInputs], Any]] = {
     "WR": lambda i: inv_wr(i.clock, i.store, runs=i.runs, tick_facts=i.tick_facts, production=i.production,
                                        identity_known=i.identity_known, inbox=i.inbox), "W2": lambda i: inv_w2(i.clock, i.store, runs=i.runs, link_reads=i.link_reads),
     # WA, agentctl's own CI: its red's fixer is its remedy (escalationtable.py RED-COVERED), said by red_cover
+    "WO": lambda i: inv_wo(i.clock, i.store),
     "WA": lambda i: inv_wa(i.clock, i.store, ci_runs=i.runs, cover=partial(red_cover, i.store, SELF_REPO))}

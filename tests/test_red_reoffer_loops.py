@@ -377,3 +377,30 @@ class CloneLessRepoTest(RedReposBase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class OrphanBackstopTest(ReOfferBase):
+    def test_20261207_a_red_parked_on_a_guessed_run_on_the_way_for_two_hours_with_nobody_on_it_goes_to_a_fixer(self):
+        """Today's shape (Identity takes #752-#754, 7 h): fix-pending on `awaiting #N` -- no fix submitted -- and no holder."""
+        self.tick()
+        _wt, sha = self.land("fix FooSpec, no trailer")
+        self.queue_run(sha, "queued")
+        self.tick(advance=120)
+        self.assertEqual(self.only()["state"], "fix-pending")
+        self.assertFalse(self.only()["data"]["fix"]["sha"])  # a guess, not a submission
+        self.tick(advance=2 * 3600)  # the awaited run never decides; nobody holds the red
+        it = self.only()
+        self.assertNotEqual(it["state"], "fix-pending", it["data"].get("fix"))
+
+    def test_the_decision_is_pure_over_the_record_and_now(self):
+        from agentctl.redorphan import red_orphaned
+        d = {"gate": True, "opened_at": 100.0, "fix": {"sha": "", "entry": None, "awaiting": 5, "at": 200.0}}
+        it = {"state": "fix-pending", "entered_at": 1000.0, "data": d}
+        orphan = lambda i, **k: red_orphaned(i, **{"live_holder": False, "blocked": False, "t": 1000.0 + 901, "after": 900.0, **k})  # noqa: E731
+        self.assertTrue(orphan(it))
+        self.assertFalse(orphan(it, t=1000.0 + 899))
+        self.assertFalse(orphan(it, live_holder=True))
+        self.assertFalse(orphan(it, blocked=True))
+        self.assertFalse(orphan({**it, "data": {**d, "gate": False}}))
+        self.assertFalse(orphan({**it, "data": {**d, "fix": {**d["fix"], "sha": "abc"}}}))  # a submitted fix, this episode
+        self.assertTrue(orphan({**it, "data": {**d, "opened_at": 300.0, "fix": {**d["fix"], "sha": "abc"}}}))  # an earlier episode's
