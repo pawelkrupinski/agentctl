@@ -196,6 +196,15 @@ def alert_fold(live: Any, rec: Any) -> Any:
         live["entries"] = (entries + [rec["entry"]])[-50:]
 
 
+def alert_is_news_of_another_change(d: Any, live: Any, rec: Any) -> bool:
+    """A FINAL verdict of a change that the live alert (already READ) does not know is an entry of its own: merged, it
+    would surface under the old alert's id, behind every cursor a waiter keeps (2026-12-07: 0c55cd's NOT LANDED merged into
+    the read alert of 37aae9, 7 h older, and no new entry reached the lander). An UNREAD alert still folds the pile
+    (84 identical NOT LANDED in a week), and a change's own repeats fold into its entry."""
+    known = [live.get("entry"), *(live.get("entries") or [])]
+    return bool(rec.get("final") and rec.get("entry") and rec["entry"] not in known and alert_acked(d, live["id"]))
+
+
 def alert_merge_into(d: Any, live: Any, rec: Any) -> Any:
     """Fold rec into the item's live alert; the owner's alert is surfaced again (its count) at a new level. Returns the
     live alert's id."""
@@ -226,6 +235,8 @@ def alert_write(rec: Any, st: Any, red: Any = None, condition: Any = None, d: An
         alert_close_families(d, idx, rec, kind)
         alone = rec["audience"] == "info" or kind in ALERT_AUTHOR_VERDICT_KINDS  # never merged, never a live alert
         live = None if alone else alert_live(d, idx, rec["item"], t)
+        if live and alert_is_news_of_another_change(d, live, rec):
+            live = None
         carried = alert_merge_into(d, live, rec) if live else alert_file_new(d, idx, rec, alone)
         idx.setdefault("seen", []).append(rec["id"])
         alert_index_save(d, idx)

@@ -196,6 +196,22 @@ class SelfCloseTest(AlertBase):
         [e] = self.unread()
         self.assertEqual((e["verdict"], e["count"]), ("NOT LANDED: two", 2))
 
+    def test_a_final_verdict_of_another_change_is_a_new_entry_when_the_live_alert_was_read(self):
+        """0c55cd's NOT LANDED merged into 37aae9's READ alert (7 h old) and surfaced under its old id: no new entry reached
+        the lander. An UNREAD alert still folds the pile (RoutingTest); a read one does not swallow another change's verdict."""
+        def rejected(change):
+            self.st.put_item("change", change, "checking", {"worktree": self.wt})
+            self.st.transition("change", change, "rejected", 1, event={"cause": "check-failed-test", **A.change_event(
+                {"id": change, "worktree": self.wt}, f"NOT LANDED: {change} failed")})
+            A.project_events(self.st)
+        rejected("c1")
+        [first] = self.unread()
+        A.alert_ack(self.inbox, first["id"])
+        rejected("c2")
+        [second] = self.unread()
+        self.assertNotEqual(second["id"], first["id"])
+        self.assertIn("c2", second["verdict"])
+
     def test_the_owners_read_alert_is_not_re_told_by_repeats(self):
         """Reading an alert does not end it: the item's probe does. The owner read RED UNCLAIMED; 20 repeats later the
         inbox holds the same read entry, updated."""
