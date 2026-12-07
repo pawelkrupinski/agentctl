@@ -26,7 +26,7 @@ while read -r _lref lsha _rref _rsha; do
   tmp=$(mktemp -d "$base/agentctl-prepush.XXXXXX" 2>/dev/null) || tmp=$(mktemp -d "${TMPDIR:-/tmp}/agentctl-prepush.XXXXXX")
   echo $$ >"$tmp/owner.pid"
   # the tree is removed on every way out (a signal included), its registration pruned: `git worktree list` kept a `prunable` row per lost one
-  drop_tree() { git worktree remove --force "$tmp/tree" >/dev/null 2>&1; rm -rf "$tmp"; git worktree prune >/dev/null 2>&1; }
+  drop_tree() { git worktree remove --force "$tmp/tree" >/dev/null 2>&1; rm -rf "$tmp"; }
   trap 'drop_tree; exit 1' HUP INT TERM
   git worktree add -q --detach "$tmp/tree" "$lsha" || { drop_tree; exit 1; }
   echo "pre-push: tests/run.py on ${lsha%"${lsha#????????????}"} ..." >&2

@@ -6,7 +6,7 @@ import shutil
 from typing import Callable, Optional, Sequence
 from agentctl.clock import wall_epoch
 from agentctl.govknobs import knob_prepush_dir
-from agentctl.prepushdir import OWNER_FILE, PREPUSH_VOLUME, TREE_PREFIX, PrepushTree, prepush_bases, stale_trees
+from agentctl.prepushdir import OWNER_FILE, PREPUSH_VOLUME, TREE_PREFIX, PrepushTree, prepush_bases, prunable_prepush_paths, stale_trees
 from agentctl.procrunner import ProcessRunner
 from agentctl.selfcode import TOOL_PATH
 
@@ -46,6 +46,13 @@ def drop_tree(path: str, repo: str, runner: ProcessRunner) -> None:
     shutil.rmtree(path, ignore_errors=True)
 
 
+def missing_prepush_trees(runner: ProcessRunner, repo: str) -> list[str]:
+    """The checkouts `repo` lists as prunable that are pre-push trees. NEVER a bare `git worktree prune`: with the no-log
+    volume unmounted every lane tree on it is 'prunable', and prune would drop their registrations."""
+    listing = runner.run(["git", "-C", repo, "worktree", "list", "--porcelain"], capture_output=True, text=True)
+    return prunable_prepush_paths(str(listing.stdout or ""))
+
+
 def sweep_prepush_trees(bases: Sequence[str], repo: str, runner: ProcessRunner, now: float,
                         alive: Callable[[int], bool] = _pid_alive) -> int:
     """The dead pre-push trees under `bases` removed and the registrations of their checkouts pruned from `repo`: how many
@@ -56,7 +63,8 @@ def sweep_prepush_trees(bases: Sequence[str], repo: str, runner: ProcessRunner, 
     dead = stale_trees(found, alive)
     for path in dead:
         drop_tree(path, repo, runner)
-    runner.run(["git", "-C", repo, "worktree", "prune"], capture_output=True, text=True)  # also the ones whose directory was removed by hand
+    for path in missing_prepush_trees(runner, repo):  # the ones whose directory was removed by hand
+        drop_tree(os.path.dirname(path), repo, runner)
     return len(dead)
 
 

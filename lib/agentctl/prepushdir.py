@@ -30,7 +30,7 @@ def prepush_base(configured: str, mounted: bool, writable: bool, tmp: str, volum
 
 def is_stale(tree: PrepushTree, alive: Callable[[int], bool]) -> bool:
     """Nobody owns the tree any more: its hook is dead, or (no owner file) it is old."""
-    return tree.age > NO_OWNER_MAX_AGE if tree.owner is None else not alive(tree.owner)
+    return tree.age > NO_OWNER_MAX_AGE if tree.owner is None or tree.owner <= 0 else not alive(tree.owner)
 
 
 def stale_trees(trees: Sequence[PrepushTree], alive: Callable[[int], bool]) -> list[str]:
@@ -41,3 +41,11 @@ def stale_trees(trees: Sequence[PrepushTree], alive: Callable[[int], bool]) -> l
 def prepush_bases(configured: str, tmp: str) -> list[str]:
     """Where a hook's tree may be: the configured directory (else the volume's) and the temp directory."""
     return list(dict.fromkeys([configured or os.path.join(PREPUSH_VOLUME, PREPUSH_SUBDIR), tmp]))
+
+
+def prunable_prepush_paths(porcelain: str) -> list[str]:
+    """The `<base>/agentctl-prepush.X/tree` checkouts that `git worktree list --porcelain` marks prunable."""
+    blocks = (b.splitlines() for b in porcelain.split("\n\n"))
+    return [b[0][len("worktree "):] for b in blocks
+            if b and b[0].startswith("worktree ") and any(x.startswith("prunable") for x in b)
+            and os.path.basename(os.path.dirname(b[0][len("worktree "):])).startswith(TREE_PREFIX)]

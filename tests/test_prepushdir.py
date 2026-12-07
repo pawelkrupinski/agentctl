@@ -69,8 +69,8 @@ class SweepPrepushTreesTest(unittest.TestCase):
             os.makedirs(other)
             n = A.sweep_prepush_trees([base, os.path.join(tmp, "not-there")], "/the/repo", runner, A.epoch_now(), alive=lambda pid: pid == 100)
             self.assertEqual((n, os.path.isdir(live), os.path.isdir(dead), os.path.isdir(other)), (1, True, False, True))
-        self.assertEqual(calls, [["git", "-C", "/the/repo", "worktree", "remove", "--force", os.path.join(dead, "tree")],
-                                 ["git", "-C", "/the/repo", "worktree", "prune"]])
+        self.assertEqual(calls[0], ["git", "-C", "/the/repo", "worktree", "remove", "--force", os.path.join(dead, "tree")])
+        self.assertNotIn(["git", "-C", "/the/repo", "worktree", "prune"], calls, "a bare prune drops every tree of an unmounted volume")
 
     def test_a_real_checkout_of_a_dead_hook_leaves_no_registration_behind(self):
         env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
@@ -91,11 +91,22 @@ class SweepPrepushTreesTest(unittest.TestCase):
             self.assertNotIn("agentctl-prepush", git("worktree", "list", cwd=repo))
             self.assertFalse(os.path.exists(dead))
 
-    def test_a_registration_whose_directory_was_removed_by_hand_is_pruned(self):
+    def test_a_registration_whose_directory_was_removed_by_hand_is_removed_and_a_lane_tree_on_an_absent_volume_is_kept(self):
+        porcelain = ("worktree /v/agentctl-prepush/agentctl-prepush.abc/tree\nHEAD 1\ndetached\nprunable gone\n\n"
+                     "worktree /Volumes/kinowo-cache/bin-wt/lane\nHEAD 2\nbranch refs/heads/x\nprunable gone\n\n"
+                     "worktree /v/agentctl-prepush/agentctl-prepush.live/tree\nHEAD 3\ndetached\n")
+        self.assertEqual(A.prunable_prepush_paths(porcelain), ["/v/agentctl-prepush/agentctl-prepush.abc/tree"])
         calls = []
-        runner = FakeRunner(run=lambda argv, **kw: calls.append(argv) or subprocess.CompletedProcess(argv, 0, "", ""))
-        self.assertEqual(A.sweep_prepush_trees([], "/the/repo", runner, A.epoch_now()), 0)
-        self.assertEqual(calls, [["git", "-C", "/the/repo", "worktree", "prune"]])
+
+        def run(argv, **kw):
+            calls.append(argv)
+            return subprocess.CompletedProcess(argv, 0, porcelain if "list" in argv else "", "")
+        self.assertEqual(A.sweep_prepush_trees([], "/the/repo", FakeRunner(run=run), A.epoch_now()), 0)
+        removed = [c[-1] for c in calls if "remove" in c]
+        self.assertEqual(removed, ["/v/agentctl-prepush/agentctl-prepush.abc/tree"])
+
+    def test_an_owner_pid_that_is_no_pid_is_no_owner(self):
+        self.assertTrue(A.is_stale(A.PrepushTree("p", 0, A.NO_OWNER_MAX_AGE + 1), lambda pid: True))
 
 
 if __name__ == "__main__":
