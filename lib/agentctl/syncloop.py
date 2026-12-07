@@ -12,6 +12,7 @@ from agentctl.syncupkeep import upkeep_steps
 from agentctl.synclanding import landing_steps
 from agentctl.syncdispatch import DispatchSteps, dispatch_steps
 from agentctl.escalationnotify import notify_escalations
+from agentctl.agentgovernor import GovernorAdmission
 from agentctl.ports import CheckoutRepo, InboxSink, RunsReader, TimeSource
 
 
@@ -23,7 +24,7 @@ def sync_steps(repo: str, d: str, o_r: str, clock: TimeSource, store: Any,
     """The laptop's loop once the store is remote: it never ticks. clock, store and registry (the conditions' probes and
     actions): the process's (cli's)."""
     role = SyncRole(store, inbox=inbox)
-    holders = DispatchSteps(repo, o_r, store, clock.time, ran_at, bounded, status.blocker, inbox=inbox)
+    holders = DispatchSteps(repo, o_r, store, clock.time, ran_at, bounded, status.blocker, governor=GovernorAdmission(machine), inbox=inbox)
     return (("laptop role", role.claim),
             *plumbing_steps(store, clock.time, role, zombies_seen=zombies_seen, detached=detached,
                             notify=lambda: notify_escalations(store, runs=runs)),

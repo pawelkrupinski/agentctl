@@ -1,6 +1,7 @@
 # agentctl, part `exceptioncli`: the exception review's commands: `agentctl exception [list] [--all] | verdict ...` and `agentctl rework [list] [--all] | ack ...`, each reading its world once and handing the values to exceptionverdict.py
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
+import json
 from typing import Any, Optional
 
 from agentctl.clock import Clock
@@ -35,6 +36,18 @@ def review_lines(it: dict[str, Any]) -> list[str]:
     return lines
 
 
+def review_records(items: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """`exception list --all --json`: a row per commit of every review, the record movies' weekly exception list reads
+    (scripts/design-rules/exception_reviews.py) -- {sha (full), review, state, verdict (None until decided), by, why, fix}."""
+    rows = []
+    for it in sorted(items, key=lambda i: i["id"]):
+        for c in (it.get("data") or {}).get("cases") or []:
+            v = c.get("verdict") or {}
+            rows.append({"sha": c["sha"], "review": it["id"], "state": it["state"], "verdict": v.get("verdict"),
+                         "by": v.get("by") or "", "why": v.get("why") or "", "fix": v.get("fix") or ""})
+    return rows
+
+
 def rework_line(it: dict[str, Any], t: float) -> str:
     d = it.get("data") or {}
     return (f"  {it['id']}  {it['state']}  {short(d.get('sha', ''))} \"{str(d.get('subject'))[:70]}\" -- "
@@ -53,6 +66,8 @@ def exception_answer(a: Any, store: Any, t: float, by: str, repo: str) -> tuple[
         items = store.items(REVIEW, None if a.all else list(REVIEW_OPEN))
     except (StoreUnavailable, *MOVES) as e:
         return 2, f"agentctl exception: {str(e)[:200]}"
+    if a.json:
+        return 0, json.dumps(review_records(items), indent=1)
     lines = [x for it in sorted(items, key=lambda i: i["id"]) for x in review_lines(it)]
     return 0, listing(lines, "exception reviews: none" + ("" if a.all else " open"))
 

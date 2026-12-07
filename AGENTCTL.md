@@ -1609,7 +1609,7 @@ tests `tests/test_reverts.py`.
 ### exception review: every landed ratchet escape judged by an agent, a REWORK sent back (2026-12-07)
 
 ```
-agentctl exception [list] [--all]                               # the open reviews (--all: decided ones, each verdict)
+agentctl exception [list] [--all] [--json]                      # the open reviews (--all: decided ones, each verdict; --json: a row per commit)
 agentctl exception verdict <review> <sha> ACCEPT --why "..."    # the reviewer: the escape holds, and why
 agentctl exception verdict <review> <sha> REWORK --why "..." --fix "..."   # the reason is wrong: the concrete fix
 agentctl rework [list] [--all]                                  # the commits sent back
@@ -1622,17 +1622,19 @@ for rework)", and escapes reach him as a notice. On movies a ratchet rise is adm
 and nothing read the reason against the code (e2c8da09aa: "the dispatch methods only construct clients and decide
 nothing", while each arm held a lambda: 5 avoidable mixed rows; 21468c5816 froze its own mixed and effect rows instead
 of using the Files seam). Code `lib/agentctl/exceptionescapes.py` (the pure decisions and texts), `exceptionhistory.py`
-(the reads of the movies clone), `exceptionitems.py` (the machines and probes), `exceptionreview.py` (the tick),
+(the reads of the movies clone and its tools), `exceptionitems.py` (the machines and probes), `exceptionreview.py` (the tick),
 `exceptionverdict.py` / `exceptioncli.py` (the answers); tests `tests/test_exception_review.py`.
 
 - **Detected after landing.** The reconciler's `exception reviews` step (ci-runner, every tick) reads main's new
   commits since its cursor (meta `exception_scan:movies`; the FIRST scan only sets it: future exceptions, never
-  history). An ESCAPE is a final-block escape trailer with its reason (read with a separator that keeps the reason's
-  commas), or a row the commit ADDED to an exception table (movies' `scripts/design-rules/exception_tables.py` TABLES and
-  design-rules.tsv's `adapter` rows; a table row with no trailer is an escape of its own). SKIPPED, because the ratchet
-  proves them: a `Pure-Move:` commit, a `Coupling: split of ...` value, a renamed row (`moved`) and every fall. The rows
-  a commit froze or raised (movies' own `scripts/ratchet_diff_cli.py <parent>..<sha> --tsv`: `rose`, `new`,
-  `measured`) ride along as evidence. The commits of one scan (one push: the landing batch) with escapes are ONE
+  history). WHAT AN ESCAPE IS is movies' to say (2026-12-07, one source of truth; agentctl keeps no copy of its table
+  list): the scan runs `python3 -I scripts/design-rules/weekly_exceptions.py --json --commit <sha>...` in the clone, ONE
+  call over the batch, which prints per commit its final-block escape trailers with their reasons, the rows it added or
+  raised in every registered exception table and baseline (a table row with no trailer is an escape of its own), and
+  `skipped`: a `Pure-Move:` commit, a `Coupling: split of ...` value, a renamed row, a fall -- the classes the ratchet
+  proves. A tool that cannot be run (an old clone, a failure) makes ONE `(unread)` case naming the batch, never a silent
+  miss. The rows a commit froze or raised (movies' own `scripts/ratchet_diff_cli.py <parent>..<sha> --tsv`: `rose`,
+  `new`, `measured`) ride along as evidence. The commits of one scan (one push: the landing batch) with escapes are ONE
   `exception-review` item (`pending`, 24 h -> `expired`).
 - **One reviewer per batch, on the escalation rails.** While fewer than `exception_reviews()` reviews are `reviewing`
   (THE KNOB, `$AGENTCTL_EXCEPTION_REVIEWS`, default 1; 0 turns reviewing off: batches wait `pending` and expire), the
@@ -1640,7 +1642,9 @@ of using the Files seam). Code `lib/agentctl/exceptionescapes.py` (the pure deci
   (`exception-review-<n>`). It is a SLOTTED kind (escalationtable.py `SLOTTED_KINDS`): it escalates as
   `EXCEPTION_REVIEW:<n>`, so each slot holds its own lease and worktree under the one table row -- a Sonnet session in a
   movies worktree, dispatched at once (`after` 0), 60 min, 3 tries, counted with every other escalation agent under
-  `ESCALATION_FIXERS` (the dispatcher's cap and blocker are the governor it answers to). The row does not read
+  `ESCALATION_FIXERS`. It is GOVERNED (`EscalationRoute.governed`): before each launch the dispatcher asks the governor
+  for an `agent` ticket without waiting (`SessionLauncher.governor_hold`), and a starved or full laptop leaves the offer
+  waiting with the reason on it (`agentctl escalation`'s offer reason), the next tick asking again. The row does not read
   OWNER_SIGNALS (`owner_signals=False`): its text quotes commit subjects and reasons, never an ask. The brief: each
   commit, its escapes with the CLAUDE.md section each is judged by, its rows, the owner's rules (fix ratcheted code in
   the area; pure and simple), and how to answer. REVIEW ONLY: it changes no code. Its probe (`exception_reviewed`)
@@ -1648,7 +1652,10 @@ of using the Files seam). Code `lib/agentctl/exceptionescapes.py` (the pure deci
 - **The verdict** (`exception verdict`, refused without a 20+ character why, and a REWORK without its 20+ character
   fix) is written on the review with the owner's NOTICE as its event: `EXCEPTION REVIEWED: <sha> "<subject>"
   (<escapes>): ACCEPT|REWORK -- <why>[; the fix: ...; sent back to its lander ...]`, audience owner, info -- a notice,
-  not a question. An ACCEPT is kept on the review item (`exception --all` lists it as reviewed).
+  not a question. An ACCEPT is kept on the review item (`exception --all` lists it as reviewed). `exception list --all
+  --json` is the stable record, one row per reviewed commit `{sha, review, state, verdict (null until decided), by, why,
+  fix}`: movies' weekly exception list (`scripts/design-rules/exception_reviews.py`) asks for it and shows each escape's
+  verdict, or "not reviewed" where agentctl is absent (a CI runner).
 - **REWORK** opens a `rework` item (`rw-<sha12>`) told like a revert's: while the lander's session lives (its lander
   record's claude pid alive on this machine), `REWORK: ...` to its session (audience author) and `REWORK NOTICE: ...`
   to its orchestrator (audience owner). It closes when a landed commit carries `Rework-Of: <sha>` (`reworked`, the same

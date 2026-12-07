@@ -249,6 +249,8 @@ def add_exception(sub: Subparsers) -> None:
     epv.add_argument("--fix", default="", help="REWORK: the concrete change (which code, which seam, which rows fall)")
     ep.add_argument("--all", action="store_true", help="decided and expired reviews too, with each verdict")
     epl.add_argument("--all", action="store_true", default=argparse.SUPPRESS, help="decided and expired reviews too")
+    ep.add_argument("--json", action="store_true", help="one JSON list, a row per reviewed commit (movies' weekly exception list reads it)")
+    epl.add_argument("--json", action="store_true", default=argparse.SUPPRESS, help="one JSON list, a row per reviewed commit")
 
 
 def add_rework(sub: Subparsers) -> None:

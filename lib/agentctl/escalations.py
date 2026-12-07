@@ -45,6 +45,8 @@ class EscalationLauncher(Protocol):
 
     def blocker(self) -> Optional[str]: ...
 
+    def governor_hold(self, route: EscalationRoute, kind: str) -> Optional[str]: ...
+
     def repo_path(self, repo: str) -> Optional[str]: ...
 
     def trust_gap(self, path: str) -> Optional[str]: ...
@@ -326,7 +328,7 @@ def offer_waits(store: Any, t: float, launcher: EscalationLauncher, off: dict[st
         return f"one {kind} fixer at a time: {lease['holder']} works on {meta_of(lease).get('key')}"
     if alive >= ESCALATION_FIXERS:
         return f"capacity {alive}/{ESCALATION_FIXERS} escalation fixers"
-    return repo_waits(launcher, route)
+    return (launcher.governor_hold(route, kind) if route.governed else None) or repo_waits(launcher, route)
 
 
 def repo_waits(launcher: EscalationLauncher, route: EscalationRoute) -> Optional[str]:

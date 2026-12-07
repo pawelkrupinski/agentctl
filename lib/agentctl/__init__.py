@@ -67,7 +67,7 @@ MODULES = ("exceptionescapes", "caches", "procrunner", "conditionregistry", "esc
            "offerfamily", "redpendingproof", "culpritrevert", "culpritnote", "redtierrevert", "landerfallback",
            "landerrevival", "culpritfix", "redspawn", "offerspawn", "blamerefusal", "redfixclash", "relandtree",
            "checkrefusal", "landerindex", "blameopen", "blameprobe", "blame", "offerwaits", "blameworktree",
-           "blamerecords", "fixeridentity", "fixerprompt", "escalationsession", "fixerlaunch", "ownerturnprompt",
+           "blamerecords", "fixeridentity", "fixerprompt", "agentgovernor", "escalationsession", "fixerlaunch", "ownerturnprompt",
            "revertnotes", "reverts", "exceptionverdict", "exceptioncli", "clihandlersreview", "processorawait",
            "reddiagnosis", "redpendingowner", "redpendingdeadline", "rednewerprobe", "upkeep", "tokenrecovery",
            "redvault", "orphanlands", "alertprobe", "alerts", "eventprojection", "inboxwait", "cliprocess",

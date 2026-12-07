@@ -8,29 +8,23 @@
 # construct clients and decide nothing" while each arm held a lambda (5 avoidable mixed rows); 21468c5816 froze its own
 # mixed and effect rows instead of using the Files seam. Over 7 days 102 of 930 commits carried such trailers.
 #
-# AN ESCAPE is a final-block trailer of those kinds with its reason, or a row the commit ADDED to an exception table
-# (movies' registry, scripts/design-rules/exception_tables.py TABLES, and design-rules.tsv's `adapter` rows, which its
-# weekly report lists too). Skipped, because the ratchet proves them mechanically: a `Pure-Move:` commit, a
-# `Coupling: split of ...` value (the split rule re-measures every piece), a renamed row (`moved`) and every fall. The
-# rows a commit froze or raised (movies' `scripts/ratchet-diff <parent>..<sha> --tsv`: `rose`, `new`, `measured`) ride
-# along as the reviewer's evidence. Everything here is a function over values already read (exceptionhistory.py reads
-# them, exceptionreview.py acts on what these return).
+# AN ESCAPE is whatever MOVIES' OWN TOOL says it is (2026-12-07, one source of truth): `scripts/design-rules/
+# weekly_exceptions.py --commit <sha>... --json` prints, per commit, the final-block escape trailers with their reasons,
+# the rows it added or raised in every registered exception table and baseline, and the classes it skips (a `Pure-Move:`
+# commit, a `Coupling: split of ...`, a renamed row, a fall: `skipped`, which the ratchet proves itself). agentctl keeps no
+# copy of that registry, so a table movies adds is read at once. The rows a commit froze or raised in the ratchets
+# (movies' `scripts/ratchet-diff <parent>..<sha> --tsv`: `rose`, `new`, `measured`) ride along as the reviewer's evidence.
+# Everything here is a function over values already read (exceptionhistory.py reads them, exceptionreview.py acts on
+# what these return).
 
-from collections import Counter
 from dataclasses import dataclass
 from typing import Any, Optional
 
-ESCAPE_TRAILERS = ("Design", "Coupling", "Complexity", "Length", "Duplication", "Typing", "Naming")
-PURE_MOVE, REWORK_OF = "Pure-Move", "Rework-Of"
-READ_TRAILERS = ESCAPE_TRAILERS + (PURE_MOVE, REWORK_OF)
+REWORK_OF = "Rework-Of"
 RISEN_MARKS = ("rose", "new", "measured")   # ratchet-diff's marks of a row frozen or raised (fell, removed, moved: no escape)
-ADAPTER_RULES = "test/resources/design-rules.tsv"
-EXCEPTION_TABLES = (   # movies' scripts/design-rules/exception_tables.py TABLES (2026-12-07), then the adapter rows' table
-    "test/resources/coupling-exemptions.tsv", "test/resources/design-exemptions.tsv",
-    "test/resources/sleep-exceptions.tsv", "test/resources/shell-keeps.tsv", "test/resources/quality-data-tables.tsv",
-    "scripts/design-rules/fanout-allow.tsv", "test/resources/scala-mixed-keeps.tsv", ADAPTER_RULES)
 ROWS_SHOWN = 20         # a commit freezing a whole measure adds hundreds: the first ones, then a count
 TABLE_ROW = "(table row)"  # the escape of a table row added with no trailer of its own (shell-keeps, fanout-allow)
+UNREADABLE = "(unread)"    # movies' tool could not be run for a batch: the reviewer reads `git show` itself
 
 # the CLAUDE.md section each escape is judged by (movies' ~/projects/movies/CLAUDE.md, "Design rules")
 RULE_SECTIONS = {
@@ -42,6 +36,7 @@ RULE_SECTIONS = {
     "Typing": "\"The Python quality ratchet\" (strict pyright errors only fall)",
     "Naming": "\"The naming lint\" and \"SOLID\" (never `Impl`, names match behaviour)",
     TABLE_ROW: "the exemption table's own rule (its why: specific, dated)",
+    UNREADABLE: "whatever the commit's trailers and rows escape (read them from `git show`)",
 }
 OWNER_RULES = ("THE OWNER'S RULES: an escape is admitted only when the rule genuinely cannot hold without making the code "
                "worse -- fix ratcheted code in the area rather than freeze it (the existing seams first: scripts/lib's "
@@ -55,13 +50,12 @@ TO_RECORD, TO_LANDER, TO_FIXER = "record", "lander", "fixer"
 
 @dataclass(frozen=True)
 class LandedCommit:
-    """A commit of main as the scan read it: its sha, first parent, subject, the READ_TRAILERS of its final block (each
-    trailer's values, one per trailer line) and the paths it changed."""
+    """A commit of main as the scan read it: its sha, first parent, subject and its `Rework-Of:` values (the reworks it
+    re-lands; the escapes are movies' tool's to say)."""
     sha: str
     parent: str
     subject: str
-    trailers: dict[str, tuple[str, ...]]
-    paths: tuple[str, ...]
+    rework_of: tuple[str, ...]
 
 
 COMMIT_SEP, FIELD_SEP, VALUE_SEP = "\x1e", "\x1f", "\x1d"   # git's %x1e, %x1f, %x1d: the log the scan reads
@@ -70,63 +64,16 @@ COMMIT_SEP, FIELD_SEP, VALUE_SEP = "\x1e", "\x1f", "\x1d"   # git's %x1e, %x1f, 
 def parse_commit(chunk: str) -> Optional[LandedCommit]:
     """One commit of the log (see parse_log), None for a root commit or a short record."""
     fields = chunk.split(FIELD_SEP)
-    if len(fields) < 4 + len(READ_TRAILERS) or not fields[1].strip():
+    if len(fields) < 4 or not fields[1].strip():
         return None
-    raw = dict(zip(READ_TRAILERS, fields[3:3 + len(READ_TRAILERS)]))
-    trailers = {name: tuple(v.strip() for v in text.split(VALUE_SEP) if v.strip()) for name, text in raw.items()}
-    paths = tuple(p.strip() for p in fields[-1].splitlines() if p.strip())
-    return LandedCommit(fields[0].strip(), fields[1].split()[0], fields[2], {k: v for k, v in trailers.items() if v}, paths)
+    return LandedCommit(fields[0].strip(), fields[1].split()[0], fields[2],
+                        tuple(v.strip() for v in fields[3].split(VALUE_SEP) if v.strip()))
 
 
 def parse_log(text: str) -> list[LandedCommit]:
-    """The commits of exceptionhistory.py's `git log` (each: sha, parents, subject, the READ_TRAILERS' values separated
-    by VALUE_SEP, then --name-only's paths), in the log's order. A root commit (no parent) is left out."""
+    """The commits of exceptionhistory.py's `git log` (each: sha, parents, subject, the `Rework-Of:` values separated by
+    VALUE_SEP), in the log's order. A root commit (no parent) is left out."""
     return [c for chunk in text.split(COMMIT_SEP)[1:] if (c := parse_commit(chunk))]
-
-
-def mechanical(trailer: str, reason: str) -> bool:
-    """An escape the ratchet proves itself: a split's `Coupling: split of <X> ...` (movies' splits rule)."""
-    return trailer == "Coupling" and reason.strip().lower().startswith("split of")
-
-
-def escapes_of(c: LandedCommit) -> list[dict[str, str]]:
-    """The commit's escape trailers a reviewer reads, as [{trailer, reason}]: none for a `Pure-Move:` commit, never a
-    mechanical one."""
-    if c.trailers.get(PURE_MOVE):
-        return []
-    return [{"trailer": name, "reason": reason.strip()} for name in ESCAPE_TRAILERS for reason in c.trailers.get(name, ())
-            if reason.strip() and not mechanical(name, reason)]
-
-
-def tables_touched(c: LandedCommit) -> list[str]:
-    """The exception tables the commit changed (a `Pure-Move:` commit's none): where its added rows are read."""
-    return [] if c.trailers.get(PURE_MOVE) else [p for p in EXCEPTION_TABLES if p in c.paths]
-
-
-def worth_reading(c: LandedCommit) -> bool:
-    """Whether the commit may hold an escape: an escape trailer, or a table it changed."""
-    return bool(escapes_of(c) or tables_touched(c))
-
-
-def added_rows(before: str, after: str) -> list[str]:
-    """The rows (comments and blank lines aside) `after` holds more of than `before`, in `after`'s order (movies'
-    weekly_exceptions.py added_lines)."""
-    left = Counter(before.splitlines())
-    rows: list[str] = []
-    for line in after.splitlines():
-        if left[line]:
-            left[line] -= 1
-        elif line.strip() and not line.startswith("#"):
-            rows.append(line)
-    return rows
-
-
-def table_escape_rows(path: str, before: str, after: str) -> list[str]:
-    """`<table>: <row>` of each row the commit added to exception table `path` (design-rules.tsv: its `adapter` rows)."""
-    rows = added_rows(before, after)
-    if path == ADAPTER_RULES:
-        rows = [r for r in rows if r.startswith("adapter\t")]
-    return [f"{path.rsplit('/', 1)[-1]}: {r}" for r in rows]
 
 
 def risen_rows(tsv: str) -> list[str]:
@@ -140,15 +87,25 @@ def risen_rows(tsv: str) -> list[str]:
     return out
 
 
-def review_case(c: LandedCommit, ratchet_rows: list[str], table_rows: list[str]) -> Optional[dict[str, Any]]:
-    """The commit as one case of a review -- {sha, subject, escapes, rows} -- or None when nothing in it is an escape a
-    reviewer reads. A table row added under no escape trailer is an escape of its own (TABLE_ROW)."""
-    escapes = escapes_of(c)
-    if not escapes and not table_rows:
+def review_case(record: dict[str, Any], ratchet_rows: list[str]) -> Optional[dict[str, Any]]:
+    """The commit as one case of a review -- {sha, subject, escapes, rows} -- from movies' record of it
+    (`weekly_exceptions.py --commit`), or None when nothing in it is an escape a reviewer reads. A table row added under no
+    escape trailer is an escape of its own (TABLE_ROW)."""
+    escapes, rows = list(record.get("escapes") or []), [str(r) for r in record.get("rows") or []]
+    if not escapes and not rows:
         return None
     if not escapes:
         escapes = [{"trailer": TABLE_ROW, "reason": "the row's own why"}]
-    return {"sha": c.sha, "subject": c.subject, "escapes": escapes, "rows": table_rows + ratchet_rows}
+    return {"sha": record["sha"], "subject": record.get("subject") or "", "escapes": escapes, "rows": rows + ratchet_rows}
+
+
+def unreadable_case(commits: list[LandedCommit], why: str) -> dict[str, Any]:
+    """The one case of a batch movies' tool could not read (an old clone, a failing call): never a silent miss -- the
+    reviewer is told to read the commits itself."""
+    first, last = commits[0], commits[-1]
+    reason = (f"movies' scripts/design-rules/weekly_exceptions.py --commit failed ({why}) for {len(commits)} commit(s) "
+              f"{short(first.sha)}..{short(last.sha)}: read their trailers and exception-table rows with `git show`")
+    return {"sha": last.sha, "subject": last.subject, "escapes": [{"trailer": UNREADABLE, "reason": reason}], "rows": []}
 
 
 def verdict_action(verdict: str, lander_alive: bool) -> str:

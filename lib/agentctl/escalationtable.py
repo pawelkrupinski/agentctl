@@ -41,6 +41,7 @@ class EscalationRoute:
     owner_when: str = ""
     red_repo: str = ""
     owner_signals: bool = True   # False: its text quotes others' words (a commit's subject and reasons), never an ask
+    governed: bool = False       # True: the governor is asked before each launch and the offer waits while the laptop is starved
 
     @property
     def remedy(self) -> str:
@@ -53,13 +54,13 @@ class EscalationRoute:
 
 
 def agent_route(task: str, model: str = "sonnet", after: int = DISPATCH_AFTER, owner_when: str = "",
-                repo: str = "bin", red_repo: str = "", owner_signals: bool = True) -> EscalationRoute:
+                repo: str = "bin", red_repo: str = "", owner_signals: bool = True, governed: bool = False) -> EscalationRoute:
     """An agent's row: sonnet for a known mechanism (60 min, 3 tries), opus for a root cause nobody knows (120 min,
     2 tries). red_repo: the repo whose red's fixer is this kind's remedy while that red is open (RED-COVERED, below)."""
     opus = model == "opus"
     return EscalationRoute(TO_AGENT, task, repo=repo, model=model, runtime=OPUS_RUNTIME if opus else SONNET_RUNTIME,
                            tries=2 if opus else 3, task=task, after=after, owner_when=owner_when, red_repo=red_repo,
-                           owner_signals=owner_signals)
+                           owner_signals=owner_signals, governed=governed)
 
 
 def owner_route(category: str, why: str) -> EscalationRoute:
@@ -171,7 +172,7 @@ DISPATCH_TABLE: dict[str, EscalationRoute] = {
         "used, the decision lifted out of the effect? Record ONE verdict per commit with `~/bin/agentctl exception "
         "verdict` (ACCEPT with a specific why, or REWORK with what the reason gets wrong and the concrete fix). The "
         "review closes when every commit has its verdict; end with `CLEARED: <n> accepted, <m> sent back`.",
-        after=0, repo="movies", owner_signals=False),
+        after=0, repo="movies", owner_signals=False, governed=True),
     "EXCEPTION_REWORK": agent_route(
         "apply the exception review's fix (above) to the movies code in your worktree: its test first (the commit "
         "gate), the escaped rows falling with it (record the falls: the ratchet's `--update`, no trailer), no new "

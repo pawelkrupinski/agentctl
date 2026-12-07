@@ -13,7 +13,7 @@ from agentctl.fixersession import SESSION_DENIED_TOOLS, bg_ended, bg_session, bg
 from agentctl.fixerenv import fixer_env
 from agentctl.fixeridentity import FIXER_IDENTITY_ENV
 from agentctl.fixerdispatchblock import cached_dispatch_blocker, claude_cli, interactive_mode
-from agentctl.ports import InboxSink
+from agentctl.ports import AgentGovernor, InboxSink
 
 ESCALATION_LABEL = "escalation · "  # `claude agents` lists each session as `escalation · <kind>`
 
@@ -21,8 +21,9 @@ ESCALATION_LABEL = "escalation · "  # `claude agents` lists each session as `es
 class SessionLauncher:
     """The real launcher (escalations.py EscalationLauncher): what the red fixers launch with, for an escalation."""
 
-    def __init__(self, blocker_memo: dict[Any, Any]):
+    def __init__(self, blocker_memo: dict[Any, Any], governor: AgentGovernor):
         self.blocker_memo = blocker_memo  # Caches.status.blocker
+        self.governor = governor
 
     def host(self) -> str:
         return socket_host()
@@ -30,6 +31,10 @@ class SessionLauncher:
     def blocker(self) -> Optional[str]:
         """Dispatch OFF, no usable claude CLI, a permission mode a headless session cannot run in (the red's)."""
         return cached_dispatch_blocker(self.blocker_memo)
+
+    def governor_hold(self, route: EscalationRoute, kind: str) -> Optional[str]:
+        """Why the governor does not admit this governed session now, None when it does (agentgovernor.py)."""
+        return self.governor.hold(f"escalation {kind}")
 
     def repo_path(self, repo: str) -> Optional[str]:
         return escalation_repo_path(repo)
@@ -78,6 +83,6 @@ class SessionLauncher:
         return retire_worktree(worktree, why)
 
 
-def escalation_step(store: Any, t: float, blocker_memo: dict[Any, Any], *, inbox: InboxSink) -> list[str]:
+def escalation_step(store: Any, t: float, blocker_memo: dict[Any, Any], *, governor: AgentGovernor, inbox: InboxSink) -> list[str]:
     """The laptop sync's duty (syncsteps.py): one escalation dispatcher pass with the real launcher."""
-    return escalation_pass(store, t, SessionLauncher(blocker_memo), inbox=inbox)
+    return escalation_pass(store, t, SessionLauncher(blocker_memo, governor), inbox=inbox)

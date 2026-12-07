@@ -7,7 +7,8 @@
 # - DETECTED AFTER LANDING. The reconciler's `exception reviews` step (ci-runner, every tick, beside `reverts`) reads
 #   main's new commits since its cursor (meta EXCEPTION_SCAN; the first scan only sets it: FUTURE exceptions). The
 #   commits of one scan -- one push, the landing batch -- with escapes become ONE `exception-review` item (`pending`),
-#   each commit a case: its escapes, the rows it froze or raised (movies' ratchet diff) and the table rows it added.
+#   each commit a case: its escapes and rows as movies' own tool reports them (exceptionhistory.py) and the rows it froze
+#   or raised (movies' ratchet diff).
 # - ONE REVIEWER PER BATCH, ON THE ESCALATION RAILS. While fewer than `exception_reviews()` reviews are `reviewing`
 #   (THE KNOB, govknobs.py: 1; 0 turns reviewing off), the oldest pending one moves to `reviewing` and opens ONE
 #   condition of kind EXCEPTION_REVIEW keyed by its slot (`exception-review-<n>`): the escalation table routes it at
@@ -27,8 +28,7 @@ from agentctl.escalationtable import EXCEPTION_REVIEW_KIND, EXCEPTION_REWORK_KIN
 from agentctl.conditions import condition_item_of, open_condition, run_probe
 from agentctl.ports import InboxSink
 from agentctl.exceptionescapes import (
-    REWORK_OF, LandedCommit, escapes_of, review_case, review_text, reworks_closed, rework_fixer_text, risen_rows,
-    table_escape_rows, tables_touched, worth_reading)
+    LandedCommit, review_case, review_text, reworks_closed, rework_fixer_text, risen_rows, unreadable_case)
 from agentctl.exceptionitems import (
     EXCEPTION_SCAN, MOVES, REVIEW, REVIEW_CONDITION_KEY, REVIEW_OPEN, REWORK_ITEM, REWORK_OPEN, probe_exception_reviewed,
     probe_exception_reworked)
@@ -36,19 +36,18 @@ from agentctl.exceptionhistory import GitHistory, MoviesHistory
 from agentctl.govknobs import knob_exception_reviews
 
 # ---------------------------------------------------------------- the scan of main
-def read_case(history: MoviesHistory, c: LandedCommit) -> Optional[dict[str, Any]]:
-    """The commit's review case (exceptionescapes.review_case) from its ratchet diff and the table rows it added."""
-    tsv, why = history.ratchet_rows(c.parent, c.sha) if escapes_of(c) else ("", "")
+def read_case(history: MoviesHistory, record: dict[str, Any]) -> Optional[dict[str, Any]]:
+    """The commit's review case (exceptionescapes.review_case) from movies' record of it and its ratchet diff (read only
+    for a commit with an escape trailer)."""
+    tsv, why = history.ratchet_rows(str(record.get("parent") or ""), record["sha"]) if record.get("escapes") else ("", "")
     ratchet = risen_rows(tsv) if tsv is not None else [f"(ratchet-diff unreadable: {why})"]
-    tables = [row for p in tables_touched(c)
-              for row in table_escape_rows(p, history.text_at(c.parent, p), history.text_at(c.sha, p))]
-    return review_case(c, ratchet, tables)
+    return review_case(record, ratchet)
 
 
 def close_reworked(store: Any, c: LandedCommit, open_reworks: list[dict[str, Any]]) -> list[str]:
     """The open reworks commit c's `Rework-Of:` names move to `reworked`."""
     out = []
-    for iid in reworks_closed(c.trailers.get(REWORK_OF, ()), open_reworks):
+    for iid in reworks_closed(c.rework_of, open_reworks):
         it = store.item(REWORK_ITEM, iid)
         try:
             store.transition(REWORK_ITEM, iid, "reworked", it["version"], data={"reworked_by": c.sha},
@@ -65,9 +64,18 @@ def new_commits(history: MoviesHistory, cur: str, main: str) -> Optional[list[La
     return history.commits(cur, main) if cur and history.contains(cur, main) else []
 
 
+def batch_cases(history: MoviesHistory, commits: list[LandedCommit]) -> list[dict[str, Any]]:
+    """The batch's review cases: one per commit movies' tool reports an escape for; when the tool cannot be read, ONE
+    case saying so (never a silent miss)."""
+    records, why = history.escapes([c.sha for c in commits]) if commits else ([], "")
+    if records is None:
+        return [unreadable_case(commits, why)]
+    return [case for record in records if (case := read_case(history, record))]
+
+
 def batch_review(store: Any, history: MoviesHistory, commits: list[LandedCommit], cur: str, main: str, t: float) -> list[str]:
     """The batch's escapes as ONE pending review (none when no commit holds one)."""
-    cases = [case for c in commits if worth_reading(c) and (case := read_case(history, c))]
+    cases = batch_cases(history, commits)
     if not cases:
         return []
     rid = f"er-{main[:12]}"

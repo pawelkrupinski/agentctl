@@ -20,12 +20,18 @@ class FakeLauncher:
         self.repo, self.starts, self.stopped, self.state = repo, [], [], {}
         self.retired = []
         self.gap, self.block, self.refuse = None, None, None
+        self.governor = None   # why the (fake) governor refuses to admit a governed session now
+        self.asked = []        # the governed kinds the governor was asked about
 
     def host(self):
         return "laptop-test"
 
     def blocker(self):
         return self.block
+
+    def governor_hold(self, route, kind):
+        self.asked.append(kind)
+        return self.governor
 
     def repo_path(self, repo):
         return self.repo
@@ -527,7 +533,7 @@ class FailedLaunchWorktreeTest(unittest.TestCase):
         A.bg_start = lambda argv, wt, env: (None, "exit 1: this workspace is not trusted")
         A.retire_worktree = lambda wt, why: retired.append((wt, why)) or "removed"
         try:
-            session, why = A.SessionLauncher({}).start(A.escalation_route({"kind": "VENDOR_DRIFT"}), "VENDOR_DRIFT", {}, "brief", "/repo")
+            session, why = A.SessionLauncher({}, None).start(A.escalation_route({"kind": "VENDOR_DRIFT"}), "VENDOR_DRIFT", {}, "brief", "/repo")
         finally:
             for n, v in saved.items():
                 setattr(A, n, v)

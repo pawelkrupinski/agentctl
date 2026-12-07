@@ -49,6 +49,14 @@ class RunsReader(Protocol):
     def main_runs_of(self, o_r: str) -> ListedRuns: ...
 
 
+class AgentGovernor(Protocol):
+    """What the escalation dispatcher asks of the governor before it launches a governed agent session (agentgovernor.py's
+    GovernorAdmission, built by the composition root; a test's refuses on demand): why the laptop does not admit one now
+    (starved or full), None when it does. Asked, never waited on: the dispatcher's offer waits for the next tick."""
+
+    def hold(self, label: str) -> str | None: ...
+
+
 class InboxSink(Protocol):
     """What a writer of the inbox takes of it (inboxentry.InboxWriter, built by the composition root; a test's records
     what it was given): one entry written, or the entries a closed condition wrote acked. Every writer takes it as a

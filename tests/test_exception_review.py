@@ -5,7 +5,7 @@ escapes reach him as a notice). A landed movies commit whose final trailer block
 batch on the escalation rails answers ACCEPT or REWORK per commit; a REWORK goes to its lander (or a fixer), every verdict
 to the owner as a notice. e2c8da09aa ("the dispatch methods only construct clients and decide nothing", 5 avoidable
 mixed rows) and 21468c5816 (its own mixed and effect rows frozen instead of the Files seam) are the cases it exists for."""
-import argparse, os, subprocess, sys, tempfile, unittest
+import argparse, json, os, subprocess, sys, tempfile, unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -24,26 +24,30 @@ E2C8_TSV = "\n".join(["# metric\trow\tbefore\tafter\tchange"] + [
     "total\tmixed\t102\t107\t418\t464\t102\t107\t0"])
 
 
-def commit(sha, trailers=None, paths=(), subject="a change"):
-    return A.LandedCommit(sha, "p" + sha, subject, {k: tuple(v) for k, v in (trailers or {}).items()}, tuple(paths))
+def commit(sha, rework_of=(), subject="a change"):
+    return A.LandedCommit(sha, "p" + sha, subject, tuple(rework_of))
+
+
+def record(sha, escapes=(), rows=(), skipped=(), subject="a change"):
+    """What movies' `weekly_exceptions.py --commit SHA --json` prints for one commit."""
+    return {"sha": sha, "parent": "p" + sha, "subject": subject, "day": "2026-12-07",
+            "escapes": [{"trailer": t, "reason": r} for t, r in escapes], "rows": list(rows), "skipped": list(skipped)}
 
 
 class EscapeDecisionTest(unittest.TestCase):
     """The pure decisions: which escapes count, what is skipped, and what a verdict does."""
 
-    def test_every_escape_trailer_counts_with_its_reason(self):
-        c = commit("a1", {"Design": [E2C8_REASON], "Coupling": ["exempt Foo — a pipeline stage needing its six collaborators"],
-                          "Length": ["a data table"], "Rework-Of": ["abc1234"]})
-        self.assertEqual([e["trailer"] for e in A.escapes_of(c)], ["Design", "Coupling", "Length"])
-        self.assertEqual(A.escapes_of(c)[0]["reason"], E2C8_REASON)
+    def test_a_case_is_movies_record_of_the_commit_with_its_ratchet_rows(self):
+        rec = record("a1", [("Design", E2C8_REASON), ("Length", "a data table")], ["coupling-exemptions.tsv: class\tB"])
+        case = A.review_case(rec, ["mixed x: - -> 4 (new)"])
+        self.assertEqual([e["trailer"] for e in case["escapes"]], ["Design", "Length"])
+        self.assertEqual(case["escapes"][0]["reason"], E2C8_REASON)
+        self.assertEqual(case["rows"], ["coupling-exemptions.tsv: class\tB", "mixed x: - -> 4 (new)"])
 
-    def test_the_mechanically_proved_escapes_are_skipped(self):
-        """A split (movies' split rule re-measures each piece), a Pure-Move commit (pure-move-check proved it), a move."""
-        self.assertEqual(A.escapes_of(commit("a2", {"Coupling": ["split of MovieService into MovieReads, MovieWrites"]})), [])
-        self.assertEqual(A.escapes_of(commit("a3", {"Pure-Move": ["verified"], "Coupling": ["exempt X — why"]})), [])
-        self.assertFalse(A.worth_reading(commit("a3", {"Pure-Move": ["verified"]}, ["test/resources/design-exemptions.tsv"])))
-        self.assertFalse(A.worth_reading(commit("a4", {}, ["web/src/main/scala/A.scala"])))
-        self.assertTrue(A.worth_reading(commit("a5", {}, ["test/resources/coupling-exemptions.tsv"])))
+    def test_what_movies_skips_is_no_case(self):
+        # a Pure-Move commit, a split, a rename, a fall: movies' record has no escape and no row (they sit under skipped)
+        skipped = [{"class": "split", "detail": "split of Big into A, B"}]
+        self.assertIsNone(A.review_case(record("a2", skipped=skipped), []))
 
     def test_only_rows_frozen_or_raised_are_evidence_never_a_fall_a_move_or_a_total(self):
         rows = A.risen_rows(E2C8_TSV)
@@ -51,22 +55,16 @@ class EscapeDecisionTest(unittest.TestCase):
         self.assertTrue(all(r.startswith("mixed scrapers/src/main/scala/services/cinemas/UkScraperCatalog.scala:") for r in rows))
         self.assertIn("- -> 10 (measured)", rows[0])
 
-    def test_a_table_row_is_one_the_commit_added_and_the_rules_table_counts_only_adapter_rows(self):
-        before = "# kind\tkey\tadded\twhy\nclass\tA\t2026-11-01\told why\n"
-        after = before + "class\tB\t2026-12-07\ta pipeline stage that sequences its evidence and solver\n"
-        self.assertEqual(A.table_escape_rows("test/resources/coupling-exemptions.tsv", before, after),
-                         ["coupling-exemptions.tsv: class\tB\t2026-12-07\ta pipeline stage that sequences its evidence and solver"])
-        self.assertEqual(A.table_escape_rows("test/resources/coupling-exemptions.tsv", after, before), [], "a fall")
-        rules = "limit\tcognitive\t10\n"
-        self.assertEqual(A.table_escape_rows(A.ADAPTER_RULES, rules, rules + "limit\tfanout\t9\nadapter\tpy\tscripts/x.py\tfiles\n"),
-                         ["design-rules.tsv: adapter\tpy\tscripts/x.py\tfiles"])
-
     def test_a_case_needs_an_escape_and_a_trailerless_table_row_is_one(self):
-        self.assertIsNone(A.review_case(commit("b1"), ["mixed x: - -> 4 (new)"], []))
-        case = A.review_case(commit("b2", {"Design": [E2C8_REASON]}), A.risen_rows(E2C8_TSV), [])
-        self.assertEqual((case["sha"], len(case["rows"]), case["escapes"][0]["trailer"]), ("b2", 5, "Design"))
-        keep = A.review_case(commit("b3", {}, ["test/resources/shell-keeps.tsv"]), [], ["shell-keeps.tsv: keep\tx.sh"])
+        self.assertIsNone(A.review_case(record("b1"), ["mixed x: - -> 4 (new)"]))
+        keep = A.review_case(record("b3", rows=["shell-keeps.tsv: keep\tx.sh"]), [])
         self.assertEqual(keep["escapes"], [{"trailer": A.TABLE_ROW, "reason": "the row's own why"}])
+
+    def test_a_batch_movies_tool_could_not_read_is_one_unread_case_never_a_silent_miss(self):
+        case = A.unreadable_case([commit("c1"), commit("c2", subject="last")], "exit 2: no such commit")
+        self.assertEqual((case["sha"], case["subject"], case["escapes"][0]["trailer"]), ("c2", "last", A.UNREADABLE))
+        self.assertIn("exit 2: no such commit", case["escapes"][0]["reason"])
+        self.assertIn("git show", case["escapes"][0]["reason"])
 
     def test_a_verdict_maps_to_its_action(self):
         self.assertEqual(A.verdict_action("ACCEPT", False), A.TO_RECORD)
@@ -82,15 +80,13 @@ class EscapeDecisionTest(unittest.TestCase):
         self.assertIn("decided already", A.verdict_refusal({**case, "verdict": {"verdict": "ACCEPT", "why": "x"}}, "ACCEPT", "x" * 30, ""))
         self.assertIn("no such commit", A.verdict_refusal(None, "ACCEPT", "x" * 30, ""))
 
-    def test_the_log_is_read_with_reasons_that_hold_commas(self):
+    def test_the_log_is_read_with_its_rework_of_values(self):
         sep = "\x1f"
-        values = [E2C8_REASON + "\x1dsecond, with a comma", "", "", "", "", "", "", "", ""]
-        text = "\x1e" + sep.join(["sha1", "par1 par2", "Record the rows", *values]) + sep + "\n\ntest/resources/a.tsv\nweb/b.scala\n"
+        text = "\x1e" + sep.join(["sha1", "par1 par2", "Record the rows", "abc1234\x1dsecond, with a comma"]) + sep + "\n"
         [c] = A.parse_log(text)
         self.assertEqual((c.sha, c.parent, c.subject), ("sha1", "par1", "Record the rows"))
-        self.assertEqual(c.trailers, {"Design": (E2C8_REASON, "second, with a comma")})
-        self.assertEqual(c.paths, ("test/resources/a.tsv", "web/b.scala"))
-        self.assertEqual(A.parse_log("\x1e" + sep.join(["root", "", "s", *values]) + sep), [], "a root commit")
+        self.assertEqual(c.rework_of, ("abc1234", "second, with a comma"))
+        self.assertEqual(A.parse_log("\x1e" + sep.join(["root", "", "s", ""]) + sep), [], "a root commit")
 
     def test_a_rework_of_trailer_names_the_sent_back_commit(self):
         reworks = [{"id": "rw-1", "data": {"sha": "abcdef1234567"}}, {"id": "rw-2", "data": {"sha": "0123456789"}}]
@@ -119,18 +115,17 @@ class EscalationRowsTest(unittest.TestCase):
 
 
 class MemoryHistory:
-    """The movies clone the scan reads (exceptionhistory.py MoviesHistory), in memory: a line of commits, the files of
-    each and the ratchet diff of each."""
+    """The movies clone the scan reads (exceptionhistory.py MoviesHistory), in memory: a line of commits, movies' record of
+    each (what `weekly_exceptions.py --commit` would print) and the ratchet diff of each."""
 
     def __init__(self):
-        self.log, self.files, self.tsv = ["c0"], {}, {}
+        self.log, self.tsv, self.records = ["c0"], {}, {}
         self.landed = {}
+        self.unreadable = None   # a reason: movies' tool fails
 
-    def land(self, sha, trailers=None, paths=(), tsv="", files=None, subject="a change"):
-        self.landed[sha] = A.LandedCommit(sha, self.log[-1], subject, {k: tuple(v) for k, v in (trailers or {}).items()},
-                                          tuple(paths) + tuple(files or {}))
-        for path, text in (files or {}).items():
-            self.files[(sha, path)] = text
+    def land(self, sha, escapes=(), rows=(), tsv="", rework_of=(), subject="a change"):
+        self.landed[sha] = A.LandedCommit(sha, self.log[-1], subject, tuple(rework_of))
+        self.records[sha] = record(sha, escapes, rows, subject=subject)
         self.tsv[sha] = tsv
         self.log.append(sha)
 
@@ -143,27 +138,27 @@ class MemoryHistory:
     def commits(self, since, main):
         return [self.landed[s] for s in self.log[self.log.index(since) + 1:self.log.index(main) + 1]]
 
-    def text_at(self, ref, path):
-        if (ref, path) in self.files:
-            return self.files[(ref, path)]
-        earlier = self.log[:self.log.index(ref)] if ref in self.log else []
-        return next((self.files[(s, path)] for s in reversed(earlier) if (s, path) in self.files), "")
+    def escapes(self, shas):
+        return (None, self.unreadable) if self.unreadable else ([self.records[s] for s in shas], "")
 
     def ratchet_rows(self, parent, sha):
         return self.tsv.get(sha, ""), ""
 
 
 class GitHistoryTest(unittest.TestCase):
-    """The leaf over a real movies-shaped clone: main's commits with their final-block trailers (a reason holding commas,
-    two values of one trailer) and paths, a table's text at a commit, and movies' ratchet diff run in the clone."""
+    """The leaf over a real movies-shaped clone: main's commits with their `Rework-Of:` values (a reason holding commas, two
+    values), movies' escape reader and its ratchet diff run in the clone."""
 
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         self.repo = os.path.join(self.tmp.name, "movies")
         self.git("init", "-q", "-b", "main", self.repo, cwd=self.tmp.name)
-        self.write("scripts/ratchet_diff_cli.py", "import sys\nprint('mixed\\tA.scala:A.f\\t-\\t4\\tnew\\t' if False else "
-                   "'mixed\\tA.scala:A.f\\t-\\t4\\tnew')\nprint(sys.argv[1])\n")
+        self.write("scripts/ratchet_diff_cli.py", "import sys\nprint('mixed\\tA.scala:A.f\\t-\\t4\\tnew')\nprint(sys.argv[1])\n")
+        self.write("scripts/design-rules/weekly_exceptions.py",
+                   "import json, sys\nshas = [a for i, a in enumerate(sys.argv) if sys.argv[i - 1] == '--commit']\n"
+                   "if '--json' not in sys.argv or 'fail' in shas:\n    sys.stderr.write('boom')\n    sys.exit(2)\n"
+                   "print(json.dumps([{'sha': s, 'parent': 'p', 'subject': 'x', 'escapes': [], 'rows': ['r'], 'skipped': []} for s in shas]))\n")
         self.base = self.commit("base")
 
     def git(self, *args, cwd=None):
@@ -180,22 +175,26 @@ class GitHistoryTest(unittest.TestCase):
         self.git("update-ref", f"refs/remotes/{A.remote()}/main", "HEAD")
         return self.git("rev-parse", "HEAD")
 
-    def test_it_reads_the_commits_their_trailers_and_paths_a_tables_text_and_the_ratchet_diff(self):
-        self.write("test/resources/coupling-exemptions.tsv", "class\tB\t2026-12-07\twhy\n")
-        sha = self.commit("Freeze the rows\n\nBody.\n\nDesign: one edge, reads the clock, the mount table and files\n"
-                          "Design: second reason\nCoupling: split of X into A, B\nCo-Authored-By: C <c@x>")
+    def test_it_reads_the_commits_their_rework_of_values_movies_escape_reader_and_the_ratchet_diff(self):
+        self.write("x.txt", "x\n")
+        sha = self.commit("Re-land the rows\n\nBody.\n\nRework-Of: abc1234\nRework-Of: second, with a comma\nCo-Authored-By: C <c@x>")
         history = A.GitHistory(self.repo)
         self.assertEqual(history.main(), sha)
         self.assertTrue(history.contains(self.base, sha))
         [c] = history.commits(self.base, sha)
-        self.assertEqual((c.sha, c.parent, c.subject), (sha, self.base, "Freeze the rows"))
-        self.assertEqual(c.trailers, {"Design": ("one edge, reads the clock, the mount table and files", "second reason"),
-                                      "Coupling": ("split of X into A, B",)})
-        self.assertEqual(c.paths, ("test/resources/coupling-exemptions.tsv",))
-        self.assertEqual((history.text_at(self.base, c.paths[0]), history.text_at(sha, c.paths[0])), ("", "class\tB\t2026-12-07\twhy\n"))
+        self.assertEqual((c.sha, c.parent, c.subject), (sha, self.base, "Re-land the rows"))
+        self.assertEqual(c.rework_of, ("abc1234", "second, with a comma"))
+        records, why = history.escapes([sha, self.base])
+        self.assertEqual(([r["sha"] for r in records], why), ([sha, self.base], ""), "ONE call over the batch, in order")
         tsv, why = history.ratchet_rows(self.base, sha)
         self.assertEqual((A.risen_rows(tsv), why), (["mixed A.scala:A.f: - -> 4 (new)"], ""))
         self.assertIn(f"{self.base}..{sha}", tsv)
+
+    def test_a_failing_escape_reader_is_none_with_its_reason(self):
+        records, why = A.GitHistory(self.repo).escapes(["fail"])
+        self.assertIsNone(records)
+        self.assertIn("exit 2: boom", why)
+        self.assertIsNone(A.GitHistory(os.path.join(self.tmp.name, "nowhere")).escapes(["x"])[0])
 
 
 class ExceptionReviewFlowTest(unittest.TestCase):
@@ -241,19 +240,40 @@ class ExceptionReviewFlowTest(unittest.TestCase):
         return [e for e in A.inbox_entries() if e["kind"] in ("EXCEPTION_REVIEWED", "REWORK_NOTICE")]
 
     def land_e2c8(self, sha="e2c8da09aa11"):
-        self.history.land(sha, {"Design": [E2C8_REASON]}, ["test/resources/scala-mixed-baseline.tsv"], E2C8_TSV,
-                          subject="Record the catalogue dispatch rows")
+        self.history.land(sha, [("Design", E2C8_REASON)], [], E2C8_TSV, subject="Record the catalogue dispatch rows")
+
+    def test_a_batch_movies_tool_cannot_read_is_one_unread_review_not_a_silent_miss(self):
+        self.history.land("old0001")
+        self.history.land("old0002")
+        self.history.unreadable = "exit 2: no such file"
+        self.tick()
+        [review] = self.st.items("exception-review")
+        [case] = review["data"]["cases"]
+        self.assertEqual((case["sha"], case["escapes"][0]["trailer"]), ("old0002", A.UNREADABLE))
+        self.assertIn("exit 2: no such file", case["escapes"][0]["reason"])
+
+    def test_the_listing_json_is_the_record_movies_weekly_list_reads(self):
+        self.land_e2c8()
+        self.tick()
+        rid = self.st.items("exception-review")[0]["id"]
+        self.verdict(rid, "e2c8", "ACCEPT", "each arm is straight dispatch on the catalogue's pure plan")
+        a = argparse.Namespace(ecmd=None, all=True, json=True)
+        code, text = A.exception_answer(a, self.st, self.t[0], "owner", "/movies")
+        self.assertEqual(code, 0)
+        [row] = json.loads(text)
+        self.assertEqual((row["sha"], row["review"], row["verdict"], row["by"]), ("e2c8da09aa11", rid, "ACCEPT", "reviewer-1"))
+        self.assertIn("straight dispatch", row["why"])
 
     def test_the_first_scan_reads_no_history_and_a_batch_without_escapes_opens_nothing(self):
         self.assertEqual(self.st.items("exception-review"), [])
-        self.history.land("plain1", {}, ["web/a.scala"])
-        self.history.land("split1", {"Coupling": ["split of X into A, B"]})
+        self.history.land("plain1")
+        self.history.land("split1")  # movies' record of a split: no escape, no row (it sits under skipped)
         self.assertEqual(self.tick(), [])
         self.assertEqual(self.st.items("exception-review"), [])
 
     def test_one_landing_batch_is_one_review_and_one_reviewer_per_slot(self):
         self.land_e2c8()
-        self.history.land("keep01", {}, files={"test/resources/shell-keeps.tsv": "keep\tscripts/x.sh\t2026-12-07\twhy\n"})
+        self.history.land("keep01", rows=["shell-keeps.tsv: keep\tscripts/x.sh\t2026-12-07\twhy"])
         out = self.tick()
         [review] = self.st.items("exception-review")
         self.assertEqual((review["state"], [c["sha"] for c in review["data"]["cases"]]), ("reviewing", ["e2c8da09aa11", "keep01"]))
@@ -300,6 +320,27 @@ class ExceptionReviewFlowTest(unittest.TestCase):
         self.assertEqual(self.st.item("exception-review", rid)["data"]["cases"][0]["verdict"]["verdict"], "ACCEPT",
                          "an ACCEPT is kept on the review: `agentctl exception --all` lists it as reviewed")
 
+    def test_a_starved_laptop_defers_the_reviewer_until_the_governor_admits(self):
+        """THE GOVERNOR (2026-12-07): the governor is asked before each reviewer launches; its refusal leaves the offer
+        waiting with the reason on it, and no session starts until it admits."""
+        self.land_e2c8()
+        self.tick()
+        self.launcher.governor = "the governor does not admit an agent session now (the laptop is starved or full)"
+        acts = A.escalation_pass(self.st, self.t[0], self.launcher, inbox=case_context().inbox)
+        self.assertFalse(any("DISPATCHED" in x for x in acts), acts)
+        self.assertEqual(self.launcher.starts, [])
+        self.assertEqual(self.launcher.asked, ["EXCEPTION_REVIEW:1"])
+        [offer] = self.st.offers("escalation")
+        self.assertIn("starved", offer["reason"])
+        self.launcher.governor = None
+        acts = A.escalation_pass(self.st, self.t[0] + 60, self.launcher, inbox=case_context().inbox)
+        self.assertTrue(any("DISPATCHED" in x for x in acts), acts)
+        self.assertEqual(len(self.launcher.starts), 1)
+
+    def test_only_the_reviewer_asks_the_governor(self):
+        self.assertTrue(A.escalation_route({"kind": "EXCEPTION_REVIEW", "key": "exception-review-1", "text": "x"}).governed)
+        self.assertFalse(A.escalation_route({"kind": "VENDOR_DRIFT", "text": "x"}).governed)
+
     def test_a_rework_goes_to_its_live_lander_and_a_rework_of_landing_closes_it(self):
         self.land_e2c8()
         self.tick()
@@ -316,7 +357,7 @@ class ExceptionReviewFlowTest(unittest.TestCase):
         self.assertIn("Rework-Of: e2c8da09aa", by["REWORK"]["verdict"])
         self.assertIn("sent back to its lander, subagent sub-1", by["EXCEPTION_REVIEWED"]["verdict"])
         self.assertEqual(self.conditions("EXCEPTION_REWORK"), [], "a live lander: no fixer yet")
-        self.history.land("fix0001", {"Rework-Of": ["e2c8da09aa"]})
+        self.history.land("fix0001", rework_of=["e2c8da09aa"])
         self.assertTrue(any("re-landed by fix0001" in x for x in self.tick()))
         self.assertEqual(self.st.item("rework", rw["id"])["state"], "reworked")
 

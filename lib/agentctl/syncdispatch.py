@@ -10,7 +10,7 @@ from agentctl.explorer import explorer_tick
 from agentctl.escalationsession import escalation_step
 from agentctl.offerdispatch import red_dispatcher
 from agentctl.redtickstep import renew_and_reap
-from agentctl.ports import InboxSink
+from agentctl.ports import AgentGovernor, InboxSink
 
 
 class DispatchSteps:
@@ -18,8 +18,8 @@ class DispatchSteps:
     the process's bounded threads (Caches.bounded), `blocker_memo`: Caches.status.blocker."""
 
     def __init__(self, repo: str, o_r: str, store: Any, now: Callable[[], float], ran_at: dict[str, float],
-                 threads: dict[str, Any], blocker_memo: dict[Any, Any], *, inbox: InboxSink):
-        self.inbox = inbox
+                 threads: dict[str, Any], blocker_memo: dict[Any, Any], *, governor: AgentGovernor, inbox: InboxSink):
+        self.inbox, self.governor = inbox, governor
         self.repo, self.o_r, self.store, self.now = repo, o_r, store, now
         self.ran_at, self.threads, self.blocker_memo = ran_at, threads, blocker_memo
 
@@ -33,7 +33,7 @@ class DispatchSteps:
         return red_dispatcher(self.store, self.o_r, self.repo, self.now(), self.blocker_memo, inbox=self.inbox)
 
     def escalations(self) -> None:
-        for x in escalation_step(self.store, self.now(), self.blocker_memo, inbox=self.inbox):
+        for x in escalation_step(self.store, self.now(), self.blocker_memo, governor=self.governor, inbox=self.inbox):
             print_error(f"escalation: {x}")
 
     def pins(self) -> None:
