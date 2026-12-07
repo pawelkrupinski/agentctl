@@ -22,6 +22,35 @@ class ReOfferLoopTest(ReOfferBase):
         it = self.only()
         self.assertEqual(it["state"], "fix-pending", it["data"].get("history")[-1:])
 
+    def test_20261207_a_run_on_the_way_that_still_fails_re_offers_the_red_even_with_another_run_on_the_way(self):
+        """Identity takes #750/#752 (2026-12-07): the red awaited a run that failed the same way, was offered again, and
+        at once parked on the NEXT queued run holding another untrailered commit -- ~7 h of fix-pending, nobody fixing."""
+        self.tick()
+        _wt, sha = self.land("fix FooSpec, no trailer")
+        self.queue_run(sha, "queued")
+        self.tick(advance=120)
+        self.assertEqual(self.only()["state"], "fix-pending")
+        self.t[0] += 300
+        # the awaited run (id 50, #23) is decided and fails the very same way; another commit lands and its run queues
+        self.main_red(50, 23)
+        self.put("run-50.json", {**json.load(open(os.path.join(self.d, "run-50.json"))), "headSha": sha})
+        _wt2, sha2 = self.land("fix BarSpec, no trailer", name="repo-wt-fix2")
+        self.put("runs.json", [run(51, 24, "Main", "main.yml", sha2, status="queued", created=A.iso_at(self.t[0]))]
+                 + [dict(r, headSha=sha, createdAt=A.iso_at(self.t[0]), updatedAt=A.iso_at(self.t[0])) if r["databaseId"] == 50 else r
+                    for r in json.load(open(os.path.join(self.d, "runs.json")))])
+        for _ in range(3):
+            self.tick(advance=120)
+        it = self.only()
+        self.assertNotEqual(it["state"], "fix-pending", (it["data"].get("fix"), it["data"].get("history")[-2:]))
+
+    def test_red_dispatch_says_why_a_fix_pending_red_is_not_dispatched(self):
+        from agentctl.reddispatchcmd import not_dispatched_why
+        d = {"key": "k", "workflow": "Main", "jobs": ["j"], "fix": {"verify": "awaiting #24, which contains abc"}}
+        line = not_dispatched_why({"state": "fix-pending", "data": d}, None)
+        self.assertIn("fix-pending (awaiting #24, which contains abc)", line)
+        self.assertIn("offered again when", line)
+        self.assertIn("is offered (taker wanted)", not_dispatched_why({"state": "offered", "data": {**d, "fix": None}}, {"reason": "taker wanted"}))
+
     BACKTEST_WF = ("name: Alert backtest\non:\n  schedule:\n    - cron: '0 13 * * *'\n  workflow_dispatch:\njobs:\n"
                    "  backtest:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v5\n"
                    "      - name: Backtest\n        run: scripts/backtest-alerts\n      - name: Publish\n"

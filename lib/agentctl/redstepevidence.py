@@ -52,16 +52,18 @@ class RedEvidence:
         return [line]
 
     def run_on_way(self) -> Any:
-        """A RUN ON THE WAY MAY HAVE FIXED IT (issue 20261107T224109-5c81e4): wait for it, never a fixer meanwhile."""
+        """A RUN ON THE WAY MAY HAVE FIXED IT (issue 20261107T224109-5c81e4): wait for it, never a fixer meanwhile --
+        ONCE per red (`way_awaited`): the run it awaited, decided, left the red offered again, and parking it on the next
+        run holding some untrailered commit went on for 7 h (Identity takes #750-#754, 2026-12-07) with no fixer."""
         i = self.item
-        way = None if i.live or i.block else red_run_on_way(i.d, i.snap, i.repo, runs=i.runs)
+        way = None if i.live or i.block or i.d.get("way_awaited") else red_run_on_way(i.d, i.snap, i.repo, runs=i.runs)
         if not way:
             return None
         run, sha = way
         i.store.close_offer(f"red:{i.it['id']}", "fix-pending")
         line = (f"{red_what(i.d)}: {sha[:10]} on main reaches its failing job (no Fixes-Red): awaiting "
                 f"#{run.get('number')}")
-        red_move(i.store, i.it, "fix-pending", line, data={"fix": {
+        red_move(i.store, i.it, "fix-pending", line, data={"way_awaited": run.get("number"), "fix": {
             "status": "verify", "at": i.t, "entry": None, "sha": "", "awaiting": run.get("number"),
             "verify_dispatched": ts(), "verify": f"awaiting #{run.get('number')}, which contains {sha[:10]}"}})
         return [line]
