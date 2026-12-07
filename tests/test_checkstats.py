@@ -3,6 +3,7 @@ log behind a port, the sync from GitHub's runs and jobs (a fake with GitHub's sh
 view's per-check numbers: a retry, a flake, a real refusal."""
 import argparse, io, json, os, subprocess, sys, tempfile, unittest
 from contextlib import redirect_stdout
+from unittest import mock
 from types import SimpleNamespace
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -754,6 +755,28 @@ class TreeLookupTest(unittest.TestCase):
         look = A.TreeLookup(lambda sha: "T", cache, budget=1)
         self.assertEqual((look("a"), look("b")), ("T", None))
         self.assertEqual(cache.get("b"), None)
+
+    def test_a_failed_ask_is_unknown_not_gone_and_is_asked_again_next_pass(self):
+        cache, attempts = A.InMemoryTreeCache(), []
+
+        def fetch(sha):
+            attempts.append(sha)
+            if len(attempts) == 1:
+                raise A.ForgeHTTPError("gh api GET git/commits/a: HTTP 502")
+            return "T"
+        look = A.TreeLookup(fetch, cache, budget=5)
+        self.assertEqual((look("a"), cache.get("a")), (None, None))
+        self.assertEqual(look("a"), "T")
+
+    def test_only_a_404_or_422_says_the_commit_is_gone(self):
+        src = A.GhCheckRunSource(lambda s: None)
+        for status, want in (("404", None), ("422", None)):
+            with mock.patch.object(A, "api", side_effect=A.ForgeHTTPError(f"gh api GET git/commits/a: gh: Not Found (HTTP {status})")):
+                self.assertIs(src.commit_tree("o/r", "a"), want)
+        for status in ("403", "502"):
+            with mock.patch.object(A, "api", side_effect=A.ForgeHTTPError(f"gh: API rate limit exceeded (HTTP {status})")):
+                with self.assertRaises(A.ForgeHTTPError):
+                    src.commit_tree("o/r", "a")
 
     def test_the_file_cache_keeps_trees_between_runs(self):
         p = os.path.join(tempfile.mkdtemp(), "trees.json")

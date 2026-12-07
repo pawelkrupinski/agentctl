@@ -87,7 +87,8 @@ def escape_records(records: Iterable[CheckRec]) -> list[CheckRec]:
 
 def escape_sync(log: CheckLog) -> list[CheckRec]:
     """Append the escapes the log does not hold yet (idempotent by key); the records appended are returned."""
-    have = log.keys()
-    new = [e for e in escape_records(log.read(0.0)) if e["key"] not in have]
+    records = log.read(0.0)  # read once: the escapes are derived from it and its keys are the ones held
+    have = {r["key"] for r in records}
+    new = [e for e in escape_records(records) if e["key"] not in have]
     log.append(new)
     return new

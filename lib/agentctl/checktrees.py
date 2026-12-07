@@ -5,6 +5,7 @@
 # the message) is a flake: no code changed. The lookup is asked per commit, cached forever (`TREE_GONE` for a commit GitHub no
 # longer has), and bounded per pass (`budget`): past it a commit's tree is None, "not known yet", and nothing is remembered.
 
+import subprocess
 from typing import Callable, Optional, Protocol
 from agentctl.paths import state_root
 from agentctl.statefile import read_record, write_json
@@ -47,7 +48,8 @@ class FileTreeCache:
 
 
 class TreeLookup:
-    """`lookup(sha)`: the commit's tree, TREE_GONE when GitHub has no such commit, None when the pass's budget of asks is spent."""
+    """`lookup(sha)`: the commit's tree, TREE_GONE when GitHub has no such commit, None when the pass's budget of asks is spent
+    or the ask failed (the budget is paid either way, and nothing is remembered)."""
 
     def __init__(self, fetch: Callable[[str], Optional[str]], cache: TreeCache, budget: int) -> None:
         self._fetch, self._cache, self._budget = fetch, cache, budget
@@ -59,6 +61,9 @@ class TreeLookup:
         if self._budget <= 0:
             return None
         self._budget -= 1
-        tree = self._fetch(sha) or TREE_GONE
+        try:
+            tree = self._fetch(sha) or TREE_GONE
+        except (RuntimeError, OSError, subprocess.SubprocessError):  # a refusal that says nothing of the commit: asked again next pass
+            return None
         self._cache.put(sha, tree)
         return tree

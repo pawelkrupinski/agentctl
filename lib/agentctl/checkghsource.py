@@ -1,14 +1,16 @@
 # agentctl, part `checkghsource`: THE CHECK HISTORY'S GITHUB LEAF -- the check run source over `gh api` (the adapter: the network and `gh`'s process); checksync holds the port and the logic
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
+import re
 import subprocess
 from typing import Any, Callable, Optional
 from agentctl.checkrecord import CheckRec
 from agentctl.checksync import CHECK_PACE
-from agentctl.forgeapi import api, forge_env
+from agentctl.forgeapi import ForgeHTTPError, api, forge_env
 from agentctl.timefmt import iso_at
 
 CHECK_PAGE = 100
+COMMIT_GONE = re.compile(r"HTTP (404|422)\b")  # gh names the status in its stderr
 
 
 class GhCheckRunSource:
@@ -53,9 +55,13 @@ class GhCheckRunSource:
         return [str(f.get("filename")) for f in got.get("files") or []]
 
     def commit_tree(self, o_r: str, sha: str) -> Optional[str]:
-        """The tree sha of a commit; None when GitHub no longer has the commit (a deleted check branch's)."""
+        """The tree sha of a commit; None when GitHub no longer has the commit (a deleted check branch's: 404, or 422 for an
+        unknown sha). Any other refusal (a rate limit, a 5xx, a timeout) RAISES: the tree is not known YET, which is not gone
+        (TreeLookup remembers a None as gone for good)."""
         try:
             got = api(o_r, "GET", f"git/commits/{sha}") or {}
-        except Exception:  # a commit GitHub no longer has: unknown, never guessed
-            return None
+        except ForgeHTTPError as e:
+            if COMMIT_GONE.search(str(e)):
+                return None
+            raise
         return str((got.get("tree") or {}).get("sha") or "") or None
