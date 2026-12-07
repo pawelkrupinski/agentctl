@@ -236,6 +236,34 @@ def add_revert(sub: Subparsers) -> None:
     rvl.add_argument("--all", action="store_true", default=argparse.SUPPRESS, help="closed notices too")
 
 
+def add_exception(sub: Subparsers) -> None:
+    ep = sub.add_parser("exception", help="the exception review of landed ratchet escapes: list the reviews, or record a verdict")
+    eps = ep.add_subparsers(dest="ecmd")
+    epl = eps.add_parser("list", help="the open reviews (the default)")
+    epv = eps.add_parser("verdict", help="the reviewer's verdict on one commit of a review")
+    epv.add_argument("review", help="the review's id (a prefix will do)")
+    epv.add_argument("sha", help="the commit (a prefix will do)")
+    epv.add_argument("verdict", choices=("ACCEPT", "REWORK"))
+    epv.add_argument("--why", required=True, help="specifically why the escape holds, or what its reason gets wrong")
+    epv.add_argument("--fix", default="", help="REWORK: the concrete change (which code, which seam, which rows fall)")
+    ep.add_argument("--all", action="store_true", help="decided and expired reviews too, with each verdict")
+    epl.add_argument("--all", action="store_true", default=argparse.SUPPRESS, help="decided and expired reviews too")
+
+
+def add_rework(sub: Subparsers) -> None:
+    rwp = sub.add_parser("rework", help="commits the exception review sent back: list the open ones, or ack one")
+    rws = rwp.add_subparsers(dest="rcmd")
+    rwl = rws.add_parser("list", help="the open reworks (the default)")
+    rwa = rws.add_parser("ack", help="answer a rework: you fix it forward (--rework) or drop it with why (--drop)")
+    rwa.add_argument("id", help="the rework's id (a prefix will do)")
+    how = rwa.add_mutually_exclusive_group(required=True)
+    how.add_argument("--rework", action="store_true", help="you re-land it (with `Rework-Of: <sha>`)")
+    how.add_argument("--drop", action="store_true", help="the reviewer's fix is wrong: say why in --note")
+    rwa.add_argument("--note", help="what you will do, or why you drop it")
+    rwp.add_argument("--all", action="store_true", help="closed reworks too")
+    rwl.add_argument("--all", action="store_true", default=argparse.SUPPRESS, help="closed reworks too")
+
+
 def add_dispatch(sub: Subparsers) -> None:
     dp = sub.add_parser("dispatch", help="own every CI dispatch: run (the forge CLI's workflow run, recorded) / record / list",
                         description=DISPATCH_HELP, formatter_class=argparse.RawDescriptionHelpFormatter)

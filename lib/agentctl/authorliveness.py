@@ -13,6 +13,13 @@ from agentctl.worktrees import gitdir_activity
 from agentctl.inboxdir import inbox_entries
 
 
+def lander_session_lives(lander: dict[str, Any] | None) -> bool:
+    """A lander record's Claude session still runs on this machine (its recorded claude pid alive here)."""
+    lander = lander or {}
+    here = lander.get("host") in (None, os.uname().nodename)
+    return bool(here and lander.get("claude_pid") and process_alive(lander["claude_pid"]))
+
+
 def _agent_pids() -> Any:
     """The pids of agent processes (claude, agentctl land/watch/wait, the hook) other than this one."""
     return [pid for pid, _pp, _e, cmd in ps() if pid != os.getpid()

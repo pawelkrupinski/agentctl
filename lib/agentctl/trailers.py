@@ -13,10 +13,11 @@ from agentctl.gitrepo import commit_message
 TRAILER_SPLIT = re.compile(r"[,;\s]+")
 
 
-def trailer_format(keys: tuple[str, ...], separator: str = "%x09") -> str:
+def trailer_format(keys: tuple[str, ...], separator: str = "%x09", within: str = "%x2C") -> str:
     """git's `--format` fragment reading each of `keys` as its trailers' values (the final block, as git reads it),
-    comma-separated within a key and `separator` between keys: the ONE spelling of the `%(trailers...)` read."""
-    return separator.join(f"%(trailers:key={k},valueonly,separator=%x2C)" for k in keys)
+    `within` (a comma) between a key's values and `separator` between keys: the ONE spelling of the `%(trailers...)`
+    read. A reason that holds commas (the exception review's `Design: <why>`) is read with another `within`."""
+    return separator.join(f"%(trailers:key={k},valueonly,separator={within})" for k in keys)
 
 
 def commit_trailer_values(repo: str, commit: str, key: str) -> set[str]:

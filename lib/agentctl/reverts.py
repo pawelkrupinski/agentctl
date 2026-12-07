@@ -1,7 +1,7 @@
 # agentctl, part `reverts`: a reverted change gets back to the agent that wrote it.
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
-from agentctl.statemachines import ARCHIVE, IllegalTransition, MACHINES, StaleVersion, StateSpec, TerminalState
+from agentctl.statemachines import ARCHIVE, IllegalTransition, MACHINES, StaleVersion, StateSpec, TerminalState, archived_ends
 from agentctl.timefmt import ts
 from agentctl.core import git, remote
 from agentctl.agewords import fmt_age
@@ -15,6 +15,7 @@ import time
 from typing import Any
 from agentctl.revertnotes import REVERT_OPEN
 from agentctl.revertnotes import revert_texts
+from agentctl.exceptionescapes import matches
 
 
 # ---------------------------------------------------------------- THE REVERT NOTICE (the owner, 2026-11-21)
@@ -44,9 +45,7 @@ REVERT_TRAILERS = ("Reverts", "Rework-Of", "Relands-Change")
 MACHINES["revert"] = {
     "open": StateSpec(REVERT_ACK_MAX, "escalated", ("acked", "reworked", "escalated")),
     "escalated": StateSpec(ARCHIVE, "expired", ("acked", "reworked", "expired")),
-    "acked": StateSpec(ARCHIVE, "acked", (), terminal=True),
-    "reworked": StateSpec(ARCHIVE, "reworked", (), terminal=True),
-    "expired": StateSpec(ARCHIVE, "expired", (), terminal=True),
+    **archived_ends("acked", "reworked", "expired"),
 }
 
 
@@ -96,7 +95,7 @@ def revert_landings(repo, c, idx):
 
 
 def revert_matches(ref, sha):
-    return bool(ref and sha) and len(ref) >= 7 and sha.startswith(ref.lower())
+    return matches(ref or "", sha or "")  # exceptionescapes.py: the one reading of a 7+ hex reference
 
 
 def reverted_shas(d: Any) -> list[Any]:

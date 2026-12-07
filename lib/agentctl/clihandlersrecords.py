@@ -10,13 +10,13 @@ from agentctl.issues import cmd_issue
 from agentctl.laptoprole import cmd_laptop
 from agentctl.park import cmd_park, cmd_unpark
 from agentctl.inboxcli import cmd_inbox
-from agentctl.revertnotes import cmd_revert
+from agentctl.clihandlersreview import review_handlers
 from agentctl.supersedecmd import cmd_supersede
 
 
 def records_handlers(store: Any, clock: Clock) -> dict[str, Handler]:
     """The commands of the records family, by name, with the process's store (and the clock for the timeline)."""
-    return {"issue": with_store(cmd_issue, store), "revert": with_store(cmd_revert, store),
+    return {"issue": with_store(cmd_issue, store), **review_handlers(store, clock),
             "inbox": with_store(cmd_inbox, store), "lease": with_store(cmd_lease, store),
             "laptop": with_store(cmd_laptop, store), "supersede": with_store(cmd_supersede, store),
             "park": with_store(cmd_park, store), "unpark": cmd_unpark,

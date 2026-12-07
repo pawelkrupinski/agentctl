@@ -422,7 +422,8 @@ class ServerSideTest(Phase2Base):
                 zombies_seen=case_context().caches.zombies_seen)]
         self.assertEqual(server, ["clone health", "landed changes", "stranded changes", "change tick", "land hold", "batch tick", "watches", "land refs",
                                   "lease archive", "entry files", "children", "gate summary", "red time", "red tick", "recovery", "issues",
-                                  "reverts", "queue stall", "crash loops", "file events", "timeline", "quiet deadlines", "stats"])
+                                  "reverts", "queue stall", "crash loops", "file events", "timeline", "quiet deadlines",
+                                  "exception reviews", "stats"])
         laptop_only = {"events", "notifier", "alerts", "vendor drift", "network watch", "tunnel probe", "red status snapshot", "upkeep", "fixer landing", "dispatcher", "regen holds",
                        "claims"}
         self.assertEqual(laptop_only & set(server), set())

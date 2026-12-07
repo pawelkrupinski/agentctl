@@ -40,6 +40,7 @@ class EscalationRoute:
     after: int = DISPATCH_AFTER
     owner_when: str = ""
     red_repo: str = ""
+    owner_signals: bool = True   # False: its text quotes others' words (a commit's subject and reasons), never an ask
 
     @property
     def remedy(self) -> str:
@@ -52,12 +53,13 @@ class EscalationRoute:
 
 
 def agent_route(task: str, model: str = "sonnet", after: int = DISPATCH_AFTER, owner_when: str = "",
-                repo: str = "bin", red_repo: str = "") -> EscalationRoute:
+                repo: str = "bin", red_repo: str = "", owner_signals: bool = True) -> EscalationRoute:
     """An agent's row: sonnet for a known mechanism (60 min, 3 tries), opus for a root cause nobody knows (120 min,
     2 tries). red_repo: the repo whose red's fixer is this kind's remedy while that red is open (RED-COVERED, below)."""
     opus = model == "opus"
     return EscalationRoute(TO_AGENT, task, repo=repo, model=model, runtime=OPUS_RUNTIME if opus else SONNET_RUNTIME,
-                           tries=2 if opus else 3, task=task, after=after, owner_when=owner_when, red_repo=red_repo)
+                           tries=2 if opus else 3, task=task, after=after, owner_when=owner_when, red_repo=red_repo,
+                           owner_signals=owner_signals)
 
 
 def owner_route(category: str, why: str) -> EscalationRoute:
@@ -161,6 +163,21 @@ DISPATCH_TABLE: dict[str, EscalationRoute] = {
                                 "suite failure that is agentctl's open tests.yml red is that red's fixer's: say so with "
                                 "`agentctl issue`, never fix it here. The condition closes when `python3 "
                                 "devtools/vendor.py drift` exits 0 in ~/bin."),
+    # the exception review (exceptionreview.py): a landed movies commit's ratchet escapes judged, and a REWORK fixed
+    "EXCEPTION_REVIEW": agent_route(
+        "REVIEW ONLY -- change no code, commit nothing, land nothing. For each commit above: read `git show <sha>`, "
+        "the code around it and the CLAUDE.md rule its escape names, then judge whether the trailer's reason (or the "
+        "exception row's why) holds against the code: would the rule hold with the code made simpler, an existing seam "
+        "used, the decision lifted out of the effect? Record ONE verdict per commit with `~/bin/agentctl exception "
+        "verdict` (ACCEPT with a specific why, or REWORK with what the reason gets wrong and the concrete fix). The "
+        "review closes when every commit has its verdict; end with `CLEARED: <n> accepted, <m> sent back`.",
+        after=0, repo="movies", owner_signals=False),
+    "EXCEPTION_REWORK": agent_route(
+        "apply the exception review's fix (above) to the movies code in your worktree: its test first (the commit "
+        "gate), the escaped rows falling with it (record the falls: the ratchet's `--update`, no trailer), no new "
+        "escape; land with `~/bin/agentctl land` carrying `Rework-Of: <the sent-back sha>` in the final trailer block. "
+        "If the reviewer's fix is wrong, say why with `~/bin/agentctl rework ack <id> --drop --note \"<why>\"` instead.",
+        after=0, repo="movies", owner_signals=False),
     "NETWORK": owner_route("irreversible", "the laptop's network or the tunnel is out: an outage no agent can "
                                            "reach past"),
     "UNLANDED_ORPHAN": owner_route("policy-no-rule", "an orphaned worktree whose own orphan fixer already ran: "
@@ -171,6 +188,21 @@ DISPATCH_TABLE: dict[str, EscalationRoute] = {
 # hold both dispatchers ask before they launch that subject's fixer again -- here, below both, so it is ONE rule
 CRASH_LOOP_KIND = "CRASH_LOOP"
 VENDOR_DRIFT_KIND = "VENDOR_DRIFT"   # vendordrift.py: the movies checkout ahead of agentctl's vendored copies
+EXCEPTION_REVIEW_KIND = "EXCEPTION_REVIEW"   # exceptionreview.py: one landing batch's ratchet escapes, to a reviewer
+EXCEPTION_REWORK_KIND = "EXCEPTION_REWORK"   # exceptionreview.py: a sent-back commit its lander did not take, to a fixer
+# A SLOTTED KIND escalates as `<kind>:<slot>` (its condition key's last part), so its slots -- the knob
+# `exception_reviews()` -- each hold their own lease and worktree on the escalation rails (one live fixer per kind),
+# under its one table row.
+SLOTTED_KINDS = (EXCEPTION_REVIEW_KIND,)
+
+# THE NOTICE KINDS' REMEDIES (the owner, 2026-12-06: every new escalation or notice kind declares its remedy): an inbox
+# kind that tells somebody, beside the condition kinds above, and what clears what it tells of.
+NOTICE_REMEDIES = {
+    "EXCEPTION_REVIEWED": "fixer: none needed -- a notice of a verdict already acted on (a REWORK went to its lander or "
+                          "an EXCEPTION_REWORK agent)",
+    "REWORK": "fixer: the commit's lander; not re-landed within REWORK_ACK_MAX, an EXCEPTION_REWORK agent",
+    "REWORK_NOTICE": "fixer: the commit's lander, routed by its orchestrator; else an EXCEPTION_REWORK agent",
+}
 
 
 def crash_loop_key(subject: str) -> str:
@@ -264,6 +296,8 @@ INVARIANT_ID = re.compile(r"INVARIANT (W\w+)")
 def escalation_kind(condition: dict[str, Any]) -> str:
     """The kind a condition escalates as: its kind, an invariant's refined by its id (from its text, else its key)."""
     kind = str(condition.get("kind") or "")
+    if kind in SLOTTED_KINDS:
+        return f"{kind}:{str(condition.get('key') or '').rsplit('-', 1)[-1]}"
     if kind != "INVARIANT":
         return kind
     m = INVARIANT_ID.match(str(condition.get("text") or ""))
@@ -271,12 +305,19 @@ def escalation_kind(condition: dict[str, Any]) -> str:
     return f"INVARIANT:{wid}"
 
 
+def row_kind(kind: str) -> str:
+    """The DISPATCH_TABLE row of an escalation kind: a slotted kind's `<kind>:<slot>` is its kind's row."""
+    base = kind.split(":", 1)[0]
+    return base if base in SLOTTED_KINDS else kind
+
+
 def escalation_route(condition: dict[str, Any]) -> EscalationRoute:
     """The route of a condition: its kind's row, the owner's when its text says the owner must act (OWNER_SIGNALS, the
     row's own owner_when), the owner's when no row names its kind."""
-    route = DISPATCH_TABLE.get(escalation_kind(condition), UNKNOWN_KIND_ROUTE)
+    route = DISPATCH_TABLE.get(row_kind(escalation_kind(condition)), UNKNOWN_KIND_ROUTE)
     text = str(condition.get("text") or "")
-    if route.mode == TO_AGENT and (OWNER_SIGNALS.search(text) or (route.owner_when and re.search(route.owner_when, text))):
+    signalled = route.owner_signals and OWNER_SIGNALS.search(text)
+    if route.mode == TO_AGENT and (signalled or (route.owner_when and re.search(route.owner_when, text))):
         return owner_route("owner-signal", f"its text names what only the owner can do: {route.why}")
     return route
 

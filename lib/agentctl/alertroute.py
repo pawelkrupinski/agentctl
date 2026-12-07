@@ -19,12 +19,12 @@ from agentctl.silenceread import silenced_items
 from agentctl.watchknobs import knob_alert_after, knob_alert_red_owner_level
 
 
-ALERT_OWNER_KINDS = {"BLOCKED", "RED_BUDGET", "UNLANDED_ORPHAN", "ORPHAN_SUBMITTED", "REVERT_NOTICE", "POLICY_DECIDED", "NEVER_GREEN", "STAYED_RED", "MEMORY_GUARD"}  # a decision, what its bounded fixer
+ALERT_OWNER_KINDS = {"BLOCKED", "RED_BUDGET", "UNLANDED_ORPHAN", "ORPHAN_SUBMITTED", "REVERT_NOTICE", "EXCEPTION_REVIEWED", "REWORK_NOTICE", "POLICY_DECIDED", "NEVER_GREEN", "STAYED_RED", "MEMORY_GUARD"}  # a decision, what its bounded fixer
 
 
 # left undone, recovery queueing somebody's work (its owner may need to stop it), or a revert to route (reverts.py)
 ALERT_AUTHOR_KINDS = {"NOT_LANDED", "PRECHECK_REFUSED", "RED", "RED_AUTHOR", "FIX_FAILED", "FIX_NOT_COUNTED", "BRANCH_RED", "RED_REVERT",
-                      "REVERTED", "RED_BLAME", "RED_RELAND", "ENDED", "USAGE", "UNKNOWN", "STALLED"}
+                      "REVERTED", "REWORK", "RED_BLAME", "RED_RELAND", "ENDED", "USAGE", "UNKNOWN", "STALLED"}
 
 
 # a change's final verdict to its author (review round 7: routed `info`, a LANDED reached no `inbox wait --audience

@@ -1606,6 +1606,61 @@ tests `tests/test_reverts.py`.
   revert, its red, who was told, how long ago. Inbox kinds `REVERTED` (author) and `REVERT_NOTICE` (owner), both in
   `inbox wait`'s default kinds.
 
+### exception review: every landed ratchet escape judged by an agent, a REWORK sent back (2026-12-07)
+
+```
+agentctl exception [list] [--all]                               # the open reviews (--all: decided ones, each verdict)
+agentctl exception verdict <review> <sha> ACCEPT --why "..."    # the reviewer: the escape holds, and why
+agentctl exception verdict <review> <sha> REWORK --why "..." --fix "..."   # the reason is wrong: the concrete fix
+agentctl rework [list] [--all]                                  # the commits sent back
+agentctl rework ack <id> --rework|--drop [--note "..."]         # the lander takes it back up, or drops it (with why)
+```
+
+The owner, 2026-12-07: "make agentctl kick off an agent reviewing each future exception (and possibly sending it back
+for rework)", and escapes reach him as a notice. On movies a ratchet rise is admitted by a final-block trailer
+(`Design:`, `Coupling:`, `Complexity:`, `Length:`, `Duplication:`, `Typing:`, `Naming:`) or an exception-table row,
+and nothing read the reason against the code (e2c8da09aa: "the dispatch methods only construct clients and decide
+nothing", while each arm held a lambda: 5 avoidable mixed rows; 21468c5816 froze its own mixed and effect rows instead
+of using the Files seam). Code `lib/agentctl/exceptionescapes.py` (the pure decisions and texts), `exceptionhistory.py`
+(the reads of the movies clone), `exceptionitems.py` (the machines and probes), `exceptionreview.py` (the tick),
+`exceptionverdict.py` / `exceptioncli.py` (the answers); tests `tests/test_exception_review.py`.
+
+- **Detected after landing.** The reconciler's `exception reviews` step (ci-runner, every tick) reads main's new
+  commits since its cursor (meta `exception_scan:movies`; the FIRST scan only sets it: future exceptions, never
+  history). An ESCAPE is a final-block escape trailer with its reason (read with a separator that keeps the reason's
+  commas), or a row the commit ADDED to an exception table (movies' `scripts/design-rules/exception_tables.py` TABLES and
+  design-rules.tsv's `adapter` rows; a table row with no trailer is an escape of its own). SKIPPED, because the ratchet
+  proves them: a `Pure-Move:` commit, a `Coupling: split of ...` value, a renamed row (`moved`) and every fall. The rows
+  a commit froze or raised (movies' own `scripts/ratchet_diff_cli.py <parent>..<sha> --tsv`: `rose`, `new`,
+  `measured`) ride along as evidence. The commits of one scan (one push: the landing batch) with escapes are ONE
+  `exception-review` item (`pending`, 24 h -> `expired`).
+- **One reviewer per batch, on the escalation rails.** While fewer than `exception_reviews()` reviews are `reviewing`
+  (THE KNOB, `$AGENTCTL_EXCEPTION_REVIEWS`, default 1; 0 turns reviewing off: batches wait `pending` and expire), the
+  oldest pending review moves to `reviewing` and opens an `EXCEPTION_REVIEW` condition keyed by its slot
+  (`exception-review-<n>`). It is a SLOTTED kind (escalationtable.py `SLOTTED_KINDS`): it escalates as
+  `EXCEPTION_REVIEW:<n>`, so each slot holds its own lease and worktree under the one table row -- a Sonnet session in a
+  movies worktree, dispatched at once (`after` 0), 60 min, 3 tries, counted with every other escalation agent under
+  `ESCALATION_FIXERS` (the dispatcher's cap and blocker are the governor it answers to). The row does not read
+  OWNER_SIGNALS (`owner_signals=False`): its text quotes commit subjects and reasons, never an ask. The brief: each
+  commit, its escapes with the CLAUDE.md section each is judged by, its rows, the owner's rules (fix ratcheted code in
+  the area; pure and simple), and how to answer. REVIEW ONLY: it changes no code. Its probe (`exception_reviewed`)
+  passes once every commit has a verdict, which closes the condition and clears the escalation.
+- **The verdict** (`exception verdict`, refused without a 20+ character why, and a REWORK without its 20+ character
+  fix) is written on the review with the owner's NOTICE as its event: `EXCEPTION REVIEWED: <sha> "<subject>"
+  (<escapes>): ACCEPT|REWORK -- <why>[; the fix: ...; sent back to its lander ...]`, audience owner, info -- a notice,
+  not a question. An ACCEPT is kept on the review item (`exception --all` lists it as reviewed).
+- **REWORK** opens a `rework` item (`rw-<sha12>`) told like a revert's: while the lander's session lives (its lander
+  record's claude pid alive on this machine), `REWORK: ...` to its session (audience author) and `REWORK NOTICE: ...`
+  to its orchestrator (audience owner). It closes when a landed commit carries `Rework-Of: <sha>` (`reworked`, the same
+  scan) or on `rework ack --drop` (`acked`, the owner told why); `rework ack --rework` moves it to `taken`. Its lander
+  gone at the verdict, or nobody re-landing it within `REWORK_ACK_MAX` (6 h; `taken`: 24 h): `fixing` -- the tick opens
+  an `EXCEPTION_REWORK` condition, an agent (movies, Sonnet) that applies the fix with its test and lands it with
+  `Rework-Of:` (the owner, 2026-12-06: escalate means autofix); its probe (`exception_reworked`) passes once the rework
+  closes; `fixing` expires after 2 days. Every notice kind declares its remedy (escalationtable.py `NOTICE_REMEDIES`).
+- **Machines.** `exception-review`: `pending` / `reviewing` (24 h -> `expired`), `decided`, `expired`. `rework`:
+  `open` (6 h -> `fixing`), `taken` (24 h -> `fixing`), `fixing` (2 d -> `expired`), `acked`, `reworked`, `expired`;
+  both moved by `tick_exception_reviews`.
+
 ### listings: a listing is never proof of absence (2026-11-20)
 
 28 closed issues trusted a GitHub listing as complete (a run past the newest 50 or 200, a queued run GitHub's own
@@ -3578,6 +3633,7 @@ store token, the role (`ROLE`, `HOST`), and the tests' hooks.
 | `drift_ci` | `AGENTCTL_DRIFT_CI` | - | the drift CI script (default scripts/identity-drift-ci of the repository) |
 | `early_max_runs` | `AGENTCTL_EARLY_MAX_RUNS` | `6` | in-progress runs read per tick, the gate's first |
 | `ever_green_recheck` | `AGENTCTL_EVER_GREEN_RECHECK` | `600` | s before a never-green answer is asked of GitHub again |
+| `exception_reviews` | `AGENTCTL_EXCEPTION_REVIEWS` | `1` | exception reviewers at once (0: off) |
 | `fetch_timeout` | `AGENTCTL_FETCH_TIMEOUT` | `180` | an unattended fetch's bound |
 | `fixer_claim_within` | `AGENTCTL_FIXER_CLAIM_WITHIN` | `600` | s a started session has to start its transcript / run `red claim` |
 | `fixer_land_wait` | `AGENTCTL_FIXER_LAND_WAIT` | `7200` | s a fixer's land waits for its queued change's verdict |

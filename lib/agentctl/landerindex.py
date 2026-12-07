@@ -7,7 +7,7 @@ from agentctl.statemachines import StaleVersion
 from agentctl.queueknobs import knob_lander_landed_every
 from agentctl.core import git_ok, print_error, remote
 from agentctl.repos import RED_PRIMARY
-from agentctl.lander import commit_keys
+from agentctl.lander import commit_key, commit_keys
 
 
 def _record_items(store: Any, typ: str) -> Any:
@@ -70,6 +70,13 @@ def lander_of_commit(idx, key):
         if None not in k and k in idx:
             return idx[k]
     return None
+
+
+def main_commit_lander(store: Any, repo: str, sha: str) -> Any:
+    """The lander (its session, agent, worktree, claude pid) of the landing that brought main commit sha of `repo` in,
+    None when no record names it (the owner's own commit, or older than the records)."""
+    rec = lander_of_commit(lander_index(lander_records(store, RED_PRIMARY)), commit_key(repo, sha))
+    return (rec or {}).get("lander")
 
 
 def _landed_unnoted(it: Any, t: Any) -> Any:

@@ -12,6 +12,7 @@ from agentctl.timelinecmd import timeline_step
 from agentctl.stats import maybe_stats_pass
 from agentctl.checkpoll import remote_run_jobs
 from agentctl.ports import InboxSink
+from agentctl.exceptionreview import exception_review_step
 
 
 # WHO MOVES EACH MACHINE PAST ITS DEADLINE (2026-11-12, issue 20261111T124954-ec04bd: `issue` and `lander` had a
@@ -21,7 +22,8 @@ from agentctl.ports import InboxSink
 DEADLINE_TICKS = {"change": "tick_changes", "batch": "tick_batch", "watch": "tick_watches", "hold": "tick_land_hold",
                   "red": "red_tick", "branch-red": "settle_branch_reds", "condition": "recovery_tick",
                   "issue": "tick_issues", "lander": "tick_quiet_deadlines", "explorer-flip": "tick_quiet_deadlines",
-                  "revert": "tick_reverts", "silence": "tick_quiet_deadlines", "scheduled_health": "tick_quiet_deadlines"}
+                  "revert": "tick_reverts", "exception-review": "tick_exception_reviews", "rework": "tick_exception_reviews",
+                  "silence": "tick_quiet_deadlines", "scheduled_health": "tick_quiet_deadlines"}
 
 
 QUIET_DEADLINE_TYPES = tuple(k for k, v in DEADLINE_TICKS.items() if v == "tick_quiet_deadlines")
@@ -61,8 +63,10 @@ def owner_summary(line: str, sinks: list[str], *, inbox: InboxSink) -> None:
 
 def report_steps(repo: str, d: str, shared: Callable[[Callable[[], Any]], Callable[[], Any]], clock: Clock,
                  store: Any, inbox: InboxSink) -> Sequence[tuple[str, Callable[[], Any]]]:
-    """The tick's closing steps: the timeline, the quiet deadlines and the stats pass."""
+    """The tick's closing steps: the timeline, the quiet deadlines, the exception reviews and the stats pass."""
     return (("timeline", lambda: logged(d, timeline_step(store, clock.time(), partial(owner_summary, inbox=inbox),
                                                          lambda run: remote_run_jobs(slug(repo), run), clock.sleep))),
             ("quiet deadlines", lambda: [wlog(d, f"tick: {x}") for x in tick_quiet_deadlines(store)]),
+            ("exception reviews", lambda: [wlog(d, f"tick: {x}")  # exceptionreview.py: landed escapes to a reviewer
+                                           for x in exception_review_step(store, repo, clock.time(), inbox=inbox)]),
             ("stats", shared(lambda: maybe_stats_pass(repo, d, clock, store))))

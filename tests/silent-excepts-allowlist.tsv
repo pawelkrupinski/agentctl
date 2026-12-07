@@ -35,3 +35,6 @@ devtools/stats.py	part_lists	ValueError, KeyError, TypeError	a malformed line, f
 lib/agentctl/fixerleases.py	FixerLeases.note	StoreUnavailable	the store cannot be reached: the release / cancel is retried by the next tick, and the lease expires on its own
 lib/agentctl/fixerleases.py	FixerLeases.release_cancelled	StoreUnavailable	the store cannot be reached: the release / cancel is retried by the next tick, and the lease expires on its own
 devtools/suitemark.py	_key	FileExistsError	a lost race to create the key is no failure: the winner's complete key (linked whole) is read instead
+lib/agentctl/exceptionreview.py	close_reworked	MOVES	a rework another writer closed or moved meanwhile (a lost compare-and-set) is left to it; the scan goes on
+lib/agentctl/exceptionreview.py	open_reviews	MOVES	a pending review another tick started meanwhile (a lost compare-and-set) is left to it; the next slot goes on
+lib/agentctl/exceptionreview.py	deadline_moves	MOVES	an item another writer moved past its deadline meanwhile (a lost compare-and-set) is left to it

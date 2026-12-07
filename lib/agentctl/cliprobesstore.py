@@ -12,6 +12,7 @@ from agentctl.rednewerprobe import probe_red_newer_verdict
 from agentctl.crashloop import probe_fixer_crash_loop
 from agentctl.orphanreleased import probe_orphan_landed
 from agentctl.strandedchanges import probe_change_source
+from agentctl.exceptionitems import probe_exception_reviewed, probe_exception_reworked
 
 
 def store_probes(clock: Clock, store: Any) -> list[Any]:
@@ -21,4 +22,5 @@ def store_probes(clock: Clock, store: Any) -> list[Any]:
             partial(probe_red_newer_verdict, store=store),
             partial(probe_queue_moving, store=store, now=clock.time),
             partial(probe_fixer_crash_loop, store=store, code=code_version), probe_vendor_drift,
-            partial(probe_check_runner_wait, now=clock.time)]
+            partial(probe_check_runner_wait, now=clock.time),
+            partial(probe_exception_reviewed, store=store), partial(probe_exception_reworked, store=store)]

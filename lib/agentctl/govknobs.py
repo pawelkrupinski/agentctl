@@ -339,3 +339,13 @@ def knob_mem_guard_grace() -> float:
 
 def knob_mem_guard_off() -> bool:
     return os.environ.get("AGENTCTL_MEM_GUARD", "") == "0"  # 0: the memory guard ends nothing (tests)
+
+
+# THE EXCEPTION REVIEW'S COST GUARD (the owner, 2026-12-07; exceptionreview.py): how many landing batches' reviews run
+# at once, each a Sonnet session on the escalation rails (its own slot, lease and worktree), all of them counted with
+# every other escalation agent under ESCALATION_FIXERS; the batches past it wait `pending`. 0 turns reviewing off.
+EXCEPTION_REVIEWS = 1  # exception reviewers at once (0: off)
+
+
+def knob_exception_reviews() -> int:
+    return max(0, int(env_number("AGENTCTL_EXCEPTION_REVIEWS", EXCEPTION_REVIEWS)))

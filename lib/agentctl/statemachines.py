@@ -96,6 +96,12 @@ HOLDING_LABEL = "checked, holding for green"
 STATE_LABELS = {("change", "waiting"): HOLDING_LABEL}
 
 
+def archived_ends(*names: str) -> dict[str, "StateSpec"]:
+    """Terminal states kept ARCHIVE seconds, each its own deadline state: the end of a notice machine (a revert's, a
+    rework's: acked, reworked, expired)."""
+    return {name: StateSpec(ARCHIVE, name, (), terminal=True) for name in names}
+
+
 def state_label(typ: str, state: str) -> str:
     """The words for an item of type typ in state, as people read it."""
     return STATE_LABELS.get((typ, state), state)
