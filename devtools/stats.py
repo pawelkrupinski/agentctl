@@ -81,7 +81,8 @@ def side(repo, rev, py, tmp):
 def type_totals(lines):
     """(the errors a types baseline holds, its checker's row kind: its limit row's)."""
     held = [c for c in (line.rstrip("\n").split("\t") for line in lines if not line.startswith("#")) if len(c) == 3]
-    return sum(int(c[2]) for c in held), next((c[1] for c in held if c[0] == "limit"), None)
+    # pyright-other (limit 0, never a row) is the second limit row since 2026-12-07: it names no checker's debt
+    return sum(int(c[2]) for c in held), next((c[1] for c in held if c[0] == "limit" and c[1] != "pyright-other"), None)
 
 
 def text(s, label):

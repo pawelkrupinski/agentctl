@@ -425,7 +425,7 @@ class StatsTest(unittest.TestCase):
         repo = os.path.dirname(os.path.dirname(lib))
         os.makedirs(os.path.join(repo, "quality"))
         with open(os.path.join(repo, "quality", "types-baseline.tsv"), "w") as f:
-            f.write("# kind\tkey\tvalue\nlimit\tpyright-errors\t0\npyright-errors\tmid\t3\npyright-errors\ttop\t4\n")
+            f.write("# kind\tkey\tvalue\nlimit\tpyright-errors\t0\nlimit\tpyright-other\t0\npyright-errors\tmid\t3\npyright-errors\ttop\t4\n")
         git = lambda *a: subprocess.run(["git", "-C", repo, *a], capture_output=True, text=True, check=True).stdout
         git("init", "-q")
         git("add", "-A")
