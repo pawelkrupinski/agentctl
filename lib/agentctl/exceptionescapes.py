@@ -24,7 +24,6 @@ REWORK_OF = "Rework-Of"
 RISEN_MARKS = ("rose", "new", "measured")   # ratchet-diff's marks of a row frozen or raised (fell, removed, moved: no escape)
 ROWS_SHOWN = 20         # a commit freezing a whole measure adds hundreds: the first ones, then a count
 TABLE_ROW = "(table row)"  # the escape of a table row added with no trailer of its own (shell-keeps, fanout-allow)
-UNREADABLE = "(unread)"    # movies' tool could not be run for a batch: the reviewer reads `git show` itself
 
 # the CLAUDE.md section each escape is judged by (movies' ~/projects/movies/CLAUDE.md, "Design rules")
 RULE_SECTIONS = {
@@ -36,7 +35,6 @@ RULE_SECTIONS = {
     "Typing": "\"The Python quality ratchet\" (strict pyright errors only fall)",
     "Naming": "\"The naming lint\" and \"SOLID\" (never `Impl`, names match behaviour)",
     TABLE_ROW: "the exemption table's own rule (its why: specific, dated)",
-    UNREADABLE: "whatever the commit's trailers and rows escape (read them from `git show`)",
 }
 OWNER_RULES = ("THE OWNER'S RULES: an escape is admitted only when the rule genuinely cannot hold without making the code "
                "worse -- fix ratcheted code in the area rather than freeze it (the existing seams first: scripts/lib's "
@@ -97,15 +95,6 @@ def review_case(record: dict[str, Any], ratchet_rows: list[str]) -> Optional[dic
     if not escapes:
         escapes = [{"trailer": TABLE_ROW, "reason": "the row's own why"}]
     return {"sha": record["sha"], "subject": record.get("subject") or "", "escapes": escapes, "rows": rows + ratchet_rows}
-
-
-def unreadable_case(commits: list[LandedCommit], why: str) -> dict[str, Any]:
-    """The one case of a batch movies' tool could not read (an old clone, a failing call): never a silent miss -- the
-    reviewer is told to read the commits itself."""
-    first, last = commits[0], commits[-1]
-    reason = (f"movies' scripts/design-rules/weekly_exceptions.py --commit failed ({why}) for {len(commits)} commit(s) "
-              f"{short(first.sha)}..{short(last.sha)}: read their trailers and exception-table rows with `git show`")
-    return {"sha": last.sha, "subject": last.subject, "escapes": [{"trailer": UNREADABLE, "reason": reason}], "rows": []}
 
 
 def verdict_action(verdict: str, lander_alive: bool) -> str:

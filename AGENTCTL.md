@@ -1632,8 +1632,8 @@ of using the Files seam). Code `lib/agentctl/exceptionescapes.py` (the pure deci
   call over the batch, which prints per commit its final-block escape trailers with their reasons, the rows it added or
   raised in every registered exception table and baseline (a table row with no trailer is an escape of its own), and
   `skipped`: a `Pure-Move:` commit, a `Coupling: split of ...` value, a renamed row, a fall -- the classes the ratchet
-  proves. A tool that cannot be run (an old clone, a failure) makes ONE `(unread)` case naming the batch, never a silent
-  miss. The rows a commit froze or raised (movies' own `scripts/ratchet_diff_cli.py <parent>..<sha> --tsv`: `rose`,
+  proves. A tool that cannot be run (an old clone, a failure) leaves the cursor where it is: the batch is read again next tick,
+  never skipped. The rows a commit froze or raised (movies' own `scripts/ratchet_diff_cli.py <parent>..<sha> --tsv`: `rose`,
   `new`, `measured`) ride along as evidence. The commits of one scan (one push: the landing batch) with escapes are ONE
   `exception-review` item (`pending`, 24 h -> `expired`).
 - **One reviewer per batch, on the escalation rails.** While fewer than `exception_reviews()` reviews are `reviewing`

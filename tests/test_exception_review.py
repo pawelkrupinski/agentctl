@@ -60,12 +60,6 @@ class EscapeDecisionTest(unittest.TestCase):
         keep = A.review_case(record("b3", rows=["shell-keeps.tsv: keep\tx.sh"]), [])
         self.assertEqual(keep["escapes"], [{"trailer": A.TABLE_ROW, "reason": "the row's own why"}])
 
-    def test_a_batch_movies_tool_could_not_read_is_one_unread_case_never_a_silent_miss(self):
-        case = A.unreadable_case([commit("c1"), commit("c2", subject="last")], "exit 2: no such commit")
-        self.assertEqual((case["sha"], case["subject"], case["escapes"][0]["trailer"]), ("c2", "last", A.UNREADABLE))
-        self.assertIn("exit 2: no such commit", case["escapes"][0]["reason"])
-        self.assertIn("git show", case["escapes"][0]["reason"])
-
     def test_a_verdict_maps_to_its_action(self):
         self.assertEqual(A.verdict_action("ACCEPT", False), A.TO_RECORD)
         self.assertEqual(A.verdict_action("ACCEPT", True), A.TO_RECORD)
@@ -242,15 +236,14 @@ class ExceptionReviewFlowTest(unittest.TestCase):
     def land_e2c8(self, sha="e2c8da09aa11"):
         self.history.land(sha, [("Design", E2C8_REASON)], [], E2C8_TSV, subject="Record the catalogue dispatch rows")
 
-    def test_a_batch_movies_tool_cannot_read_is_one_unread_review_not_a_silent_miss(self):
-        self.history.land("old0001")
-        self.history.land("old0002")
+    def test_a_batch_movies_tool_cannot_read_is_read_again_next_tick_never_skipped(self):
+        self.land_e2c8()
         self.history.unreadable = "exit 2: no such file"
+        self.assertTrue(any("escape reader unreadable (exit 2: no such file); the cursor stays" in x for x in self.tick()))
+        self.assertEqual(self.st.items("exception-review"), [])
+        self.history.unreadable = None
         self.tick()
-        [review] = self.st.items("exception-review")
-        [case] = review["data"]["cases"]
-        self.assertEqual((case["sha"], case["escapes"][0]["trailer"]), ("old0002", A.UNREADABLE))
-        self.assertIn("exit 2: no such file", case["escapes"][0]["reason"])
+        self.assertEqual([c["sha"] for c in self.st.items("exception-review")[0]["data"]["cases"]], ["e2c8da09aa11"])
 
     def test_the_listing_json_is_the_record_movies_weekly_list_reads(self):
         self.land_e2c8()

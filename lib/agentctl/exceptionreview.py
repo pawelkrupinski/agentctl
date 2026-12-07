@@ -28,7 +28,7 @@ from agentctl.escalationtable import EXCEPTION_REVIEW_KIND, EXCEPTION_REWORK_KIN
 from agentctl.conditions import condition_item_of, open_condition, run_probe
 from agentctl.ports import InboxSink
 from agentctl.exceptionescapes import (
-    LandedCommit, review_case, review_text, reworks_closed, rework_fixer_text, risen_rows, unreadable_case)
+    LandedCommit, review_case, review_text, reworks_closed, rework_fixer_text, risen_rows)
 from agentctl.exceptionitems import (
     EXCEPTION_SCAN, MOVES, REVIEW, REVIEW_CONDITION_KEY, REVIEW_OPEN, REWORK_ITEM, REWORK_OPEN, probe_exception_reviewed,
     probe_exception_reworked)
@@ -64,18 +64,17 @@ def new_commits(history: MoviesHistory, cur: str, main: str) -> Optional[list[La
     return history.commits(cur, main) if cur and history.contains(cur, main) else []
 
 
-def batch_cases(history: MoviesHistory, commits: list[LandedCommit]) -> list[dict[str, Any]]:
-    """The batch's review cases: one per commit movies' tool reports an escape for; when the tool cannot be read, ONE
-    case saying so (never a silent miss)."""
+def batch_cases(history: MoviesHistory, commits: list[LandedCommit]) -> tuple[Optional[list[dict[str, Any]]], str]:
+    """(the batch's review cases -- one per commit movies' tool reports an escape for --, "") or (None, why movies' tool
+    could not be read)."""
     records, why = history.escapes([c.sha for c in commits]) if commits else ([], "")
     if records is None:
-        return [unreadable_case(commits, why)]
-    return [case for record in records if (case := read_case(history, record))]
+        return None, why
+    return [case for record in records if (case := read_case(history, record))], ""
 
 
-def batch_review(store: Any, history: MoviesHistory, commits: list[LandedCommit], cur: str, main: str, t: float) -> list[str]:
+def batch_review(store: Any, cases: list[dict[str, Any]], cur: str, main: str, t: float) -> list[str]:
     """The batch's escapes as ONE pending review (none when no commit holds one)."""
-    cases = batch_cases(history, commits)
     if not cases:
         return []
     rid = f"er-{main[:12]}"
@@ -92,9 +91,12 @@ def scan_main(store: Any, history: MoviesHistory, t: float) -> list[str]:
     commits = new_commits(history, cur, main)
     if commits is None:
         return ["exception scan: main's log unreadable; the cursor stays"]
+    cases, why = batch_cases(history, commits)
+    if cases is None:   # an old clone, a failing tool: the batch is read again next tick, never skipped
+        return [f"exception scan: movies' escape reader unreadable ({why}); the cursor stays"]
     open_reworks = store.items(REWORK_ITEM, list(REWORK_OPEN)) if commits else []
     out = [line for c in commits for line in close_reworked(store, c, open_reworks)]
-    out += batch_review(store, history, commits, cur, main, t)
+    out += batch_review(store, cases, cur, main, t)
     store.meta_set(EXCEPTION_SCAN, main)
     return out
 
