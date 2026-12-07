@@ -322,7 +322,8 @@ MEM_GUARD_GRACE = 10.0  # s between the guard's SIGTERM and its SIGKILL of a pro
 
 
 def knob_mem_guard_cap_gb() -> float:
-    return env_number("AGENTCTL_MEM_GUARD_CAP_GB", MEM_GUARD_CAP_GB)
+    cap = env_number("AGENTCTL_MEM_GUARD_CAP_GB", MEM_GUARD_CAP_GB)
+    return cap if cap > 0 else MEM_GUARD_CAP_GB  # a cap of 0 (or less, or nan) would end EVERY agent process: off is AGENTCTL_MEM_GUARD=0
 
 
 def knob_mem_guard_swap_pct() -> float:

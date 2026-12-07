@@ -132,6 +132,14 @@ class PassTest(unittest.TestCase):
         _got, end, _inbox = self.run_pass(self.machine(), tickets=[{"pid": 11, "mem": 190.0}])
         self.assertEqual(end.pids, [75467 - 1 + 0] if False else [75466])
 
+    def test_a_cap_of_zero_or_less_is_the_default_never_a_stop_of_everything(self):
+        for bad in ("0", "-5", "nan"):
+            os.environ["AGENTCTL_MEM_GUARD_CAP_GB"] = bad
+            try:
+                self.assertEqual(A.knob_mem_guard_cap_gb(), A.MEM_GUARD_CAP_GB, bad)
+            finally:
+                del os.environ["AGENTCTL_MEM_GUARD_CAP_GB"]
+
     def test_the_guard_is_off_with_its_switch(self):
         os.environ["AGENTCTL_MEM_GUARD"] = "0"
         try:
