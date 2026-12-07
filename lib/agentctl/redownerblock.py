@@ -20,12 +20,12 @@ def red_decision_block(store, it, upd, decide, t, category=None):
     in an owner-only category (`[<category>] <decision>`, ask_split): any other ask is routed back (red_ask_route)."""
     cat, question = ask_split(decide)
     category = category or cat
-    decided, question = standing_outcome(store, it, upd, category, question, t)
+    decided, question = standing_outcome(store, it, upd, category, question)
     if decided:
         return decided
     why = ask_refusal(category, question)
     if why:
-        return red_ask_route(store, it, upd, why, question, t)
+        return red_ask_route(store, it, upd, why, question)
     decide = question
     upd = {k: v for k, v in upd.items() if k != "gave_up_ask"}
     d = {**it["data"], **upd}

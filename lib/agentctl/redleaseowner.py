@@ -18,7 +18,7 @@ def red_vault_ask(store: Any, it: Any, upd: dict[str, Any], ns: str, out: str, t
     in a repo that does not sign (redvault.py vault_ask_unfounded): then it goes back to its fixer, saying why."""
     unfounded = vault_ask_unfounded(o_r or RED_PRIMARY, out, ns)
     if unfounded:
-        return red_ask_route(store, it, upd, unfounded, out, t)
+        return red_ask_route(store, it, upd, unfounded, out)
     return red_vault_block(store, it, upd, ns, out, t)
 
 

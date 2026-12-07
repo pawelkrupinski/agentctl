@@ -1,7 +1,9 @@
 # agentctl, part `workflowdispatch`: a workflow run dispatched on main (red_verify_dispatch), and the inputs a dispatched run carries, read back
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
+import hashlib
 import os
+import sys
 from typing import Any
 from agentctl.govpool import json
 from agentctl.clock import epoch_now
@@ -44,17 +46,39 @@ def post_dispatch(o_r: str, path: str, workflow: str, inputs: dict[str, Any], *,
     """workflow's file `path` dispatched on main with inputs, and the dispatch recorded; None when sent, else the
     refusal's text (a red's verify and a missing-data red's new recording are both sent here)."""
     now = epoch_now()  # read once: the dedupe window's start and the record's key
+    key = dispatch_record_key(agent, path, now, sha, inputs)
 
     def send() -> str | None:
         try:
             api(o_r, "POST", f"actions/workflows/{os.path.basename(path)}/dispatches", body={"ref": "main", "inputs": inputs})
-            record_dispatch(branch="main", workflow=workflow, sha=sha, agent=agent, pid=os.getpid(), inputs=inputs,
-                            purpose=purpose, key=f"{agent.replace(' ', '-')}-{os.path.basename(path)}-{int(now)}")
         except (Exception, SystemExit) as e:
             return http_error_text(e)[:240]
+        record_sent(key, workflow, sha, agent, inputs, purpose)  # sent: whatever the record does, it is no refusal
         return None
 
     return send_once(workflow, inputs, now - DISPATCH_DEDUPE_WINDOW, send)
+
+
+def dispatch_record_key(agent: str, path: str, now: float, sha: str, inputs: dict[str, Any]) -> str:
+    """The owner record's key: unique per (agent, workflow file, second, sha, inputs), so two dispatches of one second
+    with different inputs never overwrite each other's record."""
+    digest = hashlib.sha1(json.dumps([sha, inputs], sort_keys=True).encode()).hexdigest()[:10]
+    return f"{agent.replace(' ', '-')}-{os.path.basename(path)}-{int(now)}-{digest}"
+
+
+def record_sent(key: str, workflow: str, sha: str, agent: str, inputs: dict[str, Any], purpose: str) -> None:
+    """The owner record of a dispatch already sent, written again once when it fails (the same key: idempotent); a record
+    that cannot be written is said on stderr, never taken for a dispatch that was not sent."""
+    for attempt in (1, 2):
+        try:
+            record_dispatch(branch="main", workflow=workflow, sha=sha, agent=agent, pid=os.getpid(), inputs=inputs,
+                            purpose=purpose, key=key)
+            return
+        except (Exception, SystemExit) as e:
+            if attempt == 2:
+                print(f"agentctl: {workflow} WAS dispatched on main ({agent}, inputs {json.dumps(inputs)}), but its "
+                      f"owner record {key} could not be written ({http_error_text(e)[:120]}): a second caller may "
+                      f"dispatch it again", file=sys.stderr)
 
 
 def http_error_text(e):

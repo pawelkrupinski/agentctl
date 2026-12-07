@@ -8,20 +8,18 @@ from agentctl.repos import red_repo_of
 from agentctl.sourceevidence import StandingDecision, standing_verdict
 
 
-def standing_outcome(store: Any, it: Any, upd: dict[str, Any], category: str | None, question: str,
-                     t: float) -> tuple[list[str] | None, str]:
+def standing_outcome(store: Any, it: Any, upd: dict[str, Any], category: str | None, question: str) -> tuple[list[str] | None, str]:
     """(the actions, the question) of an ask: a standing decision the metrics confirm answers it (its actions), else None and
     the question, with why a text match was not decided (the evidence read) when one matched, for the owner to read."""
     standing, refusal = standing_verdict(category, question)
     if standing and standing.repo and standing.repo != red_repo_of(it["data"]):
         standing, refusal = None, ""  # a decision of another repo's reds: this ask is asked as any other
     if standing:
-        return red_standing_decided(store, it, upd, standing, question, t), question
+        return red_standing_decided(store, it, upd, standing, question), question
     return None, f"{question} [agentctl did not decide it by policy {refusal}]" if refusal else question
 
 
-def red_standing_decided(store: Any, it: Any, upd: dict[str, Any], standing: StandingDecision, question: str,
-                         t: float) -> list[str]:
+def red_standing_decided(store: Any, it: Any, upd: dict[str, Any], standing: StandingDecision, question: str) -> list[str]:
     """A fixer's ask the owner already decided (standingdecision.py): the red goes back to its fixer briefed with the policy,
     and the owner gets one POLICY DECIDED notice instead of a question (nothing waits on him)."""
     d = {**it["data"], **upd}
@@ -34,7 +32,7 @@ def red_standing_decided(store: Any, it: Any, upd: dict[str, Any], standing: Sta
     return [f"decided {red_what(d)} by policy {standing.id}: its fixer proceeds, the owner told"]
 
 
-def red_ask_route(store: Any, it: Any, upd: dict[str, Any], why: str, words: object, t: float) -> list[str]:
+def red_ask_route(store: Any, it: Any, upd: dict[str, Any], why: str, words: object) -> list[str]:
     """An ask outside the owner-only categories (ask.py OWNER_ONLY) never reaches the owner: the red goes back to its
     fixers, briefed to proceed under the repo's standing rules (CLAUDE.md: root cause, test-first, never a rerun) and its
     checked-in policies, with the words it asked in as the diagnosis -- an attempt like any other, so the ladder climbs."""

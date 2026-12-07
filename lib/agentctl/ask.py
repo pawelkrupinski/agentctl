@@ -188,7 +188,7 @@ def red_decision_failed(store, it, upd, why, t):
     if refusal:
         done = {**upd, "decision": {**dec, "status": "done", "failure": why, "failed_at": t}}
         return red_ask_route(store, it, done, "the decided action's new cause is ordinary: the standing rules decide it"
-                             if verdict_kind(why) == VerdictKind.DIAGNOSED else refusal, why, t)
+                             if verdict_kind(why) == VerdictKind.DIAGNOSED else refusal, why)
     upd = {**upd, "decision": {**dec, "status": "failed", "failure": why, "failed_at": t}}
     if own:  # its own owner-only question, asked as it is
         return red_decision_block(store, it, upd, f"[{category}] {own.words.strip()}", t)
