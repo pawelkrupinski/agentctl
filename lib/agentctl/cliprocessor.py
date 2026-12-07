@@ -8,6 +8,7 @@ from agentctl.context import Context
 from agentctl.core import host_role
 from agentctl.gitrepo import SubprocessGitRepo
 from agentctl.repos import bin_repo
+from agentctl.agentgovernor import GovernorAdmission
 from agentctl.syncprocessor import sync_processor
 from agentctl.serverprocessor import server_processor
 
@@ -36,7 +37,7 @@ def host_processor(clock: Clock, store: Any, registry: ConditionRegistry, ctx: C
         return sync_processor(
             repo, clock, store, registry, once, service, bounded=caches.bounded, code_restart=caches.code_restart,
             detached=ctx.runner.detached, identity_known=caches.identity_known, landed_looked=caches.landed_looked,
-            machine=ctx.machine, production=caches.production, ran_at=caches.ran_at, regen_answered=caches.regen_answered,
+            governor=GovernorAdmission(ctx.machine), machine=ctx.machine, production=caches.production, ran_at=caches.ran_at, regen_answered=caches.regen_answered,
             route_seen=caches.route_seen, runs=ctx.runs, status=caches.status, status_page=caches.status_page,
             step_errors=caches.step_errors, tick_facts=caches.tick_facts, zombies_seen=caches.zombies_seen, inbox=ctx.inbox,
             live=SubprocessGitRepo(live_path, ctx.runner) if live_path else None)

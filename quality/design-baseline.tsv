@@ -284,7 +284,6 @@ effect	quality/ratchet.py:files	12
 effect	quality/tools.py	1
 effect	quality/tools.py:files	11
 effect	quality/tools.py:network	1
-fanout	lib/agentctl/syncloop.py	10
 limit	abbreviation	0
 limit	databag	9
 limit	datafanout	15
