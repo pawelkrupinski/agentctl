@@ -1,4 +1,4 @@
-# agentctl, part `invariantduties`: the watchdog's duty invariants: the processor beats (W5), notifications and events get through (WN, W6, W8), the sync and maintain keep up (W7, WM), ~/bin's CI (WA) and the store's skew (WU)
+# agentctl, part `invariantduties`: the watchdog's duty invariants: the processor beats (W5), notifications and events get through (WN, W6, W8), the sync and maintain keep up (W7, WM), and the store's skew (WU)
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
 import os
@@ -10,7 +10,6 @@ from agentctl.core import host_role
 from agentctl.launchd import SERVICE_LABEL, launch_agents_dir
 from agentctl.agewords import fmt_age
 from agentctl.beats import beat_age
-from agentctl.selfci import inv_wa
 from agentctl.invariantinputs import InvariantInputs
 from agentctl.tunnelunresponsive import inv_wu
 from agentctl.escalationnotify import notify_failure
@@ -115,5 +114,5 @@ def inv_wm(clock: Clock, st: Any) -> Any:
 DUTY_INVARIANTS: dict[str, Callable[[InvariantInputs], Any]] = {
     "W5": lambda i: inv_w5(i.clock, i.store), "W6": lambda i: inv_w6(i.clock, i.store),
     "W7": lambda i: inv_w7(i.clock, i.store), "W8": lambda i: inv_w8(i.clock, i.store),
-    "WA": lambda i: inv_wa(i.clock, i.store, ci_runs=i.runs), "WM": lambda i: inv_wm(i.clock, i.store),
+    "WM": lambda i: inv_wm(i.clock, i.store),
     "WN": lambda i: inv_wn(i.clock, i.store), "WU": lambda i: inv_wu(i.clock, i.store)}

@@ -4,6 +4,7 @@
 from typing import Any
 from agentctl.redoffer import red_offer
 from agentctl.redrecord import red_what
+from agentctl.repos import red_repo_of
 from agentctl.sourceevidence import StandingDecision, standing_verdict
 
 
@@ -12,6 +13,8 @@ def standing_outcome(store: Any, it: Any, upd: dict[str, Any], category: str | N
     """(the actions, the question) of an ask: a standing decision the metrics confirm answers it (its actions), else None and
     the question, with why a text match was not decided (the evidence read) when one matched, for the owner to read."""
     standing, refusal = standing_verdict(category, question)
+    if standing and standing.repo and standing.repo != red_repo_of(it["data"]):
+        standing, refusal = None, ""  # a decision of another repo's reds: this ask is asked as any other
     if standing:
         return red_standing_decided(store, it, upd, standing, question, t), question
     return None, f"{question} [agentctl did not decide it by policy {refusal}]" if refusal else question

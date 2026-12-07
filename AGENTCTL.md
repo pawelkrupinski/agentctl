@@ -746,7 +746,19 @@ NETWORK (an outage), UNLANDED_ORPHAN (its orphan fixer already ran). A kind no r
 any condition whose text names the vault, Touch ID, a credential, a reboot or outage, a force push, the repository's
 visibility or an owner decision (`OWNER_SIGNALS`), or the row's own `owner_when` (WP on a process agentctl did not
 start, `the owner's to look at`). tests/test_escalations.py fails on a condition kind the code opens, or an
-invariant, that has no row.
+invariant (the upkeep's WD and WL too), that has no row. EVERY ROW DECLARES ITS REMEDY (the owner, 2026-12-06: "if you
+escalate it you should also automate fixing it"): `EscalationRoute.remedy` is `fixer: <what is dispatched>` or `human:
+[<category>] <why>`, and the test fails on a kind with neither. RED-COVERED KINDS (2026-12-06: tests.yml #480 red,
+its red fixer red-8c27768e4f2a-5 at work, and WA still sent three escalation agents onto the same test and then told
+the owner "WAITING ON YOU"): a row's `red_repo` names the repo whose red's fixer is its remedy (WA:
+pawelkrupinski/agentctl). Its check reads the repo's open reds and their `red/<key>` leases once (redcover.py) and says
+first in the condition's text `fixer at work: <holder> on <red> since <time>`: while it does, no escalation agent is
+offered, the server does not escalate to the owner, the condition's entry goes to the fixers and the watchdog sends no
+notification. When the red has no live lease (its fixer failed, gave up, or its lease lapsed without progress) the text
+says `no fixer at work on its red`, and once the red outlives `fixer_ceiling()` (2 x RED_FIXER_WALL, 6 h: one fixer's
+whole wall time and the ladder's next one's) `outlived the fixer ceiling`; the row's owner_when makes either the
+owner's, never a second agent's. WA's other faces (a stuck pin, no decided run) have no red: an escalation agent as
+before. VENDOR_DRIFT's agent fixes a fault of movies' in a movies worktree, landed with `agentctl land`.
 
 The laptop's sync runs the dispatcher (`escalation dispatcher`, beside the red one) on the red dispatcher's own
 machinery: the store's OFFERS (kind `escalation`, item `condition:<id>`: one offer per kind and subject) and LEASES
@@ -1185,6 +1197,9 @@ agent must be assigned to it".
   decided shape -- today a scrape source answering 403 or a challenge on every route for over 24 h, no bypass proposed
   (movies docs/scrape-source-policy.md) -- is never put to him: the red goes back to its fixer briefed with the policy
   (RetiredSourceScraper, never bypass) and he gets one `POLICY DECIDED [<id>]` notice (inbox kind POLICY_DECIDED).
+  `agentctl-selfpush` (the owner, 2026-12-06): an agentctl red's fixer asking whether it may push with selfpush is
+  decided yes (docs/fixer-brief.md's `### REPO pawelkrupinski/agentctl` section; a decision's `repo` keeps it to that
+  repo's reds, `evidence=False`: its words are its whole shape; a bypass or a force push in the ask still asks him).
   `red block --owner-cause` causes map to one (`OWNER_CAUSE_CATEGORY`). Every owner line reads `RED
   BLOCKED ON OWNER [<category>]: ...`; tests/test_owner_only.py lints every source (each `owner:` block lease names its
   `category`) and replays that night's six asks. An ask in no category is no ask (`red_ask` returns None) and at runtime

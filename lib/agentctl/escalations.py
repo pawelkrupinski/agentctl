@@ -25,7 +25,7 @@
 from typing import Any, Callable, Optional, Protocol
 from agentctl.escalationtable import (
     ESCALATION_FIXERS, RETRY_BACKOFF, TO_AGENT, EscalationRoute, crash_loop_hold, escalation_kind, escalation_offer_item,
-    escalation_route, record_of)
+    escalation_route, fixer_at_work, record_of)
 from agentctl.statefile import json_object
 from agentctl.statemachines import StaleVersion, update_fresh
 from agentctl.filelog import file_event, note_events
@@ -221,6 +221,8 @@ def offer_escalations(store: Any, t: float, conditions: dict[str, Any], *, inbox
             acts.append(f"escalation {off['tier']}: cleared while offered")
         elif escalation_route(it["data"]).mode != TO_AGENT:
             store.close_offer(item, "owner-only")
+        elif fixer_at_work(it["data"]):
+            store.close_offer(item, "red-fixer")
     for cid, it in conditions.items():
         line = offer_one(store, t, it, offers.get(escalation_offer_item(cid)), inbox=inbox)
         if line:
@@ -248,9 +250,11 @@ def offer_one(store: Any, t: float, it: dict[str, Any], offer: Optional[dict[str
 
 
 def offerable(store: Any, t: float, it: dict[str, Any], route: EscalationRoute, rec: dict[str, Any]) -> bool:
-    """An agent's kind, escalated, not yet the owner's, and no fixer of it at work on it now."""
-    return route.mode == TO_AGENT and not rec.get("owner_told") and escalated(it, route, t) \
-        and not held_for(store, escalation_kind(it.get("data") or {}), it["id"], t)
+    """An agent's kind, escalated, not yet the owner's, no red's fixer at work on what it is about (escalationtable.py
+    RED-COVERED), and no fixer of it at work on it now."""
+    d = it.get("data") or {}
+    return route.mode == TO_AGENT and not rec.get("owner_told") and not fixer_at_work(d) and escalated(it, route, t) \
+        and not held_for(store, escalation_kind(d), it["id"], t)
 
 
 def fixer_live(lease: Optional[dict[str, Any]], t: float) -> bool:

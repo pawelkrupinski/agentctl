@@ -91,6 +91,18 @@ name movies' tools (`scripts/sbt-warm`, identity slices, the drift allow-list) a
 ### REPO pawelkrupinski/movies
 Everything above applies as written.
 
+### REPO pawelkrupinski/agentctl
+agentctl's own CI (tests.yml). THE STANDING RULE (the owner, 2026-12-06; `agentctl-selfpush` in
+lib/agentctl/standingdecision.py): an agentctl red's fixer PUSHES WITH SELFPUSH, and this section overrides "Never push
+except through `~/bin/agentctl land`" and "You never edit ~/bin" above. Never ask the owner this again.
+- Work in an agentctl worktree (`git -C ~/bin worktree add -b <name> ~/bin-wt/<name> origin/main`), never in ~/bin
+  itself (its pre-commit hook refuses a commit there). Read ~/bin/CLAUDE.md first: movies' standards hold (strict
+  pyright, the ratchets, the commit gate).
+- Replay the failing run's REPLAY line (`python3 tests/run.py --seed N <tests>`) at main and at your fix: fix only on
+  base=FAIL head=PASS. Never rerun the run to green, never quarantine, skip or loosen a test.
+- Push with `python3 devtools/selfpush.py` from your worktree (it takes the push lock, rebases, runs the full suite once
+  and fast-forwards ~/bin by itself): never `agentctl land`, never `--no-verify`, never a force push.
+
 ### REPO bitcashier/infra
 - OWNER-ONLY PUSHES. A push to infra's main IS A DEPLOY (`fleet.autoApply` restarts units on 25 hosts within ~20 min
   of the stage job). You NEVER push, NEVER run `agentctl land`, NEVER deploy (`bin/deploy ... --apply`,

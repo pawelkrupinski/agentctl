@@ -3,7 +3,7 @@ escalation kind is routed by ONE table (escalationtable.py) to an agent or to th
 offered, leased and dispatched on the red dispatcher's offers and leases -- one offer per (kind, subject), one live
 fixer per kind, at most ESCALATION_FIXERS in all -- retried with backoff, handed to the owner once its tries are spent,
 and closed only when its condition's own probe passes."""
-import ast, glob, json, os, subprocess, sys, tempfile, unittest
+import ast, functools, glob, json, os, re, subprocess, sys, tempfile, unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -103,7 +103,35 @@ class EscalationBase(unittest.TestCase):
         return rows
 
 
+def code_kinds():
+    """Every escalation kind the code can open: the watchdog's invariants, every `INVARIANT W..` an open_condition text
+    names (the upkeep's WD and WL), and every other kind an open_condition / open_outage call names."""
+    kinds = {f"INVARIANT:{w}" for w in A.INVARIANTS}
+    for p in glob.glob(os.path.join(ROOT, "lib", "agentctl", "*.py")):
+        src = open(p).read()
+        kinds |= {f"INVARIANT:{w}" for w in re.findall(r'"INVARIANT (W[A-Z0-9]+)\b', src)}
+        for node in ast.walk(ast.parse(src)):
+            if isinstance(node, ast.Call) and getattr(node.func, "id", getattr(node.func, "attr", None)) in (
+                    "open_condition", "open_outage") and node.args:
+                arg = node.args[0] if getattr(node.func, "id", None) == "open_condition" else node.args[1]
+                if isinstance(arg, ast.Constant) and arg.value != "INVARIANT":
+                    kinds.add(arg.value)
+    return kinds
+
+
 class DispatchTableTest(unittest.TestCase):
+    def test_every_kind_declares_its_remedy_a_fixer_or_a_human(self):
+        """THE REMEDY TABLE (the owner, 2026-12-06: "if you escalate it you should also automate fixing it"): every kind
+        the code opens -- WL (the upkeep's run queue) had no row and went to the owner as `policy-no-rule` -- declares
+        `fixer: <what is dispatched>` or `human: <category and why>`."""
+        kinds = code_kinds()
+        self.assertIn("INVARIANT:WL", kinds)
+        self.assertEqual(sorted(kinds - set(A.DISPATCH_TABLE)), [], "a kind nobody routed")
+        for kind in sorted(kinds | set(A.DISPATCH_TABLE)):
+            self.assertRegex(A.DISPATCH_TABLE[kind].remedy, r"^(fixer: \S|human: \[[a-z-]+\] \S)", kind)
+        self.assertEqual(A.DISPATCH_TABLE["INVARIANT:WB"].remedy[:7], "human: ")
+        self.assertIn("red fixer of pawelkrupinski/agentctl's red", A.DISPATCH_TABLE["INVARIANT:WA"].remedy)
+
     def test_every_watchdog_invariant_and_every_condition_kind_the_code_opens_has_a_row(self):
         kinds = {f"INVARIANT:{w}" for w in A.INVARIANTS} | {"INVARIANT:WD"}
         for p in glob.glob(os.path.join(ROOT, "lib", "agentctl", "*.py")):
@@ -315,10 +343,8 @@ class ClosureAndRetryTest(EscalationBase):
         self.assertEqual(self.events(c["id"])[-1]["to_state"], "cleared")
 
 
-class OwnerEscalationTest(EscalationBase):
-    """The server's escalation of a condition an agent may take (2026-11-27, vendor-drift: dispatched at 20:08:28Z, the
-    owner told "ESCALATED: VENDOR_DRIFT open for 10 min" at 20:08:33Z while the agent worked): held while an agent has
-    it, and once due it says WHY no agent took it."""
+class ServerTicks:
+    """The server's condition tick and the escalations it wrote (an EscalationBase mixin)."""
 
     def server_tick(self, advance=0):
         self.t[0] += advance
@@ -326,6 +352,12 @@ class OwnerEscalationTest(EscalationBase):
 
     def escalations(self, c):
         return [e["text"] for e in self.st.item_events("condition", c["id"]) if e.get("cause") == "timeout"]
+
+
+class OwnerEscalationTest(ServerTicks, EscalationBase):
+    """The server's escalation of a condition an agent may take (2026-11-27, vendor-drift: dispatched at 20:08:28Z, the
+    owner told "ESCALATED: VENDOR_DRIFT open for 10 min" at 20:08:33Z while the agent worked): held while an agent has
+    it, and once due it says WHY no agent took it."""
 
     def test_a_dispatched_agent_holds_the_owners_escalation_until_its_condition_clears(self):
         c = self.open("VENDOR_DRIFT", "vendor-drift", "VENDOR DRIFT: devtools/design_rules/model.py drifted")
@@ -387,6 +419,98 @@ class OwnerEscalationTest(EscalationBase):
                          (True, "no agent took it: capacity 2/2 escalation fixers"))
         owner = {"id": "c2", "data": {"kind": "NETWORK", "text": "NETWORK: offline", "opened_at": t - 3600}}
         self.assertEqual(A.owner_escalation(owner, None, t), (True, ""))
+
+
+AGENTCTL = "pawelkrupinski/agentctl"
+
+
+class RedCoveredTest(ServerTicks, EscalationBase):
+    """A RED-COVERED KIND (2026-12-06: agentctl's tests.yml #480 red, its red fixer red-8c27768e4f2a-5 at work, and WA
+    still dispatched three escalation agents onto the same test and then told the owner "WAITING ON YOU"): while the
+    red's fixer is leased, WA says `fixer at work: ...`, no escalation agent is offered and the owner is not escalated
+    to; once the fixer is gone, or the red outlives the ceiling, it is the owner's -- never a second agent's."""
+
+    def setUp(self):
+        super().setUp()
+        self.st.put_item("red", "8c27768e4f2a", "leased", {
+            "key": "8c27768e4f2a", "repo": AGENTCTL, "workflow": "tests", "job": "suite", "kind": "test", "line": "x",
+            "gate": True, "runs": ["480"], "attempts": 0, "history": [], "tier": "fresh",
+            "last_run": {"number": 480, "databaseId": 48000}})
+        self.lease = self.st.acquire("red/8c27768e4f2a", "laptop:fixer:red-8c27768e4f2a-5", 600, 4 * 3600)
+
+    def wa_detail(self, red_minutes=60):
+        import datetime as dt
+        for f in ("selfci-runs.json", "selfci-pin.json", "selfci-why.json"):
+            p = A.state_root(f)
+            if os.path.exists(p):
+                os.unlink(p)
+        at = dt.datetime.fromtimestamp(self.t[0] - red_minutes * 60, dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        runs = [{"number": 480, "status": "completed", "conclusion": "failure", "headSha": "a1de109".ljust(40, "0"),
+                 "createdAt": at, "updatedAt": at}]
+        clock = type("C", (), {"time": lambda _self: self.t[0]})()
+        saved = {k: os.environ.get(k) for k in ("AGENTCTL_ROLE", "AGENTCTL_HOST")}
+        os.environ.update({"AGENTCTL_ROLE": "sync", "AGENTCTL_HOST": "laptop"})  # WA is read on the laptop
+        try:
+            ok, detail = A.inv_wa(clock, self.st, runs=lambda: runs, pin=lambda: "f" * 40, behind=lambda rev: 0,
+                                  failure=lambda rid: None, ci_runs=case_context().runs,
+                                  cover=functools.partial(A.red_cover, self.st, A.SELF_REPO))
+        finally:
+            for k, v in saved.items():
+                os.environ.pop(k, None) if v is None else os.environ.__setitem__(k, v)
+        self.assertFalse(ok)
+        return detail
+
+    def open_wa(self, red_minutes=60):
+        return self.open("INVARIANT", "invariant-WA", f"INVARIANT WA violated: {self.wa_detail(red_minutes)}")
+
+    def test_wa_with_its_reds_fixer_at_work_dispatches_no_agent_and_asks_the_owner_nothing(self):
+        c = self.open_wa()
+        self.assertIn("fixer at work: laptop:fixer:red-8c27768e4f2a-5 on 8c27768e4f2a since", c["text"])
+        self.assertTrue(c["text"].startswith("INVARIANT WA violated: fixer at work: "), c["text"])
+        for _ in range(4):
+            self.run_pass(advance=A.DISPATCH_AFTER)
+            self.server_tick(advance=A.OWNER_GRACE)
+        self.assertEqual(self.launcher.starts, [], "the red's fixer is its remedy: no second agent")
+        self.assertEqual(self.escalations(c), [], "a fixer works on it: the owner is not escalated to")
+        self.assertEqual(A.alert_condition_audience("INVARIANT", {"verdict": c["text"]}, self.t[0] - 7200, self.t[0]),
+                         "fixer", "its entry goes to the fixers, not the owner")
+
+    def test_wa_whose_reds_fixer_failed_asks_the_owner_and_starts_no_agent(self):
+        c = self.open_wa()
+        self.run_pass(advance=A.DISPATCH_AFTER)
+        self.st.release("red/8c27768e4f2a", self.lease["epoch"], self.lease["secret"], outcome="GAVE UP: x")
+        c = self.open_wa()  # the watchdog's next pass re-describes it
+        self.assertIn("no fixer at work on its red (8c27768e4f2a)", c["text"])
+        self.server_tick(advance=A.OWNER_GRACE)
+        self.run_pass()
+        lines = self.escalations(c)
+        self.assertEqual(len(lines), 1, lines)
+        self.assertIn("no fixer at work on its red", lines[0])
+        self.assertEqual(self.launcher.starts, [])
+        self.assertEqual(A.alert_condition_audience("INVARIANT", {"verdict": c["text"]}, self.t[0], self.t[0]), "owner")
+
+    def test_wa_past_the_ceiling_asks_the_owner_though_a_fixer_is_leased(self):
+        c = self.open_wa(red_minutes=int(A.fixer_ceiling() // 60) + 1)
+        self.assertIn("outlived the fixer ceiling", c["text"])
+        self.server_tick(advance=A.OWNER_GRACE)
+        self.assertEqual(len(self.escalations(c)), 1)
+
+    def test_the_watchdogs_wa_is_wired_with_the_red_cover(self):
+        import inspect
+        self.assertIn("cover=partial(red_cover, i.store, SELF_REPO)", inspect.getsource(A.invariantreds))
+
+    def test_a_stuck_pin_with_no_red_is_still_an_escalation_agents(self):
+        it = {"id": "c", "data": {"kind": "INVARIANT", "key": "invariant-WA", "text": "INVARIANT WA violated: ci-runner's "
+                                  "pin abc has not followed the green run #9 at def for 30 min: the auto-pin is stuck"}}
+        self.assertEqual(A.escalation_route(it["data"]).mode, A.TO_AGENT)
+
+    def test_vendor_drift_is_dispatched_to_a_fixer_briefed_for_either_repo(self):
+        self.open("VENDOR_DRIFT", "vendor-drift", "VENDOR DRIFT: devtools/design_rules/trailers.py drifted")
+        self.run_pass(advance=A.DISPATCH_AFTER)
+        self.assertEqual([s["kind"] for s in self.launcher.starts], ["VENDOR_DRIFT"])
+        prompt = self.launcher.starts[0]["prompt"]
+        self.assertIn("~/bin/agentctl land", prompt, "a fault of movies' is fixed and landed there")
+        self.assertIn("devtools/selfpush.py", prompt)
 
 
 class FailedLaunchWorktreeTest(unittest.TestCase):

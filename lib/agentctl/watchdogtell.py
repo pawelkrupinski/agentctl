@@ -8,6 +8,7 @@ from agentctl.watchknobs import knob_watchdog_misses, knob_watchdog_retell
 from agentctl.notifier import notify
 from agentctl.paths import state_root
 from agentctl.conditions import open_condition
+from agentctl.escalationtable import FIXER_AT_WORK
 from agentctl.alertroute import ALERT_SELF_HEALING_INVARIANTS
 from agentctl.invariantw2 import watchdog_state
 from agentctl.ports import InboxSink
@@ -38,8 +39,8 @@ def new_episode(st: Dict[str, Any], wid: str, detail: str, t: float) -> bool:
 
 def tell_violation(st: Dict[str, Any], wid: str, detail: str, cond: object, heals: bool, t: float) -> None:
     """Notify invariant wid's violation as its condition opens -- not a self-healing one's (told once past its bound),
-    and once per episode (new_episode)."""
-    if not cond and not heals and new_episode(st, wid, detail, t):
+    not one whose red's fixer is at work (escalationtable.py RED-COVERED), and once per episode (new_episode)."""
+    if not cond and not heals and FIXER_AT_WORK not in detail and new_episode(st, wid, detail, t):
         notify(f"agentctl watchdog: {wid}", detail[:220])
 
 

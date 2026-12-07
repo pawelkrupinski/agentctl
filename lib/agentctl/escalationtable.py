@@ -39,15 +39,25 @@ class EscalationRoute:
     task: str = ""
     after: int = DISPATCH_AFTER
     owner_when: str = ""
+    red_repo: str = ""
+
+    @property
+    def remedy(self) -> str:
+        """THE REMEDY the kind declares (the owner, 2026-12-06: "if you escalate it you should also automate fixing it"):
+        `fixer: <what is dispatched>` or `human: <the owner-only category and why>`."""
+        if self.mode == TO_OWNER:
+            return f"human: {self.why}"
+        red = f"the red fixer of {self.red_repo}'s red while one is open, else " if self.red_repo else ""
+        return f"fixer: {red}an escalation agent ({self.repo}, {self.model})"
 
 
 def agent_route(task: str, model: str = "sonnet", after: int = DISPATCH_AFTER, owner_when: str = "",
-                repo: str = "bin") -> EscalationRoute:
+                repo: str = "bin", red_repo: str = "") -> EscalationRoute:
     """An agent's row: sonnet for a known mechanism (60 min, 3 tries), opus for a root cause nobody knows (120 min,
-    2 tries)."""
+    2 tries). red_repo: the repo whose red's fixer is this kind's remedy while that red is open (RED-COVERED, below)."""
     opus = model == "opus"
     return EscalationRoute(TO_AGENT, task, repo=repo, model=model, runtime=OPUS_RUNTIME if opus else SONNET_RUNTIME,
-                           tries=2 if opus else 3, task=task, after=after, owner_when=owner_when)
+                           tries=2 if opus else 3, task=task, after=after, owner_when=owner_when, red_repo=red_repo)
 
 
 def owner_route(category: str, why: str) -> EscalationRoute:
@@ -61,6 +71,25 @@ UNKNOWN_KIND_ROUTE = owner_route("policy-no-rule", "no row of the dispatch table
 # or an outage, a force push, the repository's visibility, a decision asked of the owner.
 OWNER_SIGNALS = re.compile(r"secrets unlock|\bvault\b|Touch ID|credential|\breboot|outage|uplink|force[- ]push"
                            r"|visibility|go(?:es)? public|WAITING ON YOU|decide\[|\bsudo\b", re.I)
+
+# A RED-COVERED KIND (the owner, 2026-12-06: tests.yml #480 was red, agentctl's red fixer red-8c27768e4f2a-5 worked on it,
+# and WA still sent an escalation agent to fix the same test -- three tries timed out beside the red fixer -- and then
+# told the owner "WAITING ON YOU" as if nobody were on it): a kind whose fault is a red names that red's repo
+# (`red_repo`), and its check says in the condition's text who works on it (redcover.py). While the red's fixer is
+# leased and renewing, the text carries FIXER_AT_WORK: no escalation agent is offered, the owner is not escalated to,
+# and the condition's entry goes to the fixers. Once the red has no fixer at work (it failed, gave up, its lease
+# lapsed without progress) or the red outlived FIXER_CEILING with fixers at work, the text says so (NO_FIXER_AT_WORK,
+# PAST_FIXER_CEILING) and the row's owner_when makes it the owner's: a red's fixer, not a second agent, is its remedy.
+FIXER_AT_WORK = "fixer at work: "
+NO_FIXER_AT_WORK = "no fixer at work on its red"
+PAST_FIXER_CEILING = "outlived the fixer ceiling"
+RED_COVER_OWNER_WHEN = f"{NO_FIXER_AT_WORK}|{PAST_FIXER_CEILING}"
+
+
+def fixer_at_work(condition: dict[str, Any]) -> bool:
+    """A red's fixer works on what the condition is about (its text says so: redcover.py)."""
+    return FIXER_AT_WORK in str(condition.get("text") or "")
+
 
 DISPATCH_TABLE: dict[str, EscalationRoute] = {
     # the watchdog's invariants (invariants.py INVARIANTS), each agentctl's own machinery
@@ -76,7 +105,10 @@ DISPATCH_TABLE: dict[str, EscalationRoute] = {
                                 after=SELF_HEALING_AFTER),
     "INVARIANT:W8": agent_route("a change left the queue with no event to its author: find the exit that says "
                                 "nothing", "opus"),
-    "INVARIANT:WA": agent_route("agentctl's own main CI is red or its deploy is stuck: fix the red (tests.yml)"),
+    "INVARIANT:WA": agent_route("agentctl's deploy is stuck while its main CI is not red (ci-runner's pin does not "
+                                "follow a green run, or no run decides): find why and fix it; a red tests.yml is its "
+                                "red fixer's (red-repos.json, push `selfpush`), never yours",
+                                owner_when=RED_COVER_OWNER_WHEN, red_repo="pawelkrupinski/agentctl"),
     "INVARIANT:WM": agent_route("`agentctl maintain` (the reaper) has not run: find why its launchd job does not",
                                 after=SELF_HEALING_AFTER),
     "INVARIANT:WP": agent_route("a process agentctl started runs past its memory or CPU limit: find what it is and "
@@ -86,6 +118,11 @@ DISPATCH_TABLE: dict[str, EscalationRoute] = {
     "INVARIANT:WG": agent_route("the memory guard could not tell what holds the machine's memory: find why its reads fail "
                                 "(`agentctl watchdog`, lib/agentctl/memguardrun.py)"),
     "INVARIANT:WT": agent_route("the test suite's temporary roots pile up: find the runner that leaves them"),
+    "INVARIANT:WL": agent_route("the CPU stayed oversubscribed past the governor's hold: find which processes burst "
+                                "(`agentctl gov status`, `ps -Ao pcpu,args`) and fix the agentctl code that admits work "
+                                "past the governor (a ticketless fan-out, a job charged too few cores); never stop a "
+                                "process you did not start", after=SELF_HEALING_AFTER,
+                                owner_when=r"agentctl never stops a process it did not start"),
     "INVARIANT:WU": agent_route("the store tunnel listens but does not answer: tell a wedged forward from a slow "
                                 "uplink (AGENTCTL.md, Troubleshooting) and fix agentctl's side"),
     "INVARIANT:WB": owner_route("irreversible", "uncommitted edits in ~/bin are somebody's work in progress: only "
@@ -115,8 +152,13 @@ DISPATCH_TABLE: dict[str, EscalationRoute] = {
                                 "rows (`\"$(python3 quality/tools.py)\" quality/ratchet.py update`) with the kind's "
                                 "trailer (Complexity:, Length:, Duplication:, Coupling:, Typing:, Naming: or Design:) in "
                                 "the commit's final trailer block, run the full suite once, and push with `python3 "
-                                "devtools/selfpush.py`. The condition closes when `python3 devtools/vendor.py drift` "
-                                "exits 0 in ~/bin."),
+                                "devtools/selfpush.py`. When the fault is movies' (its changed file broke a contract "
+                                "both repos hold, or movies' own copy is wrong), fix it there instead: a movies worktree "
+                                "(`git -C ~/projects/movies worktree add -b <name> ../movies-wt-<name> origin/main`), "
+                                "its CLAUDE.md's rules, landed with `~/bin/agentctl land`, then the sync again here. A "
+                                "suite failure that is agentctl's open tests.yml red is that red's fixer's: say so with "
+                                "`agentctl issue`, never fix it here. The condition closes when `python3 "
+                                "devtools/vendor.py drift` exits 0 in ~/bin."),
     "NETWORK": owner_route("irreversible", "the laptop's network or the tunnel is out: an outage no agent can "
                                            "reach past"),
     "UNLANDED_ORPHAN": owner_route("policy-no-rule", "an orphaned worktree whose own orphan fixer already ran: "
@@ -165,12 +207,14 @@ def record_of(it: dict[str, Any]) -> dict[str, Any]:
 
 def owner_escalation(it: dict[str, Any], offer: Optional[dict[str, Any]], t: float) -> tuple[bool, str]:
     """(due, why) of the owner's escalation of open condition item `it` (offer: its escalation offer, or None): an
-    owner-only kind is due ("" -- the owner's anyway); an agent's kind is held while an agent has it, else due naming
-    why no agent took it."""
+    owner-only kind is due ("" -- the owner's anyway); an agent's kind is held while an agent -- or, a red-covered kind,
+    its red's fixer -- has it, else due naming why no agent took it."""
     d = it.get("data") or {}
     route = escalation_route(d)
     if route.mode != TO_AGENT:
         return True, ""
+    if fixer_at_work(d):
+        return False, "its red's fixer works on it"
     return tries_verdict(record_of(it), route, offer, t) or waiting_verdict(it, offer, t, route)
 
 

@@ -9,6 +9,7 @@ from contextlib import suppress
 from typing import Any
 from agentctl.core import attempt
 from agentctl.conditions import CONDITION_KINDS
+from agentctl.escalationtable import FIXER_AT_WORK
 from agentctl.inboxentry import INBOX_COMMANDS, inbox_kind
 from agentctl.redrepos import red_family
 from agentctl.statemachines import machine_state
@@ -171,8 +172,10 @@ def alert_red_audience(rec, red, st, t):
 
 def alert_condition_audience(kind, rec, opened_at, t):
     """A condition's: the owner's at once unless the machinery repairs it itself (a heartbeat invariant, a tunnel, the
-    network, an unreadable gate), then only once open past its bound."""
+    network, an unreadable gate), then only once open past its bound -- and never while its red's fixer is at work."""
     v = str(rec.get("verdict") or "")
+    if FIXER_AT_WORK in v:  # a red-covered condition whose red's fixer works on it (escalationtable.py): the fixers'
+        return "fixer"
     if kind == "INVARIANT":
         m = re.match(r"INVARIANT (\w+)", v)
         if not m or m.group(1) not in ALERT_SELF_HEALING_INVARIANTS:

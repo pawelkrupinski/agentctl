@@ -62,10 +62,10 @@ def source_evidence(source: str | None, host: str = HOST) -> SourceEvidence:
 
 def standing_verdict(category: str | None, question: str) -> tuple[StandingDecision | None, str]:
     """The standing decision the ask matches AND the metrics confirm, else (None, why not) -- the owner is asked, the evidence
-    read shown. Read once per ask: the words alone never decide."""
+    read shown. Read once per ask: the words alone never decide a decision that names its evidence (`evidence`)."""
     standing = standing_decision(category, question)
-    if standing is None:
-        return None, ""
+    if standing is None or not standing.evidence:
+        return standing, ""
     source = source_named(question)
     evidence = source_evidence(source)
     why = evidence_refusal(source, evidence)

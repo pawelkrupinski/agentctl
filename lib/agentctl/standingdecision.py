@@ -16,6 +16,8 @@ class StandingDecision(NamedTuple):
     decided: str   # who decided it, and when
     policy: str    # the checked-in document that holds it
     brief: str     # what the fixer does: the policy, followed to the letter
+    evidence: bool = True   # the words are held to the metrics (sourceevidence.py); False: the words are the whole shape
+    repo: str = ""          # the one repo whose reds it decides ("" every repo's)
 
 
 SCRAPE_SOURCE_BLOCKED = StandingDecision(
@@ -27,10 +29,23 @@ SCRAPE_SOURCE_BLOCKED = StandingDecision(
     "bypass a block: no Cloudflare, bot-detection or CAPTCHA evasion, no rotating identities. Test first, land with "
     "`agentctl land`; do not ask the owner again.")
 
-STANDING_DECISIONS = (SCRAPE_SOURCE_BLOCKED,)
+# AGENTCTL'S OWN RED FIXERS PUSH WITH SELFPUSH (the owner, 2026-12-06, answering red-8c27768e4f2a-5's policy-no-rule
+# ask "may agentctl's own fixers push with selfpush": yes, per docs/fixer-brief.md). A fixer of a red of a repo whose
+# red-repos.json `push` is `selfpush` asks it because the brief's general rules say "never push except through agentctl
+# land" and "you never edit ~/bin"; its repo's section overrides both. Nothing to measure: the question's words are its shape.
+AGENTCTL_SELFPUSH = StandingDecision(
+    "agentctl-selfpush", "the owner, 2026-12-06", "agentctl docs/fixer-brief.md (### REPO pawelkrupinski/agentctl)",
+    "A red of agentctl's own CI is fixed in an agentctl worktree (`git -C ~/bin worktree add -b <name> ~/bin-wt/<name> "
+    "origin/main`, never ~/bin itself) and pushed with `python3 devtools/selfpush.py` from it -- never `agentctl land`, "
+    "never --no-verify, never a force push. Replay the failing run's REPLAY line at main and at your fix first. Do not ask "
+    "the owner again.", evidence=False, repo="pawelkrupinski/agentctl")
+
+STANDING_DECISIONS = (SCRAPE_SOURCE_BLOCKED, AGENTCTL_SELFPUSH)
+SELFPUSH_ASK = re.compile(r"\bself-?push\b", re.I)
 
 BLOCK_SIGNAL = re.compile(r"\b403\b|bot[- ]challenge|ScrapeSourceBlocked", re.I)
 EVERY_ROUTE = re.compile(r"\b(every|all)\s+routes?\b", re.I)
+FORCE_OR_BYPASS = re.compile(r"--no-verify|PREPUSH_SKIP|force[- ]?push|--force", re.I)
 BYPASS = re.compile(r"\b(bypass|evad\w*|circumvent\w*|rotat\w*|work\s?around|solv\w*)\b", re.I)
 DURATION = re.compile(r"(\d+(?:\.\d+)?)\s*(h|hrs?|hours?|d|days?)\b", re.I)
 BLOCK_HOURS = 24  # the policy: more than 24 hours
@@ -43,10 +58,13 @@ def blocked_hours(words: str) -> float:
 
 
 def standing_decision(category: str | None, words: str) -> StandingDecision | None:
-    """The decided policy the ask (its category, the question's words) matches, else None: a source
-    answering 403 or a challenge on EVERY route for more than 24 h, with no bypass proposed."""
+    """The decided policy the ask (its category, the question's words) matches, else None: an agentctl fixer asking
+    whether it may push with selfpush; a source answering 403 or a challenge on EVERY route for more than 24 h, with no
+    bypass proposed."""
     if category != "policy-no-rule":
         return None
+    if SELFPUSH_ASK.search(words) and not FORCE_OR_BYPASS.search(words):
+        return AGENTCTL_SELFPUSH
     if (BLOCK_SIGNAL.search(words) and EVERY_ROUTE.search(words) and not BYPASS.search(words)
             and blocked_hours(words) > BLOCK_HOURS):
         return SCRAPE_SOURCE_BLOCKED

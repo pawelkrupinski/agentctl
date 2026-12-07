@@ -248,6 +248,39 @@ class StandingDecisionTest(OwnerOnlyBase):
     def stage_red(self):
         return LanePolicyTest.stage_red(self)
 
+    SELFPUSH_ASK = ("DIAGNOSED: test_exit_paths' sigterm test races the guard's rebase; decide[policy-no-rule]: may "
+                    "agentctl's own red fixers push with `python3 devtools/selfpush.py` (the brief says never push except "
+                    "through agentctl land)?; rule: docs/fixer-brief.md: agentctl's red fixers push with selfpush")
+
+    def test_an_agentctl_fixer_asking_to_push_with_selfpush_is_decided_by_the_standing_rule(self):
+        """2026-12-06: red-8c27768e4f2a-5 (tests.yml #480) put this to the owner; he answered yes, a standing rule."""
+        red = self.red(key="8c27768e4f2a", workflow="tests", job="suite", kind="test", repo="pawelkrupinski/agentctl",
+                       gate=False, last_run={"number": 480, "databaseId": 48000})
+        it, acts = self.launch(red, outcome=self.SELFPUSH_ASK)
+        self.assertEqual(it["state"], "offered", acts)
+        self.assertIn("devtools/selfpush.py", it["data"]["diagnosis"])
+        told = [e["refs"]["verdict"] for e in self.owner_events()]
+        self.assertEqual(len(told), 1, told)
+        self.assertTrue(told[0].startswith("POLICY DECIDED [agentctl-selfpush]"), told[0])
+
+    def test_another_repos_fixer_asking_about_selfpush_still_asks_the_owner(self):
+        it, _acts = self.launch(self.scraper_red(), outcome=self.SELFPUSH_ASK)
+        self.assertEqual(it["state"], "blocked-external")
+
+    def test_a_selfpush_ask_proposing_a_bypass_still_asks_the_owner(self):
+        from agentctl.standingdecision import standing_decision as sd  # noqa: E402
+        self.assertEqual(sd("policy-no-rule", "may agentctl's fixers push with selfpush?").id, "agentctl-selfpush")
+        self.assertIsNone(sd("policy-no-rule", "may agentctl's fixer selfpush with --no-verify?"))
+
+    def test_the_fixer_brief_states_the_rule_in_agentctls_own_section(self):
+        ours = A.fixer_brief_for(open(A.FIXER_BRIEF).read(), "pawelkrupinski/agentctl")
+        self.assertIn("### REPO pawelkrupinski/agentctl", ours)
+        section = ours[ours.index("### REPO pawelkrupinski/agentctl"):]
+        self.assertIn("python3 devtools/selfpush.py", section)
+        self.assertIn("agentctl-selfpush", section)
+        self.assertNotIn("### REPO pawelkrupinski/agentctl", A.fixer_brief_for(open(A.FIXER_BRIEF).read(),
+                                                                                "pawelkrupinski/movies"))
+
     def test_the_match_reads_the_question_alone(self):
         from agentctl.standingdecision import standing_decision as sd  # noqa: E402
         ok = "flicks 403 on every route for 2 days"

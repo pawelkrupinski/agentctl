@@ -7,7 +7,8 @@
 # so "red for WA_RED_MAX" and "a green run left unpinned for WA_UNPINNED_MAX" are the two faces of one stall, and
 # "no run decided for the head for WA_UNDECIDED_MAX" is the third. A raw commit count is NOT an alert (2026-11-25: a
 # 10-commit restructure push tripped it at 12 behind while CI was healthy and still testing it); it is only shown.
-# The watchdog's WA opens an INVARIANT condition (an inbox item for the owner, `conditions: N` on `status`).
+# The watchdog's WA opens an INVARIANT condition (an inbox item for the owner, `conditions: N` on `status`) -- unless its
+# red's fixer is at work on it, which its text then says first (redcover.py; escalationtable.py RED-COVERED).
 
 from functools import partial
 import json
@@ -182,12 +183,18 @@ def holding_words(red_age: float | None, pin_rev: str | None, lag: int | None) -
     return f"agentctl's CI is {ci}; ci-runner's pin {(pin_rev or 'unread')[:7]}{behind}"
 
 
+def no_cover(red_age: float, now_: float) -> str:
+    return ""
+
+
 def inv_wa(clock: Any, st: Any, runs: Callable[[], Any] | None = None, pin: Callable[[], str | None] | None = None,
            behind: Callable[[str], int | None] | None = None,
-           failure: Callable[[Any], str | None] | None = None, *, ci_runs: CiRuns) -> tuple[bool | None, str]:
+           failure: Callable[[Any], str | None] | None = None, *, ci_runs: CiRuns,
+           cover: Callable[[float, float], str] = no_cover) -> tuple[bool | None, str]:
     """WA: deploys are not stuck: agentctl's own main CI has not been red past WA_RED_MAX, the newest green run is
     pinned within WA_UNPINNED_MAX, and the head has had a decided run within WA_UNDECIDED_MAX. The commit lag is
-    informational. Read from the laptop (ci-runner reads itself through its auto-pin)."""
+    informational. Read from the laptop (ci-runner reads itself through its auto-pin). cover(red age, now): who works on
+    the red (redcover.py red_cover, wired by the invariants' table), said first when the red is the only problem."""
     if host_role() == "server":
         return True, "the laptop watches agentctl's CI"
     now_ = clock.time()
@@ -195,8 +202,21 @@ def inv_wa(clock: Any, st: Any, runs: Callable[[], Any] | None = None, pin: Call
     if runs_now is None:
         return None, f"cannot read {SELF_REPO}'s tests.yml runs"
     red_words, red_age = red_problem(runs_now, now_, red_why(runs_now, now_, failure))
+    others = other_problems(runs_now, pin_rev, now_)
+    if red_words or others:
+        return False, wa_violation(red_words, others, cover(red_age or 0.0, now_))
     lag = (behind or commits_behind)(pin_rev) if pin_rev else None
-    problems = [p for p in (red_words, unpinned_problem(runs_now, pin_rev, now_), undecided_problem(runs_now, now_)) if p]
-    if problems:
-        return False, "; ".join(problems)
     return True, holding_words(red_age, pin_rev, lag)
+
+
+def other_problems(runs: list[dict[str, Any]], pin_rev: str | None, now_: float) -> list[str]:
+    """WA's faces with no red: the pin stuck behind a green run, no decided run for the head."""
+    return [p for p in (unpinned_problem(runs, pin_rev, now_), undecided_problem(runs, now_)) if p]
+
+
+def wa_violation(red_words: str | None, others: list[str], cover: str) -> str:
+    """What violates WA: its problems; a red that is the only one is said after WHO WORKS ON IT (redcover.py), first so
+    every reader of the condition sees it."""
+    if red_words and not others and cover:
+        return f"{cover} -- {red_words}"
+    return "; ".join([p for p in (red_words, *others) if p])
