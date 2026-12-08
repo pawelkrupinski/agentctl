@@ -155,6 +155,21 @@ class PassTest(unittest.TestCase):
         self.assertEqual(len(self.rerunner.started), before)
 
 
+class OutsidePassTest(PassTest):
+    """A workflow outside the gate (Tool self-tests #967) gets the whole pass of a gate one (every inherited test, on outside rows)."""
+
+    def snap(self, rid, conclusion="failure", at="t"):
+        return {"gate": [], "outside": super().snap(rid, conclusion, at)["gate"]}
+
+    def test_an_outside_capacity_only_run_is_rerun_once_and_not_again_on_the_next_tick(self):
+        self.lost(967)
+        said = self.run_pass(self.snap(967))
+        self.assertEqual(len(self.rerunner.started), 1)
+        self.assertIn("rerun once", said[0])
+        self.assertEqual(self.run_pass(self.snap(967)), [])
+        self.assertEqual(len(self.rerunner.started), 1)
+
+
 class RunnerLostPassTest(PassTest):
     """The same pass for a job whose runner was lost: rerun once, one RUNNER LOST notice naming the runner at the third."""
 

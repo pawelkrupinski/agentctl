@@ -132,11 +132,11 @@ def lost_jobs_of(o_r: str, decided: dict[str, Any], name: str, kind: str) -> set
 
 
 def capacity_pass(o_r: str, snap: dict[str, Any], *, runs: RunsReader, rerunner: JobRerunner, inbox: InboxSink) -> list[str]:
-    """Each gate workflow's newest decided run: lost (no runner, or the runner lost) -> its lost jobs rerun once and, at the
+    """Each gate or outside workflow's newest decided run: lost (no runner, or the runner lost) -> its lost jobs rerun once and, at the
     limit, the notice; any other end of the run closes the streak. Read the run, decide (decide_capacity), then rerun and
     write."""
     said: list[str] = []
-    for g in snap.get("gate") or []:
+    for g in (snap.get("gate") or []) + (snap.get("outside") or []):
         decided = g.get("decided")
         if decided:
             for lost_kind in LOST_KINDS:
