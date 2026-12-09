@@ -44,10 +44,12 @@ class VendoredCopiesTest(unittest.TestCase):
             with open(os.path.join(root, "devtools", "design_rules", "a.py"), "w") as f:
                 f.write("a = 2\n")
             self.assertIn("edited here", vendor.problems(root, movies)[0])
+            self.assertEqual(1, len(vendor.edited(root, movies)))
             shutil.copyfile(os.path.join(movies, "scripts", "a.py"), os.path.join(root, "devtools", "design_rules", "a.py"))
             with open(os.path.join(movies, "scripts", "a.py"), "w") as f:
                 f.write("a = 3\n")
             self.assertIn("drifted from movies", vendor.problems(root, movies)[0])
+            self.assertEqual([], vendor.edited(root, movies), "drift alone is no local edit")
             self.assertEqual([], vendor.problems(root, ""))  # without movies, the recorded digest is all there is
 
 

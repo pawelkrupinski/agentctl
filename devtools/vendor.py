@@ -11,6 +11,8 @@ VENDORED.tsv: `<copy, relative to the checkout><TAB><movies path><TAB><sha256>`.
 first (a movies lane), then `sync` here; an agentctl-side improvement is written down for movies, never edited in place.
   python3 devtools/vendor.py drift   only the drift: exit 1 while the movies checkout is ahead of a copy (what the
                                      VENDOR_DRIFT condition's probe asks)
+  python3 devtools/vendor.py edited  exit 1 while a copy differs from its recorded digest (drifted on both sides: the
+                                     automatic sync stops before overwriting it and leaves it to the agent)
   python3 devtools/vendor.py signature   one digest of the movies files the copies follow: a new one is a new movies
                                      state to sync (a failed automatic sync is retried for it, lib/agentctl/vendordrift.py)
 Without the movies checkout `check` reads the digests only: agentctl's CI stays standalone.
@@ -59,6 +61,7 @@ def movies_root():
 
 
 DRIFTED = "drifted from movies"
+EDITED = "edited here"
 
 
 def drifted(root=ROOT, movies=None):
@@ -91,6 +94,11 @@ def drift_verdict(root=ROOT, movies=None, base="origin/main"):
     return (found, []) if found and touched(root, base) != [] else ([], found)
 
 
+def edited(root=ROOT, movies=None):
+    """The copies changed here since their recorded digest: a `sync` would copy over the edit and lose it."""
+    return [x for x in problems(root, movies) if EDITED in x]
+
+
 def problems(root=ROOT, movies=None):
     """Why the copies are not as recorded: an edited copy, a missing one, and (with a movies checkout) a drifted one."""
     movies = movies_root() if movies is None else movies
@@ -101,7 +109,7 @@ def problems(root=ROOT, movies=None):
             out.append(f"{copy}: missing")
             continue
         if digest(path) != recorded:
-            out.append(f"{copy}: edited here (digest differs from VENDORED.tsv): change it in movies, then `vendor.py sync`")
+            out.append(f"{copy}: {EDITED} (digest differs from VENDORED.tsv): change it in movies, then `vendor.py sync`")
         if movies_digest(movies, source) not in ("-", digest(path)):
             out.append(f"{copy}: {DRIFTED}' {source}: `python3 devtools/vendor.py sync`, or write down the "
                        "change for a movies lane")
@@ -230,6 +238,10 @@ def main(argv):
     if argv[:1] == ["drift"]:
         found = drifted()
         print("\n".join(found) or "vendor: no copy drifted from movies")
+        return 1 if found else 0
+    if argv[:1] == ["edited"]:
+        found = edited()
+        print("\n".join(found) or "vendor: no copy edited here")
         return 1 if found else 0
     if argv[:1] == ["signature"]:
         print(signature())

@@ -758,7 +758,7 @@ notification. When the red has no live lease (its fixer failed, gave up, or its 
 says `no fixer at work on its red`, and once the red outlives `fixer_ceiling()` (2 x RED_FIXER_WALL, 6 h: one fixer's
 whole wall time and the ladder's next one's) `outlived the fixer ceiling`; the row's owner_when makes either the
 owner's, never a second agent's. WA's other faces (a stuck pin, no decided run) have no red: an escalation agent as
-before. VENDOR_DRIFT's agent fixes a fault of movies' in a movies worktree, landed with `agentctl land`.
+before. VENDOR_DRIFT is opened only after the mechanical sync (`devtools/vendorsync.py`, no agent) FAILED: a red scoped test or ratchet, or a copy edited here as well as drifted (`vendor.py edited`, never overwritten); its agent gets the failure in the condition text and fixes a fault of movies' in a movies worktree, landed with `agentctl land`.
 
 The laptop's sync runs the dispatcher (`escalation dispatcher`, beside the red one) on the red dispatcher's own
 machinery: the store's OFFERS (kind `escalation`, item `condition:<id>`: one offer per kind and subject) and LEASES

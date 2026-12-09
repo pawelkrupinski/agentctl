@@ -7,7 +7,7 @@ committed the right 5-file sync and hit their 60-min wall time without pushing (
 load 25-45), and drifted into side fixes. So the laptop's sync loop (lib/agentctl/vendordrift.py) runs THIS first:
 
   1. a detached worktree of origin/main (no branch, nothing to delete)
-  2. `vendor.py sync`; nothing changed -> step 5, then done
+  2. a copy edited here too (drifted on both sides) stops the sync before it overwrites the edit; else `vendor.py sync`; nothing changed -> step 5, then done
   3. the scoped tests (devtools/vendorscope.py: test_vendored and the tests importing a changed copy), the simulator gate
      when the simulator imports one, the ratchets' selftest and check; a check the new copies refuse is answered by
      `ratchet.py update` when what it records is only FALLS (movies' fall lock, 2a65c3fb37: an unrecorded fall refuses),
@@ -121,6 +121,7 @@ class VendorSync:
             behind = self.unlanded()
             if behind:
                 return "waiting: the movies checkout's " + ", ".join(behind) + " is not origin/main's (landed) file"
+            self.step("the copies' own edits", ["python3", "devtools/vendor.py", "edited"])  # drifted on both sides: never overwrite
             self.python("vendor.py sync", "devtools/vendor.py", "sync")
             changed = self.changed()
             if not changed:

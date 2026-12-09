@@ -161,6 +161,19 @@ class VendorSyncTest(unittest.TestCase):
             self.assertNotIn(step, text)
         self.assertTrue(run.calls[-1].startswith("git worktree remove"))
 
+    def test_a_copy_edited_here_as_well_as_drifted_is_never_overwritten_and_goes_to_the_agent(self):
+        """Drifted on both sides: the copy differs from its recorded digest AND movies moved ahead. `vendor.py sync` would
+        copy over the local edit and lose it, so the sync stops before it with the edited file named."""
+        sync, run = self.sync({"vendor.py edited": (1, f"{MODEL}: edited here (digest differs from VENDORED.tsv)\n")})
+        with self.assertRaises(vendorsync.Failed) as raised:
+            sync.execute()
+        self.assertIn(MODEL, str(raised.exception))
+        self.assertIn("edited here", str(raised.exception))
+        text = "\n".join(run.calls)
+        for step in ("vendor.py sync", "git commit", "selfpush"):
+            self.assertNotIn(step, text)
+        self.assertTrue(run.calls[-1].startswith("git worktree remove"))
+
     def test_a_clean_sync_runs_the_scoped_tests_commits_pushes_and_removes_the_worktree(self):
         sync, run = self.sync({"git status": (0, f" M {MODEL}\n M {TABLE}\n"), "quality/tools.py": (0, "/venv/python\n")})
         self.assertEqual(sync.execute(), f"synced: {MODEL}, {TABLE}")
