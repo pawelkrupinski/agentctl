@@ -10,6 +10,7 @@ from agentctl.outsideflows import main_flow_meta
 from agentctl.onmain import contains_local
 from agentctl.leases import lease_meta
 from agentctl.owners import owner_record_path
+from agentctl.redrecord import snap_latest
 
 
 def lease_worktree_and_log(m: Any) -> tuple[Any, Any]:
@@ -88,3 +89,23 @@ def red_callable_evidence(d: dict[str, Any], snap: Any, repo: Any, o_r: Any) -> 
     return (f"{d.get('workflow')} runs only when called: its file changed on main since #{(d.get('last_run') or {}).get('number')} "
             f"({first[:10]}), and its callers' runs since passed: {', '.join(passed[:3])}"
             + (f" and {len(passed) - 3} more" if len(passed) > 3 else ""))
+
+
+def _flake_fixes(d: dict[str, Any]) -> list[str]:
+    """The fixes of flake d no run has refuted: its landed one, then those set aside only because no run had decided them."""
+    fix = d.get("fix") or {}
+    landed = [fix.get("sha")] if fix.get("status") == "landed" else []
+    return [x for x in landed + (d.get("unverified") or []) if x and x not in (d.get("refuted") or [])]
+
+
+def red_flake_evidence(d: dict[str, Any], obs: Any, snap: Any, repo: Any) -> str | None:
+    """For a flake: the line proving it fixed, else None: its workflow's newest decided run on main is green and holds a
+    fix of it (_flake_fixes). red_gone never says a flake is gone (it is, between its failures), so nothing else could: Tool
+    self-tests #876's fix 494dabc707 (2026-12-06) was green on #881, its own commit, was set aside unverified, and the red
+    started ~2900 fixers in 4 days."""
+    last = snap_latest(snap, d.get("workflow"))
+    failing = obs is None or d["key"] in obs or last.get("conclusion") != "success"
+    if d.get("red_kind") != "flake" or not repo or failing:
+        return None
+    held = next((x for x in _flake_fixes(d) if contains_local(repo, x, last.get("headSha"))), None)
+    return f"cleared by {held[:10]}, held by the green #{last.get('number')}" if held else None

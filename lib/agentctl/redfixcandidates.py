@@ -28,7 +28,7 @@ def red_fix_is_set_aside(sha, aside, facts):
     not read it (a sha the store supplied: a change's landed tip). 2026-11-12, b059f05c70fa: 19482f5c08 set aside
     unverified, its pre-rebase copy b6d3d8235 (the same patch, a change item's tip) parked the red again for 6 h."""
     shas, pids = aside
-    if sha in shas or any(sha.startswith(x) for x in shas):
+    if any(sha.startswith(x) or x.startswith(sha) for x in shas):  # a verdict names ten digits, the red kept forty
         return True
     if not pids:
         return False

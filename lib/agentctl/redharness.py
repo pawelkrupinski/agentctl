@@ -55,14 +55,14 @@ def red_blamed_issue(store, out):
 # (its maintainer's queue: the status page, `agentctl issue --list`, its weekly escalation), and the red waits on a
 # harness block, never an owner ask (red_ask: no owner-only category) -- lifted by a newer run's verdict, the issue
 # closed (red_renew_blocks), or its max hold.
-def red_harness_issue(store, d, n, tier, launches, cmd):
-    """The id of the open agentctl issue for this red's harness fault, filed once (an open one is reused)."""
+def red_harness_issue(store, d, said, cmd):
+    """The id of the open agentctl issue for this red's harness fault, filed once (an open one is reused); `said`: what
+    the red's fixers did."""
     tag = f"[harness-fault {d.get('key')}]"
     for i in store.items("issue", ("open",)):
         if str((i.get("data") or {}).get("text") or "").startswith(tag):
             return i["id"]
-    text = (f"{tag} the fixers crash on {red_what(d)}: {n} launches in a row at the {tier} tier ended with no LANDED / "
-            f"GAVE UP ({launches}). Diagnose agentctl (orphaned leases, wrapper deaths, lease ends counted twice, launch "
-            f"refusals) in a ~/bin-wt/<name> worktree, test-first, and close this issue with the fix's sha; its red is "
+    text = (f"{tag} {said}. Diagnose agentctl (orphaned leases, wrapper deaths, lease ends counted twice, launch "
+            f"refusals, a landed fix no run proves) in a ~/bin-wt/<name> worktree, test-first, and close this issue with the fix's sha; its red is "
             f"offered again once it is closed. Logs: `{cmd}`")
     return issue_open(store, text, "agentctl (harness fault)")["id"]

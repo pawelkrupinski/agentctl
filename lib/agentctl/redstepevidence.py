@@ -8,7 +8,7 @@ from agentctl.redretired import red_retired
 from agentctl.redrecord import red_what
 from agentctl.red import red_close, red_move, red_stop_holder
 from agentctl.redfixes import red_run_on_way
-from agentctl.redhistory import red_callable_evidence
+from agentctl.redhistory import red_callable_evidence, red_flake_evidence
 from agentctl.rednewerprobe import red_old_run, red_resolve_old
 from agentctl.redstepitem import RedStepItem
 from agentctl.redmissingdata import red_missing_data
@@ -33,20 +33,20 @@ class RedEvidence:
         return [f"cleared {red_what(i.d)}: {why}"]
 
     def proven(self) -> Any:
-        """Its callers' runs prove it fixed -- fix-pending too: the usual end of such a red is its fixer's own
+        """Its callers' runs prove it fixed, or a flake's green run holding its fix -- fix-pending too: the usual end of such a red is its fixer's own
         `Fixes-Red:` landing, and no dispatch can verify a workflow_call-only workflow -- it waited RED_FIX_GIVEUP (6 h)
         there unread, then went back to a fixer. Recorded as a verified fix is: its own event, the holder told."""
         i = self.item
         d = i.d
         if i.st not in ("red", "offered", "leased", "blocked-external", "fix-pending"):
             return None
-        proof = red_callable_evidence(d, i.snap, i.repo, i.o_r)
+        proof = red_callable_evidence(d, i.snap, i.repo, i.o_r) or red_flake_evidence(d, i.obs, i.snap, i.repo)
         if not proof:
             return None
         line = f"FIX OK: {red_what(d)}: {proof}"
         i.inbox.write("red", line, [line], [], 0)
         i.store.close_offer(f"red:{i.it['id']}", "verified")
-        red_stop_holder(i.store, i.key, "its callers' runs prove it fixed", "red verified")
+        red_stop_holder(i.store, i.key, "a run on main proves it fixed", "red verified")
         red_move(i.store, i.it, "verified", line,
                  data={"settled_run": (d.get("last_run") or {}).get("databaseId"), "proof": proof})
         return [line]

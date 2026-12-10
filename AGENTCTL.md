@@ -1176,7 +1176,9 @@ agent must be assigned to it".
   `harness:`, no owner ask: `red status` reads `HARNESS FAULT: agentctl issue <id>`) -- the one block a test red may
   hold besides a decision, since the fixers, not the code, fail. It clears itself: its probe passes when a newer decided
   run of the workflow no longer fails this way (or is green), the issue is closed, or it lapses after 24 h
-  (`$AGENTCTL_RED_CRASH_BLOCK_MAX`), offered again with the streak counted afresh. A launch with a result (LANDED, NOT LANDED, GAVE UP, BLOCKED ON OWNER, DIAGNOSED, a
+  (`$AGENTCTL_RED_CRASH_BLOCK_MAX`), offered again with the streak counted afresh. **The same fix named again and again (2026-12-10)** is held the same way: 3
+  fixers in a row ending `LANDED` with one sha while the red stays open start no fourth one (Tool self-tests #876 started
+  ~2900 in 4 days). A launch with a result (LANDED, NOT LANDED, GAVE UP, BLOCKED ON OWNER, DIAGNOSED, a
   refuted fix) ends the streak; a release by hand is no launch. `$AGENTCTL_RED_CRASH_LOOP` (3). The block names the
   newest crash's log (an owner's wrapper log, else the fixer's transcript or worktree) and each launch's stop reason.
   A turn is read from its transcript: a background session whose process lives on after its turn (`blocked` / `idle`
@@ -1343,7 +1345,8 @@ agent must be assigned to it".
   it is FIXED (superseded). A flake later found fixed by a commit the passing run already held is reclassified and its
   count taken back. A flake is: `RED FLAKE` (with its count in
   `~/.cache/agentctl/reds/flakes.json`), shown by ci-why under `Flaky`, kept open (and its claim) until a fix naming it
-  lands, and dispatched after the gate's reds, most frequent first, briefed "make it deterministic". Nothing ever reruns
+  lands and a green run holding it proves it (also one set aside unverified; never a refuted one), and dispatched after
+  the gate's reds, most frequent first, briefed "make it deterministic". Nothing ever reruns
   a run to green.
 - **Main's own local checks.** When a change's pre-push dry run fails, land runs the same checks on plain <remote>/main's
   tree (`git commit-tree main^{tree} -p <head>`, `--checks-only <head>..<that>`). Failures that main shares (same check,

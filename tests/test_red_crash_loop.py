@@ -127,6 +127,25 @@ class BreakerTest(CrashLoopBase):
         A.issue_close(self.st, issues[0]["id"], "fixed in 852acad", "maintainer")
         self.assertIn("harness issue", A.block_invalid(self.st, it, blk["meta"], self.t[0]))
 
+    def test_the_same_landed_sha_three_times_holds_the_red_instead_of_a_fourth_fixer(self):
+        """2026-12-06..09, Tool self-tests #876: every fixer ended `LANDED 494dabc707`, a fix already set aside, and the
+        red was offered again at once, ~2900 times."""
+        it = self.red(tier="deep", unverified=["494dabc7072498d64fc8042056dd330fbb1e092c"])
+        for _ in range(2):
+            it, _acts = self.launch(it, outcome="LANDED 494dabc707", minutes=1)
+            self.assertEqual(it["state"], "offered")
+        it, acts = self.launch(it, outcome="LANDED 494dabc7072498d64fc8042056dd330fbb1e092c", minutes=1)
+        self.assertEqual(it["state"], "blocked-external", acts)
+        issues = self.st.items("issue", ("open",))
+        self.assertEqual(len(issues), 1)
+        self.assertIn("LANDED 494dabc707", issues[0]["data"]["text"])
+
+    def test_three_different_landed_fixes_are_no_loop(self):
+        it = self.red(tier="deep")
+        for sha in ("aaaaaaaaaa", "bbbbbbbbbb", "cccccccccc"):
+            it, _acts = self.launch(it, outcome=f"LANDED {sha}")
+        self.assertEqual(it["state"], "offered")
+
     def test_already_at_deep_the_first_loop_blocks_on_the_owner(self):
         it = self.red(tier="deep", attempts=3)
         for _ in range(3):

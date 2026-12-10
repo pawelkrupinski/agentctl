@@ -158,6 +158,55 @@ class ReOfferLoopTest(ReOfferBase):
                          "the failing run's own rerun is green: the red is over, not offered again -- and, no commit "
                          "between, a flake of its own (never rerun to green)")
 
+    def flake_with_its_fix_landed(self):
+        """The red #20 is a flake (its own run rerun green), its fix landed and the red in fix-pending: (its id, the fix)."""
+        self.tick()
+        runs = json.load(open(os.path.join(self.d, "runs.json")))
+        self.put("runs.json", [{**r, "conclusion": "success"} if r["databaseId"] == 40 else r for r in runs])
+        self.tick(advance=120)
+        flake = next(i for i in self.st.items("red") if i["data"].get("red_kind") == "flake")
+        _wt, sha = self.land("make FooSpec deterministic\n\nFixes-Red: 20")
+        for _ in range(2):
+            self.tick(advance=60)
+        self.assertEqual(self.st.item("red", flake["id"])["state"], "fix-pending")
+        return flake["id"], sha
+
+    def decided_run(self, sha, conclusion="success"):
+        self.put("runs.json", [run(50, 23, "Main", "main.yml", sha, conclusion=conclusion, created=A.iso_at(self.t[0]))]
+                 + json.load(open(os.path.join(self.d, "runs.json"))))
+
+    def test_20261210_a_flakes_landed_fix_is_proven_by_a_green_run_holding_it(self):
+        """Tool self-tests #876 (f09d3bdbefad.2): its fix 494dabc707 landed on 2026-12-06 and #881, on that very commit,
+        was green; a flake reads `not gone` for ever, so no run proved it, it was set aside and 2900 fixers were started."""
+        flake, sha = self.flake_with_its_fix_landed()
+        self.decided_run(sha)
+        self.tick(advance=120)
+        self.assertEqual(self.st.item("red", flake)["state"], "verified")
+
+    def test_a_green_run_without_the_fix_proves_no_flake_fixed(self):
+        flake, _sha = self.flake_with_its_fix_landed()
+        self.decided_run(self.sha)
+        self.tick(advance=120)
+        self.assertEqual(self.st.item("red", flake)["state"], "fix-pending")
+
+    def test_a_flakes_fix_set_aside_unverified_is_proven_by_a_later_green_run_holding_it(self):
+        flake, sha = self.flake_with_its_fix_landed()
+        A.red_fix_unverifiable(self.st, self.st.item("red", flake), "unverified for 6 h", self.t[0])
+        it = self.st.item("red", flake)
+        self.assertEqual((it["state"], it["data"]["unverified"]), ("offered", [sha]))
+        self.decided_run(sha)
+        self.tick(advance=120)
+        self.assertEqual(self.st.item("red", flake)["state"], "verified")
+
+    def test_a_refuted_fix_of_a_flake_proves_nothing(self):
+        from agentctl.redhistory import red_flake_evidence
+        _flake, sha = self.flake_with_its_fix_landed()
+        snap = {"latest": {"Main": {"conclusion": "success", "headSha": sha, "number": 23}}}
+        d = {"red_kind": "flake", "key": "k", "workflow": "Main", "unverified": [sha]}
+        self.assertIn(sha[:10], red_flake_evidence(d, {}, snap, self.r.path))
+        self.assertIsNone(red_flake_evidence({**d, "refuted": [sha]}, {}, snap, self.r.path))
+        self.assertIsNone(red_flake_evidence(d, {"k": {}}, snap, self.r.path), "it fails this way now")
+
     CAPTURE_WF = ("name: Identity capture\non:\n  schedule:\n    - cron: '0 3 * * 1'\n  workflow_dispatch:\njobs:\n"
                   "  capture:\n    steps:\n      - name: Run\n        run: scripts/ci/capture.sh\n")
 

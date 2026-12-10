@@ -36,10 +36,8 @@ class FixProof:
     def run_cleared(self) -> list[str] | None:
         case = self.case
         d, last, sha = case.d, case.last, case.sha
-        if not (case.cleared() and (case.holds or d.get("red_kind") in ("local", "flake", "stuck-run", "predicts"))):
+        if not (case.cleared() and (case.holds or d.get("red_kind") in ("local", "stuck-run", "predicts"))):
             return None
-        if d.get("red_kind") == "flake" and not case.holds:
-            return []
         line = f"FIX OK: {case.what} cleared by {sha[:10]}" + (f" (#{last.get('number')})" if last else "")
         return case.fix_ok(line, stop=(f"verified by {sha[:10]}", "red verified"))
 

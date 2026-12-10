@@ -9,7 +9,7 @@ from agentctl.redrecord import red_what
 from agentctl.redleaseattempt import LeaseAttempt
 from agentctl.redvault import red_vault_block
 from agentctl.redharness import red_blamed_issue, red_harness_block
-from agentctl.redcrash import crash_cause, red_crash_loop, red_crash_streak
+from agentctl.redcrash import crash_cause, landed_streak, red_crash_loop, red_crash_streak, red_landed_loop
 from agentctl.redblockcauses import AGENTCTL_DEFECT_CAUSE
 
 
@@ -31,6 +31,11 @@ class LeaseDefectStages:
                           f"its fixer blamed agentctl: open agentctl issue {issue} ({out[:200]}). Offered again when the "
                           "issue is closed or a newer run decides it", e.t)
         return [f"blocked {red_what(d)} on agentctl issue {issue}"]
+
+    def landed_loop(self) -> list[str] | None:
+        e = self.ended
+        streak = landed_streak({**e.d, **e.upd})
+        return red_landed_loop(e.store, e.it, e.upd, streak, e.t) if len(streak) >= knob_red_crash_loop() else None
 
     def crash_loop(self) -> list[str] | None:
         e = self.ended

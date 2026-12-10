@@ -4,6 +4,7 @@
 
 import os
 import re
+from itertools import takewhile
 from typing import Any
 from agentctl.redknobs import knob_red_crash_block_max
 from agentctl.claudefiles import launch_limit
@@ -15,7 +16,7 @@ from agentctl.redoffer import red_offer
 from agentctl.redcrashoutcome import RED_CRASH_NEUTRAL, RED_CRASH_OUTCOME
 from agentctl.redharness import red_harness_block, red_harness_issue
 from agentctl.redblockcauses import CRASH_LOOP_CAUSE
-from agentctl.verdict import not_started_words
+from agentctl.verdict import landed_sha, not_started_words
 
 
 def red_crash_streak(d):
@@ -32,6 +33,20 @@ def red_crash_streak(d):
             break
         out.append(h)
     return out
+
+
+def landed_streak(d: dict[str, Any]) -> list[dict[str, Any]]:
+    """The newest fixers (newest first) since the red's last crash-loop step that all ended LANDED with ONE sha: the red is
+    still here, so the next fixer would say it again. What is no fixer's end (its fix set aside, a limit) is passed over."""
+    since = (d.get("history") or [])[int((d.get("crash_loop") or {}).get("mark") or 0):]
+    ends = [h for h in reversed(since) if h.get("dispatched") and not launch_neutral(h)]
+    newest = _landed_short(ends[0]) if ends else ""
+    return list(takewhile(lambda h: bool(newest) and _landed_short(h) == newest, ends))
+
+
+def _landed_short(h: dict[str, Any]) -> str:
+    """The first ten digits of the sha a fixer's LANDED names, "" for any other end."""
+    return str(landed_sha(h.get("outcome")) or "")[:10]
 
 
 LAUNCH_REFUSED = "`claude --bg` "
@@ -136,7 +151,8 @@ def red_crash_loop(store, it, upd, streak, t, same_cause=None):
         return [f"crash loop on {red_what(d)}: moved up to deep"]
     until = f"a newer {d.get('workflow')} run than #{run} no longer fails this way"
     cmd = red_crash_cmd(streak)
-    issue = red_harness_issue(store, d, n, tier, red_crash_launches(streak), cmd)
+    issue = red_harness_issue(store, d, f"the fixers crash on {red_what(d)}: {n} launches in a row at the {tier} tier ended "
+                              f"with no LANDED / GAVE UP ({red_crash_launches(streak)})", cmd)
     text = (f"HARNESS FAULT: the fixers crash on {red_what(d)}: {n} launches in a row at the {tier} tier ended with "
             f"no LANDED / GAVE UP ({red_crash_launches(streak)})" + (f", all dying at launch of: {same_cause}" if same_cause else "") + f". The fixer harness, not the code, is what fails: "
             f"agentctl's own bug, filed for its maintainer as issue {issue} (logs: `{cmd}`). Auto-clears when {until}, "
@@ -145,6 +161,25 @@ def red_crash_loop(store, it, upd, streak, t, same_cause=None):
     upd = {**upd, "crash_loop": {"stage": "harness", "mark": mark, "at": t, "from": tier, "launches": n}}
     red_harness_block(store, it, upd, issue, CRASH_LOOP_CAUSE, cmd, until, text, t, tail=tail)
     return [f"crash loop on {red_what(d)}: a harness fault, filed as agentctl issue {issue}"]
+
+
+def red_landed_loop(store: Any, it: dict[str, Any], upd: dict[str, Any], streak: list[dict[str, Any]], t: float) -> list[str]:
+    """THE SAME FIX NAMED AGAIN AND AGAIN IS NO FIXER'S TO END (2026-12-06..09, Tool self-tests #876: ~2900 fixers, each
+    `LANDED 494dabc707`, spent the account's weekly limit): why agentctl still holds the red is agentctl's own question,
+    filed once as its issue; the red waits on a harness block, as after a crash loop."""
+    d = {**it["data"], **upd}
+    sha, what, n = _landed_short(streak[0]), red_what(d), len(streak)
+    run = (d.get("last_run") or {}).get("number")
+    cmd = f"~/bin/agentctl red history {it['id']}"
+    said = f"{n} fixers in a row ended `LANDED {sha}` on {what} and it is still open"
+    issue = red_harness_issue(store, d, said, cmd)
+    until = f"a newer {d.get('workflow')} run than #{run} no longer fails this way"
+    upd = {**upd, "crash_loop": {"stage": "harness", "mark": len(d.get("history") or []), "at": t,
+                                 "from": it["data"].get("tier"), "launches": n}}
+    red_harness_block(store, it, upd, issue, CRASH_LOOP_CAUSE, cmd, until,
+                      f"{said}: no further fixer is started. agentctl's own bug, filed as issue {issue} (`{cmd}`). Auto-clears "
+                      f"when {until}, when the issue is closed, or in {fmt_age(knob_red_crash_block_max())} (offered again)", t)
+    return [f"landed loop on {what}: filed as agentctl issue {issue}"]
 
 
 def launch_neutral(h: dict[str, Any]) -> bool:

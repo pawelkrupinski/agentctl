@@ -41,7 +41,7 @@ class LeaseEnd:
 
     def run(self) -> list[str]:
         for stage in (self.fixed.fixer_landed, self.fixed.waits_on_fix, self.blocked_by_owner, self.fixed.already_fixed,
-                      self.owner.needs_owner, self.defect.blamed_issue, self.defect.crash_loop):
+                      self.owner.needs_owner, self.defect.blamed_issue, self.defect.landed_loop, self.defect.crash_loop):
             done = stage()
             if done is not None:
                 return done
