@@ -45,8 +45,10 @@ class VerifyDeadline:
                     and not (f.get("next_run_at") and not verify_dispatchable(case.repo, d.get("workflow"))))  # its slot decides
 
     def dispatch_outside(self) -> list[str] | None:
+        """The workflow dispatched to verify the fix -- unless a run holding it is already on its way: that one decides it, and
+        is replaced by a dispatch only if it ends undecided."""
         case = self.case
-        if not self.dispatch_due():
+        if not self.dispatch_due() or red_verify_run_on_way(case.o_r, case.repo, case.f, runs=case.runs):
             return None
         d, f, sha = case.d, case.f, case.sha
         line = red_verify_dispatch(case.o_r, case.repo, d.get("workflow"), sha, (d.get("last_run") or {}).get("databaseId"))

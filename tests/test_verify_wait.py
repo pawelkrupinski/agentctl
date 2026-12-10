@@ -166,6 +166,22 @@ class ScheduledFixWaitsForItsSlotTest(VerifyWaitBase):
         self.assertRegex(text, r"verify run dispatched \d\d:\d\dZ")
         self.assertNotIn("awaiting next scheduled run", text + short)
 
+    def test_a_run_already_holding_the_fix_is_waited_for_and_a_cancelled_one_is_replaced(self):
+        """Record scrape fixtures #248 (2026-12-10): started by hand on the fix while its row still said no. Once the row
+        says yes, a second paid recording beside it would prove nothing more; if it ends undecided, one is dispatched."""
+        self.r.write(A.RED_WORKFLOWS_FILE, "# workflow\tverify_dispatch\treplay\twhy\n")
+        self.r.commit("no row for the recording")
+        self.r.push()
+        started = {"created": "2026-11-19T04:20:00Z", "updated": "2026-11-19T04:20:00Z", "event": "workflow_dispatch", "sha": self.sha}
+        self.runs.insert(0, gh_run(201, status="in_progress", conclusion="", **started))
+        case_context().runs.clear()
+        self.step("2026-11-19T04:23:15Z")
+        self.assertEqual(self.posts, [])
+        self.runs[0] = gh_run(201, conclusion="cancelled", **started)
+        case_context().runs.clear()
+        out = self.step("2026-11-19T04:40:00Z")
+        self.assertEqual(self.posts, [("POST", "actions/workflows/record-scrape-fixtures.yml/dispatches")], out)
+
     def test_its_run_decides_it(self):
         self.step("2026-11-19T04:23:15Z")
         latest = {"Record scrape fixtures": {"number": 201, "databaseId": 1201, "conclusion": "success",
