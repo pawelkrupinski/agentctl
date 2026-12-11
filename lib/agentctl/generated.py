@@ -91,6 +91,12 @@ def droppable_rule(repo: str, commit: str) -> Optional[Dict[str, Any]]:
                  and all(any(fnmatch.fnmatch(f, p) for p in g["paths"]) for f in files)), None)
 
 
+def without_step_commits(repo: str, commits: Any) -> List[str]:
+    """`commits` less the repo's step commits (droppable_rule): once the change landed, a step commit left on its branch
+    is the carry a pick dropped (main moved: its proof is for a base that is gone, the stamps bump), moot, never owed."""
+    return [c for c in commits if not droppable_rule(repo, c)]
+
+
 COMMENT_ONLY = re.compile(r"^[+-]\s*(//|\*|/\*|\*/|$)")  # a Scala line that holds no code: the stamps' digest skips it
 CODE_FILES = (".scala", ".sbt")
 

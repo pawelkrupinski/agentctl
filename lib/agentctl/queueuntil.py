@@ -10,6 +10,7 @@ from agentctl.core import attempt, git, remote
 from agentctl.paths import claude_session_id
 from agentctl.waitingdir import ChangeRecords, waiting_state
 from agentctl.onmain import landed_state
+from agentctl.generated import without_step_commits
 from agentctl.worktrees import worktrees
 from agentctl.worktreeclose import close_worktree
 from agentctl.worktreefree import free_worktree
@@ -92,8 +93,8 @@ def until_done_finish(repo: Any, eid: Any, sha: Any, a: Any, item: Any = None) -
     state = landed_state(repo, f"refs/remotes/{remote()}/main", "HEAD")
     if state.unknown:  # kept: nothing proves its commits landed
         return kept(f"git cherry could not compare it with {remote()}/main")
-    if state.left:
-        left = state.left
+    left = without_step_commits(repo, state.left)  # a carry the pick dropped is moot (generated.py)
+    if left:
         return kept(f"{len(left)} local commit(s) whose patch is not on {remote()}/main ({', '.join(c[:10] for c in left[:3])})"
                     f": land them with {UNTIL_DONE_AGAIN}")
     if getattr(a, "keep_worktree", False):

@@ -1,7 +1,7 @@
 """THE STEP'S OWN COMMIT IS NEVER THE CHANGE'S (2026-12-03, generated.py): the commits a repo's land-before-queue step
 writes (movies' `Carry the identity stamps`) are dropped by a land's rebase and by a queue pick that they conflict in or
 whose base main has moved past; a real code conflict still refuses."""
-import contextlib, io, json, os, sys, tempfile, unittest
+import argparse, contextlib, io, json, os, sys, tempfile, unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -109,6 +109,36 @@ class DroppableCommitsTest(unittest.TestCase):
         self.assertIsNone(rc, out)
         self.assertIn("dropping the step's own commit", out)
         self.assertEqual(A.git(self.r.path, "show", f"{head}:{TABLE}"), "base\n")
+
+    # ---- after the landing
+    def test_a_carry_the_pick_dropped_is_no_commit_land_until_done_still_owes(self):
+        """The change reached main without its carry (main moved: the stamps bump); the carry left on the branch is moot,
+        so --until-done cleans up instead of answering `NOT DONE: 1 local commit` on every call (movies fanout-1, 2026-12-11)."""
+        wt = self.r.worktree("lane", branch="lane")
+        self.r.write("change.txt", "the change\n", at=wt)
+        own = self.r.commit("the change", at=wt)
+        self.r.write(TABLE, "base\ncarried\n", at=wt)
+        self.r.write(RANGES, "range\n", at=wt)
+        self.r.write(VERDICT, "what-if verdict\n", at=wt)
+        carry = self.r.commit(SUBJECT, at=wt)
+        self.r.push(at=wt, ref=f"{own}:main")
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            rc = A.until_done_finish(wt, "e1", own, argparse.Namespace())
+        self.assertEqual(rc, 0, out.getvalue())
+        self.assertFalse(os.path.isdir(wt), "the worktree is removed")
+        self.assertTrue(carry)
+
+    def test_a_commit_of_the_changes_own_left_behind_still_keeps_the_worktree(self):
+        wt = self.r.worktree("lane", branch="lane")
+        self.r.write("change.txt", "the change\n", at=wt)
+        own = self.r.commit("the change", at=wt)
+        self.r.write("more.txt", "more\n", at=wt)
+        self.r.commit("more of the change", at=wt)
+        self.r.push(at=wt, ref=f"{own}:main")
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            rc = A.until_done_finish(wt, "e1", own, argparse.Namespace())
+        self.assertEqual(rc, 3, out.getvalue())
+        self.assertTrue(os.path.isdir(wt))
 
     # ---- the queue's pick
     def test_a_pick_drops_a_conflicting_carry_commit_and_keeps_the_change(self):

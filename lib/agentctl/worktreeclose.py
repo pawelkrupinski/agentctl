@@ -6,6 +6,7 @@ from agentctl.core import PROTECTED_BRANCHES, git, remote
 from agentctl.procs import process_cwds, ps
 from agentctl.deletions import log_deletion
 from agentctl.onmain import landed_state
+from agentctl.generated import without_step_commits
 from agentctl.worktrees import merged_reason, worktrees
 
 
@@ -63,7 +64,9 @@ class WorktreeClosing:
         state = landed_state(self.wt, self.main, self.head)
         if state.unknown:  # kept: nothing proves it landed
             return f"git cherry could not compare it with {remote()}/main"
-        return None if state.landed else f"{len(state.left)} commit(s) not on {remote()}/main"
+        left = without_step_commits(self.wt, state.left)  # a carry the pick dropped is moot (generated.py)
+        owes = left or not (state.landed or state.left)  # nothing to compare is not "landed"
+        return f"{len(left)} commit(s) not on {remote()}/main" if owes else None
 
     def removed(self) -> str | None:
         """Remove the worktree and its branch (the message says what), unless git refuses."""
