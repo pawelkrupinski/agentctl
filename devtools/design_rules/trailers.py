@@ -68,8 +68,9 @@ def parsed(message: str, repo: Optional[tool_git.GitRepo] = None) -> Set[Tuple[s
     return {(k.lower(), v) for k, v in repository(repo).parse_trailers(message)}
 
 
-def _candidates(lines: List[str], wanted: Set[str]) -> List[Tuple[int, "re.Match[str]"]]:
-    """(line number, match) of each line after the subject starting with one of the `wanted` keys."""
+def _candidates(lines: List[str], keys: Iterable[str]) -> List[Tuple[int, "re.Match[str]"]]:
+    """(line number, match) of each line after the subject starting with one of the `keys`, in any case."""
+    wanted = {k.lower() for k in keys}
     return [(i, m) for i, line in enumerate(lines[1:], start=2) if (m := KEY_LINE.match(line)) and m.group(2).lower() in wanted]
 
 
@@ -90,10 +91,15 @@ def _unread(m: "re.Match[str]", number: int, start: int, read: Set[Tuple[str, st
 def misplaced(message: str, keys: Iterable[str] = KNOWN_KEYS, repo: Optional[tool_git.GitRepo] = None) -> List[Misplaced]:
     """Each line of `message` (the subject aside) starting with one of `keys` that git does not read as a trailer."""
     lines = message.splitlines()
-    candidates = _candidates(lines, {k.lower() for k in keys})
+    candidates = _candidates(lines, keys)
     if not candidates:
         return []
-    read, start = parsed(message, repo), block_start(lines)
+    return unread_among(lines, candidates, parsed(message, repo))
+
+
+def unread_among(lines: List[str], candidates: List[Tuple[int, "re.Match[str]"]], read: Set[Tuple[str, str]]) -> List[Misplaced]:
+    """The candidate lines git does not read as trailers, given the (key, value) pairs it read from the message."""
+    start = block_start(lines)
     return [Misplaced(CANONICAL[m.group(2).lower()], number, lines[number - 1].strip())
             for number, m in candidates if _unread(m, number, start, read)]
 
