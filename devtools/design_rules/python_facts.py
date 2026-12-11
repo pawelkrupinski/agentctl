@@ -5,6 +5,7 @@ scripts/py-quality/imports.py's (the quality report's own)."""
 from __future__ import annotations
 
 import ast
+import dataclasses
 import os
 from typing import Dict, FrozenSet, List, Optional, Set, Tuple
 
@@ -407,24 +408,48 @@ def references(tree: ast.Module, names: Dict[str, str]) -> FrozenSet[Tuple[str, 
     return frozenset(out)
 
 
-def functions(tree: ast.Module, names: Dict[str, str]) -> Tuple[Function, ...]:
-    """Every def, qualified by the classes and defs holding it."""
-    out: List[Function] = []
+def call_candidates(call: ast.Call, names: Dict[str, str], scopes: Tuple[str, ...], owner: str) -> Tuple[str, ...]:
+    """The qualified names a call not through an import may resolve to among the module's functions, nearest first: a
+    bare `f()` the defs nested in its enclosing defs, then the module's (a class body is no scope); a `self.m()` /
+    `cls.m()` its class's method; `C.m()` a top-level class's. None for any other call."""
+    head = call.func
+    if isinstance(head, ast.Name) and head.id not in names:
+        return (*(f"{scope}.{head.id}" for scope in reversed(scopes)), head.id)
+    if not (isinstance(head, ast.Attribute) and isinstance(head.value, ast.Name)) or head.value.id in names:
+        return ()
+    receiver = owner if head.value.id in ("self", "cls") and owner else head.value.id
+    return (f"{receiver}.{head.attr}",)
 
-    def visit(node: ast.AST, prefix: str) -> None:
+
+def local_call_candidates(nodes: List[ast.AST], names: Dict[str, str], scopes: Tuple[str, ...],
+                          owner: str) -> List[Tuple[str, ...]]:
+    """Each call that may name a function of the module, as `call_candidates` resolves it."""
+    return [call_candidates(n, names, scopes, owner) for n in nodes if isinstance(n, ast.Call)]
+
+
+def functions(tree: ast.Module, names: Dict[str, str]) -> Tuple[Function, ...]:
+    """Every def, qualified by the classes and defs holding it, with the module's functions it calls resolved."""
+    out: List[Tuple[Function, List[Tuple[str, ...]]]] = []
+
+    def visit(node: ast.AST, prefix: str, scopes: Tuple[str, ...], owner: str) -> None:
         for child in ast.iter_child_nodes(node):
             if isinstance(child, FUNCTIONS):
                 own = own_nodes(child)
-                out.append(Function(prefix + child.name, child.lineno, effects_of(own, names),
-                                    imported_calls(own, names), cyclomatic(own), dispatch_heads(child, names)))
-                visit(child, f"{prefix}{child.name}.")
+                name = prefix + child.name
+                out.append((Function(name, child.lineno, effects_of(own, names), imported_calls(own, names),
+                                     cyclomatic(own), dispatch_heads(child, names)),
+                            local_call_candidates(own, names, (*scopes, name), owner)))
+                visit(child, f"{name}.", (*scopes, name), owner)
             elif isinstance(child, ast.ClassDef):
-                visit(child, f"{prefix}{child.name}.")
+                visit(child, f"{prefix}{child.name}.", scopes, prefix + child.name)
             elif not isinstance(child, ast.expr):
-                visit(child, prefix)
+                visit(child, prefix, scopes, owner)
 
-    visit(tree, "")
-    return tuple(out)
+    visit(tree, "", (), "")
+    defined = {f.name for f, _ in out}
+    return tuple(dataclasses.replace(f, local_calls=frozenset(
+        found for found in (next((c for c in options if c in defined), None) for options in calls) if found))
+        for f, calls in out)
 
 
 def module(path: str, tree: ast.Module, imports: FrozenSet[str]) -> Module:

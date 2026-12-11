@@ -12,8 +12,10 @@ stateful singletons; a tool's `main()` / a page's `init()` is its composition ro
   import-io  effects run when the module is LOADED, outside any function and the main guard: module-level code does no
              IO, the root does
 
-  mixed      a FUNCTION that both performs an effect -- an injected one directly (model.INJECTED), or a call into an
-             adapter module (`tool_git.Git.here()`, a resolved import of one) -- and decides: its cyclomatic
+  mixed      a FUNCTION that both performs an effect -- an injected one directly (model.INJECTED), a call into an
+             adapter module (`tool_git.Git.here()`, a resolved import of one), or a call to a function of its own
+             module that does either, followed transitively (the owner, 2026-12-11: IO tucked into a same-file helper
+             is still reached) -- and decides: its cyclomatic
              complexity at the `mixed-cyclomatic` limit or past it (3: a loop holding a branch, two branches), less the
              branches that only DISPATCH on a pure decision's result (`counted`, below; the owner, 2026-12-04). Outside
              the adapter modules, whose functions ARE the leaves; and not a composition root (`main`, a page's
@@ -25,7 +27,7 @@ Each is a row per module (its count) or function, frozen in test/resources/desig
 may only fall."""
 from __future__ import annotations
 
-from typing import Dict, FrozenSet, Iterable, List, Tuple
+from typing import Dict, FrozenSet, Iterable, List, Sequence, Tuple
 
 from model import INJECTED, INJECTED_BY_KIND, INJECTED_BY_USE, DispatchHead, Function, Module
 from rules_table import Rules
@@ -73,13 +75,32 @@ def into_adapter(call: str, adapters: FrozenSet[str]) -> bool:
 
 
 def effectful(f: Function, adapters: FrozenSet[str]) -> bool:
+    """Whether its own body performs an effect: an injected one, or a call into an adapter module."""
     return any(f.effects.get(kind) for kind in INJECTED) or any(into_adapter(c, adapters) for c in f.calls)
+
+
+def reaching_effects(functions: Sequence[Function], adapters: FrozenSet[str]) -> FrozenSet[str]:
+    """The functions of one module performing an effect themselves or through the module's functions they call,
+    transitively (a cycle reached once): a decision over a same-file IO helper still reaches its IO (the owner,
+    2026-12-11; the Scala measure follows calls alike)."""
+    callers: Dict[str, List[str]] = {}
+    for f in functions:
+        for callee in f.local_calls:
+            callers.setdefault(callee, []).append(f.name)
+    found = {f.name for f in functions if effectful(f, adapters)}
+    todo = list(found)
+    while todo:
+        for caller in callers.get(todo.pop(), []):
+            if caller not in found:
+                found.add(caller)
+                todo.append(caller)
+    return frozenset(found)
 
 
 def counted(f: Function, adapters: FrozenSet[str], effectful_locals: FrozenSet[str]) -> int:
     """Its decisions that count: its cyclomatic complexity less the branches of each head that only DISPATCHES on a pure
     decision's result (the owner, 2026-12-04) -- its decided call no effect (an injected one, an adapter's, or a function of
-    its own module performing one: `effectful_locals`), at most one effect in each arm, and no effect since an earlier head
+    its own module reaching one: `effectful_locals`), at most one effect in each arm, and no effect since an earlier head
     (IO interleaved between decisions). Inline deciding, guards and fat arms are no head at all."""
     def is_effect(candidate: str) -> bool:
         if candidate.startswith("local:"):
@@ -107,10 +128,11 @@ def mixed_rows(m: Module, rules: Rules) -> List[Row]:
     adapters = adapter_names(rules, m.language)
     limit = rules.limit("mixed-cyclomatic")
     found: Dict[str, int] = {}
-    effectful_locals = frozenset(f.name.rsplit(".", 1)[-1] for f in m.functions if effectful(f, adapters))
+    reaching = reaching_effects(m.functions, adapters)
+    effectful_locals = frozenset(name.rsplit(".", 1)[-1] for name in reaching)
     for f in m.functions:
         decisions = counted(f, adapters, effectful_locals)
-        if f.name not in COMPOSITION_ROOTS and decisions >= limit and effectful(f, adapters):
+        if f.name not in COMPOSITION_ROOTS and decisions >= limit and f.name in reaching:
             key = f"{m.path}:{f.name}"
             found[key] = max(found.get(key, 0), decisions)
     return [("mixed", key, n) for key, n in sorted(found.items())]

@@ -51,8 +51,9 @@ class DispatchHead:
 @dataclasses.dataclass(frozen=True)
 class Function:
     """One function or method (nested ones apart, lambdas and anonymous callbacks folded into the function holding
-    them): the effects its own body performs directly, the calls it makes through an import (a dotted name for Python,
-    `tool_git.Git.here`; a resolved module path for JS/TS) and its cyclomatic complexity -- the `mixed` rule's inputs."""
+    them): the effects its own body performs directly, the same-file functions it calls, the calls it makes through an
+    import (a dotted name for Python, `tool_git.Git.here`; a resolved module path for JS/TS) and its cyclomatic
+    complexity -- the `mixed` rule's inputs."""
     name: str                        # qualified: `Class.method`, `outer.inner`
     line: int
     effects: Dict[str, int] = dataclasses.field(default_factory=lambda: {})  # kind -> occurrences in its own body
@@ -60,6 +61,8 @@ class Function:
     cyclomatic: int = 1
     # its top-level dispatch heads, in source order: the `mixed` rule's uncounted branches
     dispatch: Tuple[DispatchHead, ...] = ()
+    # the functions of its own module it calls (qualified, as `name` is): the `mixed` rule follows them (the owner, 2026-12-11)
+    local_calls: FrozenSet[str] = frozenset()
 
 
 @dataclasses.dataclass(frozen=True)
