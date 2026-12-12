@@ -29,6 +29,7 @@ MAIN_JOBS: dict[str, tuple[str, ...]] = {
     "hook:identitydrift": ("takes-drift",), "hook:e2ecorpus": ("e2e (",),
     "job:check (rest)": ("ci / test (", "integration-test (rest)"), "job:check (sbt)": ("ci / test (",),
     "job:check (identity)": ("test (worker-identity", "integration-test (identity)"), "job:drift": ("takes-drift",),
+    "job:check (area)": ("test (worker-identity", "integration-test (identity)", "integration-test (rest)", "e2e (corpus)"),
 }
 
 

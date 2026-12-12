@@ -32,6 +32,7 @@ CHECK_COVERAGE: dict[str, str] = {
     "precheck:lints": "landing:the landing check", "precheck:ratchets": "landing:the landing check",
     "job:check (rest)": "main:ci test + it rows", "job:check (sbt)": "main:ci test + it rows",
     "job:check (identity)": "main:ci test (worker-identity*), convergence",
+    "job:check (area)": "main:ci test (worker-identity*), identity convergence, itAll rows, e2e (corpus)",
     "job:drift": "main:identity-model-convergence takes-drift rows",
 }
 # OFF THE LANDING PATH, ON MAIN AFTER LANDING (the owner, 2026-12-03, on this map's verdict: 0.4-1.4 catches per 100
@@ -45,6 +46,8 @@ CHECK_COVERAGE: dict[str, str] = {
 MOVED_TO_MAIN: dict[str, str] = {key: "2026-12-03" for key in (
     "hook:snapshot", "hook:driftguards", "hook:actionlint", "hook:drift", "hook:identitydrift", "job:check (identity)",
     "job:drift")}
+# Landing jobs whose shards fold into one row (`check (identity 3/4)`, `check (area 2/2)`).
+SHARDED_JOBS = ("identity", "area")
 # Steps that are the pre-push hook's but run no check of their own (floor, plan): no row needed.
 UNCHECKED = ("job:plan", "job:preflight")
 
@@ -58,7 +61,8 @@ def coverage_key(level: str, source: str, check: str) -> str:
         return f"precheck:{check}"
     if "takes-drift" in check:
         return "job:drift"
-    return "job:" + (check.split(" ")[0] + " (identity)" if check.startswith("check (identity") else check)
+    folded = next((f"check ({name})" for name in SHARDED_JOBS if check.startswith(f"check ({name}")), check)
+    return "job:" + folded
 
 
 def covered_by(key: str) -> Optional[str]:

@@ -409,6 +409,11 @@ class CoverageTest(unittest.TestCase):
             self.assertRegex(value, r"^(main:|landing:|none)", key)
         self.assertEqual(A.coverage_key("step", "hook", "sbt"), "hook:sbt")
         self.assertEqual(A.coverage_key("job", "gh", "check (identity 3/4)"), "job:check (identity)")
+        self.assertEqual(A.coverage_key("job", "gh", "check (area)"), "job:check (area)")
+        self.assertEqual(A.coverage_key("job", "gh", "check (area 2/2)"), "job:check (area)")
+        self.assertTrue(A.CHECK_COVERAGE["job:check (area)"].startswith("main:"), "area is mapped to Main")
+        self.assertNotIn("job:check (area)", A.MOVED_TO_MAIN, "area runs before landing")
+        self.assertIn("e2e (corpus)", A.MAIN_JOBS["job:check (area)"])
         self.assertEqual(A.coverage_key("job", "gh", "leg (poland) / takes-drift-2 (poland)"), "job:drift")
 
 
