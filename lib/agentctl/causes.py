@@ -56,7 +56,7 @@ PROJECTED_CAUSE = {"queued": "submitted", "checking": "check-running", "checked"
 # the cause of a held change's reminder (a self-move: changelap.py's laps), by its hold's kind (policy.py HOLDS)
 HOLD_CAUSE = {"trees": "check-slot", "starting": "check-slot", "governor": "check-slot", "older-batch": "check-slot",
               "push": "lock-wait", "retry": "check-failed-infra", "regen": "regen-hold", "stacked": "overlap-hold", "released": "overlap-hold",
-              "overlap": "overlap-hold", "verify": "overlap-hold", "batch": "batch", "backlog-batch": "batch",
+              "overlap": "overlap-hold", "verify": "verify-hold", "batch": "batch", "backlog-batch": "batch",
               "push-batch": "batch"}
 
 # A RED'S MOVE SAYS WHY (causes.py): a caller's `cause=` names it; else the red machine's own states are the reasons

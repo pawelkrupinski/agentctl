@@ -35,6 +35,10 @@ class StoreCauseTest(unittest.TestCase):
         self.st.transition("change", "c1", "queued", self.it["version"], event={"cause": "verify-hold", "text": "held"})
         self.assertEqual(self.rows()[-1]["cause"], "verify-hold")
 
+    def test_a_held_change_s_reminder_names_a_verify_hold_apart_from_a_file_overlap(self):
+        self.assertEqual(A.hold_attribution({"kind": "verify", "blocker": "c0"}), {"cause": "verify-hold", "detail": "c0"})
+        self.assertEqual(A.hold_attribution({"kind": "overlap", "blocker": "c0"})["cause"], "overlap-hold")
+
     def test_a_move_writes_actor_cause_and_detail(self):
         self.st.transition("change", "c1", "checking", self.it["version"],
                            event={"text": "x", "cause": "check-running", "actor": "reconciler", "detail": "tree 2"})
