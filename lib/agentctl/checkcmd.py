@@ -39,19 +39,27 @@ def _synced(a: argparse.Namespace, t: float, log: CheckLog, source: CheckRunSour
             + (f", {said['pending']} run(s) left: run again to go on" if said["pending"] else ""))
 
 
-def _shown(a: argparse.Namespace, t: float, records: list[CheckRec]) -> str:
-    """The view asked for: the verdict table (--verdict) or the per-check statistics, as text, TSV or JSON."""
-    since = t - a.since if a.since else 0.0
-    if a.verdict:
-        rep = verdict(records, since, t)
-        return render_check_json(rep) if a.json else render_verdict(rep)
-    if getattr(a, "type", "check") == "precheck":
-        steps = step_report(records, since, "precheck")
-        return render_check_json(steps) if a.json else render_steps_text("precheck steps", steps)
+def _steps_shown(a: argparse.Namespace, since: float, records: list[CheckRec]) -> str:
+    """`--type precheck`: the fast precheck's steps."""
+    steps = step_report(records, since, "precheck")
+    return render_check_json(steps) if a.json else render_steps_text("precheck steps", steps)
+
+
+def _checks_shown(a: argparse.Namespace, since: float, records: list[CheckRec]) -> str:
+    """The per-check statistics as JSON, TSV or text (the text ends with the hook's steps)."""
     rep = check_report(records, since, steps=a.steps)
     if a.json or a.tsv:
         return render_check_json(rep) if a.json else render_check_tsv(rep).rstrip("\n")
     return "\n".join([render_check_text(rep), "", render_steps_text("hook steps", step_report(records, since, "hook"))])
+
+
+def _shown(a: argparse.Namespace, t: float, records: list[CheckRec]) -> str:
+    """The view asked for: the verdict table (--verdict), the precheck's steps or the per-check statistics."""
+    since = t - a.since if a.since else 0.0
+    if a.verdict:
+        rep = verdict(records, since, t)
+        return render_check_json(rep) if a.json else render_verdict(rep)
+    return (_steps_shown if getattr(a, "type", "check") == "precheck" else _checks_shown)(a, since, records)
 
 
 def _records(a: argparse.Namespace, log: CheckLog, store: LogStore, say: Callable[[str], Any]) -> list[CheckRec]:
