@@ -6,7 +6,7 @@ from agentctl.checkanalyze import analyze_check, analyze_queue
 from agentctl.clock import Clock
 from agentctl.timelinecmd import cmd_analyze, cmd_history
 
-ONLINE_ANALYSES = {"check": analyze_check, "queue": analyze_queue}
+ONLINE_ANALYSES = {"check": analyze_check, "precheck": analyze_check, "queue": analyze_queue}
 
 
 def timeline_handlers(store: Any, clock: Clock) -> dict[str, Callable[[Any], int]]:

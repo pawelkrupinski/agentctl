@@ -113,6 +113,27 @@ def top_refusers(rep: dict[str, Any], k: int = 3, min_n: int = 5) -> list[tuple[
     return [(n, r["real_red"], r["real_red_rate"]) for n, r in ranked[:k]]
 
 
+def step_report(records: list[CheckRec], since: float, source: str) -> dict[str, dict[str, Any]]:
+    """Per step of one `source` (`precheck`: the fast precheck's steps, `hook`: the pre-push hook's), over the records ended
+    at or after `since`: {step: {n, p50, p90, total_s, red}}, by total seconds, the largest first. A hook step overlaps its
+    job's time and its siblings' (the hook runs some in parallel)."""
+    rows = _grouped([r for r in records if r.get("source") == source and r.get("duration_s") is not None
+                     and float(r.get("end") or r.get("start") or 0) >= since], lambda r: r["check"])
+    out = {}
+    for name, rs in rows.items():
+        d = _dist([float(r["duration_s"]) for r in rs])
+        out[name] = {"n": d["n"], "p50": d["p50"], "p90": d["p90"], "total_s": d["total"],
+                     "red": sum(r["outcome"] in CHECK_REDS for r in rs)}
+    return dict(sorted(out.items(), key=lambda kv: -kv[1]["total_s"]))
+
+
+def render_steps_text(title: str, steps: dict[str, dict[str, Any]]) -> str:
+    """`<title> (step  n  p50  p90  total  red)`, one line per step."""
+    out = [f"{title} (step  n  p50  p90  total  red):"]
+    out += [f"  {name}  {r['n']}  {hum(r['p50'])}  {hum(r['p90'])}  {hum(r['total_s'])}  {r['red']}" for name, r in steps.items()]
+    return "\n".join(out)
+
+
 def _pc(x: float) -> str:
     return f"{x:.0%}"
 

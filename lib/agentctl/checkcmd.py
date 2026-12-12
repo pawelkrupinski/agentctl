@@ -1,4 +1,4 @@
-# agentctl, part `checkcmd`: `agentctl analyze --type check` -- sync the check history from GitHub and the laptop's precheck logs into the check log, then show its statistics or, with --verdict, which checks find bugs
+# agentctl, part `checkcmd`: `agentctl analyze --type check|precheck` -- sync the check history from GitHub and the laptop's precheck logs into the check log, then show its statistics or, with --verdict, which checks find bugs
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 #
 # COMPLETE FROM (what each source holds, read 2026-12-03): GitHub's runs and jobs of precommit-check.yml, identity-takes.yml,
@@ -15,7 +15,7 @@ from agentctl.checklog import CheckLog
 from agentctl.checkrecord import CheckRec
 from agentctl.checksync import CheckRunSource, check_sync
 from agentctl.checkverdict import render_verdict, verdict
-from agentctl.checkview import check_report, render_check_json, render_check_text, render_check_tsv
+from agentctl.checkview import check_report, render_check_json, render_check_text, render_check_tsv, render_steps_text, step_report
 from agentctl.paths import scratch, state_root
 
 
@@ -45,8 +45,13 @@ def _shown(a: argparse.Namespace, t: float, records: list[CheckRec]) -> str:
     if a.verdict:
         rep = verdict(records, since, t)
         return render_check_json(rep) if a.json else render_verdict(rep)
+    if getattr(a, "type", "check") == "precheck":
+        steps = step_report(records, since, "precheck")
+        return render_check_json(steps) if a.json else render_steps_text("precheck steps", steps)
     rep = check_report(records, since, steps=a.steps)
-    return render_check_json(rep) if a.json else render_check_tsv(rep).rstrip("\n") if a.tsv else render_check_text(rep)
+    if a.json or a.tsv:
+        return render_check_json(rep) if a.json else render_check_tsv(rep).rstrip("\n")
+    return "\n".join([render_check_text(rep), "", render_steps_text("hook steps", step_report(records, since, "hook"))])
 
 
 def _records(a: argparse.Namespace, log: CheckLog, store: LogStore, say: Callable[[str], Any]) -> list[CheckRec]:

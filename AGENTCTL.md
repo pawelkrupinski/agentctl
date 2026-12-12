@@ -3446,6 +3446,15 @@ master (`ssh monitoring-1 curl`, only while `ssh -O check` finds one: never a fr
 syncs, ships, then reads the stored events (`--source auto|logs|local`; auto falls back to the local log), so the CLI and
 the Grafana board "agentctl checks" count the same lines. A precheck's records ship as it ends.
 
+### analyze --type precheck, and the hook steps of --type check (2026-12-12)
+
+`agentctl analyze --type precheck [--since 7d] [--no-sync] [--json]` prints, per fast-precheck step (rebase, rules, gates, compile,
+ratchets, lints, scripttests, tree), `n  p50  p90  total  red` over the window, by total time; `--type check` ends with the same table
+for the pre-push hook's steps (`hook steps`; they overlap their job and each other). Both read records already kept: the precheck's
+`precheck <step> PASS|FAIL (N s)` lines (recorded as each precheck ends, `landprecheck.py`) and the hook's `pre-push STEP <step>
+START|END` markers or `pre-push <step> ok (Ns)` lines (the sync, `checksync.py`). Code: checkview.py `step_report`; tests:
+`tests/test_checkstats.py` StepTimesTest. A SKIPped step is not recorded.
+
 ### analyze --type queue: the queue's waiting, online (2026-12-03)
 
 `agentctl analyze --type queue [--since 7d] [--source auto|logs|local] [--json]` ships, then prints: every CLOSED state segment of a

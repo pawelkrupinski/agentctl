@@ -182,6 +182,38 @@ class ViewTest(unittest.TestCase):
         self.assertIn("real refusers", A.render_check_text(rep))
 
 
+class StepTimesTest(unittest.TestCase):
+    """The per-step time of the landing path: the precheck's steps and the pre-push hook's (the next landing-speed lane's input)."""
+    def recs(self):
+        pre = [{**rec(f"p{i}:{n}", n, o, 1000 + i, dur=d, queue=None), "source": "precheck", "workflow": "precheck"}
+               for i, (n, o, d) in enumerate([("lints", "pass", 60.0), ("lints", "pass", 100.0), ("lints", "red_test", 300.0),
+                                              ("rules", "pass", 3.0)])]
+        hook = [{**rec(f"h{i}", "sbt", "pass", 2000 + i, dur=d, queue=None, level="step"), "source": "hook"} for i, d in enumerate((200.0, 400.0))]
+        return pre + hook + [{**rec("g", "check (sbt)", "pass", 2000), "source": "gh"}]
+
+    def test_a_step_view_gives_n_p50_p90_total_and_reds_per_step_of_one_source(self):
+        pre = A.step_report(self.recs(), 0.0, "precheck")
+        self.assertEqual(pre["lints"], {"n": 3, "p50": 100.0, "p90": 300.0, "total_s": 460.0, "red": 1})
+        self.assertEqual(list(pre), ["lints", "rules"], "by total seconds, largest first")
+        self.assertEqual(A.step_report(self.recs(), 0.0, "hook")["sbt"]["total_s"], 600.0)
+        self.assertEqual(A.step_report(self.recs(), 2500.0, "precheck"), {}, "the window cuts")
+
+    def test_analyze_type_precheck_prints_the_precheck_steps_and_check_adds_the_hook_steps(self):
+        log = A.InMemoryCheckLog()
+        log.append(self.recs())
+        a = argparse.Namespace(since=0, backfill_days=0, no_sync=True, steps=False, verdict=False, json=False, tsv=False,
+                               source="local", type="precheck")
+        out = []
+        A.cmd_check_analyze(a, lambda: 1796300000.0, log, source(), lambda s: None, "sync", say=out.append)
+        self.assertIn("precheck steps", out[-1])
+        self.assertIn("lints  3  1.7m  5.0m  7.7m", out[-1])
+        a.type = "check"
+        out.clear()
+        A.cmd_check_analyze(a, lambda: 1796300000.0, log, source(), lambda s: None, "sync", say=out.append)
+        self.assertIn("hook steps", out[-1])
+        self.assertIn("sbt  2", out[-1])
+
+
 class CommandTest(unittest.TestCase):
     def test_analyze_syncs_then_reports_and_a_no_sync_run_only_reads(self):
         log = A.InMemoryCheckLog()

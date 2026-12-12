@@ -151,8 +151,9 @@ def add_timeline_commands(sub: Any) -> None:
     an = sub.add_parser("analyze", help="the queue's time sinks: time per state, variants, rework, refusals, waiting "
                                         "by cause, throughput, outliers, attribution coverage")
     an.add_argument("--since", type=parse_since, default=parse_since("7d"), help="a window (7d, 36h; 0: all)")
-    an.add_argument("--type", default="change", choices=(*ANALYZE_TYPES, "check", "queue"),
+    an.add_argument("--type", default="change", choices=(*ANALYZE_TYPES, "check", "precheck", "queue"),
                     help="`check`: every check's timings, reds, flakes and infra (GitHub's runs and the precheck logs); "
+                         "`precheck`: p50/p90 and total time per step of the fast precheck (rebase, rules, gates, compile, ...); "
                          "`queue`: lead time, time per state and waiting cause, the queue now (VictoriaLogs, else the store)")
     an.add_argument("--sync-days", dest="backfill_days", type=int, default=0, metavar="N",
                     help="--type check: read GitHub N days back (default: --since); run again to go on past the budget")
@@ -161,7 +162,7 @@ def add_timeline_commands(sub: Any) -> None:
     an.add_argument("--no-sync", action="store_true", help="--type check: show the check log as it is")
     an.add_argument("--verdict", action="store_true", help="--type check: per check, catches per 100 changes, flake rate, "
                     "Main reds and silent escapes a week if removed, hours a week, and what to do with it")
-    an.add_argument("--steps", action="store_true", help="--type check: also the pre-push steps of failed jobs")
+    an.add_argument("--steps", action="store_true", help="--type check: also the pre-push steps as rows of the check table (the hook steps section is always shown)")
     fmt = an.add_mutually_exclusive_group()
     fmt.add_argument("--json", action="store_true")
     fmt.add_argument("--tsv", action="store_true", help="every state segment as a TSV row")

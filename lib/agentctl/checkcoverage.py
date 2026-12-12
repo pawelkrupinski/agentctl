@@ -24,7 +24,7 @@ CHECK_COVERAGE: dict[str, str] = {
     "hook:e2ecorpus": "main:ci e2e rows",
     "hook:jsquality": "none", "hook:pyquality": "none", "hook:mobilequality": "none", "hook:configquality": "none",
     "hook:nosync": "none", "hook:shellgate": "none", "hook:shellcheck": "none", "hook:stampcarry": "none",
-    "hook:catalogue": "none", "hook:allowlists": "none", "hook:puremove": "none", "hook:newchecks": "none",
+    "hook:catalogue": "none", "hook:docrefs": "none", "hook:allowlists": "none", "hook:puremove": "none", "hook:newchecks": "none",
     "hook:schedules": "none", "hook:dashboards": "none", "hook:metricalerts": "none", "hook:judgements": "none",
     "hook:flipbacklog": "none", "hook:ios": "none", "hook:estimates": "none",
     "hook:scripttests": "none: tool-self-tests.yml runs them, but it is no gate row",
