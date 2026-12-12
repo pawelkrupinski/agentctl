@@ -25,6 +25,7 @@ CAUSES = {
     "gate-red": "a red gate run holds it (or let it go when green)",
     "main-moved": "main moved under it: checked again or verified on the new main",
     "overlap-hold": "another open change touching the same files holds it",
+    "verify-hold": "its push waits for an older change's combined-tree verification (an order, not a shared file)",
     "regen-hold": "held for a generated file's regeneration",
     "lock-wait": "it waited on a lock (the landing lock, a land hold, a push in flight)",
     "batch": "a push or backlog batch took it, or went on without it",

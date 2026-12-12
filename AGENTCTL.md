@@ -3330,11 +3330,13 @@ agentctl analyze [--since 7d] [--type change] [--json|--tsv]  # time per state, 
 
 Every event carries `actor` (who: `reconciler`, `agent:<name>`, `session:<id>`, `owner`, `cli:<cmd>`; actors.py, stamped
 by CurrentStore at the composition root), `cause` (why: ONE word of the closed enum `causes.CAUSES` -- `submitted`,
-`check-running`, `check-failed-test|infra`, `gate-red`, `main-moved`, `overlap-hold`, `regen-hold`, `lock-wait`, `batch`,
+`check-running`, `check-failed-test|infra`, `gate-red`, `main-moved`, `overlap-hold`, `verify-hold`, `regen-hold`, `lock-wait`, `batch`,
 `no-longer-applies`, `policy`, `superseded`, `agent`, `owner`, `timeout`, `ci-verdict`, `red-fix`, `probe`, ...) and a
 short `detail`. `Store.transition` REFUSES a move between two states without a cause (MissingCause: a programming
 error; tests/test_causes.py checks every call site); a reminder (self-move) may carry one -- a held change's reminder
-carries its hold kind's (`HOLD_CAUSE`). A store older than the columns migrates in place (old rows NULL); a client older
+carries its hold kind's (`HOLD_CAUSE`). `verify-hold` (2026-12-12) is a checked change's push waiting for an older
+change's combined-tree verification, an ORDER: it was `overlap-hold` (a shared file) before, which made 3 days' 9.6 h of
+`checked: overlap-hold` read as file overlaps when none of its 42 laps was one. A store older than the columns migrates in place (old rows NULL); a client older
 than them is written `unattributed` (eventrows.legacy_cause). Creating an item writes its OPENING event (`<type>.<state>`, from
 no state: a change's queue entry, a condition's open, a watch's start). A reject's cause is THE reject classifier's
 (`causes.reject_cause`, ci-why's own infra signatures), its class (infra | test | policy) the event's detail.
