@@ -2493,6 +2493,10 @@ tick 5 real min, 20 seeds). Baseline: today 8.24 / 17, today-real 64.6 / 128, 72
    before their base landed). THE TRAIN (every verify round on the longest chain's tip, pushes in train order): today
    8.20 / 17, today-real 68.9 / 129, 1747 verify rounds; train order alone 64.9 / 135. Each displaces the push batch
    (175 -> 57-101 batch verifications), which already verifies up to 4 changes in one round.
+   Re-tried 2026-12-12 as EXACT-TIP speculation (a held entry verified on the checking batch's tip), built and measured
+   on the simulator over 12-09..12, 160 runs: lead mean 33.8 -> 32.8 ticks, p50 28 -> 28, p90 66 -> 64; better in 87
+   runs, worse in 73; I4 seeds 4 -> 3, 2 of them new; 1623 extra speculative rounds to save 357. Not shipped, by the
+   owner's decision (2026-12-12): do not retry. The code is kept as the tag `experiment/speculative-verify`.
 3. PUSH HOLDS: holding a younger push only behind a verification RUNNING (not one still queued for a tree): today
    8.24 -> 7.80 / 17, but today-real 64.6 -> 68.2, 2042 verify rounds -- each extra push moves main under the
    checked changes. Rejected; the holds stand.
