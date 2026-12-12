@@ -7,6 +7,8 @@ from agentctl.changekind import facts_tick
 from agentctl.batchselect import batch_holds
 from agentctl.queuekinds import classified_queue
 from agentctl.queuechangepass import ChangePass
+from agentctl.entrychecks import spawn_speculation
+from agentctl.speculationtick import tick_speculations
 
 
 def tick_changes(repo: str, d: str, clock: Any, st: Any, *, behind_said: dict[Any, Any], identity_known: dict[Any, Any],
@@ -41,4 +43,5 @@ def tick_changes(repo: str, d: str, clock: Any, st: Any, *, behind_said: dict[An
                               behind_said=behind_said, identity_known=identity_known, missing_row_said=missing_row_said,
                               overlap_known=overlap_known, policy_said=policy_said, production=production, runs=runs,
                               tick_facts=tick_facts, inbox=inbox).entries(queue.newest)
-        return did
+        # THE SPECULATIVE VERIFICATION (speculation.py) last: a tree the two passes left free goes to a held change
+        return did + tick_speculations(repo, d, st, t, todo, kinds, spawn=spawn_speculation)

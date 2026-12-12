@@ -130,6 +130,9 @@ def add_waiting(sub: Subparsers) -> None:
                                        "(the processor starts it; the processor pushes)")
     wgk.add_argument("entry")
     wgk.add_argument("--repo")
+    wgs.add_parser("speculate", help="one held checked change's speculative verification on the tip of the batch it "
+                                     "waits for (the processor starts it)").add_argument("entry")
+    wgs.choices["speculate"].add_argument("--repo")
     wga = wgs.add_parser("await", help="wait for one change on `waiting` to land, then watch (land's own wait, resumed "
                                        "after a restart on new code)")
     wga.add_argument("entry")

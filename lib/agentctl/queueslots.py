@@ -87,8 +87,10 @@ def check_tree(repo, i, sha):
     return tree
 
 
-def entry_owned(eid: str) -> Owned:
-    return Owned("check", eid, ["waiting", "check", eid])
+def entry_owned(eid: str, verb: str = "check") -> Owned:
+    """The process record of change eid's executor, `waiting <verb> <id>` (check: its checks; speculate: its
+    speculative verification, speculationround.py)."""
+    return Owned("check", eid, ["waiting", verb, eid])
 
 
 # THE TICK DRIVES CHANGES (design §5.1, phase 1 step 6). A change item's state is written ONLY by set_change: the store

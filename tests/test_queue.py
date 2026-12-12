@@ -174,18 +174,46 @@ class QueueTest(WaitingTest):
     def test_a_solo_change_waits_while_the_batch_checks_and_lands_after_it(self):
         """2026-10-30: batch #4 passed its 45-min check, but a solo change had pushed meanwhile, so it was assembled
         again; then the change tick took its freed check tree for another change: the batch never landed. While the
-        batch is open, a checked change does not push, and no change takes a tree the batch needs."""
+        batch is open, a checked change does not push, and no change takes a tree the batch needs. (Its speculative
+        verification on the batch's tip is started, and never ends here: after the batch, the change goes today's way.)"""
+        d, eb, specs, tick = self.solo_change_behind_a_checking_batch()
+        self.assertEqual(specs, [eb], "verified speculatively on the checking batch's tip (its round never runs here)")
+        tick()  # b: main moved by the batch, no file overlap: its combined tree verified, then pushed
+        self.assertEqual((self.entry_of(d, eb)["status"], self.entry_of(d, eb)["verify"]), ("queued", True))
+        case_check_entry(self.r.path, eb, *on_clock(self.clock))
+        tick()
+        self.assertEqual(self.entry_of(d, eb)["status"], "landed")
+
+    def test_a_solo_change_verified_on_the_batch_s_tip_pushes_when_the_batch_lands_as_checked(self):
+        """THE SPECULATIVE VERIFICATION (speculation.py; the owner, 2026-12-12): the change held behind the checking
+        batch is verified on the batch's tip while the batch checks; the batch lands exactly as checked, so main IS that
+        tip, and the change pushes at the next tick with no round of its own after the batch."""
+        d, eb, specs, tick = self.solo_change_behind_a_checking_batch(speculate=True)
+        self.assertEqual(specs, [eb])
+        did, _started = tick()
+        e = self.entry_of(d, eb)
+        self.assertEqual(e["status"], "landed", did)
+        self.assertIn("verified speculatively on batch", e.get("checked_where") or "")
+        self.assertEqual(self.remote_log()[0], "b: solo", "pushed on main, which is the batch's tip")
+
+    def solo_change_behind_a_checking_batch(self, speculate=False):
+        """A batch of change a checking; solo change b checked meanwhile, its push held behind it -- its speculative
+        verification run (speculate) or only started -- then the batch pushed, landing a. (d, b's id, the changes whose
+        speculation the ticks started, the tick: (lines, executors started))."""
         def entry(eid):
             return A.ChangeRecords(A.process_store(), d).get(eid)
 
+        specs = []
+
         def tick():
             started = []
-            saved = A.spawn_executor
+            saved = A.spawn_executor, A.spawn_speculation
             A.spawn_executor = lambda repo, d_, eid: started.append(eid)
+            A.spawn_speculation = lambda repo, d_, eid: specs.append(eid)
             try:
                 return case_tick(self.r.path, d, *on_clock(self.clock)), started
             finally:
-                A.spawn_executor = saved
+                A.spawn_executor, A.spawn_speculation = saved
         d, _c, _w = A.waiting_state(self.r.path)
         self.reds = {"7"}
         wa, _ = self.agent("a", "web/src/main/A.scala", "a\n", msg="a: waits")
@@ -206,6 +234,11 @@ class QueueTest(WaitingTest):
         self.assertIn(f"{eb}: its push waits for batch", " ".join(did))
         self.assertEqual(entry(eb)["status"], "checked", "no solo push under the checking batch")
         self.assertEqual(self.remote_log()[0], "the hook's plans")
+        if speculate:
+            ctx = case_context()
+            A.speculate_entry(self.r.path, eb, *on_clock(self.clock), machine=ctx.machine, inbox=ctx.inbox)
+            self.assertEqual(A.speculation_of(A.process_store().item("change", eb))["state"], "passed")
+            self.assertEqual(entry(eb)["status"], "checked", "a speculation decides nothing by itself")
         st = A.process_store()
         bt = self.batch()
         st.transition("batch", bt["id"], "pushing", bt["version"], event={"cause": "agent"})  # passed: its tree is about to be pushed from
@@ -216,13 +249,10 @@ class QueueTest(WaitingTest):
         self.drive()  # the batch pushes
         self.assertEqual(entry(ea)["status"], "landed")
         self.assertEqual(self.remote_log()[0], "a: waits", "the batch first")
-        _did, started = tick()
-        self.assertIn(ec, started, "the batch landed: changes go again")
-        tick()  # b: main moved by the batch, no file overlap: its combined tree verified, then pushed
-        self.assertEqual((entry(eb)["status"], entry(eb)["verify"]), ("queued", True))
-        case_check_entry(self.r.path, eb, *on_clock(self.clock))
-        tick()
-        self.assertEqual(entry(eb)["status"], "landed")
+        if not speculate:
+            _did, started = tick()
+            self.assertIn(ec, started, "the batch landed: changes go again")
+        return d, eb, specs, tick
 
     def test_a_younger_change_never_pushes_under_an_older_ones_combined_tree_verification(self):
         """2026-11-16, workermem: fully checked by 09:15, then verified FOUR times (09:24, 09:36, 09:58, 10:10), each

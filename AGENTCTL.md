@@ -1989,6 +1989,28 @@ The reconciler then takes it, a step per tick:
   land ...`), `land status` prints it, and its `checked` deadline laps quietly while the hold is live (queuepush.py
   `push_checked`, `lap_change_deadline`). Tests: `tests/test_backlog_batch.py` PushBatchTest
   `test_a_fix_of_an_open_red_outside_the_gate_*` (the 2026-11-19 queue replayed), `test_a_checked_change_*`.
+- **THE SPECULATIVE VERIFICATION (the owner, 2026-12-12: approved; speculation.py, speculationtick.py,
+  speculationround.py).** A checked change whose push waits for batch #N (checking), which it is not in, owed a verify
+  round on main once the batch landed: 2026-12-09..12 had 36 such holds (14.5 h), 27 of them behind a batch that landed
+  whole. Now, while the batch checks, the change is verified on the batch's TIP -- one round in a check tree the tick's
+  push and check passes left free (`waiting speculate <id>`, holding the change's check lease; its check branch and
+  records are a copy's, `<id>-speculative`, never the change's own), at most `SPECULATIONS_IN_FLIGHT` (1) at once and ONE
+  per change and tip, never for a red fix or a batch member, only while the batch is `checking` (not assembling,
+  bisecting, pushing or a red pre-check). Its verdict goes on the change's item (`speculation`: running, passed, failed
+  or void), never its state. It counts ONLY when the batch landed exactly as speculated: at the push (under the landing
+  lock) main must BE the tip it verified -- batchpush.py pushes a batch's tip as checked, or assembles it again -- and
+  the change's own commits the ones verified (`head_of`); then the change is verified on main as its verify round
+  would have left it and pushes at once (`verified speculatively on batch <id>'s tip`). Anything else (the batch
+  shrank, failed, bisected, was assembled again, main moved otherwise; the round failed or was void) and it is
+  dropped: today's way, rebased onto main with its verdict kept or a round. A round still running on exactly that main
+  is waited for (hold `speculative`, the round it would owe anyway); it is never put in a push batch meanwhile. A dead
+  round's record is reaped after 2 min without its executor. WHY THE OLD REJECTION DOES NOT APPLY (Landing latency,
+  rejected 2 below): stacking verified each held change on the PREVIOUS ROUND'S tip, a chain whose bases mostly never
+  landed (2516 rounds for 722); this stands only on a batch's own tip, the one tree the queue already pushes whole, and
+  the cap keeps a failing batch from burning the runners. Replayed (tests/fixtures/landing-replay-12-09.json, 4 days x
+  40 seeds, the real round lengths `queue_sim.REAL_ROUNDS`, a tick 5 min): arrival -> LANDED mean / p50 / p90 33.8 / 28 / 66 -> 32.8 / 28 / 64 ticks, verify rounds 3412 -> 3055, but 1623 speculative rounds (4.5 per verify round saved; all rounds 19380 -> 20314), I4 in 3 seeds (2 new) against 4. NOT SHIPPED (2026-12-12): within the seeds' noise (the 20-seed variants -- two free trees, push batches only, both -- 31.7-33.1 against 32.1) and dearer in runners; kept on branch `speculative-verify`. Tests:
+  `tests/test_speculation.py`, `tests/test_queue_sim.py` SpeculativeVerificationTest and its mutation (a speculation
+  adopted on another main breaks an invariant).
 - **ONE CLASSIFIER: A CHANGE'S KIND (the owner, 2026-11-19: "fix that structurally"; changekind.py).** 08010c sat
   because "what kind of change is this" was decided ad hoc in a dozen places that disagreed. Now ONE function,
   `classify_change`, reads a change (its entry, or its item's data) against the QUEUE FACTS (`queue_facts`: the gate's
@@ -2488,7 +2510,9 @@ tick 5 real min, 20 seeds). Baseline: today 8.24 / 17, today-real 64.6 / 128, 72
    it never applies -- 150 of the day's 151 commits on main select `sbt` (every script, workflow and .claude change
    does: its lint specs read them), and no finer read set (per spec, per compile) is declared, so nothing narrower is
    provably equivalent. docs-only moves select nothing but are rare.
-2. SPECULATIVE STACKING (merge-queue style): rejected, it costs more than it saves. A held checked change verified on
+2. SPECULATIVE STACKING (merge-queue style): rejected, it costs more than it saves. (REOPENED in its narrow form on
+   2026-12-12: one round on a CHECKING BATCH's own tip, counted only when the batch lands exactly as speculated -- THE
+   SPECULATIVE VERIFICATION, above.) A held checked change verified on
    top of the older verification's tip: today-real 89.5 / 148, 2516 verify rounds (stacked rounds mostly invalidated
    before their base landed). THE TRAIN (every verify round on the longest chain's tip, pushes in train order): today
    8.20 / 17, today-real 68.9 / 129, 1747 verify rounds; train order alone 64.9 / 135. Each displaces the push batch

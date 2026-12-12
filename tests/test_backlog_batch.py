@@ -280,8 +280,10 @@ class PushBatchTest(test_queue.QueueTest):
         super().setUp()
         self.clock = lagging_clock()  # ticks and checkers on ONE clock, the wall's lag never mixed in (fake_clock.py)
         self.d = A.waiting_state(self.r.path)[0]
-        for name in ("spawn_executor", "spawn_batch_executor"):
+        for name in ("spawn_executor", "spawn_batch_executor", "spawn_speculation"):
             self.addCleanup(setattr, A, name, getattr(A, name))
+        A.spawn_speculation = lambda repo, d_, eid: A.speculate_entry(repo, eid, *on_clock(self.clock),
+                                                                      machine=case_context().machine, inbox=case_context().inbox)
         A.spawn_executor = lambda repo, d_, eid: case_check_entry(repo, eid, *on_clock(self.clock))  # the executors run in-process
         A.spawn_batch_executor = lambda repo, d_, bid: A.check_batch(repo, bid, *on_clock(self.clock), 
                 machine=case_context().machine, runs=case_context().runs, inbox=case_context().inbox)
@@ -483,6 +485,7 @@ class PushBatchTest(test_queue.QueueTest):
         self.assertNotIn(ef, A.current_batch(A.process_store(), self.d)["data"]["members"])
 
     def test_a_change_checked_while_a_push_batch_verifies_joins_the_next_one(self):
+        A.spawn_speculation = lambda repo, d_, eid: None  # no speculative verification runs: the push batch after it
         ea = self.checked("a", "web/src/main/A.scala")
         eb = self.checked("b", "worker/src/main/B.scala")
         self.main_moves()

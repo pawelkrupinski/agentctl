@@ -12,6 +12,9 @@ from agentctl.queue import (
 from agentctl.queuerecheck import own_diff_changed, read_overlap, recheck_logged, recheck_reason
 from agentctl.waiting import already_landed
 from agentctl.treerebase import generated_round, rebase_in_tree
+from agentctl.core import git
+from agentctl.waitingdir import ChangeRecords
+from agentctl.speculation import speculation_adopted, speculation_of, speculation_standing
 
 
 class PlanReads(Protocol):
@@ -40,11 +43,29 @@ class ChangeRebase:
         return self.plan.guarded(self._onto, moved)
 
     def _onto(self, moved: str) -> Optional[str]:
+        if moved != self.base and self._speculated(moved):
+            return self._combined_tree_verified()
         if moved != self.base:
             return self._rebased(moved)
         if self.e.get("checked_mode") == VERIFY_MODE:
             return self._combined_tree_verified()
         return None
+
+    def _speculated(self, moved: str) -> bool:
+        """THE SPECULATIVE VERIFICATION adopted (speculation.py): it passed on exactly `moved` -- the batch's tip, landed
+        as checked -- for exactly this change's commits, so the change is verified on main as a verify round would
+        leave it, its tree at the verified tip. Anything else: False, and the change goes today's way."""
+        e = self.e
+        spec = speculation_of(self.st.item("change", e["id"]))
+        if speculation_standing(e, spec, moved, alive=False) != "adopt" or spec is None:
+            return False
+        e.update(speculation_adopted(e, spec, VERIFY_MODE))
+        self.base, self.head, self.full_base = moved, spec["tip"], e["full_base"]
+        git(self.tree, "checkout", "-q", "--force", "--detach", self.head)
+        ChangeRecords(self.st, self.d).save(e)
+        wlog(self.d, f"{e['id']}: main is batch {spec.get('batch')}'s tip {moved[:10]}, as speculated: its speculative "
+                     "verification stands, pushed without a round")
+        return True
 
     def _rebased(self, moved: str) -> Optional[str]:
         conflicts: list[str] = []  # no regen command under the landing lock: a generated file's conflict is a new round's

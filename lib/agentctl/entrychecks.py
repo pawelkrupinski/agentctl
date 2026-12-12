@@ -13,10 +13,15 @@ from agentctl.runnerwait import RunnerWaitAlert
 from agentctl.ports import InboxSink
 
 
-def spawn_executor(repo, d, eid):
+def spawn_executor(repo: str, d: str, eid: str) -> None:
     """`agentctl waiting check <eid>`, detached: the change's checks (check_entry)."""
     spawn_tool(["waiting", "check", eid, "--repo", repo], os.path.join(d, "processor.log"), cwd=repo, env=detached_env(repo))
     time.sleep(1)  # it takes its tree slot before the next looks  # wall: waits on and times real processes and threads
+
+
+def spawn_speculation(repo: str, d: str, eid: str) -> None:
+    """`agentctl waiting speculate <eid>`, detached: the change's speculative verification (speculationround.py)."""
+    spawn_tool(["waiting", "speculate", eid, "--repo", repo], os.path.join(d, "processor.log"), cwd=repo, env=detached_env(repo))
 
 
 def checks_here():

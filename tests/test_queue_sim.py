@@ -537,6 +537,33 @@ class EscalationsTest(unittest.TestCase):
                       "print(p())'` over it")
 
 
+class SpeculativeVerificationTest(unittest.TestCase):
+    """THE SPECULATIVE VERIFICATION (speculation.py; the owner, 2026-12-12): 2026-12-09's arrivals (tests/fixtures/
+    landing-replay-12-09.json) on the real round lengths (queue_sim.REAL_ROUNDS). A checked change held behind a checking
+    batch is verified on the batch's tip; that verdict is adopted -- the change pushed with no round of its own after
+    the batch -- ONLY when the tip it was verified on is a commit the queue pushed to main, and every invariant holds."""
+
+    def test_a_held_change_pushes_on_its_speculative_verdict_only_when_the_batch_landed_as_speculated(self):
+        day = queue_sim.replay_days(queue_sim.REPLAY_12_09)[0]
+        adopted = 0
+        for seed in (7000, 7001):
+            sim = queue_sim.Sim(seed, script=queue_sim.replay_script(day), profile=dict(queue_sim.REAL_ROUNDS))
+            seen = {}
+            sim.at_end = lambda st, sim=sim, seen=seen: seen.update(
+                {it["id"]: it["data"] for it in st.items("change") if it["data"].get("speculation")})
+            sim.run()
+            self.assertEqual(failures([sim]), [], f"seed {seed}")
+            self.assertGreater(sim.speculations, 0, f"seed {seed}: no held change was verified speculatively")
+            pushed = {sha for _t, sha, _p, _who in sim.pushes}
+            for eid, data in seen.items():
+                spec, where = data["speculation"], (data.get("record") or {}).get("checked_where") or ""
+                if "verified speculatively" in where:
+                    adopted += 1
+                    self.assertIn(spec["base"], pushed, f"seed {seed}: {eid} adopted a speculation on a tip never pushed")
+                    self.assertEqual(spec["state"], "passed", f"seed {seed}: {eid}")
+        self.assertGreater(adopted, 0, "no change pushed on its speculative verdict")
+
+
 # THE SIMULATOR CATCHES A REVERTED FIX: agentctl copied, one fix undone, the profile run on the copy must fail an
 # invariant. A mutation whose anchor is gone fails here, naming it: update it with the code.
 MUTATIONS = {
@@ -576,6 +603,10 @@ MUTATIONS = {
     # (11) MINIMAL RECHECKS undone: a verdict kept though a check of the change reads what main changed
     "a kept verdict needs its checks to read nothing main changed": (
         "        verify_why = read_overlap(", "        verify_why = None and read_overlap(", "random"),
+    # the speculative verification adopted on a main it was not verified on (the batch shrank, failed or moved)
+    "a speculation counts only on exactly the tip it verified": (
+        'if not spec or spec.get("base") != main or spec.get("head_of") != e.get("head"):',
+        'if not spec or spec.get("head_of") != e.get("head"):  # MUTATION', "speculation"),
     "overlapping changes are checked as one": (
         '    if e.get("backlog_batch"):\n        return None\n    return OverlapScan(',
         '    return None  # MUTATION\n    return OverlapScan(', "collisions"),
@@ -596,6 +627,10 @@ elif sys.argv[2] == "nobatchgen":  # a lone (--no-batch) change and a younger on
               (0, {"label": "lone", "worktree": "lone", "kind": "nobatch", "paths": ["web/src/main/A.scala", queue_sim.COUPLING]}),
               (0, {"label": "b", "worktree": "b", "paths": ["worker/src/main/B.scala", queue_sim.COUPLING]})]
     bad = [v for seed in range(3) for v in queue_sim.Sim(seed, calm=True, trees=1, script=script).run().violations[:1]]
+elif sys.argv[2] == "speculation":  # 2026-12-09's arrivals on the real round lengths
+    day = queue_sim.replay_days(queue_sim.REPLAY_12_09)[0]
+    bad = [v for seed in (7000, 7001) for v in queue_sim.Sim(seed, script=queue_sim.replay_script(day),
+                                                             profile=dict(queue_sim.REAL_ROUNDS)).run().violations[:1]]
 elif sys.argv[2] == "baselines":
     bad = queue_sim.Sim(0, calm=True, script=list(queue_sim.BASELINES_2026_11_19)).run().violations[:1]
 elif sys.argv[2] == "chaoshold":  # chaos seeds where a checked change's push waits for a batch it is not in (7, 8

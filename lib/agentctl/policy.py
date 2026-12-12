@@ -66,6 +66,10 @@ POLICIES = {p.id: p for p in (
            decided="the owner, 2026-11-17: \"combine them instead of landing them one by one\""),
     Policy("verify", "hold", "a younger push waits for an older change's combined-tree verification",
            decided="the owner, 2026-11-19 (R3): no unverified combined tree reaches main (simulator invariant 11)"),
+    Policy("speculative", "hold", "a held change verified speculatively on the tip of the batch it waited for, the "
+           "batch landed exactly as speculated, waits for that round to end, then pushes on its verdict (speculation.py)",
+           decided="the owner, 2026-12-12: approved the speculative verification of a change held behind a checking "
+                   "batch (reopening the rejected speculative stacking), counted only when the batch lands as speculated"),
     Policy("overlap", "hold", "a change sharing a file with an older open one is checked once, after it",
            decided="the owner, 2026-11-20: \"so that rechecks are kept to a minimum\" (MINIMAL RECHECKS)"),
     Policy("hold-trailer", "reject", "a commit with a `Hold: <why>` trailer lands only on `land --release-hold`",
@@ -167,6 +171,8 @@ HOLDS = {h.kind: h for h in (
     HoldKind("backlog-batch", "backlog-batch", "the next backlog batch", 2 * 3600, "rederive"),
     HoldKind("push-batch", "push-batch", "the next push batch", 2 * 3600, "rederive"),
     HoldKind("verify", "verify", "an older change's combined-tree verification", 4 * 3600, "rederive"),
+    HoldKind("speculative", "speculative", "its own speculative verification on the batch's tip, now main", 2 * 3600,
+             "rederive"),
     HoldKind("older-batch", "older-batch", "the older changes' batch takes the last free tree", 2 * 3600, "rederive"),
 )}
 

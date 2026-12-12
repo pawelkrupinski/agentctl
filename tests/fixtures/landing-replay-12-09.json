@@ -1,0 +1,4074 @@
+{
+"days": [
+{
+"changes": [
+{
+"at": 1796810904,
+"batched": false,
+"identity": false,
+"modules": [
+"scrapers",
+"test",
+"web",
+"worker"
+],
+"outcome": "precheck",
+"red_fix": false,
+"worktree": "w0"
+},
+{
+"at": 1796811272,
+"batched": false,
+"identity": false,
+"modules": [
+"scrapers",
+"test",
+"web",
+"worker"
+],
+"outcome": "landed",
+"red_fix": false,
+"worktree": "w0"
+},
+{
+"at": 1796812118,
+"batched": false,
+"identity": false,
+"modules": [
+"common",
+"test",
+"web",
+"worker"
+],
+"outcome": "landed",
+"red_fix": false,
+"worktree": "w1"
+},
+{
+"at": 1796812950,
+"batched": false,
+"identity": true,
+"modules": [
+"base",
+"common",
+"e2e",
+"identity",
+"test",
+"web",
+"worker"
+],
+"outcome": "landed",
+"red_fix": false,
+"worktree": "w2"
+},
+{
+"at": 1796815141,
+"batched": false,
+"identity": false,
+"modules": [
+"common",
+"scrapers",
+"web",
+"worker"
+],
+"outcome": "superseded",
+"red_fix": false,
+"worktree": "w3"
+},
+{
+"at": 1796815180,
+"batched": false,
+"identity": false,
+"modules": [
+"common",
+"scrapers",
+"web",
+"worker"
+],
+"outcome": "landed",
+"red_fix": false,
+"worktree": "w3"
+},
+{
+"at": 1796815536,
+"batched": false,
+"identity": false,
+"modules": [
+"(root)",
+"common",
+"project",
+"quality",
+"test"
+],
+"outcome": "landed",
+"red_fix": false,
+"worktree": "w4"
+},
+{
+"at": 1796816935,
+"batched": false,
+"identity": false,
+"modules": [
+"(root)",
+"quality",
+"test"
+],
+"outcome": "landed",
+"red_fix": false,
+"worktree": "w5"
+},
+{
+"at": 1796817039,
+"batched": false,
+"identity": false,
+"modules": [
+"worker"
+],
+"outcome": "landed",
+"red_fix": false,
+"worktree": "w6"
+},
+{
+"at": 1796821785,
+"batched": false,
+"identity": false,
+"modules": [
+"test",
+"web"
+],
+"outcome": "landed",
+"red_fix": false,
+"worktree": "w7"
+},
+{
+"at": 1796822836,
+"batched": false,
+"identity": false,
+"modules": [
+"infra"
+],
+"outcome": "landed",
+"red_fix": true,
+"worktree": "w8"
+},
+{
+"at": 1796823448,
+"batched": false,
+"identity": true,
+"modules": [
+"common",
+"identity",
+"test"
+],
+"outcome": "landed",
+"red_fix": false,
+"worktree": "w9"
+},
+{
+"at": 1796824068,
+"batched": false,
+"identity": false,
+"modules": [
+"(root)",
+".github",
+"common",
+"docs",
+"quality",
+"repochecks",
+"scripts",
+"test",
+"testkit",
+"worker"
+],
+"outcome": "precheck",
+"red_fix": false,
+"worktree": "w10"
+},
+{
+"at": 1796824561,
+"batched": false,
+"identity": false,
+"modules": [
+"(root)",
+".github",
+"common",
+"docs",
+"quality",
+"repochecks",
+"scripts",
+"test",
+"testkit",
+"worker"
+],
+"outcome": "landed",
+"red_fix": false,
+"worktree": "w10"
+},
+{
+"at": 1796827167,
+"batched": false,
+"identity": false,
+"modules": [
+".claude",
+"docs",
+"scripts",
+"test"
+],
+"outcome": "checks-failed",
+"red_fix": false,
+"worktree": "w11"
+},
+{
+"at": 1796827269,
+"batched": false,
+"identity": false,
+"modules": [
+"scripts",
+"worker"
+],
+"outcome": "precheck",
+"red_fix": false,
+"worktree": "w12"
+},
+{
+"at": 1796827394,
+"batched": false,
+"identity": false,
+"modules": [
+"common",
+"docs",
+"scripts",
+"worker"
+],
+"outcome": "precheck",
+"red_fix": false,
+"worktree": "w13"
+},
+{
+"at": 1796827646,
+"batched": false,
+"identity": false,
+"modules": [
+"scripts",
+"worker"
+],
+"outcome": "landed",
+"red_fix": false,
+"worktree": "w12"
+},
+{
+"at": 1796827847,
+"batched": false,
+"identity": false,
+"modules": [
+".claude",
+"docs",
+"scripts",
+"test"
+],
+"outcome": "landed",
+"red_fix": false,
+"worktree": "w11"
+},
+{
+"at": 1796827864,
+"batched": false,
+"identity": false,
+"modules": [
+"common",
+"docs",
+"repochecks",
+"scripts",
+"worker"
+],
+"outcome": "landed",
+"red_fix": false,
+"worktree": "w13"
+},
+{
+"at": 1796829817,
+"batched": false,
+"identity": false,
+"modules": [
+"docs",
+"scripts"
+],
+"outcome": "landed",
+"red_fix": true,
+"worktree": "w14"
+},
+{
+"at": 1796830739,
+"batched": false,
+"identity": false,
+"modules": [
+"docs",
+"scripts"
+],
+"outcome": "landed",
+"red_fix": false,
+"worktree": "w15"
+},
+{
+"at": 1796831241,
+"batched": false,
+"identity": false,
+"modules": [
+"(root)",
+"docs",
+"scripts",
+"test"
+],
+"outcome": "landed",
+"red_fix": false,
+"worktree": "w16"
+},
+{
+"at": 1796831446,
+"batched": false,
+"identity": false,
+"modules": [
+"docs",
+"scripts"
+],
+"outcome": "landed",
+"red_fix": false,
+"worktree": "w15"
+},
+{
+"at": 1796831922,
+"batched": false,
+"identity": false,
+"modules": [
+"(root)",
+".claude",
+"common",
+"docs",
+"project",
+"quality",
+"scripts",
+"test"
+],
+"outcome": "precheck",
+"red_fix": false,
+"worktree": "w17"
+},
+{
+"at": 1796832187,
+"batched": false,
+"identity": false,
+"modules": [
+"(root)",
+"docs"
+],
+"outcome": "landed",
+"red_fix": false,
+"worktree": "w18"
+},
+{
+"at": 1796832587,
+"batched": true,
+"identity": false,
+"modules": [
+"(root)"
+],
+"outcome": "landed",
+"red_fix": false,
+"worktree": "w19"
+},
+{
+"at": 1796832691,
+"batched": true,
+"identity": false,
+"modules": [
+"(root)",
+".claude",
+"common",
+"docs",
+"project",
+"quality",
+"scripts",
+"test"
+],
+"outcome": "landed",
+"red_fix": false,
+"worktree": "w17"
+},
+{
+"at": 1796833423,
+"batched": false,
+"identity": false,
+"modules": [
+"docs",
+"scripts"
+],
+"outcome": "landed",
+"red_fix": false,
+"worktree": "w20"
+},
+{
+"at": 1796834415,
+"batched": false,
+"identity": false,
+"modules": [
+"(root)",
+"docs",
+"project",
+"scripts",
+"test"
+],
+"outcome": "landed",
+"red_fix": false,
+"worktree": "w21"
+},
+{
+"at": 1796835993,
+"batched": false,
+"identity": true,
+"modules": [
+"(root)",
+"base",
+"common",
+"http",
+"identity",
+"scripts",
+"test"
+],
+"outcome": "landed",
+"red_fix": false,
+"worktree": "w22"
+},
+{
+"at": 1796837242,
+"batched": false,
+"identity": false,
+"modules": [
+"(root)",
+"common",
+"quality",
+"scripts",
+"test"
+],
+"outcome": "landed",
+"red_fix": false,
+"worktree": "w23"
+},
+{
+"at": 1796837339,
+"batched": false,
+"identity": false,
+"modules": [
+"(root)",
+"common",
+"project",
+"quality",
+"scripts",
+"test"
+],
+"outcome": "precheck",
+"red_fix": false,
+"worktree": "w24"
+},
+{
+"at": 1796838370,
+"batched": false,
+"identity": false,
+"modules": [
+"(root)",
+"common",
+"quality",
+"scripts",
+"test"
+],
+"outcome": "landed",
+"red_fix": false,
+"worktree": "w25"
+},
+{
+"at": 1796838842,
+"batched": false,
+"identity": false,
+"modules": [
+"(root)",
+"common",
+"project",
+"quality",
+"scripts",
+"test"
+],
+"outcome": "conflict",
+"red_fix": false,
+"worktree": "w24"
+},
+{
+"at": 1796839454,
+"batched": false,
+"identity": false,
+"modules": [
+"(root)",
+"common",
+"project",
+"quality",
+"scripts",
+"test"
+],
+"outcome": "precheck",
+"red_fix": false,
+"worktree": "w24"
+},
+{
+"at": 1796840099,
+"batched": false,
+"identity": false,
+"modules": [
+"(root)",
+"common",
+"project",
+"quality",
+"scripts",
+"test"
+],
+"outcome": "landed",
+"red_fix": false,
+"worktree": "w24"
+},
+{
+"at": 1796840442,
+"batched": false,
+"identity": false,
+"modules": [
+"base",
+"common",
+"http",
+"quality",
+"scrapers",
+"test",
+"web",
+"worker"
+],
+"outcome": "precheck",
+"red_fix": false,
+"worktree": "w26"
+},
+{
+"at": 1796840913,
+"batched": false,
+"identity": false,
+"modules": [
+"(root)",
+"common",
+"project",
+"quality",
+"scripts",
+"test",
+"web",
+"worker"
+],
+"outcome": "precheck",
+"red_fix": false,
+"worktree": "w27"
+},
+{
+"at": 1796841602,
+"batched": false,
+"identity": false,
+"modules": [
+"common",
+"test",
+"web",
+"worker"
+],
+"outcome": "checks-failed",
+"red_fix": false,
+"worktree": "w27"
+},
+{
+"at": 1796841925,
+"batched": true,
+"identity": true,
+"modules": [
+"common",
+"identity",
+"scrapers",
+"test",
+"testkit",
+"web",
+"worker"
+],
+"outcome": "landed",
+"red_fix": false,
+"worktree": "w28"
+},
+{
+"at": 1796842380,
+"batched": true,
+"identity": true,
+"modules": [
+"base",
+"common",
+"http",
+"identity",
+"quality",
+"scrapers",
+"test",
+"testkit",
+"web",
+"worker"
+],
+"outcome": "landed",
+"red_fix": false,
+"worktree": "w26"
+},
+{
+"at": 1796843188,
+"batched": false,
+"identity": false,
+"modules": [
+"common",
+"test",
+"web",
+"worker"
+],
+"outcome": "landed",
+"red_fix": false,
+"worktree": "w27"
+},
+{
+"at": 1796845801,
+"batched": false,
+"identity": false,
+"modules": [
+"(root)",
+"quality",
+"scripts",
+"test"
+],
+"outcome": "precheck",
+"red_fix": false,
+"worktree": "w29"
+},
+{
+"at": 1796846625,
+"batched": false,
+"identity": false,
+"modules": [
+"(root)",
+"quality",
+"scripts",
+"test"
+],
+"outcome": "landed",
+"red_fix": false,
+"worktree": "w29"
+},
+{
+"at": 1796847116,
+"batched": false,
+"identity": false,
+"modules": [
+"(root)",
+"common",
+"e2e",
+"itkit",
+"quality",
+"scripts",
+"test",
+"testkit",
+"web",
+"worker"
+],
+"outcome": "checks-failed",
+"red_fix": false,
+"worktree": "w30"
+},
+{
+"at": 1796847151,
+"batched": false,
+"identity": false,
+"modules": [
+"(root)",
+"base",
+"common",
+"e2e",
+"http",
+"itkit",
+"quality",
+"scrapers",
+"scripts",
+"test",
+"testkit",
+"web",
+"worker"
+],
+"outcome": "precheck",
+"red_fix": false,
+"worktree": "w31"
+},
+{
+"at": 1796847634,
+"batched": false,
+"identity": false,
+"modules": [
+"(root)",
+"base",
+"common",
+"http",
+"quality",
+"scrapers",
+"test",
+"web",
+"worker"
+],
+"outcome": "checks-failed",
+"red_fix": false,
+"worktree": "w31"
+},
+{
+"at": 1796848224,
+"batched": false,
+"identity": true,
+"modules": [
+"identity",
+"quality",
+"scrapers",
+"test",
+"testkit",
+"worker"
+],
+"outcome": "precheck",
+"red_fix": false,
+"worktree": "w32"
+},
+{
+"at": 1796848617,
+"batched": false,
+"identity": true,
+"modules": [
+"identity",
+"quality",
+"scrapers",
+"test",
+"testkit",
+"worker"
+],
+"outcome": "landed",
+"red_fix": false,
+"worktree": "w32"
+},
+{
+"at": 1796849736,
+"batched": false,
+"identity": false,
+"modules": [
+"(root)",
+"common",
+"e2e",
+"itkit",
+"test",
+"testkit",
+"web",
+"worker"
+],
+"outcome": "conflict",
+"red_fix": false,
+"worktree": "w30"
+},
+{
+"at": 1796851671,
+"batched": false,
+"identity": false,
+"modules": [
+"(root)",
+"base",
+"common",
+"http",
+"quality",
+"scrapers",
+"test",
+"web",
+"worker"
+],
+"outcome": "landed",
+"red_fix": false,
+"worktree": "w31"
+},
+{
+"at": 1796853168,
+"batched": false,
+"identity": true,
+"modules": [
+"(root)",
+"common",
+"identity",
+"scrapers",
+"scripts",
+"test",
+"web",
+"worker"
+],
+"outcome": "precheck",
+"red_fix": false,
+"worktree": "w33"
+},
+{
+"at": 1796853438,
+"batched": true,
+"identity": true,
+"modules": [
+"(root)",
+"common",
+"e2e",
+"identity",
+"itkit",
+"scrapers",
+"scripts",
+"test",
+"testkit",
+"web",
+"worker"
+],
+"outcome": "landed",
+"red_fix": false,
+"worktree": "w33"
+},
+{
+"at": 1796853528,
+"batched": true,
+"identity": false,
+"modules": [
+"(root)",
+"common",
+"e2e",
+"itkit",
+"test",
+"testkit",
+"web",
+"worker"
+],
+"outcome": "landed",
+"red_fix": false,
+"worktree": "w30"
+},
+{
+"at": 1796854289,
+"batched": false,
+"identity": false,
+"modules": [
+"base",
+"http",
+"scrapers",
+"test",
+"web",
+"worker"
+],
+"outcome": "precheck",
+"red_fix": false,
+"worktree": "w34"
+},
+{
+"at": 1796854803,
+"batched": false,
+"identity": false,
+"modules": [
+"base",
+"http",
+"scrapers",
+"test",
+"web",
+"worker"
+],
+"outcome": "landed",
+"red_fix": false,
+"worktree": "w34"
+},
+{
+"at": 1796855398,
+"batched": false,
+"identity": false,
+"modules": [
+"test",
+"worker"
+],
+"outcome": "landed",
+"red_fix": false,
+"worktree": "w35"
+}
+]
+},
+{
+"changes": [
+{
+"at": 1796873828,
+"batched": false,
+"identity": true,
+"modules": [
+"identity",
+"test"
+],
+"outcome": "landed",
+"red_fix": false,
+"worktree": "w36"
+},
+{
+"at": 1796875129,
+"batched": false,
+"identity": true,
+"modules": [
+"common",
+"identity",
+"test",
+"worker"
+],
+"outcome": "precheck",
+"red_fix": false,
+"worktree": "w37"
+},
+{
+"at": 1796875701,
+"batched": false,
+"identity": true,
+"modules": [
+"common",
+"identity",
+"test",
+"worker"
+],
+"outcome": "checks-failed",
+"red_fix": false,
+"worktree": "w37"
+},
+{
+"at": 1796877305,
+"batched": false,
+"identity": false,
+"modules": [
+"infra"
+],
+"outcome": "landed",
+"red_fix": true,
+"worktree": "w8"
+},
+{
+"at": 1796877387,
+"batched": false,
+"identity": true,
+"modules": [
+"common",
+"identity",
+"infra",
+"test",
+"worker"
+],
+"outcome": "landed",
+"red_fix": false,
+"worktree": "w37"
+},
+{
+"at": 1796878442,
+"batched": false,
+"identity": false,
+"modules": [
+"scripts"
+],
+"outcome": "precheck",
+"red_fix": false,
+"worktree": "w8"
+},
+{
+"at": 1796878616,
+"batched": false,
+"identity": false,
+"modules": [
+"scripts"
+],
+"outcome": "landed",
+"red_fix": false,
+"worktree": "w8"
+},
+{
+"at": 1796879129,
+"batched": false,
+"identity": false,
+"modules": [
+"common",
+"e2e",
+"http",
+"scrapers",
+"test",
+"testkit",
+"web",
+"worker"
+],
+"outcome": "landed",
+"red_fix": false,
+"worktree": "w38"
+},
+{
+"at": 1796881751,
+"batched": false,
+"identity": false,
+"modules": [
+"docs",
+"infra",
+"scripts",
+"test"
+],
+"outcome": "precheck",
+"red_fix": false,
+"worktree": "w39"
+},
+{
+"at": 1796882079,
+"batched": false,
+"identity": false,
+"modules": [
+"base",
+"common",
+"http",
+"worker"
+],
+"outcome": "precheck",
+"red_fix": true,
+"worktree": "w8"
+},
+{
+"at": 1796882131,
+"batched": false,
+"identity": false,
+"modules": [
+"docs",
+"infra",
+"scripts",
+"test"
+],
+"outcome": "precheck",
+"red_fix": false,
+"worktree": "w39"
+},
+{
+"at": 1796882666,
+"batched": false,
+"identity": false,
+"modules": [
+"docs",
+"infra",
+"scripts",
+"test"
+],
+"outcome": "checks-failed",
+"red_fix": false,
+"worktree": "w39"
+},
+{
+"at": 1796882730,
+"batched": false,
+"identity": false,
+"modules": [
+".github",
+"base",
+"common",
+"docs",
+"http",
+"scripts",
+"test",
+"worker"
+],
+"outcome": "landed",
+"red_fix": true,
+"worktree": "w8"
+},
+{
+"at": 1796883633,
+"batched": false,
+"identity": false,
+"modules": [
+"docs",
+"infra",
+"scripts",
+"test"
+],
+"outcome": "landed",
+"red_fix": false,
+"worktree": "w39"
+},
+{
+"at": 1796883803,
+"batched": false,
+"identity": true,
+"modules": [
+"common",
+"e2e",
+"identity",
+"scrapers",
+"test",
+"web",
+"worker"
+],
+"outcome": "landed",
+"red_fix": false,
+"worktree": "w40"
+},
+{
+"at": 1796884164,
+"batched": false,
+"identity": false,
+"modules": [
+"(root)",
+"common",
+"e2e",
+"itkit",
+"project",
+"scrapers",
+"test",
+"testkit",
+"web",
+"worker"
+],
+"outcome": "conflict",
+"red_fix": false,
+"worktree": "w41"
+},
+{
+"at": 1796885183,
+"batched": false,
+"identity": false,
+"modules": [
+".github",
+"docs",
+"scripts",
+"test",
+"worker"
+],
+"outcome": "landed",
+"red_fix": false,
+"worktree": "w42"
+},
+{
+"at": 1796887858,
+"batched": false,
+"identity": true,
+"modules": [
+"identity",
+"test",
+"worker"
+],
+"outcome": "landed",
+"red_fix": false,
+"worktree": "w43"
+},
+{
+"at": 1796888691,
+"batched": false,
+"identity": false,
+"modules": [
+"common",
+"project",
+"test",
+"web",
+"worker"
+],
+"outcome": "precheck",
+"red_fix": false,
+"worktree": "w44"
+},
+{
+"at": 1796889030,
+"batched": false,
+"identity": false,
+"modules": [
+"common",
+"project",
+"test",
+"web",
+"worker"
+],
+"outcome": "landed",
+"red_fix": false,
+"worktree": "w44"
+},
+{
+"at": 1796889446,
+"batched": false,
+"identity": true,
+"modules": [
+"common",
+"identity",
+"scrapers",
+"test",
+"web",
+"worker"
+],
+"outcome": "landed",
+"red_fix": false,
+"worktree": "w45"
+},
+{
+"at": 1796891908,
+"batched": false,
+"identity": true,
+"modules": [
+"common",
+"identity",
+"test",
+"web",
+"worker"
+],
+"outcome": "superseded",
+"red_fix": false,
+"worktree": "w46"
+},
+{
+"at": 1796891922,
+"batched": false,
+"identity": true,
+"modules": [
+"(root)",
+"common",
+"e2e",
+"identity",
+"itkit",
+"project",
+"scrapers",
+"test",
+"testkit",
+"web",
+"worker"
+],
+"outcome": "precheck",
+"red_fix": false,
+"worktree": "w47"
+},
+{
+"at": 1796892058,
+"batched": false,
+"identity": true,
+"modules": [
+"common",
+"identity",
+"test",
+"web",
+"worker"
+],
+"outcome": "precheck",
+"red_fix": false,
+"worktree": "w46"
+},
+{
+"at": 1796892718,
+"batched": false,
+"identity": true,
+"modules": [
+"(root)",
+"common",
+"e2e",
+"identity",
+"itkit",
+"project",
+"scrapers",
+"test",
+"testkit",
+"web",
+"worker"
+],
+"outcome": "precheck",
+"red_fix": false,
+"worktree": "w47"
+},
+{
+"at": 1796892850,
+"batched": false,
+"identity": true,
+"modules": [
+"common",
+"identity",
+"test",
+"web",
+"worker"
+],
+"outcome": "precheck",
+"red_fix": false,
+"worktree": "w46"
+},
+{
+"at": 1796893238,
+"batched": false,
+"identity": true,
+"modules": [
+"common",
+"identity",
+"itkit",
+"repochecks",
+"scrapers",
+"test",
+"web",
+"worker"
+],
+"outcome": "landed",
+"red_fix": false,
+"worktree": "w48"
+},
+{
+"at": 1796893595,
+"batched": false,
+"identity": true,
+"modules": [
+"(root)",
+"common",
+"e2e",
+"identity",
+"itkit",
+"project",
+"scrapers",
+"test",
+"testkit",
+"web",
+"worker"
+],
+"outcome": "conflict",
+"red_fix": false,
+"worktree": "w47"
+},
+{
+"at": 1796893966,
+"batched": false,
+"identity": true,
+"modules": [
+"common",
+"identity",
+"web",
+"worker"
+],
+"outcome": "landed",
+"red_fix": false,
+"worktree": "w46"
+},
+{
+"at": 1796894791,
+"batched": false,
+"identity": false,
+"modules": [
+"common",
+"scrapers",
+"test",
+"web",
+"worker"
+],
+"outcome": "precheck",
+"red_fix": false,
+"worktree": "w49"
+},
+{
+"at": 1796895752,
+"batched": false,
+"identity": true,
+"modules": [
+"(root)",
+"common",
+"e2e",
+"identity",
+"itkit",
+"project",
+"scrapers",
+"test",
+"testkit",
+"web",
+"worker"
+],
+"outcome": "landed",
+"red_fix": false,
+"worktree": "w50"
+},
+{
+"at": 1796895869,
+"batched": false,
+"identity": false,
+"modules": [
+".github",
+"docs"
+],
+"outcome": "cancelled",
+"red_fix": false,
+"worktree": "w51"
+},
+{
+"at": 1796897093,
+"batched": false,
+"identity": false,
+"modules": [
+".github",
+"docs"
+],
+"outcome": "landed",
+"red_fix": false,
+"worktree": "w51"
+},
+{
+"at": 1796898942,
+"batched": false,
+"identity": false,
+"modules": [
+"common",
+"project",
+"test"
+],
+"outcome": "landed",
+"red_fix": false,
+"worktree": "w52"
+},
+{
+"at": 1796899788,
+"batched": false,
+"identity": false,
+"modules": [
+"base",
+"common",
+"http",
+"test",
+"worker"
+],
+"outcome": "landed",
+"red_fix": true,
+"worktree": "w8"
+},
+{
+"at": 1796899796,
+"batched": false,
+"identity": true,
+"modules": [
+"common",
+"e2e",
+"http",
+"identity",
+"itkit",
+"project",
+"repochecks",
+"scrapers",
+"test",
+"testkit",
+"web",
+"worker"
+],
+"outcome": "precheck",
+"red_fix": false,
+"worktree": "w49"
+},
+{
+"at": 1796901494,
+"batched": false,
+"identity": true,
+"modules": [
+"(root)",
+"common",
+"e2e",
+"http",
+"identity",
+"itkit",
+"repochecks",
+"scrapers",
+"scripts",
+"test",
+"testkit",
+"web",
+"worker"
+],
+"outcome": "precheck",
+"red_fix": false,
+"worktree": "w53"
+},
+{
+"at": 1796901995,
+"batched": false,
+"identity": true,
+"modules": [
+"(root)",
+"common",
+"e2e",
+"http",
+"identity",
+"itkit",
+"repochecks",
+"scrapers",
+"scripts",
+"test",
+"testkit",
+"web",
+"worker"
+],
+"outcome": "landed",
+"red_fix": false,
+"worktree": "w53"
+},
+{
+"at": 1796902254,
+"batched": false,
+"identity": false,
+"modules": [
+"common",
+"http",
+"test",
+"testkit",
+"web",
+"worker"
+],
+"outcome": "precheck",
+"red_fix": false,
+"worktree": "w54"
+},
+{
+"at": 1796902660,
+"batched": false,
+"identity": false,
+"modules": [
+"common",
+"http",
+"test",
+"testkit",
+"web",
+"worker"
+],
+"outcome": "landed",
+"red_fix": false,
+"worktree": "w54"
+},
+{
+"at": 1796906198,
+"batched": false,
+"identity": true,
+"modules": [
+"identity",
+"test",
+"worker"
+],
+"outcome": "landed",
+"red_fix": false,
+"worktree": "w55"
+},
+{
+"at": 1796907722,
+"batched": false,
+"identity": false,
+"modules": [
+"scripts"
+],
+"outcome": "landed",
+"red_fix": true,
+"worktree": "w8"
+},
+{
+"at": 1796907937,
+"batched": false,
+"identity": true,
+"modules": [
+"identity",
+"test"
+],
+"outcome": "landed",
+"red_fix": false,
+"worktree": "w56"
+},
+{
+"at": 1796911054,
+"batched": false,
+"identity": false,
+"modules": [
+"docs",
+"scripts"
+],
+"outcome": "precheck",
+"red_fix": false,
+"worktree": "w57"
+},
+{
+"at": 1796911463,
+"batched": false,
+"identity": false,
+"modules": [
+"docs",
+"scripts",
+"test"
+],
+"outcome": "landed",
+"red_fix": false,
+"worktree": "w57"
+},
+{
+"at": 1796913047,
+"batched": false,
+"identity": false,
+"modules": [
+"scrapers",
+"test"
+],
+"outcome": "landed",
+"red_fix": false,
+"worktree": "w58"
+},
+{
+"at": 1796915651,
+"batched": false,
+"identity": false,
+"modules": [
+"test",
+"worker"
+],
+"outcome": "landed",
+"red_fix": false,
+"worktree": "w59"
+},
+{
+"at": 1796916764,
+"batched": false,
+"identity": false,
+"modules": [
+"docs",
+"scripts",
+"test"
+],
+"outcome": "landed",
+"red_fix": false,
+"worktree": "w60"
+},
+{
+"at": 1796918859,
+"batched": false,
+"identity": false,
+"modules": [
+"docs",
+"scripts",
+"test"
+],
+"outcome": "landed",
+"red_fix": false,
+"worktree": "w61"
+},
+{
+"at": 1796919808,
+"batched": false,
+"identity": false,
+"modules": [
+"docs",
+"scripts",
+"test"
+],
+"outcome": "checks-failed",
+"red_fix": false,
+"worktree": "w62"
+},
+{
+"at": 1796920231,
+"batched": false,
+"identity": false,
+"modules": [
+"docs",
+"infra",
+"test"
+],
+"outcome": "precheck",
+"red_fix": false,
+"worktree": "w63"
+},
+{
+"at": 1796920641,
+"batched": false,
+"identity": false,
+"modules": [
+".github",
+"docs",
+"scripts"
+],
+"outcome": "landed",
+"red_fix": true,
+"worktree": "w64"
+},
+{
+"at": 1796920713,
+"batched": true,
+"identity": false,
+"modules": [
+"scripts"
+],
+"outcome": "landed",
+"red_fix": false,
+"worktree": "w15"
+},
+{
+"at": 1796921033,
+"batched": true,
+"identity": false,
+"modules": [
+"docs",
+"scripts",
+"test"
+],
+"outcome": "landed",
+"red_fix": false,
+"worktree": "w62"
+},
+{
+"at": 1796921111,
+"batched": true,
+"identity": false,
+"modules": [
+"docs",
+"infra",
+"scripts",
+"test"
+],
+"outcome": "landed",
+"red_fix": false,
+"worktree": "w63"
+},
+{
+"at": 1796921514,
+"batched": false,
+"identity": false,
+"modules": [
+"(root)",
+".github",
+"common",
+"docs",
+"infra",
+"quality",
+"scripts",
+"test",
+"worker"
+],
+"outcome": "checks-failed",
+"red_fix": false,
+"worktree": "w65"
+},
+{
+"at": 1796922031,
+"batched": true,
+"identity": false,
+"modules": [
+"docs",
+"scripts",
+"test"
+],
+"outcome": "landed",
+"red_fix": false,
+"worktree": "w8"
+},
+{
+"at": 1796923068,
+"batched": true,
+"identity": false,
+"modules": [
+"common",
+"docs",
+"scripts",
+"test",
+"worker"
+],
+"outcome": "landed",
+"red_fix": false,
+"worktree": "w66"
+},
+{
+"at": 1796924324,
+"batched": true,
+"identity": false,
+"modules": [
+"(root)",
+".github",
+"common",
+"data",
+"docs",
+"repochecks",
+"scripts",
+"test"
+],
+"outcome": "landed",
+"red_fix": false,
+"worktree": "w67"
+},
+{
+"at": 1796925601,
+"batched": true,
+"identity": false,
+"modules": [
+"(root)",
+".github",
+"common",
+"data",
+"docs",
+"repochecks",
+"scripts",
+"test"
+],
+"outcome": "landed",
+"red_fix": false,
+"worktree": "w68"
+},
+{
+"at": 1796928154,
+"batched": false,
+"identity": false,
+"modules": [
+"(root)",
+"common",
+"quality",
+"test"
+],
+"outcome": "landed",
+"red_fix": false,
+"worktree": "w65"
+},
+{
+"at": 1796928819,
+"batched": false,
+"identity": false,
+"modules": [
+"(root)",
+"project",
+"scripts"
+],
+"outcome": "landed",
+"red_fix": true,
+"worktree": "w8"
+},
+{
+"at": 1796928954,
+"batched": true,
+"identity": false,
+"modules": [
+"scrapers"
+],
+"outcome": "landed",
+"red_fix": false,
+"worktree": "w67"
+},
+{
+"at": 1796929161,
+"batched": true,
+"identity": false,
+"modules": [
+"docs",
+"scrapers",
+"scripts",
+"test"
+],
+"outcome": "landed",
+"red_fix": false,
+"worktree": "w69"
+},
+{
+"at": 1796929867,
+"batched": true,
+"identity": false,
+"modules": [
+"common",
+"docs",
+"http",
+"scrapers",
+"scripts",
+"test",
+"testkit",
+"worker"
+],
+"outcome": "landed",
+"red_fix": false,
+"worktree": "w70"
+},
+{
+"at": 1796930263,
+"batched": true,
+"identity": false,
+"modules": [
+"common",
+"docs",
+"http",
+"scrapers",
+"scripts",
+"test",
+"testkit",
+"worker"
+],
+"outcome": "landed",
+"red_fix": false,
+"worktree": "w71"
+},
+{
+"at": 1796930421,
+"batched": false,
+"identity": false,
+"modules": [
+"(root)",
+"common",
+"project",
+"quality"
+],
+"outcome": "precheck",
+"red_fix": false,
+"worktree": "w72"
+},
+{
+"at": 1796930443,
+"batched": false,
+"identity": false,
+"modules": [
+"(root)",
+"common",
+"docs",
+"project",
+"quality",
+"scripts",
+"test"
+],
+"outcome": "precheck",
+"red_fix": false,
+"worktree": "w73"
+},
+{
+"at": 1796931681,
+"batched": false,
+"identity": false,
+"modules": [
+"(root)",
+"common",
+"project",
+"quality"
+],
+"outcome": "precheck",
+"red_fix": false,
+"worktree": "w72"
+},
+{
+"at": 1796931942,
+"batched": false,
+"identity": false,
+"modules": [
+"scripts"
+],
+"outcome": "landed",
+"red_fix": false,
+"worktree": "w74"
+},
+{
+"at": 1796932199,
+"batched": true,
+"identity": false,
+"modules": [
+"(root)",
+"common",
+"project",
+"quality",
+"test"
+],
+"outcome": "landed",
+"red_fix": false,
+"worktree": "w72"
+},
+{
+"at": 1796932468,
+"batched": true,
+"identity": false,
+"modules": [
+"(root)",
+".github",
+"common",
+"docs",
+"project",
+"quality",
+"scripts",
+"test"
+],
+"outcome": "landed",
+"red_fix": false,
+"worktree": "w73"
+},
+{
+"at": 1796935703,
+"batched": true,
+"identity": false,
+"modules": [
+"(root)",
+"android"
+],
+"outcome": "landed",
+"red_fix": false,
+"worktree": "w75"
+},
+{
+"at": 1796936306,
+"batched": false,
+"identity": false,
+"modules": [
+".github",
+"docs",
+"repochecks",
+"scripts",
+"worker"
+],
+"outcome": "precheck",
+"red_fix": false,
+"worktree": "w76"
+},
+{
+"at": 1796937063,
+"batched": true,
+"identity": false,
+"modules": [
+"(root)",
+"android",
+"scrapers",
+"test",
+"web",
+"worker"
+],
+"outcome": "landed",
+"red_fix": false,
+"worktree": "w77"
+},
+{
+"at": 1796937630,
+"batched": false,
+"identity": false,
+"modules": [
+"(root)",
+".github",
+"android",
+"docs",
+"repochecks",
+"scripts",
+"worker"
+],
+"outcome": "precheck",
+"red_fix": false,
+"worktree": "w76"
+},
+{
+"at": 1796937785,
+"batched": true,
+"identity": false,
+"modules": [
+"android",
+"common",
+"data",
+"docs",
+"geodata",
+"ios",
+"scrapers",
+"scripts",
+"test"
+],
+"outcome": "landed",
+"red_fix": false,
+"worktree": "w78"
+},
+{
+"at": 1796938049,
+"batched": false,
+"identity": false,
+"modules": [
+"test",
+"web",
+"worker"
+],
+"outcome": "precheck",
+"red_fix": false,
+"worktree": "w79"
+},
+{
+"at": 1796938237,
+"batched": false,
+"identity": false,
+"modules": [
+"test",
+"web"
+],
+"outcome": "precheck",
+"red_fix": false,
+"worktree": "w80"
+},
+{
+"at": 1796938654,
+"batched": false,
+"identity": false,
+"modules": [
+".github",
+"docs",
+"repochecks",
+"scripts",
+"test",
+"worker"
+],
+"outcome": "landed",
+"red_fix": false,
+"worktree": "w76"
+},
+{
+"at": 1796938877,
+"batched": true,
+"identity": false,
+"modules": [
+"(root)",
+"android",
+"docs",
+"scrapers",
+"scripts",
+"test",
+"web",
+"worker"
+],
+"outcome": "landed",
+"red_fix": false,
+"worktree": "w81"
+},
+{
+"at": 1796940091,
+"batched": false,
+"identity": false,
+"modules": [
+".github",
+"docs",
+"infra",
+"scripts",
+"test"
+],
+"outcome": "precheck",
+"red_fix": false,
+"worktree": "w82"
+},
+{
+"at": 1796940221,
+"batched": false,
+"identity": false,
+"modules": [
+"docs",
+"scripts",
+"test"
+],
+"outcome": "checks-failed",
+"red_fix": false,
+"worktree": "w83"
+},
+{
+"at": 1796940556,
+"batched": false,
+"identity": false,
+"modules": [
+"docs",
+"scripts"
+],
+"outcome": "landed",
+"red_fix": true,
+"worktree": "w14"
+},
+{
+"at": 1796940744,
+"batched": false,
+"identity": true,
+"modules": [
+"identity",
+"test"
+],
+"outcome": "landed",
+"red_fix": false,
+"worktree": "w84"
+},
+{
+"at": 1796941990,
+"batched": true,
+"identity": false,
+"modules": [
+"docs",
+"scripts",
+"test"
+],
+"outcome": "landed",
+"red_fix": false,
+"worktree": "w83"
+},
+{
+"at": 1796941992,
+"batched": false,
+"identity": false,
+"modules": [
+".github",
+"docs",
+"infra",
+"scripts",
+"test"
+],
+"outcome": "conflict",
+"red_fix": false,
+"worktree": "w82"
+},
+{
+"at": 1796942036,
+"batched": true,
+"identity": false,
+"modules": [
+"docs",
+"scripts",
+"test"
+],
+"outcome": "landed",
+"red_fix": false,
+"worktree": "w85"
+},
+{
+"at": 1796942178,
+"batched": false,
+"identity": false,
+"modules": [
+"worker"
+],
+"outcome": "landed",
+"red_fix": true,
+"worktree": "w8"
+},
+{
+"at": 1796942961,
+"batched": true,
+"identity": true,
+"modules": [
+"docs",
+"identity",
+"scripts",
+"test",
+"web",
+"worker"
+],
+"outcome": "landed",
+"red_fix": false,
+"worktree": "w79"
+},
+{
+"at": 1796943031,
+"batched": true,
+"identity": true,
+"modules": [
+"docs",
+"identity",
+"scripts",
+"test",
+"web",
+"worker"
+],
+"outcome": "landed",
+"red_fix": false,
+"worktree": "w86"
+},
+{
+"at": 1796944029,
+"batched": true,
+"identity": true,
+"modules": [
+"docs",
+"identity",
+"scripts",
+"test",
+"web",
+"worker"
+],
+"outcome": "landed",
+"red_fix": false,
+"worktree": "w87"
+},
+{
+"at": 1796946326,
+"batched": false,
+"identity": true,
+"modules": [
+"common",
+"identity",
+"test",
+"worker"
+],
+"outcome": "cancelled",
+"red_fix": false,
+"worktree": "w88"
+}
+]
+},
+{
+"changes": [
+{
+"at": 1796951498,
+"batched": true,
+"identity": true,
+"modules": [
+"common",
+"identity",
+"test",
+"worker"
+],
+"outcome": "landed",
+"red_fix": false,
+"worktree": "w88"
+},
+{
+"at": 1796951732,
+"batched": true,
+"identity": false,
+"modules": [
+"(root)",
+".github",
+"docs",
+"infra",
+"project",
+"scripts",
+"test"
+],
+"outcome": "landed",
+"red_fix": false,
+"worktree": "w8"
+},
+{
+"at": 1796951872,
+"batched": true,
+"identity": true,
+"modules": [
+"common",
+"identity",
+"repochecks",
+"scripts",
+"test",
+"worker"
+],
+"outcome": "landed",
+"red_fix": false,
+"worktree": "w89"
+},
+{
+"at": 1796952798,
+"batched": true,
+"identity": true,
+"modules": [
+".github",
+"common",
+"docs",
+"identity",
+"repochecks",
+"scripts",
+"test",
+"worker"
+],
+"outcome": "landed",
+"red_fix": false,
+"worktree": "w90"
+},
+{
+"at": 1796952840,
+"batched": true,
+"identity": false,
+"modules": [
+".github",
+"docs",
+"infra",
+"scripts",
+"test"
+],
+"outcome": "landed",
+"red_fix": false,
+"worktree": "w82"
+},
+{
+"at": 1796953381,
+"batched": true,
+"identity": true,
+"modules": [
+".github",
+"common",
+"docs",
+"identity",
+"repochecks",
+"scrapers",
+"scripts",
+"test",
+"worker"
+],
+"outcome": "landed",
+"red_fix": false,
+"worktree": "w91"
+},
+{
+"at": 1796954325,
+"batched": false,
+"identity": false,
+"modules": [
+"docs",
+"scripts",
+"test"
+],
+"outcome": "landed",
+"red_fix": false,
+"worktree": "w92"
+},
+{
+"at": 1796956518,
+"batched": false,
+"identity": false,
+"modules": [
+"(root)",
+"docs",
+"project",
+"scripts"
+],
+"outcome": "precheck",
+"red_fix": false,
+"worktree": "w93"
+},
+{
+"at": 1796956568,
+"batched": false,
+"identity": false,
+"modules": [
+".github",
+"docs",
+"scripts",
+"test"
+],
+"outcome": "precheck",
+"red_fix": false,
+"worktree": "w94"
+},
+{
+"at": 1796957477,
+"batched": false,
+"identity": false,
+"modules": [
+"common",
+"scrapers",
+"test",
+"worker"
+],
+"outcome": "landed",
+"red_fix": false,
+"worktree": "w95"
+},
+{
+"at": 1796957535,
+"batched": false,
+"identity": false,
+"modules": [
+".github",
+"docs",
+"scripts",
+"test"
+],
+"outcome": "landed",
+"red_fix": false,
+"worktree": "w94"
+},
+{
+"at": 1796958109,
+"batched": false,
+"identity": false,
+"modules": [
+".github",
+"android",
+"infra",
+"ios",
+"scripts"
+],
+"outcome": "landed",
+"red_fix": false,
+"worktree": "w96"
+},
+{
+"at": 1796960853,
+"batched": false,
+"identity": true,
+"modules": [
+"identity",
+"test",
+"worker"
+],
+"outcome": "landed",
+"red_fix": false,
+"worktree": "w97"
+},
+{
+"at": 1796963768,
+"batched": false,
+"identity": false,
+"modules": [
+"docs",
+"infra",
+"scripts",
+"test"
+],
+"outcome": "landed",
+"red_fix": false,
+"worktree": "w98"
+},
+{
+"at": 1796965503,
+"batched": false,
+"identity": false,
+"modules": [
+"scripts",
+"test"
+],
+"outcome": "landed",
+"red_fix": false,
+"worktree": "w99"
+},
+{
+"at": 1796967427,
+"batched": false,
+"identity": false,
+"modules": [
+"(root)",
+"docs",
+"project",
+"repochecks",
+"scripts",
+"worker"
+],
+"outcome": "landed",
+"red_fix": false,
+"worktree": "w93"
+},
+{
+"at": 1796969966,
+"batched": false,
+"identity": false,
+"modules": [
+".github",
+"scripts",
+"test"
+],
+"outcome": "landed",
+"red_fix": false,
+"worktree": "w100"
+},
+{
+"at": 1796971845,
+"batched": false,
+"identity": false,
+"modules": [
+"(root)",
+"docs",
+"scripts",
+"test"
+],
+"outcome": "landed",
+"red_fix": false,
+"worktree": "w101"
+},
+{
+"at": 1796972471,
+"batched": false,
+"identity": false,
+"modules": [
+".github",
+"docs",
+"e2e",
+"worker"
+],
+"outcome": "landed",
+"red_fix": true,
+"worktree": "w64"
+},
+{
+"at": 1796973761,
+"batched": false,
+"identity": false,
+"modules": [
+"scripts",
+"test"
+],
+"outcome": "landed",
+"red_fix": false,
+"worktree": "w102"
+},
+{
+"at": 1797016300,
+"batched": false,
+"identity": false,
+"modules": [
+"test"
+],
+"outcome": "landed",
+"red_fix": false,
+"worktree": "w103"
+},
+{
+"at": 1797017036,
+"batched": false,
+"identity": false,
+"modules": [
+"scripts"
+],
+"outcome": "landed",
+"red_fix": true,
+"worktree": "w8"
+},
+{
+"at": 1797017597,
+"batched": false,
+"identity": false,
+"modules": [
+"infra",
+"scripts",
+"test"
+],
+"outcome": "landed",
+"red_fix": false,
+"worktree": "w104"
+},
+{
+"at": 1797017803,
+"batched": true,
+"identity": false,
+"modules": [
+"scrapers",
+"test",
+"worker"
+],
+"outcome": "landed",
+"red_fix": false,
+"worktree": "w105"
+},
+{
+"at": 1797018117,
+"batched": false,
+"identity": false,
+"modules": [
+"scripts"
+],
+"outcome": "checks-failed",
+"red_fix": true,
+"worktree": "w8"
+},
+{
+"at": 1797018192,
+"batched": true,
+"identity": false,
+"modules": [
+".github",
+"scrapers",
+"scripts",
+"test",
+"worker"
+],
+"outcome": "landed",
+"red_fix": false,
+"worktree": "w106"
+},
+{
+"at": 1797019988,
+"batched": true,
+"identity": false,
+"modules": [
+"infra",
+"scripts",
+"test"
+],
+"outcome": "landed",
+"red_fix": false,
+"worktree": "w107"
+},
+{
+"at": 1797020659,
+"batched": true,
+"identity": false,
+"modules": [
+"infra",
+"test"
+],
+"outcome": "landed",
+"red_fix": false,
+"worktree": "w108"
+},
+{
+"at": 1797020696,
+"batched": true,
+"identity": false,
+"modules": [
+".github",
+"docs",
+"infra",
+"scripts",
+"test",
+"worker"
+],
+"outcome": "landed",
+"red_fix": false,
+"worktree": "w109"
+},
+{
+"at": 1797021039,
+"batched": false,
+"identity": false,
+"modules": [
+"scripts"
+],
+"outcome": "superseded",
+"red_fix": true,
+"worktree": "w8"
+},
+{
+"at": 1797021505,
+"batched": false,
+"identity": false,
+"modules": [
+"docs",
+"infra",
+"scripts",
+"test"
+],
+"outcome": "precheck",
+"red_fix": false,
+"worktree": "w110"
+},
+{
+"at": 1797021680,
+"batched": true,
+"identity": false,
+"modules": [
+"android",
+"docs",
+"infra",
+"ios",
+"scripts",
+"test"
+],
+"outcome": "landed",
+"red_fix": false,
+"worktree": "w111"
+},
+{
+"at": 1797021689,
+"batched": false,
+"identity": false,
+"modules": [
+"infra",
+"scripts"
+],
+"outcome": "landed",
+"red_fix": true,
+"worktree": "w8"
+},
+{
+"at": 1797022105,
+"batched": true,
+"identity": false,
+"modules": [
+"android",
+"docs",
+"infra",
+"ios",
+"scripts",
+"test"
+],
+"outcome": "landed",
+"red_fix": false,
+"worktree": "w112"
+},
+{
+"at": 1797022261,
+"batched": true,
+"identity": false,
+"modules": [
+"android",
+"docs",
+"infra",
+"ios",
+"scripts",
+"test"
+],
+"outcome": "landed",
+"red_fix": false,
+"worktree": "w110"
+},
+{
+"at": 1797022773,
+"batched": true,
+"identity": false,
+"modules": [
+"android",
+"docs",
+"infra",
+"ios",
+"scripts",
+"test"
+],
+"outcome": "landed",
+"red_fix": false,
+"worktree": "w113"
+},
+{
+"at": 1797023235,
+"batched": true,
+"identity": false,
+"modules": [
+"android",
+"scripts",
+"test"
+],
+"outcome": "landed",
+"red_fix": false,
+"worktree": "w114"
+},
+{
+"at": 1797025285,
+"batched": true,
+"identity": false,
+"modules": [
+"android",
+"scripts",
+"test"
+],
+"outcome": "landed",
+"red_fix": false,
+"worktree": "w115"
+},
+{
+"at": 1797025567,
+"batched": false,
+"identity": false,
+"modules": [
+"infra",
+"scripts",
+"test"
+],
+"outcome": "checks-failed",
+"red_fix": false,
+"worktree": "w116"
+},
+{
+"at": 1797025759,
+"batched": false,
+"identity": false,
+"modules": [
+".github",
+"scripts",
+"test"
+],
+"outcome": "checks-failed",
+"red_fix": false,
+"worktree": "w117"
+},
+{
+"at": 1797026669,
+"batched": false,
+"identity": false,
+"modules": [
+"docs",
+"scripts",
+"test"
+],
+"outcome": "landed",
+"red_fix": false,
+"worktree": "w118"
+},
+{
+"at": 1797027205,
+"batched": false,
+"identity": false,
+"modules": [
+".github",
+"scripts",
+"test"
+],
+"outcome": "landed",
+"red_fix": false,
+"worktree": "w119"
+},
+{
+"at": 1797027994,
+"batched": false,
+"identity": false,
+"modules": [
+"infra",
+"scripts",
+"test"
+],
+"outcome": "landed",
+"red_fix": false,
+"worktree": "w120"
+},
+{
+"at": 1797028051,
+"batched": false,
+"identity": false,
+"modules": [
+".github",
+"scripts",
+"test"
+],
+"outcome": "landed",
+"red_fix": false,
+"worktree": "w117"
+},
+{
+"at": 1797029914,
+"batched": true,
+"identity": false,
+"modules": [
+"infra",
+"scripts",
+"test"
+],
+"outcome": "landed",
+"red_fix": false,
+"worktree": "w116"
+},
+{
+"at": 1797029920,
+"batched": true,
+"identity": false,
+"modules": [
+"infra",
+"scripts",
+"test"
+],
+"outcome": "landed",
+"red_fix": false,
+"worktree": "w121"
+},
+{
+"at": 1797030116,
+"batched": true,
+"identity": false,
+"modules": [
+"common",
+"itkit",
+"test",
+"testkit",
+"web",
+"worker"
+],
+"outcome": "landed",
+"red_fix": false,
+"worktree": "w122"
+},
+{
+"at": 1797030190,
+"batched": false,
+"identity": false,
+"modules": [
+"scripts"
+],
+"outcome": "landed",
+"red_fix": false,
+"worktree": "w123"
+},
+{
+"at": 1797030981,
+"batched": false,
+"identity": false,
+"modules": [
+"common",
+"docs",
+"http",
+"scrapers",
+"scripts",
+"test",
+"web",
+"worker"
+],
+"outcome": "conflict",
+"red_fix": false,
+"worktree": "w124"
+},
+{
+"at": 1797031000,
+"batched": true,
+"identity": true,
+"modules": [
+"common",
+"e2e",
+"identity",
+"scrapers",
+"test",
+"web",
+"worker"
+],
+"outcome": "landed",
+"red_fix": false,
+"worktree": "w125"
+},
+{
+"at": 1797031073,
+"batched": true,
+"identity": false,
+"modules": [
+"scripts",
+"test"
+],
+"outcome": "landed",
+"red_fix": false,
+"worktree": "w126"
+},
+{
+"at": 1797032141,
+"batched": true,
+"identity": false,
+"modules": [
+"scripts",
+"test"
+],
+"outcome": "landed",
+"red_fix": false,
+"worktree": "w127"
+},
+{
+"at": 1797032282,
+"batched": true,
+"identity": false,
+"modules": [
+"docs",
+"scripts",
+"test"
+],
+"outcome": "landed",
+"red_fix": false,
+"worktree": "w128"
+},
+{
+"at": 1797032570,
+"batched": true,
+"identity": false,
+"modules": [
+"docs",
+"scripts",
+"test"
+],
+"outcome": "landed",
+"red_fix": false,
+"worktree": "w129"
+},
+{
+"at": 1797032862,
+"batched": true,
+"identity": false,
+"modules": [
+"common",
+"itkit",
+"scripts",
+"test",
+"testkit",
+"web",
+"worker"
+],
+"outcome": "landed",
+"red_fix": false,
+"worktree": "w130"
+}
+]
+},
+{
+"changes": [
+{
+"at": 1797033840,
+"batched": false,
+"identity": false,
+"modules": [
+".github",
+"docs",
+"scripts",
+"test"
+],
+"outcome": "checks-failed",
+"red_fix": false,
+"worktree": "w131"
+},
+{
+"at": 1797034252,
+"batched": true,
+"identity": false,
+"modules": [
+"docs",
+"scripts",
+"test"
+],
+"outcome": "landed",
+"red_fix": false,
+"worktree": "w132"
+},
+{
+"at": 1797035750,
+"batched": true,
+"identity": true,
+"modules": [
+"common",
+"e2e",
+"identity",
+"scrapers",
+"test",
+"web",
+"worker"
+],
+"outcome": "landed",
+"red_fix": false,
+"worktree": "w133"
+},
+{
+"at": 1797035970,
+"batched": false,
+"identity": false,
+"modules": [
+"common",
+"docs",
+"http",
+"scrapers",
+"scripts",
+"test",
+"web",
+"worker"
+],
+"outcome": "conflict",
+"red_fix": false,
+"worktree": "w124"
+},
+{
+"at": 1797036268,
+"batched": true,
+"identity": true,
+"modules": [
+".github",
+"common",
+"docs",
+"e2e",
+"identity",
+"scrapers",
+"scripts",
+"test",
+"web",
+"worker"
+],
+"outcome": "landed",
+"red_fix": false,
+"worktree": "w131"
+},
+{
+"at": 1797036381,
+"batched": true,
+"identity": false,
+"modules": [
+"docs",
+"scripts",
+"test"
+],
+"outcome": "landed",
+"red_fix": false,
+"worktree": "w134"
+},
+{
+"at": 1797036507,
+"batched": true,
+"identity": false,
+"modules": [
+".github",
+"docs",
+"repochecks",
+"scripts"
+],
+"outcome": "landed",
+"red_fix": false,
+"worktree": "w135"
+},
+{
+"at": 1797037341,
+"batched": false,
+"identity": false,
+"modules": [
+"scripts"
+],
+"outcome": "conflict",
+"red_fix": false,
+"worktree": "w136"
+},
+{
+"at": 1797037344,
+"batched": false,
+"identity": false,
+"modules": [
+"scrapers"
+],
+"outcome": "checks-failed",
+"red_fix": false,
+"worktree": "w137"
+},
+{
+"at": 1797038013,
+"batched": true,
+"identity": false,
+"modules": [
+".github",
+"docs",
+"repochecks",
+"scrapers",
+"scripts"
+],
+"outcome": "landed",
+"red_fix": false,
+"worktree": "w138"
+},
+{
+"at": 1797038282,
+"batched": true,
+"identity": false,
+"modules": [
+"common",
+"docs",
+"http",
+"scrapers",
+"scripts",
+"test",
+"web",
+"worker"
+],
+"outcome": "landed",
+"red_fix": false,
+"worktree": "w139"
+},
+{
+"at": 1797039219,
+"batched": true,
+"identity": false,
+"modules": [
+".github",
+"docs",
+"repochecks",
+"scrapers",
+"scripts"
+],
+"outcome": "landed",
+"red_fix": false,
+"worktree": "w140"
+},
+{
+"at": 1797039243,
+"batched": true,
+"identity": false,
+"modules": [
+"common",
+"docs",
+"http",
+"scrapers",
+"scripts",
+"test",
+"web",
+"worker"
+],
+"outcome": "landed",
+"red_fix": false,
+"worktree": "w136"
+},
+{
+"at": 1797039325,
+"batched": true,
+"identity": false,
+"modules": [
+"common",
+"docs",
+"http",
+"scrapers",
+"scripts",
+"test",
+"web",
+"worker"
+],
+"outcome": "landed",
+"red_fix": false,
+"worktree": "w124"
+},
+{
+"at": 1797040087,
+"batched": true,
+"identity": false,
+"modules": [
+".github",
+"docs",
+"repochecks",
+"scrapers",
+"scripts"
+],
+"outcome": "landed",
+"red_fix": false,
+"worktree": "w137"
+},
+{
+"at": 1797041529,
+"batched": false,
+"identity": false,
+"modules": [
+"scrapers",
+"test"
+],
+"outcome": "cancelled",
+"red_fix": false,
+"worktree": "w141"
+},
+{
+"at": 1797042826,
+"batched": false,
+"identity": false,
+"modules": [
+"docs",
+"scripts"
+],
+"outcome": "cancelled",
+"red_fix": false,
+"worktree": "w142"
+},
+{
+"at": 1797043374,
+"batched": false,
+"identity": false,
+"modules": [
+"scripts"
+],
+"outcome": "landed",
+"red_fix": false,
+"worktree": "w143"
+},
+{
+"at": 1797043765,
+"batched": false,
+"identity": false,
+"modules": [
+"docs",
+"scripts"
+],
+"outcome": "landed",
+"red_fix": false,
+"worktree": "w144"
+},
+{
+"at": 1797044343,
+"batched": false,
+"identity": true,
+"modules": [
+"identity",
+"project"
+],
+"outcome": "landed",
+"red_fix": false,
+"worktree": "w145"
+},
+{
+"at": 1797046078,
+"batched": false,
+"identity": false,
+"modules": [
+".claude",
+"docs",
+"scripts",
+"test"
+],
+"outcome": "checks-failed",
+"red_fix": false,
+"worktree": "w146"
+},
+{
+"at": 1797046408,
+"batched": false,
+"identity": false,
+"modules": [
+".github",
+"docs",
+"scripts",
+"test"
+],
+"outcome": "landed",
+"red_fix": false,
+"worktree": "w147"
+},
+{
+"at": 1797053732,
+"batched": false,
+"identity": false,
+"modules": [
+"docs",
+"scripts"
+],
+"outcome": "landed",
+"red_fix": false,
+"worktree": "w142"
+},
+{
+"at": 1797054355,
+"batched": false,
+"identity": false,
+"modules": [
+"docs"
+],
+"outcome": "landed",
+"red_fix": false,
+"worktree": "w148"
+},
+{
+"at": 1797056689,
+"batched": false,
+"identity": false,
+"modules": [
+".claude",
+"docs",
+"scripts",
+"test"
+],
+"outcome": "checks-failed",
+"red_fix": false,
+"worktree": "w146"
+},
+{
+"at": 1797057759,
+"batched": false,
+"identity": false,
+"modules": [
+"common",
+"scrapers",
+"test",
+"web"
+],
+"outcome": "landed",
+"red_fix": false,
+"worktree": "w141"
+},
+{
+"at": 1797059583,
+"batched": false,
+"identity": false,
+"modules": [
+"infra"
+],
+"outcome": "landed",
+"red_fix": true,
+"worktree": "w8"
+},
+{
+"at": 1797060153,
+"batched": false,
+"identity": false,
+"modules": [
+".claude",
+"docs",
+"scripts",
+"test"
+],
+"outcome": "landed",
+"red_fix": false,
+"worktree": "w146"
+},
+{
+"at": 1797060504,
+"batched": false,
+"identity": false,
+"modules": [
+"docs",
+"scripts",
+"test"
+],
+"outcome": "cancelled",
+"red_fix": false,
+"worktree": "w149"
+},
+{
+"at": 1797061334,
+"batched": false,
+"identity": false,
+"modules": [
+"docs",
+"scripts",
+"test"
+],
+"outcome": "cancelled",
+"red_fix": false,
+"worktree": "w149"
+},
+{
+"at": 1797062328,
+"batched": false,
+"identity": false,
+"modules": [
+"base",
+"common"
+],
+"outcome": "superseded",
+"red_fix": true,
+"worktree": "w14"
+},
+{
+"at": 1797062364,
+"batched": false,
+"identity": false,
+"modules": [
+"base",
+"common"
+],
+"outcome": "superseded",
+"red_fix": true,
+"worktree": "w14"
+},
+{
+"at": 1797062378,
+"batched": false,
+"identity": false,
+"modules": [
+"base",
+"common"
+],
+"outcome": "superseded",
+"red_fix": true,
+"worktree": "w14"
+},
+{
+"at": 1797062398,
+"batched": false,
+"identity": false,
+"modules": [
+"base",
+"common"
+],
+"outcome": "checks-failed",
+"red_fix": true,
+"worktree": "w14"
+},
+{
+"at": 1797062614,
+"batched": false,
+"identity": false,
+"modules": [
+"worker"
+],
+"outcome": "checks-failed",
+"red_fix": true,
+"worktree": "w8"
+},
+{
+"at": 1797063295,
+"batched": false,
+"identity": false,
+"modules": [
+"scrapers",
+"test"
+],
+"outcome": "precheck",
+"red_fix": false,
+"worktree": "w150"
+},
+{
+"at": 1797063576,
+"batched": false,
+"identity": false,
+"modules": [
+"base",
+"common"
+],
+"outcome": "landed",
+"red_fix": true,
+"worktree": "w14"
+},
+{
+"at": 1797063731,
+"batched": false,
+"identity": false,
+"modules": [
+"scrapers",
+"test"
+],
+"outcome": "checks-failed",
+"red_fix": false,
+"worktree": "w150"
+},
+{
+"at": 1797064764,
+"batched": false,
+"identity": false,
+"modules": [
+"worker"
+],
+"outcome": "landed",
+"red_fix": true,
+"worktree": "w8"
+},
+{
+"at": 1797064891,
+"batched": false,
+"identity": true,
+"modules": [
+"identity",
+"project",
+"scripts",
+"test"
+],
+"outcome": "landed",
+"red_fix": false,
+"worktree": "w151"
+},
+{
+"at": 1797065782,
+"batched": true,
+"identity": false,
+"modules": [
+"common",
+"itkit",
+"test"
+],
+"outcome": "landed",
+"red_fix": false,
+"worktree": "w152"
+},
+{
+"at": 1797065830,
+"batched": true,
+"identity": false,
+"modules": [
+"scripts",
+"test"
+],
+"outcome": "landed",
+"red_fix": false,
+"worktree": "w153"
+},
+{
+"at": 1797067484,
+"batched": true,
+"identity": false,
+"modules": [
+"common",
+"e2e",
+"itkit",
+"test",
+"testkit",
+"web",
+"worker"
+],
+"outcome": "landed",
+"red_fix": false,
+"worktree": "w154"
+},
+{
+"at": 1797067784,
+"batched": true,
+"identity": false,
+"modules": [
+".github",
+"docs",
+"infra",
+"scripts",
+"test"
+],
+"outcome": "landed",
+"red_fix": false,
+"worktree": "w155"
+},
+{
+"at": 1797068539,
+"batched": true,
+"identity": false,
+"modules": [
+"common",
+"test"
+],
+"outcome": "landed",
+"red_fix": false,
+"worktree": "w156"
+},
+{
+"at": 1797068988,
+"batched": false,
+"identity": false,
+"modules": [
+"scrapers",
+"test"
+],
+"outcome": "checks-failed",
+"red_fix": false,
+"worktree": "w157"
+},
+{
+"at": 1797069354,
+"batched": true,
+"identity": false,
+"modules": [
+"common",
+"scrapers",
+"test"
+],
+"outcome": "landed",
+"red_fix": false,
+"worktree": "w158"
+},
+{
+"at": 1797069474,
+"batched": true,
+"identity": false,
+"modules": [
+".github",
+"docs",
+"infra",
+"scrapers",
+"scripts",
+"test"
+],
+"outcome": "landed",
+"red_fix": false,
+"worktree": "w150"
+},
+{
+"at": 1797070376,
+"batched": false,
+"identity": false,
+"modules": [
+"docs",
+"scripts"
+],
+"outcome": "checks-failed",
+"red_fix": false,
+"worktree": "w159"
+},
+{
+"at": 1797070640,
+"batched": false,
+"identity": false,
+"modules": [
+"docs"
+],
+"outcome": "landed",
+"red_fix": false,
+"worktree": "w150"
+},
+{
+"at": 1797071138,
+"batched": false,
+"identity": false,
+"modules": [
+"scrapers",
+"scripts",
+"test"
+],
+"outcome": "landed",
+"red_fix": false,
+"worktree": "w157"
+},
+{
+"at": 1797072691,
+"batched": false,
+"identity": false,
+"modules": [
+"scrapers",
+"test"
+],
+"outcome": "landed",
+"red_fix": false,
+"worktree": "w160"
+},
+{
+"at": 1797073652,
+"batched": false,
+"identity": false,
+"modules": [
+"docs",
+"scripts"
+],
+"outcome": "landed",
+"red_fix": false,
+"worktree": "w159"
+},
+{
+"at": 1797074448,
+"batched": false,
+"identity": false,
+"modules": [
+"docs",
+"scripts"
+],
+"outcome": "landed",
+"red_fix": false,
+"worktree": "w161"
+},
+{
+"at": 1797074745,
+"batched": false,
+"identity": false,
+"modules": [
+"scrapers",
+"test"
+],
+"outcome": "landed",
+"red_fix": false,
+"worktree": "w162"
+},
+{
+"at": 1797075849,
+"batched": false,
+"identity": false,
+"modules": [
+"scripts"
+],
+"outcome": "landed",
+"red_fix": false,
+"worktree": "w163"
+},
+{
+"at": 1797076145,
+"batched": false,
+"identity": false,
+"modules": [
+"(root)",
+"page-tests-playwright",
+"scripts",
+"test",
+"web"
+],
+"outcome": "checks-failed",
+"red_fix": false,
+"worktree": "w164"
+},
+{
+"at": 1797077233,
+"batched": true,
+"identity": false,
+"modules": [
+"(root)",
+"docs",
+"page-tests-playwright",
+"scripts",
+"test",
+"worker"
+],
+"outcome": "landed",
+"red_fix": false,
+"worktree": "w84"
+},
+{
+"at": 1797077437,
+"batched": true,
+"identity": false,
+"modules": [
+"(root)",
+"common",
+"docs",
+"page-tests-playwright",
+"scripts",
+"test",
+"worker"
+],
+"outcome": "landed",
+"red_fix": false,
+"worktree": "w165"
+},
+{
+"at": 1797077893,
+"batched": false,
+"identity": false,
+"modules": [
+"(root)",
+"scripts",
+"test"
+],
+"outcome": "landed",
+"red_fix": false,
+"worktree": "w166"
+},
+{
+"at": 1797078382,
+"batched": false,
+"identity": false,
+"modules": [
+"docs",
+"scripts",
+"test"
+],
+"outcome": "superseded",
+"red_fix": false,
+"worktree": "w167"
+},
+{
+"at": 1797078415,
+"batched": true,
+"identity": false,
+"modules": [
+"common",
+"docs",
+"page-tests-playwright",
+"scrapers",
+"scripts",
+"test",
+"worker"
+],
+"outcome": "landed",
+"red_fix": false,
+"worktree": "w168"
+},
+{
+"at": 1797078458,
+"batched": false,
+"identity": false,
+"modules": [
+"page-tests-playwright"
+],
+"outcome": "landed",
+"red_fix": true,
+"worktree": "w14"
+},
+{
+"at": 1797078467,
+"batched": false,
+"identity": false,
+"modules": [
+"docs",
+"page-tests-playwright",
+"scripts",
+"test"
+],
+"outcome": "landed",
+"red_fix": false,
+"worktree": "w167"
+},
+{
+"at": 1797079351,
+"batched": false,
+"identity": false,
+"modules": [],
+"outcome": "landed",
+"red_fix": true,
+"worktree": "w14"
+},
+{
+"at": 1797079724,
+"batched": false,
+"identity": false,
+"modules": [
+".github",
+"infra",
+"scripts",
+"test"
+],
+"outcome": "landed",
+"red_fix": false,
+"worktree": "w169"
+},
+{
+"at": 1797079926,
+"batched": true,
+"identity": false,
+"modules": [
+"scripts"
+],
+"outcome": "landed",
+"red_fix": false,
+"worktree": "w170"
+},
+{
+"at": 1797081090,
+"batched": true,
+"identity": false,
+"modules": [
+"docs",
+"scripts",
+"test"
+],
+"outcome": "landed",
+"red_fix": false,
+"worktree": "w171"
+},
+{
+"at": 1797081201,
+"batched": true,
+"identity": false,
+"modules": [
+"docs",
+"scripts",
+"test",
+"web"
+],
+"outcome": "landed",
+"red_fix": false,
+"worktree": "w164"
+},
+{
+"at": 1797081786,
+"batched": true,
+"identity": false,
+"modules": [
+"docs",
+"scripts",
+"test"
+],
+"outcome": "landed",
+"red_fix": false,
+"worktree": "w172"
+},
+{
+"at": 1797082119,
+"batched": false,
+"identity": false,
+"modules": [
+"test"
+],
+"outcome": "landed",
+"red_fix": true,
+"worktree": "w14"
+},
+{
+"at": 1797082603,
+"batched": true,
+"identity": false,
+"modules": [
+"docs",
+"scripts",
+"test",
+"web"
+],
+"outcome": "landed",
+"red_fix": false,
+"worktree": "w173"
+},
+{
+"at": 1797084113,
+"batched": false,
+"identity": false,
+"modules": [
+"docs",
+"scrapers",
+"scripts",
+"test"
+],
+"outcome": "cancelled",
+"red_fix": false,
+"worktree": "w174"
+},
+{
+"at": 1797084265,
+"batched": true,
+"identity": false,
+"modules": [
+"scrapers"
+],
+"outcome": "landed",
+"red_fix": false,
+"worktree": "w175"
+},
+{
+"at": 1797084305,
+"batched": true,
+"identity": false,
+"modules": [
+"scrapers",
+"scripts",
+"test"
+],
+"outcome": "landed",
+"red_fix": false,
+"worktree": "w176"
+},
+{
+"at": 1797084646,
+"batched": true,
+"identity": false,
+"modules": [
+"docs",
+"scrapers",
+"scripts",
+"test"
+],
+"outcome": "landed",
+"red_fix": false,
+"worktree": "w177"
+}
+]
+}
+],
+"source": "victoria-logs-ci source:agentctl record:agentctl.landing, 2026-12-09..12 (4 days, by submitted_at), one replay per day; the speculative verification's before and after"
+}

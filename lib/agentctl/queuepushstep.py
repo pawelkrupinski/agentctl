@@ -9,6 +9,9 @@ from agentctl.changelap import lap_change_deadline
 from agentctl.queuediff import push_change
 from agentctl.queueverifying import older_verifying
 from agentctl.queuebatchfirst import batch_goes_first, behind_batch
+from agentctl.core import git, remote
+from agentctl.queueslots import checker_alive
+from agentctl.speculation import speculation_of, speculation_standing
 
 
 def said_once(e: Any, key: Any, line: Any, did: Any, said: dict[Any, Any]) -> Any:
@@ -36,6 +39,22 @@ def _note_push_hold(st: Any, e: Any, first: Any, older: Any, pheld: Any, t: Any,
     return did
 
 
+def _speculation_runs(repo: str, st: Any, e: Any, t: Any, said: dict[Any, Any], did: list[str]) -> bool:
+    """Whether e's push waits for its own speculative verification, still running on exactly the main it would push
+    onto (speculation.py: the batch landed as speculated -- the round it would owe anyway), the hold recorded."""
+    spec = speculation_of(st.item("change", e["id"]))
+    if spec is None or spec.get("state") != "running":  # read main only for a round in flight
+        return False
+    main = git(repo, "rev-parse", f"{remote()}/main", check=False).stdout.strip()
+    if speculation_standing(e, spec, main, bool(checker_alive(st, e["id"]))) != "wait":
+        return False
+    said_once(e, ("speculative", spec["base"]), f"{e['id']}: its push waits for its speculative verification on "
+              f"{spec['base'][:10]}, which landed as speculated", did, said)
+    note_hold(st, e, "speculative", f"its push waits for its speculative verification on {spec['base'][:10]} (batch "
+              f"{spec.get('batch')}'s tip, now main)", t)
+    return True
+
+
 def _push_holders(st: Any, d: Any, t: Any, e: Any, fix: Any, todo: Any, pheld: Any, kinds: Any) -> tuple[Any, Any]:
     """(the open batch checked entry e's push waits for, the older change whose combined-tree verification it waits for):
     a red fix waits for neither, and the older one is looked for only when no batch holds it."""
@@ -54,7 +73,7 @@ def push_checked(repo: Any, d: Any, st: Any, clock: Any, t: Any, e: Any, fix: An
     did = []
     first, older = _push_holders(st, d, t, e, fix, todo, pheld, kinds)
     did += _note_push_hold(st, e, first, older, pheld, t, behind_said)
-    if first or older or e["id"] in pheld:
+    if first or older or e["id"] in pheld or _speculation_runs(repo, st, e, t, behind_said, did):
         lap_change_deadline(st, e, "checked", t)
         return did
     # THE PUSH IS ITS HOLD WHILE IT RUNS (issue 20261119T123823-f7d6c9): clearing the hold before push_change -- which

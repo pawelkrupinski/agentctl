@@ -394,6 +394,8 @@ class Sim:
         self.verified = set()  # every tree (its patches) a check or a batch check passed (INVARIANT 11)
         self.kept_pushes = 0  # pushes of a tree whose checks' verdict was kept (MINIMAL RECHECKS)
         self.batch_checks = 0  # batch check rounds run (a bisect's prefixes included)
+        self.speculations = 0  # speculative verification rounds started (speculation.py): the extra rounds
+        self.at_end = None  # a test's reader of the store at the run's end (before the world is taken down)
         self.batch_check_ticks = []  # (tick, depth, tip) of every batch check round
         self.labelled = {}  # label -> patch id of a scripted push from outside (`breaks_with` names one)
         self.autoresolved = []  # entry ids a batch's assembly auto-resolved a source conflict of (THE BATCH TIERS)
@@ -809,6 +811,12 @@ class Sim:
             self.violate("IX", f"an executor started for {eid}, which is {e.get('status')}")
         self._spawn(f"check-{eid}", lambda: case_check_entry(repo, eid, *on_clock(self.sim_clock)))
 
+    def spawn_speculation(self, repo, d, eid):
+        """A held change's speculative verification (speculationround.py), counted (the extra rounds it costs)."""
+        self.speculations += 1
+        self._spawn(f"speculate-{eid}", lambda: A.speculate_entry(repo, eid, *on_clock(self.sim_clock), machine=case_context().machine,
+                                                              inbox=case_context().inbox))
+
     def spawn_batch_executor(self, repo, d, bid):
         self._spawn(f"batch-{bid}", lambda: A.check_batch(repo, bid, *on_clock(self.sim_clock), machine=case_context().machine, runs=case_context().runs, inbox=case_context().inbox))
 
@@ -831,7 +839,7 @@ class Sim:
     FAKES = ("git", "git_ok", "fetch_main", "apply_entry", "check_tree", "range_paths", "named_reader", "cherry_landed",
              "change_landed", "hook_query", "hook_read", "commit_fixes", "gate_reds", "gov_class_of", "blame_land_refusal",
              "fix_replay_refusal", "run_entry_checks", "base_failure_keys", "batch_check", "run_watched", "start_watch", "mark_gate_dirty",
-             "spawn_executor", "spawn_batch_executor", "precheck_hook", "verify_areas_supported", "remote_matches",
+             "spawn_executor", "spawn_batch_executor", "spawn_speculation", "precheck_hook", "verify_areas_supported", "remote_matches",
              "remote_checks_supported", "slug", "cancel_entry_remote", "stats_post", "check_runs_of", "gate_runs_pass",
              "clone_shared", "spawn_waiting_processor", "offer_token", "tool_env", "stats_echo", "pair_conflict", "pair_resolvable",
              "own_commits_conflict", "recheck_reason", "process_start", "code_version", "dt", "own_diff_changed")
@@ -902,6 +910,7 @@ class Sim:
         A.mark_gate_dirty = lambda: None
         A.spawn_executor = self.spawn_executor
         A.spawn_batch_executor = self.spawn_batch_executor
+        A.spawn_speculation = self.spawn_speculation
         A.precheck_hook = lambda repo: self.hook
         A.verify_areas_supported = lambda tree: False
         A.remote_matches = lambda *a, **k: False
@@ -936,6 +945,8 @@ class Sim:
         self.conns = conns
 
     def uninstall(self):
+        if self.at_end:  # a test's read of the store as the run left it
+            self.at_end(A.process_store())
         if self.escalations:
             self.escalations.close()
         for t in self.tasks:  # an executor still blocked: unwound, its leases released
@@ -1858,6 +1869,10 @@ COLLISIONS_2026_11_17 = [
 
 
 REPLAY_11_19 = "landing-replay-11-19.json"  # 2026-11-19..21's arrivals (CHEAPER RECHECKS' before and after)
+REPLAY_12_09 = "landing-replay-12-09.json"  # 2026-12-09..12's arrivals (THE SPECULATIVE VERIFICATION's before and after)
+# the real round lengths in ticks of 5 min (a change's check 4-10, a verify round 3-7, a batch's 5-11; the latency
+# study's `today-real`), with a lease that outlives the longest round
+REAL_ROUNDS = {"check_ticks": (4, 10), "verify_ticks": (3, 7), "batch_ticks": (5, 11), "lease_ttl": 1800}
 
 
 def replay_days(fixture="landing-replay-7d.json"):

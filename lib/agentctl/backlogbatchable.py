@@ -6,6 +6,7 @@ from agentctl.queueslots import checker_alive
 from agentctl.queuerecheck import verdict_kept
 from agentctl.changekind import classify_change
 from agentctl.ports import InboxSink, RunsReader, TimeSource
+from agentctl.speculation import speculation_of, speculation_standing
 
 
 def backlog_batchable(st: Any, repo: str, d: str, e: dict[str, Any], t: float, facts: dict[str, Any], *, clock: TimeSource, identity_known: dict[Any, Any], production: dict[str, bool], runs: RunsReader, inbox: InboxSink) -> bool:
@@ -55,6 +56,9 @@ def push_batchable(st: Any, repo: str, d: str, e: dict[str, Any], t: float, main
     if (e.get("backlog_batch") or float(e.get("retry_after") or 0) > t
             or kind_of(repo, e, facts, t, clock=clock, identity_known=identity_known, production=production, runs=runs, inbox=inbox)["push_batch"] is not None):
         return False
-    if e.get("status") == "checked":  # one keeping its verdict on main (MINIMAL RECHECKS) owes no verify round
-        return bool(e.get("checked_base")) and e["checked_base"] != main and not verdict_kept(repo, e, main, kept_known)
+    if e.get("status") == "checked":  # one keeping its verdict on main (MINIMAL RECHECKS) owes no verify round, nor
+        # one whose speculative verification stands on main or still runs there (speculation.py)
+        spec = speculation_standing(e, speculation_of(st.item("change", e["id"])), main, bool(checker_alive(st, e["id"])))
+        return bool(e.get("checked_base")) and e["checked_base"] != main and spec == "none" \
+            and not verdict_kept(repo, e, main, kept_known)
     return e.get("status") == "queued" and _queued_owes_verify_round(st, e)
