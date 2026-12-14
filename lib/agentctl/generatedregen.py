@@ -151,7 +151,8 @@ class Regeneration:
     def stage_output(self, g: Dict[str, Any], mine: List[str]) -> Optional[str]:
         """Stage what the regen command wrote for entry g, and leave out whatever else it touched."""
         wt = self.wt
-        git(wt, "add", "-A", "--", *g["paths"], check=False)
+        for path in g["paths"]:  # one by one: a path on no tree yet (a rule's baseline not landed) makes git add stage none
+            git(wt, "add", "-A", "--", path, check=False)
         left = sorted(set(unmerged(wt)) & set(mine))
         if left:
             return f"`{' '.join(g['regen'])}` left {', '.join(left)} unresolved"

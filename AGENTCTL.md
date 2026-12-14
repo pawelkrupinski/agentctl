@@ -2151,7 +2151,7 @@ The reconciler then takes it, a step per tick:
   longer applies` -- a rebase, an --update, a precheck and a requeue, ~5 a day at 20-40 min each): the
   `scripts/quality-report --update` entry names EVERY baseline that command writes** (its header, quality_ratchet.py
   RATCHETS): complexity, length, duplication, test-duplication, scala-mixed, scala-safety, scala-typed-ids,
-  scala-hand-json and scala-construction; a new movies baseline is a path added to its command's entry
+  scala-hand-json, scala-construction, scala-family and scala-ports (the last two registered before their rules reach main: the regen stages each path on its own, so an absent one stages nothing less); a new movies baseline is a path added to its command's entry
   (`tests/test_generated.py` RegistryTest pins the list). The same machinery then applies: no
   overlap hold between queued changes, rows merged three-way (two lanes dropping adjacent rows), a row both changed
   regenerated over the combined tree, the result committed as the picked commit's own. A regen that would RAISE a row

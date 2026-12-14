@@ -105,7 +105,7 @@ class RegistryTest(unittest.TestCase):
             # the JSON lanes each recording scala-hand-json-baseline.tsv's falls queued one behind another, ~5 times a day
             **{f"test/resources/{n}-baseline.tsv": ["scripts/quality-report", "--update"]
                for n in ("complexity", "length", "duplication", "test-duplication", "scala-mixed", "scala-safety",
-                         "scala-typed-ids", "scala-hand-json", "scala-construction")},
+                         "scala-typed-ids", "scala-hand-json", "scala-construction", "scala-family", "scala-ports")},
             # every other baseline a movies `--update` writes (2026-12-02: scala-mixed's lanes queued one behind another)
             "test/resources/synchronized-baseline.tsv": ["scripts/nosync-report", "--update"],
             "test/resources/design-baseline.tsv": ["python3", "scripts/design-rules/design_check.py", "update"],
@@ -679,6 +679,7 @@ class MixedBaselineQueueTest(GeneratedQueueHelpers, test_backlog_batch.BacklogBa
     the regen command swapped for a stand-in of `scripts/quality-report --update`)."""
     baseline = MIXED
     header, rows = MIXED_HEADER, MIXED_ROWS
+    siblings_exist = True  # False: the entry's other files are not on main yet (a rule's baseline still on its branch)
 
     def setUp(self):
         with open(os.path.join(os.path.dirname(HERE), "red-repos.json")) as f:  # before the fakes: a failure restores none
@@ -691,7 +692,7 @@ class MixedBaselineQueueTest(GeneratedQueueHelpers, test_backlog_batch.BacklogBa
         text = self.header + "".join(f"{k}\t{v}\n" for k, v in self.rows)
         self.r.write("scripts/regen", MIXED_REGEN.replace("@LOG@", self.regen_log).replace("@PATH@", self.baseline))
         os.chmod(os.path.join(self.r.path, "scripts/regen"), 0o755)
-        for sibling in entry["paths"]:  # the entry's other files, written by the same command
+        for sibling in entry["paths"] if self.siblings_exist else ():  # the entry's other files, written by the same command
             self.r.write(sibling, "# rows\n")
         self.r.write(self.baseline, text)
         self.r.write("MEASURED", text)
@@ -776,6 +777,29 @@ class HandJsonBaselineQueueTest(MixedBaselineQueueTest):
     header = "# THE SCALA HAND-JSON BASELINE\nlimit\thand-json\t0\n"
     rows = [("hand-json\tweb/src/main/A.scala", 4), ("hand-json\tweb/src/main/B.scala", 5),
             ("hand-json\tweb/src/main/C.scala", 3)]
+
+
+class FamilyBaselineQueueTest(MixedBaselineQueueTest):
+    """2026-12-14: the family rule's baseline (`scripts/quality-report --update`) was unregistered, so a batch whose members
+    each moved a family score was rejected by movies' fall lock (CI #4051, `FAMILY FELL BELOW ... UNRECORDED:
+    tools.HttpFetch 107 -> 103`): two changes moving only it assemble into one batch, the command run over the tree."""
+    baseline = "test/resources/scala-family-baseline.tsv"
+    header = "# THE SCALA FAMILY BASELINE\nlimit\tfamily\t10\n"
+    rows = [("family\tweb/src/main/A.scala", 107), ("family\tweb/src/main/B.scala", 50), ("family\tweb/src/main/C.scala", 30)]
+
+
+class UnbornSiblingsQueueTest(FamilyBaselineQueueTest):
+    """An entry registers paths not on main yet (the family and ports baselines before their rules land): the regen's
+    staging (`git add -A -- <every path>`) must not die on the absent ones, which would stage the baseline too."""
+    siblings_exist = False
+
+
+class PortsBaselineQueueTest(FamilyBaselineQueueTest):
+    """The port-decorators rule's baseline, registered with the same entry."""
+    baseline = "test/resources/scala-ports-baseline.tsv"
+    header = "# THE SCALA PORTS BASELINE\nlimit\tport-bare-impl\t0\n"
+    rows = [("port-bare-impl\tweb/src/main/A.scala", 4), ("port-bare-impl\tweb/src/main/B.scala", 5),
+            ("port-bare-impl\tweb/src/main/C.scala", 3)]
 
 
 for _cls in (GeneratedQueueTest, HandWrittenTableTest, MixedBaselineQueueTest):
