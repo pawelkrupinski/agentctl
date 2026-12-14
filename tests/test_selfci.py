@@ -88,6 +88,14 @@ class SelfCiTest(unittest.TestCase):
         ok, detail = A.inv_wa(self.clock, None, runs=lambda: fresh, pin=lambda: sha(10), **kw)
         self.assertTrue(ok, detail)
 
+    def test_a_pin_ahead_of_a_listing_that_cannot_be_read_again_is_no_stuck_pin(self):
+        """2026-12-14: the network was down; the kept runs listing predated #506, the pin (read from the reconciler's state,
+        no network) had followed it, and the re-read failed: #505, a day old, was called unpinned for 1 d. A pin no run of the
+        listing names is ahead of it (or unknowable): WA cannot call the pin stuck on what it cannot see."""
+        runs = [run(9, "success", 1500, done_min=1440)]
+        ok, detail = self.check(runs, pin=sha(10))
+        self.assertTrue(ok, detail)
+
     def test_no_decided_run_for_the_head_for_an_hour_alerts(self):
         ok, detail = self.check([run(10, "", 70, status="queued"), run(9, "success", 200)], pin=sha(9))
         self.assertFalse(ok)

@@ -114,7 +114,10 @@ def pins(pin_rev: str, sha: Any) -> bool:
 
 
 def newest_unpinned_green(runs: list[dict[str, Any]], pin_rev: str) -> dict[str, Any] | None:
-    """The newest green run, unless it is the pin or the pin is a newer run."""
+    """The newest green run, unless it is the pin or the pin is a newer run. A pin no run of the listing names is ahead of
+    it (the listing could not be read again: 2026-12-14, the network was down) and nothing is judged on a stale listing."""
+    if not any(pins(pin_rev, r.get("headSha")) for r in runs):
+        return None
     for r in runs:
         if pins(pin_rev, r.get("headSha")):
             return None
