@@ -101,8 +101,11 @@ class RegistryTest(unittest.TestCase):
             "test/resources/coupling-fanout-refs.tsv": ["scripts/coupling-report", "--update"],
             # its class verdicts (2026-12-03: two lanes recording them held each other as a source)
             "test/resources/coupling-collaborators.tsv": ["scripts/coupling-report", "--update"],
+            # every baseline `scripts/quality-report --update` writes (its header; quality_ratchet.py RATCHETS) -- 2026-12-14:
+            # the JSON lanes each recording scala-hand-json-baseline.tsv's falls queued one behind another, ~5 times a day
             **{f"test/resources/{n}-baseline.tsv": ["scripts/quality-report", "--update"]
-               for n in ("complexity", "length", "duplication", "scala-mixed")},
+               for n in ("complexity", "length", "duplication", "test-duplication", "scala-mixed", "scala-safety",
+                         "scala-typed-ids", "scala-hand-json", "scala-construction")},
             # every other baseline a movies `--update` writes (2026-12-02: scala-mixed's lanes queued one behind another)
             "test/resources/synchronized-baseline.tsv": ["scripts/nosync-report", "--update"],
             "test/resources/design-baseline.tsv": ["python3", "scripts/design-rules/design_check.py", "update"],
@@ -675,78 +678,104 @@ class MixedBaselineQueueTest(GeneratedQueueHelpers, test_backlog_batch.BacklogBa
     conflicts in scala-mixed-baseline.tsv`. The baseline is registered as red-repos.json registers it (its real entry,
     the regen command swapped for a stand-in of `scripts/quality-report --update`)."""
     baseline = MIXED
+    header, rows = MIXED_HEADER, MIXED_ROWS
 
     def setUp(self):
+        with open(os.path.join(os.path.dirname(HERE), "red-repos.json")) as f:  # before the fakes: a failure restores none
+            real = next(c for c in A.red_repos_parse(json.load(f)) if c["repo"] == "pawelkrupinski/movies")
+        entry = next((g for g in real["generated"] if self.baseline in g["paths"]), None)
+        if entry is None:
+            self.fail(f"red-repos.json registers no entry regenerating {self.baseline}")
         super().setUp()
         self.regen_log = os.path.join(self.tmp.name, "regen-ran")
-        text = MIXED_HEADER + "".join(f"{k}\t{v}\n" for k, v in MIXED_ROWS)
-        self.r.write("scripts/regen", MIXED_REGEN.replace("@LOG@", self.regen_log).replace("@PATH@", MIXED))
+        text = self.header + "".join(f"{k}\t{v}\n" for k, v in self.rows)
+        self.r.write("scripts/regen", MIXED_REGEN.replace("@LOG@", self.regen_log).replace("@PATH@", self.baseline))
         os.chmod(os.path.join(self.r.path, "scripts/regen"), 0o755)
-        self.r.write(MIXED, text)
-        for sibling in ("complexity", "length", "duplication"):  # the entry's other files, written by the same command
-            self.r.write(f"test/resources/{sibling}-baseline.tsv", "# rows\n")
+        for sibling in entry["paths"]:  # the entry's other files, written by the same command
+            self.r.write(sibling, "# rows\n")
+        self.r.write(self.baseline, text)
         self.r.write("MEASURED", text)
         self.r.write("worker/src/fixtures/scala/tools/TestWiring.scala", "wire\n")
-        self.r.commit("the mixed baseline, its regen stand-in")
+        self.r.commit("the baseline, its regen stand-in")
         self.r.push()
-        with open(os.path.join(os.path.dirname(HERE), "red-repos.json")) as f:
-            real = next(c for c in A.red_repos_parse(json.load(f)) if c["repo"] == "pawelkrupinski/movies")
-        entry = next(g for g in real["generated"] if MIXED in g["paths"])
         self.register_generated([{**entry, "regen": "scripts/regen"}])
+
+    def row(self, name: str) -> str:
+        """The baseline's row key of the stand-in method or source `name` (A, B, C)."""
+        return next(k for k, _ in self.rows if k.endswith(f"{name}.run") or k.endswith(f"{name}.scala"))
 
     def measured(self, text):
         return {"MEASURED": text}
 
+    def table_with(self, name: str, value: int) -> str:
+        """The baseline's text with the row of `name` at value (what a tree measuring it so records)."""
+        return self.header + "".join(f"{k}\t{value if k == self.row(name) else v}\n" for k, v in self.rows)
+
     def test_two_lanes_dropping_adjacent_rows_land_in_one_batch_with_no_help(self):
-        ea = self.change("a", {"mixed\tweb/A.scala:A.run": None}, {"web/src/main/A.scala": "a\n"})
-        eb = self.change("b", {"mixed\tweb/B.scala:B.run": None}, {"worker/src/main/C.scala": "c\n"})
+        ea = self.change("a", {self.row("A"): None}, {"web/src/main/A.scala": "a\n"})
+        eb = self.change("b", {self.row("B"): None}, {"worker/src/main/C.scala": "c\n"})
         self.assertTrue(A.pair_conflict(self.r.path, self.entry(ea), self.entry(eb)), "git alone conflicts here")
         case_tick(self.r.path, self.d, *on_clock(A.Clock()))
         self.assertEqual(self.started, [], "neither holds the other: both wait for the one backlog batch")
         self.drive_as("sync")
         self.assertEqual([self.entry(x)["status"] for x in (ea, eb)], ["landed", "landed"])
         on_main = self.baseline_on_main()
-        self.assertNotIn("A.run", on_main.replace("clock-reads\tweb/A.scala:A.run", ""))
-        self.assertNotIn("mixed\tweb/B.scala", on_main)
-        self.assertIn("mixed\tweb/C.scala:C.run\t3", on_main)
+        self.assertNotIn(self.row("A") + "\t", on_main)
+        self.assertNotIn(self.row("B") + "\t", on_main)
+        self.assertIn(f"{self.row('C')}\t{dict(self.rows)[self.row('C')]}\n", on_main)
         self.assertEqual(self.regen_runs(), 0, "disjoint rows merge: no sbt job")
 
     def test_a_change_behind_one_in_flight_on_the_baseline_alone_is_not_an_overlap_conflict(self):
-        eo = self.change("older", {"clock-reads\tweb/A.scala:A.run": None}, {"identity/src/main/I.scala": "i\n"})
-        ey = self.change("younger", {"clock-reads\tweb/B.scala:B.run": None}, {"identity/src/main/J.scala": "j\n"})
+        eo = self.change("older", {self.row("A"): None}, {"identity/src/main/I.scala": "i\n"})
+        ey = self.change("younger", {self.row("B"): None}, {"identity/src/main/J.scala": "j\n"})
         case_tick(self.r.path, self.d, *on_clock(A.Clock()))
         self.assertEqual([x for x in self.inbox() if "CONFLICTS" in json.dumps(x)], [], "no conflict to tell")
         self.assertEqual(self.started, [])
 
     def test_one_row_both_lower_is_regenerated_over_the_combined_tree(self):
-        ea = self.change("a", {"mixed\tweb/C.scala:C.run": 2}, {"MEASURED": MIXED_HEADER
-                         + "".join(f"{k}\t{2 if k.endswith('C.run') else v}\n" for k, v in MIXED_ROWS),
-                         "web/src/main/A.scala": "a\n"})
-        eb = self.change("b", {"mixed\tweb/C.scala:C.run": 1}, {"worker/src/main/C.scala": "c\n"})
+        ea = self.change("a", {self.row("C"): 2}, {"MEASURED": self.table_with("C", 2), "web/src/main/A.scala": "a\n"})
+        eb = self.change("b", {self.row("C"): 1}, {"worker/src/main/C.scala": "c\n"})
         case_tick(self.r.path, self.d, *on_clock(A.Clock()))
         self.drive_as("sync")
         self.assertEqual([self.entry(x)["status"] for x in (ea, eb)], ["landed", "landed"])
-        self.assertEqual(self.regen_runs(), 1)
-        self.assertIn("mixed\tweb/C.scala:C.run\t2\n", self.baseline_on_main(), "the combined tree's measure")
+        self.assertEqual(self.regen_runs(), 1, "one regeneration for the batch")
+        self.assertIn(f"{self.row('C')}\t2\n", self.baseline_on_main(), "the combined tree's measure")
 
     def test_a_rise_the_regeneration_would_record_is_never_admitted(self):
-        rise = MIXED_HEADER + "".join(f"{k}\t{9 if k.endswith('C.run') else v}\n" for k, v in MIXED_ROWS)
-        ea = self.change("a", {"mixed\tweb/C.scala:C.run": 2}, {"web/src/main/A.scala": "a\n"})
-        eb = self.change("b", {"mixed\tweb/C.scala:C.run": 1}, {"MEASURED": rise})
+        ea = self.change("a", {self.row("C"): 2}, {"web/src/main/A.scala": "a\n"})
+        eb = self.change("b", {self.row("C"): 1}, {"MEASURED": self.table_with("C", 9)})
         case_tick(self.r.path, self.d, *on_clock(A.Clock()))
         self.drive_as("sync")
         self.assertEqual(self.entry(eb)["batch_alone"], "regen", "the stand-in exits 1 on a rise: b is left out")
         self.assertIn("RISES RECORDED", open(os.path.join(self.d, "processor.log")).read())
         self.assertNotIn("\t9\n", self.baseline_on_main(), "no rise reached main")
+        self.assertNotEqual(self.entry(ea)["status"], "rejected")
 
     def test_a_source_both_change_still_holds_beside_the_baseline(self):
         wiring = "worker/src/fixtures/scala/tools/TestWiring.scala"
-        eo = self.change("older", {"mixed\tweb/A.scala:A.run": 3}, {wiring: "o\n"})
-        ey = self.change("younger", {"mixed\tweb/B.scala:B.run": 4}, {wiring: "y\n"})
+        eo = self.change("older", {self.row("A"): 3}, {wiring: "o\n"})
+        ey = self.change("younger", {self.row("B"): 4}, {wiring: "y\n"})
+        self.assertTrue(A.pair_conflict(self.r.path, self.entry(eo), self.entry(ey)), "a real conflict, the source's")
         case_tick(self.r.path, self.d, *on_clock(A.Clock()))
         self.assertEqual(self.started, [eo])
         hold = A.process_store().item("change", ey)["data"]["hold"]
         self.assertEqual((hold["kind"], hold["files"]), ("overlap", [wiring]), "the source alone, never the baseline")
+
+
+HAND_JSON = "test/resources/scala-hand-json-baseline.tsv"
+
+
+class HandJsonBaselineQueueTest(MixedBaselineQueueTest):
+    """2026-12-14: every movies JSON lane records its falls in scala-hand-json-baseline.tsv (`scripts/quality-report
+    --update`), and the queue held each behind the one before it (`CONFLICTS ... both change
+    test/resources/scala-hand-json-baseline.tsv: its check waits for ...`), then `no longer applies` once that landed: a
+    rebase, an --update, a precheck and a requeue, about five a day at 20-40 min each. Registered with the entry that
+    regenerates it, it is no overlap: the changes assemble into one batch, rows merged or the command run once over
+    the combined tree, a rise refused."""
+    baseline = HAND_JSON
+    header = "# THE SCALA HAND-JSON BASELINE\nlimit\thand-json\t0\n"
+    rows = [("hand-json\tweb/src/main/A.scala", 4), ("hand-json\tweb/src/main/B.scala", 5),
+            ("hand-json\tweb/src/main/C.scala", 3)]
 
 
 for _cls in (GeneratedQueueTest, HandWrittenTableTest, MixedBaselineQueueTest):

@@ -2145,14 +2145,21 @@ The reconciler then takes it, a step per tick:
   each time).** scala-mixed-baseline.tsv joined the `scripts/quality-report --update` entry; synchronized-baseline.tsv
   (`scripts/nosync-report --update`), design-baseline.tsv (`design_check.py update`), shell-baseline.tsv (`shell_gate.py
   update`), the Swift and Kotlin baselines (`scripts/mobile-quality-report --update`) and the Nix, Terraform and Twirl
-  ones (`scripts/config-quality-report --update`) have entries of their own. The same machinery then applies: no
+  ones (`scripts/config-quality-report --update`) have entries of their own. **2026-12-14 (the owner: "regenerate the
+  baselines instead of making changes queue and rebase over them"; every movies JSON lane recording its falls in
+  scala-hand-json-baseline.tsv was told `CONFLICTS ... both change test/resources/scala-hand-json-baseline.tsv`, then `no
+  longer applies` -- a rebase, an --update, a precheck and a requeue, ~5 a day at 20-40 min each): the
+  `scripts/quality-report --update` entry names EVERY baseline that command writes** (its header, quality_ratchet.py
+  RATCHETS): complexity, length, duplication, test-duplication, scala-mixed, scala-safety, scala-typed-ids,
+  scala-hand-json and scala-construction; a new movies baseline is a path added to its command's entry
+  (`tests/test_generated.py` RegistryTest pins the list). The same machinery then applies: no
   overlap hold between queued changes, rows merged three-way (two lanes dropping adjacent rows), a row both changed
   regenerated over the combined tree, the result committed as the picked commit's own. A regen that would RAISE a row
   exits non-zero (the `update` tools say `RISES RECORDED`), so a rise is never admitted by a regeneration: the member is
   left out (`batch_alone` `regen`) and its author's trailer and the pre-push ratchet judge it. Not registered: the
   identity-stamp-carry rows (written by `land-before-queue` after the rebase, proven per base and head). Tests:
-  `tests/test_generated.py` MixedBaselineQueueTest (adjacent drops land with no regen; one row both lower: one regen; a
-  rise refused; a source both change still holds).
+  `tests/test_generated.py` MixedBaselineQueueTest and HandJsonBaselineQueueTest (adjacent drops land with no regen;
+  one row both lower: one regen for the batch; a rise refused; a source both change still holds).
   tests: `tests/test_generated.py`, `tests/test_queue_sim.py` GeneratedOverlapTest (the six replayed, 4 check trees,
   seeds 0-19: mean 8.2 -> 5.3 ticks from queued to landed, max 18 -> 11).
 - **THE BATCH TIERS (the owner, 2026-11-21: "make agentctl batch even more, merge / fix conflicts").** Two QUEUED
