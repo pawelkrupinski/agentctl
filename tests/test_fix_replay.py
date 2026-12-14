@@ -235,6 +235,29 @@ class FixReplayTest(unittest.TestCase):
         self.assertEqual(pid, "fix-replay")
         self.assertIn("agentctl ran `grep -q fixed marker.txt`: base=PASS head=PASS", why)
 
+    def test_a_replay_killed_without_cleanup_leaves_a_worktree_the_next_replay_removes(self):
+        """SIGKILL runs no `finally`: the owner.pid beside the tree is how the next run knows its run is gone."""
+        import subprocess
+        self.gate_red()
+        base = A.git(self.r.path, "rev-parse", "HEAD").strip()
+        self.r.write("marker.txt", "fixed\n")
+        self.r.commit("the fix\n\nFixes-Red: 2600\nFix-Replay: true")
+        head = A.git(self.r.path, "rev-parse", "HEAD").strip()
+        dead = subprocess.Popen(["true"])
+        dead.wait()
+        killed = os.path.join(os.path.realpath(A.state_root("fix-replay")), "replay-base-killed")
+        os.makedirs(killed)
+        A.git(self.r.path, "worktree", "add", "-q", "--detach", os.path.join(killed, "tree"), base)
+        with open(os.path.join(killed, "owner.pid"), "w") as f:
+            f.write(str(dead.pid))
+        A.run_fix_replays(self.r.path, base, head, A.waiting_commits(self.r.path, base, head))
+        self.assertEqual(A.git(self.r.path, "worktree", "list", "--porcelain").count("worktree "), 1)
+        self.assertFalse(os.path.exists(killed))
+
+    def test_a_live_replays_worktree_is_not_abandoned(self):
+        porcelain = "worktree /L/replay-head-a/tree\nHEAD x\n\nworktree /L/replay-head-b/tree\nHEAD y\n\nworktree /w/tree\n"
+        self.assertEqual(["/L/replay-head-b/tree"], A.abandoned_replay_trees(porcelain, "/L", lambda tmp: tmp.endswith("-a")))
+
     def test_each_replay_of_one_push_keeps_its_own_log(self):
         """issue 20261122T185304-d2fe02: the logs were keyed by the commit alone, so a second Fix-Replay line of the
         same push overwrote the first's (its base=PASS head=FAIL output gone). Each command keeps its own."""
