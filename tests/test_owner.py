@@ -9,6 +9,7 @@ from test_agentctl import A  # noqa: E402
 from harness import case_context, recording_inbox  # noqa: E402
 from test_reds import RedsBase  # noqa: E402
 from test_red import FAIL_LINE  # noqa: E402
+from progress_wait import wait_while_progressing  # noqa: E402
 
 FAM = "main-tests"
 
@@ -40,10 +41,13 @@ class OwnerBase(RedsBase):
                 pass
 
     def wait(self, cond, limit=30):
-        t0 = time.time()
-        while not cond() and time.time() - t0 < limit:
-            time.sleep(0.1)
-        return cond()
+        """`limit` is an IDLE window: it restarts while the owner's record moves (a slow turn on a starved machine is no
+        stall; progress_wait.py)."""
+        return wait_while_progressing(cond, self.turn_progress, limit)
+
+    def turn_progress(self):
+        rec = self.rec()
+        return (rec.get("turn"), rec.get("in_turn"), len(rec.get("verdicts") or []), rec.get("pid"), rec.get("session"))
 
     def rec(self):
         return A.read_record(A.owner_record_path(FAM)) or {}
