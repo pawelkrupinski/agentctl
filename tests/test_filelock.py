@@ -7,6 +7,7 @@ import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
+import harness  # noqa: E402,F401  -- FIRST: the hermetic HOME, PATH, config and temp dir, before `agentctl` loads
 from fake_clock import FakeClock  # noqa: E402
 from agentctl.filelock import FileLock, LockTimeout, lock_held  # noqa: E402
 
