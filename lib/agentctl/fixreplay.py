@@ -2,7 +2,9 @@
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
 import os
+import shutil
 import subprocess
+from collections.abc import Callable
 from agentctl.procrunner import process_runner
 from agentctl.escalationtable import re
 from agentctl.redknobs import knob_fix_replay_timeout
@@ -10,6 +12,7 @@ from agentctl.core import git, pid_alive, print_error
 from agentctl.gitrepo import commit_message
 from agentctl.trailers import commit_trailers, trailer_values
 from agentctl.paths import state_root
+from agentctl.statefile import read_text_or, write_json
 from agentctl.redrepos import red_workflow_policy
 from agentctl.landrun import tool_env
 
@@ -132,7 +135,7 @@ def run_fix_replays(repo, base, head, commits):
 OWNER_FILE = "owner.pid"
 
 
-def abandoned_replay_trees(porcelain, logs, alive):
+def abandoned_replay_trees(porcelain: str, logs: str, alive: Callable[[str], bool]) -> list[str]:
     """The replay worktrees (`<logs>/replay-<side>-X/tree`, from `git worktree list --porcelain`) whose run is gone: a
     SIGKILLed one runs no `finally` and leaves a 2-4 GB checkout. `alive(tmp)`: whether a live run owns the directory."""
     trees = [line[len("worktree "):] for line in porcelain.split("\n") if line.startswith("worktree ")]
@@ -140,36 +143,34 @@ def abandoned_replay_trees(porcelain, logs, alive):
             and os.path.basename(os.path.dirname(t)).startswith("replay-") and not alive(os.path.dirname(t))]
 
 
-def replay_owner_alive(tmp):
+def replay_owner_alive(tmp: str) -> bool:
     """Whether the process named in `tmp`'s owner file lives (no file, no pid: it does not)."""
-    try:
-        with open(os.path.join(tmp, OWNER_FILE)) as f:
-            pid = f.read().strip()
-    except OSError:
-        return False
+    pid = read_text_or(os.path.join(tmp, OWNER_FILE), "").strip()
     return pid.isdigit() and pid_alive(int(pid))
 
 
-def sweep_abandoned_replays(repo):
+def remove_replay_dir(tmp: str) -> None:
+    shutil.rmtree(tmp, ignore_errors=True)
+
+
+def sweep_abandoned_replays(repo: str) -> None:
     """The worktrees and directories earlier replays left behind removed, then `git worktree prune`."""
-    import shutil
     logs = os.path.realpath(state_root("fix-replay"))
     for tree in abandoned_replay_trees(git(repo, "worktree", "list", "--porcelain", check=False).stdout, logs,
                                        replay_owner_alive):
         git(repo, "worktree", "remove", "--force", tree, check=False)
-        shutil.rmtree(os.path.dirname(tree), ignore_errors=True)
+        remove_replay_dir(os.path.dirname(tree))
     git(repo, "worktree", "prune", check=False)
 
 
-def fix_replay_once(repo, sha, cmd, side):
+def fix_replay_once(repo: str, sha: str, cmd: str, side: str) -> str:
     """`cmd` run (bash) in a throwaway detached worktree of repo at sha: PASS, FAIL or TIMEOUT; its log kept under the
     state root (fix-replay/<sha>-<command digest>-<side>.log: two replays of one push never share a log)."""
-    import hashlib, shutil, tempfile
+    import hashlib, tempfile
     logs = state_root("fix-replay")
     os.makedirs(logs, exist_ok=True)
     tmp = tempfile.mkdtemp(prefix=f"replay-{side}-", dir=logs)
-    with open(os.path.join(tmp, OWNER_FILE), "w") as f:
-        f.write(str(os.getpid()))
+    write_json(os.path.join(tmp, OWNER_FILE), os.getpid())
     wt = os.path.join(tmp, "tree")
     log = os.path.join(logs, f"{sha[:12]}-{hashlib.sha1(cmd.encode()).hexdigest()[:8]}-{side}.log")
     try:
@@ -185,5 +186,5 @@ def fix_replay_once(repo, sha, cmd, side):
         return "PASS" if rc == 0 else "FAIL"
     finally:
         git(repo, "worktree", "remove", "--force", wt, check=False)
-        shutil.rmtree(tmp, ignore_errors=True)
+        remove_replay_dir(tmp)
         git(repo, "worktree", "prune", check=False)
