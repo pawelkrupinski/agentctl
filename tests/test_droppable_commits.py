@@ -270,6 +270,49 @@ class DroppableCommitsTest(unittest.TestCase):
         self.assertEqual(A.without_generated(self.r.path, [TABLE, RANGES, VERDICT, "worker/src/main/Code.scala"]),
                          ["worker/src/main/Code.scala"])
 
+    # ---- A STEP'S OWN FILES HOLD NOTHING (overlapcheck.py; 2026-12-14: json-bodies-typed held behind lookups-intercepted
+    # for their two carry commits alone)
+    def lane(self, name, code_file, code, row):
+        """A lane forked from main: its own code commit and the step's carry commit writing its row; its queue entry."""
+        wt = self.r.worktree(name, branch=name, base=self.fork)
+        self.r.write(code_file, code, at=wt)
+        own = self.r.commit(f"{name}: its change", at=wt)
+        self.r.write(TABLE, f"base\n{row}\n", at=wt)
+        self.r.write(RANGES, f"{row} range\n", at=wt)
+        carry = self.r.commit(SUBJECT, at=wt)
+        return {"id": name, "seq": 1 if name == "older" else 2, "head": carry, "commits": [own, carry], "worktree": wt}
+
+    def two_lanes(self):
+        older = self.lane("older", IDENTITY_CODE, "val a = 2\n// note\n", "older's row")
+        younger = self.lane("younger", "common/src/main/scala/models/Younger.scala", "object Younger\n", "younger's row")
+        return older, younger
+
+    def test_two_changes_sharing_only_their_carry_files_hold_nothing_and_assemble(self):
+        older, younger = self.two_lanes()
+        for strict in (False, True):
+            with self.subTest(strict=strict):
+                shared, conflict, _resolvable = A.overlap_of(self.r.path, older, younger, {}, strict=strict)
+                self.assertEqual((shared, conflict), ([], None), "the step's own files are no overlap")
+        sh(self.r.path, "git", "checkout", "-q", "--detach", "origin/main")
+        skipped: list = []
+        with contextlib.redirect_stderr(io.StringIO()):
+            self.assertIsNone(A.pick(self.r.path, older["commits"], skipped=skipped))
+            self.assertIsNone(A.pick(self.r.path, younger["commits"], skipped=skipped))
+        self.assertTrue(os.path.exists(os.path.join(self.r.path, "common/src/main/scala/models/Younger.scala")))
+
+    def test_a_row_the_assembled_batch_cannot_prove_bumps_the_stamps_never_carries(self):
+        """The younger's row proves its digest over the fork; the batch puts it over the older's identity code, a base its
+        proof is not for: the pick leaves the row out (its stamps bump), the older's own row kept."""
+        older, younger = self.two_lanes()
+        sh(self.r.path, "git", "checkout", "-q", "--detach", "origin/main")
+        skipped: list = []
+        with contextlib.redirect_stderr(io.StringIO()):
+            for member in (older, younger):  # one pick a member, as the batch's assembly (waitingmerge.py)
+                self.assertIsNone(A.pick(self.r.path, member["commits"], skipped=skipped))
+        self.assertEqual(skipped, [(younger["head"], "main changed code its stamps digest since its base")])
+        self.assertEqual(A.git(self.r.path, "show", f"HEAD:{TABLE}"), "base\nolder's row\n", "only the provable row")
+        self.assertEqual(A.git(self.r.path, "show", f"HEAD:{RANGES}"), "older's row range\n")
+
 
 if __name__ == "__main__":
     unittest.main()

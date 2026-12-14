@@ -5,7 +5,7 @@ from typing import Any, Callable, Optional
 from agentctl.statemachines import StaleVersion, machine_state
 from agentctl.holdgraph import HOLDER_IN_FLIGHT, as_own, dependency_between
 from agentctl.core import git, remote
-from agentctl.generated import generated_entry, order_sensitive, without_derived, without_generated
+from agentctl.generated import droppable_path, generated_entry, order_sensitive, without_derived, without_generated
 from agentctl.waitingdir import ChangeRecords, wlog
 from agentctl.conflicts import conflict_hunks, hunks_resolve, own_commits_conflict, union_safe
 from agentctl.queuerecheck import same_change_source
@@ -78,17 +78,28 @@ def overlap_key(e):
     return e["id"], e.get("head"), len(e.get("commits") or [])
 
 
+# A STEP'S OWN FILES HOLD NOTHING (2026-12-14, the owner: json-bodies-typed sat `its check waits for lookups-intercepted
+# (checking): both change test/resources/identity-stamp-carry-ranges.tsv, test/resources/identity-stamp-carry.tsv` --
+# each its own `Carry the identity stamps` commit, which land-before-queue writes). The files a registered droppable
+# commit writes (generated.py THE STEP'S OWN COMMIT IS NEVER THE CHANGE'S) are no overlap, strict or not: the batch's
+# pick keeps a carry only when nothing digested moved under it and it applies on the earlier members, else drops it
+# (the stamps bump: fail closed), and the pushed tree's every row is proved again by movies' pre-push `stampcarry`.
+# They are no `generated` entry: a regen command takes no range, and a row cannot be merged into a proof of another
+# base. Tests: tests/test_droppable_commits.py StepFilesHoldNothingTest.
 def held_files(repo: Optional[str], paths: list[str], strict: bool) -> list[str]:
     """The files of paths (both changes change them) that hold the younger (ONLY A VOIDED CHECK HOLDS): a source; with
     strict (a change whose generated files could not be resolved in a batch, checked alone) an ORDER-SENSITIVE
-    generated file too. Every other generated file -- a derived one always -- is combined over the merged tree."""
-    return [p for p in paths if not generated_entry(repo, p) or strict and order_sensitive(repo, p)]
+    generated file too. Every other generated file -- a derived one always -- is combined over the merged tree, and a
+    step's own file (droppable_path) is dropped or kept by the pick (A STEP'S OWN FILES HOLD NOTHING)."""
+    return [p for p in paths if not droppable_path(repo, p)
+            and (not generated_entry(repo, p) or strict and order_sensitive(repo, p))]
 
 
 def conflicting(repo: Optional[str], files: Optional[list[str]], strict: bool) -> Optional[list[str]]:
-    """The files of a textual conflict that are one: no generated file's, or with strict none but a derived file's."""
+    """The files of a textual conflict that are one: no generated file's or step's own, or with strict none but a
+    derived file's or a step's own (A STEP'S OWN FILES HOLD NOTHING)."""
     if strict:
-        kept = without_derived(repo, files)
+        kept = [f for f in without_derived(repo, files) or [] if not droppable_path(repo, f)]
     else:
         kept = without_generated(repo, files) if files is not None else None
     return kept or None
