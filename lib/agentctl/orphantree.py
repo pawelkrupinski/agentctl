@@ -9,22 +9,18 @@ from agentctl.worktrees import gitdir_activity
 from agentctl.runowners import internal_tree
 
 
-HOOK_OWNER_MARKER = "owner.pid"  # the movies pre-push hook writes it beside its throwaway `<tmp>/tree`
-
-
-def tool_check_tree(p: str, w: dict[str, Any], marker_beside: bool) -> bool:
+def tool_check_tree(p: str, w: dict[str, Any]) -> bool:
     """A tool's throwaway check tree, nobody's work: the movies pre-push hook's `mktemp -d` + `worktree add --detach
-    <tmp>/tree`. A detached worktree named `tree` whose parent holds the hook's owner marker or is a `tmp.*` dir (older
-    hooks wrote no marker). A lane's detached worktree is neither."""
+    <tmp>/tree` (its dir is `tmp.*`; a SIGKILLed run leaves it, 2026-12-14). A detached worktree named `tree` in such a
+    dir; a lane's detached worktree is not."""
     parent = os.path.basename(os.path.dirname(p.rstrip("/")))
-    return bool(w.get("detached")) and os.path.basename(p.rstrip("/")) == "tree" and (marker_beside or parent.startswith("tmp."))
+    return bool(w.get("detached")) and os.path.basename(p.rstrip("/")) == "tree" and parent.startswith("tmp.")
 
 
 def candidate_tree(p: Any, w: dict[str, Any], repo: str) -> TypeGuard[str]:
     """A worktree of somebody's work: not bare, not the repo itself, not one of agentctl's own trees, not a tool's check tree."""
     return (isinstance(p, str) and not w.get("bare") and os.path.realpath(p) != os.path.realpath(repo)
-            and not internal_tree(p)
-            and not tool_check_tree(p, w, os.path.exists(os.path.join(os.path.dirname(p.rstrip("/")), HOOK_OWNER_MARKER)))
+            and not any((internal_tree(p), tool_check_tree(p, w)))
             and not p.endswith((f"-wt-{WAITING_BRANCH}", "-wt-batch")) and os.path.isdir(p))
 
 
