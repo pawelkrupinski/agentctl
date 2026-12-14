@@ -2,8 +2,13 @@
 UNLANDED ORPHAN, 2026-12-14); a lane's worktree, detached or not, still is."""
 import os, sys, tempfile, unittest
 
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "lib"))
-from agentctl.orphantree import candidate_tree, tool_check_tree  # noqa: E402
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+# The module under test comes through the suite's one view (test_agentctl imports tests/harness first: HOME, PATH, config,
+# temp dir). Importing `agentctl` here first loaded the package outside that harness and left every later test of the same
+# worker without its hermetic setup (the owner wrapper's turn never ended, 2026-12-14).
+from test_agentctl import A  # noqa: E402
+
+candidate_tree, tool_check_tree = A.candidate_tree, A.tool_check_tree
 
 
 class OrphanTreeTest(unittest.TestCase):
