@@ -10,7 +10,7 @@ sys.path.insert(0, HERE)
 from test_agentctl import A  # noqa: E402,F401 (the harness: HOME, PATH, git config; puts lib on the path)
 from agentctl.sbtcacheprune import CacheEntry, InMemorySbtCacheFiles, is_in_cache, plan_prune, prune_sbt_cache  # noqa: E402
 from agentctl.sbtcachefiles import DiskSbtCacheFiles  # noqa: E402
-from agentctl.upkeeppass import prune_sbt_cache_line  # noqa: E402
+from agentctl.sbtcacheupkeep import prune_sbt_cache_line  # noqa: E402
 
 DAY = 86400
 NOW = 100 * DAY
@@ -124,7 +124,7 @@ class UpkeepWiringTest(unittest.TestCase):
         saved = A.fixer_records, A.red_active
         A.fixer_records, A.red_active = (lambda: []), (lambda st: {})
         try:
-            lines = A.run_upkeep(A.CurrentStore(A.process_store), sbt_cache=files)
+            lines = A.run_upkeep(A.CurrentStore(A.process_store), sbt_cache=lambda: files)
         finally:
             A.fixer_records, A.red_active = saved
         self.assertIn("sbt cache: pruned 1 file(s), 0.00 GB freed (bounds 14 days, 60 GB)", lines)
