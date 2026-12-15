@@ -275,7 +275,8 @@ effect	lib/agentctl/tokensocket.py:network	2
 effect	lib/agentctl/tools.py:files	6
 effect	lib/agentctl/treereview.py:files	1
 effect	lib/agentctl/tunnel.py:network	1
-effect	lib/agentctl/upkeeppass.py:files	3
+effect	lib/agentctl/upkeepfixers.py:files	1
+effect	lib/agentctl/upkeeppass.py:files	2
 effect	lib/agentctl/waiting.py:files	1
 effect	lib/agentctl/waitingcancel.py	1
 effect	lib/agentctl/waitingcancel.py:files	1
@@ -1010,7 +1011,7 @@ mixed	lib/agentctl/treereview.py:TreeReview.in_use	7
 mixed	lib/agentctl/treereview.py:TreeReview.verdict	5
 mixed	lib/agentctl/tunnel.py:default_route	3
 mixed	lib/agentctl/tunnel.py:tunnel_probe	5
-mixed	lib/agentctl/upkeeppass.py:close_finished_fixer_trees	10
+mixed	lib/agentctl/upkeepfixers.py:close_finished_fixer_trees	10
 mixed	lib/agentctl/upkeeppass.py:run_upkeep	8
 mixed	lib/agentctl/uplink.py:uplink_loss	3
 mixed	lib/agentctl/waitingcancel.py:cancel_entry_remote	7

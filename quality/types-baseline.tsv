@@ -287,8 +287,9 @@ pyright-errors	tokensocket	7
 pyright-errors	tools	11
 pyright-errors	trailers	9
 pyright-errors	treereview	22
+pyright-errors	upkeepfixers	3
 pyright-errors	upkeepinvariants	5
-pyright-errors	upkeeppass	6
+pyright-errors	upkeeppass	3
 pyright-errors	waiting	48
 pyright-errors	waitingcancel	20
 pyright-errors	waitingmerge	26
