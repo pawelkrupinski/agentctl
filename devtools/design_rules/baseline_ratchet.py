@@ -16,6 +16,10 @@ holds -- and gets the one check and the one update:
     quality and coupling ratchets call too);
   - an UNADMITTED kind (`Spec.unadmitted`: the shell gate's every kind, nosync's `sync-use`) may not rise in the baseline
     at all: the pushed range's rise is refused whatever trailer the commit carries, and `update` records no rise of one;
+  - a spec may say where a key that is no path went (`Spec.follows`: the Scala family ratchet's root FQNs), admit a NEW
+    row past its kind's limit (`Spec.fresh`: a new family within its score brings its smell components), and record
+    EVERY row (`Spec.records_every_row`: a measured row the baseline lacks, or a baseline row the measure no longer has,
+    is unrecorded and refused as a fall is, so a family under the limit is frozen too);
   - a STRICT row (one of the spec's strict paths: the Python ratchet's migrated tools) past a limit fails whatever the
     baseline holds or a trailer says: no row admits it;
   - a commit whose final trailer block says `Coupling: split of <X> into <A>[, <B>]` has its own step's Coupling rises
@@ -58,6 +62,10 @@ class Spec:
     split_check: Optional[Callable[[str, List[str], List["Grown"]], List[str]]] = None
     unadmitted: Tuple[str, ...] = ()          # kinds no trailer admits a rise of (the shell gate's all, nosync's sync-use)
     number: Callable[[str], float] = float    # how a row's value is read (the Scala ratchets' integers: a whole number or an error)
+    follows: Callable[[], "Follows"] = lambda: Renames()  # where a vanished key's sources went (git's renames of paths by default)
+    # (kind, key, old rows, new rows, follows) -> whether a row new in `new` is admitted past its kind's limit
+    fresh: Callable[[str, str, "Rows", "Rows", "Follows"], bool] = lambda kind, key, old, new, follows: False
+    records_every_row: bool = False           # every measured row is recorded, not only those past a limit
 
     def read(self, text: str) -> "Rows":
         """The rows of a baseline's (or a measure's) text, each value read by the spec's `number`."""
@@ -190,19 +198,21 @@ def fallen_rows(base: Mapping[str, N], now: Mapping[str, N]) -> List[Tuple[str, 
     return [(key, value, now.get(key)) for key, value in sorted(base.items()) if now.get(key, 0) < value]
 
 
-def kind_violations(spec: Spec, current: Rows, baseline: Rows, kind: str, renames: Renames) -> List[str]:
+def kind_violations(spec: Spec, current: Rows, baseline: Rows, kind: str, renames: Follows) -> List[str]:
     out: List[str] = []
     limit = limit_of(baseline, kind)
     if limit_of(current, kind) > limit:
         out.append(f"the measure's {kind} limit {show(limit_of(current, kind))} is past the baseline's {show(limit)}")
     base, now = of_kind(spec, baseline, kind), of_kind(spec, current, kind)
-    for key, value, was in past_rows(base, now, limit, lambda k, v: moved_from(k, v, base, now, renames) is not None):
+    def credited(k: str, v: float) -> bool:
+        return moved_from(k, v, base, now, renames) is not None or spec.fresh(kind, k, baseline, current, renames)
+    for key, value, was in past_rows(base, now, limit, credited):
         out.append(f"{kind} {key}: {show(value)}, past its baseline {show(was)}" if was is not None
                    else f"{kind} {key}: {show(value)}, past the limit {show(limit)} (no baseline row)")
     return out
 
 
-def violations(spec: Spec, current: Rows, baseline: Rows, renames: Renames) -> List[str]:
+def violations(spec: Spec, current: Rows, baseline: Rows, renames: Follows) -> List[str]:
     return [v for kind in spec.kinds for v in kind_violations(spec, current, baseline, kind, renames)]
 
 
@@ -213,21 +223,22 @@ def strict_violations(spec: Spec, current: Rows) -> List[str]:
             if kind in spec.kinds and any(spec.held(part) and spec.strict(part) for part in key.split("|"))]
 
 
-def carried(key: str, value: float, before: Rows1, after: Rows1, renames: Renames) -> bool:
+def carried(key: str, value: float, before: Rows1, after: Rows1, renames: Follows) -> bool:
     """Whether the row `key` is no addition: a renamed source's row, carried over at or below its old value."""
     return key not in before and moved_from(key, value, before, after, renames) is not None
 
 
-def grown_rows(spec: Spec, kind: str, old: Rows, new: Rows, renames: Renames) -> List[Grown]:
+def grown_rows(spec: Spec, kind: str, old: Rows, new: Rows, renames: Follows) -> List[Grown]:
     """The rows of `kind` added past the old limit or raised from `old` to `new` (a renamed source's carried row aside)."""
     old_limit = old.get(("limit", kind))
     allowed = old_limit if old_limit is not None else limit_of(new, kind)
     before, after = of_kind(spec, old, kind), of_kind(spec, new, kind)
-    return [(kind, key, before.get(key), value) for key, value in sorted(after.items())
+    admitted = {key for key in after if key not in before and spec.fresh(kind, key, old, new, renames)}  # a new family within its score
+    return [(kind, key, before.get(key), value) for key, value in sorted(after.items()) if key not in admitted
             if value > before.get(key, allowed) and not carried(key, value, before, after, renames)]
 
 
-def kind_growth(spec: Spec, kind: str, old: Rows, new: Rows, renames: Renames) -> List[str]:
+def kind_growth(spec: Spec, kind: str, old: Rows, new: Rows, renames: Follows) -> List[str]:
     out: List[str] = []
     old_limit = old.get(("limit", kind))
     new_limit = limit_of(new, kind)
@@ -239,21 +250,26 @@ def kind_growth(spec: Spec, kind: str, old: Rows, new: Rows, renames: Renames) -
     return out
 
 
-def growth(spec: Spec, kinds: Tuple[str, ...], old: Rows, new: Rows, renames: Renames) -> List[str]:
+def growth(spec: Spec, kinds: Tuple[str, ...], old: Rows, new: Rows, renames: Follows) -> List[str]:
     """How the baseline grew in `kinds` from `old` to `new`: a limit raised, a row added past the old limit or raised
     (a row a renamed source carried over, at or below its old value, is no addition)."""
     return [g for kind in kinds for g in kind_growth(spec, kind, old, new, renames)]
 
 
 def falls(spec: Spec, current: Rows, baseline: Rows) -> List[str]:
+    """The rows the baseline does not record yet: each fall, and for a spec recording every row, each row new or gone."""
     out: List[str] = []
     for kind in spec.kinds:
+        base, now = of_kind(spec, baseline, kind), of_kind(spec, current, kind)
         out += [f"{kind} {key} {show(value)} -> {show(now) if now is not None else 'within the limit'}"
-                for key, value, now in fallen_rows(of_kind(spec, baseline, kind), of_kind(spec, current, kind))]
+                for key, value, now in fallen_rows(base, now)]
+        if spec.records_every_row:
+            out += [f"{kind} {key} {show(value)} -> gone" for key, value in sorted(base.items()) if key not in now and value <= 0]
+            out += [f"{kind} {key} new at {show(value)}" for key, value in sorted(now.items()) if key not in base]
     return out
 
 
-def unjustified_growth(spec: Spec, rng: str, baseline: Rows, renames: Renames) -> bool:
+def unjustified_growth(spec: Spec, rng: str, baseline: Rows, renames: Follows) -> bool:
     """Whether `rng` grew the baseline in some trailer's kinds with no commit justifying it; says so."""
     old_text = trailers.text_at(rng.split("..")[0], spec.baseline)
     if not old_text:
@@ -277,7 +293,7 @@ def split_values(sha: str, repo: tool_git.GitRepo) -> List[str]:
     return [v for v in repo.trailer_values(sha, "Coupling") if v.startswith("split of ")]
 
 
-def commit_split_refusals(spec: Spec, sha: str, values: List[str], renames: Renames, repo: tool_git.GitRepo) -> List[str]:
+def commit_split_refusals(spec: Spec, sha: str, values: List[str], renames: Follows, repo: tool_git.GitRepo) -> List[str]:
     """What one `split of` commit's own baseline step raised that none of its splits excuses."""
     assert spec.split_check is not None
     old, new = (spec.read(trailers.text_at(rev, spec.baseline, repo)) for rev in (f"{sha}^", sha))
@@ -286,7 +302,7 @@ def commit_split_refusals(spec: Spec, sha: str, values: List[str], renames: Rena
     return [f"{sha[:9]}: {why}" for why in spec.split_check(sha, values, grown)] if grown else []
 
 
-def split_refusals(spec: Spec, rng: str, renames: Renames, repo: tool_git.GitRepo) -> List[str]:
+def split_refusals(spec: Spec, rng: str, renames: Follows, repo: tool_git.GitRepo) -> List[str]:
     """`<sha9>: <why>` for every Coupling rise of a `split of` commit of `rng` its split does not excuse."""
     if spec.split_check is None or "Coupling" not in spec.trailers:
         return []
@@ -302,7 +318,7 @@ def checkout_repo() -> tool_git.GitRepo:
     return tool_git.SubprocessGitRepo.here()
 
 
-def say_split_refusals(spec: Spec, ranges: List[str], renames: Renames) -> bool:
+def say_split_refusals(spec: Spec, ranges: List[str], renames: Follows) -> bool:
     """Whether a split commit of the ranges raised what its split does not excuse; says each."""
     repo = checkout_repo()
     found = [r for rng in ranges for r in split_refusals(spec, rng, renames, repo)]
@@ -312,7 +328,7 @@ def say_split_refusals(spec: Spec, ranges: List[str], renames: Renames) -> bool:
     return len(found) > 0
 
 
-def unadmitted_rises(spec: Spec, ranges: List[str], baseline: Rows, renames: Renames) -> List[str]:
+def unadmitted_rises(spec: Spec, ranges: List[str], baseline: Rows, renames: Follows) -> List[str]:
     """`<range>: <rise>` for what each pushed range raised in the baseline in an unadmitted kind: refused, trailer or not."""
     return [f"{rng}: {g}" for rng in ranges if spec.unadmitted for old_text in [trailers.text_at(rng.split("..")[0], spec.baseline)]
             if old_text for g in growth(spec, spec.unadmitted, spec.read(old_text), baseline, renames)]
@@ -324,7 +340,7 @@ def say_unadmitted_rises(spec: Spec, rises: List[str]) -> bool:
                      rises, spec.hint)
 
 
-def ranges_refused(spec: Spec, ranges: List[str], baseline: Rows, renames: Renames) -> bool:
+def ranges_refused(spec: Spec, ranges: List[str], baseline: Rows, renames: Follows) -> bool:
     """Whether a commit of the ranges grew the baseline unjustified, or past its split's credit; says each."""
     unjustified = [rng for rng in ranges if unjustified_growth(spec, rng, baseline, renames)]
     return say_split_refusals(spec, ranges, renames) or bool(unjustified)
@@ -373,7 +389,7 @@ def check(spec: Spec, current: Rows, ranges: List[str]) -> bool:
     baseline = read_baseline(spec)
     if baseline is None:
         return False
-    renames = Renames()
+    renames = spec.follows()
     ok = not any([
         say_lines(f"{spec.title} GREW past {spec.baseline}:", violations(spec, current, baseline, renames), spec.hint),
         say_lines(f"{spec.title} PAST A LIMIT where no row is admitted:", strict_violations(spec, current), spec.strict_hint),
@@ -416,13 +432,13 @@ def say_rises(tool: str, baseline: str, rises: List[str]) -> bool:
 def update_saying_rises(spec: Spec, current: Rows) -> bool:
     """`update`, then whether the baseline it replaced took no rise (False: each said, see say_rises)."""
     old = baseline_rows(spec)
-    refused = growth(spec, spec.unadmitted, old, current, Renames()) if old else []
+    refused = growth(spec, spec.unadmitted, old, current, spec.follows()) if old else []
     if refused:
         print(f"{spec.tool}: refusing to record a rise -- no trailer admits one of {', '.join(spec.unadmitted)}; cut the code back:",
               file=sys.stderr)
         print("\n".join(f"  - {r}" for r in refused), file=sys.stderr)
         return False
-    rises = growth(spec, spec.kinds, old, current, Renames()) if old else []
+    rises = growth(spec, spec.kinds, old, current, spec.follows()) if old else []
     update(spec, current)
     return not say_rises(spec.tool, spec.baseline, rises)
 

@@ -35,9 +35,9 @@ limit	data-methods	4	scala py
 limit	data-decisions	9	scala py
 limit	databag	9	scala py
 limit	datafanout	15	scala py
-limit	family-min	5	scala
-limit	family-min-cloned	3	scala
-limit	family-score	20	scala
+limit	family-min	5	scala py js
+limit	family-min-cloned	3	scala py js
+limit	family-score	20	scala py js
 limit	shell-lines	150	sh
 limit	shell-decisions	10	sh
 limit	shell-function-lines	50	sh
