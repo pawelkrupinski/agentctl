@@ -37,7 +37,7 @@ import threading
 import time
 from dataclasses import dataclass
 from types import FrameType, TracebackType
-from typing import BinaryIO, Callable, Dict, Mapping, Optional, Protocol, Sequence, Set, Tuple, Union
+from typing import BinaryIO, Callable, Dict, List, Mapping, Optional, Protocol, Sequence, Set, Tuple, Union
 
 NOT_FOUND, NOT_EXECUTABLE, TIMED_OUT = 127, 126, 124
 GRACE = 2.0  # seconds a TERMed group has before it is KILLed
@@ -70,6 +70,27 @@ class Runner(Protocol):
     def run(self, command: Command) -> int: ...
 
     def capture(self, command: Command) -> Captured: ...
+
+
+class RecordingRunner:
+    """A tool_process.Runner keeping every command (run or captured); `ran` and `captured` answer, success by default."""
+
+    def __init__(self) -> None:
+        self.commands: List[Command] = []
+
+    def run(self, command: Command) -> int:
+        self.commands.append(command)
+        return self.ran(command)
+
+    def capture(self, command: Command) -> Captured:
+        self.commands.append(command)
+        return self.captured(command)
+
+    def ran(self, command: Command) -> int:
+        return 0
+
+    def captured(self, command: Command) -> Captured:
+        return Captured(0, "", "")
 
 
 def capture_loudly(runner: Runner, command: Command) -> Captured:
