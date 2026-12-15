@@ -94,6 +94,12 @@ class Git:
     def ok(self, *args: str, timeout: Optional[float] = None, quiet: bool = False) -> bool:
         return self.call(*args, timeout=timeout, quiet=quiet).code == 0
 
+    def depth_flags(self, depth: int = 1) -> List[str]:
+        """`--depth=N` for a fetch into a repository that is ALREADY shallow (a CI checkout), none for a full one: a
+        depth-limited fetch writes a graft into .git/shallow, and every worktree of a shared clone then reads a history
+        that stops at it (2026-12-14: rebase, merge-base and cherry gave wrong answers for two hours)."""
+        return [f"--depth={depth}"] if (self.line("rev-parse", "--is-shallow-repository") or "") == "true" else []
+
     def text(self, *args: str, ok: Sequence[int] = (0,), input: Optional[str] = None) -> str:
         done = self.call(*args, quiet=True, input=input)
         if done.code not in ok:
