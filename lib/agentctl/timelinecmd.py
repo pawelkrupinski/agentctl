@@ -15,6 +15,7 @@ from agentctl.eventtrace import EventQuery, traces
 from agentctl.eventreader import check_runs_since, read_events
 from agentctl.filelog import undrained_rows
 from agentctl.driftredstats import drift_lines, drift_report, drift_tsv
+from agentctl.batchrecord import attempt_lines, attempt_rows
 
 ITEM_TYPES = ("change", "red", "watch", "batch", "condition", "hold", "revert", "issue", "branch-red",
               "gov-ticket", "inbox", "entry", "sbt-server", "escalation")  # the last five: file-held state (filelog.py)
@@ -93,8 +94,11 @@ def cmd_analyze(a: argparse.Namespace, store: Any, now: Callable[[], float]) -> 
     rep = analyze(events, t, since, a.type)
     if a.type == "change":  # the CI rows the check time went to (checkrows.py)
         rep["check_rows"] = rows_report(check_runs_since(store, since), since)
+    if a.type == "batch":  # every attempt, failed and bisected ones with their members and rounds (batchrecord.py)
+        rep["attempts"] = attempt_rows(store.items("batch"), since, t)
     print(as_json(rep) if a.json else "\n".join([render_text(rep)] + (
-        ["", *rows_lines(rep["check_rows"])] if "check_rows" in rep else [])))
+        ["", *rows_lines(rep["check_rows"])] if "check_rows" in rep else []) + (
+        ["", *attempt_lines(rep["attempts"])] if "attempts" in rep else [])))
     return 0
 
 

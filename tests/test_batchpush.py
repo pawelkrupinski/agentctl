@@ -101,6 +101,7 @@ def run_push(module, script):
             "push_argv": lambda remote, tip: ["push", remote, tip], "push_bounds": lambda: {"limit": 9},
             "run_watched": run_watched, "ts": lambda: "TS", "landed_state": lambda repo, main, tip: A.LandState(  # logged as `landed (repo, tip, main)`: the check's old spelling
                 A.LANDED if rec("landed", script.get("landed", True))(repo, tip, main) else A.NOT_LANDED),
+            "record_attempts": lambda *a, **k: True,  # the attempts' record (tests/test_batchrecord.py) is no step of these scenarios
             "mark_gate_dirty": rec("mark_gate_dirty"), "queue_verdict": rec("queue_verdict"), "wlog": rec("wlog"),
             "Owned": Owned,
             "start_watch": rec("start_watch"), "batch_fail": rec("batch_fail", lambda st, d_, it, why, n=0: None),

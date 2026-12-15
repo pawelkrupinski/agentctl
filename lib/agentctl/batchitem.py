@@ -11,6 +11,7 @@ from agentctl.waitingdir import ChangeRecords, entry_final, wlog
 from agentctl.conditions import open_condition, run_probe
 from agentctl.conditions import probe_git_fetch
 from agentctl.ports import InboxSink
+from agentctl.batchrecord import attempt_ended, record_attempts
 
 
 def status_batch(st: Any, d: str) -> Any:
@@ -29,6 +30,8 @@ def batch_fail(st, d, it, why, n_changes=0, *, inbox: InboxSink):
     route, cleared by git answering)."""
     n = int(it["data"].get("retries") or 0) + 1
     limit = knob_batch_retry_max()
+    if record_attempts(st, it["id"], lambda a: attempt_ended(a, "failed", st.clock(), why=why)):
+        it = st.item("batch", it["id"]) or it  # recording bumps the item's version
     if n < limit:
         wlog(d, f"the batch {it['id']} did not land ({why}): retry {n}/{limit}")
         return batch_move(st, it, "assembling", {"retries": n}, text=f"batch {it['id']}: did not land ({why}): retry {n}/{limit}")

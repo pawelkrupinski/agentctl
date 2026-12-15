@@ -2,7 +2,7 @@
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
 import contextlib
-from typing import Any
+from typing import Any, Callable
 from agentctl.statemachines import StaleVersion, machine_state
 from agentctl.waitingdir import ChangeRecords, wlog
 from agentctl.batchitem import batch_fail, batch_move
@@ -13,6 +13,7 @@ from agentctl.batchround import BatchRound
 from agentctl.queuebatchfirst import DEEP_BATCHES
 from agentctl.batchrun import batch_check
 from agentctl.ports import InboxSink
+from agentctl.batchrecord import attempt_round, with_culprit, attempt_ended
 
 
 class BatchBisect:
@@ -27,8 +28,10 @@ class BatchBisect:
         data = self.r.it["data"]
         culprit, cout = bisect(self.r.repo, self.r.d, self.r.members, self.r.base, self.r.tree, self.r.clock, self.r.st, self.r.depth,
                                self.r.runs, data.get("failed_out"), range_base=self.r.range_base,
-                               cls=data.get("cls") or "check", machine=self.r.machine, inbox=self.inbox)
+                               cls=data.get("cls") or "check", machine=self.r.machine, inbox=self.inbox, on_round=self.on_round)
         self.r.reread()
+        if culprit is not None:
+            self.r.record(lambda a: with_culprit(a, self.r.members[culprit]["id"]))
         if culprit is None and self.r.depth == "red":  # every prefix passed: no verdict, pre-checked again at the next change
             return self.r.prechecked([], None, "its red pre-check failed, then every prefix passed (flaky or infra)",
                                    failed=self.r.everyone())
@@ -37,6 +40,10 @@ class BatchBisect:
                        len(self.r.members), inbox=self.inbox)
             return 0
         return self.judge(culprit, cout)
+
+    def on_round(self, size: int, ok: bool, stalled: bool, start: float, end: float) -> None:
+        """A bisect round done (the first `size` members' prefix checked): recorded at once, durable if the executor dies."""
+        self.r.record(lambda a: attempt_round(a, size, ok, stalled, start, end))
 
     def own_failure(self, bad: dict[str, Any], cout: str) -> bool:
         return culprit_own_failure(self.r.st, self.r.repo, self.r.d, bad, self.r.base, cout, self.r.clock.time(), runs=self.r.ci_runs)
@@ -55,7 +62,8 @@ class BatchBisect:
         else:
             # policy: batch-checks-failed
             queue_verdict(self.r.st, self.r.d, bad, "rejected", f"NOT LANDED: the checks failed with your change in the batch "
-                          f"(entry {bad['id']})\n  {tail_of(cout)}", cout.splitlines()[-25:])
+                          f"(entry {bad['id']})\n  {tail_of(cout)}", cout.splitlines()[-25:], rejected_by=self.r.bid)
+        self.r.record(lambda a: with_culprit(a, bad["id"], "alone" if alone else "rejected"))
         what = ("checked alone" + (" (its auto-resolution failed the batch)" if alone and resolved else "")) \
             if alone else "rejected"
         return self.after_culprit(culprit, bad, what, 0 if alone else 1)
@@ -94,14 +102,31 @@ class BatchBisect:
         """What the batch does once its culprit is judged: the prefix before it lands (or is pre-checked), the rest joins the next batch."""
         prefix, tip = self.r.before(culprit)
         if self.r.depth == "red":  # the prefix before it pre-checked; the rest are pre-checked again at the next tick
+            self.r.record(lambda a: attempt_ended(a, "prechecked", self.r.clock.time()))
             self.r.prechecked(prefix, tip, f"{bad['id']} {what}")
         elif culprit > 0:  # the prefix before it passed its own check: it lands now; the rest join the next batch
+            self.r.record(lambda a: attempt_ended(a, "prefix-pushing", self.r.clock.time(), prefix=[e["id"] for e in prefix]))
             batch_move(self.r.st, self.r.it, "pushing", {"members": [e["id"] for e in prefix], "tip": prefix[-1]["tip"],
                                                       "runs": self.r.runs},
                        text=f"batch {self.r.bid}: {bad['id']} {what}; the {culprit} change(s) before it land")
         else:
+            self.r.record(lambda a: attempt_ended(a, "reassembled", self.r.clock.time()))
             batch_move(self.r.st, self.r.it, "assembling", text=f"batch {self.r.bid}: {bad['id']} {what}")
         return result
+
+
+def _recorded(check: Callable[[str], tuple[Any, str, Any]], batch: list[dict[str, Any]], clock: Any,
+              on_round: Callable[[int, bool, bool, float, float], None] | None) -> Callable[[str], tuple[Any, str, Any]]:
+    """`check` that tells on_round each round: the prefix's size (members through the tip), verdict, start and end."""
+    if on_round is None:
+        return check
+
+    def timed(tip: str) -> tuple[Any, str, Any]:
+        start = clock.time()
+        ok, out, stalled = check(tip)
+        on_round(1 + next((i for i, e in enumerate(batch) if e["tip"] == tip), len(batch) - 1), bool(ok), bool(stalled), start, clock.time())
+        return ok, out, stalled
+    return timed
 
 
 def _first_failing_prefix(check: Any, batch: Any, out_hi: Any) -> Any:
@@ -121,14 +146,14 @@ def _first_failing_prefix(check: Any, batch: Any, out_hi: Any) -> Any:
 
 
 def bisect(repo, d, batch, base, bwt, clock, st, depth: str = "fast", runs = None, failed_out = None, range_base = None, cls="check",
-           *, machine, inbox: InboxSink):
+           *, machine, inbox: InboxSink, on_round: Callable[[int, bool, bool, float, float], None] | None = None):
     """The batch failed: the first entry whose prefix fails (binary search over the prefixes' tips, in the batch's tree
     bwt). (index, output) of the culprit; (None, output) when the whole batch passes on its own again (flaky or infra).
     A backlog or push batch (failed_out: its check's output) is not checked whole again first: each check is a landing
     check's 30-40 min or a verify round's ~10, and the culprit's confirmation below still clears a flaky failure."""
     hi, out_hi = len(batch) - 1, ""
-    check = lambda tip: batch_check(repo, d, bwt, base, tip, clock, st, cls=cls, depth=depth, runs=runs, range_base=range_base,
-                                    machine=machine, inbox=inbox)
+    check = _recorded(lambda tip: batch_check(repo, d, bwt, base, tip, clock, st, cls=cls, depth=depth, runs=runs,
+                                              range_base=range_base, machine=machine, inbox=inbox), batch, clock, on_round)
     if depth in ("full", "verify") and failed_out is not None:
         out_hi = failed_out
     else:

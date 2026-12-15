@@ -9,6 +9,7 @@ from agentctl.batchround import BatchRound
 from agentctl.batchrun import batch_check
 from agentctl.landpatterns import REDGATE
 from agentctl.ports import InboxSink
+from agentctl.batchrecord import attempt_checked, attempt_ended
 
 
 class BatchCheckStage:
@@ -35,9 +36,14 @@ class BatchCheckStage:
 
     def check(self) -> Optional[int]:
         """The check of the tip: its verdict as the run's result, or None for a failure to bisect."""
+        start = self.r.clock.time()
         ok, out, stalled = self.check_once()
+        gate_red = not (ok or stalled) and bool(REDGATE.search(out or ""))
+        verdict = "stalled" if stalled else "green" if ok else "gate-red" if gate_red else "failed"
+        self.r.record(lambda a: attempt_checked(a, verdict, start, self.r.clock.time()))
         self.r.reread()
         if stalled:
+            self.r.record(lambda a: attempt_ended(a, "held", self.r.clock.time(), why="stalled"))
             self.r.move("held", {"why": "stalled"}, severity="escalate",
                       text=f"HELD: the batch check of {self.r.tip[:10]} ({len(self.r.members)} change(s)) stalled twice on a "
                            "fresh sbt server; checked again in 30 min")
@@ -46,7 +52,8 @@ class BatchCheckStage:
             return self.r.prechecked(self.r.members, self.r.tip, "its red pre-check passed")
         if ok:
             return self.passed()
-        if REDGATE.search(out or ""):
+        if gate_red:
+            self.r.record(lambda a: attempt_ended(a, "gate-red", self.r.clock.time()))
             batch_move(self.r.st, self.r.it, "assembling", text=f"batch {self.r.bid}: the gate went red", cause="gate-red")
             return 0
         self.r.move("bisecting", {"failed_out": (out or "")[-20000:]},

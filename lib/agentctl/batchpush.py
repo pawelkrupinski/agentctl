@@ -11,6 +11,7 @@ from agentctl.batchpushready import batch_stale, prepare_push
 from agentctl.batchpushrun import land_members, push_tip
 from agentctl.batchplanfault import hold_for_environment
 from agentctl.ports import InboxSink
+from agentctl.batchrecord import attempt_ended, record_attempts
 
 
 def push_batch_item(repo, d, st, it, *, inbox: InboxSink):
@@ -74,6 +75,7 @@ class BatchPush:
         mark_gate_dirty()
         land_members(self.st, self.repo, self.d, self.it, self.members, self.tip, pushed_at)
         n = len(self.members)
+        record_attempts(self.st, self.bid, lambda a: attempt_ended(a, "pushed", self.st.clock(), pushed_sha=self.tip, landed=[e["id"] for e in self.members]))
         batch_move(self.st, self.st.item("batch", self.bid), "landed", text=f"LANDED {self.tip} ({n} change(s) in one push)")
         wlog(self.d, f"LANDED {self.tip} ({n} change(s) in one push)")
         return f"batch {self.bid}: landed {self.tip[:10]}"

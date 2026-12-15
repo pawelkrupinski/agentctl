@@ -1,11 +1,12 @@
 # agentctl, part `batchround`: one run of the batch executor on its tree: the batch's item, members, tip and base, the moves the stages make
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
-from typing import Any, Optional
+from typing import Any, Callable, Optional
 from agentctl.waitingdir import ChangeRecords
 from agentctl.machine import MachineProbe
 from agentctl.batchitem import batch_move
 from agentctl.ports import RunsReader, TimeSource
+from agentctl.batchrecord import Attempts, record_attempts
 
 
 def red_prechecked(d, st, it, members, tip, base, how, failed=None):
@@ -39,6 +40,11 @@ class BatchRound:
 
     def reread(self) -> None:
         self.it = self.st.item("batch", self.bid)
+
+    def record(self, update: Callable[[Attempts], Attempts]) -> None:
+        """This batch's recorded attempts changed by update (batchrecord)."""
+        record_attempts(self.st, self.bid, update)
+        self.reread()  # recording bumps the item's version
 
     def move(self, state: str, data: Any = None, text: Optional[str] = None, severity: Optional[str] = None) -> None:
         self.it = batch_move(self.st, self.it, state, data, text=text, severity=severity)

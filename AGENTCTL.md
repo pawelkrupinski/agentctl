@@ -3403,6 +3403,16 @@ state, age and hold, and the open gate red. An alert, never a hold. The owner, 2
 90 -> 60 min (policy `queue-stall`, effect `alert`). Replayed over the 14:00Z copy's change moves: 20 firings at 60 min
 (74.0 h of stall) against 8 at 90 (60.1 h); the 41.4-h stall of 11-23 named at 08:45Z instead of never.
 
+### analyze --type batch: every batch attempt, failed ones too (2026-12-15)
+
+`agentctl analyze --type batch [--since 7d] [--json]` prints the usual time-per-state report, then `batch attempts`: one row per
+time a batch was assembled and checked -- its size, depth, check verdict (`green`, `failed`, `stalled`, `gate-red`, `kept`),
+each bisect round (first N members, pass / fail / stalled, start, end), the culprit and its judgement (`rejected`, `alone`),
+the result (`pushed` with its sha, `prefix-pushing`, `reassembled`, `failed`, `held`) and the minutes it took; `--json` has
+the same rows under `attempts`. Kept on the batch item's `attempts` (batchrecord.py) as the executor works, so a crash
+keeps the rounds so far; each change's entry carries `batch_ids` (every batch it was in) and a rejected one `rejected_by`
+(a landed one already had `batch_id`). Record and report only: no batching decision reads it. Tests: tests/test_batchrecord.py.
+
 ### analyze --type check: every check's timings, reds, flakes and infra (2026-12-03)
 
 ```

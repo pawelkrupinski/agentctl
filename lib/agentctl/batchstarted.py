@@ -11,6 +11,7 @@ from agentctl.queuerecheck import recheck_logged
 from agentctl.batchmembers import batch_kind
 from agentctl.batchexecutor import spawn_batch_executor
 from agentctl.batchplan import BatchTick
+from agentctl.batchrecord import attempt_began, batch_ids_with
 
 
 def batch_left_alone(tick: BatchTick, asm: Any) -> list[str]:
@@ -27,12 +28,17 @@ def batch_left_alone(tick: BatchTick, asm: Any) -> list[str]:
 def batch_kept_on_precheck(tick: BatchTick, asm: Any, why: str) -> list[str]:
     """The waiting batch's red pre-check stands at green: assembled, checking and pushing in one pass, no check again."""
     it, st, kept = tick.it, tick.st, asm.kept
+    ids = [e["id"] for e in kept]
     moved = (it["data"].get("prechecked") or {}).get("base") != asm.base
     for e in kept if moved else ():  # MINIMAL RECHECKS' log, as a lone change's (land status, kept_verdicts)
         e["rechecks"] = recheck_logged(e, "kept", why, asm.base, tick.t)
         ChangeRecords(tick.st, tick.d).save(e)
-    batch_move(st, it, "checking", {"members": [e["id"] for e in kept], "tip": asm.tip, "base": asm.base, "tree": asm.i,
-                                    "cls": "check", "depth": "fast"}, text=f"batch {it['id']}: {why}")
+    batch_move(st, it, "checking", {"members": ids, "tip": asm.tip, "base": asm.base, "tree": asm.i, "cls": "check", "depth": "fast",
+                                    "attempts": attempt_began(it["data"].get("attempts") or [], ids, "fast", asm.tip, asm.base, tick.t, "kept")},
+               text=f"batch {it['id']}: {why}")
+    for e in kept:
+        e["batch_ids"] = batch_ids_with(e, it["id"])
+        ChangeRecords(st, tick.d).save(e)
     batch_move(st, st.item("batch", it["id"]), "pushing", {"kept": why},
                text=f"batch {it['id']}: {asm.tip[:10]} pushed on its red pre-check, no check again")
     return [f"batch {it['id']}: assembled {len(kept)} change(s), {why}"]
@@ -42,15 +48,21 @@ def batch_checking_started(tick: BatchTick, asm: Any) -> list[str]:
     """The assembled batch goes to be checked: its members are the batch's until it lands them or lets them go, and its
     executor starts."""
     it, st, d, kept, tip, base, depth = tick.it, tick.st, tick.d, asm.kept, asm.tip, asm.base, asm.depth
-    batch_move(st, it, "checking", {"members": [e["id"] for e in kept], "tip": tip, "base": base, "tree": asm.i,
+    ids = [e["id"] for e in kept]
+    batch_move(st, it, "checking", {"members": ids, "tip": tip, "base": base, "tree": asm.i,
                                     "cls": "red" if tick.fix_waits else "check", "depth": depth,
+                                    "attempts": attempt_began(it["data"].get("attempts") or [], ids, depth, tip, base, tick.t),
                                     **({"range_base": asm.range_base} if asm.range_base else {})},
                text=f"batch {it['id']}: checking {len(kept)} change(s) at {tip[:10]} on {base[:10]}"
                     + {"full": f" ({asm.full_round})",
                        "verify": f" (a push batch: one verify round over {(asm.range_base or base)[:10]}..{tip[:10]})"}
                     .get(depth, ""))
-    for e in kept if asm.full else ():
-        member_checking(st, d, it, e, len(kept), tip, depth)
+    for e in kept:
+        if asm.full:
+            member_checking(st, d, it, e, len(kept), tip, depth)
+        else:
+            e["batch_ids"] = batch_ids_with(e, it["id"])
+            ChangeRecords(st, d).save(e)
     spawn_batch_executor(tick.repo, d, it["id"])
     return [f"batch {it['id']}: assembled {len(kept)} change(s), checking {tip[:10]}"]
 
@@ -65,7 +77,7 @@ def member_checking(st: Any, d: str, it: Any, e: Any, n: Any, tip: str, depth: A
                               + (f"; its conflict AUTO-RESOLVED in the batch, the batch's full check its "
                                  f"verification: {resolved}" if resolved else ""),
                       **({"audience": {"worktree": e.get("worktree")}} if resolved else {})},
-               backlog_batch=it["id"], since=ts(), round_since=ts(), **verify)
+               backlog_batch=it["id"], batch_ids=batch_ids_with(e, it["id"]), since=ts(), round_since=ts(), **verify)
 
 
 def batch_executor_alive(tick: BatchTick, fail: Callable[[dict[str, Any], str], dict[str, Any]]) -> list[str]:

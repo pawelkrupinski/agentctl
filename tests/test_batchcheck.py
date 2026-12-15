@@ -78,11 +78,12 @@ def run_check_batch(module, script):
         "tree_slot": lambda st, d, i, mx: FakeHold(log, f"slot-{i}", script.get("slot", True)),
         "batch_members": lambda st, d, it: members,
         "batch_check": batch_check,
+        "record_attempts": lambda *a, **k: True,  # the attempts' record (batchrecord, tests/test_batchrecord.py) is no step of these scenarios
         "batch_move": batch_move,
-        "bisect": lambda repo, d, mem, base, tree, clock, st, depth, runs, failed, range_base=None, cls=None, machine=None, inbox=None:
+        "bisect": lambda repo, d, mem, base, tree, clock, st, depth, runs, failed, range_base=None, cls=None, machine=None, inbox=None, on_round=None:
             log.append(f"bisect {depth} {failed!r} {range_base} {cls}") or script["bisect"],
         "culprit_own_failure": lambda st, repo, d, e, base, out, now, **_: log.append(f"own {e['id']} {out!r} {now}") or script["own"],
-        "queue_verdict": record("verdict", show=lambda st, d, e, kind, text, lines: (e["id"], kind, text, lines)),
+        "queue_verdict": record("verdict", show=lambda st, d, e, kind, text, lines, rejected_by=None: (e["id"], kind, text, lines)),
         "ChangeRecords": lambda st, d: types.SimpleNamespace(save=lambda e, d=d: save(d, e)),
         "wlog": record("wlog", show=lambda d, text: text),
         "batch_fail": record("fail", show=lambda st, d, it, why, n=0: (why, n)),
