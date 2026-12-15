@@ -21,6 +21,18 @@ class Layer:
 
 
 @dataclasses.dataclass(frozen=True)
+class Port:
+    """A port (Scala; quality.PortDecorators measures it): its trait and variants, forwarding base, transports, pure fakes
+    and the calls that build a transport."""
+    traits: Tuple[str, ...]
+    base: str
+    transports: Tuple[str, ...]
+    fakes: Tuple[str, ...]
+    constructors: Tuple[str, ...]
+    why: str
+
+
+@dataclasses.dataclass(frozen=True)
 class Rules:
     limits: Dict[str, float]
     limit_languages: Dict[str, FrozenSet[str]]
@@ -30,6 +42,7 @@ class Rules:
     adapters: Dict[Tuple[str, str], FrozenSet[str]]   # (language, module) -> the effects it may touch
     distance_dirs: FrozenSet[Tuple[str, str]]          # (language, directory)
     layers: Tuple[Layer, ...]
+    ports: Tuple[Port, ...] = ()
 
     def limit(self, kind: str) -> float:
         return self.limits[kind]
@@ -59,6 +72,7 @@ class Collected:
     adapters: Dict[Tuple[str, str], FrozenSet[str]] = dataclasses.field(default_factory=lambda: {})
     distance_dirs: Set[Tuple[str, str]] = dataclasses.field(default_factory=lambda: set())
     layers: List[Layer] = dataclasses.field(default_factory=lambda: [])
+    ports: List[Port] = dataclasses.field(default_factory=lambda: [])
 
     def limit(self, cells: List[str]) -> None:
         self.limits[cells[1]] = float(cells[2])
@@ -77,12 +91,15 @@ class Collected:
             self.distance_dirs.add((cells[1], cells[2]))
         elif kind == "layer":
             self.layers.append(Layer(cells[1], cells[2], int(cells[3]), cells[4]))
+        elif kind == "port":
+            self.ports.append(Port(tuple(cells[1].split()), cells[2], tuple(cells[3].split()), tuple(cells[4].split()),
+                                   tuple(cells[5].split()), cells[6]))
         else:
             raise ValueError(f"unknown row kind {kind!r}")
 
     def rules(self) -> Rules:
         return Rules(self.limits, self.limit_languages, tuple(self.suffixes), frozenset(self.abbreviations),
-                     frozenset(self.idioms), self.adapters, frozenset(self.distance_dirs), tuple(self.layers))
+                     frozenset(self.idioms), self.adapters, frozenset(self.distance_dirs), tuple(self.layers), tuple(self.ports))
 
 
 def parse(text: str, table: str = TABLE) -> Rules:
