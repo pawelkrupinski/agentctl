@@ -4,37 +4,14 @@
 import os
 import subprocess
 import sys
-from typing import Callable
 from agentctl.procrunner import process_runner
 from agentctl.selfcode import TOOL_PATH
 from agentctl.timefmt import ts
 from agentctl.core import print_error
 from agentctl.paths import state_root
-from agentctl.fixerrecords import fixer_records
 from agentctl.testtmp import TEST_TMP_MAX_AGE, sweep_dead_prepush, sweep_test_temp
-from agentctl.redrecord import red_active
-from agentctl.worktreeclose import close_worktree
-from agentctl.clock import wall_epoch
-from agentctl.sbtcacheprune import SbtCacheFiles
-from agentctl.sbtcacheupkeep import disk_sbt_cache, prune_sbt_cache_line
-
-
-def close_finished_fixer_trees(st):
-    """Each ended fixer's worktree whose red is closed: closed when proven merged, clean and unused (close_worktree
-    keeps it otherwise and says why). Returns the lines."""
-    try:
-        open_keys = {it["data"].get("key") for it in red_active(st).values()}
-    except Exception:
-        return []
-    out = []
-    for rec in fixer_records():
-        wt = rec.get("worktree")
-        if rec.get("alive") or not rec.get("ended") or rec.get("orphan") or not wt or not os.path.isdir(wt):
-            continue
-        if rec.get("key") in open_keys:
-            continue
-        out.append(close_worktree(wt))
-    return out
+from agentctl.upkeepfixers import close_finished_fixer_trees
+from agentctl.sbtcacheupkeep import SbtCacheFactory, disk_sbt_cache, sbt_cache_upkeep_line
 
 
 UPKEEP_CLEANUP_BOUND = 1800  # the cleanup process's hard bound (killed past it)
@@ -43,7 +20,7 @@ UPKEEP_CLEANUP_BOUND = 1800  # the cleanup process's hard bound (killed past it)
 UPKEEP_CLEANUP_DEADLINE = 1200  # its own deadline: well before the bound, the removal reserve (300 s) included
 
 
-def run_upkeep(store, sbt_cache: Callable[[], SbtCacheFiles] = disk_sbt_cache):
+def run_upkeep(store, sbt_cache: SbtCacheFactory = disk_sbt_cache):
     """One upkeep pass (see above); its lines, also appended to the state root's upkeep.log."""
     lines = []
     try:  # its own process: cleanup prints, and the processor's stdout is never redirected under its other threads
@@ -56,7 +33,7 @@ def run_upkeep(store, sbt_cache: Callable[[], SbtCacheFiles] = disk_sbt_cache):
     except (OSError, subprocess.TimeoutExpired) as e:
         lines.append(f"cleanup failed: {str(e)[:200]}")
     lines += close_finished_fixer_trees(store)
-    lines.append(prune_sbt_cache_line(sbt_cache(), wall_epoch()))
+    lines.append(sbt_cache_upkeep_line(sbt_cache))
     # the logs are maintain's to rotate, every 15 min (review 2026-11-26: this pass rotated them too)
     dead = sweep_dead_prepush(process_runner())
     if dead:
