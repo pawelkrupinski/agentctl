@@ -10,8 +10,8 @@ must not import (`CurrentStore(process_store)`, the condition registry, ...) and
 MODULES is every module in import order, each after every module it imports (devtools/placemodules.py writes it): the
 manifest the devtools (devtools/partlist.py) and the tests' view of the package (tests/agentctl_view.py) read.
 """
-MODULES = ("exceptionescapes", "sbtcacheprune", "sbtcachefiles", "caches", "procrunner", "conditionregistry",
-           "escalationtable", "psparse", "govpool", "statefile", "selfcode", "statemachines", "exceptionitems",
+MODULES = ("exceptionescapes", "sbtcacheprune", "caches", "procrunner", "conditionregistry", "escalationtable",
+           "psparse", "govpool", "statefile", "sbtcachefiles", "selfcode", "statemachines", "exceptionitems",
            "storecalls", "clock", "filelock", "ids", "timefmt", "livepage", "holdgraph", "configfile", "knobread",
            "watchknobs", "tickknobs", "storeknobs", "storeauth", "redknobs", "blameknobs", "queueknobs", "govknobs",
            "fixerknobs", "cpu", "core", "texthash", "percentile", "tokenerrors", "landedtwin", "ghtally",

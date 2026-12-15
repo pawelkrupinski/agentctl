@@ -2,6 +2,7 @@
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
 import os
+from agentctl.statefile import note_failure, unlink_file
 from agentctl.sbtcacheprune import SBT_CACHE_TREES, CacheEntry, is_in_cache
 
 
@@ -20,8 +21,11 @@ class DiskSbtCacheFiles:
                     path = os.path.join(dirpath, name)
                     try:
                         st = os.lstat(path)
-                    except OSError:
+                    except FileNotFoundError:
                         continue  # gone since the walk: nothing to prune
+                    except OSError as e:
+                        note_failure(f"sbt cache file unreadable: {path}", e)
+                        continue
                     if os.path.isfile(path) and not os.path.islink(path):
                         out.append(CacheEntry(path, st.st_size, st.st_mtime))
         return out
@@ -30,8 +34,4 @@ class DiskSbtCacheFiles:
         real_dir = os.path.realpath(os.path.dirname(path))
         if not is_in_cache(self.root, os.path.join(real_dir, os.path.basename(path))):
             return False
-        try:
-            os.unlink(path)
-        except OSError:
-            return False
-        return True
+        return unlink_file(path)
