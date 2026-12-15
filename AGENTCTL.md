@@ -305,7 +305,7 @@ moves it forward; nothing is a detached process that can die with its state in i
 - **Upkeep** (the laptop's processor, at most hourly, in its own thread; log `~/.cache/agentctl/upkeep.log`): the
   standing-OK `cleanup --execute --no-remote` (clean, idle, proven-merged worktrees and their branches), each ended
   fixer's worktree whose red is closed (when proven merged and clean), and the test suite's `agentctl-*` temp dirs
-  older than an hour, and **sbt 2's build cache pruned to its bounds** (2026-12-15: it reached 186 GB; `sbtcacheprune.py`: files of `cas` and `ac` older than 14 days, then the oldest until the total is within 60 GB; `sbt_cache_path`, `sbt_cache_max_age_days`, `sbt_cache_max_gb`; never a path outside those two trees). **WD, the disk**: under 50 GB free (`$AGENTCTL_DISK_MIN_GB`) the upkeep runs at once; still under
+  older than an hour, and **sbt 2's build cache pruned to its bounds** (2026-12-15: it reached 186 GB; `sbtcacheprune.py`: files of `cas` and `ac` older than 14 days, then the oldest until the total is within 60 GB; `sbt_cache_path`, `sbt_cache_max_age_days`, `sbt_cache_max_gb`; never a path outside those two trees) and **unused Docker images pruned** (2026-12-15: `dockerprune.py`; `docker image prune -a -f --filter until=<N*24>h`, `docker_image_prune_days` 7; never volumes, containers, networks or build cache; no docker or no daemon: one "skipped" line). **WD, the disk**: under 50 GB free (`$AGENTCTL_DISK_MIN_GB`) the upkeep runs at once; still under
   after it, an INVARIANT condition whose probe is the same free-space check (it closes itself; it escalates only while
   it stays open). The owner, 2026-10-29: the Data volume had filled up with 109 merged fixer worktrees.
 
@@ -3798,6 +3798,7 @@ store token, the role (`ROLE`, `HOST`), and the tests' hooks.
 | `remote_ghost` | `AGENTCTL_REMOTE_GHOST` | `600` | s |
 | `restart_check` | `AGENTCTL_RESTART_CHECK` | `30` | seconds between code-version checks |
 | `runners_page_cache` | `AGENTCTL_RUNNERS_PAGE_CACHE` | - | the runners page's last good copy (default ~/.cache/ci-runners-page/last-good.json) |
+| `docker_image_prune_days` | `AGENTCTL_DOCKER_IMAGE_PRUNE_DAYS` | `7` | days an image may sit unused before the upkeep prunes it (`docker image prune -a -f --filter until=<N*24>h`: images only, never volumes); 0: off |
 | `sbt_cache_max_age_days` | `AGENTCTL_SBT_CACHE_MAX_AGE_DAYS` | `14` | days (by mtime) after which the upkeep deletes a file of the sbt cache |
 | `sbt_cache_max_gb` | `AGENTCTL_SBT_CACHE_MAX_GB` | `60` | GB the sbt cache may hold: past it the upkeep deletes the oldest files first |
 | `sbt_cache_path` | `AGENTCTL_SBT_CACHE_PATH` | `~/Library/Caches/sbt/v2` | sbt 2's local build cache the upkeep prunes (its cas and ac trees) |

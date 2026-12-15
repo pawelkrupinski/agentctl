@@ -235,6 +235,9 @@ SBT_CACHE_PATH = "~/Library/Caches/sbt/v2"  # sbt 2's local build cache the upke
 SBT_CACHE_MAX_AGE_DAYS = 14  # days (by mtime) after which the upkeep deletes a file of the sbt cache ($AGENTCTL_SBT_CACHE_MAX_AGE_DAYS)
 
 
+DOCKER_IMAGE_PRUNE_DAYS = 7  # days an image may sit unused before the upkeep prunes it; 0: off ($AGENTCTL_DOCKER_IMAGE_PRUNE_DAYS)
+
+
 SBT_CACHE_MAX_GB = 60  # GB the sbt cache may hold: past it the upkeep deletes the oldest files first ($AGENTCTL_SBT_CACHE_MAX_GB)
 
 
@@ -371,3 +374,7 @@ def knob_sbt_cache_max_age_days() -> float:
 
 def knob_sbt_cache_max_gb() -> float:
     return env_number("AGENTCTL_SBT_CACHE_MAX_GB", SBT_CACHE_MAX_GB)
+
+
+def knob_docker_image_prune_days() -> float:
+    return env_number("AGENTCTL_DOCKER_IMAGE_PRUNE_DAYS", DOCKER_IMAGE_PRUNE_DAYS)

@@ -10,6 +10,7 @@ from harness import case_context, fixed_machine  # noqa: E402
 from fake_probes import registry  # noqa: E402
 from fake_clock import on_clock  # noqa: E402
 from fake_runner import FakeRunner  # noqa: E402
+from agentctl.dockerprune import DockerReply, FakeDockerRunner  # noqa: E402
 
 
 class UpkeepTest(unittest.TestCase):
@@ -51,7 +52,7 @@ class UpkeepTest(unittest.TestCase):
         rotations, saved_rotate = [], A.rotate_logs
         A.rotate_logs = lambda: rotations.append(1) or []
         try:
-            lines = A.run_upkeep(A.CurrentStore(A.process_store))
+            lines = A.run_upkeep(A.CurrentStore(A.process_store), docker=lambda: FakeDockerRunner(DockerReply(0, '', '')))
         finally:
             A.rotate_logs = saved_rotate
         self.assertEqual(rotations, [], "maintain rotates the logs (review 2026-11-26: both did)")
