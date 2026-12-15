@@ -46,6 +46,14 @@ class ScopeTest(unittest.TestCase):
         self.assertIn("test_design_rules", tests)
         self.assertEqual(vendorscope.scope([ours], synced, SOURCES)[0], "scoped", "the rows alone are a sync")
 
+    def test_rows_alone_reach_no_module_so_scope_only_the_always_tests(self):
+        """2026-12-15: a sync of the shared rows alone changed no module, so the import pattern had an empty alternation
+        and matched every `import`: 151 tests ran at load and the sync failed. No changed module reaches no test."""
+        [(ours, _theirs, _kinds)] = vendor.SHARED_ROWS
+        _kind, sim, tests = vendorscope.scope([ours], self.copies + [ours], SOURCES)
+        self.assertEqual(tests, sorted(vendorscope.ALWAYS))
+        self.assertFalse(sim)
+
     def test_any_other_file_makes_the_push_full(self):
         self.assertEqual(vendorscope.scope([MODEL, "lib/agentctl/core.py"], self.copies, SOURCES)[0], "full")
         self.assertEqual(vendorscope.scope([], self.copies, SOURCES)[0], "full")

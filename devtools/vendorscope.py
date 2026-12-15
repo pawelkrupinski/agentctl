@@ -36,8 +36,12 @@ def vendored_only(changed, copies):
 
 def imports_any(source, stems, package=True):
     """The source imports one of the modules (`import x`, `from x import`) or, with `package`, names the vendored package."""
-    pattern = r"^\s*(?:import|from)\s+(?:" + "|".join(re.escape(s) for s in stems) + r")\b"
-    return bool(re.search(pattern + (r"|\bdesign_rules\b" if package else ""), source, re.M))
+    parts = []
+    if stems:  # an empty alternation would match every import
+        parts.append(r"^\s*(?:import|from)\s+(?:" + "|".join(re.escape(s) for s in stems) + r")\b")
+    if package:
+        parts.append(r"\bdesign_rules\b")
+    return bool(parts) and bool(re.search("|".join(parts), source, re.M))
 
 
 def reached_stems(stems, sources):
