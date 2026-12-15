@@ -96,10 +96,14 @@ def cmd_analyze(a: argparse.Namespace, store: Any, now: Callable[[], float]) -> 
         rep["check_rows"] = rows_report(check_runs_since(store, since), since)
     if a.type == "batch":  # every attempt, failed and bisected ones with their members and rounds (batchrecord.py)
         rep["attempts"] = attempt_rows(store.items("batch"), since, t)
-    print(as_json(rep) if a.json else "\n".join([render_text(rep)] + (
-        ["", *rows_lines(rep["check_rows"])] if "check_rows" in rep else []) + (
-        ["", *attempt_lines(rep["attempts"])] if "attempts" in rep else [])))
+    print(as_json(rep) if a.json else "\n".join(analysis_lines(rep)))
     return 0
+
+
+def analysis_lines(rep: dict[str, Any]) -> list[str]:
+    """The text of an analysis: the report, then the CI rows (change) or the batch attempts (batch) it carries."""
+    extra = [rows_lines(rep["check_rows"])] if "check_rows" in rep else [attempt_lines(rep["attempts"])] if "attempts" in rep else []
+    return [render_text(rep), *(line for lines in extra for line in ["", *lines])]
 
 
 BACKFILL_EVERY = 3600  # s between two backfill passes of the server's tick

@@ -58,12 +58,13 @@ class BatchBisect:
         regenerated, resolved = bad.get("regenerated"), bad.get("autoresolved")
         alone = self.not_its_own(bad, cout)
         if alone:  # not shown to be its own: its own check judges it (a base red, a time cap, an infra failure)
+            self.r.record(lambda a: with_culprit(a, bad["id"], "alone"))
             self.check_alone(bad, regenerated, resolved)
         else:
             # policy: batch-checks-failed
+            self.r.record(lambda a: with_culprit(a, bad["id"], "rejected"))
             queue_verdict(self.r.st, self.r.d, bad, "rejected", f"NOT LANDED: the checks failed with your change in the batch "
                           f"(entry {bad['id']})\n  {tail_of(cout)}", cout.splitlines()[-25:], rejected_by=self.r.bid)
-        self.r.record(lambda a: with_culprit(a, bad["id"], "alone" if alone else "rejected"))
         what = ("checked alone" + (" (its auto-resolution failed the batch)" if alone and resolved else "")) \
             if alone else "rejected"
         return self.after_culprit(culprit, bad, what, 0 if alone else 1)

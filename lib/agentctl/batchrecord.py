@@ -66,19 +66,24 @@ def record_attempts(st: Any, bid: str, update: Callable[[Attempts], Attempts]) -
     return False
 
 
+def attempt_row(batch_id: str, a: dict[str, Any], now: float) -> dict[str, Any]:
+    """One attempt as a report row (seconds: its length, or its age while it runs)."""
+    end = a.get("ended")
+    return {"batch": batch_id, "attempt": a["n"], "size": a["size"], "members": a["members"], "depth": a.get("depth"),
+            "started": a["started"], "check": a.get("check"), "rounds": a.get("rounds") or [],
+            "culprits": a.get("culprits") or [], "culprit_verdict": a.get("culprit_verdict"),
+            "result": a.get("result"), "pushed_sha": a.get("pushed_sha"), "ended": end,
+            "seconds": (now if end is None else end) - a["started"]}
+
+
+def in_window(a: dict[str, Any], since: float) -> bool:
+    """An attempt that started in the window or still runs."""
+    return float(a["started"]) >= since or a.get("ended") is None
+
+
 def attempt_rows(items: list[dict[str, Any]], since: float, now: float) -> list[dict[str, Any]]:
     """One row per recorded attempt of the batch items that started in the window or still run, oldest first."""
-    rows = []
-    for it in items:
-        for a in (it.get("data") or {}).get("attempts") or []:
-            if float(a["started"]) < since and a.get("ended") is not None:
-                continue
-            end = a.get("ended")
-            rows.append({"batch": it["id"], "attempt": a["n"], "size": a["size"], "members": a["members"], "depth": a.get("depth"),
-                         "started": a["started"], "check": a.get("check"), "rounds": a.get("rounds") or [],
-                         "culprits": a.get("culprits") or [], "culprit_verdict": a.get("culprit_verdict"),
-                         "result": a.get("result"), "pushed_sha": a.get("pushed_sha"), "ended": end,
-                         "seconds": (end if end is not None else now) - a["started"]})
+    rows = [attempt_row(it["id"], a, now) for it in items for a in (it.get("data") or {}).get("attempts") or [] if in_window(a, since)]
     return sorted(rows, key=lambda r: r["started"])
 
 

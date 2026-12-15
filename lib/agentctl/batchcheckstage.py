@@ -12,6 +12,13 @@ from agentctl.ports import InboxSink
 from agentctl.batchrecord import attempt_checked, attempt_ended
 
 
+def check_verdict(ok: Any, out: str, stalled: Any) -> str:
+    """The recorded verdict of a batch check: green, stalled, gate-red (main went red meanwhile) or failed."""
+    if stalled or ok:
+        return "stalled" if stalled else "green"
+    return "gate-red" if REDGATE.search(out or "") else "failed"
+
+
 class BatchCheckStage:
     """The check of the assembled tip (an infra failure checked again, a stall held, a pass pushed):
     its verdict as the run's result, or None for a failure to bisect."""
@@ -38,8 +45,8 @@ class BatchCheckStage:
         """The check of the tip: its verdict as the run's result, or None for a failure to bisect."""
         start = self.r.clock.time()
         ok, out, stalled = self.check_once()
-        gate_red = not (ok or stalled) and bool(REDGATE.search(out or ""))
-        verdict = "stalled" if stalled else "green" if ok else "gate-red" if gate_red else "failed"
+        verdict = check_verdict(ok, out, stalled)
+        gate_red = verdict == "gate-red"
         self.r.record(lambda a: attempt_checked(a, verdict, start, self.r.clock.time()))
         self.r.reread()
         if stalled:
