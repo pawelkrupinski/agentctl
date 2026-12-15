@@ -47,13 +47,15 @@ def batch_max() -> int:
 
 def batch_queued(st: Any, repo: str, d: str, entries: list[dict[str, Any]], facts: dict[str, Any],
                  t: float, *, clock: TimeSource, identity_known: dict[Any, Any], overlap_known: dict[Any, Any],
-                 production: dict[str, bool], runs: RunsReader, inbox: InboxSink) -> list[dict[str, Any]]:
-    """The queued, not-yet-checked entries a batch may take now (backlog_batchable, held behind no change outside it),
-    oldest first."""
+                 production: dict[str, bool], runs: RunsReader, inbox: InboxSink,
+                 members: frozenset[str] = frozenset()) -> list[dict[str, Any]]:
+    """The queued, not-yet-checked entries a batch may take now (backlog_batchable, held behind no change outside it:
+    members, the ids the batch already takes, hold nothing they assemble with), oldest first."""
     batchable = batchable_reader(st, repo, d, t, facts, clock=clock, identity_known=identity_known, production=production,
                                  runs=runs, inbox=inbox)
     return sorted((e for e in entries if batchable(e)
-                   and not overlap_hold(st, repo, d, e, entries, facts, t, overlap_known=overlap_known, batchable=batchable)), key=lambda e: e["seq"])
+                   and not overlap_hold(st, repo, d, e, entries, facts, t, overlap_known=overlap_known, batchable=batchable,
+                                          members=members)), key=lambda e: e["seq"])
 
 
 def batch_round(d: str, reds: set[str], st: Any, t: float | None, facts: dict[str, Any] | None,

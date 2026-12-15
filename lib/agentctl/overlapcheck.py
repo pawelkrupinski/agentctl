@@ -186,8 +186,8 @@ class OverlapScan:
     (`together`, read once, when an overlap with a queued entry first asks)."""
 
     def __init__(self, st: Any, repo: Any, d: Any, e: Any, t: Any, facts: Any, stacks: Any, *, overlap_known: dict[Any, Any],
-                 batchable: Callable[[dict[str, Any]], Any]) -> None:
-        self.overlap_known, self.batchable = overlap_known, batchable
+                 batchable: Callable[[dict[str, Any]], Any], members: frozenset[str] = frozenset()) -> None:
+        self.overlap_known, self.batchable, self.members = overlap_known, batchable, members
         self.st, self.repo, self.d, self.e, self.t, self.facts, self.stacks = st, repo, d, e, t, facts, stacks
         self.mine = as_own(e, stacks)
         self.together: Any = None
@@ -214,8 +214,8 @@ class OverlapScan:
         if not shared:
             self.note_ordered(o, theirs)
             return None
-        if conflict is None and self.batched_together(o):
-            return None  # the next backlog batch checks them as one (its assembly resolves the `resolvable`)
+        if conflict is None and (o["id"] in self.members or self.batched_together(o)):
+            return None  # the next batch checks them as one (its assembly resolves the `resolvable`)
         conflict = conflict or resolvable or None  # resolved only in a batch of the two: else it cannot be assembled
         if conflict:  # the one it cannot be assembled with is the one its author hears of
             return o, shared, conflict
@@ -241,18 +241,26 @@ class OverlapScan:
 OverlapHold = tuple[dict[str, Any], list[str], Any]  # (the older entry, the files both change, the conflicting ones)
 
 
+# A HOLDER IN THE BATCH HOLDS NOTHING (2026-12-15, INVARIANT W1: json-bodies-typed, queued 6 h, sat `its check waits
+# for tmdb-read-hooks (checking)` -- a younger change, checked meanwhile, sharing a test file with it cleanly -- while
+# push batch #269 took tmdb-read-hooks and seven more, not it: the push batch's queued members were asked for a hold
+# that counted the batch's own checked members as holders outside it). `members`: the ids a batch being selected
+# already takes; one of them overlapping the change without a conflict is checked with it as one tree. Tests:
+# tests/test_backlog_batch.py PushBatchTest.test_a_queued_change_held_only_behind_a_member_joins_the_push_batch.
 def overlap_hold(st: Any, repo: str, d: str, e: dict[str, Any], entries: list[dict[str, Any]], facts: Any, t: float,
                  stacks: dict[str, dict[str, Any]] | None = None, *, overlap_known: dict[Any, Any],
-                 batchable: Callable[[dict[str, Any]], Any]) -> OverlapHold | None:
+                 batchable: Callable[[dict[str, Any]], Any], members: frozenset[str] = frozenset()) -> OverlapHold | None:
     """(older entry, shared files, conflicting files or None) queued change e waits for (OVERLAPPING CHANGES ARE
     CHECKED AS ONE), or None. stacks: {id: the entry it is stacked on} (holdgraph.py A STACKED CHANGE WAITS FOR ITS
     PARENT): a parent and its stacked change are never each other's overlap, and each change's files are its own
     commits'. A blocker e's cycle_ignore names (A HOLD CYCLE IS BROKEN) or hold_expired names (AN IDLE HOLDER'S HOLD
     EXPIRES, queuehold.py) holds it no more. overlap_known: the memo of two heads' overlaps; batchable: whether an entry is a
-    backlog-batch candidate, read as it is now (backlogbatchable.backlog_batchable)."""
+    backlog-batch candidate, read as it is now (backlogbatchable.backlog_batchable); members: the ids of the batch being
+    selected (A HOLDER IN THE BATCH HOLDS NOTHING)."""
     if e.get("backlog_batch"):
         return None
-    return OverlapScan(st, repo, d, e, t, facts, stacks or {}, overlap_known=overlap_known, batchable=batchable).run(entries)
+    return OverlapScan(st, repo, d, e, t, facts, stacks or {}, overlap_known=overlap_known, batchable=batchable,
+                       members=members).run(entries)
 
 
 def conflict_text(e: Any, o: Any, conflict: Any, waits: bool, hunks: Any) -> str:

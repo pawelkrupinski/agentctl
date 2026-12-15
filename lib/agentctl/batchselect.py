@@ -32,7 +32,8 @@ def push_candidates(repo: str, d: str, reds: set[str], st: Any, t: float | None 
         return []
     ids = {e["id"] for e in owing}
     out = sorted(owing + [e for e in batch_queued(st, repo, d, entries, facts, t, clock=clock, identity_known=identity_known,
-                                                     overlap_known=overlap_known, production=production, runs=runs, inbox=inbox)
+                                                     overlap_known=overlap_known, production=production, runs=runs, inbox=inbox,
+                                                     members=frozenset(ids))
                          if e["id"] not in ids],
                  key=lambda e: e["seq"])
     out = out[:batch_max()]

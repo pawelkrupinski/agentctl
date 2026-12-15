@@ -452,6 +452,34 @@ class PushBatchTest(test_queue.QueueTest):
         self.assertEqual([m for m, _r in self.verified()], ["--range"], "one full round")
         self.assertEqual(len(self.pushed()), 1, "one push")
 
+    def test_a_queued_change_held_only_behind_a_member_joins_the_push_batch(self):
+        """A HOLDER IN THE BATCH HOLDS NOTHING (2026-12-15, INVARIANT W1: json-bodies-typed, queued 6 h, sat `its check
+        waits for tmdb-read-hooks (checking)` -- a YOUNGER change, checked meanwhile, sharing TmdbStoreSpec cleanly --
+        while push batch #269 took tmdb-read-hooks and seven more, not it: batch_queued asked overlap_hold, which
+        counted the batch's own checked member as a holder outside it). Overlapping without a conflict, the two are
+        checked as one tree in the batch."""
+        self.r.write("scripts/s.sh", "".join(f"line {i}\n" for i in range(1, 11)))
+        self.r.commit("a ten-line file")
+        self.r.push()
+        lines = [f"line {i}\n" for i in range(1, 11)]
+        wx, _ = self.agent("x", "scripts/s.sh", "".join(["x's line 1\n"] + lines[1:]), msg="x: scripts/s.sh")
+        ex, _ = self.queued(wx)  # the older, queued
+        ey = self.checked("y", "scripts/s.sh", "".join(lines[:9] + ["y's line 10\n"]), msg="y: scripts/s.sh")
+        ea = self.checked("a", "scripts/a.sh")
+        self.main_moves()
+        A.spawn_executor = lambda repo, d_, eid: self.fail(f"no lone check: {eid}")
+        self.assertEqual([e["id"] for e in A.push_candidates(self.r.path, self.d, set(), A.CurrentStore(A.process_store),
+                clock=case_context().clock, identity_known=case_context().caches.identity_known,
+                kept_known=case_context().caches.kept_known, overlap_known=case_context().caches.overlap_known,
+                production=case_context().caches.production, runs=case_context().runs,
+                tick_facts=case_context().caches.tick_facts, inbox=case_context().inbox)], [ex, ey, ea],
+                         "the queued change rides with the member it overlaps")
+        self.run_queue([ex, ey, ea])
+        st = A.process_store()
+        for eid in (ex, ey, ea):
+            self.assertEqual((self.entry(eid)["status"], st.item("change", eid)["data"].get("batch")), ("landed", 3), eid)
+        self.assertEqual(len(self.pushed()), 1, "one push")
+
     def test_a_failing_push_batch_lands_its_passing_prefix_and_verifies_the_rest_again(self):
         ea = self.checked("a", "web/src/main/A.scala")
         eb = self.checked("b", "web/src/main/PartA.scala")
