@@ -229,6 +229,15 @@ QUEUE_POOL = 4          # check trees, so at most this many queued changes are c
 DISK_MIN_GB = 50  # the Data volume's free space below which the upkeep runs at once, then WD opens ($AGENTCTL_DISK_MIN_GB)
 
 
+SBT_CACHE_PATH = "~/Library/Caches/sbt/v2"  # sbt 2's local build cache the upkeep prunes (its cas and ac trees) ($AGENTCTL_SBT_CACHE_PATH)
+
+
+SBT_CACHE_MAX_AGE_DAYS = 14  # days (by mtime) after which the upkeep deletes a file of the sbt cache ($AGENTCTL_SBT_CACHE_MAX_AGE_DAYS)
+
+
+SBT_CACHE_MAX_GB = 60  # GB the sbt cache may hold: past it the upkeep deletes the oldest files first ($AGENTCTL_SBT_CACHE_MAX_GB)
+
+
 GOV_EVICT_SETTLE = 3  # s to wait after evicting a ticket for its memory to free ($AGENTCTL_GOV_EVICT_SETTLE)
 
 
@@ -350,3 +359,15 @@ EXCEPTION_REVIEWS = 1  # exception reviewers at once (0: off)
 
 def knob_exception_reviews() -> int:
     return max(0, int(env_number("AGENTCTL_EXCEPTION_REVIEWS", EXCEPTION_REVIEWS)))
+
+
+def knob_sbt_cache_path() -> str:
+    return env_text("AGENTCTL_SBT_CACHE_PATH", SBT_CACHE_PATH)
+
+
+def knob_sbt_cache_max_age_days() -> float:
+    return env_number("AGENTCTL_SBT_CACHE_MAX_AGE_DAYS", SBT_CACHE_MAX_AGE_DAYS)
+
+
+def knob_sbt_cache_max_gb() -> float:
+    return env_number("AGENTCTL_SBT_CACHE_MAX_GB", SBT_CACHE_MAX_GB)
