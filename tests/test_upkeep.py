@@ -52,7 +52,7 @@ class UpkeepTest(unittest.TestCase):
         rotations, saved_rotate = [], A.rotate_logs
         A.rotate_logs = lambda: rotations.append(1) or []
         try:
-            lines = A.run_upkeep(A.CurrentStore(A.process_store), docker=lambda: FakeDockerRunner(DockerReply(0, '', '')))
+            lines = A.run_upkeep(A.CurrentStore(A.process_store), docker=lambda runner: FakeDockerRunner(DockerReply(0, '', '')))
         finally:
             A.rotate_logs = saved_rotate
         self.assertEqual(rotations, [], "maintain rotates the logs (review 2026-11-26: both did)")

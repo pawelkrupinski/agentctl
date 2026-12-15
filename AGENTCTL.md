@@ -3672,6 +3672,7 @@ store token, the role (`ROLE`, `HOST`), and the tests' hooks.
 | `dispatch_dir` | `AGENTCTL_DISPATCH_DIR` | - | the dispatches' directory (default beside the reds') |
 | `dispatch_find` | `AGENTCTL_DISPATCH_FIND` | `12` | polls for a just-dispatched run to be listed |
 | `dispatch_find_poll` | `AGENTCTL_DISPATCH_FIND_POLL` | `5` | s between those polls |
+| `docker_image_prune_days` | `AGENTCTL_DOCKER_IMAGE_PRUNE_DAYS` | `7` | days an image may sit unused before the upkeep prunes it; 0: off |
 | `drift_ci` | `AGENTCTL_DRIFT_CI` | - | the drift CI script (default scripts/identity-drift-ci of the repository) |
 | `early_max_runs` | `AGENTCTL_EARLY_MAX_RUNS` | `6` | in-progress runs read per tick, the gate's first |
 | `ever_green_recheck` | `AGENTCTL_EVER_GREEN_RECHECK` | `600` | s before a never-green answer is asked of GitHub again |
@@ -3798,7 +3799,6 @@ store token, the role (`ROLE`, `HOST`), and the tests' hooks.
 | `remote_ghost` | `AGENTCTL_REMOTE_GHOST` | `600` | s |
 | `restart_check` | `AGENTCTL_RESTART_CHECK` | `30` | seconds between code-version checks |
 | `runners_page_cache` | `AGENTCTL_RUNNERS_PAGE_CACHE` | - | the runners page's last good copy (default ~/.cache/ci-runners-page/last-good.json) |
-| `docker_image_prune_days` | `AGENTCTL_DOCKER_IMAGE_PRUNE_DAYS` | `7` | days an image may sit unused before the upkeep prunes it (`docker image prune -a -f --filter until=<N*24>h`: images only, never volumes); 0: off |
 | `sbt_cache_max_age_days` | `AGENTCTL_SBT_CACHE_MAX_AGE_DAYS` | `14` | days (by mtime) after which the upkeep deletes a file of the sbt cache |
 | `sbt_cache_max_gb` | `AGENTCTL_SBT_CACHE_MAX_GB` | `60` | GB the sbt cache may hold: past it the upkeep deletes the oldest files first |
 | `sbt_cache_path` | `AGENTCTL_SBT_CACHE_PATH` | `~/Library/Caches/sbt/v2` | sbt 2's local build cache the upkeep prunes (its cas and ac trees) |

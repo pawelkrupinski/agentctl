@@ -4,16 +4,17 @@
 from typing import Callable
 from agentctl.dockercli import CliDockerRunner
 from agentctl.dockerprune import DockerRunner, prune_docker_images
+from agentctl.procrunner import ProcessRunner
 from agentctl.govknobs import knob_docker_image_prune_days
 
 
-DockerFactory = Callable[[], DockerRunner]  # what the upkeep is handed to reach docker: the real command line, or a test's fake
+DockerFactory = Callable[[ProcessRunner], DockerRunner]  # what the upkeep is handed to reach docker, given its process runner: the real command line, or a test's fake
 
 
-def cli_docker() -> DockerRunner:
-    return CliDockerRunner()
+def cli_docker(runner: ProcessRunner) -> DockerRunner:
+    return CliDockerRunner(runner)
 
 
-def docker_upkeep_line(open_docker: DockerFactory) -> str:
+def docker_upkeep_line(open_docker: DockerFactory, runner: ProcessRunner) -> str:
     """The upkeep's step: docker opened, its unused images pruned to the configured age, its line."""
-    return prune_docker_images(open_docker(), knob_docker_image_prune_days())
+    return prune_docker_images(open_docker(runner), knob_docker_image_prune_days())

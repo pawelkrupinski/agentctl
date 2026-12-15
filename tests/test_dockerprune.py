@@ -73,7 +73,7 @@ class CliAdapterTest(unittest.TestCase):
     def test_it_passes_the_argv_and_the_bound_to_the_process_runner(self):
         seen = []
         A.wire_runner(FakeRunner(run=lambda argv, **k: seen.append((argv, k["timeout"])) or subprocess.CompletedProcess(argv, 0, "ok", "")))
-        self.assertEqual(CliDockerRunner().run(["docker", "x"], 9), DockerReply(0, "ok", ""))
+        self.assertEqual(CliDockerRunner(A.process_runner()).run(["docker", "x"], 9), DockerReply(0, "ok", ""))
         self.assertEqual(seen, [(["docker", "x"], 9)])
 
     def test_a_missing_binary_and_a_timeout_become_replies(self):
@@ -83,9 +83,9 @@ class CliAdapterTest(unittest.TestCase):
         def slow(argv, **k):
             raise subprocess.TimeoutExpired(argv, 1)
         A.wire_runner(FakeRunner(run=missing))
-        self.assertEqual(CliDockerRunner().run(["docker"], 1).returncode, 127)
+        self.assertEqual(CliDockerRunner(A.process_runner()).run(["docker"], 1).returncode, 127)
         A.wire_runner(FakeRunner(run=slow))
-        self.assertEqual(CliDockerRunner().run(["docker"], 1).returncode, 124)
+        self.assertEqual(CliDockerRunner(A.process_runner()).run(["docker"], 1).returncode, 124)
 
 
 class UpkeepWiringTest(unittest.TestCase):
@@ -93,7 +93,7 @@ class UpkeepWiringTest(unittest.TestCase):
         os.environ["AGENTCTL_DOCKER_IMAGE_PRUNE_DAYS"] = "3"
         self.addCleanup(os.environ.pop, "AGENTCTL_DOCKER_IMAGE_PRUNE_DAYS", None)
         runner = FakeDockerRunner(SAYS_FREED)
-        self.assertEqual(docker_upkeep_line(lambda: runner), "docker: pruned images unused for 3 days, 23.4GB freed")
+        self.assertEqual(docker_upkeep_line(lambda _runner: runner, A.process_runner()), "docker: pruned images unused for 3 days, 23.4GB freed")
         self.assertEqual(runner.calls[0][-1], "until=72h")
 
     def test_run_upkeep_prunes_through_the_docker_it_is_given_and_logs_the_line(self):
@@ -102,7 +102,7 @@ class UpkeepWiringTest(unittest.TestCase):
         saved = A.fixer_records, A.red_active
         A.fixer_records, A.red_active = (lambda: []), (lambda st: {})
         try:
-            lines = A.run_upkeep(A.CurrentStore(A.process_store), sbt_cache=lambda: A.InMemorySbtCacheFiles("/c/v2", {}), docker=lambda: docker)
+            lines = A.run_upkeep(A.CurrentStore(A.process_store), sbt_cache=lambda: A.InMemorySbtCacheFiles("/c/v2", {}), docker=lambda _runner: docker)
         finally:
             A.fixer_records, A.red_active = saved
             A.wire_runner(A.ProcessRunner())

@@ -4,15 +4,18 @@
 import subprocess
 from typing import Sequence
 from agentctl.dockerprune import NOT_FOUND, TIMED_OUT, DockerReply
-from agentctl.procrunner import process_runner
+from agentctl.procrunner import ProcessRunner
 
 
 class CliDockerRunner:
-    """`docker` through the wired process runner. A missing binary and a call past the bound are replies (codes), never raised."""
+    """`docker` through the process runner it is handed. A missing binary and a call past the bound are replies (codes), never raised."""
+
+    def __init__(self, runner: ProcessRunner) -> None:
+        self.runner = runner
 
     def run(self, argv: Sequence[str], timeout: float) -> DockerReply:
         try:
-            r = process_runner().run(list(argv), capture_output=True, text=True, timeout=timeout, stdin=subprocess.DEVNULL)
+            r = self.runner.run(list(argv), capture_output=True, text=True, timeout=timeout, stdin=subprocess.DEVNULL)
         except FileNotFoundError:
             return DockerReply(NOT_FOUND, "", "docker: not found")
         except subprocess.TimeoutExpired:

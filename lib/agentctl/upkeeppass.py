@@ -35,7 +35,7 @@ def run_upkeep(store, sbt_cache: SbtCacheFactory = disk_sbt_cache, docker: Docke
         lines.append(f"cleanup failed: {str(e)[:200]}")
     lines += close_finished_fixer_trees(store)
     lines.append(sbt_cache_upkeep_line(sbt_cache))
-    lines.append(docker_upkeep_line(docker))
+    lines.append(docker_upkeep_line(docker, process_runner()))
     # the logs are maintain's to rotate, every 15 min (review 2026-11-26: this pass rotated them too)
     dead = sweep_dead_prepush(process_runner())
     if dead:
