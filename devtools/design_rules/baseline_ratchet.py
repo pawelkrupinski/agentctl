@@ -18,7 +18,7 @@ holds -- and gets the one check and the one update:
     at all: the pushed range's rise is refused whatever trailer the commit carries, and `update` records no rise of one;
   - a spec may say where a key that is no path went (`Spec.follows`: the Scala family ratchet's root FQNs), admit a NEW
     row past its kind's limit (`Spec.fresh`: a new family within its score brings its smell components), and record
-    EVERY row (`Spec.records_every_row`: a measured row the baseline lacks, or a baseline row the measure no longer has,
+    EVERY row (`Spec.records_every_row`: of those kinds, a measured row the baseline lacks, or a baseline row the measure no longer has,
     is unrecorded and refused as a fall is, so a family under the limit is frozen too);
   - a STRICT row (one of the spec's strict paths: the Python ratchet's migrated tools) past a limit fails whatever the
     baseline holds or a trailer says: no row admits it;
@@ -65,7 +65,7 @@ class Spec:
     follows: Callable[[], "Follows"] = lambda: Renames()  # where a vanished key's sources went (git's renames of paths by default)
     # (kind, key, old rows, new rows, follows) -> whether a row new in `new` is admitted past its kind's limit
     fresh: Callable[[str, str, "Rows", "Rows", "Follows"], bool] = lambda kind, key, old, new, follows: False
-    records_every_row: bool = False           # every measured row is recorded, not only those past a limit
+    records_every_row: Tuple[str, ...] = ()   # the kinds whose every measured row is recorded, not only those past a limit
 
     def read(self, text: str) -> "Rows":
         """The rows of a baseline's (or a measure's) text, each value read by the spec's `number`."""
@@ -125,6 +125,27 @@ def moved_key(key: str, renames: Follows) -> Optional[str]:
     paths, sep, name = key.partition(":")
     followed = [renames.follow(p) for p in paths.split("|")]
     return None if None in followed else "|".join(sorted(p for p in followed if p)) + sep + name
+
+
+FAMILY_COMPONENTS = ("family-clones", "family-concepts", "family-bypass", "family-over-limit", "family-drift")  # families.COMPONENTS
+FAMILY_KINDS = ("family",) + FAMILY_COMPONENTS  # a family's score, then its smell components (every language's family ratchet)
+
+
+def new_family_within_limit(kind: str, key: str, old: Rows, new: Rows, follows: "Follows") -> bool:
+    """Whether `key`'s `kind` row is a BRAND-NEW family's, admitted past its kind's limit: the family has no `family` row in
+    `old`, is no move of a family that had one (a moved family keeps its old rows' values, so its rise is no new family's),
+    and its score in `new` is at or below the `family` limit (2026-12-15: a new family within the limit is recorded, smell
+    components and all; one past it is refused). Spec.fresh of every language's family ratchet."""
+    score = new.get(("family", key))
+    if kind not in FAMILY_KINDS or score is None or ("family", key) in old:
+        return False
+    return not moved_family(key, old, new, follows) and score <= old.get(("limit", "family"), new.get(("limit", "family"), 0.0))
+
+
+def moved_family(key: str, old: Rows, new: Rows, follows: "Follows") -> bool:
+    """Whether `key` is where a family of `old`, no longer measured in `new`, went (its root renamed)."""
+    present = {k for (kd, k) in new if kd == "family"}
+    return any(kd == "family" and k not in present and moved_key(k, follows) == key for (kd, k) in old)
 
 
 def moved_from(key: str, value: N, before: Dict[str, N], present: Dict[str, N], renames: Follows) -> Optional[str]:
@@ -220,7 +241,8 @@ def strict_violations(spec: Spec, current: Rows) -> List[str]:
     """The measured rows past a limit in a strict path: refused whatever the baseline says."""
     return [f"{kind} {key}: {show(value)}, past the limit {show(limit_of(current, kind))}"
             for (kind, key), value in sorted(current.items())
-            if kind in spec.kinds and any(spec.held(part) and spec.strict(part) for part in key.split("|"))]
+            if kind in spec.kinds and kind not in FAMILY_KINDS  # a family is frozen by its own rows (it has no `no row` case)
+            and any(spec.held(part) and spec.strict(part) for part in key.split("|"))]
 
 
 def carried(key: str, value: float, before: Rows1, after: Rows1, renames: Follows) -> bool:
@@ -263,7 +285,7 @@ def falls(spec: Spec, current: Rows, baseline: Rows) -> List[str]:
         base, now = of_kind(spec, baseline, kind), of_kind(spec, current, kind)
         out += [f"{kind} {key} {show(value)} -> {show(now) if now is not None else 'within the limit'}"
                 for key, value, now in fallen_rows(base, now)]
-        if spec.records_every_row:
+        if kind in spec.records_every_row:
             out += [f"{kind} {key} {show(value)} -> gone" for key, value in sorted(base.items()) if key not in now and value <= 0]
             out += [f"{kind} {key} new at {show(value)}" for key, value in sorted(now.items()) if key not in base]
     return out
