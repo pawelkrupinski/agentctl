@@ -1,30 +1,25 @@
-"""THE BASELINE RATCHET ENGINE: what the JS/TS and the Python quality ratchets share (js_quality_ratchet.py,
-py_quality_ratchet.py; the Scala ratchets' model, scripts/ci/quality_ratchet.py, which with coupling_ratchet.py reads its
-baselines through parse_rows too). Each hands in a `Spec` -- its baseline, its kinds under their trailers, which files it
-holds -- and gets the one check and the one update:
+"""THE BASELINE RATCHET ENGINE every quality ratchet shares (js_quality_ratchet.py, py_quality_ratchet.py, the Scala
+quality_ratchet.py; coupling_ratchet.py reads its baselines through parse_rows too). Each hands in a `Spec` -- its baseline,
+its kinds under their trailers, which files it holds -- and gets the one check and the one update:
 
-  - a measured row past its baseline row fails; a key without one past its kind's limit fails (a NEW function, file,
-    clone, cycle over a limit); the measure's limit may not rise past the baseline's;
-  - a row whose source git renamed (`git diff -M`) keeps its baseline row at the new path, the function or class name
-    unchanged, when its value does not rise: a moved file re-keys its rows, and the move adds nothing;
-  - only HELD rows count: a row whose files all lie outside the spec's held paths is reported, never gated;
+  - a measured row past its baseline row fails, and a key without one past its kind's limit (a NEW function, file, clone,
+    cycle); the measure's limit may not rise past the baseline's; only HELD rows count (the spec's held paths);
+  - a row whose source git renamed (`git diff -M`) keeps its row at the new path when its value does not rise;
   - the baseline grows (a row added or raised, a limit raised) only in a commit changing it that carries the kind's
     trailer in its final trailer block (trailers.py, THE ATTRIBUTION RULE); a fall needs none, and `update` records it;
-  - THE FALL LOCK (the owner, 2026-11-28: "all complexity that you reduce -- add ratchets for it"): a measured row
-    BELOW its baseline row (or gone) fails until the baseline records it, the message naming the update command --
-    an unrecorded fall is headroom for the code to creep back to the old row (`refused_falls`, which the Scala
-    quality and coupling ratchets call too);
-  - an UNADMITTED kind (`Spec.unadmitted`: the shell gate's every kind, nosync's `sync-use`) may not rise in the baseline
-    at all: the pushed range's rise is refused whatever trailer the commit carries, and `update` records no rise of one;
-  - a spec may say where a key that is no path went (`Spec.follows`: the Scala family ratchet's root FQNs), admit a NEW
-    row past its kind's limit (`Spec.fresh`: a new family within its score brings its smell components), and record
-    EVERY row (`Spec.records_every_row`: of those kinds, a measured row the baseline lacks, or a baseline row the measure no longer has,
-    is unrecorded and refused as a fall is, so a family under the limit is frozen too);
-  - a STRICT row (one of the spec's strict paths: the Python ratchet's migrated tools) past a limit fails whatever the
-    baseline holds or a trailer says: no row admits it;
-  - a commit whose final trailer block says `Coupling: split of <X> into <A>[, <B>]` has its own step's Coupling rises
-    judged by the spec's `split_check` (the design rules' split credit, scripts/design-rules/splits.py): a proven
-    importer's fan-out is admitted and re-frozen, every other rise refused -- the split trailer excuses nothing else.
+  - THE FALL LOCK (the owner, 2026-11-28): a measured row BELOW its baseline row (or gone) fails until the baseline
+    records it (`refused_falls`, which the Scala quality and coupling ratchets call too);
+  - an UNADMITTED kind (`Spec.unadmitted`) may not rise in the baseline at all, whatever trailer the commit carries, and
+    `update` records no rise of one;
+  - THE NEW-CODE RULE (the owner, 2026-12-16: "fix all or exempt with reason"): a spec's EXCEPTION TABLE (`Spec.exceptions`,
+    `<kind><TAB><key><TAB><added><TAB><why><TAB><limit>`) keeps keys on purpose: each of the spec's kinds, held files and
+    language (`Spec.exception_owns`) never reaches the baseline and is held to its row's LIMIT instead
+    (coupling_reasons.kept_split); the rows' date, why and trailer are the table's own check (exemptions.refusals);
+  - `Spec.follows` says where a key that is no path went (the Scala family ratchet's root FQNs), `Spec.fresh` admits a NEW
+    row past its limit (a new family within its score), `Spec.records_every_row` records every row of its kinds;
+  - a STRICT row (the Python ratchet's migrated tools) past a limit fails whatever the baseline or a trailer says;
+  - a `Coupling: split of <X> into <A>[, <B>]` commit's own Coupling rises are judged by the spec's `split_check` (the
+    design rules' split credit, scripts/design-rules/splits.py): a proven importer's fan-out is admitted, nothing else.
 
 A row is `kind<TAB>key<TAB>value`, `limit<TAB>kind<TAB>value` a kind's limit; `#` lines are comments."""
 from __future__ import annotations
@@ -36,6 +31,7 @@ from dataclasses import dataclass
 from typing import Callable, Dict, List, Mapping, Optional, Protocol, Set, Tuple, TypeVar
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # trailers.py beside it, under `python3 -I` too
+import coupling_reasons  # noqa: E402  (an exception table's rows and limits)
 import trailers  # noqa: E402  (puts scripts/lib on the path)
 import tool_git  # noqa: E402
 
@@ -66,6 +62,8 @@ class Spec:
     # (kind, key, old rows, new rows, follows) -> whether a row new in `new` is admitted past its kind's limit
     fresh: Callable[[str, str, "Rows", "Rows", "Follows"], bool] = lambda kind, key, old, new, follows: False
     records_every_row: Tuple[str, ...] = ()   # the kinds whose every measured row is recorded, not only those past a limit
+    exceptions: str = ""                      # the exception table whose dated rows hold a key instead of the baseline
+    exception_owns: Callable[[str], bool] = lambda key: True  # whether a table row's key is this spec's language's
 
     def read(self, text: str) -> "Rows":
         """The rows of a baseline's (or a measure's) text, each value read by the spec's `number`."""
@@ -381,13 +379,24 @@ def refused_falls(title: str, baseline: str, update_command: str, down: List[str
     return True
 
 
-def baseline_rows(spec: Spec) -> Optional[Rows]:
-    """The checked-in baseline's rows; None when there is none."""
+def file_text(path: str) -> Optional[str]:
+    """A checked-in file's text; None when there is none (or no path is named)."""
     try:
-        with open(spec.baseline) as f:
-            return spec.read(f.read())
+        with open(path) as f:
+            return f.read()
     except FileNotFoundError:
         return None
+
+
+def baseline_rows(spec: Spec) -> Optional[Rows]:
+    """The checked-in baseline's rows; None when there is none."""
+    text = file_text(spec.baseline)
+    return None if text is None else spec.read(text)
+
+
+def exception_text(spec: Spec) -> str:
+    """The spec's exception table's text ("" with none)."""
+    return file_text(spec.exceptions) or ""
 
 
 def read_baseline(spec: Spec) -> Optional[Rows]:
@@ -407,14 +416,23 @@ def say_lines(title: str, lines: List[str], hint: str) -> bool:
     return len(lines) > 0
 
 
-def check(spec: Spec, current: Rows, ranges: List[str]) -> bool:
+def excepted_split(spec: Spec, current: Rows, table: str) -> Tuple[Rows, List[str]]:
+    """(the measured rows the baseline holds, the limit refusals of the exception table's `table` text): `current` whole without one."""
+    return coupling_reasons.kept_split(current, table, lambda kind, key: kind in spec.kinds and gated(spec, key) and spec.exception_owns(key))
+
+
+def check(spec: Spec, measured: Rows, ranges: List[str]) -> bool:
     baseline = read_baseline(spec)
     if baseline is None:
         return False
     renames = spec.follows()
+    current, refused = excepted_split(spec, measured, exception_text(spec))
     ok = not any([
         say_lines(f"{spec.title} GREW past {spec.baseline}:", violations(spec, current, baseline, renames), spec.hint),
-        say_lines(f"{spec.title} PAST A LIMIT where no row is admitted:", strict_violations(spec, current), spec.strict_hint),
+        say_lines(f"{spec.title} PAST A LIMIT where no row is admitted:", strict_violations(spec, measured), spec.strict_hint),
+        say_lines(f"THE {spec.title} EXCEPTION ROWS ({spec.exceptions}) do not hold:", refused,
+                  "A kept key stays at its row's limit: a fall lowers it, a key within its rule strikes its row, a rise is cut"
+                  " back or the limit raised (a row loosened, under its kind's trailer)."),
         ranges_refused(spec, ranges, baseline, renames),
         say_unadmitted_rises(spec, unadmitted_rises(spec, ranges, baseline, renames)),
         refused_falls(spec.title, spec.baseline, spec.update_command, falls(spec, current, baseline)),
@@ -451,13 +469,15 @@ def say_rises(tool: str, baseline: str, rises: List[str]) -> bool:
     return True
 
 
-def update_saying_rises(spec: Spec, current: Rows) -> bool:
-    """`update`, then whether the baseline it replaced took no rise (False: each said, see say_rises)."""
+def update_saying_rises(spec: Spec, measured: Rows) -> bool:
+    """`update`, then whether the baseline it replaced took no rise (False: each said, see say_rises). The keys the spec's
+    exception table holds are the table's: never written to the baseline."""
+    current = excepted_split(spec, measured, exception_text(spec))[0]
     old = baseline_rows(spec)
     refused = growth(spec, spec.unadmitted, old, current, spec.follows()) if old else []
     if refused:
-        print(f"{spec.tool}: refusing to record a rise -- no trailer admits one of {', '.join(spec.unadmitted)}; cut the code back:",
-              file=sys.stderr)
+        print(f"{spec.tool}: refusing to record a rise -- no trailer admits one of {', '.join(spec.unadmitted)}; cut the code back"
+              " (or keep it as a dated row of its exception table):", file=sys.stderr)
         print("\n".join(f"  - {r}" for r in refused), file=sys.stderr)
         return False
     rises = growth(spec, spec.kinds, old, current, spec.follows()) if old else []

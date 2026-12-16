@@ -1,10 +1,12 @@
-"""When an exemption's why is no SPECIFIC reason (coupling_ratchet.py, AN AGENT'S ROW ADDED; the exemption table's
-header): it leads with the class's role, says 40+ characters and 6+ words besides the class's name, and no generic
-phrase. A leaf of the coupling ratchet: quality_ratchet.py lints its own exemptions with the same patterns."""
+"""THE EXCEPTION TABLES' LEAF. When an exemption's why is no SPECIFIC reason (coupling_ratchet.py, AN AGENT'S ROW ADDED; the
+exemption table's header): it leads with the class's role, says 40+ characters and 6+ words besides the class's name, and no
+generic phrase -- every exception table's lint (scripts/design-rules/exemptions.py). And an exception table's rows
+(`<kind><TAB><key><TAB><added><TAB><why><TAB><limit>`) against a measure: each kept key held to its row's LIMIT, the value it
+measured when kept (limit_verdict; the ratchet engine's Spec.exceptions, baseline_ratchet.py, and exemptions.refusals)."""
 from __future__ import annotations
 
 import re
-from typing import List
+from typing import Callable, Dict, List, Mapping, Optional, Tuple
 
 REASON_MIN_CHARS, REASON_MIN_WORDS, ROLE_MAX_WORDS = 40, 6, 5
 # What says nothing of the class (the owner, 2026-11-19: "not a generic 'complex' or 'needed'"): each a pattern over the
@@ -48,3 +50,38 @@ def reason_problems(pattern: str, why: str) -> List[str]:
     out += [f"`{phrase}` is generic: say what the class does and which collaborators it needs for it"
             for rx, phrase in GENERIC_REASONS if re.search(rx, lowered)]
     return out
+
+
+def table_limits(text: str) -> Dict[Tuple[str, str], Optional[float]]:
+    """An exception table's rows (`#` lines skipped): each key's limit, its fifth column, None for a row with no number there."""
+    out: Dict[Tuple[str, str], Optional[float]] = {}
+    for line in text.splitlines():
+        if line.strip() and not line.startswith("#"):
+            cells = (line.split("\t") + [""] * 5)[:5]
+            try:
+                out[(cells[0], cells[1])] = float(cells[4])
+            except ValueError:
+                out[(cells[0], cells[1])] = None
+    return out
+
+
+def limit_verdict(limit: Optional[float], value: Optional[float]) -> str:
+    """Why one excepted key's measure is refused against its row's limit ("" when it is at it)."""
+    if limit is None:
+        return f"no `limit` column (the value it measured when exempted{'' if value is None else f': {value:g}'})"
+    if value is None:
+        return "within its rule now (or gone): strike its exemption"
+    if value > limit:
+        return f"{value:g}, past its exemption's limit {limit:g} -- cut it back, or raise the limit with the kind's trailer"
+    if value < limit:
+        return f"fell to {value:g}, below its exemption's limit {limit:g} -- lower the limit to it (every fall is recorded)"
+    return ""
+
+
+def kept_split(current: Mapping[Tuple[str, str], float], table: str,
+               judged: Callable[[str, str], bool]) -> Tuple[Dict[Tuple[str, str], float], List[str]]:
+    """(`current` without the keys the exception table's `table` text keeps, each kept key's limit refusal), over the rows
+    `judged(kind, key)`: a key kept on purpose never reaches a baseline and is held to its row's limit instead."""
+    kept = {k: limit for k, limit in table_limits(table).items() if judged(*k)}
+    verdicts = [(kind, key, limit_verdict(limit, current.get((kind, key)))) for (kind, key), limit in sorted(kept.items())]
+    return {k: v for k, v in current.items() if k not in kept}, [f"{kind} {key}: {v}" for kind, key, v in verdicts if v]

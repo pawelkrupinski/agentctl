@@ -40,17 +40,7 @@ def parse(text: str) -> Dict[Key, Tuple[str, str]]:
     return out
 
 
-def limits(text: str) -> Dict[Key, Optional[float]]:
-    """Each row's limit (its fifth column), None for a row with no number there."""
-    out: Dict[Key, Optional[float]] = {}
-    for line in text.splitlines():
-        if line.strip() and not line.startswith("#"):
-            cells = (line.split("\t") + [""] * 5)[:5]
-            try:
-                out[(cells[0], cells[1])] = float(cells[4])
-            except ValueError:
-                out[(cells[0], cells[1])] = None
-    return out
+limits = coupling_reasons.table_limits  # each row's limit (its fifth column), None for a row with no number there
 
 
 def measured_rows(text: str) -> Dict[Key, float]:
@@ -79,17 +69,8 @@ def limit_problems(table_limits: Mapping[Key, Optional[float]], measured: Mappin
     return [f"{kind} {key}: {verdict}" for (kind, key), verdict in verdicts.items() if verdict]
 
 
-def limit_verdict(limit: Optional[float], value: Optional[float]) -> str:
-    """Why one exempted key's measure is refused against its row's limit ("" when it is at it)."""
-    if limit is None:
-        return f"no `limit` column (the value it measured when exempted{'' if value is None else ': ' + show(value)})"
-    if value is None:
-        return "within its rule now (or gone): strike its exemption"
-    if value > limit:
-        return f"{show(value)}, past its exemption's limit {show(limit)} -- cut it back, or raise the limit with the kind's trailer"
-    if value < limit:
-        return f"fell to {show(value)}, below its exemption's limit {show(limit)} -- lower the limit to it (every fall is recorded)"
-    return ""
+limit_verdict = coupling_reasons.limit_verdict  # why one exempted key's measure is refused against its row's limit
+
 
 def read(root: str, table: str = TABLE) -> Dict[Key, Tuple[str, str]]:
     return parse(text_of(root, table))
