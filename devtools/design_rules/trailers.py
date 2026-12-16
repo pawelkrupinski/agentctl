@@ -127,10 +127,14 @@ def print_misplaced(rng: str, key: str, path: Optional[str] = None) -> None:
         print(f"  {note}")
 
 
-def carries(sha: str, key: str, repo: Optional[tool_git.GitRepo] = None) -> bool:
-    """Whether commit `sha` carries a non-empty `key:` trailer (git's reading: the final trailer block)."""
-    value = " ".join(repository(repo).trailer_values(sha, key))
-    return bool(value.strip())
+def carries(sha: str, key: str, repo: Optional[tool_git.GitRepo] = None, prefix: str = "") -> bool:
+    """Whether commit `sha` carries a non-empty `key:` trailer (git's reading: the final trailer block) starting with `prefix`."""
+    return counted(repository(repo).trailer_values(sha, key), prefix)
+
+
+def counted(values: List[str], prefix: str) -> bool:
+    """Whether one of a trailer's `values` is non-empty and starts with `prefix`."""
+    return any(v.strip().startswith(prefix) and bool(v.strip()) for v in values)
 
 
 def text_at(rev: str, path: str, repo: Optional[tool_git.GitRepo] = None) -> str:
@@ -152,21 +156,21 @@ def _own_rise(sha: str, path: str, rose: Callable[[str, str], List[str]], repo: 
 
 
 def unjustified_rises(rng: str, path: str, key: str, rose: Callable[[str, str], List[str]],
-                      repo: Optional[tool_git.GitRepo] = None, net_grew: bool = True) -> List[str]:
+                      repo: Optional[tool_git.GitRepo] = None, net_grew: bool = True, prefix: str = "") -> List[str]:
     """The commits of `rng` whose own change to `path` grows it (`rose(its parent's text, its text)`, the ratchet's growth,
     non-empty) and that carry no `key:` trailer, oldest first: `<sha9> <subject>: <its rise>` each (THE ATTRIBUTION RULE,
     above). A commit creating or deleting `path` is no step (the range's own check has no baseline to compare). When no
     single commit's step grows it although the range does (each step within its parent's limit), some commit of the
     range changing `path` must carry the trailer (only when `net_grew`: the range's own text grew). A step's rise counts
     though a later commit of the push falls it back (net zero): the commit baked it in. Empty when every rise is
-    justified where it was made."""
+    justified where it was made. A `prefix` counts only a trailer starting with it (`Coupling: split of`)."""
     repo = repository(repo)
     changed = repo.commits(rng, [path], reverse=True)
     rises = {sha: _own_rise(sha, path, rose, repo) for sha in changed}
     refused = [f"{sha[:9]} {repo.subject(sha)}: " + "; ".join(own)
-               for sha, own in rises.items() if own and not carries(sha, key, repo)]
-    if net_grew and not any(rises.values()) and not any(carries(sha, key, repo) for sha in changed):
-        refused.append(f"no commit of {rng} changing {path} carries `{key}:`")
+               for sha, own in rises.items() if own and not carries(sha, key, repo, prefix)]
+    if net_grew and not any(rises.values()) and not any(carries(sha, key, repo, prefix) for sha in changed):
+        refused.append(f"no commit of {rng} changing {path} carries `{(key + ': ' + prefix).strip()}`")
     return refused
 
 

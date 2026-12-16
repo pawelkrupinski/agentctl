@@ -19,7 +19,7 @@ its kinds under their trailers, which files it holds -- and gets the one check a
     row past its limit (a new family within its score), `Spec.records_every_row` records every row of its kinds;
   - a STRICT row (the Python ratchet's migrated tools) past a limit fails whatever the baseline or a trailer says;
   - a `Coupling: split of <X> into <A>[, <B>]` commit's own Coupling rises are judged by the spec's `split_check` (the
-    design rules' split credit, scripts/design-rules/splits.py): a proven importer's fan-out is admitted, nothing else.
+    design rules' split credit, splits.py): a proven importer's fan-out is admitted, nothing else (`Spec.trailer_prefix`).
 
 A row is `kind<TAB>key<TAB>value`, `limit<TAB>kind<TAB>value` a kind's limit; `#` lines are comments."""
 from __future__ import annotations
@@ -64,6 +64,7 @@ class Spec:
     records_every_row: Tuple[str, ...] = ()   # the kinds whose every measured row is recorded, not only those past a limit
     exceptions: str = ""                      # the exception table whose dated rows hold a key instead of the baseline
     exception_owns: Callable[[str], bool] = lambda key: True  # whether a table row's key is this spec's language's
+    trailer_prefix: Tuple[Tuple[str, str], ...] = ()  # (trailer, prefix): only a value starting so counts (`Coupling`, `split of`)
 
     def read(self, text: str) -> "Rows":
         """The rows of a baseline's (or a measure's) text, each value read by the spec's `number`."""
@@ -299,7 +300,8 @@ def unjustified_growth(spec: Spec, rng: str, baseline: Rows, renames: Follows) -
         def rose(a: str, b: str, kinds: Tuple[str, ...] = kinds) -> List[str]:
             return growth(spec, kinds, spec.read(a), spec.read(b), renames)
         net_grew = bool(growth(spec, kinds, spec.read(old_text), baseline, renames))  # a step's rise counts though a later step falls it
-        unjustified = trailers.unjustified_rises(rng, spec.baseline, trailer, rose, net_grew=net_grew)
+        unjustified = trailers.unjustified_rises(rng, spec.baseline, trailer, rose, net_grew=net_grew,
+                                                 prefix=dict(spec.trailer_prefix).get(trailer, ""))
         if unjustified:
             found = True
             print(f"THE {spec.title} BASELINE GREW in {rng} ({', '.join(kinds)}) with no `{trailer}: <why>` trailer"
