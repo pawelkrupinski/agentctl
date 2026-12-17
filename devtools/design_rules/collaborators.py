@@ -15,9 +15,13 @@ from model import Module
 from rules_table import Rules
 
 
+def past_cut(methods: int, decisions: int, rules: Rules) -> bool:
+    """More logic than a data type may hold: the data guard's cut."""
+    return methods > rules.limit("data-methods") or decisions > rules.limit("data-decisions")
+
+
 def carries_logic(m: Module, rules: Rules) -> bool:
-    return any(t.methods > rules.limit("data-methods") or t.decisions > rules.limit("data-decisions")
-               for t in m.data_types)
+    return any(past_cut(t.methods, t.decisions, rules) for t in m.data_types)
 
 
 def direct(m: Module, rules: Rules) -> bool:
@@ -45,12 +49,13 @@ def fanout(m: Module, collaborating: Set[str]) -> int:
 
 
 def rows(modules: Dict[str, Module], rules: Rules) -> List[Tuple[str, str, float]]:
-    """The data guard's rows past their limits (`databag <path>:<Type>`, `datafanout <path>`)."""
+    """The data guard's rows past their limits (`databag <path>:<Type>`, `datafanout <path>`). A data type past the logic
+    cut is a collaborator, never a bag (the owner, 2026-12-17): its module's fan-out and data fan-out hold it instead."""
     collaborating = collaborators(modules, rules)
     out: List[Tuple[str, str, float]] = []
     for p, m in sorted(modules.items()):
         out += [("databag", f"{p}:{t.name}", t.field_types) for t in m.data_types
-                if t.field_types > rules.limit("databag")]
+                if t.field_types > rules.limit("databag") and not past_cut(t.methods, t.decisions, rules)]
         data_used = len(m.imports - collaborating)
         if data_used > rules.limit("datafanout"):
             out.append(("datafanout", p, data_used))
