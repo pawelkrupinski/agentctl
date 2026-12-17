@@ -20,14 +20,17 @@ stateful singletons; a tool's `main()` / a page's `init()` is its composition ro
              branches that only DISPATCH on a pure decision's result (`counted`, below; the owner, 2026-12-04). Outside
              the adapter modules, whose functions ARE the leaves; and not a composition root (`main`, a page's
              `init`), which wires the adapters. Split it: the decision up (pure, the adapter its parameter), the IO
-             down. A row `mixed <file>:<function>`, its value the decisions it counts
+             down. A bare call to a function a `js` adapter defines as a page global (a classic script the pages load:
+             network.js, clock.js, ...) is a call into that adapter, in `mixed`, its dispatch heads and `import-io` alike,
+             unless a parameter or a local declaration of the name shadows it. A row `mixed <file>:<function>`, its value the decisions it counts
              (the owner, 2026-11-27: "move side effects to leaves, with fake implementations for testing")
 
 Each is a row per module (its count) or function, frozen in test/resources/design-baseline.tsv: what is there today
 may only fall."""
 from __future__ import annotations
 
-from typing import Dict, FrozenSet, Iterable, List, Sequence, Tuple
+import dataclasses
+from typing import Dict, FrozenSet, Iterable, List, Mapping, Optional, Sequence, Tuple
 
 from model import INJECTED, INJECTED_BY_KIND, INJECTED_BY_USE, DispatchHead, Function, Module
 from rules_table import Rules
@@ -38,14 +41,38 @@ COMPOSITION_ROOTS = ("main", "init")
 
 def rows(modules: Iterable[Module], rules: Rules) -> List[Row]:
     out: List[Row] = []
-    for m in modules:
+    found = list(modules)
+    shared = global_adapters(found, rules)
+    for m in found:
         out += effect_rows(m, rules)
         if m.state:
             out.append(("state", m.path, len(m.state)))
-        if m.import_io:
-            out.append(("import-io", m.path, m.import_io))
-        out += mixed_rows(m, rules)
+        loaded = m.import_io + sum(n for name, n in m.global_calls_at_load.items() if name in shared)
+        if loaded:
+            out.append(("import-io", m.path, loaded))
+        out += mixed_rows(m, rules, shared)
     return out
+
+
+def global_adapters(modules: Iterable[Module], rules: Rules) -> Dict[str, str]:
+    """The functions an adapter module defines as page globals (a classic script the pages load, so every other script calls
+    them by their bare names): name -> the adapter's path. A bare call to one is a call into that adapter."""
+    return {name: m.path for m in modules if is_adapter(m, rules) for name in m.globals}
+
+
+def through_globals(f: Function, shared: Mapping[str, str]) -> Function:
+    """`f` with its bare calls of adapter globals read as calls into those adapters, in its calls and its dispatch heads: a head
+    on one decides on an effect, and an arm calling one holds that effect. A free name that is no adapter's is as before."""
+    if not shared:
+        return f
+    def effect(candidate: str) -> str:
+        return shared.get(candidate[len("global:"):], candidate) if candidate.startswith("global:") else candidate
+    def local(call: str) -> str:
+        return call.replace("global:", "local:", 1) if call.startswith("global:") else call
+    heads = tuple(DispatchHead(local(effect(h.call)), h.branches,
+                               tuple(tuple(effect(c) for c in arm if not effect(c).startswith("global:")) for arm in h.arms),
+                               tuple(effect(c) for c in h.before if not effect(c).startswith("global:"))) for h in f.dispatch)
+    return dataclasses.replace(f, calls=f.calls | frozenset(shared[n] for n in f.global_calls if n in shared), dispatch=heads)
 
 
 def effect_rows(m: Module, rules: Rules) -> List[Row]:
@@ -121,16 +148,17 @@ def is_adapter(m: Module, rules: Rules) -> bool:
     return any(language == m.language and module == m.path for language, module in rules.adapters)
 
 
-def mixed_rows(m: Module, rules: Rules) -> List[Row]:
+def mixed_rows(m: Module, rules: Rules, shared: Optional[Mapping[str, str]] = None) -> List[Row]:
     """The functions of `m` mixing an effect with decisions (`mixed`, above); none in an adapter module."""
     if is_adapter(m, rules):
         return []
     adapters = adapter_names(rules, m.language)
     limit = rules.limit("mixed-cyclomatic")
     found: Dict[str, int] = {}
-    reaching = reaching_effects(m.functions, adapters)
+    functions = [through_globals(f, shared or {}) for f in m.functions]
+    reaching = reaching_effects(functions, adapters)
     effectful_locals = frozenset(name.rsplit(".", 1)[-1] for name in reaching)
-    for f in m.functions:
+    for f in functions:
         decisions = counted(f, adapters, effectful_locals)
         if f.name not in COMPOSITION_ROOTS and decisions >= limit and f.name in reaching:
             key = f"{m.path}:{f.name}"

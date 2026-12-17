@@ -63,6 +63,7 @@ class Function:
     dispatch: Tuple[DispatchHead, ...] = ()
     # the functions of its own module it calls (qualified, as `name` is): the `mixed` rule follows them (the owner, 2026-12-11)
     local_calls: FrozenSet[str] = frozenset()
+    global_calls: FrozenSet[str] = frozenset()  # JS: the free names it calls bare (a classic-script adapter's global may be one)
 
 
 @dataclasses.dataclass(frozen=True)
@@ -85,3 +86,5 @@ class Module:
     # (imported module, name) of every name it reads through an import: the module a dotted import name (Python:
     # each prefix of `a.b.f`, matched to a file by splits.py) or a resolved path (JS/TS) -- the split credit's evidence
     references: FrozenSet[Tuple[str, str]] = frozenset()
+    globals: Tuple[str, ...] = ()    # JS classic script: the top-level functions every page script calls by their bare names
+    global_calls_at_load: Dict[str, int] = dataclasses.field(default_factory=lambda: {})  # JS: free names called as it loads
