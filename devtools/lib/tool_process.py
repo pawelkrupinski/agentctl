@@ -7,7 +7,8 @@ commands, and the real one is `SubprocessRunner`. A `Command` says how it runs:
   Command(argv, env, log=PATH, tee=True)   ... and to this process's stdout as they come (`2>&1 | tee PATH`)
   closed_stdin=True                        stdin from /dev/null (`< /dev/null`)
   cwd=DIR                                  run in DIR
-  input=TEXT                               TEXT on its stdin (`<<< TEXT`; `run` too, its stdout this process's)
+  input=TEXT | BYTES                       TEXT (or binary BYTES, a tar stream) on its stdin (`<<< TEXT`; `run` too,
+                                           its stdout this process's)
   stderr_through=True                      `capture` leaves stderr this process's, as it comes (`$(cmd)`): only
                                            stdout is the answer
   stderr_log=PATH                          with log=PATH (not teed): stderr into the file at PATH instead, appended
@@ -57,7 +58,7 @@ class Command:
     closed_stdin: bool = False
     timeout: Optional[float] = None
     cwd: Optional[str] = None  # the directory it runs in (this process's by default)
-    input: Optional[str] = None  # what its stdin reads
+    input: Optional[Union[str, bytes]] = None  # what its stdin reads: text is encoded, bytes go as they are
     stderr_through: bool = False  # `capture`: stderr not captured but this process's
     stderr_log: Optional[str] = None  # with log: stderr into this file instead
     detached: bool = False  # with log: started and left running, never waited for or ended with this process
@@ -155,8 +156,7 @@ class SubprocessRunner:
             except PermissionError:
                 return Captured(NOT_EXECUTABLE, "", f"{command.argv[0]}: permission denied\n")
             try:
-                text = None if command.input is None else command.input.encode()
-                out, err = proc.communicate(text, timeout=command.timeout)
+                out, err = proc.communicate(_input_bytes(command), timeout=command.timeout)
                 return Captured(proc.returncode, out.decode(errors="replace"), (err or b"").decode(errors="replace"), out)
             except subprocess.TimeoutExpired:
                 end_group(proc)
@@ -169,7 +169,7 @@ class SubprocessRunner:
                                 stdout=stdout, stderr=stderr, start_new_session=command.timeout is not None or command.detached)
         if feed and command.input is not None and proc.stdin is not None:
             try:  # `run` has no communicate: the input is written whole and stdin closed, as `<<< TEXT` does
-                proc.stdin.write(command.input.encode())
+                proc.stdin.write(_input_bytes(command) or b"")
                 proc.stdin.close()
             except BrokenPipeError:  # the command ended without reading it: its status says so
                 pass
@@ -211,6 +211,12 @@ class SubprocessRunner:
     def _failed(argv: Sequence[str], why: str, code: int) -> int:
         print(f"{os.path.basename(argv[0]) if argv else '?'}: {why}", file=sys.stderr)
         return code
+
+
+def _input_bytes(command: Command) -> Optional[bytes]:
+    """What the command's stdin reads, as bytes: text encoded, bytes as they are, None when it has none."""
+    given = command.input
+    return given.encode() if isinstance(given, str) else given
 
 
 def _drained(proc: "subprocess.Popen[bytes]") -> Tuple[bytes, Optional[bytes]]:
