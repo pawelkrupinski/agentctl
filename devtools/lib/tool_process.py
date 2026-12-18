@@ -7,7 +7,7 @@ commands, and the real one is `SubprocessRunner`. A `Command` says how it runs:
   Command(argv, env, log=PATH, tee=True)   ... and to this process's stdout as they come (`2>&1 | tee PATH`)
   closed_stdin=True                        stdin from /dev/null (`< /dev/null`)
   cwd=DIR                                  run in DIR
-  input=TEXT                               TEXT on its stdin (`<<< TEXT`; `capture` only)
+  input=TEXT                               TEXT on its stdin (`<<< TEXT`; `run` too, its stdout this process's)
   stderr_through=True                      `capture` leaves stderr this process's, as it comes (`$(cmd)`): only
                                            stdout is the answer
   stderr_log=PATH                          with log=PATH (not teed): stderr into the file at PATH instead, appended
@@ -57,7 +57,7 @@ class Command:
     closed_stdin: bool = False
     timeout: Optional[float] = None
     cwd: Optional[str] = None  # the directory it runs in (this process's by default)
-    input: Optional[str] = None  # what its stdin reads (capture only)
+    input: Optional[str] = None  # what its stdin reads
     stderr_through: bool = False  # `capture`: stderr not captured but this process's
     stderr_log: Optional[str] = None  # with log: stderr into this file instead
     detached: bool = False  # with log: started and left running, never waited for or ended with this process
@@ -149,7 +149,7 @@ class SubprocessRunner:
         with self.groups.guard(command.timeout) as guard:
             try:
                 proc = guard.started(self._start(command, subprocess.PIPE,
-                                                 None if command.stderr_through else subprocess.PIPE))
+                                                 None if command.stderr_through else subprocess.PIPE, feed=False))
             except FileNotFoundError:
                 return Captured(NOT_FOUND, "", f"{command.argv[0]}: command not found\n")
             except PermissionError:
@@ -164,9 +164,16 @@ class SubprocessRunner:
                 return Captured(TIMED_OUT, out.decode(errors="replace"), (err or b"").decode(errors="replace"), out)
 
     def _start(self, command: Command, stdout: Union[int, BinaryIO, None],
-               stderr: Union[int, BinaryIO, None]) -> "subprocess.Popen[bytes]":
-        return subprocess.Popen(list(command.argv), env=dict(command.env), stdin=self.stdin(command), cwd=command.cwd,
+               stderr: Union[int, BinaryIO, None], feed: bool = True) -> "subprocess.Popen[bytes]":
+        proc = subprocess.Popen(list(command.argv), env=dict(command.env), stdin=self.stdin(command), cwd=command.cwd,
                                 stdout=stdout, stderr=stderr, start_new_session=command.timeout is not None or command.detached)
+        if feed and command.input is not None and proc.stdin is not None:
+            try:  # `run` has no communicate: the input is written whole and stdin closed, as `<<< TEXT` does
+                proc.stdin.write(command.input.encode())
+                proc.stdin.close()
+            except BrokenPipeError:  # the command ended without reading it: its status says so
+                pass
+        return proc
 
     @staticmethod
     def _wait(proc: "subprocess.Popen[bytes]", timeout: Optional[float]) -> int:
