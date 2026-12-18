@@ -12,6 +12,9 @@ commands, and the real one is `SubprocessRunner`. A `Command` says how it runs:
                                            stdout is the answer
   stderr_log=PATH                          with log=PATH (not teed): stderr into the file at PATH instead, appended
                                            alike (`> log 2> PATH`)
+  detached=True                            with log=PATH: started in a session of its own and NOT waited for (`run`
+                                           returns 0 once it is started): a background daemon (an emulator), left
+                                           running when this tool ends, so no LiveGroups reaping and no timeout
   timeout=SECONDS                          ended past it, its whole process group -- TERM, a moment, then KILL --
                                            exit 124 (tool-conventions.sh's `bounded`), teed or not. Its group is a
                                            session of its own, out of reach of whatever ends this process (a caller's
@@ -20,7 +23,7 @@ commands, and the real one is `SubprocessRunner`. A `Command` says how it runs:
                                            on, from whichever thread it was started, and so do an exception and the
                                            exit: it never outlives the tool that ran it (LiveGroups).
 
-`run` returns the exit status; `capture` returns it with stdout and stderr as text (`$(cmd)`), the command's stderr
+`run` returns the exit status; `capture` returns it with stdout and stderr as text (`$(cmd)`; `stdout_bytes` is the stdout undecoded), the command's stderr
 captured unless `log` takes both.
 
 The exit status is the command's own; a command that cannot be found is 127 and one that cannot be executed 126, as a
@@ -35,7 +38,7 @@ import subprocess
 import sys
 import threading
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from types import FrameType, TracebackType
 from typing import BinaryIO, Callable, Dict, List, Mapping, Optional, Protocol, Sequence, Set, Tuple, Union
 
@@ -57,6 +60,7 @@ class Command:
     input: Optional[str] = None  # what its stdin reads (capture only)
     stderr_through: bool = False  # `capture`: stderr not captured but this process's
     stderr_log: Optional[str] = None  # with log: stderr into this file instead
+    detached: bool = False  # with log: started and left running, never waited for or ended with this process
 
 
 @dataclass(frozen=True)
@@ -64,6 +68,13 @@ class Captured:
     code: int
     stdout: str
     stderr: str
+    raw_stdout: Optional[bytes] = field(default=None, compare=False)  # what the real runner read, before it was decoded
+
+    @property
+    def stdout_bytes(self) -> bytes:
+        """The stdout as the command wrote it, for an answer that is hashed or compared byte for byte (git's, whatever
+        its encoding); a fake's text, encoded, when it keeps no bytes."""
+        return self.stdout.encode() if self.raw_stdout is None else self.raw_stdout
 
 
 class Runner(Protocol):
@@ -123,6 +134,9 @@ class SubprocessRunner:
         if command.log is None:
             return self._wait(guard.started(self._start(command, None, None)), command.timeout)
         with open(command.log, "ab" if command.append else "wb") as sink:
+            if command.detached:  # started and left: the child holds its own copy of the log's descriptor
+                self._start(command, sink, subprocess.STDOUT)
+                return 0
             if command.tee:
                 return self._tee(command, sink, guard)
             if command.stderr_log is not None:
@@ -143,16 +157,16 @@ class SubprocessRunner:
             try:
                 text = None if command.input is None else command.input.encode()
                 out, err = proc.communicate(text, timeout=command.timeout)
-                return Captured(proc.returncode, out.decode(errors="replace"), (err or b"").decode(errors="replace"))
+                return Captured(proc.returncode, out.decode(errors="replace"), (err or b"").decode(errors="replace"), out)
             except subprocess.TimeoutExpired:
                 end_group(proc)
                 out, err = _drained(proc)
-                return Captured(TIMED_OUT, out.decode(errors="replace"), (err or b"").decode(errors="replace"))
+                return Captured(TIMED_OUT, out.decode(errors="replace"), (err or b"").decode(errors="replace"), out)
 
     def _start(self, command: Command, stdout: Union[int, BinaryIO, None],
                stderr: Union[int, BinaryIO, None]) -> "subprocess.Popen[bytes]":
         return subprocess.Popen(list(command.argv), env=dict(command.env), stdin=self.stdin(command), cwd=command.cwd,
-                                stdout=stdout, stderr=stderr, start_new_session=command.timeout is not None)
+                                stdout=stdout, stderr=stderr, start_new_session=command.timeout is not None or command.detached)
 
     @staticmethod
     def _wait(proc: "subprocess.Popen[bytes]", timeout: Optional[float]) -> int:
