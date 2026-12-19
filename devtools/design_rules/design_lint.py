@@ -209,7 +209,7 @@ def mixed_rows(m: Module, rules: Rules, shared: Optional[Mapping[str, str]] = No
     limit = rules.limit("mixed-cyclomatic")
     found: Dict[str, int] = {}
     own = own_reach(m, rules, shared, reach)
-    effectful_locals = frozenset(name.rsplit(".", 1)[-1] for name in own)
+    effectful_locals = frozenset(name.split("(")[0].rsplit(".", 1)[-1] for name in own)  # an overload's `(labels)` dropped: a call reaches the union
     for f in (through_globals(f, shared or {}, reaching_globals) for f in m.functions):
         decisions = counted(f, adapters, effectful_locals)
         if f.name not in COMPOSITION_ROOTS and decisions >= limit and f.name in own:
