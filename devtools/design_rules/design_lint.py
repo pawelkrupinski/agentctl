@@ -15,7 +15,10 @@ stateful singletons; a tool's `main()` / a page's `init()` is its composition ro
   mixed      a FUNCTION that both performs an effect -- an injected one directly (model.INJECTED), a call into an
              adapter module (`tool_git.Git.here()`, a resolved import of one), or a call to a function of its own
              module that does either, followed transitively (the owner, 2026-12-11: IO tucked into a same-file helper
-             is still reached) -- and decides: its cyclomatic
+             is still reached), or a call of ANOTHER measured module's function that does (the owner, 2026-12-19: a
+             helper moved to another file no longer hides its IO): a bare call of a classic script's global, or a call
+             through an import naming the function (`reaching`; a dispatch head on an import's call is still judged
+             by its module, an adapter's or not) -- and decides: its cyclomatic
              complexity at the `mixed-cyclomatic` limit or past it (3: a loop holding a branch, two branches), less the
              branches that only DISPATCH on a pure decision's result (`counted`, below; the owner, 2026-12-04). Outside
              the adapter modules, whose functions ARE the leaves; and not a composition root (`main`, a page's
@@ -30,7 +33,7 @@ may only fall."""
 from __future__ import annotations
 
 import dataclasses
-from typing import Dict, FrozenSet, Iterable, List, Mapping, Optional, Sequence, Tuple
+from typing import Dict, FrozenSet, Iterable, List, Mapping, Optional, Sequence, Set, Tuple
 
 from model import INJECTED, INJECTED_BY_KIND, INJECTED_BY_USE, DispatchHead, Function, Module
 from rules_table import Rules
@@ -43,6 +46,8 @@ def rows(modules: Iterable[Module], rules: Rules) -> List[Row]:
     out: List[Row] = []
     found = list(modules)
     shared = global_adapters(found, rules)
+    reach = reaching(found, rules, shared)
+    reaching_globals = frozenset(name for m in found for name in m.globals if (m.path, name) in reach)
     for m in found:
         out += effect_rows(m, rules)
         if m.state:
@@ -50,7 +55,7 @@ def rows(modules: Iterable[Module], rules: Rules) -> List[Row]:
         loaded = m.import_io + sum(n for name, n in m.global_calls_at_load.items() if name in shared)
         if loaded:
             out.append(("import-io", m.path, loaded))
-        out += mixed_rows(m, rules, shared)
+        out += mixed_rows(m, rules, shared, reach, reaching_globals)
     return out
 
 
@@ -60,19 +65,30 @@ def global_adapters(modules: Iterable[Module], rules: Rules) -> Dict[str, str]:
     return {name: m.path for m in modules if is_adapter(m, rules) for name in m.globals}
 
 
-def through_globals(f: Function, shared: Mapping[str, str]) -> Function:
+def through_globals(f: Function, shared: Mapping[str, str], reaching_globals: FrozenSet[str] = frozenset()) -> Function:
     """`f` with its bare calls of adapter globals read as calls into those adapters, in its calls and its dispatch heads: a head
-    on one decides on an effect, and an arm calling one holds that effect. A free name that is no adapter's is as before."""
-    if not shared:
+    on one decides on an effect, and an arm calling one holds that effect; so does a call of another file's global that
+    reaches one (`reaching_globals`, a `reach:` candidate). A free name that is neither is as before."""
+    if not shared and not reaching_globals:
         return f
-    def effect(candidate: str) -> str:
-        return shared.get(candidate[len("global:"):], candidate) if candidate.startswith("global:") else candidate
-    def local(call: str) -> str:
-        return call.replace("global:", "local:", 1) if call.startswith("global:") else call
-    heads = tuple(DispatchHead(local(effect(h.call)), h.branches,
-                               tuple(tuple(effect(c) for c in arm if not effect(c).startswith("global:")) for arm in h.arms),
-                               tuple(effect(c) for c in h.before if not effect(c).startswith("global:"))) for h in f.dispatch)
+    def effects(candidates: Iterable[str]) -> Tuple[str, ...]:
+        resolved = (resolved_global(c, shared, reaching_globals) for c in candidates)
+        return tuple(c for c in resolved if not c.startswith("global:"))
+    def head_call(call: str) -> str:
+        resolved = resolved_global(call, shared, reaching_globals)
+        return resolved.replace("global:", "local:", 1) if resolved.startswith("global:") else resolved
+    heads = tuple(DispatchHead(head_call(h.call), h.branches, tuple(effects(arm) for arm in h.arms), effects(h.before))
+                  for h in f.dispatch)
     return dataclasses.replace(f, calls=f.calls | frozenset(shared[n] for n in f.global_calls if n in shared), dispatch=heads)
+
+
+def resolved_global(candidate: str, shared: Mapping[str, str], reaching_globals: FrozenSet[str]) -> str:
+    """A `global:<name>` effect candidate read: the adapter defining it, `reach:<name>` for another file's global reaching an
+    effect, else as it was (any other candidate too)."""
+    name = candidate[len("global:"):]
+    if not candidate.startswith("global:"):
+        return candidate
+    return shared[name] if name in shared else f"reach:{name}" if name in reaching_globals else candidate
 
 
 def effect_rows(m: Module, rules: Rules) -> List[Row]:
@@ -106,15 +122,44 @@ def effectful(f: Function, adapters: FrozenSet[str]) -> bool:
     return any(f.effects.get(kind) for kind in INJECTED) or any(into_adapter(c, adapters) for c in f.calls)
 
 
-def reaching_effects(functions: Sequence[Function], adapters: FrozenSet[str]) -> FrozenSet[str]:
-    """The functions of one module performing an effect themselves or through the module's functions they call,
-    transitively (a cycle reached once): a decision over a same-file IO helper still reaches its IO (the owner,
-    2026-12-11; the Scala measure follows calls alike)."""
-    callers: Dict[str, List[str]] = {}
-    for f in functions:
-        for callee in f.local_calls:
-            callers.setdefault(callee, []).append(f.name)
-    found = {f.name for f in functions if effectful(f, adapters)}
+Reach = FrozenSet[Tuple[str, str]]  # (module path, function name): the functions reaching an effect
+
+
+def reaching(modules: Sequence[Module], rules: Rules, shared: Optional[Mapping[str, str]] = None) -> Reach:
+    """The functions performing an effect themselves or through the functions they call, transitively (a cycle reached
+    once): those of their own module (a decision over a same-file IO helper still reaches its IO: the owner, 2026-12-11; the
+    Scala measure follows calls alike), another classic script's globals they call bare, and the functions they call
+    through an import (the owner, 2026-12-19: moved to another file, the IO is still reached)."""
+    owner = global_owners(modules)
+    callers: Dict[Tuple[str, str], List[Tuple[str, str]]] = {}
+    found: Set[Tuple[str, str]] = set()
+    for m in modules:
+        adapters = adapter_names(rules, m.language)
+        for f in m.functions:
+            if effectful(through_globals(f, shared or {}), adapters):
+                found.add((m.path, f.name))
+            for callee in callees(m.path, f, owner):
+                callers.setdefault(callee, []).append((m.path, f.name))
+    return closure(found, callers)
+
+
+def global_owners(modules: Iterable[Module]) -> Dict[str, str]:
+    """Each classic script's global -> the file defining it (the first file, should two define one)."""
+    owner: Dict[str, str] = {}
+    for m in modules:
+        for name in m.globals:
+            owner.setdefault(name, m.path)
+    return owner
+
+
+def callees(path: str, f: Function, owner: Mapping[str, str]) -> List[Tuple[str, str]]:
+    """The functions `f` (of the module at `path`) calls: its own module's, other files' globals, those named by its imports."""
+    return ([(path, c) for c in f.local_calls] + [(owner[n], n) for n in f.global_calls if n in owner]
+            + [(c.rsplit("#", 1)[0], c.rsplit("#", 1)[1]) for c in f.import_calls])
+
+
+def closure(found: Set[Tuple[str, str]], callers: Mapping[Tuple[str, str], List[Tuple[str, str]]]) -> Reach:
+    """`found` and every function calling one of them, transitively."""
     todo = list(found)
     while todo:
         for caller in callers.get(todo.pop(), []):
@@ -132,7 +177,7 @@ def counted(f: Function, adapters: FrozenSet[str], effectful_locals: FrozenSet[s
     def is_effect(candidate: str) -> bool:
         if candidate.startswith("local:"):
             return candidate[len("local:"):] in effectful_locals
-        return candidate.startswith("effect:") or into_adapter(candidate, adapters)
+        return candidate.startswith(("effect:", "reach:")) or into_adapter(candidate, adapters)
 
     def dispatches(index: int, head: DispatchHead) -> bool:
         return (not is_effect(head.call) and all(sum(map(is_effect, arm)) <= 1 for arm in head.arms)
@@ -148,19 +193,26 @@ def is_adapter(m: Module, rules: Rules) -> bool:
     return any(language == m.language and module == m.path for language, module in rules.adapters)
 
 
-def mixed_rows(m: Module, rules: Rules, shared: Optional[Mapping[str, str]] = None) -> List[Row]:
-    """The functions of `m` mixing an effect with decisions (`mixed`, above); none in an adapter module."""
+def own_reach(m: Module, rules: Rules, shared: Optional[Mapping[str, str]], reach: Optional[Reach]) -> FrozenSet[str]:
+    """The functions of `m` among those reaching an effect (`reach`; by default as `m`'s own functions reach one)."""
+    return frozenset(name for path, name in (reaching([m], rules, shared) if reach is None else reach) if path == m.path)
+
+
+def mixed_rows(m: Module, rules: Rules, shared: Optional[Mapping[str, str]] = None, reach: Optional[Reach] = None,
+               reaching_globals: FrozenSet[str] = frozenset()) -> List[Row]:
+    """The functions of `m` mixing an effect with decisions (`mixed`, above); none in an adapter module. `reach` is the
+    functions reaching an effect over every module measured (`reaching`; by default `m`'s own), `reaching_globals` the
+    classic scripts' globals among them."""
     if is_adapter(m, rules):
         return []
     adapters = adapter_names(rules, m.language)
     limit = rules.limit("mixed-cyclomatic")
     found: Dict[str, int] = {}
-    functions = [through_globals(f, shared or {}) for f in m.functions]
-    reaching = reaching_effects(functions, adapters)
-    effectful_locals = frozenset(name.rsplit(".", 1)[-1] for name in reaching)
-    for f in functions:
+    own = own_reach(m, rules, shared, reach)
+    effectful_locals = frozenset(name.rsplit(".", 1)[-1] for name in own)
+    for f in (through_globals(f, shared or {}, reaching_globals) for f in m.functions):
         decisions = counted(f, adapters, effectful_locals)
-        if f.name not in COMPOSITION_ROOTS and decisions >= limit and f.name in reaching:
+        if f.name not in COMPOSITION_ROOTS and decisions >= limit and f.name in own:
             key = f"{m.path}:{f.name}"
             found[key] = max(found.get(key, 0), decisions)
     return [("mixed", key, n) for key, n in sorted(found.items())]

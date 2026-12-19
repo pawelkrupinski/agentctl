@@ -64,6 +64,8 @@ class Function:
     # the functions of its own module it calls (qualified, as `name` is): the `mixed` rule follows them (the owner, 2026-12-11)
     local_calls: FrozenSet[str] = frozenset()
     global_calls: FrozenSet[str] = frozenset()  # JS: the free names it calls bare (a classic-script adapter's global may be one)
+    # JS: `<module>#<name>` of each measured module's function it calls through an import (the `mixed` rule follows them)
+    import_calls: FrozenSet[str] = frozenset()
 
 
 @dataclasses.dataclass(frozen=True)
