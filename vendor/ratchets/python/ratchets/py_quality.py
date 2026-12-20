@@ -19,6 +19,7 @@ from ratchets import config
 from ratchets import gate_run
 from ratchets import py_measure
 from ratchets import py_sources
+from ratchets import quality_languages
 from ratchets import rules_table
 from ratchets import tool_git
 from ratchets.checkout import Checkout
@@ -52,7 +53,8 @@ def spec_for(registry: config.Config) -> baseline_ratchet.Spec:
         title="PYTHON QUALITY", tool="py quality", baseline=registry.setting("quality-baseline"),
         header=HEADER.replace("@ADMISSION@", admission), hint=HINT.replace("@ADMISSION@", admission),
         update_command="python3 -m ratchets.py_quality update", held_rows="held rows past a limit; self-tests not held",
-        trailers=TRAILERS, held=lambda _: True, unadmitted=unadmitted, exceptions=registry.setting("quality-exceptions"))
+        trailers=TRAILERS, held=lambda _: True, unadmitted=unadmitted, exceptions=registry.setting("quality-exceptions"),
+        exception_owns=lambda key: not quality_languages.owned_by_other(registry, "py", key))  # the table is shared with every enabled language
 
 
 def limits_of(rules: rules_table.Rules) -> Dict[str, float]:

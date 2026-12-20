@@ -44,6 +44,9 @@ DECISIONS: Tuple[type, ...] = (ast.If, ast.IfExp, ast.For, ast.AsyncFor, ast.Whi
 MATCH: Optional[type] = getattr(ast, "Match", None)
 
 
+EXCEPTION_SUFFIXES = ("Error", "Exception", "Expired")  # subprocess.CalledProcessError, TimeoutExpired, SubprocessError
+
+
 def effect_of(dotted: str) -> Optional[str]:
     for kind, prefixes in EFFECT_NAMES.items():
         if any(dotted == p or dotted.startswith(p + ".") for p in prefixes):
@@ -86,12 +89,14 @@ def chain_tops(nodes: List[ast.AST]) -> List[ast.expr]:
 
 
 def effect_at(node: ast.expr, names: Dict[str, str], called: Set[int]) -> Optional[str]:
-    """The effect one reference is: a CALL of an effect's name (a reference alone -- `subprocess.CalledProcessError`
+    """The effect one reference is: a CALL of an effect's name (an exception class's construction is none; a reference alone -- `subprocess.CalledProcessError`
     in an `except`, `subprocess.PIPE` -- runs nothing), or any read of the environment; an imported `open` is not the
     builtin."""
     if isinstance(node, ast.Name) and node.id == "open" and "open" in names:
         return None
     name = dotted(node, names)
+    if name and name.rsplit(".", 1)[-1].endswith(EXCEPTION_SUFFIXES):
+        return None  # raising `subprocess.CalledProcessError(...)` builds a value, it runs nothing
     kind = effect_of(name) if name else None
     return kind if kind and (id(node) in called or kind == "env") else None
 

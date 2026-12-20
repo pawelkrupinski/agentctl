@@ -1,0 +1,192 @@
+"""THE PUBLIC API IS GUARDED: a consumer pins a version of this library and calls its Python modules and JVM entry points,
+so a change to either surface is a break that must be announced, not slipped into a patch release.
+
+    python3 -m ratchets.api_guard update                 write api-snapshot.txt from the tree
+    python3 -m ratchets.api_guard check [--base REV]     the snapshot matches the tree; and, against REV, a break is announced
+
+THE SURFACE (api-snapshot.txt, checked in, one line each, sorted): `py <module>.<function>(<signature>)`, `py <module>.<Class>(<bases>)`
+and `py <module>.<Class>.<method>(<signature>)` for every public name (no leading underscore, defined in its module) of every
+module of the `ratchets` package, signatures from `inspect` (annotations as written); `jvm <package>.<Object>.main --flag...` for every
+Scala object with a `def main`, with the `"--flag"` literals its body reads.
+
+WHY. On 2026-12-20 v0.6.0 changed `gate_run.judge`'s `scanned` argument from an int to a mapping and was followed by a patch release
+(v0.6.1); a consumer's gate crashed on the version bump. Nothing in the library said the signature had moved.
+
+THE RULE, against REV (the commit CI judges from): a line of REV's snapshot that is gone or changed in the tree's snapshot is a BREAK
+(an added line is not). A break needs the README changelog to move to a newer version whose part that signals a break moved (the
+minor while the major is 0, the major after), and that version's section to carry a line starting `BREAKING:` that names it.
+
+EXIT. 0 holds; 1 the snapshot is stale or a break is unannounced; 2 could not measure (no snapshot, no changelog, fewer API lines
+than the floor)."""
+from __future__ import annotations
+
+import argparse
+import importlib
+import inspect
+import os
+import pkgutil
+import re
+import sys
+from typing import Callable, Dict, List, Optional, Sequence, Tuple
+
+import ratchets
+from ratchets import tool_git
+from ratchets.seams.tool_files import Files, LocalDisk
+
+SNAPSHOT = "api-snapshot.txt"
+CHANGELOG = "README.md"
+SCALA_ROOT = "jvm/src/main/scala"
+FLOOR = 200  # the snapshot of a library this size holds far more lines; fewer means the walk found nothing
+VERSION = re.compile(r"^### v(\d+)\.(\d+)\.(\d+)\s*$", re.M)
+OBJECT = re.compile(r"^(?:final )?object (\w+)", re.M)
+PACKAGE = re.compile(r"^package ([\w.]+)", re.M)
+FLAG = re.compile(r'"(--[a-z][a-z-]*)"')
+Version = Tuple[int, int, int]
+
+
+class CouldNotMeasure(Exception):
+    pass
+
+
+def signature_of(name: str, member: Callable[..., object]) -> str:
+    """The name and `inspect`'s signature, an object's memory address (a lambda default) left out: it moves per process."""
+    try:
+        return re.sub(r" at 0x[0-9a-f]+", "", f"{name}{inspect.signature(member)}")
+    except (TypeError, ValueError):
+        return f"{name}(...)"
+
+
+def class_lines(module: str, name: str, cls: type) -> List[str]:
+    bases = ",".join(b.__name__ for b in cls.__bases__ if b is not object)
+    lines = [f"py {module}.{name}({bases})"]
+    for method_name, method in cls.__dict__.items():
+        function = method.__func__ if isinstance(method, (staticmethod, classmethod)) else method
+        if not method_name.startswith("_") and inspect.isfunction(function):
+            lines.append(f"py {module}.{name}." + signature_of(method_name, function))
+    return lines
+
+
+def module_lines(module_name: str) -> List[str]:
+    module = importlib.import_module(module_name)
+    short = module_name.split(".", 1)[1] if "." in module_name else module_name
+    lines: List[str] = []
+    for name, member in vars(module).items():
+        if name.startswith("_") or getattr(member, "__module__", None) != module_name:
+            continue
+        if inspect.isclass(member):
+            lines += class_lines(short, name, member)
+        elif inspect.isfunction(member):
+            lines.append(f"py {short}." + signature_of(name, member))
+    return lines
+
+
+def python_lines() -> List[str]:
+    names = [m.name for m in pkgutil.walk_packages(ratchets.__path__, "ratchets.")]
+    return [line for name in names for line in module_lines(name)]
+
+
+def entry_lines(text: str) -> List[str]:
+    """`jvm <package>.<Object>.main <flags>` for each object of one Scala source with a `def main`."""
+    package = PACKAGE.search(text)
+    prefix = f"{package.group(1)}." if package else ""
+    starts = list(OBJECT.finditer(text))
+    ends = [m.start() for m in starts[1:]] + [len(text)]
+    bodies = [(m.group(1), text[m.start():end]) for m, end in zip(starts, ends)]
+    return [f"jvm {prefix}{name}.main {' '.join(sorted(set(FLAG.findall(body))))}".rstrip() for name, body in bodies if "def main(" in body]
+
+
+def jvm_lines(files: Files) -> List[str]:
+    return [line for path in files.under(SCALA_ROOT) if path.endswith(".scala") for line in entry_lines(files.read_text(path))]
+
+
+def snapshot_of(python: Sequence[str], jvm: Sequence[str]) -> str:
+    return "".join(f"{line}\n" for line in sorted(set(python) | set(jvm)))
+
+
+def broken(base: str, head: str) -> List[str]:
+    """The lines of `base` that `head` no longer holds exactly (removed or changed)."""
+    kept = set(head.splitlines())
+    return [line for line in base.splitlines() if line not in kept]
+
+
+def newest_version(changelog: str) -> Optional[Version]:
+    found = VERSION.search(changelog)
+    return (int(found.group(1)), int(found.group(2)), int(found.group(3))) if found else None
+
+
+def breaking_part(version: Version) -> Version:
+    """What must move for a break: the minor while the major is 0, the major after."""
+    return (version[0], 0, 0) if version[0] > 0 else (0, version[1], 0)
+
+
+def announced(base_changelog: str, head_changelog: str) -> Optional[str]:
+    """None when the changelog announces a break (a newer breaking part and a `BREAKING:` line in the newest section), else why not."""
+    before, after = newest_version(base_changelog), newest_version(head_changelog)
+    if before is None or after is None:
+        raise CouldNotMeasure(f"no `### vX.Y.Z` heading in the {CHANGELOG} changelog (base: {before}, tree: {after})")
+    if breaking_part(after) <= breaking_part(before):
+        return f"the newest version v{'.'.join(map(str, after))} does not move the breaking part past v{'.'.join(map(str, before))}"
+    section = head_changelog[VERSION.search(head_changelog).end():]  # type: ignore[union-attr]
+    section = section[:VERSION.search(section).start()] if VERSION.search(section) else section
+    if not re.search(r"^\s*-?\s*BREAKING:", section, re.M):
+        return f"the v{'.'.join(map(str, after))} section has no line starting `BREAKING:`"
+    return None
+
+
+def verdict(base: Optional[Dict[str, str]], head: Dict[str, str], tree: str) -> List[str]:
+    """The problems (empty: holds). `head` holds the snapshot file, the changelog; `tree` the snapshot measured from the tree;
+    `base` the same two files at the base commit (None: the base predates the guard, nothing to compare)."""
+    problems = []
+    if head[SNAPSHOT] != tree:
+        problems.append(f"{SNAPSHOT} is not what the tree's API is: run `python3 -m ratchets.api_guard update` and commit it")
+    if base is not None and base.get(SNAPSHOT):
+        lost = broken(base[SNAPSHOT], tree)
+        why = announced(base[CHANGELOG], head[CHANGELOG]) if lost else None
+        if why:
+            problems.append(f"the API broke without an announcement ({why}):\n" + "\n".join(f"  - {line}" for line in lost))
+    return problems
+
+
+def measured(files: Files) -> str:
+    text = snapshot_of(python_lines(), jvm_lines(files))
+    if text.count("\n") < FLOOR:
+        raise CouldNotMeasure(f"the walk found {text.count(chr(10))} API lines, fewer than the floor {FLOOR}")
+    return text
+
+
+def run(command: str, base_rev: Optional[str], files: Files, repo: tool_git.GitRepo) -> int:
+    if command == "update":
+        tree = measured(files)
+        files.write_text(SNAPSHOT, tree)
+        print(f"api_guard: wrote {SNAPSHOT} ({tree.count(chr(10))} lines)")
+        return 0
+    head = {SNAPSHOT: files.read_text_or(SNAPSHOT, ""), CHANGELOG: files.read_text(CHANGELOG)}
+    if not head[SNAPSHOT]:
+        raise CouldNotMeasure(f"no {SNAPSHOT}: run `python3 -m ratchets.api_guard update`")
+    tree = measured(files)
+    base = None
+    if base_rev:
+        base = {SNAPSHOT: repo.show(base_rev, SNAPSHOT) or "", CHANGELOG: repo.show(base_rev, CHANGELOG) or ""}
+    problems = verdict(base, head, tree)
+    for problem in problems:
+        print(f"api_guard: {problem}", file=sys.stderr)
+    print(f"api_guard: {tree.count(chr(10))} API lines, base {base_rev or 'none'}, {'holds' if not problems else 'REFUSED'}")
+    return 1 if problems else 0
+
+
+def main(argv: List[str]) -> int:
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("command", choices=("check", "update"))
+    parser.add_argument("--root", default=".")
+    parser.add_argument("--base", default=None, help="the commit CI judges from (the gate base)")
+    args = parser.parse_args(argv)
+    root = os.path.abspath(args.root)
+    try:
+        return run(args.command, args.base, Files(LocalDisk(), root), tool_git.SubprocessGitRepo(tool_git.Git.here(root)))
+    except (CouldNotMeasure, OSError, tool_git.Failed) as e:
+        print(f"api_guard: {e}", file=sys.stderr)
+        return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

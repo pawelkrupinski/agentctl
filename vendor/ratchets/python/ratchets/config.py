@@ -27,6 +27,8 @@ One row per line, tab-separated, `#` lines and blank ones skipped:
   design-modules<TAB><language><TAB><command>   the command (run from the checkout root) whose stdout is the language's
         module facts as JSON (design_js.py says the shape): the one way the design gate reads a language that has no
         extractor in this library (`js`)
+  quality-language<TAB><language><TAB><option>=<value>[;...]   opts into one file-level quality gate: swift, kotlin, nix,
+        terraform, twirl (file_quality.py) or js (js_quality.py); the options are quality_languages.py's. No row, no gate
 
 A malformed row, an unknown row kind or setting, or a setting given twice is a ValueError: the tools exit 2 on it
 (could not read their configuration, so no verdict)."""
@@ -68,9 +70,15 @@ SETTINGS: Dict[str, str] = {
     "quality-exceptions": "quality/quality-exceptions.tsv",  # the Python quality gate's exception table (a registered `table` row)
     "quality-unadmitted": QUALITY_UNADMITTED,    # the quality gate's kinds no trailer admits a rise of: space-separated, `none` for none
     "design-unadmitted": DESIGN_UNADMITTED,      # the design gate's kinds no trailer admits a rise of: space-separated, `none` for none
+    "quality-language-unadmitted": "all",        # the swift/kotlin/nix/terraform/twirl/js gates' kinds no trailer admits a rise of: `all`, `none` or kinds
+    "lizard-version": "",                        # the one lizard version the swift and kotlin measures run under (empty: any)
 }
 DESIGN_LANGUAGES = ("scala", "py", "js", "swift", "kotlin")
 SOURCE_MATCHES = ("prefix", "contains", "suffix")
+QUALITY_LANGUAGES = ("swift", "kotlin", "nix", "terraform", "twirl", "js")
+QUALITY_LANGUAGE_OPTIONS = ("baseline", "source-prefix", "source-contains", "source-suffix", "held-prefix", "held-contains",
+                            "held-suffix", "generated-start", "generated-end", "areas", "extra-rows")
+QUALITY_LANGUAGE_PREFIX = "quality-language:"
 KEY_FORMS = ("method", "source", "fileset", "files", "fqn", "member", "any")
 
 
@@ -232,6 +240,14 @@ class Collected:
             raise ValueError(f"design-modules {name!r}: one of {', '.join(DESIGN_LANGUAGES)}")
         self.once(self.design_modules, name, value, "design-modules")  # type: ignore[arg-type]
 
+    def quality_language(self, name: str, value: str) -> None:
+        """A `quality-language` row, kept among the settings as `quality-language:<name>` (quality_languages.enabled reads it)."""
+        unknown = sorted(set(table_options(value)) - set(QUALITY_LANGUAGE_OPTIONS))
+        if name not in QUALITY_LANGUAGES or unknown:
+            raise ValueError(f"quality-language {name!r}: one of {', '.join(QUALITY_LANGUAGES)}; options {unknown} unknown"
+                             f" (known: {', '.join(QUALITY_LANGUAGE_OPTIONS)})")
+        self.once(self.settings, QUALITY_LANGUAGE_PREFIX + name, value, "quality-language")  # type: ignore[arg-type]
+
     def add(self, cells: List[str]) -> None:
         kind = cells[0]
         if len(cells) < 3 or not cells[1].strip():
@@ -248,6 +264,7 @@ class Collected:
             "drift-exempt": lambda: self.once(self.drift_exempt, name, value, "drift-exempt"),  # type: ignore[arg-type]
             "design-source": lambda: self.design_source(name, value),
             "design-modules": lambda: self.design_module(name, value),
+            "quality-language": lambda: self.quality_language(name, value),
         }
         if kind not in handlers:
             raise ValueError(f"unknown row kind {kind!r}")
