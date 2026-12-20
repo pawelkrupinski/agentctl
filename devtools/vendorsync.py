@@ -102,7 +102,7 @@ class VendorSync:
         movies = self.movies_root()
         if not movies:
             return []
-        sources = [s for _c, s, _d in vendor.read_table(self.tree)] + [theirs for _o, theirs, _k in vendor.SHARED_ROWS]
+        sources = [s for _c, s, _d in vendor.read_table(self.tree)]
         self.step("git fetch movies", ["git", "fetch", "-q", "origin", "main"], movies)
         status, out = self.run(["git", "diff", "--name-only", "origin/main", "--", *sources], movies)
         if status:

@@ -369,14 +369,6 @@ class MakeModuleTest(unittest.TestCase):
         self.assertIn("reads names no module defines: ['nonesuch']", r.stderr)
 
 
-def tools_python():
-    """The quality tools' interpreter under the REAL home (the harness's HOME is a fake one), or None."""
-    import glob, pwd
-    hits = sorted(glob.glob(os.path.join(pwd.getpwuid(os.getuid()).pw_dir, ".cache", "agentctl-quality",
-                                         "tools-*", "bin", "python")))
-    return hits[-1] if hits else None
-
-
 def coverage_venv():
     """The coverage venv's bin/ under the REAL home (suite-at.sh's cov mode), or None."""
     import pwd
@@ -418,9 +410,6 @@ class SameCodeTest(unittest.TestCase):
 
 class StatsTest(unittest.TestCase):
     def test_start_and_now_are_measured_from_their_snapshots_with_one_ruler(self):
-        py = tools_python()
-        if not py:
-            self.skipTest("the quality tools are not installed (hooks/pre-push installs them)")
         lib = fake_lib()
         repo = os.path.dirname(os.path.dirname(lib))
         os.makedirs(os.path.join(repo, "quality"))
@@ -435,7 +424,7 @@ class StatsTest(unittest.TestCase):
             f.write("\n\ndef long():\n" + "".join(f"    x{i} = {i}\n" for i in range(60)) + "    return x0\n")
         git("commit", "-qam", "now")
         r = subprocess.run([sys.executable, os.path.join(DEV, "stats.py"), "--json", "--repo", repo, "--start", start,
-                            "--python", py, "HEAD"], capture_output=True, text=True, timeout=120)
+                            "HEAD"], capture_output=True, text=True, timeout=120)
         self.assertEqual(r.returncode, 0, r.stderr)
         out = __import__("json").loads(r.stdout)
         self.assertEqual((out["start"]["over"]["method-lines"], out["now"]["over"]["method-lines"]), (0, 1))

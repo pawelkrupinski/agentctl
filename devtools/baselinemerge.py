@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""A git merge driver for the ratchets' baselines (quality/quality-baseline.tsv, quality/types-baseline.tsv, quality/design-baseline.tsv): two
+"""A git merge driver for the ratchets' baselines (quality/py-quality-baseline.tsv, quality/types-baseline.tsv, quality/py-design-baseline.tsv): two
 branches that each froze or lowered different rows merge to the file the ratchet's `update` would write, never to
 conflict markers.
 
@@ -19,11 +19,11 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
-sys.path.insert(0, os.path.join(ROOT, "devtools", "design_rules"))
-import baseline_ratchet  # noqa: E402
+import ratchets_path  # noqa: E402,F401  (the library on the path)
+from ratchets import baseline_ratchet  # noqa: E402
 
 DRIVER = "baseline-regen"
-FILES = ("quality/quality-baseline.tsv", "quality/types-baseline.tsv", "quality/design-baseline.tsv")
+FILES = ("quality/py-quality-baseline.tsv", "quality/types-baseline.tsv", "quality/py-design-baseline.tsv")
 
 
 def merge_rows(base, ours, theirs):

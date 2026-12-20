@@ -2,7 +2,8 @@
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 #
 # 2026-11-27: three times in one day a deliberate movies change to a vendored file (scripts/design-rules/*,
-# baseline_ratchet, trailers, ps_table, atomic) broke tests/test_vendored.py and refused EVERY agentctl push until someone
+# baseline_ratchet, trailers, ps_table, atomic; since 2026-12-20 those are the shared ratchets library's, vendored by
+# devtools/ratchetslib.py, and only the pinned pyright's package.json and lock follow movies) broke tests/test_vendored.py and refused EVERY agentctl push until someone
 # synced it. The structural fix, in two halves: (a) the test blocks only a push that itself touches a copy or
 # VENDORED.tsv (vendor.py drift_verdict), drift elsewhere is reported; (b) THIS: the laptop's sync loop asks
 # `devtools/vendor.py drift` (at most every CHECK_EVERY s) and, while the movies checkout is ahead, holds ONE VENDOR_DRIFT

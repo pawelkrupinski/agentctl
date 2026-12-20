@@ -1,0 +1,2 @@
+# agentctl design exemptions (quality/ratchets: the library's design_check): a key kept on purpose, never a baseline row.
+# kind<TAB>key<TAB>added YYYY-MM-DD<TAB>a SPECIFIC why<TAB>limit. A row added or loosened lands only with its kind's trailer (Naming:, Design:, Coupling:).

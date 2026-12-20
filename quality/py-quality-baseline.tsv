@@ -1,0 +1,44 @@
+# THE PYTHON QUALITY BASELINE (python3 -m ratchets.py_quality update writes it; the `ratchets` CI job holds every push to
+# it). Every function, file, clone set and import cycle of the held Python past a limit, frozen at its value:
+#   limit         each kind's limit: a key without a row stays at or below it
+#   cognitive / cyclomatic / inner-defs   <file>:<function>[#n]                 Complexity:
+#   method-lines <file>:<function>[#n], file-lines <file>                       Length:
+#   copies <file>|<file>... (clone groups spanning exactly them)                Duplication:
+#   cycle <member>|<member>...                                                  Coupling:
+#   scanned python-files: how many files the measure read (its vacuity floor)
+# A row may only fall (update records it, no trailer); NO trailer adds or raises one, nor a limit: a key kept on purpose is
+# a dated row of the quality exceptions table (its kind's trailer on the commit adding it). Self-tests are not held.
+limit	cognitive	10
+limit	cyclomatic	10
+limit	inner-defs	2
+limit	method-lines	50
+limit	file-lines	500
+limit	copies	0
+limit	cycle	0
+cognitive	devtools/baselinemerge.py:merge_rows	12
+cognitive	devtools/mkmodule.py:core_imports_of	13
+cognitive	devtools/mkmodule.py:import_plan	24
+cognitive	devtools/mkmodule.py:std_from_of	12
+cognitive	devtools/mkmodule.py:top_defs	13
+cognitive	devtools/movedefs.py:cut_statements	19
+cognitive	devtools/movedefs.py:stmt_spans	12
+cognitive	devtools/partlist.py:defined_names	12
+cognitive	devtools/stats.py:part_lists	14
+cognitive	devtools/vendor.py:main	14
+cognitive	lib/agentctl/landedchange.py:_close_landed_entries	11
+cognitive	lib/agentctl/landertranscript.py:_bash_commands	11
+cognitive	lib/agentctl/redfixcheck.py:landed_fix_commits	11
+cognitive	quality/design.py:module_inbox_cells	11
+cyclomatic	devtools/mkmodule.py:import_plan	13
+cyclomatic	devtools/mkmodule.py:merge_into_imports	11
+cyclomatic	devtools/mkmodule.py:top_defs	17
+cyclomatic	devtools/movedefs.py:cut_statements	16
+cyclomatic	devtools/movedefs.py:stmt_spans	15
+cyclomatic	devtools/retarget.py:repointed	14
+cyclomatic	devtools/stats.py:part_lists	11
+cyclomatic	devtools/unused.py:dead_imports	11
+cyclomatic	devtools/vendor.py:main	12
+cyclomatic	quality/design.py:module_inbox_cells	13
+copies	devtools/mkmodule.py|devtools/partlist.py	2
+copies	devtools/vendorscope.py|devtools/vendorsync.py	2
+copies	lib/agentctl/inboxentry.py|lib/agentctl/ports.py	2

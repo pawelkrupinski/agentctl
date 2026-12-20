@@ -1,0 +1,22 @@
+# agentctl's registry for the shared ratchets library (vendor/ratchets, vendored at a tag, devtools/ratchetslib.py): everything
+# repository-specific the library's tools read. One row per line, tab-separated; vendor/ratchets/python/ratchets/config.py
+# documents every row kind. A malformed row is exit 2. CLAUDE.md, "The ratchets".
+setting	design-rules	quality/design-rules.tsv
+setting	design-exemptions	quality/design-exemptions.tsv
+setting	quality-exceptions	quality/quality-exceptions.tsv
+setting	design-baseline	quality/py-design-baseline.tsv
+setting	quality-baseline	quality/py-quality-baseline.tsv
+setting	gate-workflow	tests.yml
+setting	main-branch	main
+setting	main-ref	origin/main
+setting	baselines-dir	quality
+# `agentctl`, the extension-less entry, is an 18-line launcher with no row of any kind; the library reads `.py` files only.
+setting	python-roots	lib/agentctl quality devtools
+setting	python-library	lib
+setting	python-test-markers	_test.py /tests/
+table	quality/design-exemptions.tsv	trailers=Naming:suffix,abbreviation|Design:effect,state,import-io,mixed,optional-boolean,thread-local|Coupling:fanout,distance,layer,unplaced,dircycle,databag,datafanout;limited=yes
+table	quality/quality-exceptions.tsv	trailers=Complexity:cognitive,cyclomatic,inner-defs|Length:method-lines,file-lines|Duplication:copies|Coupling:cycle;limited=yes
+# Vacuity floors: a measure that read fewer files than this read the wrong tree (exit 2, never a pass).
+floor	quality/py-design-baseline.tsv:python-files	500
+floor	quality/py-quality-baseline.tsv:python-files	500
+drift-exempt	types-baseline.tsv	strict pyright's annotation debt (quality/types_gate.py): measured by pyright, not by a library gate

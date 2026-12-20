@@ -12,13 +12,13 @@ ROOT = os.path.dirname(HERE)
 sys.path.insert(0, os.path.join(ROOT, "devtools"))
 import vendor, vendorscope, vendorsync  # noqa: E402
 
-MODEL, TABLE = "devtools/design_rules/model.py", vendor.TABLE
+MODEL, TABLE = "quality/pyright/model.py", vendor.TABLE
 SOURCES = {"test_uses_model.py": "from model import Thing\n", "test_other.py": "import os\n",
            "queue_sim.py": "import os\n", "sim_gate.py": "import os\n"}
 
 
 class ScopeTest(unittest.TestCase):
-    copies = [MODEL, "devtools/design_rules/naming.py"]
+    copies = [MODEL, "quality/pyright/naming.py"]
 
     def test_copies_and_their_table_alone_run_the_tests_importing_a_changed_copy(self):
         kind, sim, tests = vendorscope.scope([MODEL, TABLE], self.copies, SOURCES)
@@ -30,27 +30,16 @@ class ScopeTest(unittest.TestCase):
     def test_the_ratchet_baselines_a_sync_recorded_falls_in_stay_scoped(self):
         """The fall lock (movies 2a65c3fb37): a vendored engine that refuses unrecorded falls makes the sync record them;
         the baselines are judged by the hook's ratchet itself (a rise still needs its trailer), not by the full suite."""
-        kind, _sim, tests = vendorscope.scope([MODEL, TABLE, "quality/design-baseline.tsv"], self.copies, SOURCES)
+        kind, _sim, tests = vendorscope.scope([MODEL, TABLE, "quality/py-design-baseline.tsv"], self.copies, SOURCES)
         self.assertEqual(kind, "scoped")
         self.assertIn("test_quality_ratchet", tests)
-        self.assertEqual(vendorscope.scope(["quality/design-baseline.tsv"], self.copies, SOURCES)[0], "full",
+        self.assertEqual(vendorscope.scope(["quality/py-design-baseline.tsv"], self.copies, SOURCES)[0], "full",
                          "a baseline alone is no sync")
 
-    def test_the_shared_design_rows_table_is_a_vendored_file_too(self):
-        """2026-11-28, vendor-drift.5: a movies design-rules row reaches agentctl's quality/design-rules.tsv through the
-        sync (vendor.SHARED_ROWS); a push of it with the copies is a sync, scoped like one."""
-        [(ours, _theirs, _kinds)] = vendor.SHARED_ROWS
-        synced = self.copies + [ours]
-        kind, _sim, tests = vendorscope.scope([MODEL, TABLE, ours], synced, SOURCES)
-        self.assertEqual(kind, "scoped")
-        self.assertIn("test_design_rules", tests)
-        self.assertEqual(vendorscope.scope([ours], synced, SOURCES)[0], "scoped", "the rows alone are a sync")
-
-    def test_rows_alone_reach_no_module_so_scope_only_the_always_tests(self):
-        """2026-12-15: a sync of the shared rows alone changed no module, so the import pattern had an empty alternation
+    def test_a_table_alone_reaches_no_module_so_scope_only_the_always_tests(self):
+        """2026-12-15: a sync of a table alone changed no module, so the import pattern had an empty alternation
         and matched every `import`: 151 tests ran at load and the sync failed. No changed module reaches no test."""
-        [(ours, _theirs, _kinds)] = vendor.SHARED_ROWS
-        _kind, sim, tests = vendorscope.scope([ours], self.copies + [ours], SOURCES)
+        _kind, sim, tests = vendorscope.scope([TABLE], self.copies, SOURCES)
         self.assertEqual(tests, sorted(vendorscope.ALWAYS))
         self.assertFalse(sim)
 
@@ -61,12 +50,12 @@ class ScopeTest(unittest.TestCase):
     def test_the_simulator_gate_runs_only_when_the_simulator_imports_a_changed_copy(self):
         sources = dict(SOURCES, **{"sim_gate.py": "import model\n"})
         self.assertTrue(vendorscope.scope([MODEL], self.copies, sources)[1])
-        self.assertFalse(vendorscope.scope(["devtools/design_rules/naming.py"], self.copies, sources)[1])
+        self.assertFalse(vendorscope.scope(["quality/pyright/naming.py"], self.copies, sources)[1])
 
 
 class ReachTest(unittest.TestCase):
-    """A changed copy reaches a test through a tool module importing it (vendor.py imports tool_git; tests import vendor)."""
-    GIT = "devtools/lib/tool_git.py"
+    """A changed copy reaches a test through a tool module importing it (vendor.py imports ratchets' tool_git; tests import vendor)."""
+    GIT = "quality/pyright/tool_git.py"
 
     def test_a_test_importing_a_tool_module_that_imports_a_changed_copy_runs(self):
         sources = {"vendor.py": "import tool_git\n", "test_uses_vendor.py": "import vendor\n", "test_other.py": "import os\n"}
@@ -108,7 +97,7 @@ class VendorSyncTest(unittest.TestCase):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.tree = os.path.join(tmp.name, "tree")
-        os.makedirs(os.path.join(self.tree, "devtools", "design_rules"))
+        os.makedirs(os.path.join(self.tree, "quality", "pyright"))
         os.makedirs(os.path.join(self.tree, "tests"))
         with open(os.path.join(self.tree, TABLE), "w") as f:
             f.write(f"# copies\n{MODEL}\tscripts/design-rules/model.py\t0\n")
@@ -120,7 +109,7 @@ class VendorSyncTest(unittest.TestCase):
         run = FakeRunner(plan, effects)
         return vendorsync.VendorSync(run, "/root", self.tree, 60, lambda tree: SOURCES, lambda: "/movies"), run
 
-    BASELINE = "quality/design-baseline.tsv"
+    BASELINE = "quality/py-design-baseline.tsv"
 
     def baseline(self, text=None):
         path = os.path.join(self.tree, self.BASELINE)
@@ -136,7 +125,7 @@ class VendorSyncTest(unittest.TestCase):
         self.baseline("# header\nlimit\tfanout\t9\nfanout\tagentctl.a\t12\nfanout\tagentctl.b\t11\n")
         return self.sync({"git status": [(0, f" M {MODEL}\n"), (0, f" M {MODEL}\n M {self.BASELINE}\n")],
                           "quality/tools.py": (0, "/venv/python\n"),
-                          "ratchet.py check": [(1, "design FELL BELOW quality/design-baseline.tsv, UNRECORDED"), (0, "OK")]},
+                          "ratchet.py check": [(1, "design FELL BELOW quality/py-design-baseline.tsv, UNRECORDED"), (0, "OK")]},
                          {"ratchet.py update": lambda: self.baseline(updated)})
 
     def test_a_fall_the_vendored_engine_now_refuses_unrecorded_is_recorded_and_pushed_with_the_sync(self):
@@ -186,7 +175,7 @@ class VendorSyncTest(unittest.TestCase):
         sync, run = self.sync({"git status": (0, f" M {MODEL}\n M {TABLE}\n"), "quality/tools.py": (0, "/venv/python\n")})
         self.assertEqual(sync.execute(), f"synced: {MODEL}, {TABLE}")
         text = "\n".join(run.calls)
-        self.assertIn("tests/run.py -j 4 test_design_rules", text)
+        self.assertIn("tests/run.py -j 4 test_quality_ratchet", text)
         self.assertIn("test_uses_model", text)
         self.assertNotIn("sim_gate", text, "the simulator imports no changed copy")
         order = [i for i, c in enumerate(run.calls) if any(w in c for w in ("vendor.py sync", "tests/run.py", "ratchet.py check",
@@ -194,17 +183,6 @@ class VendorSyncTest(unittest.TestCase):
         self.assertEqual(order, sorted(order))
         self.assertTrue(run.calls[-1].startswith("git worktree remove"))
         self.assertTrue(any("selfpush.py --wait 60" in c for c in run.calls))
-
-    def test_a_sync_of_the_shared_design_rows_is_pushed_with_no_agent(self):
-        """vendor-drift.5: the sync wrote movies' new `limit run-lines` row into quality/design-rules.tsv; that is the
-        sync's own change, committed and pushed, not "more than the vendored copies" for an agent."""
-        [(ours, theirs, _kinds)] = vendor.SHARED_ROWS
-        sync, run = self.sync({"git status": (0, f" M {ours}\n"), "quality/tools.py": (0, "/venv/python\n")})
-        self.assertEqual(sync.execute(), f"synced: {ours}")
-        self.assertIn(f"git add -- {ours}", run.calls)
-        self.assertTrue(any("selfpush.py" in c for c in run.calls))
-        self.assertTrue(any(c.startswith("git diff --name-only origin/main") and theirs in c for c in run.calls),
-                        "only a landed movies table is synced")
 
     def test_nothing_to_sync_pushes_nothing(self):
         sync, run = self.sync({})
@@ -259,7 +237,7 @@ class VendorSyncTest(unittest.TestCase):
             sync.execute()
 
     def test_a_sync_that_changes_more_than_the_copies_is_left_to_the_agent(self):
-        sync, run = self.sync({"git status": (0, f" M {MODEL}\n M quality/design-baseline.tsv\n")})
+        sync, run = self.sync({"git status": (0, f" M {MODEL}\n M quality/py-design-baseline.tsv\n")})
         with self.assertRaises(vendorsync.Failed):
             sync.execute()
         self.assertFalse(any("selfpush" in c for c in run.calls))

@@ -1,8 +1,7 @@
 #!/usr/bin/env python3
 """devtools/vendorscope.py RANGE: which tests a push must run, decided from its own diff (hooks/pre-push reads it).
 
-A push that changes ONLY vendored copies (devtools/design_rules/*, devtools/lib/*), their table VENDORED.tsv and the
-shared design rows (quality/design-rules.tsv: vendor.synced_paths) is a
+A push that changes ONLY vendored copies (quality/pyright/*) and their table VENDORED.tsv (vendor.synced_paths) is a
 mechanical sync (devtools/vendorsync.py): the copies are byte-equal to movies' files, so what can break is what imports
 them. Its scope is `test_vendored` and the tests that import a changed module, plus the simulator gate only when the
 simulator imports one (2026-11-28: a full pre-push suite at load 25-45 timed out twice on a correct 5-file sync and the
@@ -20,12 +19,12 @@ ROOT = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.join(ROOT, "lib"))
 import vendor  # noqa: E402
-import tool_git  # noqa: E402  (devtools/lib: vendor.py put it on the path)
+from ratchets import tool_git  # noqa: E402  (the library's git leaf: vendor.py put it on the path)
 from agentctl.statefile import read_text_or  # noqa: E402
 
-ALWAYS = ("test_vendored", "test_vendor_drift", "test_design_rules", "test_design_rules_mutation", "test_quality_ratchet")
+ALWAYS = ("test_vendored", "test_vendor_drift", "test_quality_ratchet")
 SIMULATORS = ("queue_sim.py", "sim_gate.py")
-BASELINES = ("quality/quality-baseline.tsv", "quality/types-baseline.tsv", "quality/design-baseline.tsv")
+BASELINES = ("quality/py-quality-baseline.tsv", "quality/types-baseline.tsv", "quality/py-design-baseline.tsv")
 
 
 def vendored_only(changed, copies):
@@ -40,7 +39,7 @@ def imports_any(source, stems, package=True):
     if stems:  # an empty alternation would match every import
         parts.append(r"^\s*(?:import|from)\s+(?:" + "|".join(re.escape(s) for s in stems) + r")\b")
     if package:
-        parts.append(r"\bdesign_rules\b")
+        parts.append(r"quality/pyright")
     return bool(parts) and bool(re.search("|".join(parts), source, re.M))
 
 

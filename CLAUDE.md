@@ -46,18 +46,18 @@ Push in small, coherent steps (a regression must be easy to bisect and revert); 
 ## The ratchets (hooks/pre-push)
 
 `quality/ratchet.py` holds the production code (`agentctl`, `lib/agentctl/*.py`, the tools of `quality/` and `devtools/`) to three checked-in baselines, the
-movies model (movies "Code quality ratchets" and "Coupling"), on the movies repository's own ratchet engine (vendored, below):
+movies model (movies "Code quality ratchets" and "Coupling"), on the SHARED RATCHETS LIBRARY (`~/projects/ratchets`, vendored at a release tag in `vendor/ratchets/`, below); `ratchets.tsv` is agentctl's registry, `quality/ratchet.py` a thin wrapper running the library's gates (`ratchets.py_quality`, `ratchets.design_check`, `ratchets.tables`, `ratchets.trailers`) plus agentctl's own (`types_gate.py`, `design.py`):
 
 | ratchet | baseline | kinds and limits | trailer for a rise |
 |---|---|---|---|
-| quality | `quality/quality-baseline.tsv` | cognitive 10, cyclomatic 10, inner-defs 2 | `Complexity:` |
-| | | method-lines 50, file-lines 500 | `Length:` |
-| | | copies 0 (clone groups of 50+ tokens) | `Duplication:` |
+| quality | `quality/py-quality-baseline.tsv` | cognitive 10, cyclomatic 10, inner-defs 2 | none: a kept key is a dated row of `quality/quality-exceptions.tsv` (the library admits no trailer; `Complexity:`, `Length:`, `Duplication:` are retired) |
+| | | method-lines 50, file-lines 500 | none (an exception row) |
+| | | copies 0 (clone groups of 50+ tokens, keyed by file path) | none (an exception row) |
 | | | cycle 0 (a part in a reference cycle) | `Coupling:` |
 | types | `quality/types-baseline.tsv` | pyright-errors 0 per module: ANNOTATION DEBT (reportUnknown*, reportMissingParameterType, reportMissingTypeArgument; strict pyright, movies' pin and rules) | `Typing:` |
 | | | pyright-other 0, NO row ever: every other strict error rule (an argument, a return, an attribute, an unused name, ...) | none: refused outright (the owner, 2026-12-07: "don't allow these to raise for any reason in the future") |
-| design | `quality/design-baseline.tsv` | suffix / abbreviation 0 (the design rules, below) | `Naming:` |
-| | | effect / state / import-io 0 | `Design:` |
+| design | `quality/py-design-baseline.tsv` | suffix / abbreviation 0 (the design rules, below) | none (a dated row of `quality/design-exemptions.tsv`) |
+| | | effect / state / import-io / mixed / optional-boolean / thread-local 0 | none (an exception row) |
 | | | fanout 9 (COLLABORATORS a part imports), distance 0.2, layer, databag, datafanout | `Coupling:` |
 
 - A NEW row past a limit or a frozen row RISING refuses the push, and so does a fall the baseline
@@ -69,8 +69,8 @@ movies model (movies "Code quality ratchets" and "Coupling"), on the movies repo
   (`lib/agentctl/ports.py`) from the composition root; `quality/design.py inbox_locators` refuses any module that imports
   the removed locator's names (`inbox_write`, `write_inbox_entry`, `wire_inbox_writer`, `_process_inbox`) or holds or
   imports a module-level InboxWriter cell -- ceiling 0, outside every baseline, no trailer or exemption admits one.
-- A function is keyed by its qualified name, so moving it to another part keeps its row; a new part split off a big
-  one starts its own `file-lines` / `fanout` / `cycle` rows.
+- A function is keyed `<file>:<function>` (the library's key), so moving it to another part starts a new row; a new part split off a big
+  one starts its own `file-lines` / `fanout` / `cycle` rows. The quality and design rows are held for `lib/agentctl`, `quality/` and `devtools/` (the library's measures replace complexipy and radon, which `quality/tools.lock` still pins: unused, a follow-up to drop).
 - The tools are pinned with hashes in `quality/tools.lock` and installed by `quality/tools.py` into
   `~/.cache/agentctl-quality/tools-<lock digest>-py<ver>/`, by the hook itself; pyright is movies' pin (its
   `scripts/py-quality/package.json` and lock, vendored byte-equal in `quality/pyright/`), `npm ci`'d into
@@ -79,7 +79,7 @@ movies model (movies "Code quality ratchets" and "Coupling"), on the movies repo
   warn-list (the Unknown{Variable,Argument,Member,Lambda}Type cascade and reportMissingImports are warnings; a row
   counts errors only; `pyright-other` is the engine's `unadmitted` kind, like movies' nosync `sync-use`: no trailer, exemption or `update` admits a row). A tool that cannot be installed blocks
   the push with the fix; it is never skipped. `ratchet.py selftest` (the hook runs it first) seeds a violation of every
-  kind and must see each refused. Measures: `quality/measure.py` (`--all` for every row), `quality/typecheck.py
+  kind and must see each refused. Measures: `python3 -m ratchets.py_quality` and `ratchets.design_check` (PYTHONPATH `vendor/ratchets/python`), `quality/typecheck.py
   --errors` (every pyright error, with its module and line).
 - REAL MODULES (2026-11-22; `lib/agentctl/__init__.py`): every part is a module importing the standard library and
   the modules before it in `MODULES` (import order, written by `devtools/placemodules.py`), so a part's coupling is the
@@ -105,28 +105,27 @@ movies model (movies "Code quality ratchets" and "Coupling"), on the movies repo
 ## Design (movies "Design rules")
 
 **The movies design rules apply here unchanged** (the owner, 2026-11-26), and agentctl never depends on the movies
-repository: the general rule core (`scripts/design-rules/`, its engine, trailer rule and rules table) is copied
-BYTE-EQUAL into `devtools/design_rules/` (`python3 devtools/vendor.py sync` copies it and records the digests in
-`VENDORED.tsv`; `check` and `tests/test_vendored.py` fail on an edited copy, and on a drifted one (the movies checkout
-ahead) only for a push that itself touches a copy or `VENDORED.tsv`: other pushes report drift and pass). A movies change
-to a vendored file is followed by agentctl's automatic sync, WITH NO AGENT (2026-11-28): the laptop's sync loop
-(`lib/agentctl/vendordrift.py`) runs `devtools/vendorsync.py` detached -- a copy edited here too (drifted on both sides, `vendor.py edited`) stops it before it overwrites the edit, else copy, the scoped tests (`devtools/vendorscope.py`:
-`test_vendored` and the tests importing a changed copy, the simulator gate only when it imports one), the ratchets (a check the new copies refuse
-for unrecorded FALLS alone is answered by `ratchet.py update`, the baselines committed with the copies), a commit,
-`selfpush`, `~/bin` fast-forwarded to it, and a sync that failed is tried again once movies moves a vendored file again; the pre-push hook runs the same scoped suite for a push of vendored copies alone. Only when that FAILS (a real API
-change to adapt, or a copy edited on both sides) does the sync open a `VENDOR_DRIFT` condition, which the escalation table routes to a Sonnet agent that adapts
-agentctl's code, freezes any new ratchet rows with the right trailer and pushes. Never edit a copy: change it in movies, then sync; an improvement made here is written down
-for a movies lane. `quality/design.py` is agentctl's extractor over the core (the Python modules, `agentctl.<part>` imports),
-`quality/design-rules.tsv` its table (the limits, suffixes, abbreviations and idioms are movies' own rows, on the SAME sync
-path as the copies: `vendor.py` SHARED_ROWS, merged in by `sync`, named by `drift`; the adapters,
-distance and layers agentctl's), `quality/design-baseline.tsv` what is past a rule today, frozen (rows only fall;
-a rise needs `Naming:` / `Design:` / `Coupling:`), `quality/design-exemptions.tsv` a NEW row admitted with a dated,
-specific why. The rules: no `Impl` / `Manager` / `Helper` / `Util` / `Processor` name, no abbreviation (idioms allowed),
+repository nor on a submodule: the shared RATCHETS LIBRARY (`~/projects/ratchets`, the engine, measures, trailer rule and default
+rules table) is VENDORED BYTE-EQUAL at a release tag in `vendor/ratchets/` (`python3 devtools/ratchetslib.py sync vX.Y.Z`
+copies it and records the tag, its commit and every file's digest in `vendor/ratchets/VENDORED.tsv`; `check` and
+`tests/test_ratchets_library.py` fail on an edited, added or missing file, and say when a newer tag exists). VENDORED, not a submodule (measured 2026-12-20): ci-runner
+runs agentctl from `git archive` of its mirror (infra `nix/hosts/ci-runner/agentctl.nix`), which carries no submodule's files. Never edit
+the copy: change the library, tag it, sync. Retired by this (2026-12-20, `tests/test_ratchets_library.py` guards their return):
+`devtools/design_rules/`, `devtools/lib/tool_*`, `quality/measure.py`, the shared design-rules rows sync (`SHARED_ROWS`), the
+old `quality/*-baseline.tsv` names. What movies still pins here is the strict pyright's `package.json` and lock
+(`quality/pyright/`, `python3 devtools/vendor.py sync`, the automatic sync `devtools/vendorsync.py` and the `VENDOR_DRIFT` condition: unchanged).
+`quality/design.py` is agentctl's own gates over the library's (the inbox-locator and naming-clash refusals),
+`quality/design-rules.tsv` agentctl's rows only (the adapters, distance, layers; the limits, suffixes, abbreviations and idioms are the
+library's defaults), `quality/py-design-baseline.tsv` what is past a rule today, frozen (rows only fall; NO trailer admits a rise of
+a naming, design or quality kind: a kept key is a dated, specific row of `quality/design-exemptions.tsv` /
+`quality/quality-exceptions.tsv`, its commit carrying the kind's trailer; coupling kinds still take `Coupling:`). The rules: no `Impl` /
+`Manager` / `Helper` / `Util` / `Processor` name, no abbreviation (idioms allowed),
 two names of a package in another word order BLOCK; no direct clock, subprocess or `os.environ` outside an `adapter` row's
-module; no module-level state a function writes; no IO at import; fan-out counts COLLABORATORS only (a module touching
+module; no module-level state a function writes; no IO at import; no `bool | None` annotation (optional-boolean); fan-out counts COLLABORATORS only (a module touching
 the world, holding state or an interface, or using one), at most 9; a directory's distance D with abstractness over
 collaborators, its layers. `tests/test_design_rules.py` holds a test per rule and `tests/test_design_rules_mutation.py`
-proves each rule's removal is caught.
+proves each rule's removal is caught. `quality/parity-expected-diff.tsv` lists the intended row differences of the switch to the library
+(`bin/parity`); the old `Coupling: split of` credit is not wired in the library (no fanout rows existed).
 
 - **True simplicity over metric numbers** (the owner's standing rule): no indirection or interface just to move a
   number; split functions at real seams.

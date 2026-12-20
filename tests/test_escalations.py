@@ -366,7 +366,7 @@ class OwnerEscalationTest(ServerTicks, EscalationBase):
     it, and once due it says WHY no agent took it."""
 
     def test_a_dispatched_agent_holds_the_owners_escalation_until_its_condition_clears(self):
-        c = self.open("VENDOR_DRIFT", "vendor-drift", "VENDOR DRIFT: devtools/design_rules/model.py drifted")
+        c = self.open("VENDOR_DRIFT", "vendor-drift", "VENDOR DRIFT: quality/pyright/package.json drifted")
         self.run_pass(advance=A.DISPATCH_AFTER)
         self.assertEqual(len(self.launcher.starts), 1)
         self.server_tick(advance=5)  # the server's tick, at its deadline, just after the dispatch
@@ -511,7 +511,7 @@ class RedCoveredTest(ServerTicks, EscalationBase):
         self.assertEqual(A.escalation_route(it["data"]).mode, A.TO_AGENT)
 
     def test_vendor_drift_is_dispatched_to_a_fixer_briefed_for_either_repo(self):
-        self.open("VENDOR_DRIFT", "vendor-drift", "VENDOR DRIFT: devtools/design_rules/trailers.py drifted")
+        self.open("VENDOR_DRIFT", "vendor-drift", "VENDOR DRIFT: quality/pyright/package-lock.json drifted")
         self.run_pass(advance=A.DISPATCH_AFTER)
         self.assertEqual([s["kind"] for s in self.launcher.starts], ["VENDOR_DRIFT"])
         prompt = self.launcher.starts[0]["prompt"]

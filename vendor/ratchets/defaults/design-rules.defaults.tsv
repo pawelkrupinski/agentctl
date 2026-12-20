@@ -1,0 +1,76 @@
+# THE SHARED DEFAULT DESIGN RULES: the limits and the naming rules every consumer starts from. A consumer's own
+# design-rules table (its ratchets.tsv `setting design-rules <path>`) is read after this file: a `limit` row there
+# replaces the default of its kind, the other kinds add rows. Row shapes: python/ratchets/rules_table.py.
+#
+#   limit<TAB><kind><TAB><value><TAB><languages>   suffix<TAB><word>   abbreviation<TAB><word>   idiom<TAB><word>
+limit	cognitive	10	scala py js
+limit	cyclomatic	10	scala py js
+limit	inner-defs	2	scala py js
+limit	method-lines	50	scala py js
+limit	file-lines	500	scala py js
+limit	clone-tokens	50	scala py js
+limit	fanout	9	scala py js swift kotlin
+limit	distance	0.2	scala py js
+limit	distance-min-modules	8	scala py js
+limit	mixed-cyclomatic	3	scala py js swift kotlin
+limit	data-methods	4	scala py
+limit	data-decisions	9	scala py
+limit	databag	9	scala py
+limit	datafanout	15	scala py
+limit	family-min	5	scala py js
+limit	family-min-cloned	3	scala py js
+limit	family-score	20	scala py js
+limit	shell-lines	150	sh
+limit	shell-decisions	10	sh
+limit	shell-function-lines	50	sh
+limit	shell-nesting	4	sh
+limit	run-lines	15	sh
+limit	parameters	6	scala
+limit	repo-decisions	5	scala
+suffix	Impl
+suffix	Manager
+suffix	Handler
+suffix	Util
+suffix	Utils
+suffix	Helper
+suffix	Helpers
+suffix	Processor
+abbreviation	cfg
+abbreviation	mgr
+abbreviation	impl
+abbreviation	util
+abbreviation	utils
+abbreviation	tmp
+abbreviation	ctx
+abbreviation	msg
+abbreviation	msgs
+abbreviation	btn
+abbreviation	req
+abbreviation	resp
+abbreviation	cnt
+abbreviation	idx
+abbreviation	str
+abbreviation	obj
+abbreviation	arr
+abbreviation	elem
+abbreviation	el
+abbreviation	fn
+abbreviation	cb
+abbreviation	err
+abbreviation	errs
+abbreviation	buf
+abbreviation	prev
+abbreviation	curr
+abbreviation	calc
+abbreviation	proc
+abbreviation	pkg
+abbreviation	attr
+abbreviation	attrs
+abbreviation	desc
+abbreviation	num
+abbreviation	val
+abbreviation	vals
+abbreviation	args
+abbreviation	kwargs
+idiom	args
+idiom	kwargs

@@ -1,0 +1,5 @@
+# The byte-equal copies of the movies repository's files (devtools/vendor.py): copy, movies path, sha256. Only the pinned pyright's
+# package.json and lock are movies' now: the design rules, the ratchet engine and the git/process leaves are the shared ratchets
+# library's (vendor/ratchets, devtools/ratchetslib.py).
+quality/pyright/package.json	scripts/py-quality/package.json	69ba29f73c67a0f392497c0e8b20787ba9523cd971d5a1437edff3bcc715db3b
+quality/pyright/package-lock.json	scripts/py-quality/package-lock.json	2ad46f449086c7afb5e49b62bc6e5e7db04b0cc6a3b6c59d0f62607a197d4e4e

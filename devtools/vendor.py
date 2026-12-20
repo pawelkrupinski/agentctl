@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
 """devtools/vendor.py: the files agentctl keeps as BYTE-EQUAL copies of the movies repository's (the owner, 2026-11-26:
-the same design rules, and agentctl never depends on movies -- so what both run is copied, not imported).
+one type checker for both, and agentctl never depends on movies -- so what both run is copied, not imported). Since
+2026-12-20 that is the pinned pyright's package.json and lock alone: the design rules and ratchet engine are the shared
+ratchets library's (vendor/ratchets, devtools/ratchetslib.py).
 
   python3 devtools/vendor.py sync    copy every file from the movies checkout (MOVIES_ROOT, default ~/projects/movies)
-                                     over its copy here and record the digests in devtools/design_rules/VENDORED.tsv
+                                     over its copy here and record the digests in quality/pyright/VENDORED.tsv
   python3 devtools/vendor.py check   every copy still has its recorded digest (a local edit fails); and, where the movies
                                      checkout exists, every copy still equals movies' file (drift fails, naming the file)
 
@@ -16,28 +18,21 @@ first (a movies lane), then `sync` here; an agentctl-side improvement is written
   python3 devtools/vendor.py signature   one digest of the movies files the copies follow: a new one is a new movies
                                      state to sync (a failed automatic sync is retried for it, lib/agentctl/vendordrift.py)
 Without the movies checkout `check` reads the digests only: agentctl's CI stays standalone.
-
-THE SHARED ROWS (SHARED_ROWS; 2026-11-28, condition vendor-drift.5): a table agentctl shares only some ROWS of -- the
-limits, suffixes, abbreviations and idioms of movies' design-rules table, in quality/design-rules.tsv beside agentctl's
-own adapters and layers -- is a vendored artifact on the same path: `drift`, `check`, `signature` and `touched` read its
-shared rows, `sync` merges movies' rows in (each new one beside its neighbour, agentctl's own rows and comments kept).
-Before, an unconditional test compared them: no sync wrote them, the automatic sync failed on them and every push was
-refused."""
-import difflib
+"""
 import hashlib
 import os
 import pwd
 import shutil
 import sys
 
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib"))  # tool_git, under `python3 -I` too
-import tool_git  # noqa: E402
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # ratchets_path, under `python3 -I` too
+import ratchets_path  # noqa: E402,F401  (the library's git leaf)
+from ratchets import tool_git  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-TABLE = os.path.join("devtools", "design_rules", "VENDORED.tsv")
+
+TABLE = os.path.join("quality", "pyright", "VENDORED.tsv")
 DEFAULT_MOVIES = os.path.join(pwd.getpwuid(os.getuid()).pw_dir, "projects", "movies")  # the account's, not a test's $HOME
-# (agentctl's table, movies' table, the row kinds the two share)
-SHARED_ROWS = (("quality/design-rules.tsv", "test/resources/design-rules.tsv", ("limit", "suffix", "abbreviation", "idiom")),)
 
 
 def digest(path):
@@ -81,8 +76,8 @@ def touched(root=ROOT, base="origin/main"):
 
 
 def synced_paths(root=ROOT):
-    """Every file a sync writes: the copies, their table and the shared-rows tables."""
-    return [copy for copy, _s, _d in read_table(root)] + [TABLE] + [ours for ours, _t, _k in SHARED_ROWS]
+    """Every file a sync writes: the copies and their table."""
+    return [copy for copy, _s, _d in read_table(root)] + [TABLE]
 
 
 def drift_verdict(root=ROOT, movies=None, base="origin/main"):
@@ -113,19 +108,7 @@ def problems(root=ROOT, movies=None):
         if movies_digest(movies, source) not in ("-", digest(path)):
             out.append(f"{copy}: {DRIFTED}' {source}: `python3 devtools/vendor.py sync`, or write down the "
                        "change for a movies lane")
-    return out + shared_problems(root, movies)
-
-
-def shared_problems(root, movies):
-    """A shared-rows table whose rows differ from movies' (with a movies table to compare to)."""
-    return [f"{ours}: {DRIFTED}' {theirs} (its shared {', '.join(kinds)} rows): `python3 devtools/vendor.py sync`"
-            for ours, theirs, kinds, mine, wanted in shared_tables(root, movies) if shared_rows(mine, kinds) != shared_rows(wanted, kinds)]
-
-
-def shared_tables(root, movies):
-    """(ours, theirs, kinds, our text, movies' text) of each SHARED_ROWS table the movies checkout has."""
-    return [(ours, theirs, kinds, read_text_or(os.path.join(root, ours), ""), read_text_or(movies_path(movies, theirs), ""))
-            for ours, theirs, kinds in SHARED_ROWS if movies_digest(movies, theirs) != "-"]
+    return out
 
 
 def write_text(path, text):
@@ -133,39 +116,11 @@ def write_text(path, text):
         f.write(text)
 
 
-def shared_rows(text, kinds):
-    return [line for line in text.splitlines() if line.split("\t")[0] in kinds]
-
-
-def merge_shared(ours, theirs, kinds):
-    """`ours` with its shared rows made movies' (`theirs`'): a changed or dropped row replaced in place, a new one put
-    after the shared row before it; every other line of `ours` kept. Equal rows return `ours` itself."""
-    lines = ours.splitlines(keepends=True)
-    at = [i for i, line in enumerate(lines) if line.split("\t")[0] in kinds]
-    mine, wanted = [lines[i].rstrip("\n") for i in at], shared_rows(theirs, kinds)
-    if mine == wanted:
-        return ours
-    if not at:
-        return ours + ("" if not ours or ours.endswith("\n") else "\n") + "".join(r + "\n" for r in wanted)
-    before, dropped = {}, set()
-    for tag, i1, i2, j1, j2 in difflib.SequenceMatcher(a=mine, b=wanted, autojunk=False).get_opcodes():
-        if tag != "equal":
-            dropped |= set(at[i1:i2])
-            slot = at[i1] if i1 < i2 or i1 == 0 else at[i1 - 1] + 1  # a replaced row's place; an insert after its neighbour
-            before.setdefault(slot, []).extend(wanted[j1:j2])
-    out = []
-    for i, line in enumerate(lines + [""]):
-        out.extend(r + "\n" for r in before.get(i, []))
-        if i not in dropped:
-            out.append(line)
-    return "".join(out)
-
-
 def signature(root=ROOT, movies=None):
     """One digest over the movies files the copies follow (`-` for one missing): it changes whenever movies moves a
     vendored file again, so a sync that failed for one state of movies is tried again for the next."""
     movies = movies_root() if movies is None else movies
-    sources = [source for _copy, source, _recorded in read_table(root)] + [theirs for _o, theirs, _k in SHARED_ROWS]
+    sources = [source for _copy, source, _recorded in read_table(root)]
     parts = [f"{source}\t{movies_digest(movies, source)}\n" for source in sources]
     return hashlib.sha256("".join(parts).encode()).hexdigest()
 
@@ -188,9 +143,7 @@ def sync(root=ROOT, movies=None):
         return 2
     rows = copy_files(root, movies)
     write_text(os.path.join(root, TABLE), table_header(root) + "".join("\t".join(r) + "\n" for r in rows))
-    merged = merged_tables(root, movies)
-    write_texts(root, merged)
-    print(f"vendor: {len(rows)} copies synced from {movies}" + "".join(f", the shared rows of {ours}" for ours, _t in merged))
+    print(f"vendor: {len(rows)} copies synced from {movies}")
     return 0
 
 
@@ -208,11 +161,6 @@ def table_header(root):
     return "".join(line for line in read_text_or(os.path.join(root, TABLE), "").splitlines(keepends=True) if line.startswith("#"))
 
 
-def write_texts(root, texts):
-    for rel, text in texts:
-        write_text(os.path.join(root, rel), text)
-
-
 def read_text_or(path, default):
     """The text at path, or default when it cannot be read (agentctl.statefile's own rule: vendor.py stands alone)."""
     try:
@@ -220,12 +168,6 @@ def read_text_or(path, default):
             return f.read()
     except OSError:
         return default
-
-
-def merged_tables(root, movies):
-    """(table, its new text) of each shared-rows table whose rows movies changed."""
-    merged = [(ours, mine, merge_shared(mine, wanted, kinds)) for ours, _t, kinds, mine, wanted in shared_tables(root, movies)]
-    return [(ours, text) for ours, mine, text in merged if text != mine]
 
 
 def main(argv):
