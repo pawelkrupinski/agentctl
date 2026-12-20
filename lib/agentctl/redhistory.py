@@ -7,7 +7,7 @@ from agentctl.statefile import read_record, tail_lines
 from agentctl.timefmt import iso_at
 from agentctl.core import git, remote
 from agentctl.outsideflows import main_flow_meta
-from agentctl.onmain import contains_local
+from agentctl.onmain import Landed, contains_local
 from agentctl.leases import lease_meta
 from agentctl.owners import owner_record_path
 from agentctl.redrecord import snap_latest
@@ -67,7 +67,7 @@ def _callers_passed(repo: Any, first: str, callers: list[str], snap: Any) -> lis
     latest = (snap or {}).get("latest") or {}
     runs = ((n, latest.get(n) or {}) for n in callers)
     return sorted(f"{name} #{last.get('number')}" for name, last in runs
-                  if last.get("conclusion") == "success" and contains_local(repo, first, last.get("headSha")))
+                  if last.get("conclusion") == "success" and contains_local(repo, first, last.get("headSha")) is Landed.LANDED)
 
 
 def red_callable_evidence(d: dict[str, Any], snap: Any, repo: Any, o_r: Any) -> str | None:
@@ -107,5 +107,5 @@ def red_flake_evidence(d: dict[str, Any], obs: Any, snap: Any, repo: Any) -> str
     failing = obs is None or d["key"] in obs or last.get("conclusion") != "success"
     if d.get("red_kind") != "flake" or not repo or failing:
         return None
-    held = next((x for x in _flake_fixes(d) if contains_local(repo, x, last.get("headSha"))), None)
+    held = next((x for x in _flake_fixes(d) if contains_local(repo, x, last.get("headSha")) is Landed.LANDED), None)
     return f"cleared by {held[:10]}, held by the green #{last.get('number')}" if held else None

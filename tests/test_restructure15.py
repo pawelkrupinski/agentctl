@@ -306,7 +306,7 @@ class RedCallableEvidenceTest(unittest.TestCase):
         case.fake("main_flow_meta", lambda rng, o_r: {"paths": r.choice([{"wf": "a/b.yml"}, {}]),
                                                       "callers": {"b.yml": r.sample(["c1", "c2", "c3", "c4", "c5"], r.randint(0, 5))}})
         case.fake("git", lambda rng, repo, *a, **k: proc(rng, "\n".join(f"{x}" * 10 for x in r.sample("abcd", r.randint(0, 4))), rng.choice([0, 0, 1])))
-        case.fake("contains_local", lambda rng, repo, first, sha: rng.random() < 0.7)
+        case.fake("contains_local", lambda rng, repo, first, sha: A.Landed.of(rng.random() < 0.7))
         latest = {f"c{i}": {"number": i, "conclusion": r.choice(["success", "failure", None]), "headSha": "h"} for i in range(1, 6)}
         d = {"red_kind": r.choice(["outside"] * 6 + ["gate"]), "workflow": r.choice(["wf"] * 6 + ["other"]),
              "last_run": r.choice([None, {}, {"headSha": "h", "number": 2}, {"headSha": "h", "number": 2}, {"headSha": "h", "number": 2}])}

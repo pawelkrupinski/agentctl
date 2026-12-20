@@ -345,9 +345,10 @@ class UnfetchedCommitTest(unittest.TestCase):
         rows = A.commit_rows(entry, self.server, None, self.st, runs=case_context().runs, production=case_context().caches.production, inbox=case_context().inbox)
         self.assertEqual([(c, p) for c, p, _f in rows], [(self.sha, True)])
 
-    def test_a_commit_nowhere_to_be_read_leaves_the_change_unread_never_raises(self):
+    def test_a_commit_nowhere_to_be_read_leaves_the_change_unread(self):
         gone = "0" * 40
-        self.assertIsNone(A.touches_production(self.server, gone, {}))
+        with self.assertRaises(A.CommitUnread):
+            A.touches_production(self.server, gone, {})
         self.assertIsNone(A.commit_rows({"id": "c-2", "head": gone, "commits": [gone]}, self.server, None, self.st, runs=case_context().runs, production=case_context().caches.production, inbox=case_context().inbox))
         v = A.may_land_on_red({"gate": set(), "open": {}}, {"id": "c-2", "head": gone, "commits": [gone]}, self.server,
                               store=self.st, runs=case_context().runs, production=case_context().caches.production, inbox=case_context().inbox)

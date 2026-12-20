@@ -44,14 +44,19 @@ def fetch_entry_commits(repo: str, e: dict[str, Any], want: str | None = None) -
         git(repo, "fetch", "--quiet", remote(), f"refs/heads/land/{e['id']}", check=False)
 
 
-def touches_production(repo: str, c: str, known: dict[str, bool]) -> bool | None:
-    """Whether commit c touches a production path; None when this clone cannot read it (never raises: 2026-11-26
-    16:47Z-18:5xZ every change tick and batch tick on ci-runner died on `git diff-tree <sha>: bad object` for one
-    change's commit its clone lacked, and nothing landed). `known`: the caller's memo, sha -> its answer (a commit never changes)."""
+class CommitUnread(Exception):
+    """This clone cannot read a commit's files (it lacks the commit): no answer, never a "no"."""
+
+
+def touches_production(repo: str, c: str, known: dict[str, bool]) -> bool:
+    """Whether commit c touches a production path; CommitUnread when this clone cannot read it (git's own error is
+    caught, never raised: 2026-11-26 16:47Z-18:5xZ every change tick and batch tick on ci-runner died on `git diff-tree
+    <sha>: bad object` for one change's commit its clone lacked, and nothing landed). `known`: the caller's memo,
+    sha -> its answer (a commit never changes)."""
     if c not in known:
         files = commit_files(repo, c)
         if files is None:
-            return None
+            raise CommitUnread(c)
         known[c] = any(is_production_path(p) for p in files)
     return bool(known[c])
 
@@ -116,20 +121,24 @@ def commit_rows(entry: dict[str, Any] | None, repo: str | None, commits: list[st
         return None
     rows = []
     for c in commits:
-        prod = entry_commit_production(repo, entry, c, production)
-        if prod is None:
+        try:
+            prod = entry_commit_production(repo, entry, c, production)
+        except CommitUnread:
             return None  # unread: the change is judged by its recorded names, never a dead tick
         rows.append((c, prod, set(commit_fixes(repo, c, store, runs=runs, inbox=inbox))))
     return rows
 
 
-def entry_commit_production(repo: str, entry: dict[str, Any] | None, c: str, known: dict[str, bool]) -> bool | None:
-    """touches_production of the entry's commit c, fetched from its land ref first when the clone lacks it."""
-    prod = touches_production(repo, c, known)
-    if prod is None and entry and entry.get("id"):
-        fetch_entry_commits(repo, entry, c)
-        prod = touches_production(repo, c, known)
-    return prod
+def entry_commit_production(repo: str, entry: dict[str, Any] | None, c: str, known: dict[str, bool]) -> bool:
+    """touches_production of the entry's commit c, fetched from its land ref first when the clone lacks it (CommitUnread
+    when it still cannot be read)."""
+    try:
+        return touches_production(repo, c, known)
+    except CommitUnread:
+        if not (entry and entry.get("id")):
+            raise
+    fetch_entry_commits(repo, entry, c)
+    return touches_production(repo, c, known)
 
 
 def may_land_on_red(facts: dict[str, Any], entry: dict[str, Any] | None = None, repo: str | None = None,

@@ -7,7 +7,7 @@ from agentctl.statemachines import is_terminal
 from agentctl.timefmt import iso_at, parse_time
 from agentctl.core import SHORT, attempt
 from agentctl.ciruns import CiRuns
-from agentctl.onmain import MainContainment
+from agentctl.onmain import Landed, MainContainment
 from agentctl.redrecord import red_of_key, red_what
 from agentctl.red import red_move
 from agentctl.stuckruns import run_jobs
@@ -60,7 +60,7 @@ def _waits_on_landed(store: Any, it: dict[str, Any], sha: str, other: Any, ofix:
     d, main = it["data"], MainContainment(repo)
     for cand in [sha] + ([ofix["sha"]] if ofix.get("status") == "landed" and ofix.get("sha") else []):
         on = main.carrying(cand)
-        if on and main.contains(on) is True:
+        if on and main.contains(on) is Landed.LANDED:
             line = f"{red_what(d)}: red {other}'s fix {cand[:10]} is on main ({on[:10]}): verifying"
             red_move(store, it, "fix-pending", line, data={"fix": {"entry": None, "status": "landed", "sha": on,
                                                                     "at": t, "verify_since": t, "waited_on": other}})

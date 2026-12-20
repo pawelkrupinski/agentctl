@@ -7,7 +7,7 @@ from typing import Any
 from agentctl.core import git
 from agentctl.procs import record_alive
 from agentctl.waitingdir import waiting_dir
-from agentctl.onmain import MainContainment
+from agentctl.onmain import Landed, MainContainment
 from agentctl.worktrees import CACHE_TREES, internal_trees_dir, worktrees
 from agentctl.paths import tilde
 from agentctl.dispatchrecords import (
@@ -81,7 +81,7 @@ def rematch_gone_owner(repo: Any, branch: Any, run: Any, rec: Any) -> Any:
     a live worktree holding its commit, recorded in place of the dead one; None when nobody holds it."""
     rid = run.get("databaseId")
     base = branch_base(branch, run)
-    wt = repo and base and commit_on_main(repo, base) is False and worktree_holding(repo, base)  # main's are everywhere
+    wt = repo and base and commit_on_main(repo, base) is Landed.NOT_LANDED and worktree_holding(repo, base)  # main's are everywhere
     if not wt:
         return None
     # another worktree, or the same one outliving its agent's process: the worktree owns it now
@@ -143,10 +143,10 @@ def owner_gone(rec):
     return False
 
 
-def commit_on_main(repo: str | None, base: str | None) -> bool | None:
-    """True/False: base's work is on main (MainContainment.landed: ancestor or patch-equivalent, main fetched when the
-    clone does not hold it); None: unknown here (no repo or no base, no main ref, git unable to compare)."""
-    return MainContainment(repo).landed(base) if repo and base else None
+def commit_on_main(repo: str | None, base: str | None) -> Landed:
+    """LANDED/NOT_LANDED: base's work is on main (MainContainment.landed: ancestor or patch-equivalent, main fetched when the
+    clone does not hold it); UNKNOWN: unknown here (no repo or no base, no main ref, git unable to compare)."""
+    return MainContainment(repo).landed(base) if repo and base else Landed.UNKNOWN
 
 
 def owner_gone_why(rec: Any) -> str:
@@ -163,12 +163,12 @@ def orphan_why(repo, rec, base, main_runs_it=True, main_since=None):
     if rec and not gone:  # a live owner (or one we can't judge: no worktree or pid recorded) keeps it
         return None
     on = commit_on_main(repo, base)
-    if on is None:
+    if on is Landed.UNKNOWN:
         return None
     sha = str(base)[:9]
     who = (f"its owner {owner_text(rec, short=True)} is gone ({owner_gone_why(rec)})" if gone else "no owner record") \
         + f", no worktree holds its commit {sha}"
-    if not on:
+    if on is Landed.NOT_LANDED:
         return f"{who}, and it is not on main"
     if not main_runs_it:
         return f"{who}, and main runs no such workflow"

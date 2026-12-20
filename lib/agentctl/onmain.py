@@ -22,6 +22,10 @@ class Landed(Enum):
     NOT_LANDED = "not landed"
     UNKNOWN = "unknown"  # git cannot tell (the head is not in this clone, main's ref is missing): never read as either
 
+    @staticmethod
+    def of(landed: bool) -> "Landed":
+        return Landed.LANDED if landed else Landed.NOT_LANDED
+
 
 @dataclass(frozen=True)
 class LandState:
@@ -136,15 +140,15 @@ def upstream_patch_ids(repo: str, since_commit: str, upstream: str, limit: int =
     return {pid: c for pid, c in (l.split() for l in r.stdout.splitlines() if len(l.split()) == 2)}
 
 
-def contains_local(repo: str, sha: str, head: str | None) -> bool | None:
-    """True / False when both commits are here, else None."""
+def contains_local(repo: str, sha: str, head: str | None) -> Landed:
+    """LANDED / NOT_LANDED when both commits are here, else UNKNOWN."""
     if not head:
-        return None
+        return Landed.UNKNOWN
     if head == sha:
-        return True
+        return Landed.LANDED
     if not commit_known(repo, head):
-        return None
-    return is_ancestor(repo, sha, head)
+        return Landed.UNKNOWN
+    return Landed.of(is_ancestor(repo, sha, head))
 
 
 def last_fetch(repo: str) -> float:
@@ -200,50 +204,50 @@ class MainContainment:
     def __init__(self, repo: str | None = None, o_r: str | None = None) -> None:
         self.repo, self.o_r = repo, o_r
 
-    def contains(self, sha: str | None) -> bool | None:
-        """Whether main's history holds sha: True, False, or None (cannot tell: no clone and no forge to ask, no main
+    def contains(self, sha: str | None) -> Landed:
+        """Whether main's history holds sha: LANDED, NOT_LANDED, or UNKNOWN (cannot tell: no clone and no forge to ask, no main
         ref, a fetch or a compare that failed). The clone's main is fetched once per RED_MAIN_REFETCH when it does not
         show sha yet (a fixer's LANDED comes seconds after its push)."""
         if not sha:
-            return None
+            return Landed.UNKNOWN
         if self.repo:
             return self._git_contains(self.repo, sha)
-        return self._api_contains(self.o_r, sha) if self.o_r else None
+        return self._api_contains(self.o_r, sha) if self.o_r else Landed.UNKNOWN
 
-    def _git_contains(self, repo: str, sha: str) -> bool | None:
+    def _git_contains(self, repo: str, sha: str) -> Landed:
         if not git_ok(repo, "rev-parse", "--verify", "-q", main_ref()):
-            return None
+            return Landed.UNKNOWN
         if is_ancestor(repo, sha, main_ref()):
-            return True
+            return Landed.LANDED
         if epoch_now() - _fetched.get((repo, sha), 0) < RED_MAIN_REFETCH:
-            return False
+            return Landed.NOT_LANDED
         _fetched[(repo, sha)] = epoch_now()
         if not fetch_main(repo)[0]:
-            return None
-        return is_ancestor(repo, sha, main_ref())
+            return Landed.UNKNOWN
+        return Landed.of(is_ancestor(repo, sha, main_ref()))
 
-    def _api_contains(self, o_r: str, sha: str) -> bool | None:
+    def _api_contains(self, o_r: str, sha: str) -> Landed:
         got = _api_seen.get((o_r, sha))
         if got and (got[0] or epoch_now() - got[1] < RED_MAIN_REFETCH):
-            return got[0]
+            return Landed.of(got[0])
         try:
             c = gh_json(o_r, "api", f"repos/{o_r}/compare/{sha}...main") or {}
         except (Exception, SystemExit):  # SystemExit: NoToken
-            return None  # cannot tell: asked again next time, never remembered as "not on main"
+            return Landed.UNKNOWN  # cannot tell: asked again next time, never remembered as "not on main"
         on = c.get("status") in ("ahead", "identical")
         _api_seen[(o_r, sha)] = (on, epoch_now())
-        return on
+        return Landed.of(on)
 
-    def landed(self, sha: str | None) -> bool | None:
+    def landed(self, sha: str | None) -> Landed:
         """Whether sha's work is on main: contained, or its patch there (landstate: patch-equivalent or a content twin).
-        False for a commit the clone does not hold even after fetching main; None when it cannot tell."""
+        NOT_LANDED for a commit the clone does not hold even after fetching main; UNKNOWN when it cannot tell."""
         on, repo = self.contains(sha), self.repo
-        if on is not False or not repo or not sha:
+        if on is not Landed.NOT_LANDED or not repo or not sha:
             return on
         if not commit_known(repo, sha):
-            return False  # main fetched (contains) and no such commit: on no main
+            return Landed.NOT_LANDED  # main fetched (contains) and no such commit: on no main
         state = attempt(lambda: landed_state(repo, main_ref(), sha), None, catch=(Exception, SystemExit))
-        return None if state is None or state.unknown else state.landed
+        return Landed.UNKNOWN if state is None or state.unknown else Landed.of(state.landed)
 
     def carrying(self, sha: str | None) -> str | None:
         """The commit of main carrying sha: sha itself when main contains it, else the main commit with its patch (or
@@ -252,10 +256,8 @@ class MainContainment:
         if not self.repo or not sha:
             return sha
         on = self.contains(sha)
-        if on is None:
-            return sha
-        if on:
-            return sha
+        if on is not Landed.NOT_LANDED:
+            return sha  # contained, or unsure (counts as contained)
         if not commit_known(self.repo, sha):
             return None
         key = (self.repo, sha, git(self.repo, "rev-parse", main_ref(), check=False).stdout.strip())

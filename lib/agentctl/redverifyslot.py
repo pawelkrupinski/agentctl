@@ -10,7 +10,7 @@ from agentctl.percentile import pct
 from agentctl.workflows import workflow_file_of
 from agentctl.workflowcron import cron_next, scheduler_run_at, workflow_crons
 from agentctl.forge import is_cancelled, stuck_durations
-from agentctl.onmain import contains_local
+from agentctl.onmain import Landed, contains_local
 from agentctl.redrecord import red_what
 from agentctl.red import red_move
 from agentctl.redoffer import red_offer
@@ -124,7 +124,7 @@ def red_verify_run_on_way(o_r, repo, f, *, runs):
     containing the fix -- or None."""
     for r in workflow_main_runs(o_r, f["verify_file"], runs) if f.get("verify_file") else []:
         if r.get("status") != "completed" and (
-                run_since_slot(r, f) or (repo and r.get("headSha") and contains_local(repo, f.get("sha"), r["headSha"]))):
+                run_since_slot(r, f) or (repo and r.get("headSha") and contains_local(repo, f.get("sha"), r["headSha"]) is Landed.LANDED)):
             return r
     return None
 

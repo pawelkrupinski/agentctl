@@ -61,6 +61,11 @@ class World:
         return {"clone": self.r.path, "no-repo": None, "no-main-ref": self.bare_clone}[clone]
 
 
+def flag(answer):
+    """The matrix's own words for an answer: True (on main), False (not), None (cannot tell)."""
+    return {A.Landed.LANDED: True, A.Landed.NOT_LANDED: False, A.Landed.UNKNOWN: None}.get(answer, answer)
+
+
 def clear_caches():
     for c in A.PROCESS_CACHES:
         c.clear()
@@ -76,7 +81,7 @@ def git_decisions(w, clone, kind):
                 lambda: A.commit_on_main(repo, sha)):
         clear_caches()
         sh(w.r.path, "git", "update-ref", "refs/remotes/origin/main", w.twin)
-        out.append(ask())
+        out.append(flag(ask()))
     return tuple(out)
 
 
@@ -89,7 +94,7 @@ def api_decision(test, compare):
         return {"status": compare}
     test.addCleanup(setattr, A, "gh_json", A.gh_json)
     A.gh_json = gh_json
-    return A.MainContainment(o_r="o/r").contains("a" * 40)
+    return flag(A.MainContainment(o_r="o/r").contains("a" * 40))
 
 
 # (route, clone or compare, commit kind): before the consolidation -- git: (red_sha_on_main, red_main_equivalent's
@@ -148,12 +153,12 @@ class MainContainmentMatrixTest(Base):
         "not on main" here (an orphan, its owner gone)."""
         w = World(self)
         sh(w.r.path, "git", "update-ref", "refs/remotes/origin/main", w.twin)
-        self.assertIs(A.commit_on_main(w.r.path, w.shas["remote-only"]), True)
+        self.assertIs(A.commit_on_main(w.r.path, w.shas["remote-only"]), A.Landed.LANDED)
 
     def test_no_main_ref_is_unknown_never_not_on_main(self):
         w = World(self)
-        self.assertIsNone(A.MainContainment(w.bare_clone).contains(w.shas["ancestor"]))
-        self.assertIsNone(A.commit_on_main(w.bare_clone, w.shas["ancestor"]), "an unknown answer is never an orphan")
+        self.assertIs(A.MainContainment(w.bare_clone).contains(w.shas["ancestor"]), A.Landed.UNKNOWN)
+        self.assertIs(A.commit_on_main(w.bare_clone, w.shas["ancestor"]), A.Landed.UNKNOWN, "an unknown answer is never an orphan")
 
     def test_a_failed_compare_is_unknown_and_asked_again(self):
         """Before: the forge's error was remembered as "not on main" for RED_MAIN_REFETCH."""
@@ -167,8 +172,8 @@ class MainContainmentMatrixTest(Base):
         self.addCleanup(setattr, A, "gh_json", A.gh_json)
         A.gh_json = gh_json
         main = A.MainContainment(o_r="o/r")
-        self.assertIsNone(main.contains("b" * 40))
-        self.assertIs(main.contains("b" * 40), True, "asked again at once: the error was not remembered")
+        self.assertIs(main.contains("b" * 40), A.Landed.UNKNOWN)
+        self.assertIs(main.contains("b" * 40), A.Landed.LANDED, "asked again at once: the error was not remembered")
 
     def test_a_run_head_the_clone_lacks_fetches_main_once_per_window(self):
         """Review 2026-11-26 (A B1): onmain.contains fetched main on EVERY call for a run head the clone did not have

@@ -381,7 +381,7 @@ class OwnerOfTest(unittest.TestCase):
         old = r.choice([{}, {"source": "unmatched", "epoch": 1_000_000.0 - r.choice([10, 3600, 4000])}, {"source": "matched"}])
         case.fake("dispatch_for", lambda rng, b, rid=None: rec)
         case.fake("owner_gone", lambda rng, rc: rng.choice([None, True, False]))
-        case.fake("commit_on_main", lambda rng, repo, base: rng.choice([None, True, False, False]))
+        case.fake("commit_on_main", lambda rng, repo, base: rng.choice([A.Landed.UNKNOWN, A.Landed.LANDED, A.Landed.NOT_LANDED, A.Landed.NOT_LANDED]))
         case.fake("worktree_holding", lambda rng, repo, sha: rng.choice([None, "/w/hold"]))
         case.fake("owner_text", lambda rng, rc, short=False: "who")
         case.fake("ts", lambda rng: "T")

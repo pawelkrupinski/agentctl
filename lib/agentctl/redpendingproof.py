@@ -3,7 +3,7 @@
 
 from typing import Any
 from agentctl.workflows import LOCAL_FLOW
-from agentctl.onmain import contains_local
+from agentctl.onmain import Landed, contains_local
 from agentctl.redrecord import RED_RECURRING, lease_is_live, red_lease
 from agentctl.red import fix_failed_said, red_close, red_keep_holder, red_move, red_stop_holder
 from agentctl.redfixes import red_refuted_with
@@ -28,8 +28,8 @@ class FixProof:
         case.sha = f.get("sha") or ""
         case.last = case.latest_run()
         sha, last = case.sha, case.last
-        inside = contains_local(case.repo, sha, last.get("headSha")) if sha and last else False
-        case.holds = bool(inside) or (inside is None and case.run_after_fix(last, WATCH_SLACK))
+        inside = contains_local(case.repo, sha, last.get("headSha")) if sha and last else Landed.NOT_LANDED
+        case.holds = inside is Landed.LANDED or (inside is Landed.UNKNOWN and case.run_after_fix(last, WATCH_SLACK))
         if case.d.get("workflow") == LOCAL_FLOW:
             case.holds = case.gone
 

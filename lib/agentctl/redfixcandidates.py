@@ -7,7 +7,7 @@ from agentctl.core import attempt
 from agentctl.fixchange import fixes_named, red_fix_fresh
 from agentctl.ports import RunsReader
 from agentctl.redfixread import FIX_OPEN
-from agentctl.onmain import MainContainment, contains_local, patch_id
+from agentctl.onmain import Landed, MainContainment, contains_local, patch_id
 from agentctl.redrecord import red_names
 from agentctl.redfixcheck import fix_reaches_red, red_change_link
 from agentctl.verdict import landed_sha
@@ -52,9 +52,9 @@ def fix_predates_red(repo: Any, d: dict[str, Any], sha: Any, at: Any) -> bool:
     """Did the run that opened red d's spell already hold fix `sha` (landed at `at`)? By the commits when the clone
     has both, else by time: landed over an hour before the red opened."""
     head = (d.get("opened_run") or {}).get("headSha")
-    held = contains_local(repo, sha, head) if repo and sha and head else None
-    if held is not None:
-        return held
+    held = contains_local(repo, sha, head) if repo and sha and head else Landed.UNKNOWN
+    if held is not Landed.UNKNOWN:
+        return held is Landed.LANDED
     return at is not None and float(at) < float(d.get("opened_at") or 0) - 3600
 
 
@@ -67,7 +67,7 @@ def waits_on_main(repo: Any, d: dict[str, Any], sha: str) -> str | None:
     None."""
     main = MainContainment(repo)
     on = main.carrying(sha)
-    if not on or main.contains(on) is not True or fix_predates_red(repo, d, on, None):
+    if not on or main.contains(on) is not Landed.LANDED or fix_predates_red(repo, d, on, None):
         return None
     return on
 
@@ -187,7 +187,7 @@ def red_fix_on_main(fix, repo):
 
 def _counted_fix(fix: Any, facts: Any, d: Any, store: Any) -> Any:
     """A fix candidate as red_fix_of counts it (corrected by its store item and by main), or None when it counts no more."""
-    if fix.get("via") and MainContainment(facts.get("repo"), d.get("repo")).contains(fix["sha"]) is not True:
+    if fix.get("via") and MainContainment(facts.get("repo"), d.get("repo")).contains(fix["sha"]) is not Landed.LANDED:
         return None  # a fixer's LANDED counts once its commit is on main (a verdict alone proves nothing)
     if store is not None:
         fix = red_fix_fresh(store, fix)
