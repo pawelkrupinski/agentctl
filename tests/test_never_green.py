@@ -149,7 +149,7 @@ class JobGreenLookBackTest(unittest.TestCase):
                             {"name": "report (scheduled run)", "status": "completed", "conclusion": "skipped"}],
             self.SCHEDULED: [{"name": "backtest", "status": "completed", "conclusion": "success"},
                              {"name": "report (scheduled run)", "status": "completed", "conclusion": "success"}]})
-        self.assertIs(self.job_ever_green(hist), True)
+        self.assertIs(self.job_ever_green(hist), A.Answer.YES)
         self.assertEqual(hist.job_reads, [self.DISPATCH, self.SCHEDULED], "the window's run once, then the older one")
         self.assertEqual(self.never, {}, "no never-green answer kept")
 
@@ -158,22 +158,22 @@ class JobGreenLookBackTest(unittest.TestCase):
         older = [90 + n for n in range(60)]
         hist = RecordedHistory([green(self.DISPATCH)] + [green(r) for r in older],
                                {r: skipped for r in [self.DISPATCH, *older]})
-        self.assertIs(self.job_ever_green(hist), False)
+        self.assertIs(self.job_ever_green(hist), A.Answer.NO)
         self.assertLessEqual(len(hist.job_reads), 1 + A.EVER_GREEN_LOOKBACK_READS, "the look back is bounded")
         self.assertIn((MOVIES, "Alert backtest", "report (scheduled run)"), self.never)
         reads = len(hist.job_reads)
-        self.assertIs(self.job_ever_green(hist), False)
+        self.assertIs(self.job_ever_green(hist), A.Answer.NO)
         self.assertEqual(len(hist.job_reads), reads, "asked again only after the recheck interval")
 
     def test_a_green_found_far_back_is_kept_and_an_unread_history_stays_unknown(self):
         hist = RecordedHistory([green(self.DISPATCH), green(7)], {
             self.DISPATCH: self.jobs(backtest="success"), 7: [{"name": "report (scheduled run)", "status": "completed",
                                                               "conclusion": "success"}]}, listing_fails=True)
-        self.assertIsNone(self.job_ever_green(hist), "the listing failed: unknown, tracked")
+        self.assertIs(self.job_ever_green(hist), A.Answer.UNKNOWN, "the listing failed: unknown, tracked")
         hist.listing_fails = False
-        self.assertIs(self.job_ever_green(hist), True)
+        self.assertIs(self.job_ever_green(hist), A.Answer.YES)
         again = RecordedHistory([], {}, listing_fails=True)
-        self.assertIs(self.job_ever_green(again), True, "kept in the store: no read at all")
+        self.assertIs(self.job_ever_green(again), A.Answer.YES, "kept in the store: no read at all")
         self.assertEqual(again.job_reads, [])
 
 

@@ -173,10 +173,10 @@ class SyncRole:
     def __init__(self, store: Any, *, inbox: InboxSink):
         self.inbox = inbox
         self.store = store
-        self.held: bool | None = None
+        self.held = True  # until a claim says this machine stands by
 
     def claim(self) -> None:
         self.held = laptop_role_step(self.store, inbox=self.inbox)
 
     def duty(self, fn: Callable[[], Any]) -> Callable[[], Any]:
-        return lambda: None if self.held is False else fn()
+        return lambda: fn() if self.held else None

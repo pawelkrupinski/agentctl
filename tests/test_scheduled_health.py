@@ -29,7 +29,7 @@ class ScheduledHealthBase(RedsBase):
         super().setUp()
         self.verdicts = []
 
-    def look(self, rows, ever_green=False, flows=LIVE):
+    def look(self, rows, ever_green=A.Answer.NO, flows=LIVE):
         """One pass over snapshot rows [(workflow, runs)] with the workflow's ever-green answer."""
         outside = None if rows is None else [{"name": n, "runs": r} for n, r in rows]
         return A.scheduled_health_pass(self.st, MOVIES, outside, flows, NOW, ever_green=lambda _n, _r: ever_green,
@@ -74,7 +74,7 @@ class NeverGreenTest(ScheduledHealthBase):
     def test_an_unread_snapshot_or_ever_green_answer_opens_and_clears_nothing(self):
         self.look([("Live sites", runs_of("failure", "failure", "failure"))])
         self.assertEqual(self.look(None), [])
-        self.assertEqual(self.look([("Live sites", runs_of("failure", "failure", "failure"))], ever_green=None), [])
+        self.assertEqual(self.look([("Live sites", runs_of("failure", "failure", "failure"))], ever_green=A.Answer.UNKNOWN), [])
         self.assertEqual(len(self.items()), 1, "unknown: the item stays")
 
     def test_the_item_clears_itself_on_the_first_green_run(self):
@@ -91,18 +91,18 @@ class NeverGreenTest(ScheduledHealthBase):
 
 class StayedRedTest(ScheduledHealthBase):
     def test_a_workflow_that_was_green_but_failed_its_last_five_runs_is_one_item(self):
-        self.assertEqual(self.look([("Live sites", runs_of(*["failure"] * 4, "success"))], ever_green=True), [], "four of five: an ordinary red")
-        self.assertEqual(self.look([("Live sites", runs_of(*["failure"] * 5, "success"))], ever_green=True), ["opened Live sites: stayed-red"])
+        self.assertEqual(self.look([("Live sites", runs_of(*["failure"] * 4, "success"))], ever_green=A.Answer.YES), [], "four of five: an ordinary red")
+        self.assertEqual(self.look([("Live sites", runs_of(*["failure"] * 5, "success"))], ever_green=A.Answer.YES), ["opened Live sites: stayed-red"])
         (entry,) = self.entries()
         self.assertIn("STAYED RED", entry["verdict"])
 
     def test_a_green_one_raises_nothing(self):
-        self.assertEqual(self.look([("Live sites", runs_of("success", "failure", "failure", "failure", "failure", "failure"))], ever_green=True), [])
+        self.assertEqual(self.look([("Live sites", runs_of("success", "failure", "failure", "failure", "failure", "failure"))], ever_green=A.Answer.YES), [])
         self.assertEqual((self.items(), self.entries()), ([], []))
 
     def test_a_never_green_item_that_turned_stayed_red_is_replaced_by_one_of_the_new_kind(self):
         self.look([("Live sites", runs_of("failure", "failure", "failure"))])
-        acts = self.look([("Live sites", runs_of(*["failure"] * 5, "success"))], ever_green=True)
+        acts = self.look([("Live sites", runs_of(*["failure"] * 5, "success"))], ever_green=A.Answer.YES)
         self.assertEqual(acts, ["cleared Live sites: is now stayed-red", "opened Live sites: stayed-red"])
         self.assertEqual([i["data"]["kind"] for i in self.items()], ["stayed-red"])
 

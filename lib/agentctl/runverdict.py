@@ -54,24 +54,24 @@ def _takes_ended(o_r: Any, run_id: Any, head: str, takes: Any, tail: Any) -> tup
     return True, not bad and bool(takes), "\n".join(lines)
 
 
-def _measure_verdict(o_r: Any, run_id: Any, d: Any, head: str, tail: Any) -> tuple[bool, bool | None, str]:
-    """(done, ok, text) of a measure run: done once its takes rows ended (Identity takes names its rows
-    `leg (<cc>) / takes (<cc>)`: the job's own name (job_inner) after the caller's)."""
+def _measure_verdict(o_r: Any, run_id: Any, d: Any, head: str, tail: Any) -> tuple[bool, bool, str]:
+    """(done, ok, text) of a measure run (ok is False until done): done once its takes rows ended (Identity takes names
+    its rows `leg (<cc>) / takes (<cc>)`: the job's own name (job_inner) after the caller's)."""
     takes = [j for j in d.get("jobs") or [] if job_inner(j.get("name", "")).startswith("takes")]
     if d.get("status") == "completed" or (takes and all(j.get("status") == "completed" for j in takes)):
         return _takes_ended(o_r, run_id, head, takes, tail)
     n_done = sum(1 for j in takes if j.get("status") == "completed")
-    return False, None, f"{head}: {d.get('status')} (takes rows {n_done}/{len(takes)} ended)"
+    return False, False, f"{head}: {d.get('status')} (takes rows {n_done}/{len(takes)} ended)"
 
 
-def run_verdict(o_r: Any, run_id: Any, until: str = "done", tail: Any = 0) -> tuple[bool, bool | None, str]:
+def run_verdict(o_r: Any, run_id: Any, until: str = "done", tail: Any = 0) -> tuple[bool, bool, str]:
     """(done, ok, text) for a CI run. until=landable: a measure run is done once its takes rows ended."""
     d = gh_json(o_r, "run", "view", str(run_id), "--json", "status,conclusion,jobs,workflowName,headBranch")
     head = f"run {o_r}#{run_id}"
     if until == "landable" and is_measure_run(d):
         return _measure_verdict(o_r, run_id, d, head, tail)
     if d.get("status") != "completed":
-        return False, None, f"{head}: {d.get('status')}"
+        return False, False, f"{head}: {d.get('status')}"
     concl = d.get("conclusion") or "unknown"
     failedj = [j for j in d.get("jobs") or [] if j.get("conclusion") in ("failure", "cancelled", "timed_out")]
     failed = [j["name"] for j in failedj]
@@ -79,16 +79,16 @@ def run_verdict(o_r: Any, run_id: Any, until: str = "done", tail: Any = 0) -> tu
     return True, concl in ("success", "skipped", "neutral"), "\n".join([line] + failure_detail(o_r, run_id, failedj, tail))
 
 
-def file_verdict(path: str, contains: str | None) -> tuple[bool, bool | None, str]:
+def file_verdict(path: str, contains: str | None) -> tuple[bool, bool, str]:
     if not os.path.exists(path):
-        return False, None, f"file {path}: absent"
+        return False, False, f"file {path}: absent"
     if contains:
         try:
             with open(path, errors="replace") as f:
                 if not re.search(contains, f.read(), re.M):
-                    return False, None, f"file {path}: present, no match for {contains!r}"
+                    return False, False, f"file {path}: present, no match for {contains!r}"
         except OSError as e:
-            return False, None, f"file {path}: unreadable ({e})"
+            return False, False, f"file {path}: unreadable ({e})"
     st = os.stat(path)
     when = dt.datetime.fromtimestamp(st.st_mtime, dt.timezone.utc).strftime("%H:%M:%SZ")
     return True, True, f"file {path}: present ({st.st_size} bytes, mtime {when})"

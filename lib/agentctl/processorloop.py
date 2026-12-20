@@ -2,6 +2,7 @@
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
 import os
+from enum import Enum
 from typing import Any, Callable, Sequence
 from agentctl.statefile import write_json
 from agentctl.tickknobs import knob_step_join, knob_tick
@@ -37,7 +38,7 @@ class ProcessorLoop:
             restart_if_changed(self.restarts, [self.own], self.argv, inbox=self.inbox)  # never under a step still at work in its thread (a push, say)
         failed = False
         for name, step in self.steps:
-            failed = run_step(name, step, self.threads, self.step_errors) is False or failed
+            failed = run_step(name, step, self.threads, self.step_errors) is StepOutcome.FAILED or failed
             write_beat("processor")
             sd_notify("WATCHDOG=1")  # each bounded step is progress: systemd's WatchdogSec never cuts a long tick
         return failed
@@ -90,9 +91,14 @@ TICK_STOP = [False]  # set by SIGTERM in `agentctl tick`: the loop returns betwe
 ROUND_ERRORS_MAX = 3
 
 
-def run_step(name: str, step: Callable[[], Any], threads: dict[str, Any], errors: dict[str, Any]) -> bool | None:
-    """One tick step, bounded (see above). True: done; False: it failed (now or, still running before, since);
-    None: still running in its thread. threads and errors: the process's bounded threads and the steps' last errors
+class StepOutcome(Enum):
+    DONE = "done"
+    FAILED = "failed"  # now or, still running before, since
+    STILL_RUNNING = "still running"  # in its thread
+
+
+def run_step(name: str, step: Callable[[], Any], threads: dict[str, Any], errors: dict[str, Any]) -> StepOutcome:
+    """One tick step, bounded (see above): DONE, FAILED, or STILL_RUNNING. threads and errors: the process's bounded threads and the steps' last errors
     (Caches.bounded, Caches.step_errors)."""
     def work():
         try:
@@ -104,19 +110,19 @@ def run_step(name: str, step: Callable[[], Any], threads: dict[str, Any], errors
             errors[name] = str(e).replace("agentctl: ", "")[:200]
     t = threads.get(f"step:{name}")
     if t and t.is_alive():
-        return None
+        return StepOutcome.STILL_RUNNING
     if errors.get(name):  # it failed after the tick stopped waiting for it
         step_failed(name, errors.pop(name))
     if not run_bounded(f"step:{name}", work, knob_step_join(), threads):
         print_error(f"{name}: still running after {knob_step_join():.0f} s; the tick goes on (it ends "
             "in its own thread)")
-        return None
+        return StepOutcome.STILL_RUNNING
     why = errors.pop(name, None)
 
     if why:
         step_failed(name, why)
-        return False
-    return True
+        return StepOutcome.FAILED
+    return StepOutcome.DONE
 
 
 STEP_NO_TOKEN = "no token"

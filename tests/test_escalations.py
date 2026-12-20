@@ -49,7 +49,7 @@ class FakeLauncher:
         return {"session": sid, "worktree": f"{repo}-wt-escalation-{len(self.starts)}"}, f"session {sid}"
 
     def session_over(self, session):
-        return self.state.get(session, True)
+        return A.Answer.of(self.state.get(session, True))
 
     def stop(self, session):
         self.stopped.append(session)

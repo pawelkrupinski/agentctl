@@ -12,6 +12,7 @@
 
 import re
 from typing import Callable, Iterable, Optional
+from agentctl.answer import Answer
 from agentctl.checkcoverage import coverage_key
 from agentctl.checklog import CheckLog
 from agentctl.checkrecord import CHECK_REDS, CheckRec
@@ -54,14 +55,15 @@ def _within(red: CheckRec, later: CheckRec) -> bool:
     return float(later.get("start") or 0) - float(red.get("end") or 0) < FOLLOWUP_WINDOW
 
 
-def _same_tree(a: Optional[str], b: Optional[str], trees: Callable[[str], Optional[str]]) -> Optional[bool]:
-    """Both commits have the same git tree; None while either's tree is not known yet (a record with no sha has no tree)."""
+def _same_tree(a: Optional[str], b: Optional[str], trees: Callable[[str], Optional[str]]) -> Answer:
+    """Whether both commits have the same git tree; UNKNOWN while either's tree is not known yet (a record with no sha
+    has no tree: NO)."""
     if not a or not b:
-        return False
+        return Answer.NO
     ta, tb = trees(a), trees(b)
     if ta is None or tb is None:
-        return None
-    return ta != TREE_GONE and ta == tb
+        return Answer.UNKNOWN
+    return Answer.of(ta != TREE_GONE and ta == tb)
 
 
 def followup_of(rows: list[CheckRec], i: int, now: float, paths_between: Callable[[str, str], Optional[list[str]]],
@@ -73,9 +75,9 @@ def followup_of(rows: list[CheckRec], i: int, now: float, paths_between: Callabl
     nxt = _later_pass(rows, i, False)
     if nxt:
         same = _same_tree(rows[i].get("sha"), nxt.get("sha"), trees)
-        if same is None:
+        if same is Answer.UNKNOWN:
             return None
-        if same:
+        if same is Answer.YES:
             return "cleared", nxt.get("sha"), "tree"
         paths = paths_between(str(rows[i].get("sha")), str(nxt.get("sha")))
         return ("fix_bookkeeping" if bookkeeping_only(paths) else "fix_code"), nxt.get("sha"), None

@@ -3,6 +3,7 @@
 
 import re
 from typing import Any, Optional
+from agentctl.answer import Answer
 from agentctl.escalationtable import EscalationRoute
 from agentctl.core import SHORT
 from agentctl.procs import socket_host
@@ -63,14 +64,14 @@ class SessionLauncher:
             return None, f"`claude --bg` {why}"
         return {"session": bid, "worktree": wt, "label": label}, f"session '{label}' in {wt}"
 
-    def session_over(self, session: str) -> Optional[bool]:
-        """True when the session's turn is over (ended, or no longer listed), False while it works, None when
+    def session_over(self, session: str) -> Answer:
+        """YES when the session's turn is over (ended, or no longer listed), NO while it works, UNKNOWN when
         `claude agents` cannot be read."""
         cli = claude_cli()
         row = bg_session(cli, session) if cli else {}
         if row == {}:
-            return None
-        return row is None or bg_ended(row)
+            return Answer.UNKNOWN
+        return Answer.of(row is None or bg_ended(row))
 
     def stop(self, session: str) -> None:
         cli = claude_cli()

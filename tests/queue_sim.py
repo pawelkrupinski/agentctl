@@ -2189,7 +2189,7 @@ class SimEscalations:
 
     def session_over(self, session):
         x = self.sessions.get(session)
-        return True if x is None else x["over"]
+        return A.Answer.of(True if x is None else x["over"])
 
     def stop(self, session):
         x = self.sessions.get(session)

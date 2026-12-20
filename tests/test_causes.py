@@ -116,8 +116,8 @@ class ProcessActorTest(unittest.TestCase):
         self.assertEqual(A.process_actor(["tick"], {}), "reconciler")
         self.assertEqual(A.process_actor(["land"], {"AGENTCTL_AGENT_NAME": "red-fixer-9"}), "agent:red-fixer-9")
         self.assertEqual(A.process_actor(["land"], {"CLAUDE_CODE_SESSION_ID": "abc"}), "session:abc")
-        self.assertEqual(A.process_actor(["red"], {}, interactive=True), "owner")
-        self.assertEqual(A.process_actor(["red"], {}, interactive=False), "cli:red")
+        self.assertEqual(A.process_actor(["red"], {}, on_a_terminal=lambda: True), "owner")
+        self.assertEqual(A.process_actor(["red"], {}, on_a_terminal=lambda: False), "cli:red")
 
 
 class RejectCauseTest(unittest.TestCase):

@@ -23,6 +23,7 @@
 # composition root; the tests pass a fake one.
 
 from typing import Any, Callable, Optional, Protocol
+from agentctl.answer import Answer
 from agentctl.escalationtable import (
     ESCALATION_FIXERS, RETRY_BACKOFF, TO_AGENT, EscalationRoute, crash_loop_hold, escalation_kind, escalation_offer_item,
     escalation_route, fixer_at_work, record_of)
@@ -54,7 +55,7 @@ class EscalationLauncher(Protocol):
     def start(self, route: EscalationRoute, kind: str, condition: dict[str, Any], prompt: str,
               repo: str) -> tuple[Optional[dict[str, Any]], str]: ...
 
-    def session_over(self, session: str) -> Optional[bool]: ...
+    def session_over(self, session: str) -> Answer: ...
 
     def stop(self, session: str) -> None: ...
 
@@ -136,11 +137,11 @@ def watched(row: Optional[dict[str, Any]], t: float, host: str) -> Optional[tupl
 
 def watch_one(store: Any, t: float, launcher: EscalationLauncher, conditions: dict[str, Any], row: dict[str, Any],
               m: dict[str, Any], live: bool) -> Optional[str]:
-    over = launcher.session_over(m["session"]) if live and m.get("session") and m["condition"] in conditions else None
+    over = launcher.session_over(m["session"]) if live and m.get("session") and m["condition"] in conditions else Answer.UNKNOWN
     ended = try_ended(t, conditions, m, live, over)
     if ended:
         return end_try(store, t, launcher, row, m, *ended)
-    if over is False:
+    if over is Answer.NO:
         store.renew(row["name"], row["epoch"], row["secret"], f"working {int(t // 60)}", LEASE_TTL)
         if not m.get("taken"):
             taken(store, t, row, m)
@@ -148,7 +149,7 @@ def watch_one(store: Any, t: float, launcher: EscalationLauncher, conditions: di
 
 
 def try_ended(t: float, conditions: dict[str, Any], m: dict[str, Any], live: bool,
-              over: Optional[bool]) -> Optional[tuple[str, str]]:
+              over: Answer) -> Optional[tuple[str, str]]:
     """(outcome, why) when the try is over -- its condition closed, its lease lapsed, its wall time spent, its session
     ended (over: its session's state) -- else None (at work, or `claude agents` unreadable: no verdict)."""
     if m["condition"] not in conditions:
@@ -157,7 +158,7 @@ def try_ended(t: float, conditions: dict[str, Any], m: dict[str, Any], live: boo
         return "LAPSED", "its lease lapsed with the condition open"
     if t - float(m.get("started") or t) >= float(m.get("runtime") or 0):
         return "TIMED OUT", f"its {int(m['runtime']) // 60} min wall time is spent"
-    if not m.get("session") or over:
+    if not m.get("session") or over is Answer.YES:
         return "ENDED", "its session ended with the condition still open"
     return None
 

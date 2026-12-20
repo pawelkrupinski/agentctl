@@ -96,7 +96,7 @@ def run(script):
         if name == "alpha":
             first["fail"] = next(rounds, False)
         log.append(f"run_step {name}")
-        return False if first["fail"] and name == "alpha" else None
+        return A.StepOutcome.FAILED if first["fail"] and name == "alpha" else A.StepOutcome.STILL_RUNNING
 
     alive = [type("T", (), {"is_alive": lambda self: script.get("busy", False)})()]
     patches = {

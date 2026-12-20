@@ -3,6 +3,7 @@
 
 from dataclasses import dataclass
 from typing import Any, Callable, Mapping
+from agentctl.answer import Answer
 from agentctl.statemachines import ARCHIVE, MACHINES, StaleVersion, StateSpec, TerminalState
 from agentctl.ciwhy import decided_runs
 from agentctl.clock import Clock
@@ -53,9 +54,9 @@ class Finding:
     latest: Mapping[str, Any]
 
 
-def _kind(decided: list[dict[str, Any]], first: str, ever_green: bool | None, now: float) -> str | None:
+def _kind(decided: list[dict[str, Any]], first: str, ever_green: Answer, now: float) -> str | None:
     """Which finding the decided runs (newest first, the newest red) amount to, or None."""
-    if ever_green is False:  # none of its runs ever succeeded
+    if ever_green is Answer.NO:  # none of its runs ever succeeded
         first_at = iso_epoch(first)
         old = first_at is not None and now - first_at > NEVER_GREEN_DAYS * 86400
         return NEVER_GREEN if len(decided) >= NEVER_GREEN_RUNS or old else None
@@ -63,7 +64,7 @@ def _kind(decided: list[dict[str, Any]], first: str, ever_green: bool | None, no
     return STAYED_RED if len(streak) == STAYED_RED_RUNS and all(r.get("conclusion") in RED_CONCLUSIONS for r in streak) else None
 
 
-def decide_scheduled(name: str, file: str, runs: list[dict[str, Any]], ever_green: bool | None, now: float) -> Finding | None:
+def decide_scheduled(name: str, file: str, runs: list[dict[str, Any]], ever_green: Answer, now: float) -> Finding | None:
     """The finding for one scheduled workflow's runs on main (newest first), or None (green now, too few runs, or its
     ever-green history unread: nothing is said on an unknown). Pure."""
     decided = decided_runs(runs)
@@ -118,7 +119,7 @@ def _open(store: Any, f: Finding, text: str, now: float, inbox: InboxSink) -> st
 
 
 def _findings(outside: list[dict[str, Any]], flows: Mapping[str, str], now: float,
-              ever_green: Callable[[str, list[dict[str, Any]]], bool | None]) -> tuple[dict[str, Finding], set[str]]:
+              ever_green: Callable[[str, list[dict[str, Any]]], Answer]) -> tuple[dict[str, Finding], set[str]]:
     """({file: finding}, the files whose ever-green history was unread): each scheduled workflow of the snapshot's rows decided."""
     findings: dict[str, Finding] = {}
     unread: set[str] = set()
@@ -130,13 +131,13 @@ def _findings(outside: list[dict[str, Any]], flows: Mapping[str, str], now: floa
         found = decide_scheduled(g["name"], file, runs, green, now)
         if found:
             findings[file] = found
-        elif green is None:
+        elif green is Answer.UNKNOWN:
             unread.add(file)
     return findings, unread
 
 
 def scheduled_health_pass(store: Any, o_r: str, outside: list[dict[str, Any]] | None, flows: Mapping[str, str], now: float, *,
-                          ever_green: Callable[[str, list[dict[str, Any]]], bool | None],
+                          ever_green: Callable[[str, list[dict[str, Any]]], Answer],
                           verdict_of: Callable[[dict[str, Any]], str], inbox: InboxSink) -> list[str]:
     """One look at the scheduled workflows: `outside` is the snapshot's rows (name, runs: the workflows outside the gate
     whose newest decided run is red, with their listed runs; None: the snapshot's list was unread -- nothing opens or

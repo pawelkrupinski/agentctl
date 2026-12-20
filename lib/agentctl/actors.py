@@ -6,16 +6,17 @@
 # the server's), a dispatched agent by its name, a Claude session by its id, the owner at a terminal, else the command.
 
 import os
-from typing import Mapping, Sequence
+from typing import Callable, Mapping, Sequence
 
 from agentctl.fixerrecords import agent_name
 
 RECONCILER_COMMANDS = ("tick", "maintain", "watchdog", "sweep")
 
 
-def process_actor(argv: Sequence[str], env: Mapping[str, str] | None = None, interactive: bool | None = None) -> str:
+def process_actor(argv: Sequence[str], env: Mapping[str, str] | None = None,
+                  on_a_terminal: Callable[[], bool] | None = None) -> str:
     """This process's actor: `reconciler` (a loop of ticks), `agent:<name>`, `session:<id>`, `owner` (a terminal and
-    no session), else `cli:<command>`."""
+    no session), else `cli:<command>`. `on_a_terminal`: the terminal probe (the process's own stdin by default)."""
     env = os.environ if env is None else env
     cmd = argv[0] if argv else ""
     if cmd in RECONCILER_COMMANDS or list(argv[:2]) == ["waiting", "run"]:
@@ -23,8 +24,7 @@ def process_actor(argv: Sequence[str], env: Mapping[str, str] | None = None, int
     named = _named_actor(env)
     if named:
         return named
-    on_terminal = interactive if interactive is not None else _on_a_terminal()
-    return "owner" if on_terminal else f"cli:{cmd or '?'}"
+    return "owner" if (on_a_terminal or _on_a_terminal)() else f"cli:{cmd or '?'}"
 
 
 def _named_actor(env: Mapping[str, str]) -> str | None:

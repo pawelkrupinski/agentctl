@@ -371,9 +371,9 @@ class TokenSaidOnTransitionTest(unittest.TestCase):
     def test_a_step_without_token_is_quiet(self):
         def step():
             raise A.NoToken("agentctl: could not read the movies AGENTCTL_STORE_TOKEN (test)")
-        self.assertFalse(A.run_step("t-notoken", step, {}, {}))
+        self.assertIs(A.run_step("t-notoken", step, {}, {}), A.StepOutcome.FAILED)
         self.assertEqual(self.lines(), [])
-        self.assertFalse(A.run_step("t-other", lambda: 1 / 0, {}, {}))
+        self.assertIs(A.run_step("t-other", lambda: 1 / 0, {}, {}), A.StepOutcome.FAILED)
         self.assertEqual(len(self.lines()), 1)
         self.assertIn("t-other failed", self.lines()[0])
 

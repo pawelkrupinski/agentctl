@@ -3,6 +3,7 @@
 
 import json
 from typing import Any
+from agentctl.answer import Answer
 from agentctl.statemachines import is_terminal
 from agentctl.redknobs import knob_ever_green_recheck
 from agentctl.core import attempt, print_error
@@ -101,23 +102,23 @@ def _completed_green(runs: Any) -> Any:
 
 
 def workflow_ever_green(store, o_r, workflow, runs, now_: float, *, ci_runs, clock, never_green_at):
-    """True when workflow has had a green run on main, False when GitHub says it never had, None when unread."""
+    """YES when workflow has had a green run on main, NO when GitHub says it never had, UNKNOWN when unread."""
     t = now_
     if workflow in (ever_green_record(store).get(o_r) or {}).get("flows", {}):
-        return True
+        return Answer.YES
     green = _completed_green(runs)
     if not green:
         if _never_green_recently(never_green_at, (o_r, workflow), t):
-            return False
+            return Answer.NO
         # SystemExit: NoToken
         green = attempt(lambda: newest_green_main(o_r, workflow, runs=ci_runs), _UNREAD, catch=(Exception, SystemExit))
         if green is _UNREAD:
-            return None
+            return Answer.UNKNOWN
     if not green:
         never_green_at[(o_r, workflow)] = t
-        return False
+        return Answer.NO
     ever_green_note(store, o_r, workflow, green.get("databaseId"))
-    return True
+    return Answer.YES
 
 
 def _never_green_recently(never_green_at: dict[Any, Any], key: tuple[str, ...], t: float) -> bool:
@@ -140,59 +141,59 @@ def _job_candidate_runs(o_r: Any, workflow: Any, runs: Any, *, ci_runs: CiRuns) 
     return cands
 
 
-def _job_green_in_runs(store: Any, o_r: Any, workflow: Any, job: Any, cands: list[Any], *, ci_runs: CiRuns) -> bool | None:
-    """True when a run of cands has job green (every green job found is noted), None when a green run could not be read
-    (its jobs may hold this one), False when none of them has it."""
+def _job_green_in_runs(store: Any, o_r: Any, workflow: Any, job: Any, cands: list[Any], *, ci_runs: CiRuns) -> Answer:
+    """YES when a run of cands has job green (every green job found is noted), UNKNOWN when a green run could not be read
+    (its jobs may hold this one), NO when none of them has it."""
     for r in cands:
         rid = r.get("databaseId")
         try:
             jobs = decided_run_jobs(o_r, rid, runs=ci_runs)
         except (Exception, SystemExit):
             if r.get("conclusion") == "success":
-                return None
+                return Answer.UNKNOWN
             continue
         greens = green_job_names(jobs)
         if greens:
             ever_green_note(store, o_r, workflow, rid, greens)
         if any(job_matches(g, job) for g in greens):
-            return True
-    return False
+            return Answer.YES
+    return Answer.NO
 
 
-def _job_green_in_history(store: Any, o_r: Any, workflow: Any, job: Any, read: list[Any], *, ci_runs: CiRuns) -> bool | None:
-    """The look back: True when a green run of workflow on main beyond `read` (the runs already read) has job green,
-    None when the listing or a green run's jobs could not be read, False when none of the bounded history has it."""
+def _job_green_in_history(store: Any, o_r: Any, workflow: Any, job: Any, read: list[Any], *, ci_runs: CiRuns) -> Answer:
+    """The look back: YES when a green run of workflow on main beyond `read` (the runs already read) has job green,
+    UNKNOWN when the listing or a green run's jobs could not be read, NO when none of the bounded history has it."""
     try:
         listed = ci_runs.main_runs(o_r, _main_wfile(o_r, workflow), EVER_GREEN_LOOKBACK_LISTED, status="success",
                                    fresh_for=knob_ever_green_recheck())
     except (Exception, SystemExit):
-        return None
+        return Answer.UNKNOWN
     done = {r.get("databaseId") for r in read}
     older = [r for r in listed if r.get("conclusion") == "success" and r.get("databaseId") not in done]
     return _job_green_in_runs(store, o_r, workflow, job, older[:EVER_GREEN_LOOKBACK_READS], ci_runs=ci_runs)
 
 
-def _job_green_in_window_or_history(store: Any, o_r: Any, workflow: Any, job: Any, cands: list[Any], *, ci_runs: CiRuns) -> bool | None:
+def _job_green_in_window_or_history(store: Any, o_r: Any, workflow: Any, job: Any, cands: list[Any], *, ci_runs: CiRuns) -> Answer:
     """_job_green_in_runs over the window's candidates, then, when they hold no green of the job, over the look back."""
     seen = _job_green_in_runs(store, o_r, workflow, job, cands, ci_runs=ci_runs)
-    return _job_green_in_history(store, o_r, workflow, job, cands, ci_runs=ci_runs) if seen is False else seen
+    return _job_green_in_history(store, o_r, workflow, job, cands, ci_runs=ci_runs) if seen is Answer.NO else seen
 
 
 def job_ever_green(store, o_r, workflow, job, runs, now_: float, *, ci_runs, clock, never_green_at):
-    """True when job of (ever green) workflow concluded success in a run on main; False when it did in none of the runs
+    """YES when job of (ever green) workflow concluded success in a run on main; NO when it did in none of the runs
     read -- the snapshot's window, then the bounded look back through the workflow's green runs (a skipped job there is
-    no evidence) --, every green one read; None (unknown, tracked) otherwise."""
+    no evidence) --, every green one read; UNKNOWN (tracked) otherwise."""
     t = now_
     known = ((ever_green_record(store).get(o_r) or {}).get("jobs") or {}).get(workflow) or {}
     if any(job_matches(k, job) for k in known):
-        return True
+        return Answer.YES
     if _never_green_recently(never_green_at, (o_r, workflow, job), t):
-        return False
+        return Answer.NO
     cands = _job_candidate_runs(o_r, workflow, runs, ci_runs=ci_runs)
     if not _has_success(cands):
-        return None  # no green run to read its jobs from: unknown, tracked
+        return Answer.UNKNOWN  # no green run to read its jobs from: unknown, tracked
     seen = _job_green_in_window_or_history(store, o_r, workflow, job, cands, ci_runs=ci_runs)
-    if seen is False:
+    if seen is Answer.NO:
         never_green_at[(o_r, workflow, job)] = t
     return seen
 
@@ -200,7 +201,7 @@ def job_ever_green(store, o_r, workflow, job, runs, now_: float, *, ci_runs, clo
 def _never_green_jobs(store: Any, o_r: Any, ob: Any, wf: Any, runs: Any, now_: Any, *, ci_runs: CiRuns, clock: Any, never_green_at: dict[Any, Any]) -> Any:
     """Why a gate or outside red is untracked when every one of its jobs never passed on main, or None."""
     jobs = [j for j in ob.get("jobs") or [ob.get("job")] if j and j not in ("?", "infra", "stuck")]
-    if jobs and all(job_ever_green(store, o_r, wf, j, runs, now_, ci_runs=ci_runs, clock=clock, never_green_at=never_green_at) is False for j in jobs):
+    if jobs and all(job_ever_green(store, o_r, wf, j, runs, now_, ci_runs=ci_runs, clock=clock, never_green_at=never_green_at) is Answer.NO for j in jobs):
         return f"never green: {', '.join(jobs)} of {wf} never passed on main"
     return None
 
@@ -212,9 +213,9 @@ def red_never_green(store, o_r, ob, now_: float, *, ci_runs, clock, never_green_
         return None
     wf, runs = ob["workflow"], ob.get("runs_list") or []
     g = workflow_ever_green(store, o_r, wf, runs, now_, ci_runs=ci_runs, clock=clock, never_green_at=never_green_at)
-    if g is False:
+    if g is Answer.NO:
         return f"never green: {wf} has had no green run on main"
-    if g is None or ob.get("red_kind") not in ("gate", "outside"):
+    if g is Answer.UNKNOWN or ob.get("red_kind") not in ("gate", "outside"):
         return None
     return _never_green_jobs(store, o_r, ob, wf, runs, now_, ci_runs=ci_runs, clock=clock, never_green_at=never_green_at)
 
