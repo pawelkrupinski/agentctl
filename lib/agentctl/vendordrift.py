@@ -24,6 +24,7 @@ import os
 import subprocess
 from typing import Any, Callable
 
+from agentctl.answer import CannotTell, Answer
 from agentctl.core import print_error, pid_alive, run_cmd, spawn_detached
 from agentctl.repos import bin_repo
 from agentctl.statefile import read_json_file, unlink_file, write_json
@@ -39,13 +40,13 @@ WAITING = "waiting:"     # devtools/vendorsync.py's verdict when the movies chec
 DONE_GRACE = 15 * 60     # s after a pushed sync for ~/bin's checkout to take it before "drift persists" is a failure
 
 
-def probe_vendor_drift(a: dict[str, Any]) -> tuple[bool | None, str]:
+def probe_vendor_drift(a: dict[str, Any]) -> tuple[bool, str]:
     """No vendored copy has drifted from the movies checkout (`devtools/vendor.py drift` in the agentctl checkout a["root"]):
     True when none has, False naming the drifted files, None when the check itself cannot run."""
     root = a["root"]
     r = run_cmd(["python3", os.path.join(root, "devtools", "vendor.py"), "drift"], timeout=60, cwd=root)
     if r.returncode not in (0, 1):
-        return None, f"vendor.py drift: exit {r.returncode}: {r.stderr.strip()[-120:]}"
+        raise CannotTell(f"vendor.py drift: exit {r.returncode}: {r.stderr.strip()[-120:]}")
     return r.returncode == 0, "; ".join(x.strip() for x in r.stdout.splitlines() if x.strip())[:280]
 
 
@@ -114,7 +115,7 @@ def vendor_drift_auto(root: str, result_path: str, clock: Callable[[], float]) -
     return AutoSync(bin_repo() or root, result_path, clock)
 
 
-def vendor_drift_step(store: Any, check: Callable[[dict[str, Any]], tuple[bool | None, str]], clock: Callable[[], float], root: str,
+def vendor_drift_step(store: Any, check: Callable[[dict[str, Any]], tuple[bool, str]], clock: Callable[[], float], root: str,
                       auto: AutoSync, *, inbox: InboxSink) -> None:
     """The sync loop's look, at most every CHECK_EVERY s: while a vendored copy trails the movies checkout it first runs the
     mechanical sync (`auto`, once per drift), and only when that FAILED is the VENDOR_DRIFT condition open (once; refreshed
@@ -124,8 +125,8 @@ def vendor_drift_step(store: Any, check: Callable[[dict[str, Any]], tuple[bool |
         return
     store.meta_set(MARK, str(now))
     probe = run_probe(check, {"root": root})
-    if probe.ok is not False:
-        if probe.ok:
+    if probe.ok is not Answer.NO:
+        if probe.ok is Answer.YES:
             auto.reset()  # no drift: the next one gets its own automatic sync
         return
     state, why = auto.state()

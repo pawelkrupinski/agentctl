@@ -132,13 +132,13 @@ class HealTest(unittest.TestCase):
 
     def test_a_healthy_clone_probes_ok(self):
         r = A.run_probe(A.probe_clone_health, {"repo": self.repo})
-        self.assertTrue(r.ok, r.detail)
+        self.assertIs(r.ok, A.Answer.YES, r.detail)
 
     def test_a_corrupt_fetch_marks_the_clone_and_the_tick_repairs_it_keeping_one_broken_copy(self):
         older = f"{self.repo}.broken-20261001-000000"
         os.makedirs(older)
         corrupt(self.repo)
-        self.assertFalse(A.run_probe(A.probe_clone_health, {"repo": self.repo}).ok)
+        self.assertIs(A.run_probe(A.probe_clone_health, {"repo": self.repo}).ok, A.Answer.NO)
         real_git = A.git
 
         def failing_fetch(repo, *args, **k):  # what ci-runner's fetch said, all day
@@ -157,7 +157,7 @@ class HealTest(unittest.TestCase):
         line = A.clone_heal_tick(self.repo, self.store, registry(A), self.ran_at, inbox=case_context().inbox)
         self.assertIn("re-cloned and swapped in", line)
         self.assertTrue(A.clone_verify(self.repo)[0])
-        self.assertTrue(A.run_probe(A.probe_clone_health, {"repo": self.repo}).ok)
+        self.assertIs(A.run_probe(A.probe_clone_health, {"repo": self.repo}).ok, A.Answer.YES)
         broken = [p for p in os.listdir(os.path.dirname(self.repo)) if p.startswith("movies.broken-")]
         self.assertEqual(len(broken), 1)  # the older one went after the swap
         self.assertNotEqual(os.path.join(os.path.dirname(self.repo), broken[0]), older)
@@ -173,7 +173,7 @@ class HealTest(unittest.TestCase):
         ok, why = A.fetch_main(self.repo)
         self.assertFalse(ok)
         self.assertFalse(os.path.exists(A.clone_side(self.repo, "suspect.json")))
-        self.assertIsNone(A.run_probe(A.probe_clone_health, {"repo": self.repo}).ok)  # cannot tell: never a repair
+        self.assertIs(A.run_probe(A.probe_clone_health, {"repo": self.repo}).ok, A.Answer.UNKNOWN)  # cannot tell: never a repair
 
     def test_a_suspect_mark_on_a_healthy_clone_just_goes(self):
         A.write_json(A.clone_side(self.repo, "suspect.json"), {"at": 1, "error": "Could not read 409b8bb3c1"})
@@ -244,7 +244,7 @@ class HealTest(unittest.TestCase):
                     self.assertIs(nested, A.CloneHold.HELD)
                 r = A.run_probe(partial(A.probe_clone_health, holding=holding), {"repo": self.repo})
                 self.assertEqual((r.kind, r.args), ("clone_health", {"repo": self.repo}))  # the hold is never stored
-                self.assertTrue(r.ok, r.detail)
+                self.assertIs(r.ok, A.Answer.YES, r.detail)
             finally:
                 done.set()
                 t.join(10)
@@ -265,7 +265,7 @@ class RequeueLoopTest(unittest.TestCase):
         self.saved = A.wlog, A.open_condition
         A.wlog = lambda d_, m: None
         # open_condition's own rule: no condition while its probe passes (nothing is wrong now)
-        A.open_condition = lambda kind, text, probe, acts, **kw: None if probe.ok else \
+        A.open_condition = lambda kind, text, probe, acts, **kw: None if probe.ok is A.Answer.YES else \
             self.opened.append((kind, text, probe, kw)) or {"key": kw.get("key")}
         self.e = {"id": "e1", "seq": 1, "status": "checking", "worktree": "/w", "head": "a" * 40}
         A.ChangeRecords(self.st, self.d).save(self.e)
@@ -324,29 +324,29 @@ class RequeueLoopTest(unittest.TestCase):
         self.again("its checks stalled (on ci-runner: fatal: could not read Username)", repo=self.d)
         since = self.opened[0][2].args["since"]
         got = self.credential_probe(since)
-        self.assertFalse(got.ok, got.detail)
+        self.assertIs(got.ok, A.Answer.NO, got.detail)
         self.assertIn("1 change(s) wait", got.detail)
         recs = A.ChangeRecords(self.st, self.d)
         e = recs.get("e1")
         recs.save({**e, "remote": {"pushed_at": since - 5}})
-        self.assertFalse(self.credential_probe(since).ok, "a push before the condition opened says nothing")
+        self.assertIs(self.credential_probe(since).ok, A.Answer.NO, "a push before the condition opened says nothing")
         recs.save({**e, "remote": {"pushed_at": since + 5}})
         got = self.credential_probe(since)
-        self.assertTrue(got.ok, got.detail)
+        self.assertIs(got.ok, A.Answer.YES, got.detail)
         self.assertIn("push succeeded", got.detail)
 
     def test_the_credential_condition_clears_when_no_change_waits_on_it(self):
         self.again("its checks stalled (on ci-runner: fatal: could not read Username)", repo=self.d)
         since = self.opened[0][2].args["since"]
         A.set_change(self.st, self.d, A.ChangeRecords(self.st, self.d).get("e1"), "rejected", cause="check-failed-test")
-        self.assertTrue(self.credential_probe(since).ok)
+        self.assertIs(self.credential_probe(since).ok, A.Answer.YES)
 
     def test_the_credential_condition_is_read_only_where_the_push_failed(self):
         self.again("its checks stalled (on ci-runner: fatal: could not read Username)", repo=self.d)
         args = self.opened[0][2].args
         self.assertEqual(args["host"], A.host_role())
         got = A.run_probe(partial(A.probe_push_credential, st=self.st), {**args, "host": "elsewhere"})
-        self.assertIsNone(got.ok, "another host cannot tell")
+        self.assertIs(got.ok, A.Answer.UNKNOWN, "another host cannot tell")
 
     def test_a_credential_github_refuses_opens_the_same_one_condition(self):
         self.again("its checks stalled (on ci-runner: fatal: Authentication failed for 'https://github.com/o/r/')",
@@ -376,10 +376,10 @@ class RequeueLoopTest(unittest.TestCase):
         for _ in range(3):
             self.again("its checks stalled (sbt)")
         args = self.opened[0][2].args
-        self.assertFalse(A.run_probe(partial(A.probe_infra_requeue, st=self.st), args).ok)  # checking, the same reason: still stuck
+        self.assertIs(A.run_probe(partial(A.probe_infra_requeue, st=self.st), args).ok, A.Answer.NO)  # checking, the same reason: still stuck
         A.set_change(self.st, self.d, {**A.ChangeRecords(self.st, self.d).get("e1"), "infra_reason": None}, "checked",
                      cause="check-passed")
-        self.assertTrue(A.run_probe(partial(A.probe_infra_requeue, st=self.st), args).ok)
+        self.assertIs(A.run_probe(partial(A.probe_infra_requeue, st=self.st), args).ok, A.Answer.YES)
 
     def test_a_checks_fetch_of_main_failing_says_why(self):
         saved = A.precheck_hook, A.fetch_main

@@ -2,6 +2,7 @@
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
 from typing import Any
+from agentctl.answer import CannotTell
 from agentctl.core import host_role
 from agentctl.cistate import state_read
 from agentctl.tunnel import tunnel_ports
@@ -22,7 +23,7 @@ def inv_wu(clock: Any, st: Any, listening: Any = None) -> tuple[Any, str]:
         return True, "no tunnel here (the server)"
     port = tunnel_ports()[0][0]
     if not (listening or port_open)(port):
-        return None, f"the tunnel (localhost:{port}) is not listening: the tunnel watch's to restart"
+        raise CannotTell(f"the tunnel (localhost:{port}) is not listening: the tunnel watch's to restart")
     se = state_read().get("store_error") or {}
     since = float(se.get("since") or 0)
     if not since or clock.time() - since <= WU_MAX:

@@ -727,7 +727,7 @@ mixed	lib/agentctl/notifier.py:notify	8
 mixed	lib/agentctl/notifyurl.py:notification_url	7
 mixed	lib/agentctl/onmain.py:MainContainment._api_contains	6
 mixed	lib/agentctl/onmain.py:MainContainment._git_contains	3
-mixed	lib/agentctl/onmain.py:MainContainment.carrying	6
+mixed	lib/agentctl/onmain.py:MainContainment.carrying	5
 mixed	lib/agentctl/onmain.py:MainContainment.contains	4
 mixed	lib/agentctl/onmain.py:MainContainment.landed	6
 mixed	lib/agentctl/onmain.py:contains	5
@@ -880,7 +880,7 @@ mixed	lib/agentctl/runfailurekeys.py:run_failure_keys	3
 mixed	lib/agentctl/runowners.py:agent_worktrees	6
 mixed	lib/agentctl/runowners.py:holder_of_branch	5
 mixed	lib/agentctl/runowners.py:internal_tree	5
-mixed	lib/agentctl/runowners.py:orphan_why	7
+mixed	lib/agentctl/runowners.py:orphan_why	5
 mixed	lib/agentctl/runowners.py:owner_gone	8
 mixed	lib/agentctl/runowners.py:owner_gone_why	4
 mixed	lib/agentctl/runowners.py:owner_of	5

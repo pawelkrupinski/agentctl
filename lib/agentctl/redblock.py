@@ -2,6 +2,7 @@
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
 from typing import Any
+from agentctl.answer import Answer
 from agentctl.conditionregistry import ConditionRegistry, PROBE_EVERY
 from agentctl.clock import epoch_now
 from agentctl.forgeapi import GH_CLI
@@ -97,7 +98,7 @@ class BlockRenewal:
         pr = m.get("probe") or {}
         r = run_probe(self.registry.check(pr["kind"]), pr.get("args")) if pr.get("kind") in PROBE_EVERY else None
         self._meta(row, {"probed_at": self.t, "last": r.detail if r else "no probe"})
-        if r is not None and r.ok:
+        if r is not None and r.ok is Answer.YES:
             self.store.revoke(row["name"], f"PROBE PASSED: {r.detail}")
             self.out.append(f"RECOVERED: {m.get('until')} ({r.detail}): the block {row['name']} lapsed")
             line = f"RECOVERED: {m.get('until')} ({r.detail}): {m.get('text', '')[:200]}"

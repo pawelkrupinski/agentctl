@@ -83,7 +83,7 @@ class WiredRegistryTest(unittest.TestCase):
         clock, store, seen = A.Clock(), object(), []
         A.INVARIANTS["WX"] = lambda i: seen.append((i.clock, i.store)) or (True, "held")
         try:
-            self.assertTrue(A.run_probe(registry(A, clock, store).check("invariant"), {"id": "WX"}).ok)
+            self.assertIs(A.run_probe(registry(A, clock, store).check("invariant"), {"id": "WX"}).ok, A.Answer.YES)
         finally:
             A.INVARIANTS.pop("WX")
         self.assertEqual(seen, [(clock, store)], "the watchdog's invariants read the clock and store cli handed")

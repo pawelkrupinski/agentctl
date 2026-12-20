@@ -5,6 +5,7 @@ import glob
 import os
 import threading
 from typing import Any
+from agentctl.answer import Answer, CannotTell
 from agentctl.conditionregistry import ConditionRegistry
 from agentctl.statefile import read_record, unlink_file
 from agentctl.ids import stamp
@@ -53,7 +54,7 @@ _clone_repairing = threading.Lock()
 
 def probe_clone_health(a, holding: CloneHold = CloneHold.NOT_HELD):
     """The clone verifies and a fetch of main works. A fetch failing without a corruption signature (the network,
-    GitHub) cannot tell (None). `holding`: HELD when the caller holds the clone shared already (a check round's
+    GitHub) cannot tell (CannotTell). `holding`: HELD when the caller holds the clone shared already (a check round's
     re-queue opening this condition), never stored with the condition: its re-runs take the clone themselves."""
     repo = a.get("repo") or server_repo()
     with clone_shared(repo, holding):
@@ -65,7 +66,9 @@ def probe_clone_health(a, holding: CloneHold = CloneHold.NOT_HELD):
         r = git(repo, "fetch", "--quiet", remote(), "main", check=False)
         err_ = (r.stderr or "").strip()
         if r.returncode != 0:
-            return (False if CORRUPT_GIT.search(err_) else None), f"git fetch {remote()} main: {err_[-240:]}"
+            if CORRUPT_GIT.search(err_):
+                return False, f"git fetch {remote()} main: {err_[-240:]}"
+            raise CannotTell(f"git fetch {remote()} main: {err_[-240:]}")
         ok, detail = clone_verify(repo)
         return ok, ("fetched and verified: " if ok else "") + detail
 
@@ -182,10 +185,10 @@ def clone_heal_tick(repo, store, registry: ConditionRegistry, ran_at, *, inbox: 
     if store.clock() - ran_at.get(f"clone repair {os.path.realpath(repo)}", 0) < knob_clone_repair_retry():
         return None
     r = run_probe(probe_clone_health, {"repo": repo})
-    if r.ok:
+    if r.ok is Answer.YES:
         unlink_file(clone_side(repo, "suspect.json"))
         return f"clone health: {repo} is fine ({r.detail})"
-    if r.ok is None:
+    if r.ok is Answer.UNKNOWN:
         return None  # cannot tell now (the network): looked at again next tick
     return repair_clone(repo, f"{r.detail}\n{sus.get('error') or ''}".strip(), store, registry, ran_at, inbox=inbox)
 

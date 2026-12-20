@@ -2,6 +2,7 @@
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
 from typing import Any
+from agentctl.answer import Answer
 from agentctl.conditionregistry import ConditionRegistry
 from agentctl.conditions import probe_http, probe_tcp, probe_words, probe_workflow_green, run_probe
 from agentctl.redblocktarget import NotBlocked
@@ -40,7 +41,7 @@ def unclear_probe(o_r: str, a: Any, cause: Any, old: Any, om: Any, name: Any, n:
     """The probe that clears the block, which must still fail (else nothing waits on the owner), with reds to block,
     and its words (conditions.probe_words)."""
     iprobe = pick_probe(o_r, a, cause, old, om, name, n, registry)
-    if iprobe.ok:
+    if iprobe.ok is Answer.YES:
         raise NotBlocked(1, f"{probe_words(iprobe.kind, iprobe.args)} already ({iprobe.detail}): nothing waits on the "
                             f"owner -- `red claim {n}` and fix it")
     if not items:

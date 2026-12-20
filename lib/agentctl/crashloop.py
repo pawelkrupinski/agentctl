@@ -21,6 +21,7 @@
 from dataclasses import dataclass
 from typing import Any, Callable, Iterable, Optional
 
+from agentctl.answer import Answer
 from agentctl.escalationtable import CRASH_LOOP_KIND, OWNER_SIGNALS, crash_loop_key
 from agentctl.statemachines import machine_state
 from agentctl.timefmt import iso_epoch
@@ -201,7 +202,7 @@ def open_loop(store: Any, subject: str, launches: list[Launch], check: Callable[
     """The loop's condition opened, with its evidence, and the newest launch marked as opened for (closed since, it opens
     again only after one more launch); its text, or None when the probe passes now."""
     probe = run_probe(check, args)
-    if probe.ok is not False:
+    if probe.ok is not Answer.NO:
         return None
     c = open_condition(CRASH_LOOP_KIND, probe.detail, probe, [], key=crash_loop_key(subject), command="red",
                        store=store, grace=0, inbox=inbox)

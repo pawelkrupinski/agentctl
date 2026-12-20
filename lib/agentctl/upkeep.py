@@ -3,6 +3,7 @@
 
 from functools import partial
 from typing import Any
+from agentctl.answer import Answer
 from agentctl.tickknobs import knob_upkeep_every
 from agentctl.govknobs import knob_disk_min_gb, knob_disk_path
 from agentctl.core import HOME, run_bounded
@@ -21,7 +22,7 @@ def maybe_upkeep(store: Any, now_: float, *, machine: Any, ran_at: dict[str, flo
     t = now_
     min_gb = knob_disk_min_gb()
     pr = run_probe(partial(probe_disk_free, machine=machine), {"path": knob_disk_path() or HOME, "min_gb": min_gb})
-    low = pr.ok is False
+    low = pr.ok is Answer.NO
     out = run_queue_invariant(store, machine, inbox=inbox)
     last = ran_at.get("upkeep", 0.0)
     if t - last >= knob_upkeep_every() or (low and t - last >= 600):

@@ -168,6 +168,11 @@ def orphan_why(repo, rec, base, main_runs_it=True, main_since=None):
     sha = str(base)[:9]
     who = (f"its owner {owner_text(rec, short=True)} is gone ({owner_gone_why(rec)})" if gone else "no owner record") \
         + f", no worktree holds its commit {sha}"
+    return _orphan_reason(who, on, main_runs_it, main_since)
+
+
+def _orphan_reason(who: str, on: Landed, main_runs_it: bool, main_since: Any) -> str | None:
+    """The words saying why a red with no live owner is an orphan, given where its commit stands; None: it is not one."""
     if on is Landed.NOT_LANDED:
         return f"{who}, and it is not on main"
     if not main_runs_it:

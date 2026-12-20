@@ -12,6 +12,7 @@
 from functools import partial
 from typing import Any, Callable, Optional
 
+from agentctl.answer import Answer
 from agentctl.statemachines import machine_state
 from agentctl.queueknobs import QUEUE_STALL_AFTER, knob_queue_stall_after
 from agentctl.conditions import open_condition, run_probe
@@ -71,7 +72,7 @@ def queue_stall_step(store: Any, now: Callable[[], float], *, inbox: InboxSink) 
     only: it holds and rejects nothing."""
     # policy: queue-stall
     probe = run_probe(partial(probe_queue_moving, store=store, now=now), {})
-    if probe.ok is not False:
+    if probe.ok is not Answer.NO:
         return []
     open_condition("STALLED", probe.detail, probe, [], key="queue-stall", command="land", store=store, inbox=inbox)
     return [probe.detail]
@@ -91,7 +92,7 @@ def runner_waiting_jobs(jobs: Any, now: float) -> list[str]:
             and now - (iso_epoch(j.get("created_at")) or now) >= REMOTE_RUNNER_WAIT]
 
 
-def probe_check_runner_wait(a: dict[str, Any], now: Callable[[], float]) -> tuple[bool | None, str]:
+def probe_check_runner_wait(a: dict[str, Any], now: Callable[[], float]) -> tuple[bool, str]:
     """No job of run a['run'] waits for a runner past the bound any more (a runner took it, or the run ended); `now` the clock."""
     jobs = (api(a["o_r"], "GET", f"actions/runs/{a['run']}/jobs", {"per_page": 100}) or {}).get("jobs") or []
     waiting = runner_waiting_jobs(jobs, now())

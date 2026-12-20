@@ -1,6 +1,7 @@
 # agentctl, part `conditions`: THE CONDITION MACHINE: a non-green condition opened with the probe that closes it, rechecked with backoff, escalated, closed with its recovery actions; the ConditionRegistry cli builds, and the world probes
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
+from agentctl.answer import Answer, CannotTell
 from agentctl.conditionregistry import (
     Check, ConditionBypass, ConditionRegistry, PROBE_EVERY, RECOVER_ACTION_NAMES, probe_kind)
 from agentctl.statefile import read_record
@@ -22,13 +23,17 @@ import urllib.request
 
 
 class ProbeResult:
-    """What one probe said: ok True (passes), False (fails) or None (cannot tell: stays open). Made by run_probe only."""
+    """What one probe said: ok YES (passes), NO (fails) or UNKNOWN (cannot tell: stays open). Made by run_probe only."""
     __slots__ = ("kind", "args", "ok", "detail", "at")
 
-    def __init__(self, kind: str, args: dict[str, Any], ok: bool | None, detail: str, _made_by_run_probe: object = None) -> None:
+    def __init__(self, kind: str, args: dict[str, Any], ok: Answer, detail: str, _made_by_run_probe: object = None) -> None:
         if _made_by_run_probe is not _RUN_PROBE_TOKEN:
             raise ConditionBypass("a ProbeResult is made by run_probe only: the check that opens is the check that closes")
         self.kind, self.args, self.ok, self.detail, self.at = kind, dict(args), ok, str(detail)[:300], epoch_now()
+
+    def last_result(self) -> dict[str, Any]:
+        """The result as a condition item stores it: `ok` true, false or null (cannot tell), the item's wire format."""
+        return {"ok": {Answer.YES: True, Answer.NO: False, Answer.UNKNOWN: None}[self.ok], "detail": self.detail}
 
 
 _RUN_PROBE_TOKEN = object()
@@ -61,33 +66,37 @@ def probe_words(kind: Any, a: Any) -> Any:
 
 def run_probe(check: Check, args: dict[str, Any] | None = None) -> ProbeResult:
     """Run the probe check (a probe_<kind> function, or a partial of one) on args: the ONE way to a ProbeResult. A probe
-    that raises is ok=None (cannot tell)."""
+    returns (passes, detail) and raises CannotTell(detail) when it cannot read what it judges; any other error it raises
+    is UNKNOWN too."""
     kind = probe_kind(check)
     args = dict(args or {})
     try:
         ok, detail = check(args)
+        if ok is None:
+            raise TypeError("a probe returns True or False; what it cannot read it raises as CannotTell")
+        answer = Answer.of(bool(ok))  # never a falsy number (2026-11-16: W1's `x or (0.0 and y)` was 0.0 on a green main: neither NO, so the watchdog never refreshed its condition, nor YES, so nothing closed it)
+    except CannotTell as e:
+        answer, detail = Answer.UNKNOWN, str(e)
     except (Exception, SystemExit) as e:
-        ok, detail = None, f"probe error: {str(e)[:160]}"
-    # True, False or None, never a falsy number (2026-11-16: W1's `x or (0.0 and y)` was 0.0 on a green main: neither
-    # `ok is False`, so the watchdog never refreshed its condition, nor true, so nothing closed it)
-    return ProbeResult(kind, args, None if ok is None else bool(ok), detail, _made_by_run_probe=_RUN_PROBE_TOKEN)
+        answer, detail = Answer.UNKNOWN, f"probe error: {str(e)[:160]}"
+    return ProbeResult(kind, args, answer, detail, _made_by_run_probe=_RUN_PROBE_TOKEN)
 
 
 # -- the world probes, which the modules opening their conditions import: (ok, detail) for their args. Background-safe:
 # no `secrets`, bounded, never raising (run_probe catches).
-def probe_workflow_green(a: dict[str, Any]) -> tuple[bool | None, str]:
+def probe_workflow_green(a: dict[str, Any]) -> tuple[bool, str]:
     """The newest decided run of workflow a['workflow'] on main is green (the CI-state snapshot's `latest`)."""
     snap = ci_state_load(a.get("repo") or SHORT["movies"])
     if not snap:
-        return None, "no fresh CI-state snapshot"
+        raise CannotTell("no fresh CI-state snapshot")
     last = (snap.get("latest") or {}).get(a["workflow"])
     if not last:
-        return None, f"no decided run of {a['workflow']} on main in the snapshot"
+        raise CannotTell(f"no decided run of {a['workflow']} on main in the snapshot")
     ok = last.get("conclusion") == "success"
     return ok, f"{a['workflow']} #{last.get('number')} {last.get('conclusion')}"
 
 
-def probe_http(a: dict[str, Any]) -> tuple[bool | None, str]:
+def probe_http(a: dict[str, Any]) -> tuple[bool, str]:
     lo, hi = a.get("expect") or (200, 499)
     try:
         req = urllib.request.Request(a["url"], method=a.get("method") or "GET")
@@ -100,7 +109,7 @@ def probe_http(a: dict[str, Any]) -> tuple[bool | None, str]:
     return lo <= code <= hi, f"{a['url']}: HTTP {code}"
 
 
-def probe_tcp(a: dict[str, Any]) -> tuple[bool | None, str]:
+def probe_tcp(a: dict[str, Any]) -> tuple[bool, str]:
     import socket
     try:
         with socket.create_connection((a["host"], int(a["port"])), timeout=float(a.get("timeout") or 5)):
@@ -109,14 +118,14 @@ def probe_tcp(a: dict[str, Any]) -> tuple[bool | None, str]:
         return False, f"{a['host']}:{a['port']}: {e}"
 
 
-def probe_gate_read(a: dict[str, Any]) -> tuple[bool | None, str]:
+def probe_gate_read(a: dict[str, Any]) -> tuple[bool, str]:
     """The gate was read (a CI-state snapshot written) after the condition opened."""
     snap = ci_state_load(a.get("repo") or SHORT["movies"])
     at = float((snap or {}).get("at") or 0)
     return at > float(a.get("since") or 0), (f"gate read at {iso_at(at)}" if at else "no fresh CI-state snapshot")
 
 
-def probe_git_fetch(a: dict[str, Any]) -> tuple[bool | None, str]:
+def probe_git_fetch(a: dict[str, Any]) -> tuple[bool, str]:
     """The remote's main can be read over git (what a land's `git fetch` needs)."""
     repo = a.get("repo") or movies_repo_path()
     try:  # core.git: no prompt, a bounded ssh, a timeout read as exit 124
@@ -127,7 +136,7 @@ def probe_git_fetch(a: dict[str, Any]) -> tuple[bool | None, str]:
         + (r.stderr.strip()[-120:] if r.returncode else "ok")
 
 
-def probe_waiting_ok(a: dict[str, Any]) -> tuple[bool | None, str]:
+def probe_waiting_ok(a: dict[str, Any]) -> tuple[bool, str]:
     """A waiting round completed after the condition opened."""
     at = float((read_record(os.path.join(a["d"], "round-ok.json")) or {}).get("at") or 0)
     return at > float(a.get("since") or 0), f"last good round {iso_at(at)}" if at else "no good round yet"
@@ -195,7 +204,7 @@ def _refreshed(st: Any, cur: Any, probe: Any, new: Any, text: Any, t: Any) -> An
     d = cur["data"]
     acts = list(d.get("on_recover") or []) + [x for x in new if x not in (d.get("on_recover") or [])]
     st.update_item("condition", cur["id"], cur["version"], {"on_recover": acts, "last_checked": t, "text": text,
-                                                             "last_result": {"ok": probe.ok, "detail": probe.detail}})
+                                                             "last_result": probe.last_result()})
     return condition_dict(st.item("condition", cur["id"]))
 
 
@@ -207,7 +216,7 @@ def _put_condition(st: Any, key: str, kind: str, text: Any, probe: Any, new: Any
         iid = f"{key}.{n}"
     data = {"key": key, "kind": kind, "text": text, "probe": {"kind": probe.kind, "args": probe.args},
             "until": probe_words(probe.kind, probe.args), "on_recover": new, "opened": ts(), "opened_at": t,
-            "inbox": ids, "last_checked": t, "last_result": {"ok": probe.ok, "detail": probe.detail}, "fails": 0,
+            "inbox": ids, "last_checked": t, "last_result": probe.last_result(), "fails": 0,
             "next_check": t + PROBE_EVERY.get(probe.kind, 60), "command": command, "cwd": cwd, "host": host_role()}
     return condition_dict(st.put_item("condition", iid, "open", data))
 
@@ -231,7 +240,7 @@ def open_condition(kind: str, text: str, probe: Any, on_recover: Any, key: str |
     failure is still inside its kind's grace (grace: seconds, None for the kind's: THE BLIP rule above). Its time is
     the store's clock."""
     _require_recovery(kind, probe, on_recover)
-    if probe.ok:
+    if probe.ok is Answer.YES:
         return None
     st = store
     key = key or condition_key(kind, probe)
@@ -254,7 +263,7 @@ def open_conditions(store: Any) -> Any:
 def _close_result(cond: Any, result: Any) -> Any:
     """The probe's result; a reason string (a manual close) made one that says so."""
     if isinstance(result, str):
-        return ProbeResult(cond["probe"]["kind"], cond["probe"]["args"], True,
+        return ProbeResult(cond["probe"]["kind"], cond["probe"]["args"], Answer.YES,
                            result if result.startswith("INVALID:") else f"closed by hand: {result}",
                            _made_by_run_probe=_RUN_PROBE_TOKEN)
     return result
@@ -324,7 +333,7 @@ def recovery_recheck(kind: str, store: Any, registry: ConditionRegistry, inbox: 
         for c in open_conditions(store):
             if c["probe"]["kind"] == kind and probed_here(c):
                 r = run_probe(registry.check(kind), c["probe"]["args"])
-                if r.ok:
+                if r.ok is Answer.YES:
                     close_condition(c, r, store, registry, inbox)
     except (Exception, SystemExit) as e:
         print_error(f"recover: recheck of {kind} failed ({str(e)[:120]})")

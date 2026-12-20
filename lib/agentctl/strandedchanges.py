@@ -2,6 +2,7 @@
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
 from functools import partial
+from agentctl.answer import Answer
 from agentctl.statemachines import machine_state, open_items
 from agentctl.repos import movies_repo_path
 from agentctl.waitingdir import ChangeRecords, waiting_state
@@ -20,7 +21,7 @@ def stranded_changes(repo, d, store, now_ = None, *, inbox: InboxSink):
         if it["id"] in entries:
             continue
         r = run_probe(partial(probe_change_source, store=st), {"id": it["id"], "repo": repo})
-        if r.ok is False:
+        if r.ok is Answer.NO:
             dd = it.get("data") or {}
             open_condition("change-stranded", f"STRANDED CHANGE {it['id']} ({it['state']}, head "
                            f"{str(dd.get('head') or '?')[:10]}, {dd.get('worktree') or '?'}): no queue entry carries it, "

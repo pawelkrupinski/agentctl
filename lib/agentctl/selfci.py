@@ -14,6 +14,7 @@ from functools import partial
 import os
 import re
 from typing import Any, Callable
+from agentctl.answer import CannotTell
 from agentctl.statefile import read_record, write_json
 from agentctl.timefmt import iso_epoch
 from agentctl.watchknobs import knob_wa_read_every, knob_wa_red_max, knob_wa_undecided_max, knob_wa_unpinned_max
@@ -191,7 +192,7 @@ def no_cover(red_age: float, now_: float) -> str:
 def inv_wa(clock: Any, st: Any, runs: Callable[[], Any] | None = None, pin: Callable[[], str | None] | None = None,
            behind: Callable[[str], int | None] | None = None,
            failure: Callable[[Any], str | None] | None = None, *, ci_runs: CiRuns,
-           cover: Callable[[float, float], str] = no_cover) -> tuple[bool | None, str]:
+           cover: Callable[[float, float], str] = no_cover) -> tuple[bool, str]:
     """WA: deploys are not stuck: agentctl's own main CI has not been red past WA_RED_MAX, the newest green run is
     pinned within WA_UNPINNED_MAX, and the head has had a decided run within WA_UNDECIDED_MAX. The commit lag is
     informational. Read from the laptop (ci-runner reads itself through its auto-pin). cover(red age, now): who works on
@@ -201,7 +202,7 @@ def inv_wa(clock: Any, st: Any, runs: Callable[[], Any] | None = None, pin: Call
     now_ = clock.time()
     runs_now, pin_rev = readings(now_, runs, pin, ci_runs=ci_runs)
     if runs_now is None:
-        return None, f"cannot read {SELF_REPO}'s tests.yml runs"
+        raise CannotTell(f"cannot read {SELF_REPO}'s tests.yml runs")
     red_words, red_age = red_problem(runs_now, now_, red_why(runs_now, now_, failure))
     others = other_problems(runs_now, pin_rev, now_)
     if red_words or others:

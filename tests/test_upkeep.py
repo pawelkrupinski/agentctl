@@ -117,7 +117,7 @@ class DiskTest(unittest.TestCase):
             [c] = [c for c in A.open_conditions(A.CurrentStore(A.process_store)) if c["key"] == "disk-free"]
             self.assertEqual(c["probe"]["kind"], "disk_free")
             os.environ["AGENTCTL_DISK_MIN_GB"] = "0"
-            self.assertTrue(A.run_probe(partial(A.probe_disk_free, machine=fixed_machine()), {"min_gb": 0}).ok)  # the same check passes: the condition closes
+            self.assertIs(A.run_probe(partial(A.probe_disk_free, machine=fixed_machine()), {"min_gb": 0}).ok, A.Answer.YES)  # the same check passes: the condition closes
         finally:
             A.run_upkeep = saved
             os.environ.pop("AGENTCTL_DISK_MIN_GB", None)
@@ -135,9 +135,9 @@ class RunQueueTest(unittest.TestCase):
         return partial(A.probe_run_queue, machine=self.m)
 
     def test_the_probe_fails_only_over_three_times_the_cores(self):
-        self.assertFalse(A.run_probe(self.probe, {"factor": 3.0}).ok)
+        self.assertIs(A.run_probe(self.probe, {"factor": 3.0}).ok, A.Answer.NO)
         self.m.update(load5=50.0)
-        self.assertTrue(A.run_probe(self.probe, {"factor": 3.0}).ok)
+        self.assertIs(A.run_probe(self.probe, {"factor": 3.0}).ok, A.Answer.YES)
 
     def test_wl_opens_only_after_ten_minutes_and_is_an_invariant(self):
         store = A.CurrentStore(A.process_store)

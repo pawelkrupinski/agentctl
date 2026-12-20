@@ -234,9 +234,9 @@ class NotifierDeliveryTest(unittest.TestCase):
         self.assertEqual(A.notify_escalations(self.st, runs=case_context().runs), 0)  # a pass before the outage
         self.escalate("i1")
         self.t[0] += 80 * 60  # the outage: no notifier pass
-        ok, detail = A.inv_w6(A.Clock(), self.st)
-        self.assertIsNone(ok, detail)
-        self.assertIn("the notifier has not run", detail)
+        with self.assertRaises(A.CannotTell) as cannot_tell:
+            A.inv_w6(A.Clock(), self.st)
+        self.assertIn("the notifier has not run", str(cannot_tell.exception))
         saved = A.EscalationPass.collect
         A.EscalationPass.collect = lambda self: None  # a pass that reads it and, a defect, leaves it untold
         self.addCleanup(setattr, A.EscalationPass, "collect", saved)
@@ -342,7 +342,8 @@ class NotifierDeliveryTest(unittest.TestCase):
         self.assertIs(ok, False)
         self.assertIn("notify.sh: exit 1", detail)
         self.assertIn("fix the notification command ($AGENTCTL_NOTIFY)", detail)
-        self.assertIsNone(A.inv_w6(A.Clock(), self.st)[0], "W6 defers to WN: one condition, not one per waiting escalation")
+        with self.assertRaises(A.CannotTell, msg="W6 defers to WN: one condition, not one per waiting escalation"):
+            A.inv_w6(A.Clock(), self.st)
         os.remove(os.path.join(self.root, "down"))
         self.t[0] += 60
         self.assertEqual(A.notify_escalations(self.st, runs=case_context().runs), 1)  # caught up: one summary

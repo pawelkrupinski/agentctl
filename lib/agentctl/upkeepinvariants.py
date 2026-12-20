@@ -3,6 +3,7 @@
 
 from functools import partial
 from typing import Any
+from agentctl.answer import CannotTell, Answer
 from agentctl.govknobs import DISK_MIN_GB
 from agentctl.core import HOME
 from agentctl.machine import MachineProbe
@@ -22,11 +23,11 @@ def probe_disk_free(a, *, machine):
     return free >= floor, f"{free:.1f} GB free on {a.get('path') or HOME}"
 
 
-def probe_run_queue(a: dict[str, Any], *, machine: MachineProbe) -> tuple[bool | None, str]:
+def probe_run_queue(a: dict[str, Any], *, machine: MachineProbe) -> tuple[bool, str]:
     """The run queue (5-min load) is under `factor` x the cores: false while it is over it."""
     queues, n = machine.load_averages(), machine.cores()
     if not queues:
-        return None, "the load average is unreadable"
+        raise CannotTell("the load average is unreadable")
     return queues[1] <= float(a["factor"]) * n, f"run queue {queues[0]:.0f} (5-min {queues[1]:.0f}) on {n} cores"
 
 
@@ -47,7 +48,7 @@ def run_queue_invariant(store: Any, machine: MachineProbe, *, inbox: InboxSink) 
     cores for RUN_QUEUE_ESCALATE_AFTER s is an INVARIANT condition for the owner and the agents, whose heavy work the
     governor already holds meanwhile (gov_capacity); it closes by itself when the queue falls."""
     pr = run_probe(partial(probe_run_queue, machine=machine), {"factor": RUN_QUEUE_ESCALATE})
-    if pr.ok is not False:
+    if pr.ok is not Answer.NO:
         return []
     cond = open_condition("INVARIANT", f"INVARIANT WL: the CPU is oversubscribed -- {pr.detail}, over "
                           f"{RUN_QUEUE_ESCALATE:g}x the cores for {RUN_QUEUE_ESCALATE_AFTER // 60} min; the governor holds new "

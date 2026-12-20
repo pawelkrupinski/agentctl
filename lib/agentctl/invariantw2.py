@@ -2,6 +2,7 @@
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
 from typing import Any
+from agentctl.answer import CannotTell
 from agentctl.statefile import read_record, write_json
 from agentctl.clock import Clock
 from agentctl.watchknobs import knob_w2_max
@@ -23,7 +24,7 @@ def inv_w2(clock: Clock, st: Any, *, runs: CiRuns, link_reads: LinkReadsCache) -
     try:
         bad = red_unheld(st, runs=runs, link_reads=link_reads)
     except Exception as e:
-        return None, f"cannot read the store ({str(e)[:120]})"
+        raise CannotTell(f"cannot read the store ({str(e)[:120]})")
     ws = watchdog_state()
     first = ws.get("w2_since")
     now_ = clock.time()

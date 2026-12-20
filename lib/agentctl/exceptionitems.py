@@ -5,8 +5,9 @@
 # binds the store into the probes: an EXCEPTION_REVIEW condition closes once its review has every verdict, an
 # EXCEPTION_REWORK condition once its rework is closed.
 
-from typing import Any, Optional
+from typing import Any
 
+from agentctl.answer import CannotTell
 from agentctl.statemachines import IllegalTransition, MACHINES, StaleVersion, StateSpec, TerminalState, archived_ends
 from agentctl.exceptionescapes import undecided
 
@@ -34,18 +35,18 @@ MACHINES[REWORK_ITEM] = {
 MOVES = (StaleVersion, TerminalState, IllegalTransition)
 
 
-def probe_exception_reviewed(a: dict[str, Any], store: Any) -> tuple[Optional[bool], str]:
+def probe_exception_reviewed(a: dict[str, Any], store: Any) -> tuple[bool, str]:
     """Review a['review'] has a verdict on every case (or expired): its EXCEPTION_REVIEW condition closes."""
     it = store.item(REVIEW, a["review"])
     if not it:
-        return None, f"no review {a['review']}"
+        raise CannotTell(f"no review {a['review']}")
     left = undecided((it.get("data") or {}).get("cases") or [])
     return it["state"] in REVIEW_DONE, f"review {it['id']}: {it['state']}, {len(left)} commit(s) without a verdict"
 
 
-def probe_exception_reworked(a: dict[str, Any], store: Any) -> tuple[Optional[bool], str]:
+def probe_exception_reworked(a: dict[str, Any], store: Any) -> tuple[bool, str]:
     """Rework a['rework'] is closed (re-landed with `Rework-Of:`, acknowledged, or expired)."""
     it = store.item(REWORK_ITEM, a["rework"])
     if not it:
-        return None, f"no rework {a['rework']}"
+        raise CannotTell(f"no rework {a['rework']}")
     return it["state"] not in REWORK_OPEN, f"rework {it['id']}: {it['state']}"

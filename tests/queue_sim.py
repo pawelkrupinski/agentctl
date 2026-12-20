@@ -1338,7 +1338,7 @@ class Sim:
                                                             "said": False})
             self.escalations.adopt(c)
             r = A.run_probe(check, c["probe"]["args"])
-            if r.ok:
+            if r.ok is A.Answer.YES:
                 A.close_condition(c, r, st, registry(A), inbox=case_context().inbox)
         self.check_crash_loops(st)
 

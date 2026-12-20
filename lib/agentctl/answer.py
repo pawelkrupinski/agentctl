@@ -20,3 +20,8 @@ class Answer(Enum):
 
     def __bool__(self) -> bool:
         raise TypeError("an Answer is compared (`is Answer.YES`), never tested: UNKNOWN is neither yes nor no")
+
+
+class CannotTell(Exception):
+    """A probe could not read what it judges: no yes and no no. conditions.run_probe turns it into an UNKNOWN result
+    whose detail is the message."""

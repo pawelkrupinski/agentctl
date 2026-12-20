@@ -4,6 +4,7 @@
 import glob
 from contextlib import suppress
 from typing import Any
+from agentctl.answer import Answer
 from agentctl.conditionregistry import ConditionRegistry, PROBE_EVERY
 from agentctl.escalationtable import TO_AGENT, escalation_offer_item, escalation_route, owner_escalation
 from agentctl.statefile import read_record, unlink_file
@@ -42,7 +43,7 @@ def _reprobe(st: Any, it: Any, c: Any, t: Any, out: list[str], registry: Conditi
     """A due condition's probe run again: a pass closes it (its line to out), a failure backs its next check off. The
     item to go on with, or None when it closed or its version moved."""
     r = run_probe(registry.check(c["probe"]["kind"]), c["probe"]["args"])
-    if r.ok:
+    if r.ok is Answer.YES:
         line = close_condition(c, r, st, registry, inbox=inbox)
         if line:
             out.append(line)
@@ -51,7 +52,7 @@ def _reprobe(st: Any, it: Any, c: Any, t: Any, out: list[str], registry: Conditi
     every = PROBE_EVERY.get(r.kind, 60) * 2 ** min(fails, 8)
     try:
         st.update_item("condition", it["id"], it["version"], {
-            "fails": fails, "last_checked": t, "last_result": {"ok": r.ok, "detail": r.detail},
+            "fails": fails, "last_checked": t, "last_result": r.last_result(),
             "next_check": t + min(every, knob_recover_max())})
     except StaleVersion:
         return None

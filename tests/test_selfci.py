@@ -103,7 +103,8 @@ class SelfCiTest(unittest.TestCase):
         self.assertTrue(self.check([run(10, "", 50, status="queued"), run(9, "success", 200)], pin=sha(9))[0])
 
     def test_unreadable_runs_cannot_tell_and_the_server_is_never_asked(self):
-        self.assertIsNone(self.check(None)[0])
+        with self.assertRaises(A.CannotTell):
+            self.check(None)
         os.environ["AGENTCTL_ROLE"] = "server"
         self.assertTrue(self.check([run(9, "failure", 500)])[0])
 

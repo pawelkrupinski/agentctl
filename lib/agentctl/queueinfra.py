@@ -6,6 +6,7 @@ import os
 import re
 from functools import partial
 from typing import Any, Callable
+from agentctl.answer import CannotTell
 from agentctl.statemachines import change_event
 from agentctl.timefmt import iso_at
 from agentctl.queueknobs import knob_infra_same_max
@@ -209,13 +210,13 @@ def credential_held(entries: list[dict[str, Any]]) -> list[str]:
             and credential_failure(x.get("why"))]
 
 
-def probe_push_credential(a: dict[str, Any], st: Any) -> tuple[bool | None, str]:
+def probe_push_credential(a: dict[str, Any], st: Any) -> tuple[bool, str]:
     """A check-branch push of the clone's queue succeeded since the condition opened (save_remote's pushed_at), or no
     change waits on a credential any more. Read from the queue's own records ONLY: never a credential helper (the
     GitHub App's mints a token per call, 2026-11-22 review), and only on the host whose push failed (a["host"]):
     another host's clone and helper say nothing about it, so there it cannot tell."""
     if a.get("host") != host_role():
-        return None, f"read on {a.get('host')} only, where the push failed"
+        raise CannotTell(f"read on {a.get('host')} only, where the push failed")
     entries = ChangeRecords(st, a["d"]).every()
     pushed = max((float((x.get("remote") or {}).get("pushed_at") or 0) for x in entries), default=0.0)
     if pushed > float(a.get("since") or 0):

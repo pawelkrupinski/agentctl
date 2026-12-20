@@ -322,7 +322,7 @@ class RedBlockTest(unittest.TestCase):
             case.fake("lease_is_live", lambda rng, row, t: rng.random() < 0.8)
             case.fake("block_invalid", lambda rng, st, it, m, t: maybe(rng, rng.choice(["why1", "why2"]), 0.35))
             case.fake("red_what", lambda rng, d: f"red-{d['key']}")
-            case.fake("run_probe", lambda rng, kind, args: maybe(rng, types.SimpleNamespace(ok=rng.random() < 0.4, detail=rng.choice(["d1", "d2"])), 0.7))
+            case.fake("run_probe", lambda rng, kind, args: maybe(rng, types.SimpleNamespace(ok=A.Answer.of(rng.random() < 0.4), detail=rng.choice(["d1", "d2"])), 0.7))
             case.fake("inbox_write", lambda rng, *a: None)
             case.put("PROBE_EVERY", {"p1", "p2"})
             case.fake("lease_meta", lambda rng, row: row["meta"])

@@ -2,6 +2,7 @@
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
 from typing import Any
+from agentctl.answer import CannotTell
 from agentctl.timefmt import parse_time, ts
 from agentctl.redknobs import knob_red_old_run
 from agentctl.core import SHORT, remote
@@ -38,7 +39,7 @@ def probe_red_newer_verdict(a, store):
     (a run failing the same way is attached to it by the tick's observation, before the blocks are probed)."""
     last = _red_latest_run(a)
     if not last:
-        return None, f"no decided run of {a.get('workflow')} on main in the snapshot"
+        raise CannotTell(f"no decided run of {a.get('workflow')} on main in the snapshot")
     if int(last.get("databaseId") or 0) <= int(a.get("run_id") or 0):
         return False, f"no {a.get('workflow')} run newer than #{a.get('run')}"
     if last.get("conclusion") == "success":

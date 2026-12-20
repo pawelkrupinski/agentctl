@@ -167,7 +167,8 @@ class TunnelUnresponsiveTest(Phase2Base):
         A.state_update(store_error=None)
         self.assertIs(A.inv_wu(clock, None, listening=lambda port: True)[0], True)
         A.state_update(store_error={"since": 1.0, "at": 10_000.0, "why": "x"})
-        self.assertIsNone(A.inv_wu(clock, None, listening=lambda port: False)[0], "a closed port: the tunnel watch's")
+        with self.assertRaises(A.CannotTell, msg="a closed port: the tunnel watch's"):
+            A.inv_wu(clock, None, listening=lambda port: False)
         self.assertIn("WU", A.INVARIANTS)
 
 

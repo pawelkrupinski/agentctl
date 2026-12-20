@@ -3,6 +3,7 @@
 
 import os
 from typing import Any, Callable
+from agentctl.answer import CannotTell
 from agentctl.statemachines import change_exits_unannounced
 from agentctl.clock import Clock
 from agentctl.watchknobs import knob_w5_max, knob_w6_max, knob_w7_max, knob_w8_window, knob_wm_max
@@ -21,7 +22,7 @@ def inv_w5(clock: Clock, st: Any) -> Any:
         return True, "no processor service here"
     age = beat_age("processor")
     if age is None:
-        return None, "no processor beat yet (a processor from before the watchdog)"
+        raise CannotTell("no processor beat yet (a processor from before the watchdog)")
     return age < knob_w5_max(), f"the processor's duties beat {int(age)} s ago"
 
 
@@ -33,7 +34,7 @@ def inv_wn(clock: Clock, st: Any) -> Any:
     try:
         f = notify_failure(st)
     except Exception as e:
-        return None, f"cannot read the store ({str(e)[:120]})"
+        raise CannotTell(f"cannot read the store ({str(e)[:120]})")
     if not f:
         return True, "notifications reach the owner"
     return False, (f"notifications cannot reach the owner ({str(f.get('cause'))[:200]}; {f.get('pending', '?')} waiting): "
@@ -45,11 +46,11 @@ def inv_w6(clock: Clock, st: Any) -> Any:
     delivery itself is broken (WN) that is WN's one condition, not a count of every escalation waiting behind it."""
     try:
         if notify_failure(st):
-            return None, "the notifier cannot deliver (see WN)"
+            raise CannotTell("the notifier cannot deliver (see WN)")
         t, ran = st.clock(), float(st.meta_get("notifier_ran_at", 0) or 0)
         due = w6_due(st, t)
     except Exception as e:
-        return None, f"cannot read the store ({str(e)[:120]})"
+        raise CannotTell(f"cannot read the store ({str(e)[:120]})")
     return w6_verdict(due, ran, t)
 
 
@@ -65,7 +66,7 @@ def w6_verdict(due: list[Any], ran: float, t: float) -> Any:
     that silence is WU's or W5's, not W6's."""
     late = [e for e in due if not ran or ran - e["at"] > knob_w6_max()]
     if due and not late:
-        return None, f"the notifier has not run for {fmt_age(t - ran)}: {len(due)} escalation(s) wait for its next pass"
+        raise CannotTell(f"the notifier has not run for {fmt_age(t - ran)}: {len(due)} escalation(s) wait for its next pass")
     return not late, (f"{len(late)} escalation(s) not notified: {str(late[0].get('text'))[:100]}" if late
                       else "every escalation was notified")
 
@@ -79,7 +80,7 @@ def inv_w7(clock: Clock, st: Any) -> Any:
     try:
         behind = st.events(after=int(st.meta_get("projector_seq", 0) or 0), limit=1)
     except Exception as e:
-        return None, f"cannot read the store ({str(e)[:120]})"
+        raise CannotTell(f"cannot read the store ({str(e)[:120]})")
     if not behind:
         return True, "the sync is up to date with the event feed"
     age = clock.time() - float(behind[0]["at"])
@@ -94,7 +95,7 @@ def inv_w8(clock: Clock, st: Any) -> Any:
     try:
         silent = change_exits_unannounced(st, st.clock() - knob_w8_window())
     except Exception as e:
-        return None, f"cannot read the store ({str(e)[:120]})"
+        raise CannotTell(f"cannot read the store ({str(e)[:120]})")
     return not silent, (f"{len(silent)} change(s) left the queue with no inbox entry: {', '.join(silent[:3])}"
                         if silent else "every change that left the queue told its author")
 
@@ -105,7 +106,7 @@ def inv_wm(clock: Clock, st: Any) -> Any:
         return True, "no maintain service here"
     age = beat_age("maintain")
     if age is None:
-        return None, "no maintain beat yet"
+        raise CannotTell("no maintain beat yet")
     return age < knob_wm_max(), f"maintain last ran {fmt_age(age)} ago"
 
 

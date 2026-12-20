@@ -1139,7 +1139,8 @@ class W7Test(Phase2Base):
         self.st.meta_set("projector_seq", seq)  # the sync projected it
         self.assertEqual(A.inv_w7(A.Clock(), A.CurrentStore(A.process_store))[0], True)
         os.environ["AGENTCTL_STORE_URL"] = "http://127.0.0.1:9"
-        self.assertIsNone(A.inv_w7(A.Clock(), A.CurrentStore(A.process_store))[0])  # the store down: no verdict
+        with self.assertRaises(A.CannotTell):  # the store down: no verdict
+            A.inv_w7(A.Clock(), A.CurrentStore(A.process_store))
         self.assertIn("W7", A.INVARIANTS)
 
 

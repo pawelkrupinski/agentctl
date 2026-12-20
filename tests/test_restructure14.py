@@ -270,7 +270,7 @@ class MigrateLocalQueueTest(unittest.TestCase):
 
 # ------------------------------------------------------------------------------------------------ conditions
 def a_probe_result(r, ok=None):
-    ok = r.choice([True, False, None]) if ok is None else ok
+    ok = r.choice([A.Answer.YES, A.Answer.NO, A.Answer.UNKNOWN]) if ok is None else ok
     p = A.ProbeResult(r.choice(["token", "disk_free", "route", "other"]), {"since": 1, "x": r.choice([1, 2])}, ok,
                       r.choice(["fine", "bad", "INVALID: no", "closed by hand: why", "x" * 400]), _made_by_run_probe=A._RUN_PROBE_TOKEN)
     p.at = NOW
@@ -282,6 +282,9 @@ class StableResult:
 
     def __init__(self, kind, ok, detail):
         self.kind, self.ok, self.detail, self.args = kind, ok, detail, {}
+
+    def last_result(self):
+        return A.ProbeResult.last_result(self)
 
     def __repr__(self):
         return f"<result {self.kind} {self.ok} {self.detail}>"
@@ -306,7 +309,7 @@ class RecoveryTickTest(unittest.TestCase):
         case.put("print_error", lambda line: None)
         case.fake("migrate_condition_files", lambda rng, st: raising(rng, 0.2, ["migrated x"], SystemExit))
         items = [an_open_condition(r, i) for i in range(r.randint(0, 4))]
-        case.fake("run_probe", lambda rng, kind, args: StableResult(kind, rng.choice([True, False, None]), "d"))
+        case.fake("run_probe", lambda rng, kind, args: StableResult(kind, rng.choice([A.Answer.YES, A.Answer.NO, A.Answer.UNKNOWN]), "d"))
         closed = case.recorded("close_condition", lambda rng, c, res, store=None: rng.choice([None, "RECOVERED " + c["key"]]))
         case.put("close_condition", lambda c, res, store, registry, inbox=None: closed(c, res, store=store))  # as recorded before the registry
         case.fake("env_number", lambda rng, n, d: rng.choice([d, 7, 10 ** 9]))

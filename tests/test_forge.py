@@ -368,15 +368,15 @@ class GithubForgeTest(unittest.TestCase):
         self.assertEqual(A.runner_waiting_jobs(jobs, A.iso_epoch("2026-12-03T12:04:37Z") + A.REMOTE_RUNNER_WAIT + 1), ["check (rest)"])
         self.assertEqual(A.runner_waiting_jobs(jobs, A.iso_epoch("2026-12-03T12:04:37Z") + 60), [], "a short wait is a queue")
         got = A.run_probe(partial(A.probe_check_runner_wait, now=A.epoch_now), {"o_r": O_R, "run": 101})
-        self.assertFalse(got.ok, got.detail)
+        self.assertIs(got.ok, A.Answer.NO, got.detail)
         self.assertIn("check (rest)", got.detail)
         self.serve_runner_wait(60)
-        self.assertTrue(A.run_probe(partial(A.probe_check_runner_wait, now=A.epoch_now), {"o_r": O_R, "run": 101}).ok)
+        self.assertIs(A.run_probe(partial(A.probe_check_runner_wait, now=A.epoch_now), {"o_r": O_R, "run": 101}).ok, A.Answer.YES)
 
     def test_a_polled_check_whose_job_waits_past_the_bound_opens_one_stalled_condition(self):
         opened = []
         saved = A.open_condition
-        A.open_condition = lambda kind, text, probe, acts, **kw: None if probe.ok else opened.append((kind, text, probe, kw))
+        A.open_condition = lambda kind, text, probe, acts, **kw: None if probe.ok is A.Answer.YES else opened.append((kind, text, probe, kw))
         self.addCleanup(lambda: setattr(A, "open_condition", saved))
         self.serve_runner_wait(A.REMOTE_RUNNER_WAIT + 60)
         now = A.epoch_now()
