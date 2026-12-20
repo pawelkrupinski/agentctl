@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import dataclasses
 import os
-from typing import Dict, FrozenSet, List, Optional, Set, Tuple
+from typing import Callable, Dict, FrozenSet, List, Optional, Set, Tuple
 
 TABLE = "test/resources/design-rules.tsv"
 LANGUAGES = ("scala", "py", "js")
@@ -115,10 +115,10 @@ def parse(text: str, table: str = TABLE) -> Rules:
     return rows.rules()
 
 
-def load(root: str, table: str = TABLE) -> Rules:
-    """The rules of `table` (relative to `root`; the checkout's own by default: another repository names its own)."""
-    with open(os.path.join(root, table), encoding="utf-8") as f:
-        return parse(f.read(), table)
+def load(read_text: Callable[[str], str], root: str, table: str = TABLE) -> Rules:
+    """The rules of `table` (relative to `root`; the checkout's own by default: another repository names its own), its text
+    read by `read_text` -- a tool's Files, so this vendored module keeps no seam of its own."""
+    return parse(read_text(os.path.join(root, table)), table)
 
 
 def checkout_root() -> str:
