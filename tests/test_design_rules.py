@@ -137,6 +137,27 @@ class WiringTest(unittest.TestCase):
         self.assertEqual(["tables", "quality", "design", "types", "agentctl design"], self.names("check"))
         self.assertEqual(["tables", "quality", "design", "types", "agentctl design", "trailers"], self.names("check", ["a..b"]))
 
+    def test_a_hooks_repository_variables_never_reach_a_gate_or_the_scratch_repository(self):
+        """2026-12-20: the pre-push hook runs the selftest with GIT_DIR naming the PUSHING repository: the scratch `git add -A`
+        staged the scratch tree into the pushing checkout's index and every gate read that index, so the seeded files were
+        not there to refuse (selftest FAILED, the checkout showed every file deleted)."""
+        env = ratchets_library.environment(ROOT, {"GIT_DIR": "/x/.git", "GIT_WORK_TREE": "/x", "HOME": "/h"})
+        self.assertEqual("/h", env["HOME"])
+        self.assertEqual([], [k for k in env if k.startswith("GIT_")])
+        with tempfile.TemporaryDirectory() as other, tempfile.TemporaryDirectory() as scratch:
+            subprocess.run(["git", "-C", other, "init", "-q"], check=True)
+            with open(os.path.join(scratch, "a.py"), "w") as f:
+                f.write("x = 1\n")
+            saved = os.environ.get("GIT_DIR")
+            os.environ["GIT_DIR"] = os.path.join(other, ".git")
+            try:
+                seed_tree.init_repository(scratch)
+            finally:
+                os.environ.pop("GIT_DIR") if saved is None else os.environ.__setitem__("GIT_DIR", saved)
+            staged = subprocess.run(["git", "-C", other, "ls-files"], capture_output=True, text=True, check=True).stdout
+            self.assertEqual("", staged, "the other repository's index is untouched")
+            self.assertTrue(os.path.isdir(os.path.join(scratch, ".git")))
+
     def test_update_writes_the_three_baselines_and_runs_no_refusal_only_gate(self):
         self.assertEqual(["tables", "quality", "design", "types"], self.names("update"))
 

@@ -30,8 +30,14 @@ def enable(root=ROOT):
         sys.path.insert(0, directory)
 
 
+# The variables git sets for a hook: they pin every git command to the PUSHING repository, so a gate run in another
+# checkout (the hook's detached tree, the selftest's scratch repository) would read and write the wrong index.
+REPOSITORY_VARIABLES = ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_PREFIX", "GIT_COMMON_DIR", "GIT_OBJECT_DIRECTORY")
+
+
 def environment(root=ROOT, base=None):
-    """`base` (default: this process's environment) with the library's package first on PYTHONPATH."""
-    env = dict(os.environ if base is None else base)
+    """`base` (default: this process's environment) with the library's package first on PYTHONPATH, and no git
+    variable naming a repository (the checkout a gate runs in is the one it judges)."""
+    env = {k: v for k, v in (os.environ if base is None else base).items() if k not in REPOSITORY_VARIABLES}
     env["PYTHONPATH"] = os.pathsep.join(p for p in (package_directory(root), env.get("PYTHONPATH", "")) if p)
     return env

@@ -6,6 +6,8 @@ import shutil
 import subprocess
 import tempfile
 
+import ratchets_library
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 LIB = os.path.join("lib", "agentctl")
@@ -104,7 +106,7 @@ def add_all(tmp):
 
 
 def git(tmp, *args):
-    subprocess.run(["git", "-C", tmp, *args], check=True, capture_output=True)
+    subprocess.run(["git", "-C", tmp, *args], check=True, capture_output=True, env=ratchets_library.environment())
 
 
 def missing_kinds(said):
