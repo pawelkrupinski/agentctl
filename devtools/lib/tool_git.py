@@ -59,14 +59,16 @@ def shared_runner() -> tool_process.SubprocessRunner:
 
 
 class Git:
-    def __init__(self, runner: tool_process.Runner, env: Mapping[str, str], root: str) -> None:
+    def __init__(self, runner: tool_process.Runner, env: Mapping[str, str], root: str, clean_env: bool = False) -> None:
+        """`clean_env`: every GIT_* variable dropped, not only the hook's repository ones (a hook also exports
+        GIT_INDEX_FILE, GIT_OBJECT_DIRECTORY, GIT_COMMON_DIR ... that would make `root` list another repository's index)."""
         self.runner = runner
-        self.env = {k: v for k, v in env.items() if k not in HOOK_REPOSITORY}
+        self.env = {k: v for k, v in env.items() if not (k.startswith("GIT_") if clean_env else k in HOOK_REPOSITORY)}
         self.root = root
 
     @classmethod
-    def here(cls, root: str = ".") -> "Git":
-        return cls(shared_runner(), os.environ, root)
+    def here(cls, root: str = ".", clean_env: bool = False) -> "Git":
+        return cls(shared_runner(), os.environ, root, clean_env)
 
     def call(self, *args: str, timeout: Optional[float] = None, quiet: bool = False,
              options: Sequence[str] = (), input: Optional[str] = None) -> tool_process.Captured:
