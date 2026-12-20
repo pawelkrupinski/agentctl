@@ -170,26 +170,32 @@ def read_text_or(path, default):
         return default
 
 
+def report(found, none_found):
+    """Print the findings (or `none_found`); the exit code is 1 when there are any."""
+    print("\n".join(found) or none_found)
+    return 1 if found else 0
+
+
+def print_signature():
+    print(signature())
+    return 0
+
+
+COMMANDS = {
+    "sync": sync,
+    "check": lambda: report(problems(), "vendor: every copy as recorded"),
+    "drift": lambda: report(drifted(), "vendor: no copy drifted from movies"),
+    "edited": lambda: report(edited(), "vendor: no copy edited here"),
+    "signature": print_signature,
+}
+
+
 def main(argv):
-    if argv[:1] == ["sync"]:
-        return sync()
-    if argv[:1] == ["check"]:
-        found = problems()
-        print("\n".join(found) or "vendor: every copy as recorded")
-        return 1 if found else 0
-    if argv[:1] == ["drift"]:
-        found = drifted()
-        print("\n".join(found) or "vendor: no copy drifted from movies")
-        return 1 if found else 0
-    if argv[:1] == ["edited"]:
-        found = edited()
-        print("\n".join(found) or "vendor: no copy edited here")
-        return 1 if found else 0
-    if argv[:1] == ["signature"]:
-        print(signature())
-        return 0
-    print(__doc__)
-    return 2
+    command = COMMANDS.get(argv[0]) if argv else None
+    if command is None:
+        print(__doc__)
+        return 2
+    return command()
 
 
 if __name__ == "__main__":
