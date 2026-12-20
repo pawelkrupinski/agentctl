@@ -26,12 +26,20 @@ DRIVER = "baseline-regen"
 FILES = ("quality/py-quality-baseline.tsv", "quality/types-baseline.tsv", "quality/py-design-baseline.tsv")
 
 
+def merge_value(base, ours, theirs):
+    """One row's merged value: a side that left it as in base yields to the other; both changed: the lower."""
+    if ours == base:
+        return theirs
+    if theirs == base or ours == theirs:
+        return ours
+    return min(ours or 0, theirs or 0) or None
+
+
 def merge_rows(base, ours, theirs):
     """The merged {(kind, key): value}: a side that left a row as in base yields to the other; both changed: the lower."""
     out = {}
     for row in set(base) | set(ours) | set(theirs):
-        b, o, t = base.get(row), ours.get(row), theirs.get(row)
-        value = t if o == b else o if t == b or o == t else min(o or 0, t or 0) or None
+        value = merge_value(base.get(row), ours.get(row), theirs.get(row))
         if value is not None:
             out[row] = value
     return out
