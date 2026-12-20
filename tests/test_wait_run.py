@@ -114,6 +114,13 @@ class WaitRunTest(FakeForge):
         self.assertIn("a spec *** FAILED ***", out)
         self.assertNotIn("boring", out)
 
+    # 2026-12-20: an agent gave `wait run` the id land printed in its QUEUED line, as AGENTCTL.md's step 3 reads, and
+    # was told only that run ids are numeric: the refusal names the wait that takes a land queue id.
+    def test_a_land_queue_id_is_refused_naming_the_wait_for_its_verdict(self):
+        with self.assertRaises(SystemExit) as refused:
+            self.tool("wait", "run", "20261220-195420-movies-month-review-fixes-954a8e")
+        self.assertIn("agentctl land --until-done", str(refused.exception))
+
     def test_legacy_repo_first_form_and_multiple_ids(self):
         self.run_json(1, "completed", "success")
         self.run_json(2, "completed", "success")

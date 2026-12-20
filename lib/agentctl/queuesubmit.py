@@ -119,10 +119,16 @@ def sweep_land_refs(repo, d, store, ran_at, now_: float):
 # THE QUEUED LINE NAMES NO VERDICT IT HAS NOT REACHED (2026-11-16: its old tail, "LANDED / WAITING / NOT LANDED goes to
 # `agentctl inbox`", read as LANDED to a watcher matching the word): QUEUED is its only verdict word, and it says what
 # the agent does next -- end its turn, or (a red fixer's land) nothing: the land waits for the verdict itself.
+# THE QUEUED LINE NAMES THE WAIT THAT WAKES (2026-12-20): "its verdict comes to `agentctl inbox`" named no command an
+# agent could wait on -- `inbox wait` wakes on the owner's entries and a NOT_LANDED is the author's, and `wait run` takes
+# GitHub run ids -- so an agent waited on the owner's inbox and never heard its change was refused.
+UNTIL_DONE_WAIT = "`~/bin/agentctl land --until-done` from this worktree (Bash run_in_background) resumes it and waits"
+
+
 def queued_tail(waits=False):
     """The end of land's QUEUED / QUEUED-LOCAL line."""
     return ("not on main yet: this land now waits for its verdict" if waits
-            else "not on main yet: END YOUR TURN; its verdict comes to `agentctl inbox`")
+            else f"not on main yet: END YOUR TURN; its verdict comes to `agentctl inbox`; to wake on it, {UNTIL_DONE_WAIT}")
 
 
 def submit_ref(repo, d, e):

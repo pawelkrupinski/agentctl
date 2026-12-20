@@ -10,11 +10,18 @@ from agentctl.repos import default_repo, slug
 from agentctl.runverdict import file_verdict, foreign_loops_on, run_verdict
 from agentctl.waitloop import Waiter, wait_all
 from agentctl.ports import InboxSink
+from agentctl.queuesubmit import UNTIL_DONE_WAIT
+
+# A land queue entry's id, as land's QUEUED line prints it (20261220-195420-movies-month-review-fixes-954a8e).
+LAND_QUEUE_ID = re.compile(r"^\d{8}-\d{6}-\S+$")
 
 
 def run_ids_of(a: Any) -> tuple[Any, list[str]]:
     """(repo, run ids) of `wait run`: the legacy form `wait run <repo> <id>...` names the repo first. Exits on a non-numeric id."""
     ids, repo = list(a.ids), a.repo
+    if any(LAND_QUEUE_ID.match(i) for i in ids):
+        raise SystemExit("agentctl: wait run needs numeric run ids (action_run.id, the GITHUB_RUN_ID); a land queue id's "
+                         f"verdict: {UNTIL_DONE_WAIT}")
     if ids and not ids[0].isdigit():  # legacy form: wait run <repo> <id>...
         repo = repo or ids[0]
         ids = ids[1:]

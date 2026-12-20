@@ -63,6 +63,9 @@ class QueueTest(WaitingTest):
         eid = out.split("QUEUED ", 1)[1].split()[0]
         assert_queued_line_names_no_verdict(self, out)
         self.assertIn("END YOUR TURN", out)
+        # 2026-12-20: "its verdict comes to `agentctl inbox`" named no wait that wakes on it (inbox wait wakes on the
+        # owner's entries; a NOT_LANDED is the author's): the line names the one that does
+        self.assertIn("agentctl land --until-done", out)
         return eid, out
 
     def no_batch(self, wt):
