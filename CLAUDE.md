@@ -50,14 +50,14 @@ movies model (movies "Code quality ratchets" and "Coupling"), on the SHARED RATC
 
 | ratchet | baseline | kinds and limits | trailer for a rise |
 |---|---|---|---|
-| quality | `quality/py-quality-baseline.tsv` | cognitive 10, cyclomatic 10, inner-defs 2 | none: a kept key is a dated row of `quality/quality-exceptions.tsv` (the library admits no trailer; `Complexity:`, `Length:`, `Duplication:` are retired) |
-| | | method-lines 50, file-lines 500 | none (an exception row) |
-| | | copies 0 (clone groups of 50+ tokens, keyed by file path) | none (an exception row) |
+| quality | `quality/py-quality-baseline.tsv` | cognitive 10, cyclomatic 10, inner-defs 2 | `Complexity:` |
+| | | method-lines 50, file-lines 500 | `Length:` |
+| | | copies 0 (clone groups of 50+ tokens, keyed by file path) | `Duplication:` |
 | | | cycle 0 (a part in a reference cycle) | `Coupling:` |
 | types | `quality/types-baseline.tsv` | pyright-errors 0 per module: ANNOTATION DEBT (reportUnknown*, reportMissingParameterType, reportMissingTypeArgument; strict pyright, movies' pin and rules) | `Typing:` |
 | | | pyright-other 0, NO row ever: every other strict error rule (an argument, a return, an attribute, an unused name, ...) | none: refused outright (the owner, 2026-12-07: "don't allow these to raise for any reason in the future") |
-| design | `quality/py-design-baseline.tsv` | suffix / abbreviation 0 (the design rules, below) | none (a dated row of `quality/design-exemptions.tsv`) |
-| | | effect / state / import-io / mixed / optional-boolean / thread-local 0 | none (an exception row) |
+| design | `quality/py-design-baseline.tsv` | suffix / abbreviation 0 (the design rules, below) | `Naming:` |
+| | | effect / state / import-io / mixed / optional-boolean / thread-local 0 | `Design:` |
 | | | fanout 9 (COLLABORATORS a part imports), distance 0.2, layer, databag, datafanout | `Coupling:` |
 
 - A NEW row past a limit or a frozen row RISING refuses the push, and so does a fall the baseline
@@ -116,9 +116,10 @@ old `quality/*-baseline.tsv` names. What movies still pins here is the strict py
 (`quality/pyright/`, `python3 devtools/vendor.py sync`, the automatic sync `devtools/vendorsync.py` and the `VENDOR_DRIFT` condition: unchanged).
 `quality/design.py` is agentctl's own gates over the library's (the inbox-locator and naming-clash refusals),
 `quality/design-rules.tsv` agentctl's rows only (the adapters, distance, layers; the limits, suffixes, abbreviations and idioms are the
-library's defaults), `quality/py-design-baseline.tsv` what is past a rule today, frozen (rows only fall; NO trailer admits a rise of
-a naming, design or quality kind: a kept key is a dated, specific row of `quality/design-exemptions.tsv` /
-`quality/quality-exceptions.tsv`, its commit carrying the kind's trailer; coupling kinds still take `Coupling:`). The rules: no `Impl` /
+library's defaults), `quality/py-design-baseline.tsv` what is past a rule today, frozen (rows only fall; a rise lands with the kind's trailer, as ever: `ratchets.tsv` sets the library's
+`quality-unadmitted` and `design-unadmitted` to `none`, so every kind is admitted by its trailer, the library's default being that
+no trailer admits a Naming, Design or quality kind; a kept key may also be a dated, specific row of `quality/design-exemptions.tsv` /
+`quality/quality-exceptions.tsv`, its commit carrying the kind's trailer). The rules: no `Impl` /
 `Manager` / `Helper` / `Util` / `Processor` name, no abbreviation (idioms allowed),
 two names of a package in another word order BLOCK; no direct clock, subprocess or `os.environ` outside an `adapter` row's
 module; no module-level state a function writes; no IO at import; no `bool | None` annotation (optional-boolean); fan-out counts COLLABORATORS only (a module touching

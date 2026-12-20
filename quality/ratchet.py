@@ -13,12 +13,13 @@ A WRAPPER over the shared ratchets library (vendor/ratchets, released at a tag; 
 
   python3 -m ratchets.tables check          the exception tables (dated, specific whys; a row added carries its trailer)
   python3 -m ratchets.py_quality            quality/py-quality-baseline.tsv: cognitive, cyclomatic, inner-defs, method-lines,
-                                            file-lines, copies, cycle -- NO trailer raises a row: fix it or keep it as a
-                                            dated row of quality/quality-exceptions.tsv
+                                            file-lines, copies, cycle -- a rise needs its trailer (Complexity:, Length:,
+                                            Duplication:, Coupling:; ratchets.tsv: quality-unadmitted none) or a dated row
+                                            of quality/quality-exceptions.tsv
   python3 -m ratchets.design_check          quality/py-design-baseline.tsv: suffix, abbreviation, effect, state, import-io,
                                             mixed, optional-boolean, thread-local, fanout, distance, layer, databag,
-                                            datafanout, unplaced, dircycle -- the same: exceptions are
-                                            quality/design-exemptions.tsv rows (`Naming:` / `Design:` / `Coupling:`)
+                                            datafanout, unplaced, dircycle -- a rise needs `Naming:` / `Design:` /
+                                            `Coupling:` (design-unadmitted none) or a quality/design-exemptions.tsv row
   python3 -m ratchets.trailers lint         over each range: trailers placed in the final block, known keys
 and agentctl's own gates, which the library has no equivalent of:
   python3 quality/types_gate.py             quality/types-baseline.tsv: strict pyright's annotation debt (`Typing:` for a

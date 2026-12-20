@@ -12,7 +12,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(HERE), "quality"))
 import ratchets_library, tools, typecheck, types_gate  # noqa: E402
 
 ratchets_library.enable()
-from ratchets import baseline_ratchet, py_quality, rules_table  # noqa: E402
+from ratchets import baseline_ratchet, config, design_check, py_quality, rules_table  # noqa: E402
 from ratchets.seams.tool_files import Files  # noqa: E402
 
 
@@ -151,6 +151,17 @@ class LimitsMatchMoviesTest(unittest.TestCase):
         with open(os.path.join(os.path.dirname(HERE), "quality", "design-rules.tsv")) as f:
             kinds = {line.split("\t")[0] for line in f if line.strip() and not line.startswith("#")}
         self.assertEqual({"adapter", "distance", "layer"}, kinds)
+
+
+class TrailerPolicyTest(unittest.TestCase):
+    def test_every_quality_and_design_kind_is_admitted_by_its_trailer(self):
+        """agentctl's policy since before the library: a rise lands with the kind's trailer (Complexity:, Length:, Duplication:,
+        Naming:, Design:, Coupling:). The library refuses them by default, so ratchets.tsv says `none` for both gates."""
+        registry = config.load(Files.here(), os.path.dirname(HERE), {})
+        quality, design = py_quality.spec_for(registry), design_check.spec_for(registry)
+        self.assertEqual(((), ()), (quality.unadmitted, design.unadmitted))
+        self.assertEqual(py_quality.TRAILERS, quality.admitted)
+        self.assertEqual(design_check.TRAILERS, design.admitted)
 
 
 if __name__ == "__main__":

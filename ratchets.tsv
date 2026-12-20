@@ -4,6 +4,9 @@
 setting	design-rules	quality/design-rules.tsv
 setting	design-exemptions	quality/design-exemptions.tsv
 setting	quality-exceptions	quality/quality-exceptions.tsv
+# Every kind is admitted by its trailer (Complexity:, Length:, Duplication:, Naming:, Design:, Coupling:), as before the library: none is unadmitted.
+setting	quality-unadmitted	none
+setting	design-unadmitted	none
 setting	design-baseline	quality/py-design-baseline.tsv
 setting	quality-baseline	quality/py-quality-baseline.tsv
 setting	gate-workflow	tests.yml
