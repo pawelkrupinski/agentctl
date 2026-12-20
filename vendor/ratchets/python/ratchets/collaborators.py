@@ -1,4 +1,4 @@
-"""DATA OR COLLABORATOR, for every language (CLAUDE.md, "Fan-out counts only COLLABORATORS"; the Scala reading is
+"""DATA OR COLLABORATOR, for every language (the repository's \"Fan-out counts only COLLABORATORS\" guideline; the Scala reading is
 project/Coupling.scala's `Collaborators`): a module is a COLLABORATOR when it touches the world (any effect), holds
 state (module-level names written after load, or a type whose instances are), declares an interface (an abstract
 type), holds a data type carrying logic past the DATA GUARD (more non-trivial methods or decisions than the table's

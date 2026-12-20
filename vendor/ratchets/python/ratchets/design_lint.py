@@ -1,4 +1,4 @@
-"""THE DESIGN LINT, for Python and JS/TS (CLAUDE.md, "Design rules": Dependency Inversion; the injected clock; no
+"""THE DESIGN LINT, for Python and JS/TS (the repository's \"Design rules\" guideline: Dependency Inversion; the injected clock; no
 stateful singletons; a tool's `main()` / a page's `init()` is its composition root):
 
   effect     a module touching an INJECTED effect (model.INJECTED) directly that no `adapter` row of the design rules

@@ -149,7 +149,7 @@ def _explained(lines: List[str], index: int, column: int) -> bool:
 
 def unexplained_suppressions(path: str, text: str, code: str) -> int:
     """Production Scala only: how many `@unused` / `@nowarn` sites of the file (`text`, `code` it blanked) have no why
-    comment beside them (CLAUDE.md, 2026-12-09)."""
+    comment beside them (2026-12-09)."""
     if not PRODUCTION_SCALA.match(path):
         return 0
     lines = text.split("\n")

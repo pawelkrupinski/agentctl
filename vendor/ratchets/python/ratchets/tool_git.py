@@ -12,7 +12,7 @@ for ITS repository, so a bare `git -C <other>` reads the hook's), and prints a p
   .text("show", "HEAD:x", ok=(0, 128))           -> stdout, or raises Failed outside `ok` (git's stderr unprinted)
   Git.here(root)                                  -> over this process's one subprocess runner and its environment
 
-THE GIT REPOSITORY SEAM (CLAUDE.md, "Side effects live at the leaves"): a tool's decisions over a repository take a
+THE GIT REPOSITORY SEAM (the repository's \"Side effects live at the leaves\" guideline): a tool's decisions over a repository take a
 `GitRepo` -- the operations the tools ask of git -- never a runner: `SubprocessGitRepo(git)` asks git itself,
 `InMemoryGitRepo()` holds a tiny commit graph (files, trees, messages, branches, worktrees) for unit tests. Both share
 what is no git's to decide (a range's reading, a message's normal form, the trailers of a commit read from its message,

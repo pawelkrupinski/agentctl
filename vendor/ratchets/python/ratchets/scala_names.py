@@ -1,4 +1,4 @@
-"""THE SCALA EXTRACTOR of the general rule core's NAMING rules: a production Scala source's top-level types (and how
+"""THE SCALA EXTRACTOR of the general rule set's NAMING rules: a production Scala source's top-level types (and how
 many public defs each holds) and their members' names, read from the text. The Scala coupling, data, quality and
 `mixed` measures have their own readers (project/Coupling.scala and project/MixedEffects.scala from the class files,
 the `quality` module from scalameta)."""

@@ -1,4 +1,4 @@
-"""THE SHELL MEASURE (the rule core's; shell_gate.py gates it): how complex one shell script is,
+"""THE SHELL MEASURE (the general rule set's; shell_gate.py gates it): how complex one shell script is,
 read from its text -- bash is not ratcheted like the other languages but MEASURED, to say when a script must become
 Python (the owner, 2026-11-28: "bash gets migrated to python whenever it gets complex enough").
 

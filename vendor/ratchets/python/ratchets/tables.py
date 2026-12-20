@@ -12,7 +12,7 @@ limit, a stale row, an unlisted key). With no --current a table's rows are check
 ratchet's to hold), and the output says so.
 
 A ROW'S SHAPE is the table's: five columns `kind key added why limit` for a limited table, four or five for a presence
-table, a key of one kind written once. A line off that shape is no row: the tables cannot be read, exit 2 (core's rule,
+table, a key of one kind written once. A line off that shape is no row: the tables cannot be read, exit 2 (the consumer's rule,
 never a skip). A key off its kind's form (`key.<kind>=` in the registry) or not among its kind's allowed keys
 (`only-keys.<kind>=`) is a refusal.
 

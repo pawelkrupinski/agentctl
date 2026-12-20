@@ -1,5 +1,5 @@
-"""THE NAMING RULES, for every language (the owner's "names must match behaviour", 2026-11-19; CLAUDE.md, "Design
-rules"): one implementation over the names every extractor reads -- a Scala source's top-level types and their
+"""THE NAMING RULES, for every language (the owner's "names must match behaviour", 2026-11-19; the repository's \"Design
+rules\" guideline): one implementation over the names every extractor reads -- a Scala source's top-level types and their
 members, a Python or JS/TS module's own name, its top-level types and functions.
 
   permutation  BLOCKS (naming_lint.py): two names of one package whose words are the same in another order

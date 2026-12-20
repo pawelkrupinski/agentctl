@@ -1,4 +1,4 @@
-"""THE DESIGN RULES GATE: the general rule core's rules over the held Python modules (design_measure.py), held to the
+"""THE DESIGN RULES GATE: the general rule set's rules over the held Python modules (design_measure.py), held to the
 design baseline (the registry's `design-baseline`) by the ratchet engine every quality ratchet uses (baseline_ratchet.py):
 what is past a rule today is frozen and may only fall; a new row, or a frozen row rising, fails whatever the commit says
 (THE NEW-CODE RULE: "fix all or exempt with reason") -- a key kept on purpose is a dated row of the design exemptions table

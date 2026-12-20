@@ -1,5 +1,5 @@
 """THE OPTIONAL-BOOLEAN RULE (the owner, 2026-12-05: "no optional booleans if possible (unless for serialization / wire
-format) - use enums"; CLAUDE.md, "Design rules"): a three-state value (yes / no / unknown) is a named enum whose cases
+format) - use enums"; the repository's \"Design rules\" guideline): a three-state value (yes / no / unknown) is a named enum whose cases
 say what they mean, never a boolean that may be absent:
 
   Scala        `Option[Boolean]`                                          (counted from the text, comments and strings left out)

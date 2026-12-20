@@ -7,7 +7,7 @@ from __future__ import annotations
 import dataclasses
 from typing import Dict, FrozenSet, Tuple
 
-# The effects an extractor names: what reads or changes the world (CLAUDE.md, "Fan-out counts only COLLABORATORS": the
+# The effects an extractor names: what reads or changes the world (the repository's \"Fan-out counts only COLLABORATORS\" guideline: the
 # clock, environment, files, network, database, randomness, threads, logging, a process). The INJECTED ones -- the
 # clock, a process, the environment and (the owner, 2026-11-27) files, storage (a database, a key-value store) and the
 # network -- only an `adapter` row's module may touch directly; every other module receives them (design_lint.py).

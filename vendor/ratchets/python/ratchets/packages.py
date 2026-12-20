@@ -1,4 +1,4 @@
-"""PACKAGES, for every language (CLAUDE.md, "Coupling is reviewed"): a Python or JS directory stands for a Scala
+"""PACKAGES, for every language (the repository's \"Coupling is reviewed\" guideline): a Python or JS directory stands for a Scala
 package. Three rules over the directory graph the modules' imports make:
 
   distance  Martin's D = |A + I - 1| of a directory of `distance-min-modules`+ modules, where A counts COLLABORATORS

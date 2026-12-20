@@ -1,4 +1,4 @@
-"""FILES, INJECTED (CLAUDE.md, "Design rules": files are an injected effect since 2026-11-27): a tool
+"""FILES, INJECTED (the repository's \"Design rules\" guideline: files are an injected effect since 2026-11-27): a tool
 reads and writes files through the `Files` its composition root hands it -- `Files.here()` over the real disk,
 `Files.in_memory()` in a unit test -- never `open` / `os.*` itself. `Files` holds every rule (a path taken against its
 base and normalised, text as UTF-8, a missing file told apart, a listing sorted, a replacement whole or not at all, a

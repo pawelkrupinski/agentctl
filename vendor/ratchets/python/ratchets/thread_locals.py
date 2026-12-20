@@ -1,5 +1,5 @@
 """THE NO-THREAD-LOCAL RULE for Python (the owner, 2026-12-06: "remove all thread locals wherever possible and add a
-ratchet"; CLAUDE.md, "No `synchronized`"): a value a function needs is passed down to it, never parked in a hidden
+ratchet"; the repository's \"No `synchronized`\" guideline): a value a function needs is passed down to it, never parked in a hidden
 per-thread (or per-context) slot another frame reads. `threading.local` and `contextvars.ContextVar` -- written
 dotted, or imported by name -- are counted from the `ast`, one per use. A file's count is its row `thread-local <file>`
 of design-baseline.tsv: frozen, only falling, a new one needing `Design: <why>`. The JVM's `ThreadLocal`
