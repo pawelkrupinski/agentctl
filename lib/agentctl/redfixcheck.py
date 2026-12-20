@@ -29,13 +29,19 @@ def landed_fix_commits(store, repo, *, runs, inbox: InboxSink):
     fmt = f"%H%x09%ct%x09{trailer_format(('Red-Unrelated', 'Fixes-Red'))}%x09%s"
     r = git(repo, "log", f"refs/remotes/{remote()}/main", "--since=3.days", f"--format={fmt}", check=False)
     out = []
-    for line in (r.stdout if r.returncode == 0 else "").splitlines():
+    for sha, ct, vals, subj in _fixes_named(r.stdout if r.returncode == 0 else ""):
+        counted = fix_check(repo, sha, vals, store, runs=runs, inbox=inbox)[0]  # a trailer touching nothing the red reads: no fix
+        if counted:
+            out.append((sha, float(ct or 0), counted, subj))
+    return out
+
+
+def _fixes_named(log: str):
+    """(sha, commit time, Fixes-Red values, subject) of each log line naming a red and not marked Red-Unrelated."""
+    for line in log.splitlines():
         sha, ct, unrelated, vals, subj = (line.split("\t", 4) + ["", "", "", "", ""])[:5]
         if trailer_values(vals) and not unrelated.strip():
-            counted = fix_check(repo, sha, trailer_values(vals), store, runs=runs, inbox=inbox)[0]  # a trailer touching nothing the red reads: no fix
-            if counted:
-                out.append((sha, float(ct or 0), counted, subj))
-    return out
+            yield sha, ct, trailer_values(vals), subj
 
 
 def _fix_top_unread(p: Any, rd: Any) -> Any:

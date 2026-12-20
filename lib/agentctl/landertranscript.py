@@ -47,12 +47,25 @@ def _tail_lines(path, size=256 * 1024):
 
 def _bash_commands(d: Any) -> Any:
     """The commands of the tool calls one transcript line makes."""
+    for block in _content_blocks(d):
+        cmd = _tool_command(block)
+        if cmd is not None:
+            yield cmd
+
+
+def _content_blocks(d: Any) -> list[Any]:
+    """The content blocks of one transcript line's message; none when the line has another shape."""
     msg = d.get("message") if isinstance(d, dict) else None
     content = msg.get("content") if isinstance(msg, dict) else None
-    for c in content if isinstance(content, list) else []:
-        cmd = (c.get("input") or {}).get("command") if isinstance(c, dict) and c.get("type") == "tool_use" else None
-        if isinstance(cmd, str):
-            yield cmd
+    return content if isinstance(content, list) else []
+
+
+def _tool_command(block: Any) -> str | None:
+    """The command of one tool_use block; None for any other block or a command that is no string."""
+    if not (isinstance(block, dict) and block.get("type") == "tool_use"):
+        return None
+    cmd = (block.get("input") or {}).get("command")
+    return cmd if isinstance(cmd, str) else None
 
 
 def land_calls(path):

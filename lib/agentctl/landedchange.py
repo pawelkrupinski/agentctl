@@ -46,9 +46,7 @@ def _close_landed_entries(repo: Any, st: Any, d: Any, t: Any, did: list[str], lo
     """The queue entries of d on main by content close as LANDED (lines to did); the ids of the open ones the entries
     cover, whose store items are not looked at again."""
     carried: set[str] = set()
-    for e in ChangeRecords(st, d).every() if d else []:
-        if entry_final(e.get("status")) or e.get("status") == "pushing":
-            continue
+    for e in _open_entries(st, d):
         carried.add(e["id"])
         state = change_state(repo, e.get("head"), e.get("commits")) if landed_look_due(e["id"], t, looked) else None
         if state and state.landed:  # unknown (this clone lacks the head): stays open, looked at again next interval
@@ -56,6 +54,11 @@ def _close_landed_entries(repo: Any, st: Any, d: Any, t: Any, did: list[str], lo
             did.append(f"{e['id']}: its commits are on main (by content): landed")
             carried.discard(e["id"])
     return carried
+
+
+def _open_entries(st: Any, d: Any) -> list[Any]:
+    """The entries of d that are neither final nor pushing: the ones that can still land."""
+    return [e for e in (ChangeRecords(st, d).every() if d else []) if not (entry_final(e.get("status")) or e.get("status") == "pushing")]
 
 
 def close_landed_changes(repo: Any, clock: Any, store: Any, d: Any = None, *, looked: dict[str, float]) -> Any:
