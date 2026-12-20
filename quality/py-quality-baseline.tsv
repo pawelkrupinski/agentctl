@@ -15,14 +15,5 @@ limit	method-lines	50
 limit	file-lines	500
 limit	copies	0
 limit	cycle	0
-cognitive	devtools/baselinemerge.py:merge_rows	12
-cognitive	devtools/stats.py:part_lists	14
-cognitive	devtools/vendor.py:main	14
-cognitive	quality/design.py:module_inbox_cells	11
-cyclomatic	devtools/retarget.py:repointed	14
-cyclomatic	devtools/stats.py:part_lists	11
-cyclomatic	devtools/unused.py:dead_imports	11
-cyclomatic	devtools/vendor.py:main	12
-cyclomatic	quality/design.py:module_inbox_cells	13
 copies	devtools/vendorscope.py|devtools/vendorsync.py	2
 copies	lib/agentctl/inboxentry.py|lib/agentctl/ports.py	2

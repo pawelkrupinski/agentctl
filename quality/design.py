@@ -50,18 +50,25 @@ def imported(tree):
             yield node.module, tuple(a.name for a in node.names)
 
 
+def constructs_inbox_writer(value):
+    """Whether an expression contains a call of InboxWriter."""
+    return any(isinstance(n, ast.Call) and getattr(n.func, "id", getattr(n.func, "attr", "")) == "InboxWriter"
+               for n in ast.walk(value))
+
+
+def inbox_cell_names(node):
+    """The names one top-level statement binds to a constructed InboxWriter, or its own name if a `wire_*inbox*` function."""
+    if isinstance(node, (ast.Assign, ast.AnnAssign)) and node.value is not None and constructs_inbox_writer(node.value):
+        targets = node.targets if isinstance(node, ast.Assign) else [node.target]
+        return {t.id for t in targets if isinstance(t, ast.Name)}
+    if isinstance(node, ast.FunctionDef) and node.name.startswith("wire_") and "inbox" in node.name:
+        return {node.name}
+    return set()
+
+
 def module_inbox_cells(tree):
     """The module-level names a module binds to an InboxWriter it constructs, and its `wire_*inbox*` functions."""
-    out = set()
-    for node in tree.body:
-        if isinstance(node, (ast.Assign, ast.AnnAssign)) and node.value is not None and any(
-                isinstance(n, ast.Call) and getattr(n.func, "id", getattr(n.func, "attr", "")) == "InboxWriter"
-                for n in ast.walk(node.value)):
-            targets = node.targets if isinstance(node, ast.Assign) else [node.target]
-            out.update(t.id for t in targets if isinstance(t, ast.Name))
-        if isinstance(node, ast.FunctionDef) and node.name.startswith("wire_") and "inbox" in node.name:
-            out.add(node.name)
-    return out
+    return set().union(*map(inbox_cell_names, tree.body))
 
 
 def inbox_locators_of(texts):
