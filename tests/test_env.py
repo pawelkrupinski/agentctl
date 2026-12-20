@@ -58,6 +58,31 @@ class EnvTest(unittest.TestCase):
         self.assertEqual(errs.strip(), "vault movies locked: ask the user to run `! secrets unlock movies`")
         self.assertFalse(any(c.startswith("unlock") or c.startswith("get") for c in self.secrets_calls()))
 
+    # 2026-12-20: movies' worktrees moved to the no-log volume (/Volumes/kinowo-cache/worktrees, 2026-12-06), outside
+    # ~/projects/movies; the default namespace read the cwd's path alone, so every env there asked for the bitcashier
+    # vault (and exited 1 on it). A worktree's namespace is its clone's.
+    def test_a_movies_worktree_outside_the_clone_asks_for_the_movies_vault(self):
+        import subprocess
+        clone, tree = os.path.join(self.tmp.name, "movies"), os.path.join(self.tmp.name, "volume", "movies-lane")
+        git = lambda *args, cwd=clone: subprocess.run(["git", *args], cwd=cwd, check=True, capture_output=True)
+        os.makedirs(clone)
+        git("init", "-q")
+        git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", "root")
+        git("worktree", "add", "-q", "-b", "lane", tree)
+        os.environ["SECRETS_STATE"] = "locked"
+        saved = os.environ.get("AGENTCTL_MOVIES_REPO"), os.getcwd()
+        os.environ["AGENTCTL_MOVIES_REPO"] = clone
+        try:
+            os.chdir(tree)
+            rc, _, errs = self.tool("env", "--print")
+        finally:
+            os.chdir(saved[1])
+            if saved[0] is None:
+                os.environ.pop("AGENTCTL_MOVIES_REPO", None)
+            else:
+                os.environ["AGENTCTL_MOVIES_REPO"] = saved[0]
+        self.assertEqual((rc, errs.strip()), (1, "vault movies locked: ask the user to run `! secrets unlock movies`"))
+
     def test_print_unlocked_exit_zero_no_token(self):
         os.environ["SECRETS_STATE"] = "unlocked"
         rc, out, errs = self.tool("env", "--print", "--ns", "bitcashier")
