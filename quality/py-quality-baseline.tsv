@@ -25,9 +25,6 @@ cognitive	devtools/movedefs.py:stmt_spans	12
 cognitive	devtools/partlist.py:defined_names	12
 cognitive	devtools/stats.py:part_lists	14
 cognitive	devtools/vendor.py:main	14
-cognitive	lib/agentctl/landedchange.py:_close_landed_entries	11
-cognitive	lib/agentctl/landertranscript.py:_bash_commands	11
-cognitive	lib/agentctl/redfixcheck.py:landed_fix_commits	11
 cognitive	quality/design.py:module_inbox_cells	11
 cyclomatic	devtools/mkmodule.py:import_plan	13
 cyclomatic	devtools/mkmodule.py:merge_into_imports	11
