@@ -6,7 +6,7 @@
 #   copies <file>|<file>... (clone groups spanning exactly them)                Duplication:
 #   cycle <member>|<member>...                                                  Coupling:
 #   scanned python-files: how many files the measure read (its vacuity floor)
-# A row may only fall (update records it, no trailer); NO trailer adds or raises one, nor a limit: a key kept on purpose is
+# A row may only fall (update records it, no trailer); a row or a limit rises only in a commit carrying its kind's trailer: a key kept on purpose is
 # a dated row of the quality exceptions table (its kind's trailer on the commit adding it). Self-tests are not held.
 limit	cognitive	10
 limit	cyclomatic	10

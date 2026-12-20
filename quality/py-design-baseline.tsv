@@ -6,7 +6,7 @@
 #   fanout <file>, databag <file>:<type>, datafanout <file>, distance / unplaced / dircycle <directory>,
 #   layer <from>-><to>                                  Coupling:
 #   scanned python-files: how many files the measure read (its vacuity floor)
-# A row may only fall (update records it, no trailer); NO trailer adds or raises one: a key kept on purpose is a dated row
+# A row may only fall (update records it, no trailer); a row or a limit rises only in a commit carrying its kind's trailer: a key kept on purpose is a dated row
 # of the design exemptions table (its kind's trailer above on the commit adding it).
 limit	suffix	0
 limit	abbreviation	0

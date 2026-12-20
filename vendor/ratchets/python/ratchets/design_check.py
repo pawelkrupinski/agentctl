@@ -47,18 +47,21 @@ HEADER = """# THE DESIGN BASELINE (python3 -m ratchets.design_check update write
 #   fanout <file>, databag <file>:<type>, datafanout <file>, distance / unplaced / dircycle <directory>,
 #   layer <from>-><to>                                  Coupling:
 #   scanned python-files: how many files the measure read (its vacuity floor)
-# A row may only fall (update records it, no trailer); NO trailer adds or raises one: a key kept on purpose is a dated row
+# A row may only fall (update records it, no trailer); @ADMISSION@: a key kept on purpose is a dated row
 # of the design exemptions table (its kind's trailer above on the commit adding it)."""
 HINT = ("Rename it, inject the clock / runner / settings, move the state into an object the root passes on, cut the"
         " dependency -- or keep it as a dated, specific row of the design exemptions table (its commit carrying the kind's"
-        " trailer: `Naming:`, `Design:`, `Coupling: <why>`); no trailer adds a baseline row.")
+        " trailer: `Naming:`, `Design:`, `Coupling: <why>`); @ADMISSION@.")
 
 
 def spec_for(registry: config.Config) -> baseline_ratchet.Spec:
+    unadmitted = registry.unadmitted("design-unadmitted", KINDS)
+    admission = baseline_ratchet.admission_sentence(unadmitted, KINDS)
     return baseline_ratchet.Spec(
-        title="DESIGN RULES", tool="design rules", baseline=registry.setting("design-baseline"), header=HEADER, hint=HINT,
+        title="DESIGN RULES", tool="design rules", baseline=registry.setting("design-baseline"),
+        header=HEADER.replace("@ADMISSION@", admission), hint=HINT.replace("@ADMISSION@", admission),
         update_command="python3 -m ratchets.design_check update", held_rows="rows past a general rule",
-        trailers=TRAILERS, held=lambda _: True, unadmitted=registry.unadmitted("design-unadmitted", KINDS))
+        trailers=TRAILERS, held=lambda _: True, unadmitted=unadmitted)
 
 
 def limits(rules: rules_table.Rules) -> List[Row]:

@@ -38,18 +38,21 @@ HEADER = """# THE PYTHON QUALITY BASELINE (python3 -m ratchets.py_quality update
 #   copies <file>|<file>... (clone groups spanning exactly them)                Duplication:
 #   cycle <member>|<member>...                                                  Coupling:
 #   scanned python-files: how many files the measure read (its vacuity floor)
-# A row may only fall (update records it, no trailer); NO trailer adds or raises one, nor a limit: a key kept on purpose is
+# A row may only fall (update records it, no trailer); @ADMISSION@: a key kept on purpose is
 # a dated row of the quality exceptions table (its kind's trailer on the commit adding it). Self-tests are not held."""
 HINT = ("Split the function or file, extract the clone, cut the import -- or keep it as a dated, specific row of the quality"
         " exceptions table (its commit carrying the kind's trailer: `Complexity:`, `Length:`, `Duplication:`, `Coupling:`"
-        " <why>); no trailer adds a baseline row.")
+        " <why>); @ADMISSION@.")
 
 
 def spec_for(registry: config.Config) -> baseline_ratchet.Spec:
+    unadmitted = registry.unadmitted("quality-unadmitted", KINDS)
+    admission = baseline_ratchet.admission_sentence(unadmitted, KINDS)
     return baseline_ratchet.Spec(
-        title="PYTHON QUALITY", tool="py quality", baseline=registry.setting("quality-baseline"), header=HEADER, hint=HINT,
+        title="PYTHON QUALITY", tool="py quality", baseline=registry.setting("quality-baseline"),
+        header=HEADER.replace("@ADMISSION@", admission), hint=HINT.replace("@ADMISSION@", admission),
         update_command="python3 -m ratchets.py_quality update", held_rows="held rows past a limit; self-tests not held",
-        trailers=TRAILERS, held=lambda _: True, unadmitted=registry.unadmitted("quality-unadmitted", KINDS), exceptions=registry.setting("quality-exceptions"))
+        trailers=TRAILERS, held=lambda _: True, unadmitted=unadmitted, exceptions=registry.setting("quality-exceptions"))
 
 
 def limits_of(rules: rules_table.Rules) -> Dict[str, float]:

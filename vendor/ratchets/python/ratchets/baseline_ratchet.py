@@ -365,6 +365,15 @@ def check(spec: Spec, measured: Rows, ranges: List[str], checkout: Checkout) -> 
     return ok
 
 
+def admission_sentence(unadmitted: Tuple[str, ...], kinds: Tuple[str, ...]) -> str:
+    """What the consumer's `*-unadmitted` setting says about trailers, for the header and hint `update` writes."""
+    if set(kinds) <= set(unadmitted):
+        return "NO trailer adds or raises a row, nor a limit"
+    if not unadmitted:
+        return "a row or a limit rises only in a commit carrying its kind's trailer"
+    return f"NO trailer raises {', '.join(unadmitted)}; the other kinds rise only in a commit carrying their trailer"
+
+
 def baseline_text(spec: Spec, current: Rows) -> str:
     """The baseline `update` writes: the header, each kind's limit, then its held rows, sorted."""
     lines = [spec.header] + [f"limit\t{kind}\t{show(limit_of(current, kind))}" for kind in spec.kinds]
