@@ -16,20 +16,19 @@ def bound(alias):
     return (alias.asname or alias.name).split(".")[0]
 
 
+def unread_aliases(node, lines, loaded):
+    """The aliases of one import statement nothing reads: not loaded as a name, nor spelled anywhere outside the statement."""
+    rest = "\n".join(l for i, l in enumerate(lines) if not node.lineno - 1 <= i < node.end_lineno)
+    return [a for a in node.names if bound(a) not in loaded and not re.search(rf"\b{re.escape(bound(a))}\b", rest)]
+
+
 def dead_imports(src):
     """{import node: [its aliases nothing reads]}."""
     tree = ast.parse(src)
     loaded = {n.id for n in ast.walk(tree) if isinstance(n, ast.Name)}
     lines = src.split("\n")
-    out = {}
-    for n in tree.body:
-        if not isinstance(n, (ast.Import, ast.ImportFrom)):
-            continue
-        rest = "\n".join(l for i, l in enumerate(lines) if not n.lineno - 1 <= i < n.end_lineno)
-        dead = [a for a in n.names if bound(a) not in loaded and not re.search(rf"\b{re.escape(bound(a))}\b", rest)]
-        if dead:
-            out[n] = dead
-    return out
+    dead = {n: unread_aliases(n, lines, loaded) for n in tree.body if isinstance(n, (ast.Import, ast.ImportFrom))}
+    return {n: aliases for n, aliases in dead.items() if aliases}
 
 
 def spelled(alias):
