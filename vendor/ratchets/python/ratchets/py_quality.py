@@ -65,7 +65,7 @@ def ratchet_of_gate(git: tool_git.Git, checkout: Checkout, command: str, ranges:
     rows, unparsed = py_measure.measure(sources, checkout.registry.setting("python-library"))
     py_measure.refuse_unparsed(unparsed)
     kept = py_measure.over_limit(rows, limits_of(rules_table.load(checkout.files, checkout.registry.setting("design-rules"))))
-    return gate_run.judge(spec_for(checkout.registry), kept, len(sources), command, ranges, checkout)
+    return gate_run.judge(spec_for(checkout.registry), kept, {gate_run.SCANNED: len(sources)}, command, ranges, checkout)
 
 
 def main(argv: List[str]) -> int:

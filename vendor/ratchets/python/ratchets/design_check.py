@@ -1,4 +1,5 @@
-"""THE DESIGN RULES GATE: the general rule set's rules over the held Python modules (design_measure.py), held to the
+"""THE DESIGN RULES GATE: the general rule set's rules over the held modules of the registry's `design-languages` (default
+`py`: design_languages.py says each language and what enables it), measured by design_measure.py and held to the
 design baseline (the registry's `design-baseline`) by the ratchet engine every quality ratchet uses (baseline_ratchet.py):
 what is past a rule today is frozen and may only fall; a new row, or a frozen row rising, fails whatever the commit says
 (THE NEW-CODE RULE: "fix all or exempt with reason") -- a key kept on purpose is a dated row of the design exemptions table
@@ -10,20 +11,27 @@ what is past a rule today is frozen and may only fall; a new row, or a frozen ro
   Coupling:  fanout <file>, databag <file>:<type>, datafanout <file>   collaborators.py
              distance, unplaced, dircycle <directory>, layer <from>-><to>   packages.py
 
-  python3 -m ratchets.design_check check|update [--range A..B]...    exit 0 holds, 1 violation, 2 could not measure"""
+  A `design-introductions` table freezes a newly read directory's or language's findings once (design_scopes.py); with
+  `design-split-credit yes` a `Coupling: split of <X> into <A>[, <B>]` commit may raise its importers' fan-out where
+  splits.py proves the use moved (design_split.py); neither is on by default.
+
+  python3 -m ratchets.design_check check|update [--range A..B]... [--languages py,scala,...]    exit 0 holds, 1 violation, 2 could not measure
+  `check --languages` holds only those languages' rows (each pre-push check holds its own); `update` measures every enabled one."""
 from __future__ import annotations
 
+import dataclasses
 import sys
-from typing import Dict, List, Tuple
+from typing import Dict, List, Optional, Set, Tuple
 
 from ratchets import baseline_ratchet
 from ratchets import config
+from ratchets import design_languages
 from ratchets import design_measure
+from ratchets import design_scopes
+from ratchets import design_split
 from ratchets import exemptions
 from ratchets import gate_run
 from ratchets import optional_booleans
-from ratchets import py_measure
-from ratchets import py_sources
 from ratchets import rules_table
 from ratchets import tables
 from ratchets import thread_locals
@@ -54,6 +62,19 @@ HINT = ("Rename it, inject the clock / runner / settings, move the state into an
         " trailer: `Naming:`, `Design:`, `Coupling: <why>`); @ADMISSION@.")
 
 
+def rekeyed_overload(kind: str, key: str, old: baseline_ratchet.Rows, new: baseline_ratchet.Rows, _follows: baseline_ratchet.Follows) -> bool:
+    """A function row NEW as `<path>:<Owner.name>(<labels>)` (an overload told apart, mobile_facts.keyed) is the old merged
+    row `<path>:<Owner.name>` read finer, when that row is gone from the measure and held at least its value: a re-key, no growth."""
+    plain = key.split("(")[0]
+    return "(" in key and (kind, plain) in old and (kind, plain) not in new and old[(kind, plain)] >= new.get((kind, key), 0.0)
+
+
+def fresh_of(registry: config.Config, introduced: design_scopes.Fresh) -> design_scopes.Fresh:
+    """What admits a new row: an overload re-keyed (Swift, Kotlin), a row under a scope this push introduces."""
+    mobile = any(language in ("swift", "kotlin") for language in design_languages.enabled(registry))
+    return lambda *a: (mobile and rekeyed_overload(*a)) or introduced(*a)
+
+
 def spec_for(registry: config.Config) -> baseline_ratchet.Spec:
     unadmitted = registry.unadmitted("design-unadmitted", KINDS)
     admission = baseline_ratchet.admission_sentence(unadmitted, KINDS)
@@ -62,6 +83,29 @@ def spec_for(registry: config.Config) -> baseline_ratchet.Spec:
         header=HEADER.replace("@ADMISSION@", admission), hint=HINT.replace("@ADMISSION@", admission),
         update_command="python3 -m ratchets.design_check update", held_rows="rows past a general rule",
         trailers=TRAILERS, held=lambda _: True, unadmitted=unadmitted)
+
+
+def judged_spec(registry: config.Config, run: "Run") -> baseline_ratchet.Spec:
+    """`spec_for` holding only the asked languages' rows, with the split credit and the introductions the registry turns on."""
+    spec = spec_for(registry)
+    credit = registry.setting("design-split-credit") == "yes"
+    scopes = design_scopes.table_for(registry)
+    return dataclasses.replace(
+        spec, held=lambda part: design_languages.language_of(registry, part) in run.asked,
+        split_check=design_split.split_check_for(run.git, run.checkout.files, registry, run.rules, run.asked) if credit else None,
+        trailer_prefix=design_split.SPLIT_PREFIX if credit else (),
+        fresh=fresh_of(registry, design_scopes.fresh_under(design_scopes.introduced_scopes(run.checkout, scopes, run.ranges)
+                                                           if scopes else {})))
+
+
+@dataclasses.dataclass(frozen=True)
+class Run:
+    """What one run of the gate judges: the checkout, the languages asked, the rules and the pushed ranges."""
+    git: tool_git.Git
+    checkout: Checkout
+    asked: Set[str]
+    rules: rules_table.Rules
+    ranges: List[str]
 
 
 def limits(rules: rules_table.Rules) -> List[Row]:
@@ -82,8 +126,13 @@ def kept_rows(table: exemptions.Table, text: str, measured: List[Row]) -> List[R
     return [r for r in measured if (r[0], r[1]) not in admitted]
 
 
-def exemption_problems(table: exemptions.Table, text: str, measured: List[Row], ranges: List[str], repo: tool_git.GitRepo) -> List[str]:
-    return exemptions.refusals(table, text, {(kind, key): value for kind, key, value in measured}, ranges, repo=repo)
+def exemption_problems(table: exemptions.Table, text: str, measured: List[Row], run: Run) -> List[str]:
+    """The exemption table's refusals for the asked languages' keys, and the introductions table's."""
+    registry = run.checkout.registry
+    judged = lambda key: design_languages.language_of(registry, key) in run.asked  # noqa: E731
+    out = exemptions.refusals(table, text, {(kind, key): value for kind, key, value in measured}, run.ranges, judged, run.checkout.repo)
+    scopes = design_scopes.table_for(registry)
+    return out + (design_scopes.table_problems(run.checkout, scopes, run.ranges, run.checkout.repo) if scopes else [])
 
 
 def say_refused(problems: List[str]) -> None:
@@ -96,23 +145,42 @@ def verdict(problems: List[str], status: int) -> int:
     return 1 if problems and status == 0 else status
 
 
-def ratchet_of_gate(git: tool_git.Git, checkout: Checkout, command: str, ranges: List[str]) -> int:
+def languages_asked(registry: config.Config, command: str, asked: Optional[str]) -> Set[str]:
+    """The languages a run holds: `--languages` (check only; the baseline holds every enabled language), else all enabled."""
+    enabled = design_languages.enabled(registry)
+    if asked is None:
+        return set(enabled)
+    chosen = set(asked.split(","))
+    if command == "update" and chosen != set(enabled):
+        raise ValueError("update measures every language (the baseline holds them all): drop --languages")
+    if not chosen <= set(enabled):
+        raise ValueError(f"--languages {asked}: the registry's design-languages are {' '.join(enabled)}")
+    return chosen
+
+
+def scanned_of(found: Dict[str, Dict[str, object]]) -> Dict[str, int]:
+    """How many files each language's measure read (a vacuity floor's evidence): `python-files` for py, `<language>-files`."""
+    return {gate_run.SCANNED if language == "py" else f"{language}-files": len(modules) for language, modules in found.items()}
+
+
+def ratchet_of_gate(git: tool_git.Git, checkout: Checkout, command: str, ranges: List[str], asked: Optional[str] = None) -> int:
     registry = checkout.registry
-    sources = py_sources.read(git, registry)
-    trees, unparsed = py_measure.parse_all(sources)
-    py_measure.refuse_unparsed(unparsed)
     rules = rules_table.load(checkout.files, registry.setting("design-rules"))
-    measured = design_measure.rows(design_measure.modules_of(trees, set(), registry.setting("python-library")), rules)
+    run = Run(git, checkout, languages_asked(registry, command, asked), rules, ranges)
+    found = design_languages.read(git, checkout.files, registry, run.asked, ranges)
+    measured = design_measure.rows_of(found, rules)
     table = table_for(registry)
     text = exemptions.text_of(checkout.files, table.path)
-    problems = exemption_problems(table, text, measured, ranges, checkout.repo)
+    problems = exemption_problems(table, text, measured, run)
     say_refused(problems)
-    status = gate_run.judge(spec_for(registry), limits(rules) + kept_rows(table, text, measured), len(sources), command, ranges, checkout)
+    status = gate_run.judge(judged_spec(registry, run), limits(rules) + kept_rows(table, text, measured), scanned_of(found),
+                            command, ranges, checkout)
     return verdict(problems, status)
 
 
 def main(argv: List[str]) -> int:
-    return gate_run.main("design check", __doc__, ratchet_of_gate, argv)
+    return gate_run.main_languages("design check", __doc__, lambda git, checkout, args: ratchet_of_gate(
+        git, checkout, args.command, args.range, args.languages), argv, ("check", "update"))
 
 
 if __name__ == "__main__":

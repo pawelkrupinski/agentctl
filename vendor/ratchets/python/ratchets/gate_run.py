@@ -5,7 +5,7 @@ from __future__ import annotations
 import argparse
 import os
 import sys
-from typing import Callable, List, Tuple
+from typing import Callable, List, Mapping, Tuple
 
 from ratchets import baseline_ratchet
 from ratchets import config
@@ -18,11 +18,12 @@ SCANNED = "python-files"
 Row = Tuple[str, str, float]
 
 
-def current_text(rows: List[Row], scanned: int) -> str:
-    return "".join(f"{k}\t{key}\t{baseline_ratchet.show(v)}\n" for k, key, v in rows + [("scanned", SCANNED, scanned)])
+def current_text(rows: List[Row], scanned: Mapping[str, int]) -> str:
+    """The rows, then a `scanned` row for each name the measure counted (`python-files`, ...)."""
+    return "".join(f"{k}\t{key}\t{baseline_ratchet.show(v)}\n" for k, key, v in rows + [("scanned", name, n) for name, n in scanned.items()])
 
 
-def judge(spec: baseline_ratchet.Spec, rows: List[Row], scanned: int, command: str, ranges: List[str], checkout: Checkout) -> int:
+def judge(spec: baseline_ratchet.Spec, rows: List[Row], scanned: Mapping[str, int], command: str, ranges: List[str], checkout: Checkout) -> int:
     """`check` or `update` of the spec over the measured rows: the engine's exit code (0 holds, 1 violation, 2 could not measure)."""
     with checkout.files.scratch("ratchet-") as scratch:
         current = os.path.join(scratch, "current.tsv")
@@ -30,19 +31,37 @@ def judge(spec: baseline_ratchet.Spec, rows: List[Row], scanned: int, command: s
         return baseline_ratchet.run(spec, command, current, ranges, checkout)
 
 
-def main(name: str, doc: str, ratchet: Callable[[tool_git.Git, Checkout, str, List[str]], int], argv: List[str]) -> int:
-    """The command line every gate shares: `check|update [--root DIR] [--range A..B]...`; exit 2 on an error."""
+def arguments(doc: str, argv: List[str], commands: Tuple[str, ...], languages: bool) -> argparse.Namespace:
+    """The command line every gate shares: `<command> [--root DIR] [--range A..B]...` (and `--languages A,B` for a gate that
+    reads several)."""
     parser = argparse.ArgumentParser(description=doc, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("command", choices=("check", "update"))
+    parser.add_argument("command", choices=commands)
     parser.add_argument("--root", default=".")
     parser.add_argument("--range", action="append", default=[])
-    args = parser.parse_args(argv)
+    if languages:
+        parser.add_argument("--languages", default=None, help="the languages held (default: every one the registry enables)")
+    return parser.parse_args(argv)
+
+
+def run_in(name: str, args: argparse.Namespace, ratchet: Callable[[tool_git.Git, Checkout, argparse.Namespace], int]) -> int:
+    """The composition root: the checkout `--root` names, built once; exit 2 on an error."""
     root = os.path.abspath(args.root)
     os.chdir(root)
     try:
         files, git = Files.here(), tool_git.Git.here(root)
         registry = config.load(files, root, tool_process.environment())
-        return ratchet(git, Checkout(files, tool_git.SubprocessGitRepo(git), registry), args.command, args.range)
+        return ratchet(git, Checkout(files, tool_git.SubprocessGitRepo(git), registry), args)
     except (OSError, ValueError, RuntimeError, tool_git.Failed) as e:
         print(f"{name}: {e}", file=sys.stderr)
         return 2
+
+
+def main(name: str, doc: str, ratchet: Callable[[tool_git.Git, Checkout, str, List[str]], int], argv: List[str]) -> int:
+    """The command line every gate shares: `check|update [--root DIR] [--range A..B]...`; exit 2 on an error."""
+    return run_in(name, arguments(doc, argv, ("check", "update"), False), lambda git, checkout, args: ratchet(git, checkout, args.command, args.range))
+
+
+def main_languages(name: str, doc: str, ratchet: Callable[[tool_git.Git, Checkout, argparse.Namespace], int], argv: List[str],
+                   commands: Tuple[str, ...]) -> int:
+    """A gate reading several languages: the same line with `--languages`; `ratchet` gets the parsed arguments."""
+    return run_in(name, arguments(doc, argv, commands, True), ratchet)

@@ -39,7 +39,7 @@ def measured_rows(errors):
 
 def ratchet_of_gate(git, checkout, command, ranges):
     errors = typecheck.pyright_errors(git.root)
-    scanned = len(git.lines("ls-files", "--", typecheck.LIB))
+    scanned = {gate_run.SCANNED: len(git.lines("ls-files", "--", typecheck.LIB))}
     return gate_run.judge(SPEC, measured_rows(errors), scanned, command, ranges, checkout)
 
 

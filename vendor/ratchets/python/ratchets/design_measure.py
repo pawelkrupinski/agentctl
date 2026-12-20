@@ -34,10 +34,34 @@ def modules_of(trees: Dict[str, ast.AST], added: Set[str], library: str) -> Dict
 
 def rows(modules: Dict[str, Module], rules: rules_table.Rules) -> List[Row]:
     """Every row of the Python modules past a rule, the exempted ones too."""
-    out = naming.rows(modules.values(), rules) + optional_booleans.rows(modules.values()) + thread_locals.rows(modules.values())
+    return language_rows("py", modules, rules)
+
+
+def rows_of(found: Dict[str, Dict[str, Module]], rules: rules_table.Rules) -> List[Row]:
+    """Every row of each language's modules (`found`: language -> its modules) past a rule."""
+    return [row for language, modules in found.items() for row in language_rows(language, modules, rules)]
+
+
+def mobile_rows(modules: Dict[str, Module], rules: rules_table.Rules) -> List[Row]:
+    """The Swift and Kotlin rows: the design lint and fan-out (no data types, packages or layers)."""
     collaborating = collaborators.collaborators(modules, rules)
-    out += design_lint.rows(modules.values(), rules)
-    out += [("fanout", p, n) for p, m in sorted(modules.items())
+    return design_lint.rows(modules.values(), rules) + fanout_rows(modules, collaborating, rules)
+
+
+def fanout_rows(modules: Dict[str, Module], collaborating: Set[str], rules: rules_table.Rules) -> List[Row]:
+    return [("fanout", p, n) for p, m in sorted(modules.items())
             if (n := collaborators.fanout(m, collaborating)) > rules.limit("fanout")]
-    out += collaborators.rows(modules, rules)
-    return out + packages.rows("py", modules, collaborating, rules)
+
+
+def language_rows(language: str, modules: Dict[str, Module], rules: rules_table.Rules) -> List[Row]:
+    """Every row of one language's modules past a rule, the exempted ones too. Scala is held for its names, its three-state
+    booleans and its `mixed` functions alone (its coupling and data rows are the build's, read from the class files)."""
+    out = naming.rows(modules.values(), rules) + optional_booleans.rows(modules.values()) + thread_locals.rows(modules.values())
+    if language == "scala":
+        return out
+    if language in ("swift", "kotlin"):
+        return out + mobile_rows(modules, rules)
+    collaborating = collaborators.collaborators(modules, rules)
+    out += design_lint.rows(modules.values(), rules) + fanout_rows(modules, collaborating, rules) + collaborators.rows(modules, rules)
+    packaged = packages.rows(language, modules, collaborating, rules)
+    return out + [r for r in packaged if language != "js" or r[0] != "dircycle"]  # JS directory cycles are its own quality ratchet's

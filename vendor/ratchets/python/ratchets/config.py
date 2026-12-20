@@ -21,6 +21,12 @@ One row per line, tab-separated, `#` lines and blank ones skipped:
   share-floor<TAB><baseline>:<kind><TAB><f>   that measure holds at least f of the baseline's rows of `kind`
   fresh-input<TAB>suffix|prefix|path<TAB><value>   what a measurement reads: a measured file older than one is stale
   drift-exempt<TAB><file name><TAB><why>  a file of the baselines directory no measurement derives (hand-written)
+  design-source<TAB><language>:<match><TAB><text>   which files of a language the design gate holds: `match` is prefix,
+        contains or suffix (a file is held when it matches a row of EACH match kind given; `swift` and `kotlin` read
+        the tracked files so held, `js` names its roots by `prefix` rows -- see design_languages.py)
+  design-modules<TAB><language><TAB><command>   the command (run from the checkout root) whose stdout is the language's
+        module facts as JSON (design_js.py says the shape): the one way the design gate reads a language that has no
+        extractor in this library (`js`)
 
 A malformed row, an unknown row kind or setting, or a setting given twice is a ValueError: the tools exit 2 on it
 (could not read their configuration, so no verdict)."""
@@ -52,13 +58,19 @@ SETTINGS: Dict[str, str] = {
     "scala-modules": "",                         # space-separated top-level sbt module directories holding production Scala
     "scala-support-trees": "",                   # space-separated test-support source trees (fixtures, testkits)
     "python-roots": "",                          # space-separated path prefixes of the Python the quality gates hold (tracked files)
+    "python-extensionless": "no",                # yes: a tracked file with no extension whose `#!` line names python is Python too
     "python-test-markers": "_test.py",           # space-separated path fragments marking a self-test: reported, never held
+    "design-languages": "py",                    # space-separated languages the design gate reads: py scala js swift kotlin
+    "design-introductions": "",                  # the design gate's introductions table (a `table` row, trailer Design:scope): none by default
+    "design-split-credit": "no",                 # yes: a `Coupling: split of X into A, B` commit may raise its importers' fan-out (splits.py)
     "design-baseline": "quality/design-baseline.tsv",      # the design gate's frozen rows (design_check)
     "quality-baseline": "quality/py-quality-baseline.tsv",  # the Python quality gate's frozen rows (py_quality)
     "quality-exceptions": "quality/quality-exceptions.tsv",  # the Python quality gate's exception table (a registered `table` row)
     "quality-unadmitted": QUALITY_UNADMITTED,    # the quality gate's kinds no trailer admits a rise of: space-separated, `none` for none
     "design-unadmitted": DESIGN_UNADMITTED,      # the design gate's kinds no trailer admits a rise of: space-separated, `none` for none
 }
+DESIGN_LANGUAGES = ("scala", "py", "js", "swift", "kotlin")
+SOURCE_MATCHES = ("prefix", "contains", "suffix")
 KEY_FORMS = ("method", "source", "fileset", "files", "fqn", "member", "any")
 
 
@@ -85,6 +97,8 @@ class Config:
     share_floors: Mapping[str, float] = field(default_factory=dict)
     fresh_inputs: Mapping[str, Tuple[str, ...]] = field(default_factory=lambda: {"suffix": (), "prefix": (), "path": ()})
     drift_exempt: Mapping[str, str] = field(default_factory=dict)
+    design_sources: Tuple[Tuple[str, str, str], ...] = ()  # (language, match, text)
+    design_modules: Mapping[str, str] = field(default_factory=dict)
 
     def setting(self, name: str) -> str:
         if name not in SETTINGS:
@@ -178,6 +192,8 @@ class Collected:
     share_floors: Dict[str, float] = field(default_factory=dict)
     fresh: Dict[str, List[str]] = field(default_factory=lambda: {"suffix": [], "prefix": [], "path": []})
     drift_exempt: Dict[str, str] = field(default_factory=dict)
+    design_sources: List[Tuple[str, str, str]] = field(default_factory=list)
+    design_modules: Dict[str, str] = field(default_factory=dict)
 
     def once(self, mapping: Dict[str, object], name: str, value: object, what: str) -> None:
         if name in mapping:
@@ -204,6 +220,18 @@ class Collected:
             raise ValueError(f"fresh-input {name!r}: suffix, prefix or path")
         self.fresh[name].append(value)
 
+    def design_source(self, name: str, value: str) -> None:
+        language, _, match = name.partition(":")
+        if language not in DESIGN_LANGUAGES or match not in SOURCE_MATCHES:
+            raise ValueError(f"design-source {name!r}: `<language>:<match>`, language one of {', '.join(DESIGN_LANGUAGES)}, "
+                             f"match one of {', '.join(SOURCE_MATCHES)}")
+        self.design_sources.append((language, match, value))
+
+    def design_module(self, name: str, value: str) -> None:
+        if name not in DESIGN_LANGUAGES:
+            raise ValueError(f"design-modules {name!r}: one of {', '.join(DESIGN_LANGUAGES)}")
+        self.once(self.design_modules, name, value, "design-modules")  # type: ignore[arg-type]
+
     def add(self, cells: List[str]) -> None:
         kind = cells[0]
         if len(cells) < 3 or not cells[1].strip():
@@ -218,6 +246,8 @@ class Collected:
             "share-floor": lambda: self.floor(kind, name, value),
             "fresh-input": lambda: self.fresh_input(name, value),
             "drift-exempt": lambda: self.once(self.drift_exempt, name, value, "drift-exempt"),  # type: ignore[arg-type]
+            "design-source": lambda: self.design_source(name, value),
+            "design-modules": lambda: self.design_module(name, value),
         }
         if kind not in handlers:
             raise ValueError(f"unknown row kind {kind!r}")
@@ -226,7 +256,8 @@ class Collected:
     def config(self) -> Config:
         return Config({**SETTINGS, **self.settings}, tuple(dict.fromkeys(DEFAULT_TRAILERS + tuple(self.trailers))),
                       tuple(self.plumbing), tuple(self.tables), dict(self.floors), dict(self.share_floors),
-                      {k: tuple(v) for k, v in self.fresh.items()}, dict(self.drift_exempt))
+                      {k: tuple(v) for k, v in self.fresh.items()}, dict(self.drift_exempt),
+                      tuple(self.design_sources), dict(self.design_modules))
 
 
 def parse(text: str, source: str = FILE) -> Config:
