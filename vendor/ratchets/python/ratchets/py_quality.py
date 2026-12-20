@@ -49,7 +49,7 @@ def spec_for(registry: config.Config) -> baseline_ratchet.Spec:
     return baseline_ratchet.Spec(
         title="PYTHON QUALITY", tool="py quality", baseline=registry.setting("quality-baseline"), header=HEADER, hint=HINT,
         update_command="python3 -m ratchets.py_quality update", held_rows="held rows past a limit; self-tests not held",
-        trailers=TRAILERS, held=lambda _: True, unadmitted=KINDS, exceptions=registry.setting("quality-exceptions"))
+        trailers=TRAILERS, held=lambda _: True, unadmitted=registry.unadmitted("quality-unadmitted", KINDS), exceptions=registry.setting("quality-exceptions"))
 
 
 def limits_of(rules: rules_table.Rules) -> Dict[str, float]:

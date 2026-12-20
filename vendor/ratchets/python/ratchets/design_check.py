@@ -36,7 +36,7 @@ TRAILERS: Dict[str, Tuple[str, ...]] = {
     "Design": ("effect", "state", "import-io", "mixed", optional_booleans.KIND, thread_locals.KIND),
     "Coupling": ("fanout", "distance", "layer", "unplaced", "dircycle", "databag", "datafanout"),
 }
-UNADMITTED = TRAILERS["Naming"] + TRAILERS["Design"]  # no trailer raises them: a kept key is a design-exemptions row
+KINDS = tuple(kind for kinds in TRAILERS.values() for kind in kinds)  # by default no trailer raises Naming or Design kinds: a kept key is a design-exemptions row
 ZERO_LIMITS = ("suffix", "abbreviation", "effect", "state", "import-io", "mixed", optional_booleans.KIND, thread_locals.KIND,
                "layer", "unplaced", "dircycle")
 HEADER = """# THE DESIGN BASELINE (python3 -m ratchets.design_check update writes it; the `ratchets` CI job holds every push to it).
@@ -58,7 +58,7 @@ def spec_for(registry: config.Config) -> baseline_ratchet.Spec:
     return baseline_ratchet.Spec(
         title="DESIGN RULES", tool="design rules", baseline=registry.setting("design-baseline"), header=HEADER, hint=HINT,
         update_command="python3 -m ratchets.design_check update", held_rows="rows past a general rule",
-        trailers=TRAILERS, held=lambda _: True, unadmitted=UNADMITTED)
+        trailers=TRAILERS, held=lambda _: True, unadmitted=registry.unadmitted("design-unadmitted", KINDS))
 
 
 def limits(rules: rules_table.Rules) -> List[Row]:

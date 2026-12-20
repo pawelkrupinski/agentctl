@@ -36,6 +36,9 @@ FILE = "ratchets.tsv"
 ENV = "RATCHETS_CONFIG"
 # The trailers every ratchet of this library reads: a consumer adds its own (`trailer` rows).
 DEFAULT_TRAILERS = ("Coupling", "Complexity", "Duplication", "Length", "Typing", "Design", "Naming")
+# The kinds the Python gates refuse a rise of whatever trailer a commit carries, unless a consumer's setting says otherwise.
+QUALITY_UNADMITTED = "cognitive cyclomatic inner-defs method-lines file-lines copies cycle"
+DESIGN_UNADMITTED = "suffix abbreviation effect state import-io mixed optional-boolean thread-local"
 SETTINGS: Dict[str, str] = {
     "design-rules": "design-rules.tsv",          # the consumer's design rules table (read after defaults/)
     "design-exemptions": "design-exemptions.tsv",  # the design rules' exception table
@@ -53,6 +56,8 @@ SETTINGS: Dict[str, str] = {
     "design-baseline": "quality/design-baseline.tsv",      # the design gate's frozen rows (design_check)
     "quality-baseline": "quality/py-quality-baseline.tsv",  # the Python quality gate's frozen rows (py_quality)
     "quality-exceptions": "quality/quality-exceptions.tsv",  # the Python quality gate's exception table (a registered `table` row)
+    "quality-unadmitted": QUALITY_UNADMITTED,    # the quality gate's kinds no trailer admits a rise of: space-separated, `none` for none
+    "design-unadmitted": DESIGN_UNADMITTED,      # the design gate's kinds no trailer admits a rise of: space-separated, `none` for none
 }
 KEY_FORMS = ("method", "source", "fileset", "files", "fqn", "member", "any")
 
@@ -85,6 +90,16 @@ class Config:
         if name not in SETTINGS:
             raise KeyError(f"no setting {name!r}")
         return self.settings[name]
+
+    def unadmitted(self, name: str, known: Tuple[str, ...]) -> Tuple[str, ...]:
+        """The kinds of the setting `name` (`quality-unadmitted` | `design-unadmitted`): each one of `known`, or the word `none`."""
+        kinds = tuple(self.setting(name).split())
+        if kinds == ("none",):
+            return ()
+        unknown = [kind for kind in kinds if kind not in known]
+        if unknown or not kinds:
+            raise ValueError(f"setting {name}: {', '.join(unknown) or 'no kinds'} (known: {', '.join(known)}; or `none`)")
+        return kinds
 
     def table(self, path: str) -> Optional[TableConfig]:
         return next((t for t in self.tables if t.path == path), None)
