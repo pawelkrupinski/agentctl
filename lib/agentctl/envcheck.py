@@ -7,6 +7,8 @@ from agentctl.forgeapi import GH_CLI
 from agentctl.tunnel import tunnel_ports
 from agentctl.storestate import port_open
 from agentctl.netwatch import TUNNEL_LABEL
+from agentctl.core import git
+from agentctl.repos import movies_repo_path
 
 
 def which_in(env: Any, cmd: str) -> str | None:
@@ -57,3 +59,21 @@ def print_env_checks(checks: list[tuple[list[str], list[str]]]) -> int:
     for line in problems:
         print(f"FAIL {line}")
     return 1 if problems else 0
+
+
+def vault_ns_of(place: str, movies_clone: str) -> str:
+    """The vault a session at `place` (its main clone, or the directory itself outside git) unlocks: movies' inside the
+    movies clone, bitcashier's anywhere else."""
+    movies = os.path.realpath(movies_clone)
+    real = os.path.realpath(place)
+    return "movies" if real == movies or real.startswith(movies + os.sep) else "bitcashier"
+
+
+# A WORKTREE'S VAULT IS ITS CLONE'S (2026-12-20): movies' worktrees live on the no-log volume (/Volumes/kinowo-cache/
+# worktrees, 2026-12-06), outside ~/projects/movies, and the cwd's path alone sent every env there to the bitcashier vault.
+def default_ns() -> str:
+    cwd = os.getcwd()
+    r = git(cwd, "rev-parse", "--path-format=absolute", "--git-common-dir", check=False)
+    common = r.stdout.strip() if r.returncode == 0 else ""
+    place = (os.path.dirname(common) if os.path.basename(common) == ".git" else common) if common else cwd
+    return vault_ns_of(place, movies_repo_path())

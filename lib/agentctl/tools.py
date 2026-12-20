@@ -10,11 +10,10 @@ from agentctl.procrunner import process_runner
 from agentctl.timefmt import ts
 from agentctl.storeknobs import knob_store_token
 from agentctl.redknobs import knob_red_fixer
-from agentctl.core import HOME, git, print_error
-from agentctl.repos import movies_repo_path
+from agentctl.core import HOME, print_error
 from agentctl.paths import scratch
 from agentctl.storetoken import secrets_bin
-from agentctl.envcheck import check_github, check_sbt, check_tunnels, check_vault, print_env_checks, which_in
+from agentctl.envcheck import check_github, check_sbt, check_tunnels, check_vault, default_ns, print_env_checks, which_in
 from agentctl.landrun import SDKMAN_BINS, tool_env
 
 
@@ -29,24 +28,6 @@ once main is green (`agentctl land status`)."""
 def cmd_queue_retired(a):
     print(QUEUE_RETIRED)
     return 2
-
-
-def vault_ns_of(place: str, movies_clone: str) -> str:
-    """The vault a session at `place` (its main clone, or the directory itself outside git) unlocks: movies' inside the
-    movies clone, bitcashier's anywhere else."""
-    movies = os.path.realpath(movies_clone)
-    real = os.path.realpath(place)
-    return "movies" if real == movies or real.startswith(movies + os.sep) else "bitcashier"
-
-
-# A WORKTREE'S VAULT IS ITS CLONE'S (2026-12-20): movies' worktrees live on the no-log volume (/Volumes/kinowo-cache/
-# worktrees, 2026-12-06), outside ~/projects/movies, and the cwd's path alone sent every env there to the bitcashier vault.
-def default_ns() -> str:
-    cwd = os.getcwd()
-    r = git(cwd, "rev-parse", "--path-format=absolute", "--git-common-dir", check=False)
-    common = r.stdout.strip() if r.returncode == 0 else ""
-    place = (os.path.dirname(common) if os.path.basename(common) == ".git" else common) if common else cwd
-    return vault_ns_of(place, movies_repo_path())
 
 
 def vault_state(ns):
