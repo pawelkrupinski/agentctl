@@ -1,6 +1,6 @@
 # THE SHARED RATCHETS LIBRARY at a release tag, byte for byte (devtools/ratchetslib.py sync TAG): tag, commit, then every file's sha256.
-tag	v0.8.0
-commit	3ee221ccf4260cef15777a33ca783d71aabe0bca
+tag	v0.8.1
+commit	c0bfadf3a85fdf2ee2bcfa29ec0107da3aa0341f
 LICENSE	a0fa29c1681e7ff975d45f1bbca3f1b9c75609322a6bae4f90cedf70c75a0513
 defaults/design-rules.defaults.tsv	d6507bd4e9ec29e72ee0a5d1170999024a26933072deaa392008a7a0fcbc617f
 python/ratchets/__init__.py	e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
