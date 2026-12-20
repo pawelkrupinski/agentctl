@@ -14,13 +14,13 @@ import os
 import re
 import sys
 
-HERE = os.path.dirname(os.path.abspath(__file__))
-ROOT = os.path.dirname(HERE)
-sys.path.insert(0, HERE)
-sys.path.insert(0, os.path.join(ROOT, "lib"))
+import agentctl_path  # noqa: E402,F401  (devtools/ and lib/ on the path)
+
 import vendor  # noqa: E402
 from ratchets import tool_git  # noqa: E402  (the library's git leaf: vendor.py put it on the path)
 from agentctl.statefile import read_text_or  # noqa: E402
+
+ROOT = agentctl_path.ROOT
 
 ALWAYS = ("test_vendored", "test_vendor_drift", "test_quality_ratchet")
 SIMULATORS = ("queue_sim.py", "sim_gate.py")

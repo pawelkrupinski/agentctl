@@ -1,2 +1,3 @@
 # agentctl quality exceptions: a function, file, clone set or cycle kept on purpose, never a baseline row.
 # kind<TAB>key<TAB>added YYYY-MM-DD<TAB>a SPECIFIC why<TAB>limit. A row added or loosened lands only with its kind's trailer (Complexity:, Length:, Duplication:, Coupling:).
+copies	lib/agentctl/inboxentry.py|lib/agentctl/ports.py	2026-12-20	structural protocol: ports.InboxSink.write is the Protocol of InboxWriter.write and repeats the 2-line parameter list (command, verdict, verdicts, tail, exit_code, final, cwd, reply, item); it needs the same parameter list spelled in both so pyright accepts the writer as the sink, and collapsing it into a parameter object would change every caller of the inbox for the sake of a token count	2

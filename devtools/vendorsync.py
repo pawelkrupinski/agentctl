@@ -25,15 +25,15 @@ import argparse
 import os
 import sys
 
-HERE = os.path.dirname(os.path.abspath(__file__))
-ROOT = os.path.dirname(HERE)
-sys.path.insert(0, HERE)
-sys.path.insert(0, os.path.join(ROOT, "lib"))
+import agentctl_path  # noqa: E402,F401  (devtools/ and lib/ on the path)
+
 import vendor  # noqa: E402
 import vendorscope  # noqa: E402
 from agentctl.clock import epoch_now  # noqa: E402
 from agentctl.procrunner import ProcessRunner  # noqa: E402
 from agentctl.statefile import read_text_or, write_json  # noqa: E402
+
+ROOT = agentctl_path.ROOT
 
 FAILED_EXIT = 3
 TAIL = 1200  # characters of a failing step's output kept in the verdict
