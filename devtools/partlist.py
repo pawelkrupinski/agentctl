@@ -87,14 +87,30 @@ def import_lines(module, names):
     return [f"from {module} import ("] + body[:-1] + [body[-1] + ")"]
 
 
+DEFINITIONS = (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)
+
+
+def stored_names(node):
+    """The names a syntax node stores into."""
+    return {x.id for x in ast.walk(node) if isinstance(x, ast.Name) and isinstance(x.ctx, ast.Store)}
+
+
+def assign_targets(node):
+    """The targets of an assignment statement (Assign, AnnAssign or AugAssign)."""
+    return node.targets if isinstance(node, ast.Assign) else [node.target]
+
+
+def assigned_names(node):
+    """The names an assignment statement binds. TABLE["k"] = ... registers into TABLE (a Load of it): it binds nothing."""
+    return set().union(*map(stored_names, assign_targets(node)))
+
+
 def defined_names(tree):
     """The names a module's top level DEFINES (def, class, assignment targets), its imports aside."""
     out = set()
     for n in tree.body:
-        if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+        if isinstance(n, DEFINITIONS):
             out.add(n.name)
         elif isinstance(n, (ast.Assign, ast.AnnAssign)):
-            for t in n.targets if isinstance(n, ast.Assign) else [n.target]:
-                # TABLE["k"] = ... registers into TABLE (a Load of it): it defines nothing
-                out |= {x.id for x in ast.walk(t) if isinstance(x, ast.Name) and isinstance(x.ctx, ast.Store)}
+            out |= assigned_names(n)
     return out

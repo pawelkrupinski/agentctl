@@ -11,23 +11,25 @@ import re
 import symtable
 import sys
 
-from partlist import import_lines, module_list, place
+from partlist import DEFINITIONS, assigned_names, import_lines, module_list, place, stored_names
+
+
+def binds(node, imports):
+    """The names one top-level statement binds (its imports only when imports=True)."""
+    if isinstance(node, DEFINITIONS):
+        return {node.name}
+    if isinstance(node, (ast.Assign, ast.AnnAssign, ast.AugAssign)):
+        return assigned_names(node)
+    if imports and isinstance(node, (ast.Import, ast.ImportFrom)):
+        return {(a.asname or a.name).split(".")[0] for a in node.names}
+    if isinstance(node, (ast.For, ast.With)):
+        return stored_names(node)
+    return set()
 
 
 def top_defs(tree, imports=True):
     """The names a module's top level binds: its definitions, assignments and (imports=True) imports."""
-    out = set()
-    for n in tree.body:
-        if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
-            out.add(n.name)
-        elif isinstance(n, (ast.Assign, ast.AnnAssign, ast.AugAssign)):
-            ts = n.targets if isinstance(n, ast.Assign) else [n.target]
-            out |= {x.id for t in ts for x in ast.walk(t) if isinstance(x, ast.Name) and isinstance(x.ctx, ast.Store)}
-        elif imports and isinstance(n, (ast.Import, ast.ImportFrom)):
-            out |= {(a.asname or a.name).split(".")[0] for a in n.names}
-        elif isinstance(n, (ast.For, ast.With)):
-            out |= {x.id for x in ast.walk(n) if isinstance(x, ast.Name) and isinstance(x.ctx, ast.Store)}
-    return out
+    return set().union(*(binds(n, imports) for n in tree.body))
 
 
 def reads(src, path):
@@ -56,17 +58,28 @@ def owners(trees, part):
     return owner
 
 
+def core_import_specs(node):
+    """{name: how core.py imports it} for one top-level statement."""
+    if isinstance(node, ast.Import):
+        return {(a.asname or a.name).split(".")[0]: (a.name, a.asname) for a in node.names}
+    if isinstance(node, ast.ImportFrom) and node.module and not node.module.startswith("agentctl"):
+        return {a.asname or a.name: ("from", node.module, a.name, a.asname) for a in node.names}
+    return {}
+
+
 def core_imports_of(core_tree):
     """{name: how core.py imports it}."""
     core_imports = {}
     for n in core_tree.body:
-        if isinstance(n, ast.Import):
-            for a in n.names:
-                core_imports[(a.asname or a.name).split(".")[0]] = (a.name, a.asname)
-        elif isinstance(n, ast.ImportFrom) and n.module and not n.module.startswith("agentctl"):
-            for a in n.names:
-                core_imports[a.asname or a.name] = ("from", n.module, a.name, a.asname)
+        core_imports.update(core_import_specs(n))
     return core_imports
+
+
+def outside_imports(node):
+    """[(name, (module, original name))] of one statement's `from <non-agentctl module> import`."""
+    if isinstance(node, ast.ImportFrom) and node.module and not node.module.startswith("agentctl") and not node.level:
+        return [(a.asname or a.name, (node.module, a.name)) for a in node.names]
+    return []
 
 
 def std_from_of(trees):
@@ -74,45 +87,61 @@ def std_from_of(trees):
     std_from = {}
     for t in trees.values():
         for n in t.body:
-            if isinstance(n, ast.ImportFrom) and n.module and not n.module.startswith("agentctl") and not n.level:
-                for a in n.names:
-                    std_from.setdefault(a.asname or a.name, (n.module, a.name))
+            for name, spec in outside_imports(n):
+                std_from.setdefault(name, spec)
     return std_from
+
+
+def core_import(spec, src):
+    """How a name core.py imports is imported: ("stdlib", lines) or ("from_std", module, name as written)."""
+    if spec[0] == "from":
+        return "from_std", spec[1], spec[2] if not spec[3] else f"{spec[2]} as {spec[3]}"
+    if spec[0].startswith("urllib."):  # each urllib submodule the part names
+        return "stdlib", [f"import urllib.{u}" for u in sorted(set(re.findall(r"\burllib\.(error|parse|request)\b", src)))]
+    return "stdlib", [f"import {spec[0]} as {spec[1]}" if spec[1] else f"import {spec[0]}"]
+
+
+def import_for(name, src, core_imports, std_from, owner):
+    """How one name is imported: ("stdlib", lines), ("from_std", module, name), ("from_mod", part, name) or ("bad", name)."""
+    if name in core_imports:
+        return core_import(core_imports[name], src)
+    if name in std_from:  # a name some part imports from outside agentctl (typing's Optional): from there
+        module, original = std_from[name]
+        return "from_std", module, original if original == name else f"{original} as {name}"
+    if owner.get(name) is not None:
+        return "from_mod", owner[name], name
+    if name in sys.stdlib_module_names:  # a standard module core does not import (ast, operator)
+        return "stdlib", [f"import {name}"]
+    return "bad", name
 
 
 def import_plan(need, src, core_imports, std_from, owner):
     """(standard imports, {module: names} from outside agentctl, {part: names} from the parts, names no module defines)."""
     stdlib, from_std, from_mod, bad = [], {}, {}, []
     for name in sorted(need):
-        if name in core_imports:
-            spec = core_imports[name]
-            if spec[0] == "from":
-                from_std.setdefault(spec[1], []).append(spec[2] if not spec[3] else f"{spec[2]} as {spec[3]}")
-            elif spec[0].startswith("urllib."):  # each urllib submodule the part names
-                stdlib += [f"import urllib.{u}" for u in sorted(set(re.findall(r"\burllib\.(error|parse|request)\b", src)))]
-            else:
-                stdlib.append(f"import {spec[0]} as {spec[1]}" if spec[1] else f"import {spec[0]}")
-        elif name in std_from:  # a name some part imports from outside agentctl (typing's Optional): from there
-            mod_, orig = std_from[name]
-            from_std.setdefault(mod_, []).append(orig if orig == name else f"{orig} as {name}")
-        elif owner.get(name) is None and name in sys.stdlib_module_names:  # a standard module core does not import (ast, operator)
-            stdlib.append(f"import {name}")
-        elif owner.get(name) is None:
-            bad.append(name)
+        kind, *rest = import_for(name, src, core_imports, std_from, owner)
+        if kind == "stdlib":
+            stdlib += rest[0]
+        elif kind == "bad":
+            bad.append(rest[0])
         else:
-            from_mod.setdefault(owner[name], []).append(name)
+            {"from_std": from_std, "from_mod": from_mod}[kind].setdefault(rest[0], []).append(rest[1])
     return stdlib, from_std, from_mod, bad
 
 
 def merge_into_imports(src_lines, tree, lines):
     """The source with `lines` (the standard library's above the first module import, the modules' after the last import)."""
     imports = [n for n in tree.body if isinstance(n, (ast.Import, ast.ImportFrom))]
-    ours = [n for n in imports if isinstance(n, ast.ImportFrom) and (n.module or "").startswith("agentctl")]
     last = max(n.end_lineno for n in imports)
-    first_ours = ours[0].lineno - 1 if ours else last
+    first_ours = next((n.lineno - 1 for n in imports if is_part_import(n)), last)
     std = [x for x in lines if not x.startswith(("from agentctl", "    "))]
     mods = lines[len(std):]
     return src_lines[:first_ours] + std + src_lines[first_ours:last] + mods + src_lines[last:]
+
+
+def is_part_import(node):
+    """Whether a statement is a `from agentctl... import`."""
+    return isinstance(node, ast.ImportFrom) and (node.module or "").startswith("agentctl")
 
 
 def after_header(src_lines, lines):
