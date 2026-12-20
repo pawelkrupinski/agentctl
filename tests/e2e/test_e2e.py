@@ -459,7 +459,7 @@ class VendorDriftWorld(E2ETest):
         agent's) until `toy_suite(True)`."""
         w = self.w
         for rel in ("devtools/vendor.py", "devtools/vendorscope.py", "devtools/vendorsync.py", "devtools/selfpush.py",
-                    "devtools/suitemark.py", "devtools/ratchets_path.py"):
+                    "devtools/suitemark.py", "devtools/ratchets_path.py", "devtools/agentctl_path.py"):
             os.makedirs(os.path.dirname(os.path.join(self.bin, rel)), exist_ok=True)
             shutil.copyfile(os.path.join(H.BIN, rel), os.path.join(self.bin, rel))
         for tree in ("lib", "vendor"):  # the package, and the library's git leaf vendor.py imports
