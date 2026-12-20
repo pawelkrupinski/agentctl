@@ -198,7 +198,8 @@ def ungoverned(root, files):
 
 def code_files(root):
     tracked = subprocess.run(["git", "-C", root, "ls-files"], capture_output=True, text=True, timeout=60).stdout.split()
-    return [f for f in tracked if f == "agentctl" or f.endswith((".py", ".sh")) or f.startswith(("hooks/", "bin/"))]
+    ours = [f for f in tracked if not f.startswith("vendor/")]  # the vendored ratchets library is not agentctl's code (its text names `threading`)
+    return [f for f in ours if f == "agentctl" or f.endswith((".py", ".sh")) or f.startswith(("hooks/", "bin/"))]
 
 
 class FanoutGuardTest(unittest.TestCase):

@@ -26,6 +26,9 @@ class VendorDriftTest(unittest.TestCase):
         self.root = os.path.join(self.tmp.name, "agentctl")  # a checkout of agentctl's devtools to sync
         shutil.copytree(os.path.join(ROOT, "devtools"), os.path.join(self.root, "devtools"),
                         ignore=shutil.ignore_patterns("__pycache__"))
+        shutil.copytree(os.path.join(ROOT, "vendor"), os.path.join(self.root, "vendor"),
+                        ignore=shutil.ignore_patterns("__pycache__"))
+        shutil.copytree(os.path.join(ROOT, "quality", "pyright"), os.path.join(self.root, "quality", "pyright"))
         self.saved = os.environ.get("MOVIES_ROOT")
         os.environ["MOVIES_ROOT"] = self.movies
         self.addCleanup(lambda: os.environ.__setitem__("MOVIES_ROOT", self.saved) if self.saved else os.environ.pop("MOVIES_ROOT", None))
