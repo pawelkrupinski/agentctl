@@ -37,6 +37,20 @@ def snapshot(repo, rev, into):
     subprocess.run(["tar", "-x", "-C", into], input=tar, check=True)
 
 
+def is_single_name_assignment(node):
+    return isinstance(node, ast.Assign) and len(node.targets) == 1 and isinstance(node.targets[0], ast.Name)
+
+
+def list_value(value, lists):
+    """The names a list assignment's value adds up (a name defined before, a literal, or `a + b`); None if it is
+    neither."""
+    terms = [value.left, value.right] if isinstance(value, ast.BinOp) else [value]
+    try:
+        return [n for t in terms for n in (lists[t.id] if isinstance(t, ast.Name) else ast.literal_eval(t))]
+    except (ValueError, KeyError, TypeError):
+        return None
+
+
 def part_lists(lib):
     """(PARTS, MODULES) of a revision's lib/agentctl/__init__.py: an old one's namespace parts and real modules
     (PARTS = MODULES + NAMESPACE), a new one's modules alone (every part one); ([], []) before the package."""
@@ -45,14 +59,10 @@ def part_lists(lib):
     except (OSError, SyntaxError):
         return [], []
     lists = {}
-    for node in tree.body:
-        if isinstance(node, ast.Assign) and len(node.targets) == 1 and isinstance(node.targets[0], ast.Name):
-            terms = [node.value.left, node.value.right] if isinstance(node.value, ast.BinOp) else [node.value]
-            try:
-                lists[node.targets[0].id] = [n for t in terms for n in (
-                    lists[t.id] if isinstance(t, ast.Name) else ast.literal_eval(t))]
-            except (ValueError, KeyError, TypeError):
-                continue
+    for node in filter(is_single_name_assignment, tree.body):
+        value = list_value(node.value, lists)
+        if value is not None:
+            lists[node.targets[0].id] = value
     modules = lists.get("MODULES", [])
     return lists.get("PARTS", modules), modules
 
