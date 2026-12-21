@@ -46,7 +46,7 @@ Push in small, coherent steps (a regression must be easy to bisect and revert); 
 ## The ratchets (hooks/pre-push)
 
 `quality/ratchet.py` holds the production code (`agentctl`, `lib/agentctl/*.py`, the tools of `quality/` and `devtools/`) to three checked-in baselines, the
-movies model (movies "Code quality ratchets" and "Coupling"), on the SHARED RATCHETS LIBRARY (`~/projects/ratchets`, vendored at a release tag in `vendor/ratchets/`, below); `ratchets.tsv` is agentctl's registry, `quality/ratchet.py` a thin wrapper running the library's gates (`ratchets.py_quality`, `ratchets.design_check`, `ratchets.tables`, `ratchets.trailers`) plus agentctl's own (`types_gate.py`, `design.py`):
+movies model (movies "Code quality ratchets" and "Coupling"), on the SHARED RATCHETS LIBRARY (`~/projects/ratchets`, vendored at a release tag in `vendor/ratchets/`, below); `ratchets.tsv` is agentctl's registry, `quality/ratchet.py` a thin wrapper running the library's gates (`ratchets.py_quality`, `ratchets.design_check`, `ratchets.tables`, `ratchets.trailers`) plus agentctl's own (`design.py`; the types gate is the library's `ratchets.py_types`):
 
 | ratchet | baseline | kinds and limits | trailer for a rise |
 |---|---|---|---|
