@@ -5,11 +5,12 @@ from __future__ import annotations
 
 import ast
 import dataclasses
-from typing import Dict, FrozenSet, List, Set, Tuple
+from typing import Dict, FrozenSet, List, Mapping, Optional, Set, Tuple
 
 from ratchets import collaborators
 from ratchets import design_lint
 from ratchets import imports
+from ratchets import measure_cache
 from ratchets import naming
 from ratchets import optional_booleans
 from ratchets import packages
@@ -21,15 +22,26 @@ from ratchets.model import Module
 Row = Tuple[str, str, float]
 
 
-def modules_of(trees: Dict[str, ast.AST], added: Set[str], library: str) -> Dict[str, Module]:
-    """Each parsed file read into a module, its imports resolved among the measured files."""
+def modules_of(trees: Dict[str, ast.AST], added: Set[str], library: str,
+               sources: Optional[Mapping[str, str]] = None, cache: Optional[measure_cache.MeasureCache] = None) -> Dict[str, Module]:
+    """Each parsed file read into a module, its imports resolved among the measured files. With the `sources` the trees were
+    parsed from and a `cache`, a module measured before (same path, text and imports) is read, not measured again."""
     edges = imports.graph(trees, library)
     out: Dict[str, Module] = {}
     for path, tree in trees.items():
         if isinstance(tree, ast.Module):
             known: FrozenSet[str] = frozenset(edges.get(path, set()))
-            out[path] = dataclasses.replace(python_facts.module(path, tree, known), new=path in added)
+            out[path] = dataclasses.replace(module_of(path, tree, known, sources, cache), new=path in added)
     return out
+
+
+def module_of(path: str, tree: ast.Module, known: FrozenSet[str], sources: Optional[Mapping[str, str]],
+              cache: Optional[measure_cache.MeasureCache]) -> Module:
+    """The module of one file: kept under its text and imports when the caller holds the text and a cache."""
+    if cache is None or sources is None or path not in sources:
+        return python_facts.module(path, tree, known)
+    return cache.recall("python-module", (path, measure_cache.text_digest(sources[path]), "\n".join(sorted(known))),
+                        lambda: python_facts.module(path, tree, known))
 
 
 def rows(modules: Dict[str, Module], rules: rules_table.Rules) -> List[Row]:

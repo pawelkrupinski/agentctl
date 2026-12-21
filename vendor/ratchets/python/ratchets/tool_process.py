@@ -123,8 +123,14 @@ class SubprocessRunner:
     """The real runner: each command a child process of this one."""
 
     def __init__(self, stdout: Optional[BinaryIO] = None, groups: Optional[LiveGroups] = None) -> None:
-        self.stdout = stdout or sys.stdout.buffer
+        self.given_stdout = stdout
         self.groups = groups or LiveGroups()
+
+    @property
+    def stdout(self) -> BinaryIO:
+        """Where a teed command's output goes: the one given, else this process's own, read when a command writes (a runner built
+        where stdout is no terminal, a test's StringIO, only fails when something is teed through it)."""
+        return self.given_stdout or sys.stdout.buffer
 
     def run(self, command: Command) -> int:
         sys.stdout.flush()

@@ -1,19 +1,21 @@
 """THE PYTHON EXTRACTOR of the family measure (families.py): every class of Python sources, read from the stdlib `ast`, as a
 families.TypeDef.
 
-An ABSTRACTION is a `Protocol` or ABC (named among a class's bases, or `metaclass=ABCMeta`), or -- by the dialect's spellings -- a
-class declaring an ABSTRACT MEMBER: a method decorated `@abstractmethod`, one whose body is `...` or `raise NotImplementedError`,
-or an annotation with no value in a Protocol or ABC. A class REACHES an abstraction by its bases; by the STRUCTURAL dialect a
-concrete class also implements a Protocol it never names when it defines every def the Protocol declares and its source can
-SEE the Protocol (the same source, or one importing the Protocol's). A member is a test one in a self-test (`is_test`): a fake
-there copying the logic of a production member is drift.
+An ABSTRACTION is a `Protocol` or ABC (named among a class's bases, or `metaclass=ABCMeta`), or a class declaring an ABSTRACT
+MEMBER: a method decorated `@abstractmethod`, one whose body is `...` or `raise NotImplementedError`, or an annotation with no
+value in a Protocol or ABC. A class REACHES an abstraction by its bases; a concrete class also implements a Protocol it never
+names when it defines every def the Protocol declares and its source can SEE the Protocol (the same source, or one importing
+the Protocol's). A member is a test one in a self-test (`is_test`): a fake there copying the logic of a production member is drift.
 
-Each class's helpers are its defs, its LOGIC its branches (`if`, a ternary, `match` and its cases, `try` and its handlers),
-loops (`for`, `while`, a comprehension) and computations (an operator, a comparison, a boolean run); the dialect says whether a
-plain unary operator, an annotation (`int | None`) and a column count. Its methods past a limit are py_functions' measures.
+Each class's helpers are its defs (a dunder is none, a docstring no part of its body), its LOGIC its branches (`if`, a ternary,
+`match` and its cases, `try` and its handlers), loops (`for`, `while`, a comprehension) and computations (an operator, a
+comparison, a boolean run, `not`); a plain unary operator (`-1`) and an annotation (`int | None`) are no logic, and logic is
+located by token column. Its methods past a limit are py_functions' measures; a def nested in a method is the class's finding.
 
-The two dialects are the two ways the measure was first written: SPELLED (abstract by spelling, closed shapes no root, helpers
-without dunders, places) and STRUCTURAL (Protocols implemented unnamed, every def a helper, lines)."""
+ONE RULE SET (2026-12-21; it replaced the SPELLED and STRUCTURAL dialects, README changelog v0.19.0):
+Protocols implemented unnamed, `...` / NotImplementedError spellings, closed shapes (`@final`, Enum, NamedTuple, TypedDict) no
+root, a class in a function qualified `outer.Class`, bases resolved by the one class of that name, else the same file's, else one
+the import graph reaches, every annotated field a wrapped type, `*_harness.py` test code, one family per clone."""
 from __future__ import annotations
 
 import ast
@@ -22,7 +24,7 @@ import io
 import re
 import token
 import tokenize
-from dataclasses import dataclass, replace
+from dataclasses import replace
 from typing import FrozenSet, Iterator, List, Mapping, NamedTuple, Sequence, Set, Tuple, Union
 
 from ratchets import families, py_functions
@@ -42,35 +44,11 @@ FSTRING_END = getattr(token, "FSTRING_END", -2)
 MEASURES = {"cognitive": "cognitive", "cyclomatic": "cyclomatic", "method-lines": "lines"}
 
 
-@dataclass(frozen=True)
-class Dialect:
-    structural_protocols: bool  # a concrete class defining a visible Protocol's every def implements it unnamed
-    abstract_spellings: bool    # `...`, NotImplementedError and valueless annotations make abstract members; a Protocol counts those only
-    closed_shapes: bool         # `@final`, an Enum, a NamedTuple and a TypedDict are no family's root
-    helper_dunders: bool        # a dunder method is a helper
-    helper_docstrings: bool     # a helper's body tokens begin at its docstring
-    logic_places: bool          # logic is where its token starts (line and column), not its line
-    logic_in_annotations: bool  # an annotation's operators (`int | None`) are logic
-    plain_unary_logic: bool     # `-x` and `~x` are logic, not only `not x`
-    nested_over_limit: bool     # a def nested in a method, past a limit, is the class's finding
-    qualified_through_defs: bool  # a class in a function is `outer.Class`
-    dataclass_wraps_only: bool  # fields wrap only in a dataclass (and a Protocol's valueless annotations)
-    scoped_parents: bool        # a base is the class of that name in scope, or the one its source imports by name; none else
-    test_pattern: str           # the paths of self-tests (a regular expression searched in the path): their classes are test members
+TEST_PATTERN = r"(^|/)test_[^/]*$|_test\.py$|_harness\.py$"
 
 
-SPELLED = Dialect(structural_protocols=False, abstract_spellings=True, closed_shapes=True, helper_dunders=False,
-                  helper_docstrings=False, logic_places=True, logic_in_annotations=True, plain_unary_logic=False,
-                  nested_over_limit=False, qualified_through_defs=False, dataclass_wraps_only=True,
-                  scoped_parents=True, test_pattern=r"(^|/)test_[^/]*$|_test\.py$|_harness\.py$")
-STRUCTURAL = Dialect(structural_protocols=True, abstract_spellings=False, closed_shapes=False, helper_dunders=True,
-                     helper_docstrings=True, logic_places=False, logic_in_annotations=False, plain_unary_logic=True,
-                     nested_over_limit=True, qualified_through_defs=True, dataclass_wraps_only=False,
-                     scoped_parents=False, test_pattern=r"(^|/)test_[^/]*$|_test\.py$")
-
-
-def is_production(path: str, dialect: Dialect) -> bool:
-    return re.search(dialect.test_pattern, path) is None
+def is_production(path: str) -> bool:
+    return re.search(TEST_PATTERN, path) is None
 
 
 def written(node: ast.expr) -> str:
@@ -141,30 +119,27 @@ def tokens_of(source: str) -> List[Tuple[str, int, int, int]]:
 
 # ---- logic ---------------------------------------------------------------------------------------------------------
 
-def is_logic(node: ast.AST, dialect: Dialect) -> bool:
-    if isinstance(node, LOGIC):
-        return True
-    if isinstance(node, ast.UnaryOp):
-        return dialect.plain_unary_logic or isinstance(node.op, ast.Not)
-    return False
+def is_logic(node: ast.AST) -> bool:
+    """A branch, loop or computation; `not` is one, a plain unary operator (`-1`, `~x`) is not."""
+    return isinstance(node, LOGIC) or (isinstance(node, ast.UnaryOp) and isinstance(node.op, ast.Not))
 
 
-def read_children(node: ast.AST, dialect: Dialect) -> Iterator[ast.AST]:
-    """A node's children, its annotations left out unless the dialect reads them."""
+def read_children(node: ast.AST) -> Iterator[ast.AST]:
+    """A node's children, its annotations left out."""
     for name, value in ast.iter_fields(node):
-        if name not in ANNOTATIONS or dialect.logic_in_annotations:
+        if name not in ANNOTATIONS:
             yield from (c for c in (value if isinstance(value, list) else [value]) if isinstance(c, ast.AST))
 
 
-def logic_nodes(node: ast.AST, dialect: Dialect) -> Iterator[ast.AST]:
-    """The nodes of logic under `node`, its annotations left out unless the dialect reads them."""
-    if is_logic(node, dialect):
+def logic_nodes(node: ast.AST) -> Iterator[ast.AST]:
+    """The nodes of logic under `node`, its annotations left out."""
+    if is_logic(node):
         yield node
-    for child in read_children(node, dialect):
-        yield from logic_nodes(child, dialect)
+    for child in read_children(node):
+        yield from logic_nodes(child)
 
 
-def after(node: ast.AST) -> Place:
+def after(node: Union[ast.expr, ast.stmt]) -> Place:
     """Where a node ends: the token after it is the operator (or `if`) that follows it."""
     return node.end_lineno or 0, node.end_col_offset or 0
 
@@ -226,10 +201,8 @@ def declares_by_body(node: Def) -> bool:
     return isinstance(only, ast.Raise) and only.exc is not None and "NotImplementedError" in ast.unparse(only.exc)
 
 
-def is_abstract_method(node: ast.AST, dialect: Dialect) -> bool:
-    if not isinstance(node, DefNode):
-        return False
-    return decorated(node, "abstractmethod") or (dialect.abstract_spellings and declares_by_body(node))
+def is_abstract_method(node: ast.AST) -> bool:
+    return isinstance(node, DefNode) and (decorated(node, "abstractmethod") or declares_by_body(node))
 
 
 def abstract_annotations(node: ast.ClassDef) -> List[ast.AnnAssign]:
@@ -243,12 +216,11 @@ def is_protocol(node: ast.ClassDef) -> bool:
     return any(simple(written(b)) == "Protocol" for b in node.bases)
 
 
-def abstract_member_count(node: ast.ClassDef, defs: Sequence[Def], dialect: Dialect) -> int:
-    """A Protocol's every def (structural), else the abstract methods and, by the spellings, the valueless annotations."""
-    if dialect.structural_protocols and is_protocol(node):
+def abstract_member_count(node: ast.ClassDef, defs: Sequence[Def]) -> int:
+    """A Protocol's every def, else the abstract methods and the valueless annotations."""
+    if is_protocol(node):
         return len(defs)
-    count = sum(1 for d in defs if is_abstract_method(d, dialect))
-    return count + (len(abstract_annotations(node)) if dialect.abstract_spellings else 0)
+    return sum(1 for d in defs if is_abstract_method(d)) + len(abstract_annotations(node))
 
 
 def is_abstract(node: ast.ClassDef, members: int) -> bool:
@@ -280,27 +252,21 @@ def init_annotations(defs: Sequence[Def]) -> List[ast.expr]:
     return [a.annotation for a in params if a.annotation]
 
 
-def field_annotations(node: ast.ClassDef, dialect: Dialect) -> List[ast.expr]:
-    """The annotations of the class's fields: a dataclass's and a Protocol's, or every annotated field of the structural dialect."""
-    fields = [s for s in node.body if isinstance(s, ast.AnnAssign)]
-    if dialect.dataclass_wraps_only:
-        fields = [s for s in fields if decorated_class(node, "dataclass") or s in abstract_annotations(node)]
-    return [s.annotation for s in fields]
+def field_annotations(node: ast.ClassDef) -> List[ast.expr]:
+    """The annotations of every annotated field of the class."""
+    return [s.annotation for s in node.body if isinstance(s, ast.AnnAssign)]
 
 
-def wrapped_names(node: ast.ClassDef, defs: Sequence[Def], dialect: Dialect) -> Tuple[str, ...]:
-    """The types the class holds, as written: its `__init__` parameters' annotations and its fields'; the spelled dialect reads the
-    one name each, the structural one every name an annotation mentions."""
-    annotations = init_annotations(defs) + field_annotations(node, dialect)
-    names = ([written(a) for a in annotations] if dialect.dataclass_wraps_only
-             else [w for a in annotations for w in annotation_names(a)])
-    return tuple(n for n in names if n)
+def wrapped_names(node: ast.ClassDef, defs: Sequence[Def]) -> Tuple[str, ...]:
+    """The types the class holds, as written: every name its `__init__` parameters' and its fields' annotations mention."""
+    annotations = init_annotations(defs) + field_annotations(node)
+    return tuple(n for a in annotations for n in annotation_names(a) if n)
 
 
-def bases_written(node: ast.ClassDef, dialect: Dialect) -> Tuple[str, ...]:
-    """The bases as written (the typing and abstraction markers left out by the structural dialect)."""
+def bases_written(node: ast.ClassDef) -> Tuple[str, ...]:
+    """The bases as written (the typing and abstraction markers left out)."""
     names = [written(b) for b in node.bases]
-    return tuple(n for n in names if n and not (dialect.structural_protocols and simple(n) in SKIPPED_BASES))
+    return tuple(n for n in names if n and simple(n) not in SKIPPED_BASES)
 
 
 class Source(NamedTuple):
@@ -318,12 +284,11 @@ class Read(NamedTuple):
 
 
 class SourceReader:
-    """One source's classes: its tokens, its functions' measures and the dialect."""
+    """One source's classes: its tokens, its functions' measures."""
 
-    def __init__(self, source: Source, limits: Mapping[str, float], dialect: Dialect) -> None:
+    def __init__(self, source: Source, limits: Mapping[str, float]) -> None:
         self.source = source
         self.limits = limits
-        self.dialect = dialect
         self.lines = source.text.split("\n")
         self.tokens = tokens_of(source.text)
         self.starts = sorted((t[1], t[2]) for t in self.tokens)
@@ -333,17 +298,13 @@ class SourceReader:
         out: List[OverLimit] = []
         for f in self.measured:
             rest = f.name[len(qualified) + 1:] if f.name.startswith(qualified + ".") else ""
-            if self.dialect.nested_over_limit:
-                owned = rest.split(".")[0] in own
-            else:
-                owned = bool(rest) and "." not in rest
-            if owned:
+            if rest.split(".")[0] in own:
                 out += [OverLimit(rest, f.line, f"{kind} {getattr(f, attribute)}") for kind, attribute in MEASURES.items()
                         if getattr(f, attribute) > self.limits[kind]]
         return tuple(out)
 
     def body_tokens(self, d: Def) -> Tuple[str, ...]:
-        body = d.body if self.dialect.helper_docstrings else (body_without_docstring(d.body) or d.body)
+        body = body_without_docstring(d.body) or d.body
         first, last = body[0].lineno if body else d.lineno, d.end_lineno or d.lineno
         return tuple(t[0] for t in self.tokens if first <= t[1] <= last)
 
@@ -351,38 +312,36 @@ class SourceReader:
         return MemberDef(d.name, d.lineno, d.end_lineno or d.lineno, self.body_tokens(d))
 
     def helpers(self, defs: Sequence[Def]) -> Tuple[MemberDef, ...]:
-        return tuple(self.helper(d) for d in defs if self.dialect.helper_dunders or not d.name.startswith("__"))
+        return tuple(self.helper(d) for d in defs if not d.name.startswith("__"))
 
     def logic_of(self, node: ast.ClassDef) -> Tuple[Tuple[int, ...], Tuple[Place, ...]]:
-        """The lines holding logic, and the places its tokens start at (none for a dialect that reads lines)."""
-        logic = list(logic_nodes(node, self.dialect))
-        places = logic_places(logic, self.starts) if self.dialect.logic_places else ()
-        return tuple(sorted({line_of(n) for n in logic})), places
+        """The lines holding logic, and the places its tokens start at."""
+        logic = list(logic_nodes(node))
+        return tuple(sorted({line_of(n) for n in logic})), logic_places(logic, self.starts)
 
     def read(self, node: ast.ClassDef, qualified: str) -> Read:
-        dialect = self.dialect
         defs = [d for d in node.body if isinstance(d, DefNode)]
-        members = abstract_member_count(node, defs, dialect)
+        members = abstract_member_count(node, defs)
         lines, places = self.logic_of(node)
         built = TypeDef(
             id=f"{self.source.path}:{qualified}", name=node.name, path=self.source.path,
             start=min([node.lineno] + [d.lineno for d in node.decorator_list]), end=node.end_lineno or node.lineno,
             abstract=is_abstract(node, members), production=self.source.production, abstract_members=members,
-            open=not (dialect.closed_shapes and is_closed(node)), declared=declared_names(node, defs),
+            open=not is_closed(node), declared=declared_names(node, defs),
             helpers=self.helpers(defs), over_limit=self.over_limit(qualified, {d.name for d in defs}), defs=len(defs),
-            logic_lines=lines, logic_places=places, written=bases_written(node, dialect),
-            written_wraps=wrapped_names(node, defs, dialect))
-        protocol = dialect.structural_protocols and is_protocol(node)
+            logic_lines=lines, logic_places=places, written=bases_written(node),
+            written_wraps=wrapped_names(node, defs))
+        protocol = is_protocol(node)
         return Read(built, frozenset(d.name for d in defs) if protocol else frozenset())
 
     def classes(self, node: ast.AST, prefix: str = "") -> List[Read]:
-        """Every class under `node`, at any depth, qualified (`Outer.Inner`; through a def, `outer.Class`, when the dialect says)."""
+        """Every class under `node`, at any depth, qualified (`Outer.Inner`; through a def, `outer.Class`)."""
         out: List[Read] = []
         for child in statements(node):
             if isinstance(child, ast.ClassDef):
                 out.append(self.read(child, prefix + child.name))
                 out += self.classes(child, f"{prefix}{child.name}.")
-            elif isinstance(child, DefNode) and self.dialect.qualified_through_defs:
+            elif isinstance(child, DefNode):
                 out += self.classes(child, f"{prefix}{child.name}.")
             else:
                 out += self.classes(child, prefix)
@@ -390,8 +349,7 @@ class SourceReader:
 
 
 def statements(node: ast.AST) -> Iterator[ast.stmt]:
-    """The statements directly under a node (its body, else branches, handlers' and cases' bodies), or, for a def's body of the
-    other dialect, the nodes holding a class: where a class can be defined, every expression left unread."""
+    """The statements directly under a node (its body, else branches, handlers' and cases' bodies), ."""
     for name in ("body", "orelse", "finalbody", "handlers", "cases"):
         for child in getattr(node, name, None) or []:
             if isinstance(child, ast.stmt):
@@ -410,79 +368,23 @@ def structural(types: List[TypeDef], protocols: Sequence[Read], edges: Mapping[s
     return [replace(t, parents=t.parents + tuple(p.type.id for p in protocols if implements(t, p))) for t in types]
 
 
-def imported_by_name(tree: ast.AST) -> Dict[str, str]:
-    """What a module imports by name: `Sender` of `from wallet import Sender` is `wallet`; `wallet` of `import wallet` too."""
-    out: Dict[str, str] = {}
-    for node in ast.walk(tree):
-        if isinstance(node, ast.ImportFrom) and node.module:
-            out.update({a.asname or a.name: node.module for a in node.names})
-        elif isinstance(node, ast.Import):
-            out.update({a.asname or a.name: a.name for a in node.names})
-    return out
-
-
-def module_of(path: str) -> str:
-    base = path.rsplit("/", 1)[-1]
-    return base[:-3] if base.endswith(".py") else base
-
-
-class ScopedResolver:
-    """Where a written base resolves among the classes: in its own file (innermost scope first), else through the file's imports
-    (`from m import X`, `import m` then `m.X`, a module named by its file's stem). An ambiguous or external name
-    (unittest.TestCase) is no edge."""
-
-    def __init__(self, types: Sequence[TypeDef], imports: Mapping[str, Mapping[str, str]]) -> None:
-        self.imports = imports
-        self.by_file: Dict[Tuple[str, str], List[TypeDef]] = {}
-        self.by_module: Dict[Tuple[str, str], List[TypeDef]] = {}
-        for t in types:
-            qualified = t.id.split(":", 1)[1]
-            self.by_file.setdefault((t.path, qualified), []).append(t)
-            if "." not in qualified:
-                self.by_module.setdefault((module_of(t.path), t.name), []).append(t)
-
-    def resolve(self, name: str, origin: TypeDef, visible: FrozenSet[str]) -> Optional[str]:
-        scope = tuple(origin.id.split(":", 1)[1].split("."))[:-1]
-        for depth in range(len(scope), -1, -1):
-            local = self.by_file.get((origin.path, ".".join(scope[:depth] + (name,))), [])
-            if len(local) == 1:
-                return local[0].id
-        head, _, rest = name.partition(".")
-        imported = self.imports.get(origin.path, {})
-        if head not in imported or (rest and "." in rest):
-            return None
-        return self.only((imported[head].split(".")[-1], rest or head))
-
-    def only(self, key: Tuple[str, str]) -> Optional[str]:
-        found = self.by_module.get(key, [])
-        return found[0].id if len(found) == 1 else None
-
-
-def resolved(reads: Sequence[Read], edges: Mapping[str, Set[str]], dialect: Dialect,
-             imports: Mapping[str, Mapping[str, str]]) -> List[TypeDef]:
-    """The types with their written bases and wrapped types resolved to ids (a name imported from a source this one imports
-    found there), then each concrete class structurally implementing a Protocol its source sees given it as a parent."""
-    scoped = (lambda types: ScopedResolver(types, imports).resolve) if dialect.scoped_parents else None
-    types = families.resolved([r.type for r in reads], lambda path: frozenset(edges.get(path, set())), scoped)
+def resolved(reads: Sequence[Read], edges: Mapping[str, Set[str]]) -> List[TypeDef]:
+    """The types with their written bases and wrapped types resolved to ids (the one class of that name, else the same source's,
+    else one in a source this one imports), then each concrete class structurally implementing a Protocol its source sees given
+    it as a parent."""
+    types = families.resolved([r.type for r in reads], lambda path: frozenset(edges.get(path, set())))
     return structural(types, [r for r in reads if r.protocol_defs], edges)
 
 
-def types_of(sources: Sequence[Source], edges: Mapping[str, Set[str]], limits: Mapping[str, float], dialect: Dialect) -> List[TypeDef]:
+def types_of(sources: Sequence[Source], edges: Mapping[str, Set[str]], limits: Mapping[str, float]) -> List[TypeDef]:
     """Every class of the sources, resolved."""
     reads: List[Read] = []
     for source in sorted(sources, key=lambda s: s.path):
-        reads += SourceReader(source, limits, dialect).classes(source.tree)
-    return resolved(reads, edges, dialect, {s.path: imported_by_name(s.tree) for s in sources})
+        reads += SourceReader(source, limits).classes(source.tree)
+    return resolved(reads, edges)
 
 
-def measure(sources: Sequence[Source], edges: Mapping[str, Set[str]], limits: Mapping[str, float], dialect: Dialect,
+def measure(sources: Sequence[Source], edges: Mapping[str, Set[str]], limits: Mapping[str, float],
             rules: families.Rules = families.Rules()) -> List[families.Health]:
     """Every family of the sources, measured."""
-    types = types_of(sources, edges, limits, dialect)
-    tokens = {s.path: tokens_of(s.text) for s in sources} if dialect.logic_places else {s.path: line_tokens(s.text) for s in sources}
-    return families.measure(types, tokens, rules)
-
-
-def line_tokens(text: str) -> List[Tuple[str, int]]:
-    """The source's tokens with their lines alone: the clone groups then know lines, not columns."""
-    return [(t[0], t[1]) for t in tokens_of(text)]
+    return families.measure(types_of(sources, edges, limits), {s.path: tokens_of(s.text) for s in sources}, rules)

@@ -5,7 +5,8 @@ exceptions table (`family<TAB><root id><TAB><added><TAB><role>: <why><TAB><limit
 rows), whose rows the ratchet leaves to that table while the family stays within the row's limit."""
 from __future__ import annotations
 
-from typing import Callable, Dict, List, NamedTuple, Sequence, Tuple
+import sys
+from typing import Callable, Dict, List, NamedTuple, Sequence, Tuple, Type
 
 from ratchets import families
 from ratchets.families import COMPONENTS, KINDS, Health, Limits, TypeDef, limits_of
@@ -232,3 +233,26 @@ def said(healths: Sequence[Health], limits: Limits, language: str) -> Said:
     """What a language's families say: the report, the explanation and the lines to print."""
     return Said("\n".join(report(healths, limits, {"py": "Python", "js": "JS/TS"}[language])) + "\n",
                 "".join(f"{line}\n" for line in explained(healths, limits)), past_lines(healths, limits))
+
+
+def text_of(rows: Sequence[Row]) -> str:
+    """The rows as a `kind<TAB>key<TAB>value` file."""
+    return "".join(f"{kind}\t{key}\t{value:g}\n" for kind, key, value in rows)
+
+
+def summary(healths: Sequence[Health], top: int, language: str) -> List[str]:
+    """The line a run prints -- how many families, measured, past the limit -- and the `top` worst measured ones."""
+    limits = Limits()
+    ranked = families.ranked(healths, limits)
+    head = f"{language} families: {len(healths)} families, {len(ranked)} measured, {len(families.past(healths, limits))} past {limits.score}"
+    return [head] + [f"{h.family.root.id}  score {h.score()}  members {h.members} (judged {h.judged}, production {h.production}, "
+                     f"scenario {h.scenario})  " + " ".join(f"{k[7:]} {n}" for k, n in h.components()) for h in ranked[:top]]
+
+
+def guarded(tool: str, measure: Callable[[], int], errors: Tuple[Type[Exception], ...]) -> int:
+    """`measure`'s exit status; an error of `errors` is said on stderr, exit 2: could not measure."""
+    try:
+        return measure()
+    except errors as error:
+        print(f"{tool}: {error}: could not measure", file=sys.stderr)
+        return 2

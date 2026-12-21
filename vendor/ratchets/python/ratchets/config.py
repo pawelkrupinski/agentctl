@@ -66,6 +66,8 @@ SETTINGS: Dict[str, str] = {
     "design-introductions": "",                  # the design gate's introductions table (a `table` row, trailer Design:scope): none by default
     "design-split-credit": "no",                 # yes: a `Coupling: split of X into A, B` commit may raise its importers' fan-out (splits.py)
     "design-baseline": "quality/design-baseline.tsv",      # the design gate's frozen rows (design_check)
+    "python-extra-rows": "",                     # a command (run from the checkout's root, `sh -c`) whose stdout is more `kind<TAB>key<TAB>value` rows for the quality gate (a family measure): none by default
+    "python-strict-files": "",                   # a command whose stdout lists files (one a line) held STRICT: no row past a limit is admitted for them, trailer or not
     "quality-baseline": "quality/py-quality-baseline.tsv",  # the Python quality gate's frozen rows (py_quality)
     "quality-exceptions": "quality/quality-exceptions.tsv",  # the Python quality gate's exception table (a registered `table` row)
     "quality-unadmitted": QUALITY_UNADMITTED,    # the quality gate's kinds no trailer admits a rise of: space-separated, `none` for none
@@ -74,8 +76,10 @@ SETTINGS: Dict[str, str] = {
     "pyright-baseline": "quality/types-baseline.tsv",  # the strict typing gate's frozen rows (py_types)
     "pyright-config": "pyrightconfig.json",      # the strict pyright config the typing gate runs under (its python version, extra paths, warn-list)
     "pyright-roots": ".",                        # space-separated path prefixes of the tracked Python the typing gate measures (`.`: every one)
+    "pyright-skip-markers": "",                  # space-separated path fragments: a tracked Python file holding one (a self-test: `_test.py`) is not type-checked or held
     "pyright-key": "file",                       # a row's key: `file` (the path) or `module` (the file's name without `.py`)
     "pyright-debt-kind": "pyright",              # the kind name of annotation debt rows (the other kind is always `pyright-other`)
+    "pyright-python-env": "",                    # a command whose last stdout line is a directory whose python3 pyright resolves imports through (put first on PATH): none by default
     "pyright-trailer": "",                       # the trailer that admits a rise of annotation debt: none by default (no trailer admits one)
     "lizard-version": "",                        # the one lizard version the swift and kotlin measures run under (empty: any)
 }

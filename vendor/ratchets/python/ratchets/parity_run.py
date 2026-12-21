@@ -6,7 +6,9 @@ consumer's checkout (a disposable one: `updates` copies it, `verdicts` judges ra
   verdicts  --before CMD --after CMD [--branch REF] [--count N] [--fixtures FILE] [--min-ranges N] [--jobs N]
             each command run, with `{range}` replaced by `SHA^..SHA`, over the newest N first-parent commits of REF (default
             origin/main, 200) and over each fixture row (`name<TAB>range<TAB>refused|held`); `--jobs` calls at a time (default
-            1), for a judge that measures the whole tree on every call
+            1), for a judge that measures the whole tree on every call. The judges run with $RATCHETS_MEASURE_CACHE set to a
+            directory of this run (unless the caller set one): the library's measures keep each file's answer there, so the
+            tree is measured once per side, not once per call (measure_cache.py)
   updates   --before CMD --after CMD --file BASELINE...
             each command run in its own copy of the checkout; the named baseline files must come out byte-identical
 
@@ -20,7 +22,7 @@ import sys
 from concurrent.futures import ThreadPoolExecutor
 from typing import Dict, List, Mapping, Optional, Sequence
 
-from ratchets import parity, tool_git, tool_process
+from ratchets import measure_cache, parity, tool_git, tool_process
 from ratchets.parity import Verdict
 from ratchets.seams.tool_files import Files
 
@@ -125,7 +127,7 @@ def baseline_bytes(files: Files, root: str, names: Sequence[str]) -> Dict[str, O
 
 
 def parser() -> argparse.ArgumentParser:
-    top = argparse.ArgumentParser(prog="ratchets.parity_run", description=__doc__.splitlines()[0])
+    top = argparse.ArgumentParser(prog="ratchets.parity_run", description=(__doc__ or "").splitlines()[0])
     sub = top.add_subparsers(dest="mode", required=True)
     r = sub.add_parser("rows")
     r.add_argument("--before", required=True)
@@ -157,7 +159,9 @@ def main(argv: Sequence[str]) -> int:
         if args.mode == "updates":
             return updates(files, Judges(runner, env, root), args)
         fixtures = parity.parse_fixtures(files.read_text(args.fixtures)) if args.fixtures else []
-        return verdicts(Judges(runner, env, root), tool_git.SubprocessGitRepo(tool_git.Git(runner, env, root)), args, fixtures)
+        with files.scratch("parity-measure-cache-") as kept:
+            judging = {**env, measure_cache.ENVIRONMENT: env.get(measure_cache.ENVIRONMENT, kept)}
+            return verdicts(Judges(runner, judging, root), tool_git.SubprocessGitRepo(tool_git.Git(runner, env, root)), args, fixtures)
     except (OSError, ValueError, tool_git.Failed) as e:
         print(f"parity {args.mode}: could not compare: {e}")
         return 2

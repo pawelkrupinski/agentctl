@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 import json
-from typing import Dict, List, Mapping, Optional, Tuple
+from typing import Any, Dict, List, Mapping, Optional, Tuple
 
 from ratchets.bump_table import COMMAND, PLAIN, SUBMODULE, Consumer
 from ratchets.bump_ports import Reply
@@ -120,7 +120,7 @@ def ci_from(reply: Reply, slug: str, commit: str) -> Tuple[str, str]:
     return judge_ci(runs)
 
 
-def json_list(text: str) -> Optional[list]:
+def json_list(text: str) -> Optional[List[Any]]:
     try:
         parsed = json.loads(text)
     except ValueError:

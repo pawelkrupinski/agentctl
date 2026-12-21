@@ -71,7 +71,7 @@ def runs(pairs: Set[Tuple[Site, Site]], least: int = MIN_TOKENS) -> List[Tuple[S
 def copy_of(names: Sequence[str], files: Sequence[List[Token]], site: Site, length: int) -> Copy:
     toks = files[site[0]]
     first, last = toks[site[1]], toks[site[1] + length - 1]
-    if len(first) > 3:
+    if len(first) == 4 and len(last) == 4:
         return Copy(names[site[0]], first[1], last[1], first[2], last[3])
     return Copy(file=names[site[0]], start=first[1], end=last[1])
 

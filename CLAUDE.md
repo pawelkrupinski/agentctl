@@ -54,6 +54,7 @@ movies model (movies "Code quality ratchets" and "Coupling"), on the SHARED RATC
 | | | method-lines 50, file-lines 500 | `Length:` |
 | | | copies 0 (clone groups of 50+ tokens, keyed by file path) | `Duplication:` |
 | | | cycle 0 (a part in a reference cycle) | `Coupling:` |
+| families | `quality/py-quality-baseline.tsv` (`family` rows; `python-extra-rows` in `ratchets.tsv`) | every Python family measured from 5 members (a Protocol or ABC and the classes reaching it, a Protocol implemented unnamed too) frozen with its smells; none today (36 families, none measured, 2026-12-21) | none: no trailer admits a rise |
 | types | `quality/types-baseline.tsv` | pyright-errors 0 per module: ANNOTATION DEBT (reportUnknown*, reportMissingParameterType, reportMissingTypeArgument; strict pyright, movies' pin and rules) | `Typing:` |
 | | | pyright-other 0, NO row ever: every other strict error rule (an argument, a return, an attribute, an unused name, ...) | none: refused outright (the owner, 2026-12-07: "don't allow these to raise for any reason in the future") |
 | design | `quality/py-design-baseline.tsv` | suffix / abbreviation 0 (the design rules, below) | `Naming:` |

@@ -120,8 +120,17 @@ class Toolchain:
 
     def run_node(self, installed: str, arguments: List[str], cwd: str) -> int:
         """`node <report script> <arguments>` in `cwd`: its stdout dropped, its stderr this process's; the exit status."""
-        argv = ["node", self.report_script(), *arguments]
+        return self.run_script(installed, self.report_script(), arguments, cwd)
+
+    def run_script(self, installed: str, script: str, arguments: List[str], cwd: str) -> int:
+        """`node <script> <arguments>` in `cwd` with the installed tools found: its stdout dropped, its stderr this process's;
+        the exit status."""
+        argv = ["node", script, *arguments]
         return self.runner.capture(tool_process.Command(argv, self.node_env(installed), cwd=cwd, stderr_through=True)).code
+
+    def script(self, name: str) -> str:
+        """The path of one of the library's node scripts (`family_facts.js`)."""
+        return os.path.join(self.sources, name)
 
     def run_shell(self, command: str, cwd: str) -> tool_process.Captured:
         """A consumer's `extra-rows` command (`sh -c`) in `cwd`: stdout captured, stderr this process's."""

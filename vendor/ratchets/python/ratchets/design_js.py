@@ -56,9 +56,10 @@ def module_of(row: Dict[str, Any], known: FrozenSet[str], added: Set[str]) -> Mo
 
 def modules_of(text: str, added: Set[str]) -> Modules:
     """The modules of the extractor's JSON (it leaves out the self-tests), imports kept among the files it lists."""
-    rows: List[Dict[str, Any]] = json.loads(text)
-    if not isinstance(rows, list):
+    parsed: Any = json.loads(text)
+    if not isinstance(parsed, list):
         raise ValueError("not a JSON array")
+    rows: List[Dict[str, Any]] = parsed
     known = frozenset(str(r["path"]) for r in rows)
     return {str(r["path"]): module_of(r, known, added) for r in rows}
 

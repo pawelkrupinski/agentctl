@@ -12,9 +12,9 @@ name. The run drops PYTHONPATH: pyright resolves imports through it, so the verd
 than asked is a RuntimeError (could not measure: the gate exits 2)."""
 from __future__ import annotations
 
+import copy
 import json
 import os
-import sys
 from dataclasses import dataclass
 from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple
 
@@ -89,6 +89,12 @@ def without_pythonpath(env: Mapping[str, str]) -> Dict[str, str]:
     return {name: value for name, value in env.items() if name != "PYTHONPATH"}
 
 
+def with_python_directory(env: Mapping[str, str], directory: str) -> Dict[str, str]:
+    """`env` as pyright runs under it: PYTHONPATH dropped, and `directory` (whose python3 holds the consumer's imports) first on PATH."""
+    run_env = without_pythonpath(env)
+    return {**run_env, "PATH": directory + os.pathsep + run_env.get("PATH", "")} if directory else run_env
+
+
 def merged(reports: Sequence[Mapping[str, Any]], checkout: str, staged: Mapping[str, str]) -> Diagnostics:
     """The diagnostics of every run's report (a staged copy's under its original's name), and how many files they analyzed."""
     found = [diagnostic_of(raw, checkout, staged) for report in reports for raw in report.get("generalDiagnostics", [])]
@@ -102,7 +108,10 @@ def diagnostic_of(raw: Mapping[str, Any], checkout: str, staged: Mapping[str, st
 
 
 class Pyright:
-    """The pinned pyright, over the files and processes handed in (a test hands in fakes)."""
+    """The pinned pyright, over the files and processes handed in (a test hands in fakes). `python_directory` ("" for none) is the
+    directory whose python3 holds the imports the files need: first on PATH for each run (`using` names it)."""
+
+    python_directory = ""
 
     def __init__(self, files: Files, runner: tool_process.Runner, env: Mapping[str, str], sources: str = SOURCES) -> None:
         self.files, self.runner, self.env = files, runner, env
@@ -111,6 +120,12 @@ class Pyright:
     @classmethod
     def here(cls) -> "Pyright":
         return cls(Files.here(), tool_process.SubprocessRunner(), tool_process.environment())
+
+    def using(self, python_directory: str) -> "Pyright":
+        """This pyright, its runs put `python_directory` first on PATH ("" leaves PATH as it is)."""
+        clone = copy.copy(self)
+        clone.python_directory = python_directory
+        return clone
 
     def entry(self) -> str:
         """The pinned pyright's entry script, installed first when absent (node and npm needed once)."""
@@ -129,9 +144,9 @@ class Pyright:
         self.toolchain.install(installed)
 
     def run(self, checkout: str, entry: str, files: Sequence[str], project: str) -> Mapping[str, Any]:
-        """pyright's --outputjson report over `files` under the config `project`; PYTHONPATH dropped."""
+        """pyright's --outputjson report over `files` under the config `project`; PYTHONPATH dropped, `python_directory` first on PATH."""
         argv = ["node", entry, "--outputjson", "--project", project, *files]
-        return report_of(self.runner.capture(tool_process.Command(argv, without_pythonpath(self.env), cwd=checkout, timeout=RUN_SECONDS)))
+        return report_of(self.runner.capture(tool_process.Command(argv, with_python_directory(self.env, self.python_directory), cwd=checkout, timeout=RUN_SECONDS)))
 
     def runs(self, checkout: str, scratch: str, files: Sequence[str], staged: Mapping[str, str],
              config: str) -> List[Tuple[Sequence[str], str]]:

@@ -12,11 +12,13 @@ A `design-source <language>:<match> <text>` row narrows what is held: `prefix` (
 from __future__ import annotations
 
 import os
-from typing import Callable, Dict, List, Set, Tuple
+from functools import partial
+from typing import Callable, Dict, List, Optional, Set, Tuple
 
 from ratchets import config
 from ratchets import design_js
 from ratchets import design_measure
+from ratchets import measure_cache
 from ratchets import mobile_facts
 from ratchets import py_measure
 from ratchets import py_sources
@@ -60,11 +62,12 @@ def language_of(registry: config.Config, part: str) -> str:
     return by_suffix[0] if by_suffix else "js" if js_roots and path.startswith(js_roots) else "py"
 
 
-def python_modules(git: tool_git.Git, registry: config.Config, added: Set[str]) -> Modules:
+def python_modules(git: tool_git.Git, registry: config.Config, added: Set[str],
+                   cache: Optional[measure_cache.MeasureCache] = None) -> Modules:
     sources = py_sources.read(git, registry)
     trees, unparsed = py_measure.parse_all(sources)
     py_measure.refuse_unparsed(unparsed)
-    return design_measure.modules_of(trees, added, registry.setting("python-library"))
+    return design_measure.modules_of(trees, added, registry.setting("python-library"), sources, cache)
 
 
 def read_source(files: Files, root: str, path: str) -> str:
@@ -90,10 +93,15 @@ def scala_modules(git: tool_git.Git, files: Files, registry: config.Config, adde
             | read_modules(files, git.root, scala_names.support_sources(tree, support), scala_names.support_module, added))
 
 
-def mobile_modules(git: tool_git.Git, files: Files, registry: config.Config, language: str, added: Set[str]) -> Modules:
-    """The held Swift or Kotlin files, each read by mobile_facts.py against the types the language's files declare."""
+def mobile_modules(git: tool_git.Git, files: Files, registry: config.Config, language: str, added: Set[str],
+                   cache: Optional[measure_cache.MeasureCache] = None) -> Modules:
+    """The held Swift or Kotlin files, each read by mobile_facts.py against the types the language's files declare. Every
+    module reads the other files' types, so the answer is kept for the whole set of texts (and the added files among them)."""
     paths = [p for p in git.lines("ls-files") if source_held(registry, language, p) and files.is_file(os.path.join(git.root, p))]
-    return mobile_facts.modules(language, {p: read_source(files, git.root, p) for p in paths}, frozenset(added))
+    texts = {p: read_source(files, git.root, p) for p in paths}
+    key = (language, *(f"{p}\0{measure_cache.text_digest(texts[p])}\0{p in added}" for p in sorted(texts)))
+    build = partial(mobile_facts.modules, language, texts, frozenset(added))
+    return build() if cache is None else cache.recall("mobile-modules", key, build)
 
 
 def js_modules(git: tool_git.Git, registry: config.Config, added: Set[str]) -> Modules:
@@ -116,10 +124,11 @@ def in_order(languages: Set[str]) -> List[str]:
 def read(git: tool_git.Git, files: Files, registry: config.Config, languages: Set[str], ranges: List[str]) -> Dict[str, Modules]:
     """Each asked language's modules."""
     added = added_files(git, ranges)
+    cache = measure_cache.MeasureCache.of(git.env, files)
     readers: Dict[str, Callable[[], Modules]] = {
-        "py": lambda: python_modules(git, registry, added),
+        "py": lambda: python_modules(git, registry, added, cache),
         "scala": lambda: scala_modules(git, files, registry, added),
         "js": lambda: js_modules(git, registry, added),
-        "swift": lambda: mobile_modules(git, files, registry, "swift", added),
-        "kotlin": lambda: mobile_modules(git, files, registry, "kotlin", added)}
+        "swift": lambda: mobile_modules(git, files, registry, "swift", added, cache),
+        "kotlin": lambda: mobile_modules(git, files, registry, "kotlin", added, cache)}
     return {language: readers[language]() for language in in_order(languages)}

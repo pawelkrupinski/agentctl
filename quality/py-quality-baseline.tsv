@@ -6,8 +6,16 @@
 #   copies <file>|<file>... (clone groups spanning exactly them)                Duplication:
 #   cycle <member>|<member>...                                                  Coupling:
 #   scanned python-files: how many files the measure read (its vacuity floor)
-# A row may only fall (update records it, no trailer); a row or a limit rises only in a commit carrying its kind's trailer: a key kept on purpose is
+#   family <file>:<Root> and its family-clones / -concepts / -bypass / -over-limit / -drift smells (the extra rows): every
+#     family frozen with its smells, no trailer admits a rise
+# A row may only fall (update records it, no trailer); NO trailer raises family, family-clones, family-concepts, family-bypass, family-over-limit, family-drift; the other kinds rise only in a commit carrying their trailer; a key kept on purpose is
 # a dated row of the quality exceptions table (its kind's trailer on the commit adding it). Self-tests are not held.
+limit	family	20
+limit	family-clones	0
+limit	family-concepts	0
+limit	family-bypass	0
+limit	family-over-limit	0
+limit	family-drift	0
 limit	cognitive	10
 limit	cyclomatic	10
 limit	inner-defs	2

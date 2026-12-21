@@ -29,7 +29,7 @@ class RunnerHost:
 
     def ci_runs(self, slug: str, commit: str) -> Reply:
         return self.ask(["gh", "run", "list", "-R", slug, "--commit", commit, "--limit", "50", "--json",
-                         "status,conclusion,workflowName,createdAt"], None, LONG)
+                         "status,conclusion,workflowName,headBranch,createdAt"], None, LONG)
 
     def listing(self, repo: str) -> Reply:
         return self.ask(["git", "-C", repo, "ls-tree", "-r", "--name-only", "origin/main"], None, LONG)

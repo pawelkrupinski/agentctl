@@ -16,7 +16,9 @@ why beside them: a comment of 3+ words on the same line or the line above. Limit
 from __future__ import annotations
 
 import re
-from typing import Dict, List, Tuple
+from typing import Dict, List, Optional, Tuple
+
+from ratchets import measure_cache
 
 Row = Tuple[str, str, int]
 SUFFIXES = (".scala", ".kt", ".kts", ".java")
@@ -169,8 +171,16 @@ def counted(kind: str, path: str, text: str, code: str) -> int:
     return len((USE if kind == KIND else PATTERNS[kind]).findall(code))
 
 
-def rows(sources: Dict[str, str]) -> List[Row]:
-    """`(kind, path, count)` for every kind and every file with at least one; each file blanked once for all its kinds."""
-    code = {path: blanked(text) for path, text in sources.items()}
-    return [(kind, path, n) for kind in KINDS for path, text in sorted(sources.items())
-            if (n := counted(kind, path, text, code[path])) > 0]
+def rows(sources: Dict[str, str], cache: Optional[measure_cache.MeasureCache] = None) -> List[Row]:
+    """`(kind, path, count)` for every kind and every file with at least one; each file blanked once for all its kinds. A file
+    counted before (same path and text, under this library) is read from the `cache` (default: `$RATCHETS_MEASURE_CACHE`)."""
+    kept = cache or measure_cache.MeasureCache.here()
+    counts = {path: kept.recall("nosync-counts", (path, measure_cache.text_digest(text)), lambda: file_counts(path, text))
+              for path, text in sources.items()}
+    return [(kind, path, n) for kind in KINDS for path in sorted(sources) if (n := counts[path][kind]) > 0]
+
+
+def file_counts(path: str, text: str) -> Dict[str, int]:
+    """How many uses of each kind the file holds, the text blanked once for all of them."""
+    code = blanked(text)
+    return {kind: counted(kind, path, text, code) for kind in KINDS}

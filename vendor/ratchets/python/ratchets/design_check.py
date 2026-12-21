@@ -21,7 +21,7 @@ from __future__ import annotations
 
 import dataclasses
 import sys
-from typing import Dict, List, Optional, Set, Tuple
+from typing import Dict, List, Mapping, Optional, Set, Tuple
 
 from ratchets import baseline_ratchet
 from ratchets import config
@@ -158,7 +158,7 @@ def languages_asked(registry: config.Config, command: str, asked: Optional[str])
     return chosen
 
 
-def scanned_of(found: Dict[str, Dict[str, object]]) -> Dict[str, int]:
+def scanned_of(found: Mapping[str, Mapping[str, object]]) -> Dict[str, int]:
     """How many files each language's measure read (a vacuity floor's evidence): `python-files` for py, `<language>-files`."""
     return {gate_run.SCANNED if language == "py" else f"{language}-files": len(modules) for language, modules in found.items()}
 

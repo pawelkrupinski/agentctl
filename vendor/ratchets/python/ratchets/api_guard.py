@@ -126,8 +126,11 @@ def announced(base_changelog: str, head_changelog: str) -> Optional[str]:
         raise CouldNotMeasure(f"no `### vX.Y.Z` heading in the {CHANGELOG} changelog (base: {before}, tree: {after})")
     if breaking_part(after) <= breaking_part(before):
         return f"the newest version v{'.'.join(map(str, after))} does not move the breaking part past v{'.'.join(map(str, before))}"
-    section = head_changelog[VERSION.search(head_changelog).end():]  # type: ignore[union-attr]
-    section = section[:VERSION.search(section).start()] if VERSION.search(section) else section
+    first = VERSION.search(head_changelog)
+    assert first is not None  # newest_version found a heading above
+    section = head_changelog[first.end():]
+    next_heading = VERSION.search(section)
+    section = section[:next_heading.start()] if next_heading else section
     if not re.search(r"^\s*-?\s*BREAKING:", section, re.M):
         return f"the v{'.'.join(map(str, after))} section has no line starting `BREAKING:`"
     return None

@@ -16,6 +16,9 @@ setting	baselines-dir	quality
 # `agentctl`, the extension-less entry, is an 18-line launcher with no row of any kind; the library reads `.py` files only.
 setting	python-roots	lib/agentctl quality devtools
 setting	python-library	lib
+# The family measure (ratchets.family_python_run, one rule set since v0.19.0; measured 2026-12-21: 36 families, none measured, so no row):
+# every family measured from 5 members is frozen with its smells, and no trailer admits a rise.
+setting	python-extra-rows	t=$(mktemp) && python3 -B -m ratchets.family_python_run --root . --library lib --rows "$t" >/dev/null && cat "$t"; rm -f "$t"
 setting	python-test-markers	_test.py /tests/
 table	quality/design-exemptions.tsv	trailers=Naming:suffix,abbreviation|Design:effect,state,import-io,mixed,optional-boolean,thread-local|Coupling:fanout,distance,layer,unplaced,dircycle,databag,datafanout;limited=yes
 table	quality/quality-exceptions.tsv	trailers=Complexity:cognitive,cyclomatic,inner-defs|Length:method-lines,file-lines|Duplication:copies|Coupling:cycle;limited=yes

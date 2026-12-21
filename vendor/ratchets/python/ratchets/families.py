@@ -122,6 +122,9 @@ class TypeDef:
         return any(start <= line <= end for line in self.logic_lines)
 
 
+Finder = Callable[[Sequence[TypeDef]], List[clone_groups.Group]]  # the clone groups among types each read as a file of its own: a copy names its type by its index
+
+
 # ── resolving a written name ──
 
 Resolve = Callable[[str, TypeDef, FrozenSet[str]], Optional[str]]  # (a name as written, the type writing it, the paths its source imports)
@@ -353,12 +356,13 @@ def shared(group: clone_groups.Group, read: Sequence[TypeDef]) -> SharedClone:
                                            for c in group.copies))
 
 
-def clones_of(types: Sequence[TypeDef], tokens: Mapping[str, Sequence[Token]]) -> List[SharedClone]:
-    """The clone groups among the types' spans, spanning two members or more, every copy holding logic; the groups spanning
-    the same members merged into one clone."""
+def clones_of(types: Sequence[TypeDef], tokens: Mapping[str, Sequence[Token]], find: Optional[Finder] = None) -> List[SharedClone]:
+    """The clone groups among the types' spans (found by `find`, else among the tokens at CLONE_TOKENS), spanning two members
+    or more, every copy holding logic; the groups spanning the same members merged into one clone."""
     read = [t for t in types if not nested_in_another(t, types) and t.path in tokens]
+    groups = find(read) if find else clone_groups.groups_of_tokens(spans(read, tokens), CLONE_TOKENS)
     by_members: Dict[FrozenSet[str], List[SharedClone]] = {}
-    for clone in (shared(g, read) for g in clone_groups.groups_of_tokens(spans(read, tokens), CLONE_TOKENS)):
+    for clone in (shared(g, read) for g in groups):
         if len(clone.members) > 1 and clone.holds_logic:
             by_members.setdefault(frozenset(m.id for m in clone.members), []).append(clone)
     return sorted(map(joined, by_members.values()), key=lambda c: (c.copies[0][0].path, c.copies[0][1]))
@@ -437,10 +441,10 @@ def wrappers(family: Family) -> Tuple[Tuple[TypeDef, ...], Tuple[TypeDef, ...], 
     return forwarding, wrapping, tuple(m for m in wrapping if m.id not in forwarded)
 
 
-def health(family: Family, tokens: Mapping[str, Sequence[Token]]) -> Health:
+def health(family: Family, tokens: Mapping[str, Sequence[Token]], find: Optional[Finder] = None) -> Health:
     """The family's measure; scenario-data members left out of the clones and the concepts."""
     judged = family.bases + tuple(m for m in family.members if not m.scenario)
-    clones = clones_of(judged, tokens)
+    clones = clones_of(judged, tokens, find)
     concepts = concepts_of(judged, family.contract)
     forwarding, wrapping, bypassing = wrappers(family)
     over = tuple((m, o) for m in family.members for o in m.over_limit)
@@ -471,9 +475,10 @@ def deduplicated(healths: Sequence[Health]) -> List[Health]:
     return out
 
 
-def measure(types: Sequence[TypeDef], tokens: Mapping[str, Sequence[Token]], rules: Rules = Rules()) -> List[Health]:
-    """Every family of the types, measured."""
-    healths = [health(f, tokens) for f in families(types)]
+def measure(types: Sequence[TypeDef], tokens: Mapping[str, Sequence[Token]], rules: Rules = Rules(),
+            find: Optional[Finder] = None) -> List[Health]:
+    """Every family of the types, measured (their clones found by `find` where an extractor has a detector of its own)."""
+    healths = [health(f, tokens, find) for f in families(types)]
     return deduplicated(healths) if rules.one_family_per_clone else healths
 
 

@@ -5,7 +5,7 @@ from __future__ import annotations
 import argparse
 import os
 import sys
-from typing import Callable, List, Mapping, Tuple
+from typing import Callable, List, Mapping, Optional, Tuple
 
 from ratchets import baseline_ratchet
 from ratchets import config
@@ -31,15 +31,17 @@ def judge(spec: baseline_ratchet.Spec, rows: List[Row], scanned: Mapping[str, in
         return baseline_ratchet.run(spec, command, current, ranges, checkout)
 
 
-def arguments(doc: str, argv: List[str], commands: Tuple[str, ...], languages: bool) -> argparse.Namespace:
+def arguments(doc: Optional[str], argv: List[str], commands: Tuple[str, ...], languages: bool, paths: bool = False) -> argparse.Namespace:
     """The command line every gate shares: `<command> [--root DIR] [--range A..B]...` (and `--languages A,B` for a gate that
-    reads several)."""
+    reads several, `--paths FILE` for one that may judge only the files a push changed)."""
     parser = argparse.ArgumentParser(description=doc, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("command", choices=commands)
     parser.add_argument("--root", default=".")
     parser.add_argument("--range", action="append", default=[])
     if languages:
         parser.add_argument("--languages", default=None, help="the languages held (default: every one the registry enables)")
+    if paths:
+        parser.add_argument("--paths", default=None, help="a file listing paths (one a line): only these files are measured, the rest keep their rows")
     return parser.parse_args(argv)
 
 
@@ -56,12 +58,12 @@ def run_in(name: str, args: argparse.Namespace, ratchet: Callable[[tool_git.Git,
         return 2
 
 
-def main(name: str, doc: str, ratchet: Callable[[tool_git.Git, Checkout, str, List[str]], int], argv: List[str]) -> int:
+def main(name: str, doc: Optional[str], ratchet: Callable[[tool_git.Git, Checkout, str, List[str]], int], argv: List[str]) -> int:
     """The command line every gate shares: `check|update [--root DIR] [--range A..B]...`; exit 2 on an error."""
     return run_in(name, arguments(doc, argv, ("check", "update"), False), lambda git, checkout, args: ratchet(git, checkout, args.command, args.range))
 
 
-def main_languages(name: str, doc: str, ratchet: Callable[[tool_git.Git, Checkout, argparse.Namespace], int], argv: List[str],
+def main_languages(name: str, doc: Optional[str], ratchet: Callable[[tool_git.Git, Checkout, argparse.Namespace], int], argv: List[str],
                    commands: Tuple[str, ...]) -> int:
     """A gate reading several languages: the same line with `--languages`; `ratchet` gets the parsed arguments."""
     return run_in(name, arguments(doc, argv, commands, True), ratchet)
