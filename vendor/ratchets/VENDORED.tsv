@@ -1,6 +1,6 @@
 # THE SHARED RATCHETS LIBRARY at a release tag, byte for byte (devtools/ratchetslib.py sync TAG): tag, commit, then every file's sha256.
-tag	v0.24.9
-commit	64f27808d2bb4c7fb2a6f9c5e3d60512ae956b54
+tag	v0.25.0
+commit	6c5ba7bd287ac0156f416626b2a9de87e5c7f45e
 LICENSE	a0fa29c1681e7ff975d45f1bbca3f1b9c75609322a6bae4f90cedf70c75a0513
 defaults/design-rules.defaults.tsv	d6507bd4e9ec29e72ee0a5d1170999024a26933072deaa392008a7a0fcbc617f
 node/pyright/package-lock.json	dace8197988509e32790dc5d0ec7712cb594f035aca6f42f302fcb244ebf1c8e
@@ -85,5 +85,5 @@ python/ratchets/tool_git.py	4484480169e117c8d2c0de8b7ff57c43b63a9d522e0a83c90048
 python/ratchets/tool_http.py	aa174ce743686074eb64b1cbd8d8acbd6ac6e5fc40a4daecef6adf89c27c84b3
 python/ratchets/tool_process.py	9e6f72dcbc1749155aa137898dab6deb2a1a3143b53c2bd586cafe522e96cb67
 python/ratchets/trailers.py	020f0364ae1a743ffb2bf31ff1ee619b7b601fc84380df3184acfb7c29cac9ab
-python/ratchets/version.py	0257af27ffc4ed9818c956389a0c81addc2c223d0004d47a275937bd32fb6bb2
+python/ratchets/version.py	1ced5e37bce8dde7550f73e49da07e8c9d614681fc17b6f9fde34b593a04ddc6
 python/ratchets/workflow_runs.py	cfd7688a0decfca02e3569089aa9c08b3aaf4a47d2ad772a9cd3cf9e64f12bb5
