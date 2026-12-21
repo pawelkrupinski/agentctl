@@ -23,7 +23,7 @@
 import re
 from dataclasses import dataclass
 from enum import Enum
-from typing import Any, Protocol
+from typing import Any, Iterable, Protocol
 
 RED_WAITS_PIN = "waits-pin"
 
@@ -34,13 +34,20 @@ class Library:
     agentctl mirrors it from to read ancestry (librarypingit)."""
     checkout: str
     url: str
+    jvm_roots: tuple[str, ...] = ()   # the library's top JVM packages: a stack frame in one is the library's (`at ratchets.bytecode.X`)
 
 
 # vendored library dir name -> the library
-LIBRARIES = {"ratchets": Library("~/projects/ratchets", "https://github.com/pawelkrupinski/ratchets.git")}
+LIBRARIES = {"ratchets": Library("~/projects/ratchets", "https://github.com/pawelkrupinski/ratchets.git", jvm_roots=("ratchets",))}
 # a library named as vendored (`vendor/ratchets/...`, "the vendored ratchets library", "main still vendors ratchets"), as a
 # library ("the ratchets library") or as a verdict's wait (`(library ratchets)`); only a name in LIBRARIES counts
 LIBRARY_WORDS = re.compile(r"\bvendor(?:s|ed|ing)?[ /]([\w.-]+)|\b([\w.-]+) library\b|\(library ([\w.-]+)\)", re.I)
+# A FAILING LOG NAMES THE LIBRARY ITSELF (the owner's A3, 2026-12-21: afc0be1f2e12's log held `at ratchets.bytecode.ExemptionSlackReport$...`
+# while neither its failing line nor the fixer's words said "vendored"): a JVM stack frame in a library's package root, or a
+# Python traceback path under vendor/<library>/. The reading is the log's, marked on the red's key line (library_marked).
+JVM_FRAME = re.compile(r"^\s*(?:\[error\]\s*)?(?:\S+\s+)*?at ((?:[A-Za-z_][\w$]*\.)+[\w$<>]+)\(")
+PY_FRAME = re.compile(r'File "[^"]*/vendor/([\w.-]+)/')
+LIBRARY_MARK = re.compile(r"\s*\(library [\w.-]+\)$")
 VERSION_TAG = re.compile(r"\bv\d+\.\d+\.\d+\b")
 PIN_FILE = "VENDORED.tsv"
 SHORT = 7
@@ -105,6 +112,27 @@ def library_named(*texts: object) -> str | None:
     return None
 
 
+def log_library(lines: Iterable[str]) -> str | None:
+    """The first KNOWN vendored library (LIBRARIES) a failing log's frames are in: a JVM frame whose package starts at one of its
+    `jvm_roots`, or a Python traceback path under `vendor/<library>/`. Anything else -- the consumer's own frames, a command
+    line naming a class, a path that only contains the library's name -- names none."""
+    roots = {root: name for name, lib in LIBRARIES.items() for root in lib.jvm_roots}
+    for line in lines:
+        frame, path = JVM_FRAME.search(line), PY_FRAME.search(line)
+        name = roots.get(frame.group(1).split(".")[0]) if frame else None
+        name = name or (path.group(1).lower() if path and path.group(1).lower() in LIBRARIES else None)
+        if name:
+            return name
+    return None
+
+
+def library_marked(line: str, log: Iterable[str]) -> str:
+    """A red's key line, ` (library <name>)` after it when its log's frames are a vendored library's (once); norm_line takes the
+    mark off again, so the red keeps its key."""
+    library = log_library(log)
+    return f"{line} (library {library})" if library and not LIBRARY_MARK.search(line) else line
+
+
 def red_library(d: dict[str, Any], *texts: object) -> str | None:
     """The vendored library red d is about, from its own record -- its failing line, its diagnosis, the owner's decision
     (asked, answered, failed) -- and any `texts` (a verdict just released); None when nothing names one."""
@@ -132,6 +160,13 @@ def parse_pin(tsv: str) -> Pin | None:
     """The pin a VENDORED.tsv records (its `tag` and `commit` rows), else None."""
     rows = {k: v.strip() for k, _, v in (line.partition("\t") for line in tsv.splitlines()) if k in ("tag", "commit")}
     return Pin(rows["tag"], rows["commit"]) if rows.get("tag") and rows.get("commit") else None
+
+
+def pin_of_tree(ls_tree: str) -> Pin | None:
+    """The pin of a library pinned as a git SUBMODULE: the gitlink (`160000 commit <sha>\\t<path>`) `git ls-tree` prints for its
+    vendor dir (no VENDORED.tsv there; the tag is not recorded), else None."""
+    mode_type_sha = ls_tree.split("\t")[0].split()
+    return Pin("submodule", mode_type_sha[2]) if mode_type_sha[:2] == ["160000", "commit"] and len(mode_type_sha) == 3 else None
 
 
 def pin_wait(consumer: str, library: str, pin: Pin | None, fix: str, contained: Containment) -> PinWait:

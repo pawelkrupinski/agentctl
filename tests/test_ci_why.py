@@ -369,6 +369,16 @@ class CiWhyTest(FakeForge):
         self.assertIn("[test] takes (poland): failed step 'Every swift test case alone, in a seeded order'; REGRESSION, not an order dependence", out)
         self.assertIn("      REGRESSION, not an order dependence: `M.A/testX`", out.partition("[test] takes (poland)")[2].splitlines()[1])
 
+    def test_a_vendored_librarys_stack_frames_in_the_log_mark_the_reds_key_line(self):
+        # movies Coupling exemptions #9 (run 50786083016, 2026-12-21): `at ratchets.bytecode.ExemptionSlackReport$...` -- the log itself
+        # says the red is the vendored library's, whatever its failing line or the fixer's words say
+        with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "fixtures", "library_red_exemption_slack.log")) as f:
+            log = f.read()
+        self.scenario([{**job("takes (poland)", conclusion="failure"), "steps": [step("Set up job", "success"), step("Read the slack", "failure")]}],
+                      log.replace("slack\tRead every class exemption's slack\t", "takes (poland)\tRead the slack\t"))
+        rc, out, _ = self.why()
+        self.assertRegex(out, r"at ratchets\.bytecode\.ExemptionSlackReport.*\(library ratchets\)")
+
     def test_an_order_verdict_says_order_and_a_plain_test_failure_says_neither(self):
         self.scenario([{**job("takes (poland)", conclusion="failure"), "steps": [step("Every XCUITest class alone", "failure")]}],
                       "takes (poland)\tEvery XCUITest\t2026-11-22T03:00:01Z ##[error]ORDER DEPENDENCE (or a flake): `AUITests` fail in the ios "

@@ -1,0 +1,13 @@
+slack	Read every class exemption's slack	2026-12-21T11:04:10.4578500Z ^[[0m[^[[0m^[[0minfo^[[0m] ^[[0m^[[0mrunning (fork) ratchets.bytecode.ExemptionSlackReport --root . --exports target/ratchets --layers test/resources/coupling-layers.tsv --exemptions test/resources/coupling-exemptions.tsv --measure-rules quality/baselines/measure-rules.tsv --baseline test/resources/coupling-baseline.tsv /home/runner/work/_temp/slack.md^[[0m
+slack	Read every class exemption's slack	2026-12-21T11:04:10.4669056Z ^[[0m[^[[0m^[[31merror^[[0m] ^[[0m^[[0mNOTE: Picked up JDK_JAVA_OPTIONS: -Xlog:gc:file=/home/runner/work/_temp/ci-gc/gc-%p.log:uptime,level,tags^[[0m
+slack	Read every class exemption's slack	2026-12-21T11:04:10.4675561Z ^[[0m[^[[0m^[[31merror^[[0m] ^[[0m^[[0mPicked up JAVA_TOOL_OPTIONS: -XX:ActiveProcessorCount=4^[[0m
+slack	Read every class exemption's slack	2026-12-21T11:04:19.4565081Z ^[[0m[^[[0m^[[31merror^[[0m] ^[[0m^[[0mException in thread "main" java.lang.IllegalStateException: couplingExemptionSlack: the measure rules name no controller-type and route interpreters^[[0m
+slack	Read every class exemption's slack	2026-12-21T11:04:19.4566792Z ^[[0m[^[[0m^[[31merror^[[0m] ^[[0m^[[0m	at ratchets.bytecode.ExemptionSlackReport$.$anonfun$7(BytecodeMeasures.scala:218)^[[0m
+slack	Read every class exemption's slack	2026-12-21T11:04:19.4567633Z ^[[0m[^[[0m^[[31merror^[[0m] ^[[0m^[[0m	at scala.Option.getOrElse(Option.scala:232)^[[0m
+slack	Read every class exemption's slack	2026-12-21T11:04:19.4568385Z ^[[0m[^[[0m^[[31merror^[[0m] ^[[0m^[[0m	at ratchets.bytecode.ExemptionSlackReport$.main(BytecodeMeasures.scala:218)^[[0m
+slack	Read every class exemption's slack	2026-12-21T11:04:19.4569260Z ^[[0m[^[[0m^[[31merror^[[0m] ^[[0m^[[0m	at ratchets.bytecode.ExemptionSlackReport.main(BytecodeMeasures.scala)^[[0m
+slack	Read every class exemption's slack	2026-12-21T11:04:19.6936179Z ^[[0m[^[[0m^[[31merror^[[0m] ^[[0m^[[0mnonzero exit code returned from runner: 1^[[0m
+slack	Read every class exemption's slack	2026-12-21T11:04:19.6958587Z ^[[0m[^[[0m^[[31merror^[[0m] ^[[0m^[[0m(quality / Compile / ^[[31mrunMain^[[0m) nonzero exit code returned from runner: 1^[[0m
+slack	Read every class exemption's slack	2026-12-21T11:04:19.7007137Z ^[[0m[^[[0m^[[31merror^[[0m] ^[[0m^[[0mTotal time: 42 s, completed Dec 21, 2026, 11:04:19 AM^[[0m
+slack	Read every class exemption's slack	2026-12-21T11:04:20.4294664Z ^[[0J
+slack	Read every class exemption's slack	2026-12-21T11:04:20.4305692Z ##[error]Process completed with exit code 1.

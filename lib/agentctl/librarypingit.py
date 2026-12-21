@@ -7,11 +7,11 @@ from agentctl.gitrepo import commit_known, is_ancestor
 from agentctl.clones import fetch_main
 from agentctl.repos import red_repo_clone
 from agentctl.paths import state_root
-from agentctl.librarypin import LIBRARIES, PIN_FILE, Containment, Pin, parse_pin
+from agentctl.librarypin import LIBRARIES, PIN_FILE, Containment, Pin, parse_pin, pin_of_tree
 
 
 class GitLibraryPins:
-    """The leaf: reads the consumer's pin from its clone's `<remote>/main`, and ancestry in agentctl's MIRROR of the library
+    """The leaf: reads the consumer's pin from its clone's `<remote>/main` (VENDORED.tsv, or a submodule's gitlink), and ancestry in agentctl's MIRROR of the library
     under `mirrors` (a bare, blob-less clone of its public repository, FETCHED whenever it lacks a commit asked about). On
     2026-12-21 red afc0be1f2e12 read `the ratchets clone cannot compare it` -- ci-runner has no checkout of the library,
     and the laptop's ~/projects/ratchets was never fetched, so a pin newer than its last fetch (v0.26.4) stayed unknown:
@@ -26,7 +26,11 @@ class GitLibraryPins:
             return None
         fetch_main(clone)  # origin/main as it is now: the bump may have landed this minute
         r = git(clone, "show", f"{remote()}/main:vendor/{library}/{PIN_FILE}", check=False)
-        return parse_pin(str(r.stdout)) if r.returncode == 0 else None
+        if r.returncode == 0:
+            return parse_pin(str(r.stdout))
+        # a consumer with no VENDORED.tsv pins the library as a git submodule: the gitlink of its vendor dir
+        tree = git(clone, "ls-tree", f"{remote()}/main", f"vendor/{library}", check=False)
+        return pin_of_tree(str(tree.stdout)) if tree.returncode == 0 else None
 
     def contains(self, library: str, fix: str, pinned: str) -> Containment:
         root = self.mirror(library, fix, pinned)

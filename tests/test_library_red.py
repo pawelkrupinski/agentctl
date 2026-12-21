@@ -96,6 +96,78 @@ class LibraryDecisions(unittest.TestCase):
         self.assertIs(pins.contains("ratchets", FIX, PIN.commit), A.Containment.NOT_CONTAINED)
         self.assertIs(pins.contains("ratchets", "9" * 40, PIN.commit), A.Containment.UNKNOWN)
 
+
+FIXTURES = os.path.join(HERE, "fixtures")
+
+
+class LibraryRedFromItsLog(unittest.TestCase):
+    """2026-12-21, run 50786083016 (movies, Coupling exemptions #9): the failing log's own JVM stack frames name the vendored
+    library (`at ratchets.bytecode.ExemptionSlackReport$...`) while the fixer's words and the failing line may not."""
+
+    def log(self):
+        with open(os.path.join(FIXTURES, "library_red_exemption_slack.log")) as f:
+            return f.read().splitlines()
+
+    def test_a_jvm_frame_in_a_vendored_librarys_package_names_the_library(self):
+        self.assertEqual(A.log_library(self.log()), "ratchets")
+
+    def test_a_python_traceback_path_under_the_vendor_dir_names_the_library(self):
+        tb = ['Traceback (most recent call last):', '  File "/work/movies/vendor/ratchets/python/ratchets/families.py", line 9, in run',
+              "KeyError: 'x'"]
+        self.assertEqual(A.log_library(tb), "ratchets")
+
+    def test_a_consumers_own_frames_and_unknown_packages_name_no_library(self):
+        for lines in (["\tat services.identity.Resolver.take(Resolver.scala:12)"], ["\tat vendorx.lib.Thing.run(Thing.java:3)"],
+                      ['  File "/work/movies/scripts/ratchets_lib/x.py", line 1, in f'], ["running (fork) ratchets.bytecode.X --root ."],
+                      ["\tat com.other.ratchets.Thing.run(Thing.java:3)"]):
+            self.assertIsNone(A.log_library(lines), lines)
+
+    def test_the_key_line_carries_the_library_and_keeps_its_red_key(self):
+        line = "java.lang.IllegalStateException: couplingExemptionSlack: the measure rules name no controller-type"
+        marked = A.library_marked(line, self.log())
+        self.assertEqual(marked, f"{line} (library ratchets)")
+        self.assertEqual(A.library_named(marked), "ratchets")
+        self.assertEqual(A.red_library({"line": marked}), "ratchets")
+        self.assertEqual(A.norm_line(marked), A.norm_line(line))  # the red keeps its identity
+        self.assertEqual(A.library_marked(line, ["no frames"]), line)
+        self.assertEqual(A.library_marked(marked, self.log()), marked)  # once
+
+
+class SubmodulePins(unittest.TestCase):
+    """A consumer that pins the library as a git SUBMODULE (core, dashboard, ... in ~/.config/ratchets/consumers.tsv) has no
+    VENDORED.tsv: its pin is the gitlink of vendor/<library> on origin/main."""
+
+    def consumer(self, tmp):
+        env = {**os.environ, "GIT_ALLOW_PROTOCOL": "file"}
+        git = lambda cwd, *a: subprocess.run(["git", "-c", "protocol.file.allow=always", "-C", cwd, *a], check=True, capture_output=True, text=True, env=env).stdout.strip()
+        lib, repo = os.path.join(tmp, "lib"), os.path.join(tmp, "consumer")
+        for d in (lib, repo):
+            os.makedirs(d)
+            git(d, "init", "-q", "-b", "main")
+            git(d, "config", "user.email", "t@t")
+            git(d, "config", "user.name", "t")
+        git(lib, "commit", "-q", "--allow-empty", "-m", "release")
+        pinned = git(lib, "rev-parse", "HEAD")
+        git(repo, "submodule", "add", "-q", lib, "vendor/ratchets")
+        git(repo, "commit", "-q", "-m", "pin")
+        git(repo, "remote", "add", "origin", repo)
+        git(repo, "fetch", "-q", "origin", "main")
+        return repo, pinned
+
+    def test_the_gitlink_of_the_vendor_dir_is_the_pin(self):
+        self.assertEqual(A.pin_of_tree("160000 commit 15b73e04eb36e6c11ae19d1744dcfd2c68f26f6f\tvendor/ratchets\n"),
+                         A.Pin("submodule", "15b73e04eb36e6c11ae19d1744dcfd2c68f26f6f"))
+        self.assertIsNone(A.pin_of_tree("040000 tree 15b73e04eb36e6c11ae19d1744dcfd2c68f26f6f\tvendor/ratchets\n"))
+        self.assertIsNone(A.pin_of_tree(""))
+
+    def test_git_pins_reads_a_submodule_pin_from_the_consumers_origin_main(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            repo, pinned = self.consumer(tmp)
+            with mock.patch.object(A, "red_repo_clone", return_value=repo), mock.patch.object(A, "fetch_main", return_value=(True, "")), \
+                    mock.patch.object(A, "remote", return_value="origin"):
+                self.assertEqual(A.GitLibraryPins(os.path.join(tmp, "m")).pin(MOVIES, "ratchets"), A.Pin("submodule", pinned))
+
+
 class LibraryRedFlow(RedsBase):
     def red(self):
         self.tick()

@@ -16,6 +16,7 @@
 import re
 from typing import Any, Iterable, List, Optional, Tuple
 
+from agentctl.librarypin import LIBRARY_MARK
 from agentctl.networksignatures import NETWORK_SIGNATURES, pattern_union, network_failure
 
 
@@ -290,7 +291,7 @@ NUMS = re.compile(r"\d+(\.\d+)?")
 
 def norm_line(line: str | None) -> str:
     """A first error line with what changes run to run taken out: timestamps, shas, numbers, temp paths."""
-    s = ANSI.sub("", line or "")
+    s = LIBRARY_MARK.sub("", ANSI.sub("", line or ""))  # a library red's mark (librarypin.library_marked) is no part of its key
     s = LOG_TS.sub("", s)
     s = re.sub(r"/(private/)?(tmp|var/folders)/\S*", "<tmp>", s)
     s = re.sub(r"\b0x[0-9a-f]+\b", "H", s.lower())
