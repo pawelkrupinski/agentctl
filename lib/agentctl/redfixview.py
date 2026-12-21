@@ -8,6 +8,7 @@ from agentctl.redverifyslot import awaiting_nightly, awaiting_run
 from agentctl.redknobs import knob_red_fix_giveup
 from agentctl.redfixread import FIX_OPEN
 from agentctl.redwaits import RED_WAITS_ON
+from agentctl.librarypin import RED_WAITS_PIN
 from agentctl.redgatelabels import gate_own_red_label, gate_red_now_label
 
 
@@ -25,7 +26,7 @@ class FixPendingView:
                     f"{d.get('holder') or 'its holder'} keeps it until a {d.get('workflow')} run decides it{rec}",
                     f"fix-unproven {str(f.get('sha') or f.get('entry') or '')[:7]}")
         status = f.get("status")
-        reader = {"landed": self.fix_landed, RED_WAITS_ON: self.fix_waits_on, "verify": self.fix_verifying}.get(status or "")
+        reader = {"landed": self.fix_landed, RED_WAITS_ON: self.fix_waits_on, RED_WAITS_PIN: self.fix_waits_pin, "verify": self.fix_verifying}.get(status or "")
         if reader:
             return reader(f)
         if status in FIX_OPEN:  # queued, not landed: nothing has tested it yet -- it holds the red
@@ -36,6 +37,10 @@ class FixPendingView:
         return (f"waits on red {f.get('red')}'s fix {str(f.get('sha'))[:10]}: verified against the next "
                 f"{self.d.get('workflow')} run once main has it{self.rec}",
                 f"waits on red {f.get('red')}'s fix {str(f.get('sha'))[:10]}")
+
+    def fix_waits_pin(self, f: dict[str, Any]) -> tuple[str, str]:
+        said = str(f.get("said") or f"waiting on library pin: fix {str(f.get('commit'))[:7]}")
+        return f"{said}; re-run on {self.d.get('workflow')} once the pin contains it{self.rec}", said
 
     def fix_verifying(self, f: dict[str, Any]) -> tuple[str, str]:
         giveup = self.hhmm(self.it["entered_at"] + knob_red_fix_giveup())

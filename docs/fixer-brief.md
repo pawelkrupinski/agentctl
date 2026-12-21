@@ -31,6 +31,15 @@ stating that evidence is decided by agentctl (`standingdecision.py`), the owner 
 ordinary cause, fix that cause; never ask him to decide again. A crash or lease fault of agentctl itself is filed for
 its maintainer (`agentctl issue`), never put to the owner.
 
+## A LIBRARY RED IS NEVER THE OWNER'S
+When the failing stack or your diagnosis names a path under a consumer's vendored library (`vendor/ratchets/...`), the fix
+lives in the library (movies: `~/projects/ratchets`), which has its own route: fix it there, release it as its tooling
+reserves the tag, and bump the consumer with `~/projects/ratchets/bin/ratchets-bump <tag> --repo <consumer> --land`. That is
+never `publish-external`: do not ask the owner to push or tag, and never write a version number into a question or a
+verdict. End with `WAITS ON <library fix commit sha> (library <name>)`: agentctl records the COMMIT (tags get superseded),
+reads the consumer's pin on origin/main each tick, and re-runs the red itself once the pin contains it. A bump already in
+CI parity is that same wait, never a GAVE UP.
+
 ## FAST REPRODUCER FIRST
 Before fixing, build the fastest faithful reproducer: a pinned minimal fixture or slice replayed by ONE spec on a warm
 sbt server (seconds). For identity flips, cut a slice with `scripts/identity-slice` and run

@@ -12,6 +12,7 @@ from agentctl.redwaits import RED_WAITS_ON, red_wait_cycle
 from agentctl.redfixcandidates import red_fix_of, waits_on_main
 from agentctl.verdict import VerdictKind, landed_sha, parse_verdict
 from agentctl.ports import InboxSink
+from agentctl.redwaitpin import red_waits_pin_of, waits_pin_fix
 
 
 def red_waits_on_of(outcome, own_key, store):
@@ -92,6 +93,20 @@ class LeaseFixedStages:
                                "cause": None, "block": None, "ask": None,
                                **({"decision": {**dec, "status": "waiting"}} if dec else {})})
         return [f"fix-pending {what} (waits on red {waits['red']}'s {sha})"]
+
+    def waits_on_pin(self) -> list[str] | None:
+        """A HOLD ON A LIBRARY'S FIX (`WAITS ON <sha> (library <name>)`, librarypin.py): the red waits on its consumer's pin to
+        contain that commit; agentctl reads the pin each tick, never a question to the owner, never a give-up."""
+        e = self.ended
+        waits = red_waits_pin_of(e.out)
+        if not waits:
+            return None
+        sha, what, dec = waits["commit"][:10], red_what(e.d), e.d.get("decision")
+        fix = waits_pin_fix(waits, e.t)
+        self.hold_fix_pending(f"it waits on {waits['library']}'s fix {sha}", f"{what}: waits on library {waits['library']}'s fix {sha}",
+                              {**e.upd, "fix": fix, "cause": None, "block": None, "ask": None,
+                               **({"decision": {**dec, "status": "waiting"}} if dec else {})})
+        return [f"fix-pending {what} (waits on library {waits['library']}'s {sha})"]
 
     def waits_on_main(self) -> list[str] | None:
         """A WAIT ON A COMMIT ALREADY ON MAIN (redfixcandidates.waits_on_main): that landed fix verified, whatever red it names."""

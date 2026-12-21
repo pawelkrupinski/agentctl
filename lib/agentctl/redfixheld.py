@@ -10,6 +10,7 @@ from agentctl.redfixcheck import LinkReadsCache
 from agentctl.red import red_fix_giveup
 from agentctl.redverifyslot import red_fix_since
 from agentctl.redwaits import RED_WAITS_ON
+from agentctl.librarypin import RED_WAITS_PIN
 from agentctl.redfixcandidates import red_fix_of
 
 
@@ -87,6 +88,8 @@ def red_fix_held(it, t, facts = None, store = None, *, runs, link_reads):
     f = d.get("fix") or {}
     if f.get("status") == RED_WAITS_ON and f.get("red"):  # held by the red it waits on (red_waits_on_step resolves it)
         return f"waits on red {f['red']}'s fix {str(f.get('sha'))[:10]}"
+    if f.get("status") == RED_WAITS_PIN:  # held by the library pin it waits on (red_waits_pin_step reads it each tick)
+        return f"waits on library {f.get('library')}'s fix {str(f.get('commit'))[:10]}"
     held = _store_holder(f, t, store)
     if held is not _UNDECIDED:
         return held

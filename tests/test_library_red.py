@@ -1,0 +1,138 @@
+"""A LIBRARY RED (the owner, 2026-12-21, A1 + A2; movies' red afc0be1f2e12): a crash in the vendored ratchets library is fixed
+by a library release and a consumer bump, never by the owner pushing a tag. Its ask is no owner question (A1); the red waits on
+the consumer's pin, recorded as the fixing COMMIT, and is re-run by agentctl once the pin contains it (A2)."""
+import os, sys, unittest
+from unittest import mock
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+from test_agentctl import A  # noqa: E402
+from harness import case_context  # noqa: E402
+from test_reds import RedsBase  # noqa: E402
+
+PIN = A.Pin("v0.20.0", "15b73e04eb36e6c11ae19d1744dcfd2c68f26f6f")
+FIX = "1e9bce5aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+MOVIES = "pawelkrupinski/movies"
+ASK = ("the crash is in movies/vendor/ratchets/python/ratchets/families.py: push that branch of the library and tag "
+       "v0.25.1")
+
+
+class LibraryDecisions(unittest.TestCase):
+    def test_a_publish_external_ask_naming_a_vendored_library_path_is_a_library_red(self):
+        self.assertEqual(A.library_route("publish-external", ASK, ""), "ratchets")
+        self.assertEqual(A.library_route("publish-external", "tag it", "crash at vendor/ratchets/python/x.py:3"), "ratchets")
+
+    def test_any_other_ask_is_no_library_red(self):
+        self.assertIsNone(A.library_route("publish-external", "post the release notes", "a crash in scripts/x.py"))
+        self.assertIsNone(A.library_route("vault", ASK, ""))
+        self.assertIsNone(A.library_route("publish-external", "see vendor/unknown/x.py", ""))
+
+    def test_the_pin_is_read_from_the_vendored_tsv(self):
+        tsv = "# THE SHARED LIBRARY\ntag\tv0.20.0\ncommit\t15b73e04\nLICENSE\tabc\n"
+        self.assertEqual(A.parse_pin(tsv), A.Pin("v0.20.0", "15b73e04"))
+        self.assertIsNone(A.parse_pin("tag\tv0.20.0\n"))
+
+    def test_a_pin_that_does_not_contain_the_fix_waits_and_says_where_it_stands(self):
+        wait = A.pin_wait(MOVIES, "ratchets", PIN, FIX, A.Containment.NOT_CONTAINED)
+        self.assertEqual((wait.state, wait.line), (A.PinState.WAITING,
+                         "waiting on library pin: movies pins 15b73e0 (v0.20.0), fix 1e9bce5 not yet contained"))
+
+    def test_a_pin_containing_the_fix_is_satisfied_and_one_that_cannot_be_read_waits(self):
+        self.assertIs(A.pin_wait(MOVIES, "ratchets", PIN, FIX, A.Containment.CONTAINED).state, A.PinState.SATISFIED)
+        self.assertIs(A.pin_wait(MOVIES, "ratchets", None, FIX, A.Containment.UNKNOWN).state, A.PinState.WAITING)
+        self.assertIs(A.pin_wait(MOVIES, "ratchets", PIN, FIX, A.Containment.UNKNOWN).state, A.PinState.WAITING)  # cannot compare: never satisfied
+
+    def test_an_owner_question_never_names_a_version_nobody_reserved(self):
+        self.assertEqual(A.unreserved_versions_cut("tag v0.25.1 and push; v0.26.3 exists"), "tag a new release and push; a new release exists")
+
+    def test_the_brief_names_the_route_not_a_version(self):
+        brief = A.library_brief("ratchets", MOVIES)
+        self.assertIn("ratchets-bump", brief)
+        self.assertNotRegex(brief, r"v\d+\.\d+\.\d+")
+
+    def test_the_verdict_names_the_library_commit_not_a_tag(self):
+        v = A.parse_verdict(f"WAITS ON {FIX[:9]} (library ratchets): fix tagged, bump in parity")
+        self.assertEqual((v.waits_library, v.waits_on, v.line is not None), (A.WaitsOnLibrary(FIX[:9], "ratchets"), None, True))
+        self.assertEqual(A.red_waits_pin_of(f"WAITS ON {FIX[:9]} (library ratchets)"), {"commit": FIX[:9], "library": "ratchets"})
+        self.assertIsNone(A.red_waits_pin_of(f"WAITS ON {FIX[:9]} (library nowhere)"))
+
+    def test_in_memory_pins_answer_by_ancestry(self):
+        pins = A.InMemoryLibraryPins({(MOVIES, "ratchets"): PIN}, {(FIX, "f" * 40)}, known={FIX, "f" * 40, PIN.commit})
+        self.assertIs(pins.contains("ratchets", FIX, "f" * 40), A.Containment.CONTAINED)
+        self.assertIs(pins.contains("ratchets", FIX, PIN.commit), A.Containment.NOT_CONTAINED)
+        self.assertIs(pins.contains("ratchets", "9" * 40, PIN.commit), A.Containment.UNKNOWN)
+
+
+class LibraryRedFlow(RedsBase):
+    def red(self):
+        self.tick()
+        return self.only()
+
+    def test_a_publish_external_ask_for_a_library_red_goes_back_to_its_fixer_not_the_owner(self):
+        it = self.red()
+        A.red_decision_block(self.st, it, {}, f"[publish-external] {ASK}", self.t[0])
+        it = self.only()
+        self.assertEqual((it["state"], it["data"].get("ask"), it["data"].get("block")), ("offered", None, None))
+        self.assertIn("ratchets-bump", it["data"]["diagnosis"])
+        self.assertIsNone(A.red_block_of(it, self.st))
+
+    def test_a_publish_external_ask_with_no_library_still_asks_and_names_no_version(self):
+        it = self.red()
+        A.red_decision_block(self.st, it, {}, "[publish-external] post the v9.9.9 notes", self.t[0])
+        it = self.only()
+        self.assertEqual(it["state"], "blocked-external")
+        self.assertNotIn("v9.9.9", A.red_block_of(it, self.st)["meta"]["text"])
+
+    def park(self, fix):
+        it = self.red()
+        self.st.transition("red", it["id"], "fix-pending", it["version"], data={"fix": fix}, event={"cause": "agent"})
+        return self.only()
+
+    def step(self, it, pins, dispatched):
+        def dispatch(o_r, repo, workflow, sha, run_id):
+            dispatched.append((workflow, sha))
+            return f"dispatched {workflow} on main"
+        return A.red_waits_pin_step(self.st, it, it["data"]["fix"], A.RED_PRIMARY, self.r.path, self.t[0], pins=pins, dispatch=dispatch)
+
+    def test_a_red_waiting_on_the_pin_says_so_quietly_and_asks_nobody(self):
+        it = self.park(A.waits_pin_fix({"commit": FIX, "library": "ratchets"}, self.t[0]))
+        pins = A.InMemoryLibraryPins({(A.RED_PRIMARY, "ratchets"): PIN}, set(), known={FIX, PIN.commit})
+        dispatched = []
+        self.assertEqual(self.step(it, pins, dispatched), [])
+        it = self.only()
+        self.assertEqual((it["state"], dispatched, it["data"].get("ask")), ("fix-pending", [], None))
+        self.assertIn(f"movies pins 15b73e0 (v0.20.0), fix {FIX[:7]} not yet contained", it["data"]["fix"]["said"])
+        self.assertEqual(it["data"]["fix"]["commit"], FIX)  # the commit, never a tag name
+        self.assertIn("waiting on library pin", A.red_view_state(self.st, it)[0])
+        self.assertTrue(A.red_fix_held(it, self.t[0], store=self.st, runs=case_context().runs, link_reads=case_context().caches.link_reads))
+
+    def test_a_pin_that_contains_the_fix_re_runs_the_failing_workflow_and_waits_for_its_verdict(self):
+        it = self.park(A.waits_pin_fix({"commit": FIX, "library": "ratchets"}, self.t[0]))
+        newer = "f" * 40
+        pins = A.InMemoryLibraryPins({(A.RED_PRIMARY, "ratchets"): A.Pin("v0.26.3", newer)}, {(FIX, newer)}, known={FIX, newer})
+        dispatched = []
+        out = self.step(it, pins, dispatched)
+        it = self.only()
+        self.assertEqual((len(dispatched), it["state"], it["data"]["fix"]["status"]), (1, "fix-pending", "verify"))
+        self.assertEqual(dispatched[0][1], FIX)
+        self.assertIn("library pin reached", out[0])
+
+    def test_the_tick_follows_a_waits_pin_red_through_fix_pending(self):
+        it = self.park(A.waits_pin_fix({"commit": FIX, "library": "ratchets"}, self.t[0]))
+        pins = A.InMemoryLibraryPins({(A.RED_PRIMARY, "ratchets"): PIN}, set(), known={FIX, PIN.commit})
+        facts = {"entries": [], "landed": [], "repo": self.r.path}
+        out = A.FixPending(self.st, it, it["data"]["fix"], False, None, {}, facts, self.r.path, A.RED_PRIMARY, self.t[0],
+                           inbox=case_context().inbox, runs=case_context().runs, pins=pins).run()
+        self.assertEqual((out, self.only()["state"]), ([], "fix-pending"))
+        with mock.patch.object(A, "red_verify_dispatch", lambda *a, **k: "dispatched Main on main"):
+            pins.pins[(A.RED_PRIMARY, "ratchets")] = A.Pin("v0.26.3", "e" * 40)
+            pins.ancestry.add((FIX, "e" * 40))
+            pins.known.add("e" * 40)
+            it = self.only()
+            A.FixPending(self.st, it, it["data"]["fix"], False, None, {}, facts, self.r.path, A.RED_PRIMARY, self.t[0],
+                         inbox=case_context().inbox, runs=case_context().runs, pins=pins).run()
+        self.assertEqual(self.only()["data"]["fix"]["status"], "verify")
+
+
+if __name__ == "__main__":
+    unittest.main()

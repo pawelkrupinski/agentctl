@@ -1207,6 +1207,15 @@ agent must be assigned to it".
   is ROUTED BACK (`red_ask_route`): the red is offered again, its diagnosis the fixer's words plus "NOT AN OWNER
   QUESTION ... proceed under the standing rules and checked-in policies" (movies `scripts/ci/lane-policy.tsv` for a
   ci-runner lane), counted as an attempt so the ladder climbs.
+- **Library reds (the owner, 2026-12-21; librarypin.py, redwaitpin.py).** A red whose fix lives in a vendored library
+  (movies' `vendor/ratchets/`, the 2026-12-21 Coupling exemptions #9/#10 crash) is a LIBRARY red, never `publish-external`:
+  an ask in that category whose question or diagnosis names a path under a known vendored library dir is routed back to its
+  fixer with the library's route (`library_route`, `red_library_route`: release in `~/projects/ratchets`, `ratchets-bump
+  <tag> --repo <consumer> --land`), and an owner question never names a release tag (`unreserved_versions_cut`). The fixer
+  ends `WAITS ON <commit> (library <name>)`; the red parks in fix-pending as `waits-pin` holding that COMMIT, each tick reads
+  the consumer's pin (`VENDORED.tsv` `commit` on origin/main, `LibraryPins`) and, when the pinned commit contains it
+  (ancestry in the library's checkout), dispatches the failing workflow on main and waits for its run like a landed fix.
+  Status line while it waits: `waiting on library pin: movies pins 15b73e0 (v0.20.0), fix 1e9bce5 not yet contained`.
 - **Owner decision.** `DIAGNOSED: <cause>; decide[<category>]: <the decision>` (or a `GAVE UP: ... decide[<category>]:
   ...`) puts the red on an owner block with cause `owner-decision` whose text carries the diagnosis, the decision and
   its category; never a crash. A bare `decide:`, a `policy-no-rule` ask with no `rule:`, or a second DIAGNOSED in a row

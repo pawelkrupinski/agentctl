@@ -9,6 +9,8 @@ from agentctl.redrecord import red_what, snap_latest
 from agentctl.red import red_move, red_stop_holder
 from agentctl.redoffer import red_offer
 from agentctl.redverifyslot import red_fix_unverifiable
+from agentctl.librarypin import LibraryPins
+from agentctl.librarypingit import GitLibraryPins
 
 
 class PendingCase:
@@ -16,8 +18,8 @@ class PendingCase:
     what a stage may do with it (refresh it, offer it again, verify it, give it up)."""
 
     def __init__(self, store: Any, it: dict[str, Any], fix: Any, gone: Any, obs: Any, snap: Any, facts: Any, repo: Any,
-                 o_r: Any, t: float, *, inbox: InboxSink, runs: RunsReader) -> None:
-        self.inbox, self.runs = inbox, runs
+                 o_r: Any, t: float, *, inbox: InboxSink, runs: RunsReader, pins: LibraryPins = GitLibraryPins()) -> None:
+        self.inbox, self.runs, self.pins = inbox, runs, pins
         self.store, self.fix, self.gone, self.obs, self.snap = store, fix, gone, obs, snap
         self.facts, self.repo, self.o_r, self.t = facts, repo, o_r, t
         self.it = it

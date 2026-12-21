@@ -27,6 +27,8 @@ LANDED_SHA = re.compile(rf" ({VERDICT_SHA})\b")
 WAITS_ON_SHA = re.compile(rf" {VERDICT_SHA}\b")
 # `WAITS ON <sha> (red <key>)`: the red it waits on is named right after its sha
 WAITS_ON_RED = re.compile(rf" ({VERDICT_SHA})\s*\(red ([0-9a-f]{{12}}(?:\.\d+)?|[\w.-]+)\)")
+# `WAITS ON <sha> (library <name>)`: the fix is a commit of a vendored library; the red waits on its consumer's pin to contain it
+WAITS_ON_LIBRARY = re.compile(rf" ({VERDICT_SHA})\s*\(library ([\w.-]+)\)")
 # a NOT LANDED or GAVE UP naming `<sha> (... red <key>)` anywhere: a wait on another red's fix, in other words
 WORDS_WAIT_ON_RED = re.compile(rf".*?\b({VERDICT_SHA})\s*\([^()]*?\bred ([\w.-]+)\)", re.S)
 # the decide clause: after a `;` in any verdict, anywhere in a GAVE UP's words (AGENTCTL.md "Owner decision")
@@ -55,6 +57,13 @@ class Decision:
     def asked(self) -> str:
         """What the owner is asked: `[<category>]<the decision>`."""
         return self.category + self.words.strip()
+
+
+@dataclass(frozen=True)
+class WaitsOnLibrary:
+    """The vendored library's commit a verdict waits on (`WAITS ON <sha> (library <name>)`)."""
+    commit: str
+    library: str
 
 
 @dataclass(frozen=True)
@@ -95,6 +104,7 @@ class FixerVerdict:
     line: str | None
     sha: str | None
     waits_on: WaitsOn | None
+    waits_library: WaitsOnLibrary | None
     decide: Decision | None
     body: str
     cause: str
@@ -113,6 +123,11 @@ def _waits_on(kind: str, rest: str) -> WaitsOn | None:
                VerdictKind.GAVE_UP: WORDS_WAIT_ON_RED}.get(kind)
     m = pattern.match(rest) if pattern else None
     return WaitsOn(m.group(1), m.group(2)) if m else None
+
+
+def _waits_library(kind: str, rest: str) -> WaitsOnLibrary | None:
+    m = WAITS_ON_LIBRARY.match(rest) if kind == VerdictKind.WAITS_ON else None
+    return WaitsOnLibrary(m.group(1), m.group(2)) if m else None
 
 
 def _body(kind: str, text: str, rest: str) -> str:
@@ -147,7 +162,7 @@ def parse_verdict(outcome: object) -> FixerVerdict | None:
     kind, text, rest = m.group(1), m.string[m.start(1):], m.group(2)
     sha, decide, body = _sha(kind, rest), decide_clause(text), _body(kind, text, rest)
     gave_up = kind == VerdictKind.GAVE_UP
-    return FixerVerdict(kind, text, _line(kind, text, rest, sha), sha, _waits_on(kind, rest), decide, body,
+    return FixerVerdict(kind, text, _line(kind, text, rest, sha), sha, _waits_on(kind, rest), _waits_library(kind, rest), decide, body,
                         _cause(text, body, decide), gave_up and bool(FIXED_WORDS.search(rest)),
                         gave_up and bool(OWNER_WORDS.search(rest)),
                         kind in (VerdictKind.DIAGNOSED, VerdictKind.WAITS_ON))

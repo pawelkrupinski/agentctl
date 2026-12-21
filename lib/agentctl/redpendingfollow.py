@@ -8,6 +8,9 @@ from agentctl.redfixcheck import fix_reaches_red
 from agentctl.red import red_move
 from agentctl.redpendingcase import PendingCase
 from agentctl.redwaits import RED_WAITS_ON, red_waits_on_step
+from agentctl.librarypin import RED_WAITS_PIN
+from agentctl.redwaitpin import red_waits_pin_step
+from agentctl.workflowdispatch import red_verify_dispatch
 from agentctl.redfixcandidates import fix_predates_red, red_fix_is_set_aside, red_fix_on_main, red_set_aside
 
 
@@ -23,6 +26,13 @@ class FixFollow:
         case = self.case
         if case.f.get("status") == RED_WAITS_ON and not case.cleared():
             return red_waits_on_step(case.store, case.it, case.f, case.repo, case.t)
+        return None
+
+    def waits_pin(self) -> Any:
+        """WAITING ON A LIBRARY PIN (librarypin.py): read this tick; once the pin contains the fix, the red is re-run."""
+        case = self.case
+        if case.f.get("status") == RED_WAITS_PIN and not case.cleared():
+            return red_waits_pin_step(case.store, case.it, case.f, case.o_r, case.repo, case.t, pins=case.pins, dispatch=red_verify_dispatch)
         return None
 
     def set_aside(self) -> list[str] | None:
