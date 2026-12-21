@@ -61,7 +61,7 @@ def with_limits(text: str) -> str:
     rows = baseline_ratchet.parse_rows(text, float)
     wanted = set(kinds_of(text)).union(COUPLING_KINDS if is_coupling(text) else ())
     missing = sorted(kind for kind in wanted if ("limit", kind) not in rows and kind not in DERIVED)
-    added = [f"limit\t{kind}\t{baseline_ratchet.show(rows.get(('limit', LIMIT_ROWS.get(kind, "")), 0.0))}\n" for kind in missing]
+    added = [f"limit\t{kind}\t{baseline_ratchet.show(rows.get(('limit', LIMIT_ROWS.get(kind, '')), 0.0))}\n" for kind in missing]
     return text + "".join(added)
 
 
