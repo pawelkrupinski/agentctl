@@ -7,14 +7,15 @@ inspection and named. The repository's whole bump is bounded by its `timeout`; e
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Callable, Dict, List, Optional, Sequence
+from typing import Callable, Dict, List, Optional, Sequence, Tuple
 
-from ratchets import bump_plan
+from ratchets import bump_lock, bump_paths, bump_plan
+from ratchets.bump_paths import Judgement, Rule
 from ratchets.bump_plan import COULD_NOT_TELL, Row, fill, tail
 from ratchets.bump_ports import Host, Reply
 from ratchets.bump_table import Consumer
 
-STEP_LIMIT = 3600  # seconds one step may take, within the repository's own bound
+TIMED_OUT = 124  # tool_process's exit for a command ended by its bound
 SHORT = 60
 PIN_LIMIT, WORKTREE_LIMIT, COMMIT_LIMIT = 300, 600, 300
 
@@ -34,6 +35,9 @@ class Run:
     library_url: str
     deadline: float
     land: bool
+    locks: str = ""
+    owner: str = ""
+    classes: Tuple[Rule, ...] = ()  # consumers/bump-classes.tsv; none = every bump runs its full parity
 
 
 class Bump:
@@ -41,6 +45,7 @@ class Bump:
         self.host, self.consumer, self.run, self.now, self.say = host, consumer, run, now, say
         self.tree = consumer.repo
         self.pin = "?"
+        self.parity_note = ""
 
     def go(self) -> Row:
         pin = self.read_pin()
@@ -49,16 +54,54 @@ class Bump:
         self.pin = pin
         if pin == self.run.tag:
             return Row(self.consumer.name, "skipped", f"{pin} (already at)", result="already at")
-        return self.start() or self.move()
+        refused = bump_lock.take(self.host, self.run.locks, self.consumer.name, self.run.tag, self.run.owner, int(self.now()), self.say)
+        if refused:
+            return Row(self.consumer.name, "stopped", pin, result=refused)
+        try:
+            return self.start() or self.move()
+        finally:
+            bump_lock.release(self.host, self.run.locks, self.consumer.name)
 
     def move(self) -> Row:
-        """The steps on the made worktree: before, the pin, the parity, the staging with the checks, the commit."""
-        for scripts, parity in ((self.consumer.before, "-"), (self.pin_steps(), "-"), (self.consumer.parity, "differs")):
+        """The steps on the made worktree: before, the pin, the parity (unless the library diff touches only code no gate runs), the
+        staging with the checks, the commit."""
+        judged = self.judge_diff()
+        if judged and judged.unclassified:
+            return Row(self.consumer.name, "unread", f"{self.pin} -> {self.run.tag}", result=f"{judged.why} (worktree {self.tree})")
+        skipped = bool(judged and judged.fast)
+        self.parity_note = f"parity skipped, {judged.why}" if skipped and judged else ""
+        failed = self.before_and_parity(skipped)
+        if failed:
+            return self.stopped(*failed)
+        parity = "skipped" if skipped else "identical"
+        failed_check = self.steps([f"git add {' '.join(self.consumer.paths)}", *self.consumer.check])
+        return self.stopped(failed_check, parity, "fails") if failed_check else self.commit_and_land(parity)
+
+    def before_and_parity(self, skipped: bool) -> Optional[Tuple[Failure, str]]:
+        """The failure and the parity column of the first of before, pin, parity that failed; the parity rows are not run when skipped."""
+        for scripts, shown in ((self.consumer.before, "-"), (self.pin_steps(), "-"), ((), "-") if skipped else (self.consumer.parity, "differs")):
             failed = self.steps(scripts)
             if failed:
-                return self.stopped(failed, parity)
-        failed = self.steps([f"git add {' '.join(self.consumer.paths)}", *self.consumer.check])
-        return self.stopped(failed, "identical", "fails") if failed else self.commit_and_land()
+                return failed, shown
+        return None
+
+    def judge_diff(self) -> Optional[Judgement]:
+        """What the library's diff from the pin to the tag touches, said once; None (full parity, the safe side) when no class table was
+        given or the diff cannot be read."""
+        name, label = self.consumer.name, f"{self.pin}..{self.run.tag}"
+        if not self.run.classes:
+            return None
+        got = self.host.library_changes(self.run.library_url, self.pin, self.run.tag, f"{self.run.folder}/library-diff.git")
+        try:
+            if got.code != 0:
+                raise ValueError(f"git rc {got.code}: {tail(got.text, 2)}")
+            changed, tree, version = bump_paths.split_changes(got.out)
+            judged = bump_paths.judge(changed, tree, self.run.classes, version)
+        except ValueError as error:
+            self.say(f"{name}: full parity: cannot read the library diff {label}: {error}")
+            return None
+        self.say(f"{name}: {'parity skipped' if judged.fast else 'full parity'}: {label}: {judged.why}")
+        return judged
 
     def script(self, text: str, cwd: str, seconds: float) -> Reply:
         filled = fill(text, self.run.tag, self.run.folder, self.tree)
@@ -97,12 +140,15 @@ class Bump:
         return None
 
     def step(self, text: str) -> Optional[Failure]:
-        left = self.run.deadline - self.now()
+        started = self.now()
+        left = self.run.deadline - started
         label = fill(text, self.run.tag, self.run.folder, self.tree).splitlines()[0][:80]
         if left <= 0:
-            return Failure(f"{label}: the repository's deadline passed", 124)
+            return Failure(f"{label}: the repository's deadline passed", TIMED_OUT)
         self.say(f"{self.consumer.name}: {label}")
-        done = self.script(text, self.tree, min(STEP_LIMIT, left))
+        done = self.script(text, self.tree, left)  # a step's bound is what is left of the consumer's `timeout`, no shorter cap
+        if done.code == TIMED_OUT:
+            return Failure(f"{label}: STEP timed out after {int(self.now() - started)} s (bound: the consumer's timeout, {int(left)} s left when it started)\n{tail(done.text)}", done.code)
         return None if done.code == 0 else Failure(f"{label}: rc {done.code}\n{tail(done.text)}", done.code)
 
     def stopped(self, failure: Failure, parity: str, checks: str = "-") -> Row:
@@ -112,20 +158,20 @@ class Bump:
         return Row(self.consumer.name, status, f"{self.pin} -> {self.run.tag}", parity, checks,
                    f"{failure.report.splitlines()[0]} (worktree {self.tree})")
 
-    def commit_and_land(self) -> Row:
+    def commit_and_land(self, parity: str) -> Row:
         c, tag = self.consumer, self.run.tag
         pins = f"{self.pin} -> {tag}"
-        message = bump_plan.commit_message(c, tag, self.pin)
+        message = bump_plan.commit_message(c, tag, self.pin, self.parity_note)
         done = self.host.git(["commit", "--quiet", "-F", "-", "--", *c.paths], self.tree, COMMIT_LIMIT, message)
         sha = self.host.git(["rev-parse", "--short", "HEAD"], self.tree, SHORT).out.strip()
         if done.code != 0:
-            return Row(c.name, "stopped", pins, "identical", "ok", f"commit refused: {tail(done.text, 5)} (worktree {self.tree})")
-        return self.landed(pins, sha) if self.run.land else Row(
-            c.name, "done", pins, "identical", "ok", f"committed {sha}; land: {bump_plan.land_hint(c, self.tree)}")
+            return Row(c.name, "stopped", pins, parity, "ok", f"commit refused: {tail(done.text, 5)} (worktree {self.tree})")
+        return self.landed(pins, sha, parity) if self.run.land else Row(
+            c.name, "done", pins, parity, "ok", f"committed {sha}; land: {bump_plan.land_hint(c, self.tree)}")
 
-    def landed(self, pins: str, sha: str) -> Row:
+    def landed(self, pins: str, sha: str, parity: str) -> Row:
         failed = self.steps(self.consumer.land)
         if failed:
-            return Row(self.consumer.name, "stopped", pins, "identical", "ok",
+            return Row(self.consumer.name, "stopped", pins, parity, "ok",
                        f"commit {sha}, landing stopped at {failed.report.splitlines()[0]} (worktree {self.tree})")
-        return Row(self.consumer.name, "done", pins, "identical", "ok", f"landed {sha}")
+        return Row(self.consumer.name, "done", pins, parity, "ok", f"landed {sha}")

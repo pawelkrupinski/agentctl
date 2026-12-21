@@ -54,7 +54,8 @@ def table_of(entry: config.TableConfig) -> exemptions.Table:
     """The exemptions.Table a registry row declares."""
     reason = exemptions.data_table_reason if entry.reason == "data-table" else exemptions.specific_reason
     return exemptions.Table(entry.path, trailers=dict(entry.trailers), only_kinds=entry.kinds, limited=entry.limited,
-                            reason=reason, unlisted=entry.unlisted, standing=entry.standing)
+                            reason=reason, unlisted=entry.unlisted, standing=entry.standing,
+                            distinct=entry.distinct)
 
 
 def row_problem(entry: config.TableConfig, number: int, line: str, seen: Dict[Key, int]) -> Optional[str]:

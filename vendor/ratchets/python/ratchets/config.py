@@ -14,6 +14,7 @@ One row per line, tab-separated, `#` lines and blank ones skipped:
         reason=specific|data-table   the why lint (default specific)
         unlisted=<text>              set: a measured key with no row is refused, saying this after its value
         standing=<heading>           set: the standing listing shows every row under this heading
+        distinct=yes|no              yes: no why is written twice for different keys (default no; one key's rows may share)
         key.<kind>=<form>            the key's form (tables.KEY_FORMS: method, source, fileset, files, fqn, member, any)
         only-keys.<kind>=<key>,<key> the only keys a row of the kind may name (a row for any other is refused)
   floor<TAB><baseline>:<name><TAB><N>         A VACUITY FLOOR (floors.py): the measured rows of the ratchet holding
@@ -113,6 +114,7 @@ class TableConfig:
     standing: str
     key_forms: Mapping[str, str]
     only_keys: Mapping[str, Tuple[str, ...]]
+    distinct: bool = False
 
 
 @dataclass(frozen=True)
@@ -203,11 +205,12 @@ def table_config(path: str, cells: str) -> TableConfig:
     forms = key_forms(options)
     only = {name: split_list(value) for name, value in prefixed(options, "only-keys.").items()}
     unlisted, standing = options.pop("unlisted", ""), options.pop("standing", "")
+    distinct = choice(options, "distinct", "no", ("yes", "no"))
     if options:
         raise ValueError(f"unknown table options {sorted(options)}")
     if not kinds:
         raise ValueError("a table needs `trailers=` or `kinds=`")
-    return TableConfig(path, trailers, kinds, limited == "yes", reason, unlisted, standing, forms, only)
+    return TableConfig(path, trailers, kinds, limited == "yes", reason, unlisted, standing, forms, only, distinct == "yes")
 
 
 @dataclass

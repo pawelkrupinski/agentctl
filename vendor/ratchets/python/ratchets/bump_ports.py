@@ -4,7 +4,7 @@ hands in a runner that records instead. No method decides anything: it asks and 
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import List, Optional, Protocol, Sequence
+from typing import List, Optional, Protocol, Sequence, Tuple
 
 
 @dataclass(frozen=True)
@@ -30,6 +30,8 @@ class Host(Protocol):
 
     def script(self, script: str, cwd: str, seconds: float, scratch: str, text: Optional[str] = None) -> Reply: ...  # `bash -c` with TMPDIR in `scratch`
 
+    def library_changes(self, url: str, old: str, new: str, gitdir: str) -> Reply: ...  # paths changed old..new, a mark line, new's tree paths
+
     def git(self, arguments: Sequence[str], cwd: str, seconds: float, text: Optional[str] = None) -> Reply: ...
 
     def make_folder(self, path: str) -> Reply: ...
@@ -37,3 +39,15 @@ class Host(Protocol):
     def children(self, directory: str) -> List[str]: ...  # the paths directly below a directory (OSError when there is none)
 
     def is_checkout(self, path: str) -> bool: ...  # a repository's own checkout: `.git` is a directory (a worktree's is a file)
+
+    def identity(self) -> Tuple[int, str]: ...  # this process's (pid, host name)
+
+    def alive(self, pid: int) -> bool: ...  # a process of this host with that pid exists (`kill -0`)
+
+    def claim(self, path: str) -> bool: ...  # `path` made by this call alone (its parents made): False when it is taken
+
+    def read_text(self, path: str) -> Optional[str]: ...  # the file's text, None when there is none
+
+    def write_text(self, path: str, text: str) -> None: ...
+
+    def remove_tree(self, path: str) -> None: ...  # a directory and all below it; none there is fine

@@ -61,9 +61,11 @@ def worktree_script(consumer: Consumer, tag: str) -> str:
     return f"git fetch --quiet origin\ngit worktree add --quiet -b ratchets-bump-{tag} {tree} origin/main\necho {tree}"
 
 
-def commit_message(consumer: Consumer, tag: str, pin: str) -> str:
-    body = (f"Parity ({consumer.name}, pinned {pin} against {tag}): every parity step passed, and the repository's own checks.\n"
-            f"Moved by `ratchets-bump {tag}`.")
+def commit_message(consumer: Consumer, tag: str, pin: str, skipped: str = "") -> str:
+    """`skipped` (why the parity rows were not run) replaces the parity claim: the message never says a step passed that did not run."""
+    judged = f"{skipped[0].upper()}{skipped[1:]} ({consumer.name}, pinned {pin} against {tag}); the repository's own checks passed." if skipped else (
+        f"Parity ({consumer.name}, pinned {pin} against {tag}): every parity step passed, and the repository's own checks.")
+    body = f"{judged}\nMoved by `ratchets-bump {tag}`."
     return "\n\n".join(filter(None, (consumer.subject.replace("{tag}", tag), body, consumer.trailer))) + "\n"
 
 

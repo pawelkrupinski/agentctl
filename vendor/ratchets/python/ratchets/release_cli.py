@@ -10,6 +10,7 @@ Exit 0 tagged, 1 refused, 2 could not tell (git or gh did not answer)."""
 from __future__ import annotations
 
 import argparse
+import os
 import sys
 from typing import Callable, List, Sequence
 
@@ -81,7 +82,7 @@ def main(argv: Sequence[str]) -> int:
     parser.add_argument("tag", metavar="TAG", help="the release tag vX.Y.Z")
     parser.add_argument("--check-tag", action="store_true", help="only check that version.py and the changelog say TAG (CI on a tag push)")
     args = parser.parse_args(argv)
-    host = RunnerHost(SubprocessRunner(), Files.here(), environment())
+    host = RunnerHost(SubprocessRunner(), Files.here(), environment(), os.getpid())
     root = Files.here().path(__file__, "..", "..", "..")
     return (check if args.check_tag else release)(host, root, args.tag, lambda line: print(line, flush=True))
 

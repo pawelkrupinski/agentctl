@@ -105,8 +105,20 @@ def data_table_reason(key: str, why: str) -> List[str]:
                   for rx, phrase in coupling_reasons.GENERIC_REASONS if re.search(rx, lowered)]
 
 
-def row_problems(rows: Dict[Key, Tuple[str, str]], reason: Reason = specific_reason) -> List[str]:
+def repeated_reasons(rows: Dict[Key, Tuple[str, str]]) -> List[str]:
+    """Each row whose why another row of a DIFFERENT key already gives (a template written once per kind says nothing of
+    its own site; one key's rows, of two kinds, may share a why)."""
+    first: Dict[str, Key] = {}
     out: List[str] = []
+    for (kind, key), (_, why) in sorted(rows.items(), key=lambda item: (item[0][1], item[0][0])):
+        owner = first.setdefault(why.strip(), (kind, key))
+        if owner[1] != key:
+            out.append(f"{kind} {key}: its why is the one of {owner[0]} {owner[1]}: say why THIS key cannot meet the rule")
+    return out
+
+
+def row_problems(rows: Dict[Key, Tuple[str, str]], reason: Reason = specific_reason, distinct: bool = False) -> List[str]:
+    out: List[str] = repeated_reasons(rows) if distinct else []
     for (kind, key), (added, why) in sorted(rows.items()):
         if not coupling_reasons.ISO_DATE.match(added):
             out.append(f"{kind} {key}: its `added` column {added!r} is no YYYY-MM-DD date")
@@ -158,6 +170,7 @@ class Table:
     limited: bool = True                                 # a row's fifth column is its limit; False: a row admits its key whole
     reason: Reason = specific_reason                     # the lint of a row's why
     unlisted: str = ""                                   # set: a measured key with no row is refused, saying this after its value
+    distinct: bool = False                               # set: no why is written twice for different keys (one key's rows may share)
     standing: str = ""                                   # set: the monthly report lists every row, under this heading (a kept exception)
 
     @property
@@ -190,6 +203,6 @@ def refusals(table: Table, text: str, measured: Mapping[Key, float], ranges: Seq
     measured key with no row (a table that lists every one), a key off its row's limit or a presence row gone stale, and
     a row added or loosened without its kind's trailer (read from `repo`, needed when there are `ranges`)."""
     rows = parse(text)
-    out = row_problems(rows, table.reason)
+    out = row_problems(rows, table.reason, table.distinct)
     out += [f"{kind} {key}: not a {' / '.join(table.kinds)} row" for kind, key in sorted(rows) if kind not in table.kinds]
     return out + measure_problems(table, text, measured, judged) + trailer_problems(ranges, table.trailers, table.path, repo)

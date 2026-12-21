@@ -20,6 +20,8 @@ One row per fact, `<name><TAB><key><TAB><value>`; blank lines and `#` lines are 
   NAME  subject    TEXT           the commit's subject (`{tag}` filled in; default `Bump the ratchets library to {tag}`)
   NAME  trailer    TEXT           the commit's final trailer line, if its conventions have one
   NAME  timeout    SECONDS        the repository's whole bump (default 7200)
+  NAME  owner      TEXT           optional: the session or person that moves this pin; the bump prints it and refuses the row unless
+                                  the caller says `--owner TEXT` (or RATCHETS_BUMP_OWNER=TEXT); no row, anyone may
 
 A command is run by `bash -c` in the worktree (the repository for `current`), `set -euo pipefail`, TMPDIR and the JVM's
 java.io.tmpdir in this run's folder."""
@@ -30,7 +32,7 @@ from typing import Dict, List, Optional, Tuple
 
 DEFAULT_SUBJECT = "Bump the ratchets library to {tag}"
 DEFAULT_TIMEOUT = 7200
-SINGLE_KEYS = ("repo", "pin", "current", "paths", "worktree", "subject", "trailer", "timeout")
+SINGLE_KEYS = ("repo", "pin", "current", "paths", "worktree", "subject", "trailer", "timeout", "owner")
 LIST_KEYS = ("before", "parity", "check", "land")
 SUBMODULE, COMMAND, PLAIN = "submodule", "command", "plain"
 
@@ -52,6 +54,7 @@ class Consumer:
     subject: str
     trailer: str
     timeout: int
+    owner: str = ""
 
 
 @dataclass(frozen=True)
@@ -114,7 +117,7 @@ def consumer_of(name: str, facts: Dict[str, List[str]], home: str) -> Consumer:
                     expand(worktree_value, home) if worktree_kind == PLAIN else worktree_value, tuple(facts.get("before", [])),
                     tuple(facts["parity"]), tuple(facts.get("check", [])), tuple(facts.get("land", [])),
                     one(name, facts, "subject") or DEFAULT_SUBJECT, one(name, facts, "trailer") or "",
-                    int(one(name, facts, "timeout") or DEFAULT_TIMEOUT))
+                    int(one(name, facts, "timeout") or DEFAULT_TIMEOUT), one(name, facts, "owner") or "")
 
 
 def parse_table(text: str, home: str) -> Table:
