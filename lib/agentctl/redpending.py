@@ -16,7 +16,7 @@ class FixPending(PendingCase):
 
     def run(self) -> Any:
         follow, owner, ended = FixFollow(self), OwnerFix(self), EndedFix(self)
-        for stage in (follow.waits_on, follow.waits_pin, follow.set_aside, follow.landed_on_main, follow.other_reds_fix, follow.adopt_fix,
+        for stage in (follow.waits_on, follow.waits_pin, follow.cleared_while_waiting, follow.set_aside, follow.landed_on_main, follow.other_reds_fix, follow.adopt_fix,
                       owner.owner_fix, owner.verify_fix, ended.ended_fix):
             done = stage()
             if done is not None:

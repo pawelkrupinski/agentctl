@@ -118,8 +118,13 @@ def library_route(category: str | None, d: dict[str, Any], *texts: object) -> st
     return red_library(d, *texts) if category == "publish-external" else None
 
 
-def unreserved_versions_cut(text: str) -> str:
-    """text with every release tag cut to `a new release`: nobody reserves a version at ask time (v0.25.1 was taken minutes later)."""
+def unreserved_versions_cut(text: str, owner_words: str = "") -> str:
+    """text with every release tag cut to `a new release`: nobody reserves a version at ask time (v0.25.1 was taken minutes later).
+    The owner's own `owner_words` (his quoted decision, shown back) are never rewritten: only agentctl's and the fixer's text is."""
+    for quoted in (owner_words, repr(owner_words)[1:-1]):
+        before, found, after = text.partition(quoted) if quoted else (text, "", "")
+        if found:
+            return unreserved_versions_cut(before) + found + unreserved_versions_cut(after)
     return VERSION_TAG.sub("a new release", text)
 
 

@@ -14,6 +14,11 @@ from agentctl.redfixfollow import red_entry_status, red_fix_follow, red_fix_requ
 from agentctl.reddecisionfailed import red_decision_failed
 
 
+def ended_text(entry: Any, status: Any) -> str:
+    """What a fix change's end says: only what is known (a fix that is no change has no entry, and none has no status)."""
+    return " ".join(w for w in (f"its fix change {entry}" if entry else "its fix", "ended", str(status) if status else "") if w)
+
+
 class EndedFix:
     """A fix whose change ended before it landed. Each stage answers what the tick did (a list of lines),
     or None for the next stage."""
@@ -93,7 +98,7 @@ class EndedFix:
         case = self.case
         f, d = case.f, case.d
         why = " ".join(str((red_change(case.store, f.get("entry")) or {}).get("data", {}).get("why") or "").split())[:300]
-        h = case.entry(f.get("entry"), f"its fix change {f.get('entry')} ended {status}" + (f": {why}" if why else ""))
+        h = case.entry(f.get("entry"), ended_text(f.get("entry"), status) + (f": {why}" if why else ""))
         if red_decision(d):  # the owner's decided action: its change did not land -- the owner is told
             return red_decision_failed(case.store, case.it, {"attempts": case.attempts(), "fix": None,
                                                              "history": case.history_with(h)},

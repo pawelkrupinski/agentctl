@@ -17,7 +17,7 @@ def standing_outcome(store: Any, it: Any, upd: dict[str, Any], category: str | N
     library = library_route(category, {**it["data"], **upd}, question)
     if library:
         return red_library_route(store, it, upd, library, question), question
-    question = unreserved_versions_cut(question)
+    question = unreserved_versions_cut(question, str(({**it["data"], **upd}.get("decision") or {}).get("answer") or "")[:200])
     standing, refusal = standing_verdict(category, question)
     if standing and standing.repo and standing.repo != red_repo_of(it["data"]):
         standing, refusal = None, ""  # a decision of another repo's reds: this ask is asked as any other

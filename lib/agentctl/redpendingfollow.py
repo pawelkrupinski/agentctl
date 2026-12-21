@@ -5,7 +5,7 @@ from typing import Any
 from agentctl.fixchange import red_fix_fresh
 from agentctl.redfixread import FIX_OPEN
 from agentctl.redfixcheck import fix_reaches_red
-from agentctl.red import red_move
+from agentctl.red import red_close, red_move
 from agentctl.redpendingcase import PendingCase
 from agentctl.redwaits import RED_WAITS_ON, red_waits_on_step
 from agentctl.librarypin import RED_WAITS_PIN
@@ -34,6 +34,16 @@ class FixFollow:
         if case.f.get("status") == RED_WAITS_PIN and not case.cleared():
             return red_waits_pin_step(case.store, case.it, case.f, case.o_r, case.repo, case.t, pins=case.pins, dispatch=red_verify_dispatch)
         return None
+
+    def cleared_while_waiting(self) -> list[str] | None:
+        """A RED THAT RESOLVED ITSELF WHILE IT WAITED (2026-12-21, afc0be1f2e12: parked on its library pin, the dispatched run
+        went green): closed as cleared, its lease released -- never read as a change that ended and offered again."""
+        case = self.case
+        if not (case.f.get("status") in (RED_WAITS_ON, RED_WAITS_PIN) and case.cleared()):
+            return None
+        red_close(case.store, case.it, "cleared", f"a newer decided run on main does not fail this way, while it waited ({case.f.get('status')})",
+                  inbox=case.inbox)
+        return [f"cleared {case.what}"]
 
     def set_aside(self) -> list[str] | None:
         """PENDING ON A FIX IT ALREADY REFUTED (or set aside): no run can verify it now; back to a fixer."""
