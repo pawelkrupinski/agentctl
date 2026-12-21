@@ -80,3 +80,31 @@ jobs:
           if [ -n "$BEFORE" ] && git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then base="--base $BEFORE"; fi
           git config --global user.email ci@example.invalid && git config --global user.name ci
           timeout -s KILL 840 python3 tests/sim_gate.py -j 4 $base
+  # THE RATCHETS RESULTS ARTIFACT (the ratchets web page reads it, library README "The results artifact"): the library gates quality/ratchet.py
+  # runs, recording the rows they judge into RATCHETS_RESULTS_DIR, then one ratchets-results-<sha> JSON. A MEASUREMENT, not a gate: the
+  # gate step is continue-on-error (the ratchets stay enforced by the hook and by the shards' own tests; this job must never turn the run
+  # red, which the auto-pin reads), and a gate that could not measure is written as such.
+  ratchets-results:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+      - name: Ratchet gates (rows recorded)
+        continue-on-error: true
+        env:
+          RATCHETS_RESULTS_DIR: ${{ runner.temp }}/ratchets-results
+        run: python3 quality/ratchet.py check
+      - name: Ratchets results
+        env:
+          RATCHETS_RESULTS_DIR: ${{ runner.temp }}/ratchets-results
+        run: PYTHONPATH=vendor/ratchets/python python3 -B -m ratchets.results --out "$RUNNER_TEMP/ratchets-results.json" --from-dir "$RATCHETS_RESULTS_DIR"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ratchets-results-${{ github.sha }}
+          path: ${{ runner.temp }}/ratchets-results.json
+          retention-days: 30
