@@ -94,6 +94,17 @@ def knob_red_decision_block_max() -> float:
     return env_number("AGENTCTL_RED_DECISION_BLOCK_MAX", RED_DECISION_BLOCK_MAX)
 
 
+# A DECIDED RED'S "NOT YET" IS NO FAILURE OF THE DECISION (the owner, 2026-12-21: "why do I keep having to intervene? fix the
+# root cause so I won't have to"; red afc0be1f2e12 asked him five times). A NOT LANDED or GAVE UP of a decided red that asks
+# him nothing new -- a bump in CI parity, a queue entry refused and re-queued -- goes back to its fixer with the decision kept
+# (ask.py red_decision_failed); he is told "the action failed" only once the decision is this old and still not done.
+RED_DECISION_PATIENCE = 24 * 3600   # a decided red's "not yet" goes back to its fixer until its decision is this old
+
+
+def knob_red_decision_patience() -> float:
+    return env_number("AGENTCTL_RED_DECISION_PATIENCE", RED_DECISION_PATIENCE)
+
+
 # A MISSING-DATA RED IS ANSWERED BY A NEW RECORDING, AT MOST ONCE PER THIS LONG (the owner, 2026-12-05: "just kick off the
 # recording whenever we're missing data, make it automatic"; redmissingdata.py). A recording takes ~2 h and its chained
 # verify ~1.5 h, so a red met inside 6 h of the last dispatch is that recording's own verdict still on its way, and

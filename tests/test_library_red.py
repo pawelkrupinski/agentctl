@@ -1,7 +1,7 @@
 """A LIBRARY RED (the owner, 2026-12-21, A1 + A2; movies' red afc0be1f2e12): a crash in the vendored ratchets library is fixed
 by a library release and a consumer bump, never by the owner pushing a tag. Its ask is no owner question (A1); the red waits on
 the consumer's pin, recorded as the fixing COMMIT, and is re-run by agentctl once the pin contains it (A2)."""
-import os, sys, unittest
+import os, subprocess, sys, tempfile, unittest
 from unittest import mock
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -19,13 +19,47 @@ ASK = ("the crash is in movies/vendor/ratchets/python/ratchets/families.py: push
 
 class LibraryDecisions(unittest.TestCase):
     def test_a_publish_external_ask_naming_a_vendored_library_path_is_a_library_red(self):
-        self.assertEqual(A.library_route("publish-external", ASK, ""), "ratchets")
-        self.assertEqual(A.library_route("publish-external", "tag it", "crash at vendor/ratchets/python/x.py:3"), "ratchets")
+        self.assertEqual(A.library_route("publish-external", {}, ASK), "ratchets")
+        self.assertEqual(A.library_route("publish-external", {"diagnosis": "crash at vendor/ratchets/python/x.py:3"}, "tag it"), "ratchets")
 
     def test_any_other_ask_is_no_library_red(self):
-        self.assertIsNone(A.library_route("publish-external", "post the release notes", "a crash in scripts/x.py"))
-        self.assertIsNone(A.library_route("vault", ASK, ""))
-        self.assertIsNone(A.library_route("publish-external", "see vendor/unknown/x.py", ""))
+        self.assertIsNone(A.library_route("publish-external", {"diagnosis": "a crash in scripts/x.py"}, "post the release notes"))
+        self.assertIsNone(A.library_route("vault", {}, ASK))
+        self.assertIsNone(A.library_route("publish-external", {}, "see vendor/unknown/x.py"))
+
+    def test_a_library_is_named_in_words_too_never_only_by_its_path(self):
+        """2026-12-21, afc0be1f2e12: the fixer wrote "the vendored ratchets library's ExemptionSlackReport" and "main still
+        vendors ratchets v0.20.0" -- no `vendor/ratchets/` path -- and the owner was asked."""
+        for words in ("the vendored ratchets library's ExemptionSlackReport throws", "main still vendors ratchets v0.20.0",
+                      "the shared Ratchets library", "WAITS ON 1e9bce5 (library ratchets)", "vendor/ratchets/VENDORED.tsv"):
+            self.assertEqual(A.library_named(words), "ratchets", words)
+        for words in ("the vendored test library", "a library fix", "vendor the sources", "ratchets.tsv rows", "scripts/ratchets_lib"):
+            self.assertIsNone(A.library_named(words), words)
+
+    def test_a_red_is_a_library_red_by_its_own_record(self):
+        d = {"line": "IllegalStateException: couplingExemptionSlack", "diagnosis": "ExemptionSlackReport throws",
+             "decision": {"answer": "wait until main's vendor/ratchets/VENDORED.tsv says the fix", "question": "push"}}
+        self.assertEqual(A.red_library(d), "ratchets")
+        self.assertIsNone(A.red_library({**d, "decision": {}}))
+        self.assertEqual(A.red_library({**d, "decision": {}}, "GAVE UP: main still vendors ratchets v0.20.0"), "ratchets")
+
+    def test_with_no_checkout_of_the_library_ancestry_is_read_in_agentctls_mirror_of_it(self):
+        """2026-12-21: ci-runner's reconciler has no ~/projects/ratchets, so the pin wait read `the ratchets clone cannot
+        compare it` and could never be satisfied. It mirrors the library (fetched only for a commit it lacks)."""
+        with tempfile.TemporaryDirectory() as tmp:
+            lib = os.path.join(tmp, "ratchets")
+            git = lambda *a: subprocess.run(["git", "-C", lib, *a], check=True, capture_output=True, text=True).stdout.strip()
+            os.makedirs(lib)
+            git("init", "-q", "-b", "main")
+            commit = lambda m: (git("commit", "-q", "--allow-empty", "-m", m), git("rev-parse", "HEAD"))[1]
+            old, fix = commit("v0.20.0"), commit("the slack fix")
+            library = A.Library(os.path.join(tmp, "no-checkout"), lib)  # ci-runner: no checkout; the laptop's: never fetched
+            pins = A.GitLibraryPins(os.path.join(tmp, "mirrors"))
+            with mock.patch.dict(A.LIBRARIES, {"ratchets": library}):
+                self.assertIs(pins.contains("ratchets", fix, old), A.Containment.NOT_CONTAINED)
+                new = commit("v0.26.4")  # released after the mirror was made: fetched for the commit it lacks
+                self.assertIs(pins.contains("ratchets", fix, new), A.Containment.CONTAINED)
+                self.assertIs(pins.contains("ratchets", "9" * 40, new), A.Containment.UNKNOWN)
 
     def test_the_pin_is_read_from_the_vendored_tsv(self):
         tsv = "# THE SHARED LIBRARY\ntag\tv0.20.0\ncommit\t15b73e04\nLICENSE\tabc\n"
@@ -39,8 +73,8 @@ class LibraryDecisions(unittest.TestCase):
 
     def test_a_pin_containing_the_fix_is_satisfied_and_one_that_cannot_be_read_waits(self):
         self.assertIs(A.pin_wait(MOVIES, "ratchets", PIN, FIX, A.Containment.CONTAINED).state, A.PinState.SATISFIED)
-        self.assertIs(A.pin_wait(MOVIES, "ratchets", None, FIX, A.Containment.UNKNOWN).state, A.PinState.WAITING)
-        self.assertIs(A.pin_wait(MOVIES, "ratchets", PIN, FIX, A.Containment.UNKNOWN).state, A.PinState.WAITING)  # cannot compare: never satisfied
+        self.assertIs(A.pin_wait(MOVIES, "ratchets", None, FIX, A.Containment.UNKNOWN).state, A.PinState.UNREAD)
+        self.assertIs(A.pin_wait(MOVIES, "ratchets", PIN, FIX, A.Containment.UNKNOWN).state, A.PinState.UNREAD)  # cannot compare: never satisfied
 
     def test_an_owner_question_never_names_a_version_nobody_reserved(self):
         self.assertEqual(A.unreserved_versions_cut("tag v0.25.1 and push; v0.26.3 exists"), "tag a new release and push; a new release exists")
@@ -61,7 +95,6 @@ class LibraryDecisions(unittest.TestCase):
         self.assertIs(pins.contains("ratchets", FIX, "f" * 40), A.Containment.CONTAINED)
         self.assertIs(pins.contains("ratchets", FIX, PIN.commit), A.Containment.NOT_CONTAINED)
         self.assertIs(pins.contains("ratchets", "9" * 40, PIN.commit), A.Containment.UNKNOWN)
-
 
 class LibraryRedFlow(RedsBase):
     def red(self):
@@ -116,6 +149,18 @@ class LibraryRedFlow(RedsBase):
         self.assertEqual((len(dispatched), it["state"], it["data"]["fix"]["status"]), (1, "fix-pending", "verify"))
         self.assertEqual(dispatched[0][1], FIX)
         self.assertIn("library pin reached", out[0])
+
+    def test_a_pin_wait_unread_for_the_bound_goes_back_to_its_fixer_saying_why_never_the_owner(self):
+        it = self.park(A.waits_pin_fix({"commit": FIX, "library": "ratchets"}, self.t[0]))
+        pins = A.InMemoryLibraryPins({(A.RED_PRIMARY, "ratchets"): PIN}, set(), known={FIX})  # the pin's commit unknown
+        self.assertEqual(self.step(it, pins, []), [])
+        it = self.only()
+        self.assertEqual((it["state"], it["data"]["fix"]["unread_since"]), ("fix-pending", self.t[0]))
+        self.t[0] += A.PIN_UNREAD_BOUND
+        out = self.step(it, pins, [])
+        it = self.only()
+        self.assertEqual((it["state"], it["data"].get("fix"), it["data"].get("ask")), ("offered", None, None), out)
+        self.assertIn("cannot compare it) for 6 h", it["data"]["diagnosis"])
 
     def test_the_tick_follows_a_waits_pin_red_through_fix_pending(self):
         it = self.park(A.waits_pin_fix({"commit": FIX, "library": "ratchets"}, self.t[0]))

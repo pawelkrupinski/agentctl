@@ -94,6 +94,15 @@ def _waits_on_closed(o: dict[str, Any], other: Any, sha: str) -> str | None:
     return None
 
 
+def red_wait_over(store: Any, it: dict[str, Any], holder: str, why: str, t: float, **data: Any) -> list[str]:
+    """A red's wait outside itself is over without its fix (`holder` the wait, `why` what ended it): offered again to its
+    fixers, the wait's end in its history (`data`: what else its fixer is told, a diagnosis)."""
+    d = it["data"]
+    h = {"at": iso_at(t), "holder": holder, "outcome": f"{why}: offered again"}
+    red_offer(store, it, f"{red_what(d)}: {h['outcome']}", data={"fix": None, "history": (d.get("history") or []) + [h], **data})
+    return [f"re-offered {red_what(d)} ({why[:80]})"]
+
+
 def red_waits_on_step(store: Any, it: dict[str, Any], f: dict[str, Any], repo: Any, t: float) -> Any:
     """A fix-pending red waiting on another red's commit (RED_WAITS_ON, above): resolved, or left waiting."""
     d = it["data"]
@@ -104,9 +113,7 @@ def red_waits_on_step(store: Any, it: dict[str, Any], f: dict[str, Any], repo: A
         return landed
     why = _waits_on_ended(store, d, o, other, sha)
     if why:
-        h = {"at": iso_at(t), "holder": f"waits-on:{other}", "outcome": f"{why}: offered again"}
-        red_offer(store, it, f"{red_what(d)}: {h['outcome']}", data={"fix": None, "history": (d.get("history") or []) + [h]})
-        return [f"re-offered {red_what(d)} ({why[:80]})"]
+        return red_wait_over(store, it, f"waits-on:{other}", why, t)
     if t >= it["deadline"]:  # still waiting while the other red is open: its own holder works on it; said quietly
         red_move(store, it, "fix-pending", f"{red_what(d)}: waits on red {other}'s fix {sha[:10]} (not on main yet)",
                  severity="info")

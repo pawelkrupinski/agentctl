@@ -6,6 +6,7 @@ from typing import Any
 from agentctl.classify import QUOTA_LOG
 from agentctl.redrecord import lease_is_live, red_lease
 from agentctl.redask import OWNER_CAUSES, ask_category, ask_refusal
+from agentctl.librarypin import library_route
 
 
 # A SPENT QUOTA IS AN EXTERNAL WAIT, NOT THE OWNER'S (the owner's coordinator, 2026-10-29: Record scrape fixtures #2426
@@ -24,11 +25,15 @@ def _live_fixer(store: Any, d: dict[str, Any], t: float) -> str | None:
     return f"a live fixer is on it: {row['holder']}" if lease_is_live(row, t) else None
 
 
-def _harness_refusal(m: dict[str, Any]) -> str | None:
-    """Why a decision block or a crash-loop block of the harness is not justified (its question is no owner-only one; a
-    crash loop is the harness's own fault), or None."""
+def _harness_refusal(d: dict[str, Any], m: dict[str, Any]) -> str | None:
+    """Why a decision block or a crash-loop block of the harness is not justified (its question is no owner-only one, or
+    a library red's publish-external: the library's route answers it, a block standing from before that rule too; a crash
+    loop is the harness's own fault), or None."""
     if m.get("decision") and ask_refusal(ask_category(m), m.get("decide") or m.get("question")):
         return "its question names no owner-only category (ask.py OWNER_ONLY): its fixers proceed"
+    library = library_route(ask_category(m), d, m.get("decide") or m.get("question"), m.get("details")) if m.get("decision") else None
+    if library:
+        return f"a library red ({library}): the library's release and bump route answers it, never the owner"
     if m.get("crash_loop") and not m.get("harness"):  # an owner block of a crash loop from before 2026-11-19
         return "a fixer crash loop is a harness fault, agentctl's own, never the owner's"
     return None
@@ -37,7 +42,7 @@ def _harness_refusal(m: dict[str, Any]) -> str | None:
 def _harness_block_invalid(store: Any, d: dict[str, Any], m: dict[str, Any], t: float) -> str | None:
     """block_invalid of a block the fixers' crash loop (red_crash_loop) or the owner's decision (red_decision_block) holds:
     the harness, or the owner's call, never the code, holds it."""
-    refused = _harness_refusal(m)
+    refused = _harness_refusal(d, m)
     if refused:
         return refused
     iss = store.item("issue", m["issue"]) if m.get("issue") else None

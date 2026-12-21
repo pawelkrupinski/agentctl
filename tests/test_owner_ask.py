@@ -358,11 +358,17 @@ class DecideTest(AskBase):
         self.assertEqual(got["state"], "blocked-external")
 
     def test_a_failed_decided_action_comes_back_to_the_owner_with_its_failure(self):
-        # convergence #728: decided, the land NOT LANDED on its pre-push checks -- and nobody told the owner for 15 h
+        # convergence #728: decided, the land NOT LANDED on its pre-push checks -- and nobody told the owner for 15 h.
+        # Since 2026-12-21 (afc0be1f2e12: "why do I keep having to intervene?") a NOT LANDED asking nothing new goes back
+        # to its fixer, the decision kept; the owner is told once the decision is a day old and still not done.
         it = self.decision_blocked()
         A.red_decide(self.st, O_R, "k", "baseline the 2 Titans flips", runs=case_context().runs)
         it = A.red_offer(self.st, self.st.item("red", it["id"]), "offered again")
         n0 = len(self.events())
+        it, _acts = self.launch(it, outcome="NOT LANDED: pre-push check identity-drift failed")
+        self.assertEqual((it["state"], it["data"]["decision"]["status"]), ("offered", "in-progress"))
+        self.assertEqual(len(self.events()) - n0, 0, "not yet: its fixer's, not the owner's")
+        self.t[0] += A.RED_DECISION_PATIENCE
         it, _acts = self.launch(it, outcome="NOT LANDED: pre-push check identity-drift failed")
         self.assertEqual(it["state"], "blocked-external")
         _text, short = self.view(it)

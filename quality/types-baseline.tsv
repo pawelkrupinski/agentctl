@@ -9,7 +9,7 @@ limit	pyright-errors	0
 pyright-errors	alertclear	19
 pyright-errors	alertroute	49
 pyright-errors	alerts	55
-pyright-errors	ask	33
+pyright-errors	ask	23
 pyright-errors	authorliveness	9
 pyright-errors	batch	21
 pyright-errors	batchbisect	23

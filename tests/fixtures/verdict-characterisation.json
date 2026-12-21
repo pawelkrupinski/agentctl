@@ -1253,9 +1253,9 @@
    }
   },
   "ask_failed_decision": [
-   false,
-   "vault",
-   "GAVE UP: two causes; decide[policy-no-rule]: accept the 2 Titans flips; rule: identity-flip-backlog.tsv: the 2 rows (asked: q)"
+   true,
+   "policy-no-rule",
+   "accept the 2 Titans flips; rule: identity-flip-backlog.tsv: the 2 rows"
   ],
   "redleasefixed_waits_on": null,
   "redleasefixed_waits_on_main": [],
@@ -1313,9 +1313,9 @@
    }
   },
   "ask_failed_decision": [
-   false,
-   "vault",
-   "GAVE UP: the fix needs a design call. decide: pick stage 5 or the backlog rows (asked: q)"
+   true,
+   null,
+   "pick stage 5 or the backlog rows"
   ],
   "redleasefixed_waits_on": null,
   "redleasefixed_waits_on_main": [],

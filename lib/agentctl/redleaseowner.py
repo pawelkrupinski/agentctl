@@ -9,7 +9,7 @@ from agentctl.redvault import red_vault_block
 from agentctl.redvaultask import vault_ask_ns, vault_ask_unfounded
 from agentctl.reddecision import red_decision_needed
 from agentctl.redownerblock import red_ask_route, red_decision_block
-from agentctl.ask import red_decision_failed
+from agentctl.reddecisionfailed import red_decision_failed
 from agentctl.verdict import FixerVerdict, VerdictKind, parse_verdict, verdict_kind
 
 

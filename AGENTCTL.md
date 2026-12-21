@@ -1209,13 +1209,21 @@ agent must be assigned to it".
   ci-runner lane), counted as an attempt so the ladder climbs.
 - **Library reds (the owner, 2026-12-21; librarypin.py, redwaitpin.py).** A red whose fix lives in a vendored library
   (movies' `vendor/ratchets/`, the 2026-12-21 Coupling exemptions #9/#10 crash) is a LIBRARY red, never `publish-external`:
-  an ask in that category whose question or diagnosis names a path under a known vendored library dir is routed back to its
+  an ask in that category of a red whose words -- the ask, its diagnosis, its failing line, the owner's decision -- name a
+  known library as vendored (`vendor/ratchets/`, "the vendored ratchets library", "main still vendors ratchets"), as a
+  library ("the ratchets library") or as a wait (`(library ratchets)`) (`red_library`) is routed back to its
   fixer with the library's route (`library_route`, `red_library_route`: release in `~/projects/ratchets`, `ratchets-bump
   <tag> --repo <consumer> --land`), and an owner question never names a release tag (`unreserved_versions_cut`). The fixer
   ends `WAITS ON <commit> (library <name>)`; the red parks in fix-pending as `waits-pin` holding that COMMIT, each tick reads
   the consumer's pin (`VENDORED.tsv` `commit` on origin/main, `LibraryPins`) and, when the pinned commit contains it
-  (ancestry in the library's checkout), dispatches the failing workflow on main and waits for its run like a landed fix.
+  (ancestry in the library's checkout, else GitHub's `compare` of the library's repository: ci-runner's reconciler has no
+  checkout of it), dispatches the failing workflow on main and waits for its run like a landed fix.
   Status line while it waits: `waiting on library pin: movies pins 15b73e0 (v0.20.0), fix 1e9bce5 not yet contained`.
+  NEVER THE OWNER'S AT ANY STEP (the owner, 2026-12-21: "why do I keep having to intervene?"; afc0be1f2e12 asked him five
+  times): a decided library red's failed or "not yet" verdict goes to the library's route (`red_decision_failed`), a fixer
+  waiting on a CONSUMER commit (`WAITS ON a25fa68b20`, a bump whose queue entry was refused) is sent back to wait on the
+  library's commit (`waits_on_consumer`), and a decision block of a library red standing from before is invalid at the
+  next tick (`block_invalid`) and its red offered with the route (`block_lapsed`).
 - **Owner decision.** `DIAGNOSED: <cause>; decide[<category>]: <the decision>` (or a `GAVE UP: ... decide[<category>]:
   ...`) puts the red on an owner block with cause `owner-decision` whose text carries the diagnosis, the decision and
   its category; never a crash. A bare `decide:`, a `policy-no-rule` ask with no `rule:`, or a second DIAGNOSED in a row
@@ -1237,9 +1245,13 @@ agent must be assigned to it".
   alone, so its red's work stops until he answers and it is told at once (`ask_blocks_work`). The owner answers with
   `agentctl decide <red key | run> "<answer>"` (`done` after running an asked command): stored on the red, the block
   lifted, the red reads `IN PROGRESS (decided: <answer>)` and is offered again, its fixer briefed with the answer (no
-  RED ESCALATE meanwhile). If the decided action fails, the red goes back to the owner only when the failure is
-  itself owner-only: a `DIAGNOSED` naming its own `decide[<category>]`, or a `NOT LANDED` / `GAVE UP` of a decision
-  asked in an owner-only category (`WAITING ON YOU: you decided '<answer>'; the action failed: <why>`). A new ORDINARY
+  RED ESCALATE meanwhile). If the decided action is not done, the red goes back to the owner only when he must answer
+  again: the verdict (a `DIAGNOSED` or `GAVE UP`) names its own owner-only `decide[<category>]`, or the decision is
+  `$AGENTCTL_RED_DECISION_PATIENCE` (24 h) old and still not done (`WAITING ON YOU: you decided '<answer>'; the action
+  failed: <why>`, once). A "NOT YET" IS NO FAILURE OF THE DECISION (the owner, 2026-12-21: afc0be1f2e12 asked him four
+  times after his answer, each a bump in CI parity or a refused queue entry): a `NOT LANDED` / `GAVE UP` asking nothing
+  new goes back to its fixer with the decision kept (`red_decision_deferred`), briefed to carry it out or end `WAITS ON`
+  what it waits for; a library red's goes to the library's route (above). A new ORDINARY
   cause (2026-11-19, core #1053: the owner answered "852acad", then the fixer DIAGNOSED a plain test race) is routed
   back to the fixer, the decision marked `done`: the standing rules decide it, never the owner again. A block still clears itself by its probe (a newer run no longer failing this way), and its reminders with it.
   `decide` on a red that has closed meanwhile answers `already resolved (red closed <when>, <state>)` and
@@ -3797,6 +3809,7 @@ store token, the role (`ROLE`, `HOST`), and the tests' hooks.
 | `red_crash_loop` | `AGENTCTL_RED_CRASH_LOOP` | `3` | $AGENTCTL_RED_CRASH_LOOP |
 | `red_decided_revert_max` | `AGENTCTL_RED_DECIDED_REVERT_MAX` | `2700` | - |
 | `red_decision_block_max` | `AGENTCTL_RED_DECISION_BLOCK_MAX` | `604800` | an owner-decision block lapses after this: the red offered again (2026-11-03: was |
+| `red_decision_patience` | `AGENTCTL_RED_DECISION_PATIENCE` | `86400` | a decided red's "not yet" goes back to its fixer until its decision is this old |
 | `red_families` | `AGENTCTL_RED_FAMILIES` | - | the red families' file (default red-families.json beside the tool) |
 | `red_fixers` | `AGENTCTL_RED_FIXERS` | `5` | live fixers at once, every family together |
 | `red_fixer_wall` | `AGENTCTL_RED_FIXER_WALL` | `10800` | a dispatched fixer's maximum wall time |

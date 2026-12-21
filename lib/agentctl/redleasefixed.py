@@ -12,7 +12,7 @@ from agentctl.redwaits import RED_WAITS_ON, red_wait_cycle
 from agentctl.redfixcandidates import red_fix_of, waits_on_main
 from agentctl.verdict import VerdictKind, landed_sha, parse_verdict
 from agentctl.ports import InboxSink
-from agentctl.redwaitpin import red_waits_pin_of, waits_pin_fix
+from agentctl.redwaitpin import red_waits_on_consumer, red_waits_pin_of, waits_pin_fix
 
 
 def red_waits_on_of(outcome, own_key, store):
@@ -100,13 +100,20 @@ class LeaseFixedStages:
         e = self.ended
         waits = red_waits_pin_of(e.out)
         if not waits:
-            return None
+            return self.waits_on_consumer()
         sha, what, dec = waits["commit"][:10], red_what(e.d), e.d.get("decision")
         fix = waits_pin_fix(waits, e.t)
         self.hold_fix_pending(f"it waits on {waits['library']}'s fix {sha}", f"{what}: waits on library {waits['library']}'s fix {sha}",
                               {**e.upd, "fix": fix, "cause": None, "block": None, "ask": None,
                                **({"decision": {**dec, "status": "waiting"}} if dec else {})})
         return [f"fix-pending {what} (waits on library {waits['library']}'s {sha})"]
+
+    def waits_on_consumer(self) -> list[str] | None:
+        """A LIBRARY red's fixer waiting on a CONSUMER commit (2026-12-21, afc0be1f2e12: `WAITS ON a25fa68b20`, a bump commit
+        whose queue entry was then refused and superseded, so the wait could only fail): what reaches the consumer's pin is
+        the library's commit, whichever bump carries it. Back to its fixer with the library's route, to wait on that."""
+        e = self.ended
+        return red_waits_on_consumer(e.store, e.it, e.upd, e.out)
 
     def waits_on_main(self) -> list[str] | None:
         """A WAIT ON A COMMIT ALREADY ON MAIN (redfixcandidates.waits_on_main): that landed fix verified, whatever red it names."""

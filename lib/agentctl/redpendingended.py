@@ -11,7 +11,7 @@ from agentctl.red import red_move
 from agentctl.redoffer import red_offer
 from agentctl.redpendingcase import PendingCase
 from agentctl.redfixfollow import red_entry_status, red_fix_follow, red_fix_requeue_wait
-from agentctl.ask import red_decision_failed
+from agentctl.reddecisionfailed import red_decision_failed
 
 
 class EndedFix:

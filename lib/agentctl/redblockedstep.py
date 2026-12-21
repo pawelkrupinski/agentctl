@@ -9,6 +9,8 @@ from agentctl.red import red_move
 from agentctl.redoffer import red_offer
 from agentctl.redblocklift import red_lift_block
 from agentctl.redstepitem import RedStepItem
+from agentctl.librarypin import red_library
+from agentctl.redaskroute import red_library_route
 
 
 def blocked_step(i: RedStepItem) -> Any:
@@ -37,6 +39,9 @@ def block_lapsed(i: RedStepItem) -> Any:
         red_move(store, it, "fix-pending", f"{red_what(d)}: its block's check passes ({out[14:120]}): verifying",
                  data={"fix": {"status": "verify", "at": t, "entry": None, "sha": ""}, "block": None})
         return [f"verifying {red_what(d)} (its block cleared)"]
+    library = red_library(d, out)
+    if library:  # a LIBRARY red's block lapsed (block_invalid): back to its fixer with the library's route
+        return red_library_route(store, it, {"cause": None, "block": None}, library, f"its block ended ({out[:120]})")
     red_offer(store, it, f"{red_what(d)}: its block ended ({out[:120]}): offered again",
               data={"cause": None, "block": None},
               escalate=not (out.startswith(("INVALID", "RELEASED")) or red_decision(d)))

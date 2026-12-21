@@ -14,7 +14,7 @@ def standing_outcome(store: Any, it: Any, upd: dict[str, Any], category: str | N
     the question, with why a text match was not decided (the evidence read) when one matched, for the owner to read.
     A LIBRARY RED's ask (librarypin.library_route) is answered by its route; any other question never names a release tag
     nobody reserved."""
-    library = library_route(category, question, it["data"].get("diagnosis"))
+    library = library_route(category, {**it["data"], **upd}, question)
     if library:
         return red_library_route(store, it, upd, library, question), question
     question = unreserved_versions_cut(question)
@@ -68,3 +68,15 @@ def red_library_route(store: Any, it: Any, upd: dict[str, Any], library: str, wo
     note = f"{str(words)[:300]} -- {library_brief(library, red_repo_of({**it['data'], **upd}))}"
     return _routed_back(store, it, upd, note, f"a library red ({library}): offered again with the library's route",
                         f"to the {library} library's route: no owner question")
+
+
+def red_decision_deferred(store: Any, it: Any, upd: dict[str, Any], words: object) -> list[str]:
+    """A DECIDED red whose fixer reports "not yet" (a NOT LANDED or GAVE UP asking the owner nothing new: ask.py
+    red_decision_failed) goes back to its fixer, the owner's decision kept (its brief still carries it): never "the action
+    failed, decide again"."""
+    note = (f"{str(words)[:400]} -- NOT YET IS NO FAILURE OF THE OWNER'S DECISION, which stands: carry it out. If the red "
+            "waits on something outside it, end `WAITS ON <sha> (red <key>)` (another red's fix) or `WAITS ON <library "
+            "commit> (library <name>)` (a vendored library's fix) so agentctl waits on it each tick; ask the owner again only "
+            "with `decide[<category>]: ...` in an owner-only category (the fixer brief)")
+    return _routed_back(store, it, upd, note, "not yet, its decision stands: offered again to carry it out",
+                        "back to its fixer: not yet, the decision stands")

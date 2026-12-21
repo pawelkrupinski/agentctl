@@ -8,10 +8,8 @@ from agentctl.timefmt import hhmmz
 from agentctl.repos import default_repo, slug
 from agentctl.redrecord import red_what
 from agentctl.leases import red_block_of
-from agentctl.redask import ask_held_until, ask_interval, ask_refusal, ask_split, red_ask, red_decision
+from agentctl.redask import ask_held_until, ask_interval, red_ask, red_decision
 from agentctl.red import red_move, red_refs
-from agentctl.verdict import VerdictKind, parse_verdict, verdict_kind
-from agentctl.redownerblock import red_ask_route, red_decision_block
 from agentctl.askreddecide import red_decide
 from agentctl.ports import RunsReader
 from agentctl.silenceread import silenced_keys
@@ -162,41 +160,6 @@ def owner_asks(store: Any, now: float) -> list[dict[str, Any]]:
                     "q": ask["q"], "how": ask["how"], "until": ask.get("until"),
                     "since": min(float(m[0]["entered_at"]) for m in members)})
     return out
-
-
-def failed_decision_question(why: str, dec: Any) -> tuple[Any, Any, Any]:
-    """(own, category, asked) of a failed decision: `own` the DIAGNOSED's own owner-only `decide[<category>]` clause,
-    else the category the decision was asked in and what was asked."""
-    verdict = parse_verdict(why)
-    diagnosed = verdict is not None and verdict.kind == VerdictKind.DIAGNOSED
-    own = verdict.decide if verdict is not None and diagnosed else None
-    if own:
-        return own, ask_split(own.category)[0], own.words
-    return None, None if diagnosed else dec.get("category"), f"{why} (asked: {dec.get('question') or ''})"
-
-
-def red_decision_failed(store, it, upd, why, t):
-    """The owner's decided action failed. Back on the owner only when the failure is itself owner-only: a DIAGNOSED
-    naming its own owner-only `decide[<category>]`, or a NOT LANDED / GAVE UP of a decision asked in an owner-only
-    category. A failure whose cause is ordinary -- core #1053, 2026-11-19: the owner answered "852acad" and the fixer
-    then DIAGNOSED a plain test race, which the standing rules decide -- goes back to the fixer to proceed
-    (red_ask_route), the owner never re-asked for it."""
-    dec = red_decision({**it["data"], **upd}) or {}
-    why = " ".join(str(why).split())[:400]
-    own, category, asked = failed_decision_question(why, dec)
-    refusal = ask_refusal(category, asked)
-    if refusal:
-        done = {**upd, "decision": {**dec, "status": "done", "failure": why, "failed_at": t}}
-        return red_ask_route(store, it, done, "the decided action's new cause is ordinary: the standing rules decide it"
-                             if verdict_kind(why) == VerdictKind.DIAGNOSED else refusal, why)
-    upd = {**upd, "decision": {**dec, "status": "failed", "failure": why, "failed_at": t}}
-    if own:  # its own owner-only question, asked as it is
-        return red_decision_block(store, it, upd, f"[{category}] {own.words.strip()}", t)
-    said = (f"agentctl resumed it ({str(dec.get('answer'))[:200]!r})" if dec.get("by") == "agentctl"
-            else f"you decided {str(dec.get('answer'))[:200]!r}")
-    decide = (f"{said}; the action failed: {why}. Decide again (the same answer once its cause is fixed, or another; "
-              f"you were asked: {str(dec.get('question') or '')[:300]})")
-    return red_decision_block(store, it, upd, decide, t, category=category)
 
 
 def cmd_decide(a, store, *, runs: RunsReader):

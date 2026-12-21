@@ -40,8 +40,10 @@ def vault_decide_cmd(ns):
 #     red, never one per tick or per fixer attempt), until the red leaves the block.
 #   - THE OWNER ANSWERS with `agentctl decide <red> "<answer>"`: the answer is stored, the block lifted, the red reads
 #     <its state> (decided HH:MMZ: <answer>) and is offered again -- its fixer is briefed with the answer (fixer_prompt). If the
-#     decided action fails (NOT LANDED, GAVE UP, DIAGNOSED, its fix change rejected), the red goes back on the owner
-#     with "you decided X; the action failed: Y" (red_decision_failed): never silently left as it was.
+#     decided action fails (NOT LANDED, GAVE UP, DIAGNOSED, its fix change rejected), it is never silently left as it
+#     was: back on the owner ("you decided X; the action failed: Y") only when he must answer again -- the verdict's own
+#     owner-only ask, or the decision a day old and still not done -- else back to its fixer (red_decision_failed;
+#     2026-12-21: a "not yet" is no failure of the decision).
 #   - It clears itself as before: the block's own probe (a newer run no longer failing this way, the workflow green),
 #     the red verified or cleared; a cleared red is no longer blocked-external, so its reminders stop with it.
 #   - THE QUESTION IS HELD AN HOUR (the owner, 2026-11-17: 28 of 42 questions resolved themselves before he answered,

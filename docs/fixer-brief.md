@@ -38,7 +38,14 @@ reserves the tag, and bump the consumer with `~/projects/ratchets/bin/ratchets-b
 never `publish-external`: do not ask the owner to push or tag, and never write a version number into a question or a
 verdict. End with `WAITS ON <library fix commit sha> (library <name>)`: agentctl records the COMMIT (tags get superseded),
 reads the consumer's pin on origin/main each tick, and re-runs the red itself once the pin contains it. A bump already in
-CI parity is that same wait, never a GAVE UP.
+CI parity is that same wait, never a GAVE UP. Wait on the LIBRARY's commit, never on a consumer bump commit or its queue
+entry: those get refused and superseded, the library commit reaching the pin does not.
+
+## NOT YET IS NOT A FAILURE
+When the owner has decided and what you need is not there yet (a bump in CI parity, a change queued or re-queued, another
+red's fix), never end GAVE UP or NOT LANDED for it: end `WAITS ON <sha> (red <key>)` or `WAITS ON <library commit>
+(library <name>)`, and agentctl waits on it each tick. The owner is asked again only by your own `decide[<category>]: ...`
+in an owner-only category.
 
 ## FAST REPRODUCER FIRST
 Before fixing, build the fastest faithful reproducer: a pinned minimal fixture or slice replayed by ONE spec on a warm
