@@ -97,6 +97,7 @@ SETTINGS: Dict[str, str] = {
     "jvm-quality-exceptions": "",                # the JVM quality gate's exception table (dated rows keep a key past a limit on purpose): none by default
     "jvm-coupling-rows": "target/self/coupling-rows.tsv",  # the coupling rows `sbt measureSelf` wrote (jvm_gate)
     "jvm-coupling-baseline": "quality/baselines/jvm-coupling.tsv",  # the JVM coupling gate's frozen rows
+    "jvm-coupling-exceptions": "",               # the JVM coupling gate's exemptions table (overlap.py: a key both it and the baseline hold is refused, the baseline never takes one): none by default
     "lizard-version": "",                        # the one lizard version the swift and kotlin measures run under (empty: any)
 }
 DESIGN_LANGUAGES = ("scala", "py", "js", "swift", "kotlin")

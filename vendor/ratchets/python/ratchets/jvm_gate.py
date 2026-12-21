@@ -7,6 +7,8 @@ one rising, a limit raised is refused, whatever a commit says (no trailer admits
   jvm-quality-rows / jvm-coupling-rows         the rows files the sbt task wrote (defaults target/self/quality-rows.tsv, coupling-rows.tsv)
   jvm-quality-exceptions                       the quality rows' exception table (a `table` row; dated rows `kind key added why limit`,
                                                each key kept on purpose at its limit, never in the baseline; none by default)
+  jvm-coupling-exceptions                      the coupling exemptions table (none by default): a key both it and the coupling baseline hold is
+                                               refused (overlap.py: frozen or exempted, not both)
   jvm-quality-baseline / jvm-coupling-baseline  the frozen rows (defaults quality/baselines/jvm-quality.tsv, jvm-coupling.tsv)
 
 A measure that did not run is exit 2, never a pass: a rows file that is missing or empty says to run `sbt measureSelf` first, and a
@@ -22,6 +24,7 @@ from typing import Callable, List, Tuple
 from ratchets import baseline_ratchet
 from ratchets import config
 from ratchets import gate_run
+from ratchets import overlap
 from ratchets import tool_git
 from ratchets.checkout import Checkout
 
@@ -82,16 +85,34 @@ def rows_text(checkout: Checkout, path: str) -> str:
     return text
 
 
+def without_exempted(checkout: Checkout, name: str, text: str) -> str:
+    """The coupling rows without a key its exemptions table (`jvm-coupling-exceptions`) holds: a key is frozen or exempted, never both
+    (overlap.py), and the measure writes the rows of exempted keys (a `ce` row) that the baseline must not."""
+    table = checkout.registry.setting("jvm-coupling-exceptions") if name == "coupling" else ""
+    exempted = overlap.keys_of(checkout.files.read_text_or(table, "")) if table else set()
+    return "".join(line + "\n" for line in text.splitlines() if tuple(line.split("\t")[:2]) not in exempted)
+
+
 def judge_measure(checkout: Checkout, name: str, title: str, command: str, ranges: List[str]) -> int:
     registry = checkout.registry
     path = registry.setting(f"jvm-{name}-rows")
     text = rows_text(checkout, path)
-    judged = with_limits(text)
+    judged = with_limits(without_exempted(checkout, name, text))
     spec = spec_for(registry, name, title, kinds_of(judged))
     with checkout.files.scratch("jvm-gate-") as scratch:
         current = os.path.join(scratch, "current.tsv")
         checkout.files.write_text(current, judged)
-        return baseline_ratchet.run(spec, command, current, ranges, checkout)
+        return max(baseline_ratchet.run(spec, command, current, ranges, checkout), both_held(checkout, name, command))
+
+
+def both_held(checkout: Checkout, name: str, command: str) -> int:
+    """THE OVERLAP RULE for the coupling rows (their exemptions table is judged by the coupling measure, so the engine does not see
+    it; `jvm-coupling-exceptions`): 1, each key said, when the baseline and the table both hold one. `update` is the cure."""
+    registry = checkout.registry
+    table = registry.setting("jvm-coupling-exceptions") if name == "coupling" else ""
+    found = overlap.refusals_of_files(checkout.files, registry.setting("jvm-coupling-baseline"), table) if command == "check" else []
+    print("\n".join(found))
+    return 1 if found else 0
 
 
 def ratchet_of_gate(git: tool_git.Git, checkout: Checkout, command: str, ranges: List[str]) -> int:

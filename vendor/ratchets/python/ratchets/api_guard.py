@@ -7,7 +7,12 @@ so a change to either surface is a break that must be announced, not slipped int
 THE SURFACE (api-snapshot.txt, checked in, one line each, sorted): `py <module>.<function>(<signature>)`, `py <module>.<Class>(<bases>)`
 and `py <module>.<Class>.<method>(<signature>)` for every public name (no leading underscore, defined in its module) of every
 module of the `ratchets` package, signatures from `inspect` (annotations as written); `jvm <package>.<Object>.main --flag...` for every
-Scala object with a `def main`, with the `"--flag"` literals its body reads.
+Scala object with a `def main`, with the `"--flag"` literals its body reads; and `jvm <fqcn>[.<member>(<parameter types>): <result>] [<kind>]`
+for every public object, class, trait, enum and member of the Scala under jvm/src/main (a consumer's specs call them). The Scala lines are
+written by `ratchets.ApiSurface` (scalameta over the sources, run by `sbt measureSelf`, so by bin/measure-self and bin/ratchets) to
+target/self/api-surface.txt; this module reads that file and refuses (exit 2) one whose `# sources <sha256>` first line is not the
+fingerprint of the sources now on disk, so a surface from older sources is never trusted: run bin/measure-self before `update`. A member
+marked `private` or `private[x]` is internal and not on the surface; that is how to keep a member out of it.
 
 WHY. On 2026-12-20 v0.6.0 changed `gate_run.judge`'s `scanned` argument from an int to a mapping and was followed by a patch release
 (v0.6.1); a consumer's gate crashed on the version bump. Nothing in the library said the signature had moved.
@@ -16,11 +21,16 @@ THE RULE, against REV (the commit CI judges from): a line of REV's snapshot that
 (an added line is not). A break needs the README changelog to move to a newer version whose part that signals a break moved (the
 minor while the major is 0, the major after), and that version's section to carry a line starting `BREAKING:` that names it.
 
+WHY THE JVM SURFACE. v0.30.0 moved `Coupling.BaselineHeader` to `CouplingBaseline` and `ExemptionSlack.controllerSeams`/`required` to
+`ControllerSeams` (`required` lost its Boolean `controller` parameter) with no BREAKING line, because only `jvm <Object>.main --flags`
+was guarded; a consumer's Scala specs call those members and its build failed to compile.
+
 EXIT. 0 holds; 1 the snapshot is stale or a break is unannounced; 2 could not measure (no snapshot, no changelog, fewer API lines
 than the floor)."""
 from __future__ import annotations
 
 import argparse
+import hashlib
 import importlib
 import inspect
 import os
@@ -36,7 +46,11 @@ from ratchets.seams.tool_files import Files, LocalDisk
 SNAPSHOT = "api-snapshot.txt"
 CHANGELOG = "README.md"
 SCALA_ROOT = "jvm/src/main/scala"
+SURFACE = "target/self/api-surface.txt"  # ratchets.ApiSurface's output (jvm/build.sbt `measureSelf`)
+SOURCES_HEADER = "# sources "
 FLOOR = 200  # the snapshot of a library this size holds far more lines; fewer means the walk found nothing
+JVM_SURFACE_FLOOR = 600  # the Scala surface held 891 lines at v0.31.0; far fewer means the walk found nothing
+NAME = re.compile(r"^(?:jvm|py) ([\w.<>$]+)")
 VERSION = re.compile(r"^### v(\d+)\.(\d+)\.(\d+)\s*$", re.M)
 OBJECT = re.compile(r"^(?:final )?object (\w+)", re.M)
 PACKAGE = re.compile(r"^package ([\w.]+)", re.M)
@@ -96,7 +110,30 @@ def entry_lines(text: str) -> List[str]:
 
 
 def jvm_lines(files: Files) -> List[str]:
-    return [line for path in files.under(SCALA_ROOT) if path.endswith(".scala") for line in entry_lines(files.read_text(path))]
+    entries = [line for path in files.under(SCALA_ROOT) if path.endswith(".scala") for line in entry_lines(files.read_text(path))]
+    return entries + surface_lines(files)
+
+
+def sources_fingerprint(files: Files) -> str:
+    """SHA-256 over each Scala source's path below SCALA_ROOT and bytes, in path order: `ratchets.ApiSurface`'s fingerprint."""
+    digest = hashlib.sha256()
+    for path in files.under(SCALA_ROOT):
+        if path.endswith(".scala"):
+            digest.update(os.path.relpath(path, files.path(SCALA_ROOT)).encode() + b"\0" + files.read_bytes(path) + b"\0")
+    return digest.hexdigest()
+
+
+def surface_lines(files: Files) -> List[str]:
+    """The public Scala members `ratchets.ApiSurface` wrote, once it is known to describe the sources now on disk."""
+    text = files.read_text_or(SURFACE, "")
+    if not text:
+        raise CouldNotMeasure(f"no {SURFACE}: run bin/measure-self (`sbt measureSelf` in jvm/) to write the Scala surface")
+    header, *lines = text.splitlines()
+    if header != SOURCES_HEADER + sources_fingerprint(files):
+        raise CouldNotMeasure(f"{SURFACE} was written from other sources than the tree holds: run bin/measure-self again")
+    if len(lines) < JVM_SURFACE_FLOOR:
+        raise CouldNotMeasure(f"the Scala surface has {len(lines)} lines, fewer than the floor {JVM_SURFACE_FLOOR}")
+    return lines
 
 
 def snapshot_of(python: Sequence[str], jvm: Sequence[str]) -> str:
@@ -109,6 +146,13 @@ def broken(base: str, head: str) -> List[str]:
     return [line for line in base.splitlines() if line not in kept]
 
 
+def broken_name(line: str) -> str:
+    """The name a changelog must mention for a lost line: its last dotted part (`main` and `<init>` name their owner instead)."""
+    found = NAME.match(line)
+    parts = found.group(1).split(".") if found else [line]
+    return parts[-2] if parts[-1] in ("main", "<init>") and len(parts) > 1 else parts[-1]
+
+
 def newest_version(changelog: str) -> Optional[Version]:
     found = VERSION.search(changelog)
     return (int(found.group(1)), int(found.group(2)), int(found.group(3))) if found else None
@@ -119,7 +163,7 @@ def breaking_part(version: Version) -> Version:
     return (version[0], 0, 0) if version[0] > 0 else (0, version[1], 0)
 
 
-def announced(base_changelog: str, head_changelog: str) -> Optional[str]:
+def announced(base_changelog: str, head_changelog: str, lost: Sequence[str] = ()) -> Optional[str]:
     """None when the changelog announces a break (a newer breaking part and a `BREAKING:` line in the newest section), else why not."""
     before, after = newest_version(base_changelog), newest_version(head_changelog)
     if before is None or after is None:
@@ -133,6 +177,9 @@ def announced(base_changelog: str, head_changelog: str) -> Optional[str]:
     section = section[:next_heading.start()] if next_heading else section
     if not re.search(r"^\s*-?\s*BREAKING:", section, re.M):
         return f"the v{'.'.join(map(str, after))} section has no line starting `BREAKING:`"
+    unnamed = sorted({broken_name(line) for line in lost if broken_name(line) not in section})
+    if unnamed:
+        return f"the v{'.'.join(map(str, after))} section does not name {', '.join(unnamed)}"
     return None
 
 
@@ -144,7 +191,7 @@ def verdict(base: Optional[Dict[str, str]], head: Dict[str, str], tree: str) -> 
         problems.append(f"{SNAPSHOT} is not what the tree's API is: run `python3 -m ratchets.api_guard update` and commit it")
     if base is not None and base.get(SNAPSHOT):
         lost = broken(base[SNAPSHOT], tree)
-        why = announced(base[CHANGELOG], head[CHANGELOG]) if lost else None
+        why = announced(base[CHANGELOG], head[CHANGELOG], lost) if lost else None
         if why:
             problems.append(f"the API broke without an announcement ({why}):\n" + "\n".join(f"  - {line}" for line in lost))
     return problems

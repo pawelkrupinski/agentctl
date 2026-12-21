@@ -31,6 +31,7 @@ from typing import Callable, Dict, List, Mapping, Optional, Tuple, TypeVar
 
 from ratchets import floors
 from ratchets import measured_rows
+from ratchets import overlap
 from ratchets.checkout import Checkout
 from ratchets import reasons as coupling_reasons
 from ratchets import trailers
@@ -338,6 +339,13 @@ def read_baseline(spec: Spec, files: Files) -> Optional[Rows]:
     return rows
 
 
+def both_held(spec: Spec, files: Files) -> List[str]:
+    """THE OVERLAP RULE (overlap.py): each key the baseline and the spec's exception table both hold, said; none without a table."""
+    if not spec.exceptions:
+        return []
+    return overlap.refusals(spec.baseline, file_text(spec.baseline, files) or "", spec.exceptions, exception_text(spec, files))
+
+
 def say_lines(title: str, lines: List[str], hint: str) -> bool:
     """Whether `lines` holds any; says them under `title`, then the hint."""
     if lines:
@@ -359,6 +367,8 @@ def check(spec: Spec, measured: Rows, ranges: List[str], checkout: Checkout) -> 
     renames = spec.follows()
     current, refused = excepted_split(spec, measured, exception_text(spec, checkout.files))
     ok = not any([
+        say_lines(f"THE {spec.title} BASELINE AND ITS EXCEPTION TABLE OVERLAP:", both_held(spec, checkout.files),
+                  f"`{spec.update_command}` leaves the key to the exception table (it never writes an excepted key to the baseline)."),
         say_lines(f"{spec.title} GREW past {spec.baseline}:", violations(spec, current, baseline, renames), spec.hint),
         say_lines(f"{spec.title} PAST A LIMIT where no row is admitted:", strict_violations(spec, measured), spec.strict_hint),
         say_lines(f"THE {spec.title} EXCEPTION ROWS ({spec.exceptions}) do not hold:", refused,

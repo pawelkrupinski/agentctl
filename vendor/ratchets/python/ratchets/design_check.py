@@ -32,6 +32,7 @@ from ratchets import design_split
 from ratchets import exemptions
 from ratchets import gate_run
 from ratchets import optional_booleans
+from ratchets import overlap
 from ratchets import rules_table
 from ratchets import tables
 from ratchets import thread_locals
@@ -172,6 +173,8 @@ def ratchet_of_gate(git: tool_git.Git, checkout: Checkout, command: str, ranges:
     table = table_for(registry)
     text = exemptions.text_of(checkout.files, table.path)
     problems = exemption_problems(table, text, measured, run)
+    if command == "check":  # `update` writes the baseline without the exempted keys: it is the cure
+        problems += overlap.refusals_of_files(checkout.files, registry.setting("design-baseline"), table.path)
     say_refused(problems)
     status = gate_run.judge(judged_spec(registry, run), limits(rules) + kept_rows(table, text, measured), scanned_of(found),
                             command, ranges, checkout)
