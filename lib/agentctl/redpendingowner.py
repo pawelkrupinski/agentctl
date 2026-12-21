@@ -42,7 +42,8 @@ class OwnerFix:
             return None
         after = case.run_after_fix(case.latest_run())
         if case.cleared():
-            return case.fix_ok(f"FIX OK: {case.what} cleared after its owner block's check passed", close=False)
+            return case.fix_ok(f"FIX OK: {case.what} cleared after its owner block's check passed", close=False,
+                               stop=("its verifying run is green", "red verified"))
         if case.obs is not None and after and d["key"] in case.obs:
             return self.verify_refuted()
         if not d.get("gate") and not f.get("verify_dispatched"):

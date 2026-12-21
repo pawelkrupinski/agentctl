@@ -2,6 +2,7 @@
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
 from typing import Any
+from agentctl.timefmt import iso_epoch
 from agentctl.redunits import lineless_failure
 from agentctl.redrecord import snap_latest
 
@@ -32,7 +33,7 @@ def red_gone(it, obs, snap):
     if red_rekeyed(d, obs):
         return True
     if d.get("red_kind") == "flake":
-        return False  # a flake is already gone: only its fix ends it
+        return flake_fix_verified(d, snap)  # a flake is already gone: only its fix ends it
     if d.get("red_kind") in ("local", "stuck-run", "predicts"):
         return True
     return cleared_by_latest_run(d, snap)
@@ -49,3 +50,15 @@ def cleared_by_latest_run(d: dict[str, Any], snap: Any) -> bool:
         return False
     own, newest = int((d.get("last_run") or {}).get("databaseId") or 0), int(last.get("databaseId") or 0)
     return newest > own or newest == own and last.get("conclusion") == "success"
+
+
+def flake_fix_verified(d: dict[str, Any], snap: Any) -> bool:
+    """A flake whose fix is a LIBRARY commit its consumer's pin has reached (`waited_on_pin`, redwaitpin.py), verified by a green
+    decided run of its workflow on main that finished after that verify was dispatched (2026-12-21, afc0be1f2e12: cleared from
+    `offered`, read as a flake because the library's fix is no commit between the runs, and kept open to its deadline though
+    the dispatched run was green)."""
+    f = d.get("fix") or {}
+    last = snap_latest(snap, d.get("workflow"))
+    finished = iso_epoch(last.get("updatedAt"))
+    return bool(f.get("waited_on_pin") and f.get("verify_since") and last.get("conclusion") == "success"
+                and finished is not None and finished > float(f["verify_since"]))

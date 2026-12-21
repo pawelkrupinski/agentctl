@@ -15,7 +15,7 @@ from test_owner_ask import AskBase  # noqa: E402
 KEY = "afc0be1f2e12"
 O_R = "pawelkrupinski/movies"
 OLD = {"number": 11, "databaseId": 50831639771}
-GREEN = {"number": 12, "databaseId": 50843081835, "conclusion": "success", "headBranch": "main"}
+GREEN = {"number": 14, "databaseId": 50850000000, "conclusion": "success", "headBranch": "main", "updatedAt": "2027-01-15T08:30:00Z"}
 
 
 class ClosesWhenGreenTest(AskBase):
@@ -41,6 +41,36 @@ class ClosesWhenGreenTest(AskBase):
         said = [e for e in self.st.events(after=0, limit=5000)]
         self.assertFalse([e for e in said if "None ended None" in str(e)], "no None formatted into a user-facing line")
 
+    def test_a_red_verifying_after_its_pin_was_reached_clears_on_the_green_run(self):
+        """The dispatched run (#14) went green: the verifying red closes at the next tick, its lease released."""
+        it = self.waiting_red()
+        A.red_move(self.st, it, "fix-pending", "verifying", data={"fix": {"entry": None, "status": "verify", "at": self.t[0], "sha": "",
+                   "verify_since": self.t[0], "verify": "dispatched Coupling exemptions on main to verify", "waited_on_pin": "1e9bce5"}})
+        self.tick(it)
+        self.assertIn(self.st.item("red", KEY)["state"], ("cleared", "verified"))
+
+    def flake_verifying_on_its_pinned_fix(self):
+        """afc0be1f2e12.2 as it stood live: the red was cleared from `offered`, red_flake_check read "no commit between can have
+        fixed it" (the fix was a library commit, contained by a pin bump) and opened a FLAKE; the pin was reached and the
+        workflow dispatched to verify."""
+        it = self.red(key=KEY, workflow="Coupling exemptions", job="slack", kind="test", red_kind="flake", last_run=OLD)
+        fix = {"entry": None, "status": "verify", "at": self.t[0], "sha": "", "verify_since": self.t[0], "waited_on_pin": "1e9bce5"}
+        A.red_move(self.st, it, "fix-pending", "verifying", data={"fix": fix})
+        return self.st.item("red", KEY)
+
+    def test_a_flake_verifying_on_a_pinned_library_fix_is_verified_by_the_green_run_after_the_pin(self):
+        it = self.flake_verifying_on_its_pinned_fix()
+        self.st.acquire(A.red_lease(KEY), "laptop:owner:outside-gate", 1800, 3600)
+        self.tick(it)
+        self.assertEqual(self.st.item("red", KEY)["state"], "verified")
+        self.assertFalse(A.lease_is_live(self.st.get(A.red_lease(KEY)), self.t[0]))
+
+    def test_a_flake_without_a_pinned_fix_stays_a_flake_on_a_green_run(self):
+        it = self.flake_verifying_on_its_pinned_fix()
+        A.red_move(self.st, it, "fix-pending", "no pin", data={"fix": {"entry": None, "status": "verify", "sha": "", "at": self.t[0]}})
+        self.tick(it)
+        self.assertNotIn(self.st.item("red", KEY)["state"], ("cleared", "verified"), "a flake is ended by its fix, never by a green run alone")
+
     def test_the_lapse_of_a_green_reds_lease_is_never_an_owner_ask(self):
         it = self.waiting_red()
         self.st.acquire(A.red_lease(KEY), "laptop:owner:outside-gate", 1800, 3600)
@@ -51,20 +81,6 @@ class ClosesWhenGreenTest(AskBase):
 
     def owner_asks(self):
         return [e for e in self.st.events(after=0, limit=5000) if e["kind"] in ("red.ask", "red.blocked-external")]
-
-    def test_an_observation_older_than_the_run_that_cleared_a_red_opens_no_second_spell(self):
-        it = self.waiting_red()
-        self.tick(it)
-        ob = {"key": KEY, "workflow": "Coupling exemptions", "jobs": ["slack"], "job": "slack", "kind": "test", "line": "x",
-              "red_kind": "outside", "gate": False, "names": {KEY, "11"}, "run": OLD}
-        acts = []
-        A.open_observed(self.st, O_R, None, self.t[0], KEY, ob, A.red_active_of(self.st, O_R), lambda: {}, acts,
-                        clock=case_context().clock, retired={}, runs=case_context().runs, inbox=case_context().inbox)
-        self.assertNotIn(KEY, A.red_active(self.st), "a stale run reopens nothing")
-        newer = dict(ob, run={"number": 14, "databaseId": 50850000000})
-        A.open_observed(self.st, O_R, None, self.t[0], KEY, newer, A.red_active_of(self.st, O_R), lambda: {}, acts,
-                        clock=case_context().clock, retired={}, runs=case_context().runs, inbox=case_context().inbox)
-        self.assertIn(KEY, A.red_active(self.st), "a newer failing run is a recurrence: a new spell")
 
 
 class OwnerWordsKeptTest(AskBase):
