@@ -9,6 +9,7 @@ from typing import Callable, List, Mapping, Optional, Tuple
 
 from ratchets import baseline_ratchet
 from ratchets import config
+from ratchets import measured_rows
 from ratchets import tool_git
 from ratchets import tool_process
 from ratchets.checkout import Checkout
@@ -31,9 +32,11 @@ def judge(spec: baseline_ratchet.Spec, rows: List[Row], scanned: Mapping[str, in
         return baseline_ratchet.run(spec, command, current, ranges, checkout)
 
 
-def arguments(doc: Optional[str], argv: List[str], commands: Tuple[str, ...], languages: bool, paths: bool = False) -> argparse.Namespace:
+def arguments(doc: Optional[str], argv: List[str], commands: Tuple[str, ...], languages: bool, paths: bool = False,
+              rows_out: bool = False) -> argparse.Namespace:
     """The command line every gate shares: `<command> [--root DIR] [--range A..B]...` (and `--languages A,B` for a gate that
-    reads several, `--paths FILE` for one that may judge only the files a push changed)."""
+    reads several, `--paths FILE` for one that may judge only the files a push changed, `--rows-out FILE` for one that
+    writes the rows past a limit for a consumer's own exception-table check)."""
     parser = argparse.ArgumentParser(description=doc, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("command", choices=commands)
     parser.add_argument("--root", default=".")
@@ -42,6 +45,8 @@ def arguments(doc: Optional[str], argv: List[str], commands: Tuple[str, ...], la
         parser.add_argument("--languages", default=None, help="the languages held (default: every one the registry enables)")
     if paths:
         parser.add_argument("--paths", default=None, help="a file listing paths (one a line): only these files are measured, the rest keep their rows")
+    if rows_out:
+        parser.add_argument("--rows-out", default=None, help="write every row past a limit (the excepted ones too) to this file")
     return parser.parse_args(argv)
 
 
@@ -51,8 +56,10 @@ def run_in(name: str, args: argparse.Namespace, ratchet: Callable[[tool_git.Git,
     os.chdir(root)
     try:
         files, git = Files.here(), tool_git.Git.here(root)
-        registry = config.load(files, root, tool_process.environment())
-        return ratchet(git, Checkout(files, tool_git.SubprocessGitRepo(git), registry), args)
+        environment = tool_process.environment()
+        registry = config.load(files, root, environment)
+        results = environment.get(measured_rows.ENVIRONMENT) or None
+        return ratchet(git, Checkout(files, tool_git.SubprocessGitRepo(git), registry, results), args)
     except (OSError, ValueError, RuntimeError, tool_git.Failed) as e:
         print(f"{name}: {e}", file=sys.stderr)
         return 2

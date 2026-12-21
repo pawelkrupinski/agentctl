@@ -1,0 +1,243 @@
+"""THE RESULTS ARTIFACT: one versioned JSON file per commit saying, per gate and kind, what CI measured -- the file a project's
+CI uploads as `ratchets-results-<sha>` and the web page (web/) reads. Nothing here measures: the rows come from what the gates
+already wrote (measured_rows.py: a gate run with `RATCHETS_RESULTS_DIR` records the rows it judged) or from row files the build
+already exported (a JVM project's sbt rows), and every count is the engine's own (baseline_ratchet.parse_rows / past_rows,
+exemptions.parse, reasons.table_limits), so the artifact and the gate cannot disagree.
+
+  python3 -m ratchets.results --out FILE [--root DIR] [--from-dir DIR, default $RATCHETS_RESULTS_DIR] [--gate name=N,baseline=PATH[,rows=FILE][,exceptions=PATH]]...
+      [--commit SHA]                        exit 0 written (a gate that could not be measured is written as such), 2 nothing to write
+
+The schema (`schema` "ratchets-results", `version` 1):
+
+  {"schema": "ratchets-results", "version": 1, "library": "0.24.1", "commit": "<40 hex or null>",
+   "gates": [{"name": ..., "baseline": {"path": ..., "state": "read" | "could-not-measure", "reason": ...},
+              "exceptions": {"path": ... or null, "state": ..., "reason": ..., "rows": {"<kind>": [exception rows]}},   (rows: the
+                            whole table, every kind, present when it was read; a table several gates share is whole in each)
+              "measured": {"path": ... or null, "state": "measured" | "could-not-measure", "reason": ...},
+              "scanned": {"<name>": N},
+              "kinds": {"<kind>": {"limit": N or null,
+                                   "measured": {"rows": N, "total": N} or null,
+                                   "past_limit": [{"key": ..., "value": N}] or null,
+                                   "frozen": [{"key": ..., "value": N}],
+                                   "exceptions": [{"key": ..., "added": ..., "why": ..., "limit": N or null}]}}}]}
+
+COULD NOT MEASURE IS A VALUE, never 0: a gate with no measured rows says why in `measured.reason`, and each of its kinds has
+`measured` and `past_limit` null (not an empty list); a kind with no limit row has `past_limit` null. `frozen` is every baseline
+row of the kind (`limit` rows aside), `exceptions` every exception-table row; `past_limit` every measured row above the kind's
+limit (the measure's `limit` row, else the baseline's), whether the baseline or an exception holds it or not."""
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from dataclasses import dataclass
+from typing import Any, Dict, List, Mapping, Optional, Sequence, Set, Tuple
+
+from ratchets import baseline_ratchet
+from ratchets import exemptions
+from ratchets import gate_run
+from ratchets import measured_rows
+from ratchets import reasons
+from ratchets import tool_git
+from ratchets.checkout import Checkout
+from ratchets.seams.tool_files import Files
+from ratchets.version import VERSION
+
+SCHEMA = "ratchets-results"
+SCHEMA_VERSION = 1
+MEASURED = "measured"
+READ = "read"
+COULD_NOT = "could-not-measure"
+SET_ASIDE = ("limit", "scanned")    # row kinds that are no measure of their own
+
+Rows = Dict[Tuple[str, str], float]
+Json = Dict[str, Any]
+
+
+@dataclass(frozen=True)
+class Gate:
+    name: str
+    baseline: str
+    rows: Optional[str]         # the measured rows file; None: not measured in this run
+    exceptions: Optional[str]   # the exception table; None: the gate has none
+
+
+def number(value: float) -> float:
+    """A whole value as an int (the JSON reads `3`, not `3.0`)."""
+    return int(value) if value == int(value) else value
+
+
+def source(path: Optional[str], state: str, reason: Optional[str]) -> Json:
+    return {"path": path, "state": state, "reason": reason}
+
+
+def read_rows(files: Files, path: Optional[str], missing: str) -> Tuple[Optional[Rows], Optional[str]]:
+    """(the rows, None) or (None, why not): a missing or malformed file is a reason, never empty rows."""
+    if not path:
+        return None, missing
+    if not files.is_file(path):
+        return None, f"no file {path}"
+    try:
+        return baseline_ratchet.parse_rows(files.read_text(path), float), None
+    except ValueError as error:
+        return None, f"{path}: {error}"
+
+
+def of_kind(rows: Mapping[Tuple[str, str], float], kind: str) -> Dict[str, float]:
+    return {key: value for (k, key), value in rows.items() if k == kind}
+
+
+def limit_for(kind: str, measured: Optional[Rows], baseline: Optional[Rows]) -> Optional[float]:
+    for rows in (measured, baseline):
+        if rows is not None and ("limit", kind) in rows:
+            return rows[("limit", kind)]
+    return None
+
+
+def past_limit(kind: str, measured: Optional[Rows], limit: Optional[float]) -> Optional[List[Json]]:
+    """The engine's own compare against no baseline: every measured row of the kind above its limit; None when unmeasured."""
+    if measured is None or limit is None:
+        return None
+    past = baseline_ratchet.past_rows({}, of_kind(measured, kind), limit, lambda key, value: False)
+    return [{"key": key, "value": number(value)} for key, value, _ in past]
+
+
+def measured_total(kind: str, measured: Optional[Rows]) -> Optional[Json]:
+    if measured is None:
+        return None
+    values = of_kind(measured, kind).values()
+    return {"rows": len(values), "total": number(sum(values))}
+
+
+def exception_rows(text: str) -> Dict[str, List[Json]]:
+    limits = reasons.table_limits(text)
+    out: Dict[str, List[Json]] = {}
+    for (kind, key), (added, why) in sorted(exemptions.parse(text).items()):
+        limit = limits.get((kind, key))
+        out.setdefault(kind, []).append({"key": key, "added": added, "why": why, "limit": None if limit is None else number(limit)})
+    return out
+
+
+def kinds_of(measured: Optional[Rows], baseline: Optional[Rows], kept: Dict[str, List[Json]]) -> List[str]:
+    """The gate's kinds: its baseline's (its `limit` rows and its rows); the measure's and the exception table's only when there is no
+    baseline to say. One rows file may feed several baselines and one exception table may serve several gates (a JVM build's
+    quality rows, a shared `exceptions.tsv`): each gate counts only its own kinds; the whole table is `exceptions.rows`."""
+    def named(rows: Rows) -> Set[str]:
+        return {key if kind == "limit" else kind for kind, key in rows}
+    names = named(baseline) if baseline is not None else named(measured or {}) | set(kept)
+    return sorted(names.difference(SET_ASIDE))
+
+
+def kind_result(kind: str, measured: Optional[Rows], baseline: Optional[Rows], kept: Dict[str, List[Json]]) -> Json:
+    limit = limit_for(kind, measured, baseline)
+    frozen = sorted(of_kind(baseline or {}, kind).items())
+    return {
+        "limit": None if limit is None else number(limit),
+        "measured": measured_total(kind, measured),
+        "past_limit": past_limit(kind, measured, limit),
+        "frozen": [{"key": key, "value": number(value)} for key, value in frozen],
+        "exceptions": kept.get(kind, []),
+    }
+
+
+def exceptions_of(files: Files, path: Optional[str]) -> Tuple[Json, Dict[str, List[Json]]]:
+    if not path:
+        return source(None, READ, None), {}
+    if not files.is_file(path):
+        return source(path, COULD_NOT, f"no file {path}"), {}
+    kept = exception_rows(files.read_text(path))
+    return {**source(path, READ, None), "rows": kept}, kept
+
+
+def gate_result(gate: Gate, files: Files) -> Json:
+    measured, measured_why = read_rows(files, gate.rows, "no measured rows recorded for this gate in this run")
+    baseline, baseline_why = read_rows(files, gate.baseline, "no baseline named")
+    exceptions_source, kept = exceptions_of(files, gate.exceptions)
+    return {
+        "name": gate.name,
+        "baseline": source(gate.baseline, READ if baseline is not None else COULD_NOT, baseline_why),
+        "exceptions": exceptions_source,
+        "measured": source(gate.rows, MEASURED if measured is not None else COULD_NOT, measured_why),
+        "scanned": {key: number(value) for key, value in sorted(of_kind(measured or {}, "scanned").items())},
+        "kinds": {kind: kind_result(kind, measured, baseline, kept) for kind in kinds_of(measured, baseline, kept)},
+    }
+
+
+def results(gates: Sequence[Gate], files: Files, commit: Optional[str]) -> Json:
+    return {"schema": SCHEMA, "version": SCHEMA_VERSION, "library": VERSION, "commit": commit,
+            "gates": [gate_result(gate, files) for gate in gates]}
+
+
+def dumps(document: Json) -> str:
+    return json.dumps(document, indent=1, sort_keys=True) + "\n"
+
+
+def load(text: str) -> Json:
+    """A results document, its schema and version checked: ValueError naming what is wrong."""
+    document = json.loads(text)
+    if not isinstance(document, dict) or document.get("schema") != SCHEMA:
+        raise ValueError(f"not a {SCHEMA} document")
+    if document.get("version") != SCHEMA_VERSION:
+        raise ValueError(f"{SCHEMA} version {document.get('version')!r}, this library reads {SCHEMA_VERSION}")
+    if not isinstance(document.get("gates"), list):
+        raise ValueError("no `gates` list")
+    return document
+
+
+def parse_gate(text: str) -> Gate:
+    """`name=N,baseline=PATH[,rows=FILE][,exceptions=PATH]`: ValueError naming what is missing or unknown."""
+    fields = dict(part.split("=", 1) for part in text.split(",") if "=" in part)
+    unknown = set(fields) - {"name", "baseline", "rows", "exceptions"}
+    if unknown or "name" not in fields or "baseline" not in fields:
+        raise ValueError(f"--gate {text!r}: want name=N,baseline=PATH[,rows=FILE][,exceptions=PATH]")
+    return Gate(fields["name"], fields["baseline"], fields.get("rows") or None, fields.get("exceptions") or None)
+
+
+def recorded_gates(files: Files, directory: Optional[str]) -> List[Gate]:
+    if not directory or not files.is_dir(directory):
+        return []
+    return [Gate(entry.gate or entry.baseline, entry.baseline, entry.path, entry.exceptions or None)
+            for entry in measured_rows.recorded(files, directory)]
+
+
+def gates_of(files: Files, directory: Optional[str], named: Sequence[str]) -> List[Gate]:
+    """The recorded gates, then the named ones (a named gate replaces a recorded one of its baseline)."""
+    explicit = [parse_gate(text) for text in named]
+    taken = {gate.baseline for gate in explicit}
+    return [gate for gate in recorded_gates(files, directory) if gate.baseline not in taken] + explicit
+
+
+def summary(document: Json) -> List[str]:
+    return [f"results: {gate['name']}: {gate['measured']['state']}"
+            + ("" if gate["measured"]["reason"] is None else f" ({gate['measured']['reason']})")
+            for gate in document["gates"]]
+
+
+def arguments(argv: Sequence[str]) -> argparse.Namespace:
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--out", required=True)
+    parser.add_argument("--root", default=".")
+    parser.add_argument("--from-dir", default=None, help="the directory the gates recorded their rows in (default: $RATCHETS_RESULTS_DIR)")
+    parser.add_argument("--gate", action="append", default=[])
+    parser.add_argument("--commit", default=None, help="the commit measured (default: the checkout's HEAD)")
+    return parser.parse_args(argv)
+
+
+def write(git: tool_git.Git, checkout: Checkout, args: argparse.Namespace) -> int:
+    gates = gates_of(checkout.files, args.from_dir or checkout.results, args.gate)
+    if not gates:
+        print("results: no gate recorded rows and none was named: nothing to write", file=sys.stderr)
+        return 2
+    document = results(gates, checkout.files, args.commit or git.line("rev-parse", "HEAD"))
+    checkout.files.write_text(args.out, dumps(document))
+    print("\n".join(summary(document) + [f"results: wrote {args.out} ({len(gates)} gates)"]))
+    return 0
+
+
+def main(argv: Sequence[str]) -> int:
+    """The composition root is gate_run's: the checkout `--root` names (its results directory `RATCHETS_RESULTS_DIR`), built once."""
+    return gate_run.run_in("results", arguments(argv), write)
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

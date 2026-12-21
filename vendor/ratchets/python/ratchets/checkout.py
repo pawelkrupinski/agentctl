@@ -3,10 +3,12 @@ builds them once per run; a unit test hands in-memory ones) -- never fetched aga
 
   files     the working tree (`Files`, its base the checkout's root)
   repo      git's history of it (`tool_git.GitRepo`)
-  registry  the consumer's ratchets.tsv, parsed (`config.Config`)"""
+  registry  the consumer's ratchets.tsv, parsed (`config.Config`)
+  results   where each gate records the rows it measured for the results artifact (measured_rows.py), None: nowhere"""
 from __future__ import annotations
 
 from dataclasses import dataclass
+from typing import Optional
 
 from ratchets import config, tool_git
 from ratchets.seams.tool_files import Files
@@ -17,3 +19,4 @@ class Checkout:
     files: Files
     repo: tool_git.GitRepo
     registry: config.Config
+    results: Optional[str] = None

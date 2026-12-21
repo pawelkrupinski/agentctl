@@ -30,6 +30,7 @@ from dataclasses import dataclass
 from typing import Callable, Dict, List, Mapping, Optional, Tuple, TypeVar
 
 from ratchets import floors
+from ratchets import measured_rows
 from ratchets.checkout import Checkout
 from ratchets import reasons as coupling_reasons
 from ratchets import trailers
@@ -431,7 +432,10 @@ def run(spec: Spec, command: str, current_file: str, ranges: List[str], checkout
     """`check` (exit 1 on a violation) or `update`; 2 on an error or a vacuous measurement (could not measure: neither
     judged nor recorded)."""
     try:
-        current = spec.read(checkout.files.read_text(current_file))
+        text = checkout.files.read_text(current_file)
+        current = spec.read(text)
+        if checkout.results is not None:
+            measured_rows.record(checkout.files, checkout.results, spec.tool, spec.baseline, spec.exceptions, text)
         thin = vacuous(spec, current, checkout)
         if thin:
             print(f"{spec.tool}: could not measure: {thin}", file=sys.stderr)
