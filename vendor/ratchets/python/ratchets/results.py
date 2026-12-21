@@ -22,7 +22,7 @@ The schema (`schema` "ratchets-results", `version` 1):
                                    "exceptions": [{"key": ..., "added": ..., "why": ..., "limit": N or null}]}}}]}
 
 COULD NOT MEASURE IS A VALUE, never 0: a gate with no measured rows says why in `measured.reason`, and each of its kinds has
-`measured` and `past_limit` null (not an empty list); a kind with no limit row has `past_limit` null. `frozen` is every baseline
+`measured` and `past_limit` null (not an empty list); a kind with no limit row is a frozen kind: every row measured is past its limit. `frozen` is every baseline
 row of the kind (`limit` rows aside), `exceptions` every exception-table row; `past_limit` every measured row above the kind's
 limit (the measure's `limit` row, else the baseline's), whether the baseline or an exception holds it or not."""
 from __future__ import annotations
@@ -48,6 +48,7 @@ SCHEMA_VERSION = 1
 MEASURED = "measured"
 READ = "read"
 COULD_NOT = "could-not-measure"
+ANY_NEW = baseline_ratchet.ANY_NEW
 SET_ASIDE = ("limit", "scanned")    # row kinds that are no measure of their own
 
 Rows = Dict[Tuple[str, str], float]
@@ -87,18 +88,25 @@ def of_kind(rows: Mapping[Tuple[str, str], float], kind: str) -> Dict[str, float
     return {key: value for (k, key), value in rows.items() if k == kind}
 
 
+# The `limit` row a kind is held to where it has another name: the coupling measure's `new-package-ce` caps every package's `ce`
+# (web/src/baselines.ts LIMIT_ROWS, the same table for the page's derived count).
+LIMIT_ROWS = {"ce": "new-package-ce"}
+
+
 def limit_for(kind: str, measured: Optional[Rows], baseline: Optional[Rows]) -> Optional[float]:
+    name = LIMIT_ROWS.get(kind, kind)
     for rows in (measured, baseline):
-        if rows is not None and ("limit", kind) in rows:
-            return rows[("limit", kind)]
+        if rows is not None and ("limit", name) in rows:
+            return rows[("limit", name)]
     return None
 
 
 def past_limit(kind: str, measured: Optional[Rows], limit: Optional[float]) -> Optional[List[Json]]:
-    """The engine's own compare against no baseline: every measured row of the kind above its limit; None when unmeasured."""
-    if measured is None or limit is None:
+    """The engine's own compare against no baseline: every measured row of the kind above its limit; None when unmeasured. A kind
+    with no `limit` row is a frozen kind (baseline_ratchet.ANY_NEW): every row it measures is past its limit."""
+    if measured is None:
         return None
-    past = baseline_ratchet.past_rows({}, of_kind(measured, kind), limit, lambda key, value: False)
+    past = baseline_ratchet.past_rows({}, of_kind(measured, kind), ANY_NEW if limit is None else limit, lambda key, value: False)
     return [{"key": key, "value": number(value)} for key, value, _ in past]
 
 
