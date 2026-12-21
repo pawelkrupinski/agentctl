@@ -25,6 +25,12 @@ setting\tbaselines-dir\tquality
 setting\tpython-roots\tlib/agentctl
 setting\tpython-library\tlib
 setting\tpython-test-markers\t_test.py /tests/
+setting\tpyright-baseline\tquality/types-baseline.tsv
+setting\tpyright-config\tquality/pyrightconfig.json
+setting\tpyright-roots\tlib/agentctl
+setting\tpyright-key\tmodule
+setting\tpyright-debt-kind\tpyright-errors
+setting\tpyright-trailer\tTyping
 table\tquality/design-exemptions.tsv\ttrailers=Naming:suffix,abbreviation|Design:effect,state,import-io,mixed,optional-boolean,thread-local|Coupling:fanout,distance,layer,unplaced,dircycle,databag,datafanout;limited=yes
 table\tquality/quality-exceptions.tsv\ttrailers=Complexity:cognitive,cyclomatic,inner-defs|Length:method-lines,file-lines|Duplication:copies|Coupling:cycle;limited=yes
 """
