@@ -7,7 +7,6 @@ from agentctl.fixerland import red_dispatch
 from agentctl.culpritfix import lander_spawn
 from agentctl.culpritnote import blame_note
 from agentctl.redtierrevert import spawn_revert
-from agentctl.culpritfix import reland_before_fixer
 from agentctl.ports import InboxSink
 
 
@@ -45,7 +44,7 @@ def red_spawn(store, o_r, repo, off, took, extra=(), *, inbox: InboxSink):
     u = _spawn_facts(o_r, off["picture"], extra)
     if off["tier"] == "lander":  # THE DECISION RULE's determined culprit: reverted, its lander revived (blame.py)
         return lander_spawn(store, o_r, repo, off, took, u, inbox=inbox)
-    b = reland_before_fixer(store, o_r, repo, off, u, inbox=inbox)
+    b = off["picture"].get("blame") or {}
     if b.get("culprit") is not None:
         u["blame_note"] = blame_note(b)
     if off["tier"] == "revert":

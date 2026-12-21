@@ -33,13 +33,15 @@ def blame_probe_stop(p):
             note_failure("blame probe not signalled", e)
 
 
-def blame_refuted(repo: Any, b: Any, sha: Any) -> Any:
-    """The landed fix `sha` that a run refuted is this red's revert (its `Reverts-Change:` trailer): the culprit was
-    wrong. The blame, marked refuted with the reland due -- the laptop's dispatcher relands it (blame_reland)."""
+def blame_refuted(repo: Any, b: Any, sha: Any, run: Any = None) -> Any:
+    """The landed fix `sha` that `run` refuted -- a run holding it failed with the red's own key (workflow and first
+    error line) -- is this red's revert (its `Reverts-Change:` trailer): the blame is DISPROVEN. The blame, marked
+    refuted with the reland due and the refuting run named -- the laptop's dispatcher relands it (reland_disproven)."""
     if (b or {}).get("state") != "confirmed" or not (b.get("revert") or {}).get("ok") or not sha:
         return None
     body = git(repo, "log", "-1", "--format=%B", sha, check=False).stdout if repo else ""
     if "Reverts-Change:" not in body:
         return None
+    by = {k: (run or {}).get(k) for k in ("number", "databaseId")}
     return dict(b, state="refuted", why=f"its revert {sha[:10]} did not clear the red: the culprit was wrong",
-                revert=dict(b["revert"], landed=sha), reland_due=sha)
+                revert=dict(b["revert"], landed=sha), reland_due=sha, refuted_by=by)

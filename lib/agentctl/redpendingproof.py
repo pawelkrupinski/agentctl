@@ -71,7 +71,7 @@ class FixProof:
         d, f, sha, last = case.d, case.f, case.sha, case.last
         red_stop_holder(case.store, d["key"], f"your fix {sha[:10]} is refuted by #{last.get('number')}", "fix refuted",
                         force=True)
-        refuted_blame = blame_refuted(case.repo, d.get("blame"), sha)  # the red's own revert: the culprit was wrong
+        refuted_blame = blame_refuted(case.repo, d.get("blame"), sha, last)  # the red's own revert: the culprit was wrong
         line = fix_failed_said(d, sha, last, inbox=case.inbox)
         refuted = red_refuted_with(d, sha)
         h = case.entry(f.get("entry") or sha[:10], f"fix {sha[:10]} refuted by #{last.get('number')}",

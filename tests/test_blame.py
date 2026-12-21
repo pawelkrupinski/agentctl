@@ -59,6 +59,11 @@ class BlameBase(RedsBase):
         return sha
 
     def red_at(self, green, head, wf="Main", wfile="main.yml", job="test (rest)", line=FAIL_LINE):
+        """Red on head above a green run on `green`; CI probing `green` beside the red says it passes (unless a test
+        scripted otherwise): a green run BEFORE the red judged older inputs and is no verdict of its own (a
+        convergence red's parent is probed with its seeds: its tests script that verdict themselves)."""
+        if wf != CONV:
+            self.verdicts.setdefault(green, "pass")
         self.r.push()
         self.put("runs.json", [run(40, 20, wf, wfile, head, conclusion="failure"),
                                run(30, 15, wf, wfile, green, created="2026-10-27T06:00:00Z")]
@@ -74,18 +79,23 @@ class BlameBase(RedsBase):
     def blame(self):
         return self.only()["data"].get("blame") or {}
 
+    def decide(self, dispatch=False):
+        """The red seen and its parent's CI probe started (one tick), then its verdict read (the next)."""
+        self.tick()
+        self.tick(dispatch=dispatch)
+
 
 class SingleChangeTest(BlameBase):
-    def test_main_red_after_one_change_whose_parent_main_run_is_green_blames_it_at_once(self):
+    def test_main_red_after_one_change_whose_parent_passes_on_ci_beside_the_red_blames_it(self):
         g = self.sha
         h = self.land("a", {"a.txt": "a\n"})
         self.red_at(g, h)
-        self.tick()
+        self.decide()
         b = self.blame()
         self.assertEqual(b["state"], "confirmed", b)
         self.assertEqual(b["groups"][b["culprit"]]["change"], "ch-a")
         self.assertEqual(b["parent"], g)
-        self.assertEqual(self.probed, [])  # the parent's own green Main run is the same check: no CI probe
+        self.assertEqual(self.probed, [("checks", g)])  # the parent run NOW, beside the red: its green run was earlier
         self.assertEqual(A.blame_decision(b)[0], "lander")
         self.assertEqual(self.only()["data"]["tier"], "lander")
         self.assertTrue(any("RED BLAME" in e["verdict"] and "ch-a" in e["verdict"] for e in A.inbox_entries()))
@@ -94,7 +104,7 @@ class SingleChangeTest(BlameBase):
         g = self.sha
         h = self.land("hand", {"h.txt": "h\n"}, lander=False)
         self.red_at(g, h)
-        self.tick()
+        self.decide()
         b = self.blame()
         self.assertEqual((b["state"], b["groups"][0]["change"]), ("confirmed", None))
         self.assertEqual(A.blame_decision(b)[0], "owner")
@@ -104,7 +114,7 @@ class SingleChangeTest(BlameBase):
         g = self.sha
         h = self.land("bump", {"deps.txt": "2\n"}, author="dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>")
         self.red_at(g, h)
-        self.tick()
+        self.decide()
         b = self.blame()
         self.assertEqual(b["state"], "undetermined")
         self.assertIn("bot", b["why"])
@@ -412,7 +422,6 @@ class Convergence629Test(BlameBase):
         b["probes"][0].update(ci=True, kind="drift", seeds=True)
         self.assertIsNone(A.blame_unproven(d, b))
         self.assertIn("not a takes-drift row", A.blame_unproven(d, dict(b, kind=None)))
-        self.assertIsNone(A.blame_free("o/r", d, dict(b, kind="run"), 0, [run(1, 628, CONV, "x", "p" * 40)]))
 
 
 class BatchTest(BlameBase):
@@ -423,11 +432,11 @@ class BatchTest(BlameBase):
         c = self.land("c", {"c.txt": "c\n"})
         self.red_at(g, c)
         self.verdicts.update({a: "pass", b_: "fail"})  # b's parent passes, its end fails
-        for _ in range(4):
+        for _ in range(6):
             self.tick()
         b = self.blame()
         self.assertEqual(b["hint"], 1)  # FooSpec's change
-        self.assertEqual(self.probed, [("checks", a), ("checks", b_)])
+        self.assertEqual(self.probed, [("checks", g), ("checks", a), ("checks", b_)])
         self.assertEqual((b["state"], b["groups"][b["culprit"]]["change"]), ("confirmed", "ch-b"), b)
 
     def test_a_probe_with_no_verdict_leaves_it_undetermined(self):
@@ -436,19 +445,15 @@ class BatchTest(BlameBase):
         c = self.land("c", {"c.txt": "c\n"})
         self.red_at(g, c)
         self.verdicts[a] = "none"
-        for _ in range(3):
+        for _ in range(5):
             self.tick()
         b = self.blame()
         self.assertEqual(b["state"], "undetermined")
         self.assertIn("no verdict", b["why"])
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
-class RevertTest(BlameBase):
-    """Piece 3: a determined culprit is reverted (Reverts-Change + Fixes-Red), landed as a gate fix."""
+class LandsBase(BlameBase):
+    """spawn_land faked: the worktrees blame lands (its reverts and relands) are recorded, nothing is landed."""
 
     def setUp(self):
         super().setUp()
@@ -462,10 +467,15 @@ class RevertTest(BlameBase):
         os.environ["FAKE_CLAUDE_SLEEP"] = "0"
         super().tearDown()
 
+
+class RevertTest(LandsBase):
+    """Piece 3: a determined culprit is reverted (Reverts-Change + Fixes-Red), landed as a gate fix."""
+
     def red_one(self, lander=True):
         g = self.sha
         h = self.land("a", {"a.txt": "a\n"}, lander=lander)
         self.red_at(g, h)
+        self.decide()
         return h
 
     def test_the_culprit_is_reverted_with_its_trailers_and_landed_through_land(self):
@@ -524,48 +534,130 @@ class RevertTest(BlameBase):
         self.assertEqual(A.red_stop_holder(self.st, "k1", "refuted", "fix refuted", force=True), "laptop:fixer:x")
         self.assertFalse(A.lease_is_live(self.st.get("red/k1"), A.epoch_now()))
 
-    def test_a_refuted_revert_relands_the_change_before_the_normal_fixer_starts(self):
-        self.red_one()
-        self.tick(dispatch=True)
+class DisprovenTest(LandsBase):
+    """A DISPROVEN BLAME UNDOES ITSELF (2026-12-21, the owner: "can you fix this structurally?"). Main #3949/#3950 was
+    blamed on change 909128 and reverted (fa5b2549bd); the revert's own run, Main #3951, failed with the same red key,
+    so the blame was refuted with its reland due -- and nothing relanded it: only a fixer of the red's own did
+    (red_spawn), and Main's e2e (recorded) red belongs to an OWNED family, handed to its live owner. The change sat
+    reverted for 3 h until a fixer cherry-picked it back, hit the foreign-file cap and asked the owner. Now the
+    dispatcher relands a disproven blame before anyone takes the red, as one `git revert` of the revert that
+    prepush-check's revert exemption passes at the default cap: no override, no decision."""
+
+    FILES = {"a.txt": "a\n", "b.txt": "b\n", "c.txt": "c\n", "d.txt": "d\n"}  # past the foreign-file cap of 2
+
+    def refuted_offer(self):
+        """The culprit reverted and the revert landed; its own run (#21) failed with the red's key: refuted, offered."""
+        g = self.sha
+        h = self.land("a", self.FILES)
+        self.red_at(g, h)
+        self.decide(dispatch=True)
         [wt] = self.lands
-        self.r.push(at=wt)  # the revert landed
+        self.r.push(at=wt)
         rv = sh(self.r.path, "git", "rev-parse", "origin/main")
-        b = self.only()["data"]["blame"]
-        self.assertIsNone(A.blame_refuted(self.r.path, b, self.sha))  # not its revert: no reland
-        nb = A.blame_refuted(self.r.path, b, rv)
-        self.assertEqual((nb["state"], nb["reland_due"]), ("refuted", rv))
-        self.assertEqual(A.blame_decision(nb)[0], "fixer")  # the normal fixer flow
         it = self.only()
-        self.st.update_item("red", it["id"], it["version"], {"blame": nb, "refuted": [rv]})  # as redpending.FixPending does
+        nb = A.blame_refuted(self.r.path, it["data"]["blame"], rv, {"number": 21, "databaseId": 41})
+        self.st.update_item("red", it["id"], it["version"], {"blame": nb, "refuted": [rv]})  # as FixProof.refuted_fix does
         it = self.st.item("red", it["id"])
         A.red_offer(self.st, it, "refuted")
-        self.lands.clear()
-        off = self.st.offer_of(f"red:{it['id']}")
-        for row in self.st.list("red/"):  # its first holder gone
+        for row in self.st.list("red/"):  # the revived lander stopped (red_stop_holder)
             self.st.revoke(row["name"], "test")
-        took = self.st.take(off["id"], "laptop:fixer:test", 900, 3600, meta={"kind": "fixer", "tier": off["tier"]})
-        A.red_spawn(self.st, MOVIES, self.r.path, off, took, inbox=case_context().inbox)  # what the dispatcher starts for the next fixer
+        self.lands.clear()
+        return rv, self.st.offer_of(f"red:{it['id']}")
+
+    def dispatch(self, off):
+        A.dispatch_offer(self.st, MOVIES, self.r.path, self.t[0], off, [off], set(), None, [], inbox=case_context().inbox)
+
+    def test_an_owned_familys_disproven_blame_is_relanded_before_its_owner_takes_the_red(self):
+        rv, off = self.refuted_offer()
+        saved = A.family_owned, A.offer_for_owner
+        handed = []
+        A.family_owned = lambda fam: True
+        A.offer_for_owner = lambda store, off_, pic, fam, t, acts: handed.append(off_["id"]) or True  # its live owner
+        try:
+            self.dispatch(off)
+        finally:
+            A.family_owned, A.offer_for_owner = saved
+        self.assertEqual(handed, [off["id"]])
         [rl] = self.lands
-        self.assertIn(f"Relands-Change: ch-a", sh(rl, "git", "log", "-1", "--format=%B"))
-        self.assertTrue(os.path.exists(os.path.join(rl, "a.txt")))  # the change is back
-        self.assertTrue(any(e["verdict"].startswith("RED RELAND") for e in A.inbox_entries()))
+        msg = sh(rl, "git", "log", "-1", "--format=%B")
+        self.assertIn(f"This reverts commit {rv}.", msg)
+        self.assertIn(f"Rework-Of: {rv[:10]}", msg)
+        self.assertIn("Relands-Change: ch-a", msg)
+        self.assertIn(f"blame DISPROVEN: Main #20 was blamed on change ch-a; its revert {rv[:10]} ran in Main #21 "
+                      f"and failed the same way ({FAIL_LINE[:160]!r})", msg)
+        self.assertIn("no other change (4 file(s))", msg)
+        self.assertEqual(sh(rl, "git", "rev-parse", "HEAD^"), rv)
+        self.assertEqual(sh(rl, "git", "rev-parse", "HEAD^{tree}"), sh(rl, "git", "rev-parse", f"{rv}^^{{tree}}"))
+        self.assertEqual(A.check_range(rl, "origin/main", sh(rl, "git", "rev-parse", "HEAD"), [], A.MAX_FOREIGN), [])
+        self.assertTrue(self.only()["data"]["blame"]["reland"]["ok"])
+        said = [e["verdict"] for e in A.inbox_entries() if e["verdict"].startswith("RED RELAND")]
+        self.assertEqual(len(said), 1, said)
+        self.assertIn("blame DISPROVEN", said[0])
+        self.assertIn("4 file(s)", said[0])
+        with open(A.reds_dir("dispatch.log")) as f:
+            self.assertIn("RED RELAND", f.read())
+        self.dispatch(self.st.offer_of(off["item"]) or off)  # once: a reland recorded is never made again
+        self.assertEqual(len(self.lands), 1)
+
+    def test_a_disproven_blame_is_relanded_before_a_fresh_fixer_starts(self):
+        _rv, off = self.refuted_offer()
+        self.dispatch(off)
+        self.assertEqual(len(self.lands), 1)
+        last = max(A.fixer_records(), key=lambda r: r["epoch"])  # the reverted change's own fixer came before
+        self.assertEqual(last["why"], "tier fresh")
+        self.assertIn("relanding change ch-a", last["blame_note"])
+
+    def test_a_reland_that_does_not_apply_leaves_the_red_to_its_fixer(self):
+        _rv, off = self.refuted_offer()
+        sh(self.r.path, "git", "pull", "-q", "--rebase", "origin", "main")
+        self.r.write("a.txt", "a changed since the revert\n")
+        self.r.commit("later: a.txt again")
+        self.r.push()
+        self.dispatch(off)
+        self.assertEqual(self.lands, [])
+        self.assertFalse(self.only()["data"]["blame"]["reland"]["ok"])
+        last = max(A.fixer_records(), key=lambda r: r["epoch"])
+        self.assertEqual((last["epoch"], last["why"]), (2, "tier fresh"))  # the normal fixer, as before
 
 
-class ReviveBase(BlameBase):
+class StaleGreenTest(BlameBase):
+    """A GREEN RUN BEFORE THE RED IS NO VERDICT (2026-12-21). Main #3949 (04:44Z) and #3950 went red in `e2e
+    (recorded)` with `[error] Failed tests:`, one change after Main #3948's green on its parent (01:24Z). Blame took
+    that green as "its parent passes the same check" and reverted the change; but the convergence pins had moved to a
+    new recording at 04:12Z, between the two, and the revert's own run #3951 failed the same way. Main #3353
+    (2026-12-05, pins moved after #3350's green) and #2897 (2026-11-25, live Metacritic) had the same shape."""
+
+    def test_main_3949s_parent_failing_beside_the_red_is_pre_existing_and_nothing_is_reverted(self):
+        g = self.sha
+        h = self.land("909128", {"scripts/ci/stress_races.sh": "names a hung harness\n"})
+        self.verdicts[g] = "fail"  # the parent's tree checked now, on the new recording: as Main #3951 on the revert
+        self.red_at(g, h, line="[error] Failed tests:")  # e2e (recorded)'s first line; the fixture's gate job
+        self.decide(dispatch=True)
+        b = self.blame()
+        self.assertEqual(b["state"], "undetermined", b)
+        self.assertEqual(self.probed, [("checks", g)])
+        self.assertIn("pre-existing", b["why"])
+        self.assertEqual(A.blame_decision(b)[0], "fixer")
+        self.assertNotEqual(self.only()["data"].get("tier"), "lander")
+        self.assertFalse([e for e in A.inbox_entries() if e["verdict"].startswith("RED REVERT")])
+
+    def test_another_repos_red_has_no_probe_beside_it_so_its_culprit_is_undetermined(self):
+        b = {"kind": "run", "base": "p" * 40, "groups": [], "probes": []}
+        why = A._blame_unprobeable({"workflow": "Gate"}, b, 0)
+        self.assertIn("undetermined", why)
+        self.assertIn("older inputs", why)
+
+
+
+class ReviveBase(LandsBase):
     """Piece 4: the lander's own session revived -- resumed (a top-level session) or continued from its transcript (a
     subagent) -- in its worktree; a fresh fixer only when it cannot be (no session, transcript gone, launch refused)."""
 
     def setUp(self):
         super().setUp()
-        self.lands = []
-        self.saved_land = A.spawn_land
-        A.spawn_land = lambda wt, env, log: self.lands.append(wt) or 4242
-        os.environ["FAKE_CLAUDE_SLEEP"] = "30"
         self.projects = os.environ["AGENTCTL_CLAUDE_PROJECTS"]
 
     def tearDown(self):
-        A.spawn_land = self.saved_land
-        os.environ["FAKE_CLAUDE_SLEEP"] = "0"
         os.environ.pop("FAKE_CLAUDE_BG_FAIL", None)
         super().tearDown()
 
@@ -585,6 +677,7 @@ class ReviveBase(BlameBase):
             "session": "sess-a", "agent": agent, "transcript": tr, "session_cwd": wt, "worktree": wt, "branch": "lander",
             "repo": A.RED_PRIMARY}})
         self.red_at(g, h)
+        self.decide()
         return wt, tr
 
     def wait(self, cond, limit=30):
@@ -719,3 +812,7 @@ class QuietTest(BlameBase):
         self.assertEqual((it["data"]["tier"], it["level"]), ("lander", 0))
         evs = [e for e in self.st.events(after=0) if e["item_type"] == "red"]
         self.assertFalse([e for e in evs if e["severity"] == "escalate"], evs)
+
+
+if __name__ == "__main__":
+    unittest.main()

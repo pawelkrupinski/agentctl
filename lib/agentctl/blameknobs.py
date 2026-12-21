@@ -52,18 +52,17 @@ def knob_recovery_dir() -> str:
 # 2. THE CULPRIT. A gate test red's range is (the newest green run's head, the first red run's head]; its commits are
 #    grouped into changes by the registry (a commit no change carries is the owner's, by hand). The search keeps an
 #    invariant -- boundary lo PASSES the same check, boundary hi FAILS it -- and a change is the culprit only when its
-#    parent passes and its end fails. Boundary 0 (the green head) passes for free only for an unseeded check (Main's
-#    green run there IS the same check on the same inputs); convergence drift seeds rotate per run, so it is re-run with
-#    the red run's own seeds (`scripts/identity-drift-ci <parent> --for-red <run>`). Between boundaries: a decided run of
-#    the workflow on exactly that commit, else a probe on CI, never on the laptop (drift: identity-drift-ci; Main:
+#    parent passes and its end fails. EVERY boundary, the green head included, is judged by a probe on CI beside the red,
+#    never by a stored run (2026-12-21: Main #3948's green on the parent ran before the recording pin moved, and the
+#    blame of #3949 was false), never on the laptop (drift: identity-drift-ci with the red run's own seeds; Main:
 #    precommit-check.yml on a `check/blame-*` branch holding the boundary's tree, its pass counted only when its log
-#    names the failing test). The failing test's files hint which boundary to probe first; at most BLAME_PROBES probes.
+#    names the failing test); a red no probe repeats (another repo's) is undetermined. The failing test's files hint which boundary to probe first; at most BLAME_PROBES probes.
 #    Infra-shaped reds, flakes, outside-the-gate reds and a bot's change (Dependabot, Renovate, Scala Steward) are never
 #    blamed or reverted.
 # 3. THE REVERT (tier `lander`): one `git revert` of the change's commits with `Reverts-Change: <id>` and
 #    `Fixes-Red: <run>`, landed by `agentctl land` (a gate fix: it lands on red and is never throttled). It does not
-#    clear the red (FIX FAILED): the culprit was wrong -- the revert is reverted (`Relands-Change: <id>`) and the red goes
-#    to the normal fixer.
+#    clear the red (its own run fails with the red's key): the blame is DISPROVEN -- the dispatcher reverts the revert
+#    (`Rework-Of:`, `Relands-Change: <id>`) before anyone takes the red, and the red goes to the normal fixer.
 # 4. THE LANDER REVIVED: `claude --bg --resume <session>` in its own worktree (a subagent: a session in its worktree
 #    briefed with its transcript), told the red run, the failing step and lines, that its change was reverted, and to
 #    fix, rebase, re-apply its change with the fix and land again (a revert that conflicts: fix forward). It holds the

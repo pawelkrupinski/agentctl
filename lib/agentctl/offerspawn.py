@@ -9,7 +9,17 @@ from agentctl.redqueuefamily import red_queue_family
 from agentctl.reddispatch import red_dispatch_meta
 from agentctl.redspawn import red_spawn
 from agentctl.owner import owner_spawn
+from agentctl.culpritfix import reland_disproven
 from agentctl.ports import InboxSink
+
+
+def reland_first(store: Any, off: dict[str, Any], o_r: str, repo: str | None, *, inbox: InboxSink) -> dict[str, Any]:
+    """A DISPROVEN BLAME UNDOES ITSELF before anyone takes the red, whoever that is -- a fixer of its own, its family's
+    live owner or its family's fixer (culpritfix.reland_disproven): the offer's picture, with the red's blame as it now
+    is. No clone of the red's repo here: the picture as it was."""
+    if repo:
+        off["picture"] = dict(off["picture"], blame=reland_disproven(store, o_r, repo, off, inbox=inbox))
+    return off["picture"]
 
 
 def spawn_offer(store: Any, off: Any, offs: Any, gone: Any, acts: Any, pic: Any, fam: str, owned: bool, po: str, prepo: Any, *, inbox: InboxSink) -> None:

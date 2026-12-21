@@ -1477,10 +1477,15 @@ grouped into changes by the registry (a commit no change carries is its own grou
 invariant -- boundary `lo` PASSES the same check, boundary `hi` FAILS it -- and calls a change the culprit only when its
 parent passes and its end fails:
 
-- **Main** (unseeded): the green run's head passes for free (that run IS the same check on the same inputs). A boundary
-  inside a batch with no decided Main run of its own is judged on CI, never on the laptop: `precommit-check.yml` on a
+- **A green run before the red is no verdict** (2026-12-21). It ran earlier, on the inputs of its hour (a recorded
+  corpus's pins, a live site): Main #3949 was blamed on change 909128 from Main #3948's green on its parent (01:24Z),
+  the convergence pins moved to a new recording at 04:12Z, and the revert's own run #3951 failed the same way (so did
+  #3353 on 2026-12-05 and #2897 on 2026-11-25: three of four blame reverts relanded). Every boundary, the parent
+  included, is judged by a probe run NOW, beside the red.
+- **Main**: each boundary is judged on CI, never on the laptop: `precommit-check.yml` on a
   `check/blame-<run>-<sha>` branch holding the boundary's TREE on top of <remote>/main (main.yml is never dispatched off
-  main: it publishes images), its pass counted only when its log names the failing test (else no verdict).
+  main: it publishes images), its pass counted only when its log names the failing test (else no verdict: a red whose
+  first line names no test, sbt's `[error] Failed tests:`, is undetermined -- the normal fixer, no revert).
 - **Convergence drift rows** (`takes-drift-N (...)`): the seeds rotate per run, so the parent's green run is NOT the same
   check -- every boundary, the green head included, is re-run with the red run's own seeds
   (`scripts/identity-drift-ci <commit> --for-red <run>`): `DRIFT CLEAN` passes, `DRIFT RED` / `DRIFT PROGRESS` fails.
@@ -1500,7 +1505,8 @@ parent passes and its end fails:
   evidence, and a convergence red whose kind is unknown is undetermined at once -- the normal fixer, never a revert
   (2026-11-01: `^takes-drift` missed the prefixed name, and #628's green on the parent "proved" #629's culprit; the
   flip was pre-existing).
-- Another watched repo (core): only decided runs of its gate on the exact commit; one change per push is the usual case.
+- Another watched repo (core): no CI probe re-runs its parent, so its culprit is undetermined (its decided runs ran
+  before the red).
 - The failing test's files (its `...Spec`/`...Test` name, a path in its first line) pick the first boundary to probe
   (the hinted change's parent, then its end), else halving. At most `$AGENTCTL_BLAME_PROBES` (4) CI probes, each a
   detached `agentctl red probe` bounded by `$AGENTCTL_BLAME_PROBE_WALL` (2 h).
@@ -1512,8 +1518,20 @@ parent passes and its end fails:
 (prepush-check's revert exemption), `Reverts-Change: <change>` and `Fixes-Red: <run>`, landed by a detached `agentctl
 land`: a gate fix, it lands while main is red and is never throttled. `RED REVERT:` in the inbox and `reverted
 <change>` on the status line. If it does not clear the red (`FIX FAILED` on a commit carrying `Reverts-Change:`), the
-culprit was wrong: `RED REVERT REFUTED`, the revived lander is stopped, the revert is reverted (`Relands-Change:`,
-`RED RELAND`; it lands at the next green, a production change) before the normal fixer starts.
+culprit was wrong: `RED REVERT REFUTED`, the revived lander is stopped, and the blame is DISPROVEN.
+
+**A disproven blame undoes itself** (2026-12-21, the owner: "can you fix this structurally?"). When the revert's own run
+fails with the red's key (its workflow and first error line), the blame records that run (`refuted_by`) and the
+dispatcher, on its next pass over the red's offer and BEFORE anyone takes it -- a fresh fixer, the family's live owner,
+the family's fixer at work -- reverts the revert (`culpritfix.reland_disproven`, `culpritrevert.blame_reland`): one
+`git revert` and no other change, `Rework-Of: <revert>` and `Relands-Change: <change>`, its message naming the blamed
+run, the revert's run, the first error line and the file count; `RED RELAND: ... blame DISPROVEN` in the inbox and
+`reds/dispatch.log`; landed by `agentctl land` (no `Fixes-Red:`: it lands at the next green, a production change). No
+`AGENTCTL_MAX_FOREIGN` is raised: its `This reverts commit <revert>.` line is prepush-check's revert exemption for
+exactly the revert's files. Made once (`reland` on the blame, read from the red, not the offer). A reland that does not
+apply is aborted and the red stays with its fixer, as does any other failure. (Before: only a fixer of the red's own
+relanded, so an owned family's red -- Main's e2e (recorded), handed to its owner -- never was: #3949's change sat
+reverted for 3 h until a fixer cherry-picked it back and hit the foreign-file cap.)
 
 **Withdrawn or refuted: the revert is dead** (2026-11-02: #629's wrong revert was withdrawn by hand, yet maintain's
 orphan duty found its leftover `movies-wt-revert-629`, "author gone", and submitted it -- re-queued, checking, landing on

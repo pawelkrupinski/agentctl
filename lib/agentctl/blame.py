@@ -39,18 +39,14 @@ def blame_waiting(b):
             f"(at most {fmt_age(knob_blame_max())}, then a fixer)")
 
 
-def blame_free(o_r, d, b, i, runs):
-    """A boundary's verdict that costs nothing: a decided run of the red's own (unseeded) workflow on exactly that commit
-    -- pass on success; None when no such run exists, and ALWAYS None for a convergence red: its drift seeds rotate per
-    run (a green run on other seeds is never evidence, #628 for #629) and its other legs' pinned pairs rotate nightly.
-    Only a re-run with the red's own seeds forced (probe_drift) judges a convergence boundary."""
-    if b.get("kind") not in ("run", "checks") or d.get("workflow") in CONVERGENCE_FLOWS:
-        return None
-    sha = blame_boundary(b, i)
-    for r in runs or []:
-        if r.get("headSha") == sha and r.get("status") == "completed" and r.get("conclusion") == "success":
-            return {"verdict": "pass", "evidence": f"{d.get('workflow')} #{r.get('number')} green on {sha[:10]}"}
-    return None
+# A STORED GREEN RUN IS NO BOUNDARY VERDICT (2026-12-21, the owner: "make blame require evidence the failure is the
+# commit's"). The green run before a red ran EARLIER, on the inputs of its hour -- a recorded corpus's pins, a live site --
+# so "its parent passes the same check" was never measured: only a check of the parent run NOW, beside the red, is.
+# Main #3949/#3950 (e2e (recorded)) was blamed on change 909128 from Main #3948's green on its parent (01:24Z); the
+# convergence pins moved to a new recording at 04:12Z, the revert's own run #3951 failed the same way, and the specs went
+# green on corpus allowlists (3f736c86b8). Main #3353 (2026-12-05, 88e17b2fe7) and #2897 (2026-11-25, c0b9ce60f6) were
+# the same shape: three of the four blame reverts since 2026-11-25 were relanded. Every boundary, the parent included,
+# is now judged by a CI probe (blame_probe_start); a red no probe repeats is undetermined: the normal fixer, no revert.
 
 
 def blame_apply(b, i, v):
@@ -159,23 +155,15 @@ def blame_step(store: Any, it: dict[str, Any], repo: Any, o_r: Any, t: float, *,
 
 
 def _blame_search(store: Any, it: Any, repo: Any, o_r: Any, t: Any, b: Any, *, inbox: InboxSink) -> Any:
-    """The search from boundary to boundary: each one a stored run decides (blame_free), else a CI probe is started (the
-    step's lines) or the search ends (blame_finish)."""
-    d = it["data"]
-    while True:
-        i = blame_next(b)
-        if i is None:
-            return blame_finish(store, it, b, None, t, inbox=inbox)
-        v = blame_free(o_r, d, b, i, b.get("runs"))
-        if v:
-            b, why = blame_apply(b, i, v)
-            if why:
-                return blame_finish(store, it, b, why, t, inbox=inbox)
-            continue
-        why = _blame_unprobeable(d, b, i)
-        if why:
-            return blame_finish(store, it, b, why, t, inbox=inbox)
-        return _blame_probe_line(store, it, repo, o_r, b, i)
+    """The search from boundary to boundary: each one a CI probe judges (the step's lines), or the search ends
+    (blame_finish)."""
+    i = blame_next(b)
+    if i is None:
+        return blame_finish(store, it, b, None, t, inbox=inbox)
+    why = _blame_unprobeable(it["data"], b, i)
+    if why:
+        return blame_finish(store, it, b, why, t, inbox=inbox)
+    return _blame_probe_line(store, it, repo, o_r, b, i)
 
 
 def _blame_unprobeable(d: Any, b: Any, i: Any) -> Any:
@@ -187,7 +175,8 @@ def _blame_unprobeable(d: Any, b: Any, i: Any) -> Any:
         return None
     if b.get("kind") is None:
         return "no CI check repeats this red on another commit (a convergence leg's pinned pair rotates nightly)"
-    return f"no decided {d.get('workflow')} run on {blame_boundary(b, i)[:10]}"
+    return (f"no CI check re-runs {blame_boundary(b, i)[:10]} beside the red (a {d.get('workflow')} run before it "
+            "judged older inputs): the culprit is undetermined")
 
 
 def _blame_probe_line(store: Any, it: Any, repo: Any, o_r: Any, b: Any, i: Any) -> Any:

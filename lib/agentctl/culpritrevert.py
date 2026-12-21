@@ -68,13 +68,35 @@ def blame_revert_commit(wt, u, b, g, rec, num):
     return None
 
 
-def blame_reland(o_r, repo, u, b):
-    """The revert did not clear the red, so the culprit was wrong: its revert reverted (`Relands-Change:`), landed by
-    `agentctl land` (no Fixes-Red: a production change, it lands at the next green). {ok, msg, worktree, at}."""
+def revert_landed(b: dict[str, Any]) -> str | None:
+    """The sha of the blame's revert as it landed on main (else as it was committed), or None."""
     revert = b.get("revert") or {}
-    rv = revert.get("landed") or revert.get("sha")
-    num = u["run"].get("number")
+    return revert.get("landed") or revert.get("sha")
+
+
+def reland_message(body: str, b: dict[str, Any], workflow: str, line: str, files: list[str]) -> str:
+    """The reland's commit message: git's revert-of-the-revert body, then why the blame is DISPROVEN -- the blamed run,
+    the revert's own run that failed with the same red key (its first error line), the files the reland restores."""
     g = blame_culprit(b) or {}
+    rv = str(revert_landed(b))
+    blamed = (b.get("run") or {}).get("number")
+    by = (b.get("refuted_by") or {}).get("number")
+    return (f"{body}\n\nagentctl blame DISPROVEN: {workflow} #{blamed} was blamed on {blame_change_name(g)}; its revert "
+            f"{rv[:10]} ran in {workflow} #{by} and failed the same way ({line[:160]!r}), so {blame_change_name(g)} "
+            f"was not its culprit. Relanded: the revert of {rv[:10]} and no other change ({len(files)} file(s)).\n\n"
+            f"Rework-Of: {rv[:10]}\nRelands-Change: {g.get('change') or (g.get('commits') or ['?'])[0]}\n"
+            "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\n")
+
+
+def blame_reland(o_r: str, repo: str, pic: dict[str, Any], b: dict[str, Any]) -> dict[str, Any]:
+    """A DISPROVEN BLAME UNDOES ITSELF (2026-12-21, the owner): its revert's own run failed with the red's key, so the
+    culprit was wrong -- the revert is reverted (`git revert`, no other change: `Rework-Of:` and `Relands-Change:`),
+    landed by `agentctl land` (no Fixes-Red: a production change, it lands at the next green). No foreign-file cap is
+    raised: the reland's `This reverts commit <revert>.` line is prepush-check's revert exemption for exactly the
+    revert's files (reverted_commits). {ok, msg, worktree, at, files}; a reland that does not apply is aborted (ok
+    False) and the red stays with its fixer."""
+    rv = revert_landed(b)
+    num = (pic.get("run") or {}).get("number")
     if not rv:
         return {"ok": False, "at": ts(), "msg": "no landed revert to undo"}
     wt, why = fresh_worktree(repo, "reland", num)
@@ -84,9 +106,11 @@ def blame_reland(o_r, repo, u, b):
     if r.returncode != 0:
         git(wt, "revert", "--abort", check=False)
         return {"ok": False, "at": ts(), "worktree": wt, "msg": f"the revert {rv[:10]} cannot be undone ({(r.stderr or r.stdout).strip()[:160]})"}
+    files = git(wt, "show", "--name-only", "--format=", "HEAD").split()
     body = git(wt, "log", "-1", "--format=%B").strip()
-    git(wt, *NO_SIGN, "commit", "--amend", "-q", "-m", f"{body}\n\nagentctl blame: reverting {rv[:10]} did not clear {u['workflow']} "
-        f"#{num}: {blame_change_name(g)} was not its culprit, so it is relanded.\n\nRelands-Change: "
-        f"{g.get('change') or (g.get('commits') or ['?'])[0]}\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\n")
+    msg = reland_message(body, b, str(pic.get("workflow")), str(pic.get("line") or ""), files)
+    git(wt, *NO_SIGN, "commit", "--amend", "-q", "-m", msg)
     pid = spawn_land(wt, fixer_env(o_r, num), reds_dir(f"reland-{num}.log"))
-    return {"ok": True, "at": ts(), "worktree": wt, "msg": f"relanding {blame_change_name(g)} (reverting {rv[:10]}) from {wt} (pid {pid})"}
+    return {"ok": True, "at": ts(), "worktree": wt, "files": len(files),
+            "msg": f"relanding {blame_change_name(blame_culprit(b) or {})} (reverting {rv[:10]}, {len(files)} file(s)) "
+                   f"from {wt} (pid {pid})"}

@@ -396,7 +396,6 @@ class BlameStepTest(unittest.TestCase):
             counter[0] += 1
             return None if counter[0] > 3 or rng.random() < 0.2 else counter[0]
         case.fake("blame_next", nxt)
-        case.fake("blame_free", lambda rng, o_r, d_, b_, i, runs: rng.choice([None, None, {"verdict": "pass"}]))
         case.fake("blame_boundary", lambda rng, b_, i: "c" * 12 + str(i))
         case.fake("blame_probe_start", lambda rng, repo, o_r, d_, b_, i: {"boundary": i, "pid": 9})
         case.fake("red_what", lambda rng, d_: "RED w")

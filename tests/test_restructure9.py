@@ -298,7 +298,6 @@ class RedSpawnTest(unittest.TestCase):
         fixed_time(case)
         case.fake("red_repo_note", lambda rng, o_r, run: "note")
         case.fake("lander_spawn", lambda rng, *a, inbox=None: (True, "lander spawned"))
-        case.fake("blame_reland", lambda rng, o_r, repo, u, b: {"ok": rng.random() < 0.5, "msg": "relanded"})
         case.fake("inbox_write", lambda rng, *a, **k: None)
         case.fake("blame_note", lambda rng, b: "bn")
         case.fake("red_revert", lambda rng, o_r, repo, u, culprit: (rng.random() < 0.5, "reverted"))

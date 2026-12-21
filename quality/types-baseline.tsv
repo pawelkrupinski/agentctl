@@ -26,7 +26,7 @@ pyright-errors	batchrounds	17
 pyright-errors	batchrun	45
 pyright-errors	batchtree	41
 pyright-errors	beats	2
-pyright-errors	blame	36
+pyright-errors	blame	26
 pyright-errors	blameopen	23
 pyright-errors	blameprobe	18
 pyright-errors	blamerecords	8
@@ -62,7 +62,7 @@ pyright-errors	conflicts	73
 pyright-errors	core	3
 pyright-errors	culpritfix	12
 pyright-errors	culpritnote	4
-pyright-errors	culpritrevert	29
+pyright-errors	culpritrevert	21
 pyright-errors	dispatchcmd	7
 pyright-errors	dispatchinputs	11
 pyright-errors	dispatchrecords	36

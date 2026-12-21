@@ -8,7 +8,7 @@ from agentctl.ownerleases import family_owned
 from agentctl.redunits import KIND_ORDER
 from agentctl.repodispatchoff import repo_dispatch_off
 from agentctl.redqueuefamily import red_queue_family
-from agentctl.offerspawn import spawn_offer
+from agentctl.offerspawn import reland_first, spawn_offer
 from agentctl.offerwaits import offer_undispatchable_why, offer_waits_why
 from agentctl.offerfamily import join_family_fixer, offer_family_holder, offer_for_owner, offer_says
 from agentctl.ports import InboxSink
@@ -39,6 +39,10 @@ def dispatch_offer(store: Any, o_r: str, repo: str | None, t: float, off: Any, o
     if repo_dispatch_off(store, red_repo_of(pic)):  # its repo's dispatch is off (the owner's): never dispatched
         store.offer_reason(off["id"], f"dispatch off for {red_repo_of(pic)} (owner)")
         return
+    # ANOTHER WATCHED REPO'S RED: its fixer works in that repo's clone on this machine (red-repos.json `clone`)
+    po = pic.get("repo") or o_r
+    prepo = repo if po == o_r else red_repo_clone(po)
+    pic = reland_first(store, off, po, prepo, inbox=inbox)
     fam = red_queue_family(pic)
     owned = family_owned(fam) and off["tier"] not in ("revert", "author", "lander", "blame")
     if owned and offer_for_owner(store, off, pic, fam, t, acts):
@@ -51,9 +55,6 @@ def dispatch_offer(store: Any, o_r: str, repo: str | None, t: float, off: Any, o
     if why:
         offer_says(store, off, why)
         return
-    # ANOTHER WATCHED REPO'S RED: its fixer works in that repo's clone on this machine (red-repos.json `clone`)
-    po = pic.get("repo") or o_r
-    prepo = repo if po == o_r else red_repo_clone(po)
     why = offer_undispatchable_why(po, prepo, po != o_r)
     if why:
         offer_says(store, off, why)

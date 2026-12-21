@@ -96,9 +96,9 @@ def is_drift_job(name):
 
 def blame_kind(o_r, d):
     """How a boundary is judged on CI: `drift` (the convergence drift rows, re-run with the red run's own seeds),
-    `checks` (movies: the boundary's tree through precommit-check.yml), `run` (only a decided run of the workflow on that
-    very commit), or None (no CI check repeats this red: a convergence leg other than drift, whose pinned pair rotates
-    nightly)."""
+    `checks` (movies: the boundary's tree through precommit-check.yml), `run` (another repo: no CI probe, so its
+    culprit is undetermined -- a decided run before the red judged older inputs, blame.py), or None (no CI check
+    repeats this red: a convergence leg other than drift, whose pinned pair rotates nightly)."""
     jobs = [str(j) for j in d.get("jobs") or [d.get("job")] if j]
     if d.get("workflow") in CONVERGENCE_FLOWS:
         return "drift" if jobs and all(is_drift_job(j) for j in jobs) else None
@@ -228,7 +228,7 @@ def blame_open(store, repo, o_r, ob, t):
     """The red's culprit search, opened with the red (`blame` in its data): {state: none|probing, ...}."""
     try:
         blame_eligible(repo, ob)
-        decided, streak, green = streak_boundary(ob)
+        _decided, streak, green = streak_boundary(ob)
         first = streak[-1]
         base, head = green.get("headSha"), first.get("headSha")
         blame_range(repo, base, head)
@@ -237,7 +237,6 @@ def blame_open(store, repo, o_r, ob, t):
         return {"state": "none", "why": str(why)}
     return {"state": "probing", "base": base, "head": head, "groups": groups, "lo": None, "hi": len(groups),
             "probes": [], "kind": blame_kind(o_r, ob), "since": t,
-            "runs": [{k: r.get(k) for k in ("number", "headSha", "status", "conclusion")} for r in decided[:30]],
             "run": {"number": first.get("number"), "databaseId": first.get("databaseId")},
             "hint": blame_hint(repo, groups, ob)}
 

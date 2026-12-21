@@ -4,7 +4,7 @@
 from typing import Any
 from agentctl.lander import blame_change_name, blame_decision, lander_name
 from agentctl.redrecord import red_what
-from agentctl.fixerdispatchlog import dispatch_log
+from agentctl.fixerdispatchlog import dispatch_log, red_dispatch_log
 from agentctl.culpritrevert import blame_culprit, blame_revert
 from agentctl.landerrevival import lander_revive
 from agentctl.landerfallback import note_lander_tried, lander_fallback
@@ -49,15 +49,20 @@ def lander_spawn(store, o_r, repo, off, took, u, *, inbox: InboxSink):
     return lander_fallback(store, o_r, repo, off, took, u, b, f"revert failed ({rv['msg'][:120]})", inbox=inbox)
 
 
-def reland_before_fixer(store: Any, o_r: str, repo: str, off: dict[str, Any], u: dict[str, Any], *, inbox: InboxSink) -> dict[str, Any]:
-    """The red's blame; when its revert was refuted, the change relanded first (recorded on the red and in the inbox)."""
+def reland_disproven(store: Any, o_r: str, repo: str, off: dict[str, Any], *, inbox: InboxSink) -> dict[str, Any]:
+    """The offered red's blame; when it is DISPROVEN (its revert refuted) and not relanded yet, the change relanded first
+    -- whoever takes the red next, a fixer or its family's owner (2026-12-21: Main #3949's refuted revert was never
+    relanded because only a fixer of the red's own did it, and an owned family's red never starts one) -- recorded on
+    the red, in the inbox and in reds/dispatch.log."""
     pic = off["picture"]
-    b = pic.get("blame") or {}
-    if not (b.get("reland_due") and not b.get("reland")):
-        return b
-    rl = blame_reland(o_r, repo, u, b)
     it_ = store.item("red", off["item"].split(":", 1)[1])
+    b = (it_["data"] if it_ else pic).get("blame") or {}  # the red's own, not the offer's picture: a waiting offer is
+    if not (b.get("reland_due") and not b.get("reland")):  # passed every tick, and a reland is made once
+        return b
+    rl = blame_reland(o_r, repo, pic, b)
     if it_:
         store.update_item("red", it_["id"], it_["version"], {"blame": dict(b, reland=rl)})
-    inbox.write("red", f"RED RELAND: {red_what(pic)}: {rl['msg']}", [], [], 0 if rl.get("ok") else 1)
+    line = f"RED RELAND: {red_what(pic)}: blame DISPROVEN: {rl['msg']}"
+    inbox.write("red", line, [line], [], 0 if rl.get("ok") else 1)
+    red_dispatch_log(pic, line)
     return dict(b, reland=rl)
