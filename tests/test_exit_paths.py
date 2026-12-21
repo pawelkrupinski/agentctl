@@ -87,8 +87,10 @@ class ExitGuardSignalTest(Base):
             try:
                 with A.exit_guard(), A.WorktreeGuard({self.r.path!r}):
                     A.git({self.r.path!r}, "rebase", {main!r}, check=False)
-                    open({mark!r}, "w").write("x")
-                    time.sleep(60)
+                    with open({mark!r}, "w") as f:  # closed HERE: a signal during an unnamed file's close ran the
+                        f.write("x")                # handler in its finalizer, which swallowed Interrupted (red 480)
+                    for _ in range(600):  # short sleeps: a signal pending just before a sleep's syscall is taken
+                        time.sleep(0.1)   # at the next turn, never after a whole minute
             except A.Interrupted as e:
                 print("INTERRUPTED", e); sys.exit(130)
         """)
