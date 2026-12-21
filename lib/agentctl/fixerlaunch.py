@@ -28,7 +28,8 @@ class FixerLaunch:
         u = {"workflow": rec["workflow"], "job": rec.get("job"), "jobs": rec.get("jobs"), "kind": rec.get("kind") or "test",
              "line": rec.get("line"), "flake": rec.get("flake"), "diagnosis": rec.get("diagnosis"),
              "orphan": rec.get("orphan"), "refuted": rec.get("refuted"), "predicts": rec.get("predicts"),
-             "prior_work": rec.get("prior_work"), "run": {"number": rec["run"], "databaseId": rec.get("run_id")},
+             "prior_work": rec.get("prior_work"), "repo_note": rec.get("repo_note"), "old_note": rec.get("old_note"),
+             "run": {"number": rec["run"], "databaseId": rec.get("run_id"), "headSha": rec.get("head_sha")},
              "repo": rec.get("repo"), "blame_note": rec.get("blame_note"), "lander": rec.get("lander"),
              "decision": rec.get("decision"), "record": self.record.path}
         prompt = fixer_prompt(u, wt, sync_brief(), fixer_rollover(self.st, rec))  # its resumed session past its context: fresh

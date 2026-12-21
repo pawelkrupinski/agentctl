@@ -25,6 +25,10 @@ def dispatch_record(u: Any, num: Any, why: Any, resume: Any, cont: Any, effort: 
             "effort": effort, "refuted": u.get("refuted") or [], "predicts": u.get("predicts"), "orphan": u.get("orphan"),
             "extra_leases": [{"name": x["name"], "epoch": x["epoch"]} for x in extra], "prior_work": u.get("prior_work"),
             "blame_note": u.get("blame_note"), "lander": u.get("lander"), "decision": u.get("decision"),
+            # THE PROMPT'S FACTS SURVIVE THE RECORD (red 480, 2026-12-06): FixerLaunch prompts the fixer from this
+            # record alone, so every fact of u its prompt reads is kept -- the repo's own rules (agentctl's: push with
+            # selfpush, never `agentctl land`; they reached none of its fixers), an old run's note, the run's head
+            "repo_note": u.get("repo_note"), "old_note": u.get("old_note"), "head_sha": u["run"].get("headSha"),
             "launch_cwd": resume.get("launch_cwd")}
 
 

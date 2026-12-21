@@ -353,6 +353,41 @@ class BriefTest(RedReposBase):
         self.assertGreater(task.index("REPO RULES"), task.index("land it with"), "the override comes after")
         self.assertEqual(A.red_repo_note(CORE, {"databaseId": 1}, lambda *a: self.fail("no note: no log read")), "")
 
+    def test_the_launched_fixer_is_prompted_with_every_fact_its_dispatch_read(self):
+        # RED 480 (2026-12-06): the wrapper launches the fixer's session from its RECORD (FixerLaunch), and the record
+        # kept no repo_note: agentctl's REPO RULES (push with selfpush, never `agentctl land`) reached none of its
+        # fixers -- five of red 480's ran agentctl's whole pre-push hook under land's two 45-min caps and none landed --
+        # nor a red's old_note, nor its run's head (the REGRESSION text)
+        with open(os.path.join(os.path.dirname(A.TOOL_PATH), "red-repos.json")) as f:
+            tracked = json.load(f)
+        with open(self.repos_file, "w") as f:
+            json.dump({"repos": [r for r in tracked["repos"] if r["repo"] in (MOVIES, AGENTCTL)]}, f)
+        A._red_repos_cache.clear()
+        log = "suite\tstep\tFAIL: test_exit_paths.ExitGuardSignalTest.test_x\nsuite\tstep\tseed: 974263767\n"
+        note = A.red_repo_note(AGENTCTL, {"databaseId": 77}, lambda o_r, rid: log)
+        d = os.path.realpath(self.tmp.name)
+        path = os.path.join(d, "fixer.json")
+        saved = A.red_repo_note
+        A.red_repo_note = lambda o_r, run: note  # the run's log is read at dispatch, once (here: no gh)
+        try:
+            for line in ("##[error]Process completed with exit code 1.", "REGRESSION, not an order dependence: x"):
+                with self.subTest(line=line):
+                    pic = {"workflow": "tests", "job": "suite (1, 3.14)", "kind": "test", "line": line,
+                           "key": "8c27768e4f2a", "repo": AGENTCTL, "old_note": "its newest run is 9 days old",
+                           "run": {"number": 480, "databaseId": 77, "headSha": "a1de109d265e0d01a349"}}
+                    u = A._spawn_facts(AGENTCTL, pic, [])
+                    A.write_json(path, A.dispatch_record(u, 480, "tier fresh", None, None, None, "red/8c27768e4f2a",
+                                                         {"epoch": 1}, [], d, "", "/wt"))
+                    argv, _env = A.FixerLaunch(A.FixerRecord(path), self.st, {}).command()
+                    prompt = argv[argv.index("--bg") + 1]
+                    self.assertIn(f"REPO RULES ({AGENTCTL}), overriding any `land` above: {note}", prompt)
+                    self.assertIn("python3 devtools/selfpush.py", prompt)
+                    self.assertIn("its newest run is 9 days old", prompt)
+                    self.assertEqual(prompt, A.fixer_prompt(dict(u, record=path), "/wt", A.sync_brief()),
+                                     "the launched prompt is the one the dispatch's own facts make")
+        finally:
+            A.red_repo_note = saved
+
     def test_the_brief_filter_keeps_text_after_the_last_section(self):
         text = "# B\nintro\n## Per-repo rules\n### REPO a/a\nA rules\n### REPO b/b\nB rules\n## Tail\ntail text\n"
         self.assertEqual(A.fixer_brief_for(text, "a/a"),
