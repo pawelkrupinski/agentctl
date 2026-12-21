@@ -12,7 +12,8 @@ such row measures none of them. Pure: each measure takes the sources as text; no
                                (default: every file read is held; the others are reported, never gated)
       generated-start=<regex> generated-end=<regex>   (swift, kotlin) a block from a line matching the start to the next line
                                matching the end is data: its lines count toward no file's length, its tokens toward no clone
-      areas=<path>             (js) the areas file naming the production JS/TS (js_quality.py)
+      areas=<path>             (js) the areas file naming the production JS/TS (js_quality.py); a scoped one (kinds production and
+                               report, `!glob`, `alias` rows) also serves a Svelte repository
       extra-rows=<command>     (js) a command run from the checkout's root whose stdout is more `kind<TAB>key<TAB>value` rows
                                (families, inline scripts: what this library does not measure)"""
 from __future__ import annotations
@@ -32,7 +33,7 @@ FILE_LANGUAGES = MOBILE + DECLARATIVE
 LANGUAGES = config.QUALITY_LANGUAGES
 SUFFIXES: Dict[str, Tuple[str, ...]] = {
     "swift": (".swift",), "kotlin": (".kt", ".kts"), "nix": (".nix",), "terraform": (".tf",), "twirl": (".scala.html",),
-    "js": (".js", ".mjs", ".cjs", ".ts", ".mts", ".cts", ".jsx", ".tsx"),
+    "js": (".js", ".mjs", ".cjs", ".ts", ".mts", ".cts", ".jsx", ".tsx", ".svelte"),
 }
 
 

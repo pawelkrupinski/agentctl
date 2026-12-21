@@ -1,0 +1,8 @@
+{
+  "name": "ratchets-pyright",
+  "private": true,
+  "description": "The strict-pyright debt gate's pinned type checker (python/ratchets/py_types.py): installed by npm ci outside the checkout.",
+  "devDependencies": {
+    "pyright": "1.1.414"
+  }
+}

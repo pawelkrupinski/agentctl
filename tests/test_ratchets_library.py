@@ -30,6 +30,7 @@ class VendoredLibraryTest(unittest.TestCase):
         self.assertRegex(meta["commit"], r"^[0-9a-f]{40}$")
         self.assertIn("python/ratchets/baseline_ratchet.py", digests)
         self.assertIn("defaults/design-rules.defaults.tsv", digests)
+        self.assertIn("node/pyright/package-lock.json", digests)  # the pinned pyright the types gate installs
 
     def test_an_edited_an_added_and_a_missing_file_are_each_a_problem(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -54,7 +55,9 @@ class VendoredLibraryTest(unittest.TestCase):
             library, root = os.path.join(tmp, "library"), os.path.join(tmp, "consumer")
             os.makedirs(os.path.join(library, "python", "ratchets"))
             os.makedirs(os.path.join(library, "defaults"))
-            for rel, text in (("python/ratchets/__init__.py", ""), ("python/ratchets/a.py", "a = 1\n"), ("defaults/d.tsv", "limit\n"), ("LICENSE", "MIT\n")):
+            os.makedirs(os.path.join(library, "node", "pyright"))
+            for rel, text in (("python/ratchets/__init__.py", ""), ("python/ratchets/a.py", "a = 1\n"), ("defaults/d.tsv", "limit\n"),
+                              ("node/pyright/package.json", "{}\n"), ("LICENSE", "MIT\n")):
                 with open(os.path.join(library, rel), "w") as f:
                     f.write(text)
             git = lambda *a: subprocess.run(["git", "-C", library, *a], capture_output=True, text=True, check=True).stdout.strip()
@@ -63,7 +66,7 @@ class VendoredLibraryTest(unittest.TestCase):
             git("commit", "-qm", "release")
             git("tag", "v1.2.3")
             os.makedirs(root)
-            self.assertEqual(4, ratchetslib.sync(root, library, "v1.2.3"))
+            self.assertEqual(5, ratchetslib.sync(root, library, "v1.2.3"))
             self.assertEqual([], ratchetslib.problems(root))
             meta, _ = ratchetslib.read_table(root)
             self.assertEqual((git("rev-parse", "v1.2.3"), "v1.2.3"), (meta["commit"], meta["tag"]))

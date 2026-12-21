@@ -3,9 +3,10 @@ consumer's checkout (a disposable one: `updates` copies it, `verdicts` judges ra
 
   rows      --before DIR --after DIR [--expected expected-diff.tsv] [--ignore-scanned]
             the measured TSVs a consumer's code wrote into DIR and the library wrote into the other
-  verdicts  --before CMD --after CMD [--branch REF] [--count N] [--fixtures FILE] [--min-ranges N]
+  verdicts  --before CMD --after CMD [--branch REF] [--count N] [--fixtures FILE] [--min-ranges N] [--jobs N]
             each command run, with `{range}` replaced by `SHA^..SHA`, over the newest N first-parent commits of REF (default
-            origin/main, 200) and over each fixture row (`name<TAB>range<TAB>refused|held`)
+            origin/main, 200) and over each fixture row (`name<TAB>range<TAB>refused|held`); `--jobs` calls at a time (default
+            1), for a judge that measures the whole tree on every call
   updates   --before CMD --after CMD --file BASELINE...
             each command run in its own copy of the checkout; the named baseline files must come out byte-identical
 
@@ -16,6 +17,7 @@ import argparse
 import os
 import shlex
 import sys
+from concurrent.futures import ThreadPoolExecutor
 from typing import Dict, List, Mapping, Optional, Sequence
 
 from ratchets import parity, tool_git, tool_process
@@ -74,13 +76,27 @@ def verdicts(judges: Judges, repo: tool_git.GitRepo, args: argparse.Namespace, f
         print(f"parity verdicts: {args.branch} has {len(landed)} landed ranges, fewer than {args.min_ranges}")
         return 2
     named = {**landed, **{f.name: f.range for f in fixtures}}
-    before = {name: judges.verdict(args.before, rng) for name, rng in named.items()}
+    before = judged(judges, args.before, named, args.jobs)
     vacuous = vacuity(fixtures, before)
     if vacuous:
         print("\n".join(vacuous))
         return 2
-    after = {name: judges.verdict(args.after, rng) for name, rng in named.items()}
+    after = judged(judges, args.after, named, args.jobs)
     return report([str(m) for m in parity.mismatches(before, after)], f"{len(landed)} ranges, {len(fixtures)} fixtures")
+
+
+def judged(judges: Judges, template: str, named: Mapping[str, str], jobs: int) -> Dict[str, Verdict]:
+    """`template`'s verdict over every named range, `jobs` calls at a time (each call is a process of its own, sharing nothing
+    with the others), by name in `named`'s order."""
+    with ThreadPoolExecutor(max_workers=jobs) as pool:
+        return dict(zip(named, pool.map(lambda rng: judges.verdict(template, rng), named.values())))
+
+
+def positive(text: str) -> int:
+    value = int(text)
+    if value < 1:
+        raise argparse.ArgumentTypeError(f"{text}: at least 1")
+    return value
 
 
 def vacuity(fixtures: Sequence[parity.Fixture], before: Mapping[str, Verdict]) -> List[str]:
@@ -125,6 +141,7 @@ def parser() -> argparse.ArgumentParser:
     v.add_argument("--count", type=int, default=DEFAULT_COUNT)
     v.add_argument("--min-ranges", type=int, default=DEFAULT_MIN_RANGES)
     v.add_argument("--fixtures")
+    v.add_argument("--jobs", type=positive, default=1)
     sub.choices["updates"].add_argument("--file", action="append", required=True)
     return top
 

@@ -68,6 +68,7 @@ class Spec:
     exceptions: str = ""                      # the exception table whose dated rows hold a key instead of the baseline
     exception_owns: Callable[[str], bool] = lambda key: True  # whether a table row's key is this spec's language's
     trailer_prefix: Tuple[Tuple[str, str], ...] = ()  # (trailer, prefix): only a value starting so counts (`Coupling`, `split of`)
+    held_everywhere: Tuple[str, ...] = ()     # kinds held wherever their key lies, `held` aside (a family's rows, tests included)
 
     def read(self, text: str) -> "Rows":
         """The rows of a baseline's (or a measure's) text, each value read by the spec's `number`."""
@@ -114,8 +115,13 @@ def gated(spec: Spec, key: str) -> bool:
     return any(spec.held(p) for p in key.split("|"))
 
 
+def held_row(spec: Spec, kind: str, key: str) -> bool:
+    """Whether a row of `kind` is held: its kind is held wherever it lies, or one of its key's files (or directories) is."""
+    return kind in spec.held_everywhere or gated(spec, key)
+
+
 def of_kind(spec: Spec, rows: Rows, kind: str) -> Dict[str, float]:
-    return {key: value for (k, key), value in rows.items() if k == kind and gated(spec, key)}
+    return {key: value for (k, key), value in rows.items() if k == kind and held_row(spec, kind, key)}
 
 
 def limit_of(rows: Rows, kind: str) -> float:
@@ -340,7 +346,7 @@ def say_lines(title: str, lines: List[str], hint: str) -> bool:
 
 def excepted_split(spec: Spec, current: Rows, table: str) -> Tuple[Rows, List[str]]:
     """(the measured rows the baseline holds, the limit refusals of the exception table's `table` text): `current` whole without one."""
-    return coupling_reasons.kept_split(current, table, lambda kind, key: kind in spec.kinds and gated(spec, key) and spec.exception_owns(key))
+    return coupling_reasons.kept_split(current, table, lambda kind, key: kind in spec.kinds and held_row(spec, kind, key) and spec.exception_owns(key))
 
 
 def check(spec: Spec, measured: Rows, ranges: List[str], checkout: Checkout) -> bool:

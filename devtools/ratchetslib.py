@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """devtools/ratchetslib.py: the shared ratchets library (github.com/pawelkrupinski/ratchets), vendored at a release tag.
 
-  python3 devtools/ratchetslib.py sync TAG [--library DIR]   replace vendor/ratchets with TAG's python/ratchets, defaults/ and
+  python3 devtools/ratchetslib.py sync TAG [--library DIR]   replace vendor/ratchets with TAG's python/ratchets, node/pyright, defaults/ and
                                                              LICENSE (`git archive` of a checkout of the library: DIR, default
                                                              $RATCHETS_LIBRARY or ~/projects/ratchets) and record the tag, its
                                                              commit and every file's sha256 in vendor/ratchets/VENDORED.tsv
@@ -30,7 +30,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 VENDOR = os.path.join("vendor", "ratchets")
 TABLE = os.path.join(VENDOR, "VENDORED.tsv")
-PATHS = ("python/ratchets", "defaults", "LICENSE")
+PATHS = ("python/ratchets", "node/pyright", "defaults", "LICENSE")
 TAG = re.compile(r"^v\d+\.\d+\.\d+$")
 IGNORED = ("__pycache__",)
 

@@ -71,6 +71,12 @@ SETTINGS: Dict[str, str] = {
     "quality-unadmitted": QUALITY_UNADMITTED,    # the quality gate's kinds no trailer admits a rise of: space-separated, `none` for none
     "design-unadmitted": DESIGN_UNADMITTED,      # the design gate's kinds no trailer admits a rise of: space-separated, `none` for none
     "quality-language-unadmitted": "all",        # the swift/kotlin/nix/terraform/twirl/js gates' kinds no trailer admits a rise of: `all`, `none` or kinds
+    "pyright-baseline": "quality/types-baseline.tsv",  # the strict typing gate's frozen rows (py_types)
+    "pyright-config": "pyrightconfig.json",      # the strict pyright config the typing gate runs under (its python version, extra paths, warn-list)
+    "pyright-roots": ".",                        # space-separated path prefixes of the tracked Python the typing gate measures (`.`: every one)
+    "pyright-key": "file",                       # a row's key: `file` (the path) or `module` (the file's name without `.py`)
+    "pyright-debt-kind": "pyright",              # the kind name of annotation debt rows (the other kind is always `pyright-other`)
+    "pyright-trailer": "",                       # the trailer that admits a rise of annotation debt: none by default (no trailer admits one)
     "lizard-version": "",                        # the one lizard version the swift and kotlin measures run under (empty: any)
 }
 DESIGN_LANGUAGES = ("scala", "py", "js", "swift", "kotlin")

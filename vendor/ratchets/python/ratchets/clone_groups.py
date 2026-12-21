@@ -5,7 +5,7 @@ group; a group's tokens are its longest copy's."""
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Dict, List, Sequence, Set, Tuple
+from typing import Dict, List, Sequence, Set, Tuple, Union
 
 MIN_TOKENS = 50
 MAX_SITES = 12  # a window repeated more often (a table's rows) is compared among its first MAX_SITES sites only
@@ -16,6 +16,8 @@ class Copy:
     file: str
     start: int  # first line
     end: int    # last line
+    start_column: int = 0  # where its first token starts and its last one ends, for tokens that carry columns
+    end_column: int = 0
 
 
 @dataclass(frozen=True)
@@ -24,7 +26,8 @@ class Group:
     copies: Tuple[Copy, ...]
 
 
-Token = Tuple[str, int]  # its text and its line
+# a token: its text and its line, optionally then the columns it starts and ends at (a copy then knows where it starts and ends)
+Token = Union[Tuple[str, int], Tuple[str, int, int, int]]
 Row = Tuple[str, str, float]  # a ratchet row: kind, key, value
 Site = Tuple[int, int]   # (file index, token index)
 
@@ -67,7 +70,10 @@ def runs(pairs: Set[Tuple[Site, Site]], least: int = MIN_TOKENS) -> List[Tuple[S
 
 def copy_of(names: Sequence[str], files: Sequence[List[Token]], site: Site, length: int) -> Copy:
     toks = files[site[0]]
-    return Copy(file=names[site[0]], start=toks[site[1]][1], end=toks[site[1] + length - 1][1])
+    first, last = toks[site[1]], toks[site[1] + length - 1]
+    if len(first) > 3:
+        return Copy(names[site[0]], first[1], last[1], first[2], last[3])
+    return Copy(file=names[site[0]], start=first[1], end=last[1])
 
 
 def find_root(parent: Dict[Copy, Copy], c: Copy) -> Copy:
