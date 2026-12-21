@@ -300,7 +300,7 @@ effect	lib/agentctl/worktreefree.py:files	2
 effect	lib/agentctl/worktreelife.py:files	8
 effect	lib/agentctl/worktrees.py:files	8
 effect	quality/tools.py	1
-effect	quality/tools.py:files	11
+effect	quality/tools.py:files	6
 effect	quality/tools.py:network	1
 state	lib/agentctl/allowedpaths.py	1
 state	lib/agentctl/clock.py	1

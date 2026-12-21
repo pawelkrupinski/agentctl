@@ -1,6 +1,6 @@
 """THE DESIGN REFUSALS FAIL CLOSED, proved by mutation (the movies repository's design_check_mutation_test.py model): each
 mutant is the checkout's own gate code -- quality/design.py (the inbox locator and name clash refusals), quality/ratchet.py
-(which gates run), quality/types_gate.py (the types spec) -- with ONE rule taken out, and tests/test_design_rules.py must FAIL
+(which gates run) -- with ONE rule taken out, and tests/test_design_rules.py must FAIL
 against every one: a rule whose removal no test notices could silently stop holding. (The rules the library measures are its
 own, mutation-tested there.) A mutant is applied by exact text; one whose text is not in its file exactly once fails this test
 too (the code changed: re-aim the mutant)."""
@@ -19,7 +19,7 @@ MUTANTS = {
     "the inbox locator's names pass": ("quality/design.py", "held.update(n for n in names if n in INBOX_LOCATOR_NAMES or n in cells.get(module, ()))", "pass"),
     "an inbox cell passes": ("quality/design.py", "        held = set(module_inbox_cells(tree))\n", "        held = set()\n"),
     "an inbox locator does not refuse": ("quality/design.py", "if len(locators) > INBOX_LOCATOR_CEILING:", "if False:"),
-    "no types gate": ("quality/ratchet.py", '("types", [*python, os.path.join(HERE, "types_gate.py"), command, *scope])]', "]"),
+    "no types gate": ("quality/ratchet.py", '("types", [*python, "-m", "ratchets.py_types", command, *scope])]', "]"),
     "no tables gate": ("quality/ratchet.py", 'out = [("tables", [*python, "-m", "ratchets.tables", "check", *scope]),\n           ("quality"', 'out = [("quality"'),
     "no agentctl design gate": ("quality/ratchet.py", "    if command == \"check\":\n        out.append", "    if False:\n        out.append"),
     "no trailer lint": ("quality/ratchet.py", 'if command == "check" and ranges:', "if False:"),

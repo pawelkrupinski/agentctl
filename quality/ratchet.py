@@ -21,9 +21,9 @@ A WRAPPER over the shared ratchets library (vendor/ratchets, released at a tag; 
                                             datafanout, unplaced, dircycle -- a rise needs `Naming:` / `Design:` /
                                             `Coupling:` (design-unadmitted none) or a quality/design-exemptions.tsv row
   python3 -m ratchets.trailers lint         over each range: trailers placed in the final block, known keys
-and agentctl's own gates, which the library has no equivalent of:
-  python3 quality/types_gate.py             quality/types-baseline.tsv: strict pyright's annotation debt (`Typing:` for a
+  python3 -m ratchets.py_types              quality/types-baseline.tsv: strict pyright's annotation debt (`Typing:` for a
                                             rise; `pyright-other` has no row, ever)
+and agentctl's own gate, which the library has no equivalent of:
   python3 quality/design.py check           a process-wide inbox writer and a name clash block; no trailer admits one
 
 Each gate runs as its own process from the checkout root, so a failure of one never hides another."""
@@ -50,7 +50,7 @@ def gates(command, ranges, root):
     out = [("tables", [*python, "-m", "ratchets.tables", "check", *scope]),
            ("quality", [*python, "-m", "ratchets.py_quality", command, *scope]),
            ("design", [*python, "-m", "ratchets.design_check", command, *scope]),
-           ("types", [*python, os.path.join(HERE, "types_gate.py"), command, *scope])]
+           ("types", [*python, "-m", "ratchets.py_types", command, *scope])]
     if command == "check":
         out.append(("agentctl design", [*python, os.path.join(HERE, "design.py"), "check", "--root", root, *scope]))
     if command == "check" and ranges:

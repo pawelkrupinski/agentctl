@@ -1,6 +1,9 @@
-# THE TYPES BASELINE (quality/ratchet.py update writes it; hooks/pre-push holds every push to it).
-# strict pyright's annotation debt per module (quality/typecheck.py; `pyright-other`, every other rule, has no row: no trailer admits one), frozen at its value. A row may only fall (update records it); a row added or raised
-# lands only in a commit carrying the kind's trailer (`Typing:`). CLAUDE.md, "The ratchets".
+# THE STRICT TYPING BASELINE (python3 -m ratchets.py_types update writes it; the `ratchets` CI job holds every push to it).
+# Every tracked Python file with strict pyright errors, frozen at today's count:
+#   limit          each kind's limit (0): a file without a row holds none (a limit is never raised)
+#   pyright-errors  <key>, its annotation debt: missing or unknown parameter types, bare generics. Only falls.
+#   pyright-other  <key>, every other error rule: kept at zero, so no row is ever written
+# A row may only fall (update records it, no trailer); `Typing:` admits a `pyright-errors` row added or raised, never a `pyright-other` one; no exceptions row admits either kind.
 limit	pyright-other	0
 limit	pyright-errors	0
 pyright-errors	alertclear	19

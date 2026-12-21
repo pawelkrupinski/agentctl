@@ -22,4 +22,13 @@ table	quality/quality-exceptions.tsv	trailers=Complexity:cognitive,cyclomatic,in
 # Vacuity floors: a measure that read fewer files than this read the wrong tree (exit 2, never a pass).
 floor	quality/py-design-baseline.tsv:python-files	500
 floor	quality/py-quality-baseline.tsv:python-files	500
-drift-exempt	types-baseline.tsv	strict pyright's annotation debt (quality/types_gate.py): measured by pyright, not by a library gate
+drift-exempt	types-baseline.tsv	strict pyright's annotation debt (the library's py_types gate): not wired into a drift check here
+# The strict typing gate (ratchets.py_types): pyright over lib/agentctl under quality/pyrightconfig.json, one row per module (not per file),
+# annotation debt under the kind `pyright-errors`, a rise admitted by `Typing:`; `pyright-other` has no row, ever.
+setting	pyright-baseline	quality/types-baseline.tsv
+setting	pyright-config	quality/pyrightconfig.json
+setting	pyright-roots	lib/agentctl
+setting	pyright-key	module
+setting	pyright-debt-kind	pyright-errors
+setting	pyright-trailer	Typing
+floor	quality/types-baseline.tsv:python-files	500

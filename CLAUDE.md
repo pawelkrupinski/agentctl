@@ -72,15 +72,14 @@ movies model (movies "Code quality ratchets" and "Coupling"), on the SHARED RATC
 - A function is keyed `<file>:<function>` (the library's key), so moving it to another part starts a new row; a new part split off a big
   one starts its own `file-lines` / `fanout` / `cycle` rows. The quality and design rows are held for `lib/agentctl`, `quality/` and `devtools/` (the library's measures replace complexipy and radon, which `quality/tools.lock` still pins: unused, a follow-up to drop).
 - The tools are pinned with hashes in `quality/tools.lock` and installed by `quality/tools.py` into
-  `~/.cache/agentctl-quality/tools-<lock digest>-py<ver>/`, by the hook itself; pyright is movies' pin (its
-  `scripts/py-quality/package.json` and lock, vendored byte-equal in `quality/pyright/`), `npm ci`'d into
-  `~/.cache/agentctl-quality/pyright-<lock digest>/`. ONE TYPE CHECKER for movies and agentctl (the owner, 2026-11-29;
+  `~/.cache/agentctl-quality/tools-<lock digest>-py<ver>/`, by the hook itself; pyright is the shared library's pin (`node/pyright`, vendored in `vendor/ratchets`, `npm ci`'d once per lock into
+  `~/.cache/ratchets/pyright/<lock hash>/`; the gate is `python3 -m ratchets.py_types`, settings `pyright-*` in `ratchets.tsv`). ONE TYPE CHECKER for movies and agentctl (the owner, 2026-11-29;
   the evidence: movies `docs/type-checker-choice.md`): strict pyright under `quality/pyrightconfig.json` (the root's `pyrightconfig.json` extends it, for editors), movies' rule set and
   warn-list (the Unknown{Variable,Argument,Member,Lambda}Type cascade and reportMissingImports are warnings; a row
   counts errors only; `pyright-other` is the engine's `unadmitted` kind, like movies' nosync `sync-use`: no trailer, exemption or `update` admits a row). A tool that cannot be installed blocks
   the push with the fix; it is never skipped. `ratchet.py selftest` (the hook runs it first) seeds a violation of every
-  kind and must see each refused. Measures: `python3 -m ratchets.py_quality` and `ratchets.design_check` (PYTHONPATH `vendor/ratchets/python`), `quality/typecheck.py
-  --errors` (every pyright error, with its module and line).
+  kind and must see each refused. Measures: `python3 -m ratchets.py_quality` and `ratchets.design_check` (PYTHONPATH `vendor/ratchets/python`), `python3 -m ratchets.py_types errors`
+  (every pyright error, with its module and line).
 - REAL MODULES (2026-11-22; `lib/agentctl/__init__.py`): every part is a module importing the standard library and
   the modules before it in `MODULES` (import order, written by `devtools/placemodules.py`), so a part's coupling is the
   modules it imports (a FOUNDATION -- a module importing no module but other foundations, a leaf helper like
@@ -113,7 +112,7 @@ runs agentctl from `git archive` of its mirror (infra `nix/hosts/ci-runner/agent
 the copy: change the library, tag it, sync. Retired by this (2026-12-20, `tests/test_ratchets_library.py` guards their return):
 `devtools/design_rules/`, `devtools/lib/tool_*`, `quality/measure.py`, the shared design-rules rows sync (`SHARED_ROWS`), the
 old `quality/*-baseline.tsv` names. What movies still pins here is the strict pyright's `package.json` and lock
-(`quality/pyright/`, `python3 devtools/vendor.py sync`, the automatic sync `devtools/vendorsync.py` and the `VENDOR_DRIFT` condition: unchanged).
+(`quality/pyright/`, no longer read by any gate since the library's `py_types` brought its own pin (2026-12-21): a follow-up retires it with the sync machinery; `python3 devtools/vendor.py sync`, the automatic sync `devtools/vendorsync.py` and the `VENDOR_DRIFT` condition: unchanged).
 `quality/design.py` is agentctl's own gates over the library's (the inbox-locator and naming-clash refusals),
 `quality/design-rules.tsv` agentctl's rows only (the adapters, distance, layers; the limits, suffixes, abbreviations and idioms are the
 library's defaults), `quality/py-design-baseline.tsv` what is past a rule today, frozen (rows only fall; a rise lands with the kind's trailer, as ever: `ratchets.tsv` sets the library's
