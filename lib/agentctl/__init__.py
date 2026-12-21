@@ -18,7 +18,7 @@ MODULES = ("answer", "exceptionescapes", "sbtcacheprune", "dockerprune", "caches
            "texthash", "percentile", "tokenerrors", "landedtwin", "ghtally", "workflows", "verdict", "claudefiles",
            "treeplace", "allowedpaths", "libproc", "prepushdir", "prepushsweep", "procs", "machine", "notifier",
            "launchd", "sdnotify", "policy", "backfillexact", "eventtrace", "statsrecords", "statsepisodes",
-           "timeline", "checkrows", "networksignatures", "netretry", "classify", "causes", "eventrows", "leasetable",
+           "timeline", "checkrows", "networksignatures", "netretry", "librarytable", "classify", "causes", "eventrows", "leasetable",
            "offers", "backfill", "workflowcron", "fixchange", "entryfiles", "agewords", "runqueue", "gitrepo",
            "trailers", "exceptionhistory", "repos", "buildview", "generated", "paths", "ghapp", "config",
            "fixerrecords", "actors", "live", "jvmreap", "beats", "livestream", "filelog", "waitingdir",

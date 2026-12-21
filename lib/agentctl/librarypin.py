@@ -23,31 +23,16 @@
 import re
 from dataclasses import dataclass
 from enum import Enum
-from typing import Any, Iterable, Protocol
+from typing import Any, Protocol
+
+from agentctl.librarytable import LIBRARIES as LIBRARIES, Library as Library
 
 RED_WAITS_PIN = "waits-pin"
 
 
-@dataclass(frozen=True)
-class Library:
-    """A vendored library: its own checkout (its releases and `bin/ratchets-bump` live there: the fixer's route) and the URL
-    agentctl mirrors it from to read ancestry (librarypingit)."""
-    checkout: str
-    url: str
-    jvm_roots: tuple[str, ...] = ()   # the library's top JVM packages: a stack frame in one is the library's (`at ratchets.bytecode.X`)
-
-
-# vendored library dir name -> the library
-LIBRARIES = {"ratchets": Library("~/projects/ratchets", "https://github.com/pawelkrupinski/ratchets.git", jvm_roots=("ratchets",))}
 # a library named as vendored (`vendor/ratchets/...`, "the vendored ratchets library", "main still vendors ratchets"), as a
 # library ("the ratchets library") or as a verdict's wait (`(library ratchets)`); only a name in LIBRARIES counts
 LIBRARY_WORDS = re.compile(r"\bvendor(?:s|ed|ing)?[ /]([\w.-]+)|\b([\w.-]+) library\b|\(library ([\w.-]+)\)", re.I)
-# A FAILING LOG NAMES THE LIBRARY ITSELF (the owner's A3, 2026-12-21: afc0be1f2e12's log held `at ratchets.bytecode.ExemptionSlackReport$...`
-# while neither its failing line nor the fixer's words said "vendored"): a JVM stack frame in a library's package root, or a
-# Python traceback path under vendor/<library>/. The reading is the log's, marked on the red's key line (library_marked).
-JVM_FRAME = re.compile(r"^\s*(?:\[error\]\s*)?(?:\S+\s+)*?at ((?:[A-Za-z_][\w$]*\.)+[\w$<>]+)\(")
-PY_FRAME = re.compile(r'File "[^"]*/vendor/([\w.-]+)/')
-LIBRARY_MARK = re.compile(r"\s*\(library [\w.-]+\)$")
 VERSION_TAG = re.compile(r"\bv\d+\.\d+\.\d+\b")
 PIN_FILE = "VENDORED.tsv"
 SHORT = 7
@@ -110,27 +95,6 @@ def library_named(*texts: object) -> str | None:
             if name in LIBRARIES:
                 return name
     return None
-
-
-def log_library(lines: Iterable[str]) -> str | None:
-    """The first KNOWN vendored library (LIBRARIES) a failing log's frames are in: a JVM frame whose package starts at one of its
-    `jvm_roots`, or a Python traceback path under `vendor/<library>/`. Anything else -- the consumer's own frames, a command
-    line naming a class, a path that only contains the library's name -- names none."""
-    roots = {root: name for name, lib in LIBRARIES.items() for root in lib.jvm_roots}
-    for line in lines:
-        frame, path = JVM_FRAME.search(line), PY_FRAME.search(line)
-        name = roots.get(frame.group(1).split(".")[0]) if frame else None
-        name = name or (path.group(1).lower() if path and path.group(1).lower() in LIBRARIES else None)
-        if name:
-            return name
-    return None
-
-
-def library_marked(line: str, log: Iterable[str]) -> str:
-    """A red's key line, ` (library <name>)` after it when its log's frames are a vendored library's (once); norm_line takes the
-    mark off again, so the red keeps its key."""
-    library = log_library(log)
-    return f"{line} (library {library})" if library and not LIBRARY_MARK.search(line) else line
 
 
 def red_library(d: dict[str, Any], *texts: object) -> str | None:

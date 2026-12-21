@@ -8,7 +8,6 @@ from typing import Any, Optional
 from agentctl.storeknobs import knob_githubstatus_url
 from agentctl.core import print_error
 from agentctl.workflows import STEP_TIMED_OUT, workflow_jobs
-from agentctl.librarypin import library_marked
 from agentctl.classify import CAPACITY_KIND, RUNNER_LOST_KIND, RUNNER_LOST_LOG, SETUP_STEP, classify_job, job_log_verdict
 from agentctl.runqueue import queue_full
 from agentctl.paths import tilde
@@ -268,7 +267,6 @@ class RunExplanation:
             whole = [l for jn, l in log_entries(self.log) if jn == name]
             kind, why, jl, regression = job_log_verdict(whole, kind, why, jl)
             self.regressions += [name] if regression else []
-            jl = jl[:1] and [library_marked(jl[0], whole), *jl[1:]]  # a vendored library's frames in the log mark the key line
         if self.unread and not jl and not setup:
             kind, why = "unclear", (f"LOG UNREADABLE ({self.unread[-1]}): no log was read, so nothing says infra or "
                                     f"test -- read `gh run view {self.rid} --log-failed` again; never rerun on this alone")

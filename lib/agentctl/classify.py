@@ -16,7 +16,7 @@
 import re
 from typing import Any, Iterable, List, Optional, Tuple
 
-from agentctl.librarypin import LIBRARY_MARK
+from agentctl.librarytable import LIBRARY_MARK, log_library, library_marked, marked_first
 from agentctl.networksignatures import NETWORK_SIGNATURES, pattern_union, network_failure
 
 
@@ -152,7 +152,7 @@ def job_log_verdict(lines: List[str], kind: str, why: str, jl: List[str]) -> Tup
     if hf:
         return ("infra", f"HARNESS: the build tool or the test wrapper failed before any test ran (not a test red): "
                 f"{hf[:160]}", [hf] + [l for l in jl if l != hf], False)
-    return kind, why, jl, False
+    return kind, why, marked_first(jl, lines), False  # a vendored library's frames in the log mark the key line (librarytable)
 
 
 def is_regression(line: object) -> bool:
@@ -163,7 +163,7 @@ def log_verdict_version() -> str:
     """What job_log_verdict judges by: its patterns and functions, part of a cached signature's classifier version."""
     import inspect
     return "\n".join([ORDER_VERDICT.pattern, HARNESS_LOG.pattern, TEST_RAN.pattern]
-                     + [inspect.getsource(f) for f in (order_verdict, harness_failure, job_log_verdict, is_regression)])
+                     + [inspect.getsource(f) for f in (order_verdict, harness_failure, job_log_verdict, is_regression, log_library, library_marked, marked_first)])
 
 
 def network_only(out: Optional[str]) -> Optional[str]:
