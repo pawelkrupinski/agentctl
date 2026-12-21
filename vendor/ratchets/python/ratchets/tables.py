@@ -27,7 +27,7 @@ import subprocess
 import sys
 from typing import Callable, Dict, List, Mapping, Optional, Sequence, Tuple
 
-from ratchets import config, exemptions, tool_git, tool_process, trailers
+from ratchets import config, exemptions, table_languages, tool_git, tool_process, trailers
 from ratchets.seams.tool_files import Files
 
 Key = Tuple[str, str]
@@ -148,6 +148,18 @@ def check(registry: config.Config, files: Files, repo: tool_git.GitRepo, paths: 
     return 1 if failed else 0
 
 
+def languages(registry: config.Config) -> int:
+    """Every registered ratchet table declares what it holds (`table-language`): 1 naming each that does not, 2 when the registry names none."""
+    named = table_languages.registered(registry)
+    if not named:
+        raise ValueError("the registry names no ratchet table: nothing to check")
+    missing = table_languages.undeclared(registry)
+    for path in missing:
+        print(f"tables: {path}: no `table-language` row (ratchets.tsv): the web page cannot say what language its rows are")
+    print(f"tables: languages: {len(named) - len(missing)} of {len(named)} registered tables declare their language")
+    return 1 if missing else 0
+
+
 def staged(registry: config.Config, paths: Sequence[str], message: str, repo: tool_git.GitRepo) -> int:
     """The commit-msg hook: each chosen table's staged rows added or loosened against HEAD's, with no trailer of their kind
     in the message being written (its final trailer block)."""
@@ -165,7 +177,7 @@ def staged(registry: config.Config, paths: Sequence[str], message: str, repo: to
 
 def main(argv: Sequence[str]) -> int:
     parser = argparse.ArgumentParser(prog="python3 -m ratchets.tables", description=(__doc__ or "").split("\n")[0])
-    parser.add_argument("command", choices=["check", "staged", "list"])
+    parser.add_argument("command", choices=["check", "staged", "list", "languages"])
     parser.add_argument("--table", action="append", default=[])
     parser.add_argument("--current", action="append", default=[])
     parser.add_argument("--range", action="append", default=[])
@@ -174,6 +186,8 @@ def main(argv: Sequence[str]) -> int:
     files, repo = Files.here(), tool_git.SubprocessGitRepo.here()  # the composition root
     try:
         registry = config.load(files, os.getcwd(), tool_process.environment())
+        if args.command == "languages":
+            return languages(registry)
         if args.command == "list":
             for entry in chosen(registry, args.table):
                 print(f"{entry.path}\t{','.join(entry.kinds)}")

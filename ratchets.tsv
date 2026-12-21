@@ -35,3 +35,9 @@ setting	pyright-key	module
 setting	pyright-debt-kind	pyright-errors
 setting	pyright-trailer	Typing
 floor	quality/types-baseline.tsv:python-files	500
+# What each registered table holds (ratchets.tables languages refuses a table with none): the web page's language of its rows.
+table-language	quality/design-exemptions.tsv	Python
+table-language	quality/quality-exceptions.tsv	Python
+table-language	quality/py-design-baseline.tsv	Python
+table-language	quality/py-quality-baseline.tsv	Python
+table-language	quality/types-baseline.tsv	Python

@@ -17,6 +17,10 @@ One row per line, tab-separated, `#` lines and blank ones skipped:
         distinct=yes|no              yes: no why is written twice for different keys (default no; one key's rows may share)
         key.<kind>=<form>            the key's form (tables.KEY_FORMS: method, source, fileset, files, fqn, member, any)
         only-keys.<kind>=<key>,<key> the only keys a row of the kind may name (a row for any other is refused)
+  table-language<TAB><path><TAB><Language>[,<Language>...]   what the ratchet table at <path> (a baseline or an exception table, any
+        the registry names) holds: one language, several (the first is the one a key naming no file gets), or `measurement` for
+        rows that measure no code. The web page and the results artifact read it; `tables languages` refuses a registered
+        table with none (table_languages.py)
   floor<TAB><baseline>:<name><TAB><N>         A VACUITY FLOOR (floors.py): the measured rows of the ratchet holding
                                               <baseline> carry `scanned<TAB><name><TAB>M`, M >= N
   share-floor<TAB><baseline>:<kind><TAB><f>   that measure holds at least f of the baseline's rows of `kind`
@@ -36,6 +40,7 @@ A malformed row, an unknown row kind or setting, or a setting given twice is a V
 from __future__ import annotations
 
 import os
+import re
 from dataclasses import dataclass, field
 from typing import Callable, Dict, List, Mapping, Optional, Tuple
 
@@ -100,6 +105,7 @@ QUALITY_LANGUAGES = ("swift", "kotlin", "nix", "terraform", "twirl", "js")
 QUALITY_LANGUAGE_OPTIONS = ("baseline", "source-prefix", "source-contains", "source-suffix", "held-prefix", "held-contains",
                             "held-suffix", "generated-start", "generated-end", "areas", "extra-rows")
 QUALITY_LANGUAGE_PREFIX = "quality-language:"
+LANGUAGE_NAME = re.compile(r"[A-Za-z][A-Za-z0-9+#.-]*")
 KEY_FORMS = ("method", "source", "fileset", "files", "fqn", "member", "any")
 
 
@@ -129,6 +135,7 @@ class Config:
     drift_exempt: Mapping[str, str] = field(default_factory=dict)
     design_sources: Tuple[Tuple[str, str, str], ...] = ()  # (language, match, text)
     design_modules: Mapping[str, str] = field(default_factory=dict)
+    table_languages: Mapping[str, Tuple[str, ...]] = field(default_factory=dict)
 
     def setting(self, name: str) -> str:
         if name not in SETTINGS:
@@ -225,6 +232,7 @@ class Collected:
     drift_exempt: Dict[str, str] = field(default_factory=dict)
     design_sources: List[Tuple[str, str, str]] = field(default_factory=list)
     design_modules: Dict[str, str] = field(default_factory=dict)
+    table_languages: Dict[str, Tuple[str, ...]] = field(default_factory=dict)
 
     def once(self, mapping: Dict[str, object], name: str, value: object, what: str) -> None:
         if name in mapping:
@@ -263,6 +271,12 @@ class Collected:
             raise ValueError(f"design-modules {name!r}: one of {', '.join(DESIGN_LANGUAGES)}")
         self.once(self.design_modules, name, value, "design-modules")  # type: ignore[arg-type]
 
+    def table_language(self, name: str, value: str) -> None:
+        names = tuple(part.strip() for part in value.split(","))
+        if not all(LANGUAGE_NAME.fullmatch(part) for part in names):
+            raise ValueError(f"table-language {name!r}: `<Language>[,<Language>...]` (a name like Python, JVM, measurement), not {value!r}")
+        self.once(self.table_languages, name, names, "table-language")  # type: ignore[arg-type]
+
     def quality_language(self, name: str, value: str) -> None:
         """A `quality-language` row, kept among the settings as `quality-language:<name>` (quality_languages.enabled reads it)."""
         unknown = sorted(set(table_options(value)) - set(QUALITY_LANGUAGE_OPTIONS))
@@ -288,6 +302,7 @@ class Collected:
             "design-source": lambda: self.design_source(name, value),
             "design-modules": lambda: self.design_module(name, value),
             "quality-language": lambda: self.quality_language(name, value),
+            "table-language": lambda: self.table_language(name, value),
         }
         if kind not in handlers:
             raise ValueError(f"unknown row kind {kind!r}")
@@ -297,7 +312,7 @@ class Collected:
         return Config({**SETTINGS, **self.settings}, tuple(dict.fromkeys(DEFAULT_TRAILERS + tuple(self.trailers))),
                       tuple(self.plumbing), tuple(self.tables), dict(self.floors), dict(self.share_floors),
                       {k: tuple(v) for k, v in self.fresh.items()}, dict(self.drift_exempt),
-                      tuple(self.design_sources), dict(self.design_modules))
+                      tuple(self.design_sources), dict(self.design_modules), dict(self.table_languages))
 
 
 def parse(text: str, source: str = FILE) -> Config:

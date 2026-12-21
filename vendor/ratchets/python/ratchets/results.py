@@ -7,7 +7,7 @@ exemptions.parse, reasons.table_limits), so the artifact and the gate cannot dis
   python3 -m ratchets.results --out FILE [--root DIR] [--from-dir DIR, default $RATCHETS_RESULTS_DIR] [--gate name=N,baseline=PATH[,rows=FILE][,exceptions=PATH]]...
       [--commit SHA]                        exit 0 written (a gate that could not be measured is written as such), 2 nothing to write
 
-The schema (`schema` "ratchets-results", `version` 1):
+The schema (`schema` "ratchets-results", `version` 2; version 1 documents are still read, they lack a gate's `languages`):
 
   {"schema": "ratchets-results", "version": 1, "library": "0.24.1", "commit": "<40 hex or null>",
    "gates": [{"name": ..., "baseline": {"path": ..., "state": "read" | "could-not-measure", "reason": ...},
@@ -15,6 +15,8 @@ The schema (`schema` "ratchets-results", `version` 1):
                             whole table, every kind, present when it was read; a table several gates share is whole in each)
               "measured": {"path": ... or null, "state": "measured" | "could-not-measure", "reason": ...},
               "scanned": {"<name>": N},
+              "languages": ["<Language>", ...],     (the registry's `table-language` row for the gate's baseline: what its rows
+                            are written in; `measurement` where they measure no code; [] when the registry declares none)
               "kinds": {"<kind>": {"limit": N or null,
                                    "measured": {"rows": N, "total": N} or null,
                                    "past_limit": [{"key": ..., "value": N}] or null,
@@ -34,17 +36,20 @@ from dataclasses import dataclass
 from typing import Any, Dict, List, Mapping, Optional, Sequence, Set, Tuple
 
 from ratchets import baseline_ratchet
+from ratchets import config
 from ratchets import exemptions
 from ratchets import gate_run
 from ratchets import measured_rows
 from ratchets import reasons
+from ratchets import table_languages
 from ratchets import tool_git
 from ratchets.checkout import Checkout
 from ratchets.seams.tool_files import Files
 from ratchets.version import VERSION
 
 SCHEMA = "ratchets-results"
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
+READ_VERSIONS = (1, SCHEMA_VERSION)    # version 2 added a gate's `languages`; the page and this loader read 1 too
 MEASURED = "measured"
 READ = "read"
 COULD_NOT = "could-not-measure"
@@ -157,7 +162,7 @@ def exceptions_of(files: Files, path: Optional[str]) -> Tuple[Json, Dict[str, Li
     return {**source(path, READ, None), "rows": kept}, kept
 
 
-def gate_result(gate: Gate, files: Files) -> Json:
+def gate_result(gate: Gate, files: Files, languages: Sequence[str] = ()) -> Json:
     measured, measured_why = read_rows(files, gate.rows, "no measured rows recorded for this gate in this run")
     baseline, baseline_why = read_rows(files, gate.baseline, "no baseline named")
     exceptions_source, kept = exceptions_of(files, gate.exceptions)
@@ -167,13 +172,15 @@ def gate_result(gate: Gate, files: Files) -> Json:
         "exceptions": exceptions_source,
         "measured": source(gate.rows, MEASURED if measured is not None else COULD_NOT, measured_why),
         "scanned": {key: number(value) for key, value in sorted(of_kind(measured or {}, "scanned").items())},
+        "languages": list(languages),
         "kinds": {kind: kind_result(kind, measured, baseline, kept) for kind in kinds_of(measured, baseline, kept)},
     }
 
 
-def results(gates: Sequence[Gate], files: Files, commit: Optional[str]) -> Json:
+def results(gates: Sequence[Gate], files: Files, commit: Optional[str], registry: Optional[config.Config] = None) -> Json:
+    declared = registry or config.Config()
     return {"schema": SCHEMA, "version": SCHEMA_VERSION, "library": VERSION, "commit": commit,
-            "gates": [gate_result(gate, files) for gate in gates]}
+            "gates": [gate_result(gate, files, table_languages.of_table(declared, gate.baseline)) for gate in gates]}
 
 
 def dumps(document: Json) -> str:
@@ -185,8 +192,8 @@ def load(text: str) -> Json:
     document = json.loads(text)
     if not isinstance(document, dict) or document.get("schema") != SCHEMA:
         raise ValueError(f"not a {SCHEMA} document")
-    if document.get("version") != SCHEMA_VERSION:
-        raise ValueError(f"{SCHEMA} version {document.get('version')!r}, this library reads {SCHEMA_VERSION}")
+    if document.get("version") not in READ_VERSIONS:
+        raise ValueError(f"{SCHEMA} version {document.get('version')!r}, this library reads {' and '.join(map(str, READ_VERSIONS))}")
     if not isinstance(document.get("gates"), list):
         raise ValueError("no `gates` list")
     return document
@@ -236,7 +243,7 @@ def write(git: tool_git.Git, checkout: Checkout, args: argparse.Namespace) -> in
     if not gates:
         print("results: no gate recorded rows and none was named: nothing to write", file=sys.stderr)
         return 2
-    document = results(gates, checkout.files, args.commit or git.line("rev-parse", "HEAD"))
+    document = results(gates, checkout.files, args.commit or git.line("rev-parse", "HEAD"), checkout.registry)
     checkout.files.write_text(args.out, dumps(document))
     print("\n".join(summary(document) + [f"results: wrote {args.out} ({len(gates)} gates)"]))
     return 0
