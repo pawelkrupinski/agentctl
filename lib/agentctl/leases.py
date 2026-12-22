@@ -1,16 +1,16 @@
-# agentctl, part `leases`: the leases this process holds (LeaseHold): acquired, renewed together on progress (lock_beat), noted (lock_note), the landing lease among them; `agentctl lease list`
+# agentctl, part `leases`: the leases this process holds (HeldLeases, LeaseHold): acquired, renewed together on progress (beat), noted (note), the landing lease among them; `agentctl lease list`
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
 from agentctl.clock import epoch_now
 import os
 from typing import Any, Optional, Protocol
 import re
-from agentctl.core import process_cache
 from agentctl.statefile import json_object
 from agentctl.timefmt import ts
 from agentctl.leasetable import LeaseLost
 from agentctl.procs import socket_host
 from agentctl.redrecord import lease_is_live
+from agentctl.ports import LeaseHolding, LeaseSet
 
 
 class LeaseStore(Protocol):
@@ -21,36 +21,47 @@ class LeaseStore(Protocol):
     def revoke(self, name: str, why: str) -> bool: ...
 
 
-landing_lease_hold: list["LeaseHold | None"] = [None]  # the LeaseHold of the landing lease this process holds (land_lock)
+class HeldLeases:
+    """THE LEASES THIS PROCESS HOLDS (ports.LeaseSet) -- the landing lease, check slots, a change's or a batch's check:
+    each LeaseHold joins on acquire and leaves on release, and the holder at work renews them all together on progress
+    (beat). ONE per process, made at the composition root (the Context cli builds; a test's case_context its own) and
+    passed to every LeaseHold and every beat or note, never a module-level registry."""
 
+    def __init__(self) -> None:
+        self.holds: list[LeaseHolding] = []  # renewed together on progress
+        self.landing: LeaseHolding | None = None  # the landing lease while it is held (land_lock): its notes say what the holder does
 
-def lock_note(step: str) -> None:
-    """Say in the held landing lease what the holder is doing now (waiters print it)."""
-    h = landing_lease_hold[0]
-    if h and h.lease:
-        h.store.note(h.name, h.lease["epoch"], h.lease["secret"], f"{step} since {ts()}")
+    def join(self, hold: LeaseHolding) -> None:
+        self.holds.append(hold)
 
+    def leave(self, hold: LeaseHolding) -> None:
+        if hold in self.holds:
+            self.holds.remove(hold)
 
-def lock_beat(progress: Any = None) -> None:
-    """The holder at work renews every lease this process holds -- the landing lease, a check slot, a change's check --
-    with its progress mark (run_watched: output bytes and CPU). Raises LeaseLost when one is gone: the work must stop."""
-    if progress is None:
-        return
-    for h in list(_held_leases):
-        if h.renew(progress) == "lost":
-            raise LeaseLost(f"the {'landing ' if h is landing_lease_hold[0] else ''}lease {h.name} (epoch {(h.lease or {}).get('epoch')}) "
-                            "was lost")
+    def note(self, step: str) -> None:
+        """Say in the held landing lease what the holder is doing now (waiters print it)."""
+        if self.landing:
+            self.landing.note(step)
 
-
-_held_leases: list["LeaseHold"] = process_cache([])  # the LeaseHold objects this process holds (renewed together on progress)
+    def beat(self, progress: object = None) -> None:
+        """The holder at work renews every lease this process holds with its progress mark (run_watched: output bytes
+        and CPU). Raises LeaseLost when one is gone: the work must stop."""
+        if progress is None:
+            return
+        for h in list(self.holds):
+            if h.renew(progress) == "lost":
+                raise LeaseLost(f"the {'landing ' if h is self.landing else ''}lease {h.name} (epoch {(h.lease or {}).get('epoch')}) "
+                                "was lost")
 
 
 class LeaseHold:
-    """One lease this process holds: acquired (or not: held elsewhere), renewed on progress, released at the end."""
+    """One lease this process holds (ports.LeaseHolding): acquired (or not: held elsewhere), renewed on progress, released
+    at the end; it joins the process's `leases` while held."""
 
-    def __init__(self, name: str, ttl: float, max_hold: float, meta: dict[str, Any] | None = None, *, store: Any):
+    def __init__(self, name: str, ttl: float, max_hold: float, meta: dict[str, Any] | None = None, *, store: Any,
+                 leases: LeaseSet):
         self.name, self.ttl, self.max_hold, self.meta = name, ttl, max_hold, dict(meta or {}, pid=os.getpid())
-        self.store = store
+        self.store, self.leases = store, leases
         self.lease: dict[str, Any] | None = None
         self.held: Any = None
 
@@ -61,17 +72,21 @@ class LeaseHold:
             self.held = got["held"]
             return False
         self.lease = got
-        _held_leases.append(self)
+        self.leases.join(self)
         return True
 
-    def renew(self, progress: Any) -> str:
+    def renew(self, progress: object) -> str:
         if not self.lease:
             return "lost"
         return str(self.store.renew(self.name, self.lease["epoch"], self.lease["secret"], progress, self.ttl))
 
+    def note(self, step: str) -> None:
+        """Say in this lease what its holder is doing now (waiters print it)."""
+        if self.lease:
+            self.store.note(self.name, self.lease["epoch"], self.lease["secret"], f"{step} since {ts()}")
+
     def release(self) -> None:
-        if self in _held_leases:
-            _held_leases.remove(self)
+        self.leases.leave(self)
         if self.lease:
             self.store.release(self.name, self.lease["epoch"], self.lease["secret"])
             self.lease = None

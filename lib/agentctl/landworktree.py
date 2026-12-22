@@ -13,13 +13,13 @@ from agentctl.landloop import land_rounds
 from agentctl.landfollow import land_followed
 from agentctl.landqueued import land_on_branch, land_queued
 from agentctl.machine import MachineProbe
-from agentctl.ports import InboxSink, ItemStore, RunsReader, TimeSource
+from agentctl.ports import InboxSink, ItemStore, LeaseSet, RunsReader, TimeSource
 from agentctl.procrunner import ProcessRunner
 
 
 def land_in_worktree(repo: str, a: argparse.Namespace, clock: TimeSource, store: ItemStore, *, code_restart: dict[str, Any], fix_replay_proofs: dict[Any, Any],
                      machine: MachineProbe, missing_row_said: set[str], never_green_at: dict[Any, Any], production: dict[str, bool],
-                     retired: dict[Any, Any], runner: ProcessRunner, runs: RunsReader, tick_facts: dict[str, Any], inbox: InboxSink) -> int:
+                     retired: dict[Any, Any], runner: ProcessRunner, runs: RunsReader, tick_facts: dict[str, Any], inbox: InboxSink, leases: LeaseSet) -> int:
     """cmd_land's work in the worktree (stash, rebase, checks, push, watch), under its exit guards."""
     main_ref = f"refs/remotes/{remote()}/main"
     env = tool_env()
@@ -31,7 +31,7 @@ def land_in_worktree(repo: str, a: argparse.Namespace, clock: TimeSource, store:
     def landing_step(step: Callable[..., Any]) -> Any:  # one of land_rounds' steps (precheck, land_loop) over this land's arguments
         return step(repo, main_ref, sh, log_path, a, clock, store, fix_replay_proofs=fix_replay_proofs, machine=machine,
                     missing_row_said=missing_row_said, never_green_at=never_green_at, production=production,
-                    retired=retired, runs=runs, tick_facts=tick_facts, inbox=inbox)
+                    retired=retired, runs=runs, tick_facts=tick_facts, inbox=inbox, leases=leases)
 
     dirty = git(repo, "status", "--porcelain", "--untracked-files=no").strip()
     stash = None
@@ -46,10 +46,10 @@ def land_in_worktree(repo: str, a: argparse.Namespace, clock: TimeSource, store:
             stash = Stash(repo)
             stash_sha = stash.save()
             print_error(f"stashed local changes as {stash.name} ({stash_sha[:10]})")
-        queued = land_queued(repo, main_ref, sh, a, clock, store, fix_replay_proofs=fix_replay_proofs, missing_row_said=missing_row_said, runs=runs, inbox=inbox)
+        queued = land_queued(repo, main_ref, sh, a, clock, store, fix_replay_proofs=fix_replay_proofs, missing_row_said=missing_row_said, runs=runs, inbox=inbox, leases=leases)
         if queued is not None:
             return queued
-        rc = land_rounds(repo, a, clock, store, landing_step)
+        rc = land_rounds(repo, a, clock, store, landing_step, leases=leases)
     finally:
         if stash and not stash.restore():
             print(f"WARNING: local changes are in stash {stash.name}, not restored")

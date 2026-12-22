@@ -12,7 +12,7 @@ from agentctl.hookoutput import precheck_reason
 from agentctl.landrun import run_watched
 from agentctl.queuefollow import FAST_PRECHECK, FAST_PRECHECK_BOUND, note_precheck
 from agentctl.queuecommand import queue_command
-from agentctl.ports import InboxSink, ItemStore, RunsReader, TimeSource
+from agentctl.ports import InboxSink, ItemStore, LeaseSet, RunsReader, TimeSource
 
 
 LOG_KEEP = 50  # the newest precheck logs kept under <state root>/land-precheck
@@ -111,14 +111,14 @@ def _cancel_refused(a: argparse.Namespace, store: ItemStore, lines: list[str], l
 
 
 def cmd_land_precheck(a: argparse.Namespace, store: ItemStore, *, clock: TimeSource, missing_row_said: set[str], runs: RunsReader, inbox: InboxSink,
-                      record: Callable[[str, str, float, str], Any] | None = None) -> int:
+                      record: Callable[[str, str, float, str], Any] | None = None, leases: LeaseSet) -> int:
     """The detached half of start_fast_precheck: run the repo's precheck, and on a refusal cancel the queued change."""
     # Its own process group, ended WHOLE at the bound (review 2026-11-07: subprocess.run killed only the script, so what
     # it started -- sbt, a test JVM -- lived on, and kept the output pipe, and so this wait, open): run_watched.
     t0 = clock.time()
     rc, out = run_watched([os.path.join(a.repo, FAST_PRECHECK), "--base", a.base, "--head", a.head], a.repo, None,
                           os.path.join(scratch(), f"agentctl-precheck-{a.entry}"), "precheck",
-                          stall=FAST_PRECHECK_BOUND, wall=FAST_PRECHECK_BOUND)
+                          stall=FAST_PRECHECK_BOUND, wall=FAST_PRECHECK_BOUND, leases=leases)
     log = _kept(a, out, clock, record)
     note_precheck(a.entry, clock.time() - t0, rc, out, store, log=log)
     if rc is None:
@@ -135,11 +135,11 @@ def cmd_land_precheck(a: argparse.Namespace, store: ItemStore, *, clock: TimeSou
     return _cancel_refused(a, store, lines, last, log, clock=clock, missing_row_said=missing_row_said, runs=runs, inbox=inbox)
 
 
-def foreground_precheck(repo: str, main_ref: str, head: str, eid: str, a: argparse.Namespace, store: ItemStore, *, clock: TimeSource, missing_row_said: set[str], runs: RunsReader, inbox: InboxSink) -> int:
+def foreground_precheck(repo: str, main_ref: str, head: str, eid: str, a: argparse.Namespace, store: ItemStore, *, clock: TimeSource, missing_row_said: set[str], runs: RunsReader, inbox: InboxSink, leases: LeaseSet) -> int:
     """The fast precheck of queued change eid in THIS process (a land that waits for its verdict): 1 when it refused
     (its NOT LANDED or PRECHECK REFUSED line the last printed), else 0."""
     if not getattr(a, "no_fast_precheck", False) and os.access(os.path.join(repo, FAST_PRECHECK), os.X_OK):
         base = git(repo, "rev-parse", main_ref).strip()
-        if cmd_land_precheck(argparse.Namespace(entry=eid, repo=repo, base=base, head=head), store, clock=clock, missing_row_said=missing_row_said, runs=runs, inbox=inbox) == 1:
+        if cmd_land_precheck(argparse.Namespace(entry=eid, repo=repo, base=base, head=head), store, clock=clock, missing_row_said=missing_row_said, runs=runs, inbox=inbox, leases=leases) == 1:
             return 1
     return 0

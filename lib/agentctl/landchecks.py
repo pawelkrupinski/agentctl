@@ -9,7 +9,7 @@ from agentctl.redfixes import fixes_of
 from agentctl.waiting import waiting_commits
 from agentctl.govclass import gov_class_of
 from agentctl.landdryrun import dry_run
-from agentctl.ports import InboxSink, RunsReader
+from agentctl.ports import InboxSink, LeaseSet, RunsReader
 from agentctl.machine import MachineProbe
 
 
@@ -17,7 +17,7 @@ MAIN_MOVED = "main moved"  # land_loop: the check outside the lock no longer cov
 
 
 def classed_dry_run(repo: Any, hook: Any, head: Any, commits: list[str], reds: Any, log_path: Any, attempt: Any, clock: Any, store: Any,
-                    mode: Any = "--range", *, a: Any, fix_replay_proofs: dict[Any, Any], machine: MachineProbe,
+                    mode: Any = "--range", *, a: Any, fix_replay_proofs: dict[Any, Any], leases: LeaseSet, machine: MachineProbe,
                     missing_row_said: set[str], never_green_at: dict[Any, Any], production: dict[str, bool],
                     retired: dict[Any, Any], runs: RunsReader, tick_facts: dict[str, Any], inbox: InboxSink) -> Any:
     """land's dry run of what it will push (`commits`), admitted at the governor class they and the gate's `reds` give
@@ -25,12 +25,12 @@ def classed_dry_run(repo: Any, hook: Any, head: Any, commits: list[str], reds: A
     cls = gov_class_of(repo, commits, reds, tick_facts=tick_facts, runs=runs, production=production, inbox=inbox)
     return dry_run(repo, hook, head, log_path, attempt, clock, store, mode, cls=cls, a=a, fix_replay_proofs=fix_replay_proofs,
                    machine=machine, missing_row_said=missing_row_said, never_green_at=never_green_at, retired=retired,
-                   runs=runs, inbox=inbox)
+                   runs=runs, inbox=inbox, leases=leases)
 
 
 def land_check_first(repo: str, main_ref: Any, log_path: Any, a: Any, clock: Any, store: Any, attempt: Any, head: str, reds: Any, *, tick_facts: dict[str, Any], production: dict[str, bool],
                      runs: RunsReader, machine: MachineProbe, fix_replay_proofs: dict[Any, Any], missing_row_said: set[str],
-                     never_green_at: dict[Any, Any], retired: dict[Any, Any], inbox: InboxSink) -> Any:
+                     never_green_at: dict[Any, Any], retired: dict[Any, Any], inbox: InboxSink, leases: LeaseSet) -> Any:
     """None when the hook's check of what the push will carry passed (or none is needed); else land's exit code, MAIN_MOVED
     when main moved since the check outside the lock."""
     hook = precheck_hook(repo)
@@ -46,7 +46,7 @@ def land_check_first(repo: str, main_ref: Any, log_path: Any, a: Any, clock: Any
         return classed_dry_run(repo, hook, head, waiting_commits(repo, f"{remote()}/main", head), reds, log_path, attempt + 1,
                                clock, store, a=a, fix_replay_proofs=fix_replay_proofs, machine=machine,
                                missing_row_said=missing_row_said, never_green_at=never_green_at, production=production,
-                               retired=retired, runs=runs, tick_facts=tick_facts, inbox=inbox)
+                               retired=retired, runs=runs, tick_facts=tick_facts, inbox=inbox, leases=leases)
     return None
 
 

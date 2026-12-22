@@ -212,5 +212,50 @@ class WorkflowNamesTest(unittest.TestCase):
                 A.forge_run_list("o/r", ["run", "list", "--json", "databaseId,workflowName"], None)
 
 
+
+class HeldLeasesTest(unittest.TestCase):
+    """leases.HeldLeases: the leases a process holds are its Context's own, not leases.py's module global: a hold joins
+    the set it was made with on acquire and leaves it on release, a beat renews only that set's holds, and a lost one
+    stops the work naming it."""
+    def test_a_beat_renews_the_holds_of_its_own_set_only(self):
+        st = A.Store(path=os.path.join(tempfile.mkdtemp(), "store.db"), clock=lambda: 1000.0)
+        mine, other = A.HeldLeases(), A.HeldLeases()
+        h = A.LeaseHold("check/x#1", 60, 600, store=st, leases=mine)
+        self.assertEqual(mine.holds, [])
+        self.assertTrue(h.acquire())
+        self.assertEqual((mine.holds, other.holds), ([h], []))
+        st.release(h.name, h.lease["epoch"], h.lease["secret"])  # taken from under it: the next beat of ITS set says so
+        other.beat("p1")
+        with self.assertRaisesRegex(A.LeaseLost, "the lease check/x#1"):
+            mine.beat("p1")
+        h.release()
+        self.assertEqual(mine.holds, [])
+
+    def test_the_landing_lease_is_named_and_noted(self):
+        st = A.Store(path=os.path.join(tempfile.mkdtemp(), "store.db"), clock=lambda: 1000.0)
+        leases = A.HeldLeases()
+        h = A.LeaseHold("land/x", 60, 600, store=st, leases=leases)
+        self.assertTrue(h.acquire())
+        leases.landing = h
+        leases.note("push of abc")
+        self.assertIn("push of abc", str(st.acquire("land/x", "another", 60, 600)))  # a waiter reads what it does
+        st.release(h.name, h.lease["epoch"], h.lease["secret"])
+        with self.assertRaisesRegex(A.LeaseLost, "the landing lease land/x"):
+            leases.beat("p1")
+
+
+    def test_a_checker_started_by_the_processor_checks_its_round_under_the_process_leases(self):
+        """`waiting check` wires check_entry's round (checkpass.run_check_round) by partial: the leases go in it too, or
+        the round's call (check_round(store, repo, d, e, i, clock, own, holding=)) misses them."""
+        q, leases, rounds = A.landqueue, A.HeldLeases(), []
+        with mock.patch.object(q, "main_clone", lambda repo: repo), mock.patch.object(q, "waiting_repo", lambda a: "/r"), \
+                mock.patch.object(q, "run_check_round", lambda *a, **k: rounds.append(k["leases"]) or 0), \
+                mock.patch.object(q, "check_entry", lambda repo, eid, clock, st, check_round, **k: check_round(st, repo, "D", {}, 1, clock, None, holding=None)):
+            rc = q.waiting_command(A.argparse.Namespace(wcmd="check", entry="e1"), None, None, None, code_restart={},
+                                   machine=None, missing_row_said=set(), policy_said={}, production={}, runs=None,
+                                   tick_facts={}, watch=None, inbox=None, leases=leases)
+        self.assertEqual((rc, rounds), (0, [leases]))
+
+
 if __name__ == "__main__":
     unittest.main()

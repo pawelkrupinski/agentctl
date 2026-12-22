@@ -346,12 +346,12 @@ class QueueTest(WaitingTest):
         eid, _ = self.queued(wt)
         real, n = A.run_entry_checks, []
 
-        def moving(repo, d, e, tree, base, head, mode, cls, log_path, clock, st, own=None, machine=None, inbox=None):
+        def moving(repo, d, e, tree, base, head, mode, cls, log_path, clock, st, own=None, machine=None, inbox=None, leases=None):
             n.append(1)
             if len(n) <= 2:  # the same sbt module (web): an overlap, so each move means a new round
                 other, _ = self.agent(f"m{len(n)}", f"web/src/main/M{len(n)}.scala", "m\n", msg=f"main moves {len(n)}")
                 sh(other, "git", "push", "-q", "origin", "HEAD:main")
-            return real(repo, d, e, tree, base, head, mode, cls, log_path, clock, st, own, machine=machine, inbox=inbox)
+            return real(repo, d, e, tree, base, head, mode, cls, log_path, clock, st, own, machine=machine, inbox=inbox, leases=leases)
         A.run_entry_checks = moving
         self.addCleanup(setattr, A, "run_entry_checks", real)
         self.assertEqual(self.check(eid), 0)
@@ -364,13 +364,13 @@ class QueueTest(WaitingTest):
         """Main moves during the first round's checks: one commit per (path, text) landed by another agent."""
         real, n = A.run_entry_checks, []
 
-        def moving(repo, d, e, tree, base, head, mode, cls, log_path, clock, st, own=None, machine=None, inbox=None):
+        def moving(repo, d, e, tree, base, head, mode, cls, log_path, clock, st, own=None, machine=None, inbox=None, leases=None):
             n.append(1)
             if len(n) == 1:
                 for i, (path, text) in enumerate(moves):
                     other, _ = self.agent(f"m{i}", path, text, msg=f"main moves {i}")
                     sh(other, "git", "push", "-q", "origin", "HEAD:main")
-            return real(repo, d, e, tree, base, head, mode, cls, log_path, clock, st, own, machine=machine, inbox=inbox)
+            return real(repo, d, e, tree, base, head, mode, cls, log_path, clock, st, own, machine=machine, inbox=inbox, leases=leases)
         A.run_entry_checks = moving
         self.addCleanup(setattr, A, "run_entry_checks", real)
         return n
@@ -476,14 +476,14 @@ class QueueTest(WaitingTest):
         eid, _ = self.queued(wt)
         real, n = A.run_entry_checks, []
 
-        def moving(repo, d, e, tree, base, head, mode, cls, log_path, clock, st, own=None, machine=None, inbox=None):
+        def moving(repo, d, e, tree, base, head, mode, cls, log_path, clock, st, own=None, machine=None, inbox=None, leases=None):
             n.append(1)
             if len(n) == 1:
                 other = self.r.worktree("wt-del", branch="del")
                 sh(other, "git", "rm", "-q", "scripts/data/venues.tsv")
                 sh(other, "git", "commit", "-q", "-m", "venues gone")
                 sh(other, "git", "push", "-q", "origin", "HEAD:main")
-            return real(repo, d, e, tree, base, head, mode, cls, log_path, clock, st, own, machine=machine, inbox=inbox)
+            return real(repo, d, e, tree, base, head, mode, cls, log_path, clock, st, own, machine=machine, inbox=inbox, leases=leases)
         A.run_entry_checks = moving
         self.addCleanup(setattr, A, "run_entry_checks", real)
         self.assertEqual(self.check(eid), 0)
@@ -524,7 +524,7 @@ class QueueTest(WaitingTest):
         head = sh(self.r.path, "git", "rev-parse", "HEAD").strip()
         full = "f" * 40
         calls = self.fake_github("success", head, ref=f"check/verify-{full}-x")
-        ok, out = A.remote_check(self.r.path, {"id": "x", "full_base": full}, "base", head, "--verify-only", self.clock, A.CurrentStore(A.process_store))
+        ok, out = A.remote_check(self.r.path, {"id": "x", "full_base": full}, "base", head, "--verify-only", self.clock, A.CurrentStore(A.process_store), leases=case_context().leases)
         self.assertTrue(ok, out)
         self.assertIn(("DELETE", f"git/refs/heads/check/verify-{full}-x"), calls)
 
@@ -534,12 +534,12 @@ class QueueTest(WaitingTest):
         is check/red-<...>, which precommit-check.yml runs on movies-check-red-fix, the lane ci-runner serves first."""
         head = sh(self.r.path, "git", "rev-parse", "HEAD").strip()
         calls = self.fake_github("success", head, ref="check/red-x")
-        ok, out = A.remote_check(self.r.path, {"id": "x"}, "base", head, "--checks-only", self.clock, A.CurrentStore(A.process_store), red=True)
+        ok, out = A.remote_check(self.r.path, {"id": "x"}, "base", head, "--checks-only", self.clock, A.CurrentStore(A.process_store), red=True, leases=case_context().leases)
         self.assertTrue(ok, out)
         self.assertIn(("DELETE", "git/refs/heads/check/red-x"), calls)
         full = "f" * 40
         calls = self.fake_github("success", head, ref=f"check/red-verify-{full}-x")
-        ok, out = A.remote_check(self.r.path, {"id": "x", "full_base": full}, "base", head, "--verify-only", self.clock, A.CurrentStore(A.process_store), red=True)
+        ok, out = A.remote_check(self.r.path, {"id": "x", "full_base": full}, "base", head, "--verify-only", self.clock, A.CurrentStore(A.process_store), red=True, leases=case_context().leases)
         self.assertTrue(ok, out)
         self.assertIn(("DELETE", f"git/refs/heads/check/red-verify-{full}-x"), calls)
 
@@ -775,9 +775,9 @@ class QueueTest(WaitingTest):
         seen = []
         real = A.run_entry_checks
 
-        def recording(repo, d, e, tree, base, head, mode, cls, log_path, clock, st, own=None, *, machine, inbox=None):
+        def recording(repo, d, e, tree, base, head, mode, cls, log_path, clock, st, own=None, *, machine, inbox=None, leases=None):
             seen.append((mode, e.get("verify_areas")))
-            return real(repo, d, e, tree, base, head, mode, cls, log_path, clock, st, own, machine=machine, inbox=inbox)
+            return real(repo, d, e, tree, base, head, mode, cls, log_path, clock, st, own, machine=machine, inbox=inbox, leases=leases)
         A.run_entry_checks = recording
         self.addCleanup(setattr, A, "run_entry_checks", real)
         self.moves_once(("worker/src/test/scala/BSpec.scala", "b\n"), ("docs/n.md", "n\n"))
@@ -793,9 +793,9 @@ class QueueTest(WaitingTest):
         seen = []
         real = A.run_entry_checks
 
-        def recording(repo, d, e, tree, base, head, mode, cls, log_path, clock, st, own=None, *, machine, inbox=None):
+        def recording(repo, d, e, tree, base, head, mode, cls, log_path, clock, st, own=None, *, machine, inbox=None, leases=None):
             seen.append((mode, e.get("verify_areas")))
-            return real(repo, d, e, tree, base, head, mode, cls, log_path, clock, st, own, machine=machine, inbox=inbox)
+            return real(repo, d, e, tree, base, head, mode, cls, log_path, clock, st, own, machine=machine, inbox=inbox, leases=leases)
         A.run_entry_checks = recording
         self.addCleanup(setattr, A, "run_entry_checks", real)
         self.moves_once(("worker/src/main/W.scala", "w\n"))
@@ -817,7 +817,7 @@ class QueueTest(WaitingTest):
         full = "f" * 40
         calls = self.fake_github("success", head, ref=f"check/verifyareas-{full}-x")
         ok, out = A.remote_check(self.r.path, {"id": "x", "full_base": full, "verify_areas": ["worker"]}, "base", head,
-                                 "--verify-only", self.clock, A.CurrentStore(A.process_store))
+                                 "--verify-only", self.clock, A.CurrentStore(A.process_store), leases=case_context().leases)
         self.assertTrue(ok, out)
         self.assertIn(("DELETE", f"git/refs/heads/check/verifyareas-{full}-x"), calls)
 
@@ -886,7 +886,7 @@ class QueueTest(WaitingTest):
         eid, _ = self.queued(wt)
         seen = []
 
-        def remote(repo, e, base, head, mode, clock, st, own=None, red=False, notice=None):
+        def remote(repo, e, base, head, mode, clock, st, own=None, red=False, notice=None, leases=None):
             seen.append((base, head, mode))
             e["remote_run"] = 4242
             return True, "precommit-check.yml run 4242 (#77): success"
@@ -904,7 +904,7 @@ class QueueTest(WaitingTest):
         os.remove(self.pushes)
         wt, _ = self.agent("a", "web/src/main/A.scala", "a\n")
         eid, _ = self.queued(wt)
-        A.remote_check = lambda repo, e, base, head, mode, clock, st, own=None, red=False, notice=None: (None, "no run started")
+        A.remote_check = lambda repo, e, base, head, mode, clock, st, own=None, red=False, notice=None, leases=None: (None, "no run started")
         saved = A.checks_here
         A.checks_here = lambda: True  # the laptop: its own tools
         self.addCleanup(setattr, A, "checks_here", saved)
@@ -920,7 +920,7 @@ class QueueTest(WaitingTest):
         os.remove(self.pushes)
         wt, _ = self.agent("a", "web/src/main/A.scala", "a\n")
         eid, _ = self.queued(wt)
-        A.remote_check = lambda repo, e, base, head, mode, clock, st, own=None, red=False, notice=None: (None, "push of check/x failed: remote: boom")
+        A.remote_check = lambda repo, e, base, head, mode, clock, st, own=None, red=False, notice=None, leases=None: (None, "push of check/x failed: remote: boom")
         self.check(eid, rounds=1)  # the tests run as ci-runner (AGENTCTL_ROLE=server)
         self.assertEqual(self.calls_of("--range"), [], "nothing checked in a ci-runner tree")
         self.assertEqual(self.pushed(), [])
@@ -977,7 +977,7 @@ class QueueTest(WaitingTest):
         A.api, A.gh_json = api, gh_json
         self.addCleanup(lambda: setattr(A, "api", saved[0]) or setattr(A, "gh_json", saved[1]))
         A.fetch_failed_log = lambda o_r, rid: (_ for _ in ()).throw(RuntimeError("log not found"))
-        ok, out = A.remote_check(self.r.path, {"id": "e1"}, "base", head, "--checks-only", self.clock, A.CurrentStore(A.process_store))
+        ok, out = A.remote_check(self.r.path, {"id": "e1"}, "base", head, "--checks-only", self.clock, A.CurrentStore(A.process_store), leases=case_context().leases)
         self.assertFalse(ok)
         self.assertIn("RUNNER LOST: The self-hosted runner lost communication", out)
         self.r.write(".github/workflows/precommit-check.yml", "name: Pre-commit check\n")
@@ -986,7 +986,7 @@ class QueueTest(WaitingTest):
         wt, _ = self.agent("a", "web/src/main/A.scala", "a\n", msg="a: one")
         eid, _ = self.queued(wt)
         saved_check = A.remote_check
-        A.remote_check = lambda repo, e, base, head, mode, clock, st, own=None, red=False, notice=None: (False, out)
+        A.remote_check = lambda repo, e, base, head, mode, clock, st, own=None, red=False, notice=None, leases=None: (False, out)
         self.addCleanup(setattr, A, "remote_check", saved_check)
         self.check(eid, rounds=1)
         d, _c, _w = A.waiting_state(self.r.path)
@@ -1002,13 +1002,13 @@ class QueueTest(WaitingTest):
     def test_remote_check_pushes_a_check_branch_reads_the_verdict_and_deletes_the_branch(self):
         head = sh(self.r.path, "git", "rev-parse", "HEAD").strip()
         calls = self.fake_github("success", head)
-        ok, out = A.remote_check(self.r.path, {"id": "e1"}, "base", head, "--checks-only", self.clock, A.CurrentStore(A.process_store))
+        ok, out = A.remote_check(self.r.path, {"id": "e1"}, "base", head, "--checks-only", self.clock, A.CurrentStore(A.process_store), leases=case_context().leases)
         self.assertTrue(ok, out)
         self.assertIn("check/e1", sh(self.r.root, "git", "--git-dir", self.r.bare, "branch", "--list", "check/*"),
                       "pushed for the run (deleted through the API, faked here)")
         self.assertIn(("DELETE", "git/refs/heads/check/e1"), calls)
         calls = self.fake_github("failure", head)
-        ok, out = A.remote_check(self.r.path, {"id": "e1"}, "base", head, "--checks-only", self.clock, A.CurrentStore(A.process_store))
+        ok, out = A.remote_check(self.r.path, {"id": "e1"}, "base", head, "--checks-only", self.clock, A.CurrentStore(A.process_store), leases=case_context().leases)
         self.assertFalse(ok)
         self.assertIn("[error] BROKEN is in the tree", out)
         self.assertIn(("DELETE", "git/refs/heads/check/e1"), calls)
@@ -1103,16 +1103,16 @@ class QueueTest(WaitingTest):
     def test_the_batchs_check_on_ci_runner_is_the_fast_only_set_on_a_check_fast_branch(self):
         head = sh(self.r.path, "git", "rev-parse", "HEAD").strip()
         calls = self.fake_github("success", head, ref="check/fast-batch-x")
-        ok, out = A.remote_check(self.r.path, {"id": "batch-x"}, "base", head, "--fast-only", self.clock, A.CurrentStore(A.process_store))
+        ok, out = A.remote_check(self.r.path, {"id": "batch-x"}, "base", head, "--fast-only", self.clock, A.CurrentStore(A.process_store), leases=case_context().leases)
         self.assertTrue(ok, out)
         self.assertIn(("DELETE", "git/refs/heads/check/fast-batch-x"), calls)  # the branch names the mode for the workflow
         seen, saved = [], (A.remote_check, A.remote_checks_supported, A.precheck_hook, A.batch_mode)
-        A.remote_check = lambda repo, e, base, tip, mode, clock, st, own=None, red=False, notice=None: seen.append((e["id"], mode)) or (True, "ok")
+        A.remote_check = lambda repo, e, base, tip, mode, clock, st, own=None, red=False, notice=None, leases=None: seen.append((e["id"], mode)) or (True, "ok")
         A.remote_checks_supported = lambda tree: True
         A.precheck_hook = lambda tree: "/hook"
         A.batch_mode = lambda hook: "--fast-only"
         try:  # the server role (the harness's): its batch check goes to the CI tier
-            self.assertEqual(A.batch_check(self.r.path, self.r.path, self.r.path, "b" * 40, "c" * 40, self.clock, A.CurrentStore(A.process_store), machine=A.FixedMachine(), inbox=case_context().inbox), (True, "ok", False))
+            self.assertEqual(A.batch_check(self.r.path, self.r.path, self.r.path, "b" * 40, "c" * 40, self.clock, A.CurrentStore(A.process_store), machine=A.FixedMachine(), inbox=case_context().inbox, leases=case_context().leases), (True, "ok", False))
         finally:
             A.remote_check, A.remote_checks_supported, A.precheck_hook, A.batch_mode = saved
         self.assertEqual(seen, [("batch-cccccccccc", "--fast-only")])
@@ -1124,20 +1124,20 @@ class QueueTest(WaitingTest):
         seen, saved = [], (A.remote_check, A.remote_checks_supported, A.precheck_hook, A.batch_mode)
         self.addCleanup(lambda: [setattr(A, n, v) for n, v in zip(
             ("remote_check", "remote_checks_supported", "precheck_hook", "batch_mode"), saved)])
-        A.remote_check = lambda repo, e, base, tip, mode, clock, st, own=None, red=False, notice=None: seen.append((e["id"], red)) or (True, "ok")
+        A.remote_check = lambda repo, e, base, tip, mode, clock, st, own=None, red=False, notice=None, leases=None: seen.append((e["id"], red)) or (True, "ok")
         A.remote_checks_supported = lambda tree: True
         A.precheck_hook = lambda tree: "/hook"
         A.batch_mode = lambda hook: "--fast-only"
         A.batch_check(self.r.path, self.r.path, self.r.path, "b" * 40, "c" * 40, self.clock, A.CurrentStore(A.process_store), cls="red",
-                      machine=A.FixedMachine(), inbox=case_context().inbox)
+                      machine=A.FixedMachine(), inbox=case_context().inbox, leases=case_context().leases)
         A.batch_check(self.r.path, self.r.path, self.r.path, "b" * 40, "d" * 40, self.clock, A.CurrentStore(A.process_store),
-                      machine=A.FixedMachine(), inbox=case_context().inbox)
+                      machine=A.FixedMachine(), inbox=case_context().inbox, leases=case_context().leases)
         self.assertEqual(seen, [("batch-cccccccccc", True), ("batch-dddddddddd", False)])
         lanes, real = [], A.batch_check
         self.addCleanup(setattr, A, "batch_check", real)
         A.batch_check = lambda *a, cls="check", **k: lanes.append(cls) or (False, "boom", False)
         A.bisect(self.r.path, self.r.path, [{"id": "a", "tip": "a" * 40}, {"id": "b", "tip": "b" * 40}], "c" * 40,
-                 self.r.path, self.clock, A.CurrentStore(A.process_store), cls="red", machine=A.FixedMachine(), inbox=case_context().inbox)
+                 self.r.path, self.clock, A.CurrentStore(A.process_store), cls="red", machine=A.FixedMachine(), inbox=case_context().inbox, leases=case_context().leases)
         self.assertEqual(set(lanes), {"red"}, "and so is each check of its bisect")
 
     def test_a_check_the_laptop_failed_is_queued_again_not_rejected(self):
@@ -1215,7 +1215,7 @@ class QueueTest(WaitingTest):
         e = self.entry_by_id(eid)
         A.set_change(A.process_store(), d, e, "checking", cause="check-running")
         A.set_change(A.process_store(), d, e, "checked", cause="check-passed")
-        lease = A.checker_lease(A.process_store(), eid)
+        lease = A.checker_lease(A.process_store(), eid, leases=case_context().leases)
         self.assertTrue(lease.acquire())
         rc, out = self.run_tool("land", "cancel", eid, cwd=wt)
         self.assertEqual(rc, 0, out)
@@ -1781,7 +1781,7 @@ class RemotePickupTest(QueueTest):
         other, _ = self.agent("b", "worker/src/main/B.scala", "b\n", msg="b: two")
         sh(other, "git", "push", "-q", "origin", "HEAD:main")
         saved_rc = A.remote_check
-        A.remote_check = lambda repo, e_, base, head, mode, clock, st, own=None, red=False, notice=None: (True, "precommit-check.yml: success")
+        A.remote_check = lambda repo, e_, base, head, mode, clock, st, own=None, red=False, notice=None, leases=None: (True, "precommit-check.yml: success")
         self.addCleanup(setattr, A, "remote_check", saved_rc)
         seen = []
         real = A.run_entry_checks
@@ -1908,7 +1908,7 @@ class RemoteRunProgressTest(unittest.TestCase):
         A.cancel_run = lambda o_r, run, why: cancelled.append(why)
         A.delete_check_branch = lambda o_r, b: None
         try:
-            return A.remote_check(tmp, e, "b", "t", "--checks-only", FakeClock(t0), A.CurrentStore(A.process_store)), cancelled
+            return A.remote_check(tmp, e, "b", "t", "--checks-only", FakeClock(t0), A.CurrentStore(A.process_store), leases=case_context().leases), cancelled
         finally:
             (A.remote_poll, A.cancel_run, A.slug, A.waiting_state, A.delete_check_branch) = saved
 

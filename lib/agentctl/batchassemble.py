@@ -10,6 +10,7 @@ from agentctl.batchrounds import batch_round_depth, union_base
 from agentctl.batchtree import assemble
 from agentctl.batchplan import BatchTick
 from agentctl.batchassembled import batch_assembled
+from agentctl.ports import LeaseSet
 
 
 class Assembled(NamedTuple):
@@ -26,7 +27,7 @@ class Assembled(NamedTuple):
     range_base: str | None
 
 
-def batch_assemble(tick: BatchTick) -> list[str]:
+def batch_assemble(tick: BatchTick, *, leases: LeaseSet) -> list[str]:
     """The assembling batch: blocked by the red gate, emptied, or assembled in a free check tree and sent to be checked
     (or, with its red pre-check kept, straight to its push)."""
     it, st, d, repo = tick.it, tick.st, tick.d, tick.repo
@@ -38,7 +39,7 @@ def batch_assemble(tick: BatchTick) -> list[str]:
         if not tick.waiting:
             batch_move(st, it, "landed", {"members": []}, text=f"batch {it['id']}: nothing left to land")
         return []
-    slot = check_tree_slot(st, repo, d)
+    slot = check_tree_slot(st, repo, d, leases=leases)
     if not slot:
         return [f"batch {it['id']}: waiting for a check tree"]
     return batch_assembled(tick, assemble_in_tree(tick, slot))

@@ -10,7 +10,7 @@ from agentctl.procs import safe_cwd
 from agentctl.waitingdir import ChangeRecords, drop_entry, waiting_state
 from agentctl.queuesubmit import SUBMIT_FIELDS, submit_ref
 from agentctl.landedchange import change_state, close_item_landed
-from agentctl.ports import InboxSink
+from agentctl.ports import InboxSink, LeaseSet
 
 
 def _migrate_landed(st: Any, d: Any, e: Any, via: Any) -> str:
@@ -21,9 +21,9 @@ def _migrate_landed(st: Any, d: Any, e: Any, via: Any) -> str:
     return f"{e['id']}: its commits are on main (by content): landed"
 
 
-def _migration_failure(repo: Any, st: Any, d: Any, e: Any) -> Any:
+def _migration_failure(repo: Any, st: Any, d: Any, e: Any, *, leases: LeaseSet) -> Any:
     """Entry e pushed to refs/heads/land/<id> and submitted to ci-runner's queue: why it could not be (None: moved)."""
-    if not submit_ref(repo, d, e):
+    if not submit_ref(repo, d, e, leases=leases):
         return f"could not push refs/heads/land/{e['id']}"
     try:
         st.submit({**{k: e.get(k) for k in SUBMIT_FIELDS}, "id": e["id"]})
@@ -40,7 +40,7 @@ def _tell_stranded(d: Any, e: Any, line: str, *, inbox: InboxSink) -> None:
         inbox.write("land", line, [line], [], 1, cwd=e.get("worktree") or safe_cwd())
 
 
-def migrate_local_queue(repo: Any, store: Any, *, inbox: InboxSink) -> Any:
+def migrate_local_queue(repo: Any, store: Any, *, inbox: InboxSink, leases: LeaseSet) -> Any:
     """THE LAPTOP'S (sync role): its local waiting dir holds no queue, only an OUTBOX (a `land --follow` while main is
     red: slots.join). Each open entry there is LANDED when its commits are on main by content, else pushed to
     refs/heads/land/<id> and submitted to ci-runner's queue under its own id, and its file DELETED: the store's item is
@@ -55,7 +55,7 @@ def migrate_local_queue(repo: Any, store: Any, *, inbox: InboxSink) -> Any:
         if state.landed:  # unknown: migrated to ci-runner's queue like an unlanded one, which decides there
             did.append(_migrate_landed(store, d, e, state.via))
             continue
-        why = _migration_failure(repo, store, d, e)
+        why = _migration_failure(repo, store, d, e, leases=leases)
         if why is None:
             drop_entry(d, e["id"])
             did.append(f"{e['id']}: moved to ci-runner's queue")

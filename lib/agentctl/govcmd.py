@@ -4,7 +4,7 @@
 from typing import Any
 from agentctl.machine import MachineProbe
 from agentctl.clihandler import Handler
-from agentctl.gov import gov_admit
+from agentctl.gov import LeaseBeat, gov_admit
 from agentctl.govchecks import cmd_checks
 from agentctl.goveviction import gov_evict_cmd
 from agentctl.govroute import gov_route
@@ -24,9 +24,9 @@ def gov_probe(a: Any, machine: MachineProbe) -> int:
     return 0
 
 
-def gov_admit_cmd(a: Any, machine: MachineProbe) -> int:
+def gov_admit_cmd(a: Any, machine: MachineProbe, *, leases: LeaseBeat) -> int:
     t = gov_admit(a.cls, a.mem, a.label or "", kind=a.kind, fd=a.fd, ticket=a.ticket, wait=not a.try_,
-                  force=a.force, pid=a.pid, cwd=a.cwd, cores=a.cores, job=a.job, min_cores=a.min_cores, machine=machine)
+                  force=a.force, pid=a.pid, cwd=a.cwd, cores=a.cores, job=a.job, min_cores=a.min_cores, machine=machine, leases=leases)
     return 0 if t else 1
 
 
@@ -47,16 +47,20 @@ def gov_route_cmd(a: Any, machine: MachineProbe) -> int:
     return 0 if where == "ci" else 1
 
 
-GOV_COMMANDS = {"probe": gov_probe, "admit": gov_admit_cmd, "usage": gov_usage_cmd, "cores": gov_cores_cmd,
+GOV_COMMANDS = {"probe": gov_probe, "usage": gov_usage_cmd, "cores": gov_cores_cmd,
                 "route": gov_route_cmd, "replay": gov_replay_cmd, "evict": gov_evict_cmd, "capacity": gov_capacity_cmd,
                 "status": gov_status_cmd, "stats": gov_stats_cmd}
 
 
-def cmd_gov(a: Any, machine: MachineProbe) -> int:
+def cmd_gov(a: Any, machine: MachineProbe, *, leases: LeaseBeat) -> int:
+    """`agentctl gov <gcmd>`: `admit` waits holding the process's leases (renewed while it waits); the rest read."""
+    if a.gcmd == "admit":
+        return gov_admit_cmd(a, machine, leases=leases)
     handler = GOV_COMMANDS.get(a.gcmd)
     return handler(a, machine) if handler else 2
 
 
-def gov_handlers(machine: MachineProbe) -> dict[str, Handler]:
-    """The governor's commands by name: `gov` and `checks` (the check slots), the machine probe bound in."""
-    return {"gov": lambda a: cmd_gov(a, machine), "checks": lambda a: cmd_checks(a, machine)}
+def gov_handlers(machine: MachineProbe, leases: LeaseBeat) -> dict[str, Handler]:
+    """The governor's commands by name: `gov` and `checks` (the check slots), the machine probe and the process's leases
+    bound in."""
+    return {"gov": lambda a: cmd_gov(a, machine, leases=leases), "checks": lambda a: cmd_checks(a, machine)}

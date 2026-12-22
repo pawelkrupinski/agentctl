@@ -5,7 +5,7 @@ from typing import Any, Callable, Optional
 from agentctl.waitingdir import ChangeRecords
 from agentctl.machine import MachineProbe
 from agentctl.batchitem import batch_move, batch_row
-from agentctl.ports import Item, ItemStore, RunsReader, TimeSource
+from agentctl.ports import Item, ItemStore, LeaseSet, RunsReader, TimeSource
 from agentctl.batchrecord import Attempts, record_attempts
 
 
@@ -27,8 +27,8 @@ class BatchRound:
     its members and the tip, base and depth it checks. The stages (BatchCheckStage, BatchBisect) move it on."""
 
     def __init__(self, repo: str, bid: str, clock: TimeSource, st: ItemStore, d: str, tree: str, it: Item,
-                 members: list[dict[str, Any]], *, machine: MachineProbe, ci_runs: RunsReader):
-        self.machine, self.ci_runs = machine, ci_runs
+                 members: list[dict[str, Any]], *, machine: MachineProbe, ci_runs: RunsReader, leases: LeaseSet):
+        self.machine, self.ci_runs, self.leases = machine, ci_runs, leases
         self.repo, self.bid, self.clock, self.st, self.d, self.tree = repo, bid, clock, st, d, tree
         self.it, self.members = it, members
         data = it["data"]

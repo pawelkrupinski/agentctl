@@ -8,6 +8,7 @@ import importlib
 import os
 import sys
 import tempfile
+import types
 import unittest
 from unittest import mock
 
@@ -59,7 +60,7 @@ def run_push(module, script):
                 log.append("slot release")
 
         @contextlib.contextmanager
-        def lock(repo, st):
+        def lock(repo, st, leases):
             log.append(f"lock {script.get('lock', True)}")
             yield script.get("lock", True)
             log.append("unlock")
@@ -69,7 +70,7 @@ def run_push(module, script):
             if args[0] == "rev-parse":
                 return script.get("main", BASE) + "\n"
 
-        def run_watched(argv, cwd, env, path, name, **bounds):
+        def run_watched(argv, cwd, env, path, name, *, leases, **bounds):
             log.append(shown(f"run_watched {argv} {cwd} {sorted(env.items())} {path} {name} {sorted(bounds.items())}"))
             return script.get("push", (0, "pushed"))
 
@@ -91,10 +92,10 @@ def run_push(module, script):
                 return {"id": ident}
 
         patches = {
-            "batch_members": lambda st, d_, it: members, "tree_slot": lambda st, d_, i: Slot(),
+            "batch_members": lambda st, d_, it: members, "tree_slot": lambda st, d_, i, leases: Slot(),
             "waiting_state": lambda repo: (d, clone, "w"), "land_lock_if_free": lock, "git": git,
             "commit_known": lambda *a: script.get("tree_commit", True), "remote": lambda: "origin",
-            "lock_note": rec("lock_note"), "tool_env": lambda: {"T": "1"}, "precheck_hook": lambda tree: "HOOK",
+            "tool_env": lambda: {"T": "1"}, "precheck_hook": lambda tree: "HOOK",
             "range_paths": rec("range_paths", "paths"), "hook_read": rec("hook_query", lambda *a: HookRead(script.get("skip"), script.get("fault"))),
             "socket_host": lambda: "ci-runner",
             "set_change": rec("set_change", lambda st, d_, e, to, event=None, cause=None: None),
@@ -113,7 +114,8 @@ def run_push(module, script):
                     stack.enter_context(mock.patch.object(part, name, fake))
         it = {"id": "b1", "state": "pushing", "data": {"tip": TIP, "base": BASE, "tree": "7", "members": script.get("listed", ["a", "b"]),
                                                        **script.get("data", {})}}
-        got = module.push_batch_item("REPO", d, Store(), it, inbox=script.get("inbox") or case_context().inbox)
+        leases = types.SimpleNamespace(note=rec("lock_note"))  # the process's leases: what the push notes in the landing lease
+        got = module.push_batch_item("REPO", d, Store(), it, inbox=script.get("inbox") or case_context().inbox, leases=leases)
         checks = os.path.join(d, "checks.log")
         return shown(got), log, shown(open(checks).read()) if os.path.exists(checks) else None
 

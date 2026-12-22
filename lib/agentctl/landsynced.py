@@ -4,19 +4,18 @@
 from typing import Any
 from agentctl.core import remote
 from agentctl.repos import waiting_supported
-from agentctl.leases import lock_note
 from agentctl.waiting import must_wait, waiting_commits
 from agentctl.landjoin import join
 from agentctl.landsync import sync
 from agentctl.redgatereds import gate_reds
-from agentctl.ports import InboxSink, RunsReader
+from agentctl.ports import InboxSink, LeaseSet, RunsReader
 from agentctl.redfixes import fixes_of
 
 
-def land_synced(repo: str, main_ref: Any, sh: Any, a: Any, clock: Any, store: Any, log_path: Any, *, fix_replay_proofs: dict[Any, Any], missing_row_said: set[str], production: dict[str, bool], runs: RunsReader, tick_facts: dict[str, Any], inbox: InboxSink) -> tuple[Any, str | None, set[str]]:
+def land_synced(repo: str, main_ref: Any, sh: Any, a: Any, clock: Any, store: Any, log_path: Any, *, fix_replay_proofs: dict[Any, Any], missing_row_said: set[str], production: dict[str, bool], runs: RunsReader, tick_facts: dict[str, Any], inbox: InboxSink, leases: LeaseSet) -> tuple[Any, str | None, set[str]]:
     """(land's exit code or None, the head synced onto main, the gate's reds): the sync's NOT LANDED, or the change joined
     to `waiting` while main is red, decide here; else the push goes on."""
-    lock_note("fetch and rebase")
+    leases.note("fetch and rebase")
     rc, head = sync(repo, main_ref, sh, clock, store, a, fix_replay_proofs)
     if rc is not None:
         return rc, head, set()

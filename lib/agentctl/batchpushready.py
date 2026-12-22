@@ -6,15 +6,15 @@ from typing import Any, Callable, Optional
 from agentctl.core import git, remote
 from agentctl.gitrepo import commit_known
 from agentctl.repos import precheck_hook
-from agentctl.leases import lock_note
 from agentctl.landrun import tool_env
 from agentctl.queueslots import set_change
 from agentctl.queue import hook_read, range_paths
 from agentctl.queuebatchfirst import DEEP_BATCHES
+from agentctl.ports import LeaseSet
 
 
 def batch_stale(repo: str, tree: str, it: dict[str, Any], members: list[dict[str, Any]], tip: str, base: str,
-                say: Callable[..., None]) -> Optional[str]:
+                say: Callable[..., None], leases: LeaseSet) -> Optional[str]:
     """Why the batch is no longer pushable (assembled again), else None."""
     bid = it["id"]
     git(repo, "fetch", "--quiet", remote(), "main", check=False)
@@ -28,7 +28,7 @@ def batch_stale(repo: str, tree: str, it: dict[str, Any], members: list[dict[str
     if gone:
         say("assembling", f"{', '.join(gone)} left it (decided) during its check: assembled again without")
         return f"batch {bid}: {len(gone)} member(s) gone"
-    lock_note(f"push of the batch {tip[:10]}")
+    leases.note(f"push of the batch {tip[:10]}")
     if not os.path.isdir(tree) or not commit_known(tree, tip):
         say("assembling", "its tree is gone: assembled again")
         return f"batch {bid}: tree gone"

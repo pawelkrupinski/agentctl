@@ -170,23 +170,23 @@ class CheckLeaseTest(unittest.TestCase):
     """Check slots and a change's check are leases (phase 1 step 4): a checker that stops progressing frees both."""
     def test_slots_are_leases_and_a_live_checker_blocks_a_second(self):
         d = tempfile.mkdtemp()
-        st = A.CurrentStore(A.process_store)
+        st, leases = A.CurrentStore(A.process_store), A.HeldLeases()  # the store and the leases this process holds
         os.environ["AGENTCTL_CHECK_TREES"] = "2"
         try:
-            a, b = A.check_tree_slot(st, "/r", d), A.check_tree_slot(st, "/r", d)
+            a, b = A.check_tree_slot(st, "/r", d, leases=leases), A.check_tree_slot(st, "/r", d, leases=leases)
             self.assertEqual((a[0], b[0]), (1, 2))
-            self.assertIsNone(A.check_tree_slot(st, "/r", d))  # both busy
+            self.assertIsNone(A.check_tree_slot(st, "/r", d, leases=leases))  # both busy
             a[1].release()
-            c = A.check_tree_slot(st, "/r", d)
+            c = A.check_tree_slot(st, "/r", d, leases=leases)
             self.assertEqual(c[0], 1)
             for x in (b, c):
                 x[1].release()
         finally:
             os.environ.pop("AGENTCTL_CHECK_TREES")
-        one = A.checker_lease(st, "e9")
+        one = A.checker_lease(st, "e9", leases=leases)
         self.assertTrue(one.acquire())
         self.assertTrue(A.checker_alive(st, "e9"))
-        self.assertFalse(A.checker_lease(st, "e9").acquire())  # a second checker of the same entry steps aside
+        self.assertFalse(A.checker_lease(st, "e9", leases=leases).acquire())  # a second checker of the same entry steps aside
         self.assertEqual(one.renew("p1"), "ok")
         one.release()
         self.assertIsNone(A.checker_alive(st, "e9"))

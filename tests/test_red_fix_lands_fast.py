@@ -136,7 +136,7 @@ class RedFixLandsFastTest(test_queue.QueueTest):
         d, _c, _w = A.waiting_state(self.r.path)
         held = []
         for i in range(1, A.QUEUE_POOL + 1):
-            h = A.tree_slot(A.CurrentStore(A.process_store), d, i)
+            h = A.tree_slot(A.CurrentStore(A.process_store), d, i, leases=case_context().leases)
             self.assertTrue(h.acquire())
             held.append(h)
         return d, held

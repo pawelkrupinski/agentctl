@@ -11,11 +11,11 @@ from agentctl.syncsteps import submit_remote
 from agentctl.queuesubmit import push_failure_why, queued_tail, submit_ref
 from agentctl.changefields import change_fields
 from agentctl.changequeue import queue_change
-from agentctl.ports import InboxSink, RunsReader
+from agentctl.ports import InboxSink, LeaseSet, RunsReader
 from agentctl.storetoken import no_vault
 
 
-def submit_to_server(repo, d, fields, store, note="", after_queued=None, waits=False):
+def submit_to_server(repo, d, fields, store, note="", after_queued=None, waits=False, *, leases: LeaseSet):
     """THE LAPTOP'S ONLY WAY INTO THE QUEUE (phase 2; it holds no queue of its own): the change pushed to
     refs/heads/land/<id>, then submitted to ci-runner's queue (the store unreachable, or no token here: the outbox,
     which the sync sends). Prints QUEUED / QUEUED-LOCAL / NOT LANDED; returns land's exit code. waits: this land then
@@ -23,7 +23,7 @@ def submit_to_server(repo, d, fields, store, note="", after_queued=None, waits=F
     head = fields["head"]
     e = {**fields, "id": f"{stamp('entry')}-{os.path.basename(repo)}-{os.urandom(3).hex()}",
          "opened_by": getattr(store, "actor", None)}
-    if not submit_ref(repo, d, e):
+    if not submit_ref(repo, d, e, leases=leases):
         print(f"NOT LANDED: could not push the change to refs/heads/land/{e['id']} (ci-runner checks it from there): "
               f"{push_failure_why(e.get('push_error'))}: land again")
         return 1
@@ -49,22 +49,22 @@ def submit_to_server(repo, d, fields, store, note="", after_queued=None, waits=F
 
 
 def submit_or_queue(repo: Any, main_ref: Any, head: Any, d: Any, a: Any, store: Any, waits: Any, after_queued: Any, *,
-                    from_laptop: bool, fix_replay_proofs: dict[Any, Any], runs: RunsReader, inbox: InboxSink) -> Any:
+                    from_laptop: bool, fix_replay_proofs: dict[Any, Any], runs: RunsReader, inbox: InboxSink, leases: LeaseSet) -> Any:
     """The change's fields made and the change submitted: from the laptop (`from_laptop`: host role `sync`) to the
     server, with `secrets` never run (THE LAPTOP'S LAND NEEDS NO VAULT, submit_to_server), else queued in this checkout's
     own store."""
     with no_vault() if from_laptop else nullcontext():
         fields = change_fields(repo, main_ref, head, a, store, fix_replay_proofs=fix_replay_proofs, runs=runs, inbox=inbox)
         if from_laptop:
-            return submit_to_server(repo, d, fields, store, after_queued=after_queued, waits=waits)
-    return queue_here(repo, d, fields, store, waits, after_queued)
+            return submit_to_server(repo, d, fields, store, after_queued=after_queued, waits=waits, leases=leases)
+    return queue_here(repo, d, fields, store, waits, after_queued, leases=leases)
 
 
-def queue_here(repo: str, d: Any, fields: dict[str, Any], store: Any, waits: Any, after_queued: Any) -> Any:
+def queue_here(repo: str, d: Any, fields: dict[str, Any], store: Any, waits: Any, after_queued: Any, *, leases: LeaseSet) -> Any:
     """Queue the change in this checkout's own store (no server): QUEUED line, its processor started. Returns 0."""
     head = fields["head"]
     e, ahead = queue_change(store, d, fields)
-    if submit_ref(repo, d, e):
+    if submit_ref(repo, d, e, leases=leases):
         ChangeRecords(store, d).save(e)
     print(f"QUEUED {e['id']} ({head[:10]}{f', {ahead} ahead' if ahead > 0 else ''}): its checks run in the "
           f"background; {queued_tail(waits)}", flush=True)

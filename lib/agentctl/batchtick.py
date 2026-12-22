@@ -11,12 +11,12 @@ from agentctl.batchplan import batch_work
 from agentctl.batchstate import batch_state_step
 from agentctl.batchwaiting import waiting_after_release
 from agentctl.holdforgreen import lap_holding_changes
-from agentctl.ports import InboxSink, RunsReader, TimeSource
+from agentctl.ports import InboxSink, LeaseSet, RunsReader, TimeSource
 
 
 def tick_batch(repo: str, d: str, clock: TimeSource, st: Any, *, identity_known: dict[Any, Any], kept_known: dict[Any, Any],
                missing_row_said: set[str], overlap_known: dict[Any, Any], production: dict[str, bool], runs: RunsReader,
-               tick_facts: dict[str, Any], inbox: InboxSink) -> list[str]:
+               tick_facts: dict[str, Any], inbox: InboxSink, leases: LeaseSet) -> list[str]:
     """One tick of the repository's batch. Returns what it did. A queue that stops moving is named by queuestall. A
     backlog batch's members are brought in line with it (backlog_reconcile), then the batch's step. st: the tick's store,
     on the tick's clock (the step and the push read the time on it)."""
@@ -34,5 +34,5 @@ def tick_batch(repo: str, d: str, clock: TimeSource, st: Any, *, identity_known:
                                         production=production, runs=runs, tick_facts=tick_facts, inbox=inbox)
         tick, acts = batch_plan(repo, d, st, t, it, reds, waiting, clock=clock, identity_known=identity_known,
                                 kept_known=kept_known, overlap_known=overlap_known, production=production, runs=runs,
-                                tick_facts=tick_facts, inbox=inbox)
-        return done + (acts if tick is None else batch_state_step(tick, production=production, runs=runs, tick_facts=tick_facts, inbox=inbox))
+                                tick_facts=tick_facts, inbox=inbox, leases=leases)
+        return done + (acts if tick is None else batch_state_step(tick, production=production, runs=runs, tick_facts=tick_facts, inbox=inbox, leases=leases))

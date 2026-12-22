@@ -5,7 +5,7 @@ from typing import Any
 from agentctl.leasetable import LeaseLost
 from agentctl.core import print_error
 from agentctl.store import StoreUnavailable
-from agentctl.leases import lock_beat
+from agentctl.ports import LeaseSet
 
 
 def beat_mark(step, size, cpu, polls: int = 0, quiet_ok: bool = False):
@@ -14,11 +14,11 @@ def beat_mark(step, size, cpu, polls: int = 0, quiet_ok: bool = False):
     return f"{step}:{size}:{int(cpu or 0)}" + (f":{polls}" if quiet_ok else "")
 
 
-def watch_lease_loss(step: Any, size: Any, cpu: Any, polls: Any, quiet_ok: Any) -> Any:
+def watch_lease_loss(step: Any, size: Any, cpu: Any, polls: Any, quiet_ok: Any, *, leases: LeaseSet) -> Any:
     """Why the landing lease was lost at this poll (it renews on real progress only: output bytes, whole CPU seconds),
     else None. A store that did not answer is no verdict: renewed at the next poll (a lease lapsed meanwhile is lost)."""
     try:
-        lock_beat(beat_mark(step, size, cpu, polls, quiet_ok))
+        leases.beat(beat_mark(step, size, cpu, polls, quiet_ok))
     except LeaseLost as ex:
         return f"{ex} (no progress within its TTL)"
     except StoreUnavailable as ex:

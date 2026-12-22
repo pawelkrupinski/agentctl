@@ -11,15 +11,16 @@ from agentctl.landpatterns import RACE, REDGATE
 from agentctl.landrun import push_argv, push_bounds, run_watched, tool_env
 from agentctl.queueslots import queue_verdict, set_change
 from agentctl.queuepushfailed import PushFailure
-from agentctl.ports import InboxSink
+from agentctl.ports import InboxSink, LeaseSet
 
 
 class ChangePush:
     """One checked, rebased change's push: what it is pushed as (`rebase`: its base, head, where it was checked, the checks
     its hook may skip), joined to `waiting` by `gate` or pushed and verified."""
 
-    def __init__(self, repo: str, d: str, e: dict[str, Any], tree: str, rebase: Any, clock: Any, st: Any, gate: Any, *, inbox: InboxSink) -> None:
-        self.inbox = inbox
+    def __init__(self, repo: str, d: str, e: dict[str, Any], tree: str, rebase: Any, clock: Any, st: Any, gate: Any, *, inbox: InboxSink,
+                 leases: LeaseSet) -> None:
+        self.inbox, self.leases = inbox, leases
         self.repo, self.d, self.e, self.tree, self.clock, self.st, self.gate = repo, d, e, tree, clock, st, gate
         self.base, self.head, self.where, self.skip = rebase.base, rebase.head, rebase.where, rebase.skip
         self.log_path = os.path.join(d, f"check-{e['id']}")
@@ -37,7 +38,7 @@ class ChangePush:
                    event={"text": f"{e['id']}: pushing {head[:10]}{past}"})
         pushed_at = self.clock.time()
         env = self._push_env()
-        rc, out = run_watched(push_argv(remote(), head), self.tree, env, self.log_path, "push", **push_bounds())
+        rc, out = run_watched(push_argv(remote(), head), self.tree, env, self.log_path, "push", **push_bounds(), leases=self.leases)
         git(self.repo, "fetch", "--quiet", remote(), "main", check=False)
         if landed_state(self.repo, f"refs/remotes/{remote()}/main", head).landed:  # verify: on main, whatever rc said (unknown: the rc decides)
             return self._landed(pushed_at)

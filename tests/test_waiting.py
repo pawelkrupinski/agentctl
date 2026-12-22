@@ -103,7 +103,7 @@ class WaitingTest(Base):
         d, _c, _w = A.waiting_state(self.r.path)
         saved = A.spawn_batch_executor
         A.spawn_batch_executor = lambda repo, d_, bid: A.check_batch(repo, bid, *on_clock(self.clock), 
-                machine=case_context().machine, runs=case_context().runs, inbox=case_context().inbox)
+                machine=case_context().machine, runs=case_context().runs, inbox=case_context().inbox, leases=case_context().leases)
         out = []
         try:
             for _ in range(n):
@@ -351,7 +351,7 @@ class WaitingTest(Base):
         d, _c, _w = A.waiting_state(self.r.path)
         self.reds = set()
         saved = A.check_tree_slot
-        A.check_tree_slot = lambda st, repo, d_: None  # every check tree busy: the batch cannot be assembled
+        A.check_tree_slot = lambda st, repo, d_, leases: None  # every check tree busy: the batch cannot be assembled
         try:
             for _ in range(3):
                 case_tick_batch(self.r.path, d, *on_clock(self.clock))

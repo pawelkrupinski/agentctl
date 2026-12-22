@@ -65,7 +65,8 @@ class TickChangesPassTest(unittest.TestCase):
                                 behind_said=case_context().caches.behind_said, identity_known=case_context().caches.identity_known,
                                 missing_row_said=case_context().caches.missing_row_said, overlap_known=case_context().caches.overlap_known,
                                 policy_said=case_context().caches.policy_said, production=case_context().caches.production,
-                                runs=case_context().runs, tick_facts=case_context().caches.tick_facts, inbox=case_context().inbox).entries(mine)
+                                runs=case_context().runs, tick_facts=case_context().caches.tick_facts, inbox=case_context().inbox,
+                                leases=case_context().leases).entries(mine)
         check(self, A, "_tick_changes_pass", self.build, lambda A: tick_pass)
 
 

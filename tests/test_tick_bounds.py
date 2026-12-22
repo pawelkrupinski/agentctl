@@ -97,7 +97,7 @@ class StoreDownNeverEndsTheLoopTest(unittest.TestCase):
                                                  production=case_context().caches.production, ran_at=case_context().caches.ran_at,
                                                  retired=case_context().caches.retired, runs=case_context().runs,
                                                  step_errors=case_context().caches.step_errors, tick_facts=case_context().caches.tick_facts,
-                                                 trailer_fixes=case_context().caches.trailer_fixes, zombies_seen=case_context().caches.zombies_seen, sleeps=case_context().sleeps, looks=case_context().caches.main_looks), 0)  # ended by TICK_STOP, never by the store's exception
+                                                 trailer_fixes=case_context().caches.trailer_fixes, zombies_seen=case_context().caches.zombies_seen, sleeps=case_context().sleeps, looks=case_context().caches.main_looks, leases=case_context().leases), 0)  # ended by TICK_STOP, never by the store's exception
         finally:
             (A.server_steps, A.open_condition, A.TokenDrop.nap, A.restart_if_changed, A.write_snapshot) = saved
             A.TICK_STOP[0] = False
@@ -161,7 +161,7 @@ class StopBetweenTicksTest(unittest.TestCase):
                                                  production=case_context().caches.production, ran_at=case_context().caches.ran_at,
                                                  retired=case_context().caches.retired, runs=case_context().runs,
                                                  step_errors=case_context().caches.step_errors, tick_facts=case_context().caches.tick_facts,
-                                                 trailer_fixes=case_context().caches.trailer_fixes, zombies_seen=case_context().caches.zombies_seen, sleeps=case_context().sleeps, looks=case_context().caches.main_looks), 0)
+                                                 trailer_fixes=case_context().caches.trailer_fixes, zombies_seen=case_context().caches.zombies_seen, sleeps=case_context().sleeps, looks=case_context().caches.main_looks, leases=case_context().leases), 0)
         finally:
             (A.server_steps, A.TokenDrop.nap, A.restart_if_changed, A.write_snapshot, old) = saved
             signal.signal(signal.SIGTERM, old)

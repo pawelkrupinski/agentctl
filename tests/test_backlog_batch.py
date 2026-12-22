@@ -194,7 +194,7 @@ class BacklogBatchTest(test_queue.QueueTest):
         os.environ["AGENTCTL_CHECK_TREES"] = "1"
         self.addCleanup(os.environ.pop, "AGENTCTL_CHECK_TREES", None)
         held = []
-        A.spawn_executor = lambda repo, d_, eid: (self.started.append(eid), held.append(A.tree_slot(A.CurrentStore(A.process_store), d_, 1)),
+        A.spawn_executor = lambda repo, d_, eid: (self.started.append(eid), held.append(A.tree_slot(A.CurrentStore(A.process_store), d_, 1, leases=case_context().leases)),
                                                   held[-1].acquire())
         ei1 = self.queue("i1", "identity/src/main/I1.scala")
         case_tick(self.r.path, self.d, *on_clock(self.clock))
@@ -284,7 +284,7 @@ class PushBatchTest(test_queue.QueueTest):
             self.addCleanup(setattr, A, name, getattr(A, name))
         A.spawn_executor = lambda repo, d_, eid: case_check_entry(repo, eid, *on_clock(self.clock))  # the executors run in-process
         A.spawn_batch_executor = lambda repo, d_, bid: A.check_batch(repo, bid, *on_clock(self.clock), 
-                machine=case_context().machine, runs=case_context().runs, inbox=case_context().inbox)
+                machine=case_context().machine, runs=case_context().runs, inbox=case_context().inbox, leases=case_context().leases)
 
     def entry(self, eid):
         return A.ChangeRecords(A.process_store(), self.d).get(eid)
@@ -372,7 +372,7 @@ class PushBatchTest(test_queue.QueueTest):
         ev = self.checked(name, path)
         real = A.spawn_executor
         A.spawn_executor = lambda repo, d_, eid: None if eid == ev else real(repo, d_, eid)
-        lease = A.checker_lease(A.CurrentStore(A.process_store), ev)
+        lease = A.checker_lease(A.CurrentStore(A.process_store), ev, leases=case_context().leases)
         self.assertTrue(lease.acquire())
         self.addCleanup(lease.release)
         return ev, lease, real

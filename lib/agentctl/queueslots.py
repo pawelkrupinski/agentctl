@@ -15,17 +15,17 @@ from agentctl.owned import Owned
 from agentctl.worktrees import mark_internal
 from agentctl.leases import LeaseHold, lease_live
 from agentctl.landrun import tool_env
-from agentctl.ports import Item, ItemStore, LeaseRows, QueueEntry
+from agentctl.ports import Item, ItemStore, LeaseRows, LeaseSet, QueueEntry
 
 
 CHECK_LEASE_MAX = 3 * 3600
 
 
-def tree_slot(st: LeaseRows, d: str, i: int | str, max_hold: float | None = None) -> LeaseHold:
+def tree_slot(st: LeaseRows, d: str, i: int | str, max_hold: float | None = None, *, leases: LeaseSet) -> LeaseHold:
     """THE lease of check tree i: whoever touches the tree -- a checker, the batch, a push -- holds it."""
     return LeaseHold(f"slot/check/{os.path.basename(d.rstrip('/'))}/{i}",
                      knob_check_lease_ttl(), max_hold or CHECK_LEASE_MAX,
-                     store=st)
+                     store=st, leases=leases)
 
 
 # A RED FIX NEVER WAITS FOR GREEN (the owner, 2026-11-16: "Red fix should never wait for green build (obv)"): every
@@ -43,19 +43,19 @@ RED_FIX_TREE = "redfix"  # <clone>-wt-check-redfix, under its own lease: only a 
 # (kind red_fix); where the GATE decides (waiting for green, a known red), only a fix of a gate red still does (gate_fix).
 
 
-def check_tree_slot(st: LeaseRows, repo: str, d: str, fix: bool = False) -> tuple[int | str, LeaseHold] | None:
+def check_tree_slot(st: LeaseRows, repo: str, d: str, fix: bool = False, *, leases: LeaseSet) -> tuple[int | str, LeaseHold] | None:
     """(index, LeaseHold) of a free check tree slot, or None when all QUEUE_POOL are busy; a red fix (fix) tries the
     red-fix tree first."""
     for i in ([RED_FIX_TREE] if fix else []) + list(range(1, int(knob_check_trees()) + 1)):
-        h = tree_slot(st, d, i)
+        h = tree_slot(st, d, i, leases=leases)
         if h.acquire():
             return i, h
     return None
 
 
-def checker_lease(st: LeaseRows, eid: str) -> LeaseHold:
+def checker_lease(st: LeaseRows, eid: str, leases: LeaseSet) -> LeaseHold:
     return LeaseHold(f"check/{eid}", knob_check_lease_ttl(), CHECK_LEASE_MAX,
-                     meta={"entry": eid}, store=st)
+                     meta={"entry": eid}, store=st, leases=leases)
 
 
 def release_checker_lease(st: LeaseRows, eid: str) -> bool:

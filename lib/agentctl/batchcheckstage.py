@@ -34,7 +34,7 @@ class BatchCheckStage:
         while True:
             ok, out, stalled = batch_check(self.r.repo, self.r.d, self.r.tree, self.r.base, self.r.tip, self.r.clock, self.r.st,
                                            data.get("cls") or "check", self.r.depth, self.r.runs, range_base=self.r.range_base,
-                                           machine=self.r.machine, inbox=self.inbox)
+                                           machine=self.r.machine, inbox=self.inbox, leases=self.r.leases)
             infra = None if ok or stalled else batch_infra_failure(out)
             if not infra or attempt == BATCH_INFRA_RETRIES:
                 return ok, out, stalled

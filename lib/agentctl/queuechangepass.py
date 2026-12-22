@@ -7,7 +7,7 @@ from agentctl.statemachines import change_state_of
 from agentctl.waitingdir import change_item_fields
 from agentctl.queueslots import checker_alive, set_change
 from agentctl.changekind import classify_change, record_change_kind
-from agentctl.ports import InboxSink, RunsReader
+from agentctl.ports import InboxSink, LeaseSet, RunsReader
 from agentctl.queuechangestart import ChangeStart
 from agentctl.queuequeuedhold import QueuedHold
 from agentctl.queuechangewaits import queued_waiting_on_changes
@@ -20,15 +20,15 @@ class ChangePass:
 
     def __init__(self, repo: Any, d: Any, st: Any, clock: Any, t: Any, facts: Any, kinds: Any, phase: Any, todo: Any, held: Any, pheld: Any, batch_seq: Any, stacks: Any, *, runs: RunsReader, production: dict[str, bool],
                  tick_facts: dict[str, Any], missing_row_said: set[str], behind_said: dict[Any, Any], identity_known: dict[Any, Any],
-                 overlap_known: dict[Any, Any], policy_said: dict[Any, Any], inbox: InboxSink) -> None:
+                 overlap_known: dict[Any, Any], policy_said: dict[Any, Any], inbox: InboxSink, leases: LeaseSet) -> None:
         self.inbox = inbox
         self.identity_known, self.production, self.runs = identity_known, production, runs
         self.repo, self.d, self.st, self.clock, self.t, self.facts, self.kinds = repo, d, st, clock, t, facts, kinds
         self.statuses = ("checked", "pushing") if phase == "push" else ("queued", "checking")
         self.todo, self.held, self.pheld, self.batch_seq, self.stacks = todo, held, pheld, batch_seq, stacks
         self.pushing = CheckedPush(st, t, behind_said=behind_said, missing_row_said=missing_row_said, production=production,
-                                   runs=runs, tick_facts=tick_facts, inbox=inbox)
-        self.starting = ChangeStart(repo, d, st, t, held, pheld, batch_seq, behind_said, policy_said)
+                                   runs=runs, tick_facts=tick_facts, inbox=inbox, leases=leases)
+        self.starting = ChangeStart(repo, d, st, t, held, pheld, batch_seq, behind_said, policy_said, leases)
         waits_on_changes = partial(queued_waiting_on_changes, behind_said=behind_said, clock=clock, identity_known=identity_known,
                                    overlap_known=overlap_known, production=production, runs=runs, inbox=inbox)
         self.queued = QueuedHold(repo, d, st, t, todo, facts, stacks, overlap_known=overlap_known,

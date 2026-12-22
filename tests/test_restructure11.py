@@ -236,7 +236,7 @@ class WatchGroupTest(unittest.TestCase):
                 raise A.LeaseLost("lost")
             if x < 0.15:
                 raise A.StoreUnavailable("down")
-        case.fake("lock_beat", beat)
+        leases = types.SimpleNamespace(beat=case.recorded("lock_beat", beat))  # the process's leases: their renewal
         case.fake("print_error", lambda rng, *a, **k: None)
         case.fake("_end_group", lambda rng, p: None)
         cpu = [0.0]
@@ -247,12 +247,12 @@ class WatchGroupTest(unittest.TestCase):
         hook_stall = r.choice([None, None, 40, 300])
         return (p, "/out", "step", r.choice([4, 60, 600]), r.choice([None, case.recorded("sampler", lambda rng: None)]), cpu_of,
                 case.recorded("clock", now), r.choice([None, None, 100, 1000]), r.random() < 0.2, hook_stall,
-                case.recorded("hooks", lambda rng, pid: rng.random() < 0.4))
+                case.recorded("hooks", lambda rng, pid: rng.random() < 0.4), leases)
 
     def test_watch_group(self):
         def run(A):
-            def go(p, out, step, stall, sampler, cpu_of, clk, wall, quiet, hook_stall, hooks):
-                return A._watch_group(p, out, step, stall, sampler, cpu_of, clk, wall, quiet, hook_stall, hooks)
+            def go(p, out, step, stall, sampler, cpu_of, clk, wall, quiet, hook_stall, hooks, leases):
+                return A._watch_group(p, out, step, stall, sampler, cpu_of, clk, wall, quiet, hook_stall, hooks, leases=leases)
             return go
 
         def build(case):

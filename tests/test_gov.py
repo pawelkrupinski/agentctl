@@ -6,7 +6,7 @@ import contextlib, glob, io, json, os, subprocess, sys, tempfile, threading, tim
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from test_agentctl import A, TOOL  # noqa: E402
-from harness import MachineFile, fixed_machine  # noqa: E402
+from harness import MachineFile, case_context, fixed_machine  # noqa: E402
 
 KEYS = ("AGENTCTL_GOV_CPU_FACTOR", "AGENTCTL_RUNNERS_PAGE_CACHE", "AGENTCTL_GOV_DIR",
         "AGENTCTL_GOV_POLL", "AGENTCTL_GOV_BUDGET_GB", "AGENTCTL_GOV_RESERVE_GB", "AGENTCTL_GOV_EVICT_SETTLE",
@@ -51,7 +51,7 @@ class GovernorTest(unittest.TestCase):
 
     def admit(self, cls, mem=None, **kw):
         with contextlib.redirect_stderr(io.StringIO()):
-            t = A.gov_admit(cls, mem, f"test {cls}", wait=kw.pop("wait", False), machine=self.m, **kw)
+            t = A.gov_admit(cls, mem, f"test {cls}", wait=kw.pop("wait", False), machine=self.m, leases=case_context().leases, **kw)
         if t:
             self.tickets.append(t)
         return t
@@ -217,7 +217,7 @@ class GovernorTest(unittest.TestCase):
     def test_capacity_prints_one_line(self):
         self.set_busy(self.m.cores() * 0.2)
         with contextlib.redirect_stdout(io.StringIO()) as out:
-            rc = A.cmd_gov(A.argparse.Namespace(gcmd="capacity"), self.m)
+            rc = A.cmd_gov(A.argparse.Namespace(gcmd="capacity"), self.m, leases=case_context().leases)
         self.assertEqual(rc, 0)
         line = out.getvalue().strip()
         self.assertRegex(line, r"^spare: [\d.]+ of \d+ cores busy")

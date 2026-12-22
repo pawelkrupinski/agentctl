@@ -3,13 +3,13 @@
 
 import os
 from typing import Any, Callable
-from agentctl.ports import ItemStore, QueueEntry, TimeSource
+from agentctl.ports import ItemStore, LeaseSet, QueueEntry, TimeSource
 from agentctl.core import print_error
 from agentctl.repos import slug
 from agentctl.waitingdir import waiting_state, wlog
 from agentctl.owned import backoff
 from agentctl.checkrunjobs import REMOTE_WORKFLOW
-from agentctl.leases import LeaseLost, lock_beat
+from agentctl.leases import LeaseLost
 from agentctl.checkpoll import remote_check_polled
 from agentctl.checkbranch import remote_check_decided, remote_check_pushed
 
@@ -34,7 +34,8 @@ REMOTE_POLL_CAP = 30  # s
 
 
 def remote_check(repo: str, e: QueueEntry, base: str, head: str | None, mode: str, clock: TimeSource, st: ItemStore, own: object = None,
-                 red: bool = False, notice: Callable[[str, dict[str, Any], float], None] | None = None) -> tuple[bool, str] | tuple[None, str]:
+                 red: bool = False, notice: Callable[[str, dict[str, Any], float], None] | None = None, *,
+                 leases: LeaseSet) -> tuple[bool, str] | tuple[None, str]:
     """(ok, output) of the change's checks on ci-runner; ok None when no verdict came (the caller checks locally).
     The run belongs to the ENTRY, not to this process: its record (`remote` in the entry) is saved the moment the branch is
     pushed and again when the run is found, so a checker that dies or is replaced mid-wait strands nothing -- the next one
@@ -48,7 +49,7 @@ def remote_check(repo: str, e: QueueEntry, base: str, head: str | None, mode: st
     delays = backoff(15, REMOTE_POLL_CAP)
     while True:
         rem = remote_check_polled(o_r, e, rem, clock, st, d, notice)
-        lost = remote_check_beat(e, rem, clock)
+        lost = remote_check_beat(e, rem, clock, leases)
         if lost:
             return lost
         verdict = remote_check_decided(o_r, e, rem, clock, st, d)
@@ -75,11 +76,11 @@ def remote_check_started(repo: str, e: Any, base: str, head: str | None, mode: A
     return (rem, None) if rem else remote_check_pushed(repo, e, base, head, mode, clock, st, d, red)
 
 
-def remote_check_beat(e: Any, rem: Any, clock: Any) -> tuple[None, str] | None:
+def remote_check_beat(e: Any, rem: Any, clock: Any, leases: LeaseSet) -> tuple[None, str] | None:
     """None while this checker holds its lease (the CI run is the check's work: its status, and while it runs the minute,
     is the progress mark); else (None, why), a new checker adopts its run."""
     try:
-        lock_beat(f"remote:{rem.get('run')}:{rem.get('status') or rem.get('run_status') or 'pending'}:"
+        leases.beat(f"remote:{rem.get('run')}:{rem.get('status') or rem.get('run_status') or 'pending'}:"
                   f"{int(clock.time() // 60)}")
     except LeaseLost as ex:
         print_error(f"remote check of {e['id']}: {ex}; a new checker adopts its run")

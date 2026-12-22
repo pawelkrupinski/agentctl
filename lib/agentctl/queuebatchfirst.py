@@ -2,7 +2,7 @@
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
 from typing import Any, Collection
-from agentctl.ports import Item, ItemStore, QueueStore
+from agentctl.ports import Item, ItemStore, LeaseSet, QueueStore
 from agentctl.waitingdir import ChangeRecords
 from agentctl.batchitem import current_batch
 from agentctl.queueslots import check_tree_slot
@@ -11,9 +11,9 @@ from agentctl.queueslots import check_tree_slot
 DEEP_BATCHES = ("full", "verify")  # the depths whose members are queue entries of their own: backlog and push batches
 
 
-def check_tree_slot_free(st: QueueStore, repo: str, d: str) -> bool:
+def check_tree_slot_free(st: QueueStore, repo: str, d: str, *, leases: LeaseSet) -> bool:
     """Whether a check tree is free now (its lease taken and given back at once)."""
-    slot = check_tree_slot(st, repo, d)
+    slot = check_tree_slot(st, repo, d, leases=leases)
     if slot:
         slot[1].release()
     return bool(slot)

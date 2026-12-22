@@ -68,7 +68,7 @@ class UpkeepTest(unittest.TestCase):
                 ran_at=case_context().caches.ran_at, regen_answered=case_context().caches.regen_answered,
                 route_seen=case_context().caches.route_seen, runs=case_context().runs,
                 status=case_context().caches.status, tick_facts=case_context().caches.tick_facts,
-                zombies_seen=case_context().caches.zombies_seen, inbox=case_context().inbox)])  # the laptop's, never ci-runner's
+                zombies_seen=case_context().caches.zombies_seen, inbox=case_context().inbox, leases=case_context().leases)])  # the laptop's, never ci-runner's
         self.assertNotIn("upkeep", [n for n, _ in A.server_steps("/r", utmp, lambda f: f, *on_clock(A.Clock()), registry(A), batch_said=case_context().caches.batch_said, behind_said=case_context().caches.behind_said,
                 blocker=case_context().caches.status.blocker, bounded=case_context().caches.bounded,
                 detached=case_context().runner.detached, flow_bounds=case_context().caches.flow_bounds,
@@ -82,7 +82,7 @@ class UpkeepTest(unittest.TestCase):
                 production=case_context().caches.production, ran_at=case_context().caches.ran_at,
                 retired=case_context().caches.retired, runs=case_context().runs,
                 tick_facts=case_context().caches.tick_facts, trailer_fixes=case_context().caches.trailer_fixes,
-                zombies_seen=case_context().caches.zombies_seen, sleeps=case_context().sleeps, looks=case_context().caches.main_looks)])
+                zombies_seen=case_context().caches.zombies_seen, sleeps=case_context().sleeps, looks=case_context().caches.main_looks, leases=case_context().leases)])
 
     def test_the_upkeep_runs_at_most_hourly_in_its_own_thread(self):
         runs = []

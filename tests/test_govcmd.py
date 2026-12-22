@@ -14,7 +14,7 @@ from unittest import mock
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from test_agentctl import A  # noqa: E402
-from harness import fixed_machine  # noqa: E402,F401 (puts lib on the path)
+from harness import case_context, fixed_machine  # noqa: E402,F401 (puts lib on the path)
 
 NOW = 1_000_000.0
 
@@ -35,8 +35,8 @@ def run_gov(module, script):
     log, out = [], io.StringIO()
 
     def record(name, ret):
-        def fake(*a, **k):  # the machine a call reads is the scenario's: what it asked is the rest
-            log.append(f"{name} {a} {sorted((n, v) for n, v in k.items() if n not in ('machine', 'machine_cores'))}")
+        def fake(*a, **k):  # the machine a call reads and the leases it renews are the scenario's: what it asked is the rest
+            log.append(f"{name} {a} {sorted((n, v) for n, v in k.items() if n not in ('machine', 'machine_cores', 'leases'))}")
             return ret(*a, **k) if callable(ret) else ret
         return fake
 
@@ -69,7 +69,7 @@ def run_gov(module, script):
             for holder in bound_in(module, name):
                 stack.enter_context(mock.patch.object(holder, name, fake))
         stack.enter_context(contextlib.redirect_stdout(out))
-        rc = module.cmd_gov(argparse.Namespace(**script["args"]), fixed_machine(cores=8, load1=2.5))
+        rc = module.cmd_gov(argparse.Namespace(**script["args"]), fixed_machine(cores=8, load1=2.5), leases=case_context().leases)
     return rc, log, out.getvalue()
 
 

@@ -28,7 +28,7 @@ def host_processor(clock: Clock, store: Any, registry: ConditionRegistry, ctx: C
                 never_green_at=caches.never_green_at, others_said=caches.others_said, overlap_known=caches.overlap_known,
                 policy_said=caches.policy_said, production=caches.production, ran_at=caches.ran_at, retired=caches.retired,
                 runs=ctx.runs, step_errors=caches.step_errors, tick_facts=caches.tick_facts, trailer_fixes=caches.trailer_fixes,
-                zombies_seen=caches.zombies_seen, looks=caches.main_looks)
+                zombies_seen=caches.zombies_seen, looks=caches.main_looks, leases=ctx.leases)
         return run_server
 
     live_path = bin_repo()  # this host's agentctl checkout, the one `binfollow` keeps on green (None: no checkout, ci-runner)
@@ -37,8 +37,8 @@ def host_processor(clock: Clock, store: Any, registry: ConditionRegistry, ctx: C
         return sync_processor(
             repo, clock, store, registry, once, service, bounded=caches.bounded, code_restart=caches.code_restart,
             detached=ctx.runner.detached, identity_known=caches.identity_known, landed_looked=caches.landed_looked,
-            governor=GovernorAdmission(ctx.machine), machine=ctx.machine, production=caches.production, ran_at=caches.ran_at, regen_answered=caches.regen_answered,
+            governor=GovernorAdmission(ctx.machine, ctx.leases), machine=ctx.machine, production=caches.production, ran_at=caches.ran_at, regen_answered=caches.regen_answered,
             route_seen=caches.route_seen, runs=ctx.runs, status=caches.status, status_page=caches.status_page,
             step_errors=caches.step_errors, tick_facts=caches.tick_facts, zombies_seen=caches.zombies_seen, inbox=ctx.inbox,
-            live=SubprocessGitRepo(live_path, ctx.runner) if live_path else None)
+            live=SubprocessGitRepo(live_path, ctx.runner) if live_path else None, leases=ctx.leases)
     return run_sync

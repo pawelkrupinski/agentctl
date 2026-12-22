@@ -515,7 +515,7 @@ class DryRunTest(unittest.TestCase):
         case.patch(os.path, "exists", lambda rng, p: rng.random() < 0.4)
         case.fake("remote", lambda rng: "origin")
         case.fake("print_error", lambda rng, m: None)
-        case.fake("lock_note", lambda rng, m: None)
+        holder["leases"] = types.SimpleNamespace(note=case.recorded("lock_note", lambda rng, m: None))  # the process's leases
         case.fake("tool_env", lambda rng: {"T": "1"})
         case.fake("ts", lambda rng: "T")
         case.fake("reds_dir", lambda rng, *a: "/r/" + "/".join(a))
@@ -567,7 +567,7 @@ class DryRunTest(unittest.TestCase):
                 try:
                     with contextlib.redirect_stdout(io.StringIO()) as out, contextlib.redirect_stderr(io.StringIO()):
                         try:
-                            return A.dry_run(*args, fix_replay_proofs=case_context().caches.fix_replay_proofs, machine=case_context().machine, missing_row_said=case_context().caches.missing_row_said, never_green_at=case_context().caches.never_green_at, retired=case_context().caches.retired, runs=case_context().runs, inbox=case_context().inbox)
+                            return A.dry_run(*args, fix_replay_proofs=case_context().caches.fix_replay_proofs, machine=case_context().machine, missing_row_said=case_context().caches.missing_row_said, never_green_at=case_context().caches.never_green_at, retired=case_context().caches.retired, runs=case_context().runs, inbox=case_context().inbox, leases=holder["leases"])
                         finally:
                             holder["case"].log.append(["output", out.getvalue()])
                 finally:

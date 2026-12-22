@@ -263,7 +263,7 @@ class MigrateLocalQueueTest(unittest.TestCase):
     def test_migrate_local_queue(self):
         def run(A):
             def go(repo, st, entries):
-                return with_state(partial(A.migrate_local_queue, inbox=case_context().inbox), lambda repo, st: entries)(repo, st)
+                return with_state(partial(A.migrate_local_queue, inbox=case_context().inbox, leases=case_context().leases), lambda repo, st: entries)(repo, st)
             return go
         check(self, "migrate_local_queue", self.build, run, 8000)
 

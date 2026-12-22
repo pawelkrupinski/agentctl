@@ -3,11 +3,10 @@
 
 import os
 import time
-from typing import Any
+from typing import Any, Protocol
 from agentctl.clock import stopwatch, wall_epoch
 from agentctl.govtickets import gov_change_mark, gov_tickets, gov_wait_change
 from agentctl.leasetable import LeaseLost
-from agentctl.leases import lock_beat
 from agentctl.govfits import gov_admitted_text, gov_capacity, gov_fits, gov_grant
 from agentctl.govknobs import knob_gov_evict_settle, knob_gov_idle_max, knob_gov_poll
 from agentctl.pressure import gov_machine
@@ -19,12 +18,19 @@ from agentctl.goverrors import GovTimeout
 GOV_REPORT = 600
 
 
+class LeaseBeat(Protocol):
+    """What a waiter takes of the leases its process holds (ports.LeaseSet): their renewal while it waits."""
+
+    def beat(self, progress: object = None) -> None: ...
+
+
 class GovWait:
     """One unit of work waiting its turn at the governor: the loop that polls until it is the head and fits."""
 
     def __init__(self, cls, mem: Any, cores: Any, label: Any, kind: Any, me: Any, report: Any, force: Any = False,
-                 wait: Any = True, max_wait: Any = None, floor: Any = None, *, machine, job: Any = None) -> None:
-        self.machine = machine
+                 wait: Any = True, max_wait: Any = None, floor: Any = None, *, machine, job: Any = None,
+                 leases: LeaseBeat) -> None:
+        self.machine, self.leases = machine, leases
         self.cls, self.mem, self.cores, self.label, self.kind = cls, mem, cores, label, kind
         self.floor = None if floor is None else min(float(floor), cores)  # a pool that can run narrower: its least
         self.granted = cores
@@ -55,7 +61,7 @@ class GovWait:
 
     def keep_leases(self) -> Any:
         try:  # a check waiting its turn holds its leases (bounded by max_wait and their max hold), never loses them
-            lock_beat(f"gov-wait:{self.label}:{int(wall_epoch() // 60)}")
+            self.leases.beat(f"gov-wait:{self.label}:{int(wall_epoch() // 60)}")
         except LeaseLost as ex:
             raise GovTimeout(f"{ex} while waiting for the governor") from None
 

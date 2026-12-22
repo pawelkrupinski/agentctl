@@ -11,13 +11,14 @@ from agentctl.context import Context
 from agentctl.machine import MachineProbe, process_machine
 from agentctl.cliprocess import wire_collaborators
 from agentctl.hostsleep import SleepLog
+from agentctl.leases import HeldLeases
 
 
 def process_context(clock: Clock, runner: ProcessRunner, inbox: InboxWriter, machine: MachineProbe) -> Context:
     """The process's Context (docs/design/contexts.md): its one CI runs reader (CiRuns: what was read of GitHub's runs
     and jobs), new for each main, and the clock, process runner, inbox writer and machine main wired."""
     return Context(runs=CiRuns(), clock=clock, runner=runner, inbox=inbox, machine=machine, sleeps=SleepLog(),
-                   caches=Caches())
+                   caches=Caches(), leases=HeldLeases())
 
 
 def wire_process(clock: Clock, runner: ProcessRunner, store: Any) -> Context:

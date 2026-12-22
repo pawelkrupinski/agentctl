@@ -7,7 +7,7 @@ from agentctl.queuerecheck import queue_mode
 from agentctl.queuecommand import queue_command
 from agentctl.queueenter import enqueue
 from agentctl.landuntil import land_until_done
-from agentctl.ports import InboxSink, RunsReader, TimeSource
+from agentctl.ports import InboxSink, LeaseSet, RunsReader, TimeSource
 
 
 LAND_SUBCOMMANDS = {"status": "status", "hold": "pause", "release": "resume", "cancel": "cancel"}
@@ -24,13 +24,13 @@ def land_queue_subcommand(a: Any, store: Any, *, clock: TimeSource, missing_row_
     return queue_command(w, store, clock=clock, missing_row_said=missing_row_said, runs=runs)
 
 
-def land_queued(repo: str, main_ref: Any, sh: Any, a: Any, clock: Any, store: Any, *, fix_replay_proofs: dict[Any, Any], missing_row_said: set[str], runs: RunsReader, inbox: InboxSink) -> Any:
+def land_queued(repo: str, main_ref: Any, sh: Any, a: Any, clock: Any, store: Any, *, fix_replay_proofs: dict[Any, Any], missing_row_said: set[str], runs: RunsReader, inbox: InboxSink, leases: LeaseSet) -> Any:
     """land's exit code when the land queue takes the change (--until-done: submit, wait, clean up; else rebase, guard,
     QUEUED -- the checks and the push are the processor's); None when it lands directly."""
 
     def enqueue_change() -> Any:
         return enqueue(repo, main_ref, sh, a, clock, store, fix_replay_proofs=fix_replay_proofs, missing_row_said=missing_row_said,
-                       runs=runs, inbox=inbox)
+                       runs=runs, inbox=inbox, leases=leases)
     if getattr(a, "until_done", False):  # the whole tail: submit, wait, clean up (queueuntil.py LAND --UNTIL-DONE)
         if not queue_mode(repo, a):
             print("NOT LANDED: --until-done is the land queue's (movies); it takes no --follow / --no-watch")

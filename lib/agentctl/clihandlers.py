@@ -23,18 +23,19 @@ def command_handlers(store: Any, registry: ConditionRegistry, ctx: Context, inpu
     land_here = partial(land_in_worktree, clock=clock, store=store, code_restart=caches.code_restart,
                         fix_replay_proofs=caches.fix_replay_proofs, machine=ctx.machine, missing_row_said=caches.missing_row_said,
                         never_green_at=caches.never_green_at, production=caches.production, retired=caches.retired,
-                        runner=ctx.runner, runs=ctx.runs, tick_facts=caches.tick_facts, inbox=ctx.inbox)
+                        runner=ctx.runner, runs=ctx.runs, tick_facts=caches.tick_facts, inbox=ctx.inbox, leases=ctx.leases)
     return {**plain_handlers(store, clock, ctx.machine, ctx.runner, inbox=ctx.inbox, looks=ctx.caches.main_looks,
-                              runs=ctx.runs),
+                              runs=ctx.runs, leases=ctx.leases),
             **red_handlers(clock, store, registry, identity_known=caches.identity_known, inbox=ctx.inbox, machine=ctx.machine,
                            production=caches.production, runner=ctx.runner, runs=ctx.runs, status_memos=caches.status,
                            tick_facts=caches.tick_facts),
             **loop_handlers(clock, store, registry, inputs, host_processor(clock, store, registry, ctx), runs=ctx.runs,
                             machine=ctx.machine, tick_facts=caches.tick_facts, production=caches.production,
                             ran_at=caches.ran_at, code_restart=caches.code_restart, missing_row_said=caches.missing_row_said,
-                            never_green_at=caches.never_green_at, policy_said=caches.policy_said, retired=caches.retired, inbox=ctx.inbox),
+                            never_green_at=caches.never_green_at, policy_said=caches.policy_said, retired=caches.retired, inbox=ctx.inbox,
+                            leases=ctx.leases),
             **landing_handlers(clock, store, code_restart=caches.code_restart, missing_row_said=caches.missing_row_said,
                                never_green_at=caches.never_green_at, retired=caches.retired, runs=ctx.runs,
-                               land_here=land_here, inbox=ctx.inbox),
+                               land_here=land_here, inbox=ctx.inbox, leases=ctx.leases),
             **status_handlers(clock, store, inbox=ctx.inbox, identity_known=caches.identity_known, link_reads=caches.link_reads,
                               production=caches.production, runs=ctx.runs, tick_facts=caches.tick_facts, looks=caches.main_looks)}

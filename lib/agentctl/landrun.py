@@ -16,6 +16,7 @@ from agentctl.procs import ps_rows
 from agentctl.paths import reds_dir
 from agentctl.forgeapi import forge_env
 from agentctl.landbeat import watch_lease_loss
+from agentctl.ports import LeaseSet
 
 
 def _descendants(rows: Any, leader: Any) -> Any:
@@ -61,12 +62,13 @@ def stall_clock():
 
 
 def run_watched(argv: list[str], cwd: str, env: dict[str, str] | None, log_path: str, step: str, stall: float | None = None, sampler: Callable[[], None] | None = None, cpu: Callable[[int], float] | None = None, clock: Callable[[], float] | None = None, wall: float | None = None,
-                quiet_ok: bool = False, hook_stall: float | None = None, hooks: Callable[[int], bool] | None = None):
+                quiet_ok: bool = False, hook_stall: float | None = None, hooks: Callable[[int], bool] | None = None, *,
+                leases: LeaseSet):
     """Run argv (its own process group, stdin closed), its output into a file beside log_path. (returncode, output);
     returncode None when it STALLED: no output and no CPU in its process group for `stall` seconds, after which the
     group is ended. Waits with Popen.wait, never a sleep. `cpu` (pgid -> CPU seconds) and `clock` are the samples the
     verdict reads: group_cpu_seconds and stall_clock unless given. quiet_ok: a step that legitimately waits quietly
-    (a remote run polled without output) renews the leases this process holds at every poll, so its own `stall`
+    (a remote run polled without output) renews the leases this process holds (`leases`) at every poll, so its own `stall`
     bound ends it, not the leases' TTL. hook_stall (a push's): while a pre-push hook runs in the group (`hooks`, pgid
     -> bool: group_runs_hook unless given), it is judged as quiet_ok with hook_stall as its bound -- the hook bounds
     itself -- and `stall` judges the transport around it. A stalled run's output ends with its STALL_LINE (why)."""
@@ -79,7 +81,7 @@ def run_watched(argv: list[str], cwd: str, env: dict[str, str] | None, log_path:
                              start_new_session=True)
     try:
         stalled = _watch_group(p, out_path, step, stall, sampler, cpu_of, clock, wall, quiet_ok,
-                               hook_stall, hooks)
+                               hook_stall, hooks, leases=leases)
     except BaseException:  # a store error, a signal: never a child group left running, untracked
         _end_group(p)
         raise
@@ -192,7 +194,7 @@ def _judged_end(p: subprocess.Popen[Any], why: str, step: str):
     return why
 
 
-def _watch_group(p: subprocess.Popen[Any], out_path: str, step: str, stall: float, sampler: Callable[[], None] | None, cpu_of: Callable[[int], float], clock: Callable[[], float], wall: float | None, quiet_ok: bool = False, hook_stall: float | None = None, hooks: Callable[[int], bool] = group_runs_hook):
+def _watch_group(p: subprocess.Popen[Any], out_path: str, step: str, stall: float, sampler: Callable[[], None] | None, cpu_of: Callable[[int], float], clock: Callable[[], float], wall: float | None, quiet_ok: bool = False, hook_stall: float | None = None, hooks: Callable[[int], bool] = group_runs_hook, *, leases: LeaseSet):
     """run_watched's wait: why it ended the group (it stalled, lost a lease, passed its wall bound), or None when the
     group exited by itself."""
     seen, polls, in_hook = GroupProgress(clock()), 0, False
@@ -205,7 +207,7 @@ def _watch_group(p: subprocess.Popen[Any], out_path: str, step: str, stall: floa
         size, cpu = os.path.getsize(out_path), cpu_of(p.pid)
         was_hook, in_hook = in_hook, _in_hook(hook_stall, hooks, p.pid)
         polls += 1
-        why = watch_lease_loss(step, size, cpu, polls, quiet_ok or in_hook)
+        why = watch_lease_loss(step, size, cpu, polls, quiet_ok or in_hook, leases=leases)
         now = clock()
         bound = hook_stall if in_hook else stall
         stalled = seen.stalled(size, cpu, now, need, was_hook != in_hook, bound)

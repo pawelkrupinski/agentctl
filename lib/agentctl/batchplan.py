@@ -4,7 +4,7 @@
 from typing import Any, NamedTuple
 from agentctl.clock import epoch_now
 from agentctl.waitingdir import ChangeRecords, wlog
-from agentctl.ports import InboxSink, Item, ItemStore, QueueStore, RunsReader, TimeSource
+from agentctl.ports import InboxSink, Item, ItemStore, LeaseSet, QueueStore, RunsReader, TimeSource
 from agentctl.conditions import condition_item_of, open_condition, probe_gate_read, run_probe
 from agentctl.batchitem import current_batch, new_batch
 from agentctl.waiting import GATE_UNREAD, unread_why
@@ -29,7 +29,7 @@ class BatchTick(NamedTuple):
 
 def batch_plan(repo: str, d: str, st: QueueStore, t: float, it: Item | None, reds: set[str], waiting: list[dict[str, Any]], *,
                production: dict[str, bool], runs: RunsReader, tick_facts: dict[str, Any], clock: TimeSource,
-               identity_known: dict[Any, Any], kept_known: dict[Any, Any], overlap_known: dict[Any, Any], inbox: InboxSink) -> tuple[BatchTick | None, list[str]]:
+               identity_known: dict[Any, Any], kept_known: dict[Any, Any], overlap_known: dict[Any, Any], inbox: InboxSink, leases: LeaseSet) -> tuple[BatchTick | None, list[str]]:
     """(the tick, []) once the batch to act on is chosen -- the open one, or a new one made for what may go now; (None,
     acts) when nothing is to be done: the acts say what the pass did instead. waiting: the waiting entries (read again
     when a red fix was released: batchwaiting.waiting_after_release)."""
@@ -38,7 +38,7 @@ def batch_plan(repo: str, d: str, st: QueueStore, t: float, it: Item | None, red
     if batch_forming(it, depth, waiting):
         it, ready, depth, acts = batch_formed(repo, d, st, t, it, reds, depth, clock=clock, identity_known=identity_known,
                                               kept_known=kept_known, overlap_known=overlap_known, production=production,
-                                              runs=runs, tick_facts=tick_facts, inbox=inbox)
+                                              runs=runs, tick_facts=tick_facts, inbox=inbox, leases=leases)
         if it is None:
             return None, acts
     else:

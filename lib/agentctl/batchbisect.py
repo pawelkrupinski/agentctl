@@ -12,7 +12,7 @@ from agentctl.batchinfra import culprit_own_failure
 from agentctl.batchround import BatchRound, MachineProbe  # the executor's machine, as its round holds it
 from agentctl.queuebatchfirst import DEEP_BATCHES
 from agentctl.batchrun import batch_check
-from agentctl.ports import InboxSink, ItemStore, TimeSource
+from agentctl.ports import InboxSink, ItemStore, LeaseSet, TimeSource
 from agentctl.batchrecord import attempt_round, with_culprit, attempt_ended
 
 
@@ -28,7 +28,7 @@ class BatchBisect:
         data = self.r.it["data"]
         culprit, cout = bisect(self.r.repo, self.r.d, self.r.members, self.r.base, self.r.tree, self.r.clock, self.r.st, self.r.depth,
                                self.r.runs, data.get("failed_out"), range_base=self.r.range_base,
-                               cls=data.get("cls") or "check", machine=self.r.machine, inbox=self.inbox, on_round=self.on_round)
+                               cls=data.get("cls") or "check", machine=self.r.machine, inbox=self.inbox, on_round=self.on_round, leases=self.r.leases)
         self.r.reread()
         if culprit is not None:
             self.r.record(lambda a: with_culprit(a, self.r.members[culprit]["id"]))
@@ -147,14 +147,15 @@ def _first_failing_prefix(check: Callable[[str], tuple[Any, str, Any]], batch: l
 
 
 def bisect(repo: str, d: str, batch: list[dict[str, Any]], base: str, bwt: str, clock: TimeSource, st: ItemStore, depth: str = "fast", runs: dict[str, str] | None = None, failed_out: str | None = None, range_base: str | None = None, cls: str = "check",
-           *, machine: MachineProbe, inbox: InboxSink, on_round: Callable[[int, bool, bool, float, float], None] | None = None) -> tuple[int | None, str]:
+           *, machine: MachineProbe, inbox: InboxSink, on_round: Callable[[int, bool, bool, float, float], None] | None = None,
+           leases: LeaseSet) -> tuple[int | None, str]:
     """The batch failed: the first entry whose prefix fails (binary search over the prefixes' tips, in the batch's tree
     bwt). (index, output) of the culprit; (None, output) when the whole batch passes on its own again (flaky or infra).
     A backlog or push batch (failed_out: its check's output) is not checked whole again first: each check is a landing
     check's 30-40 min or a verify round's ~10, and the culprit's confirmation below still clears a flaky failure."""
     hi, out_hi = len(batch) - 1, ""
     check = _recorded(lambda tip: batch_check(repo, d, bwt, base, tip, clock, st, cls=cls, depth=depth, runs=runs,
-                                              range_base=range_base, machine=machine, inbox=inbox), batch, clock, on_round)
+                                              range_base=range_base, machine=machine, inbox=inbox, leases=leases), batch, clock, on_round)
     if depth in ("full", "verify") and failed_out is not None:
         out_hi = failed_out
     else:

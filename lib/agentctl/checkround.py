@@ -8,17 +8,17 @@ from agentctl.queueslots import check_tree_slot, checker_lease, entry_owned
 from agentctl.redland import may_land_on_red
 from agentctl.changekind import facts_for
 from agentctl.redgatereds import gate_reds
-from agentctl.ports import InboxSink, RunsReader, TimeSource
+from agentctl.ports import InboxSink, LeaseSet, RunsReader, TimeSource
 
 
 def check_entry(repo: str, eid: str, clock: TimeSource, store: Any, *, missing_row_said: set[str], production: dict[str, bool],
-                runs: RunsReader, tick_facts: dict[str, Any], inbox: InboxSink, check_round: Callable[..., int]) -> int:
+                runs: RunsReader, tick_facts: dict[str, Any], inbox: InboxSink, check_round: Callable[..., int], leases: LeaseSet) -> int:
     """THE EXECUTOR of one change's checks (`waiting check <id>`, detached): holding check/<entry> and a check tree slot
     (leases), it takes the change to checking and leaves it checked (with the tip and base it passed on), rejected (a
     test failure, a conflict) or queued again (infra), by `check_round(store, repo, d, e, i, clock, own, holding=)`
     (checkpass.run_check_round, wired by the caller). It never pushes: the tick does (push_change)."""
     d, _c, _w = waiting_state(repo)
-    lease = checker_lease(store, eid)
+    lease = checker_lease(store, eid, leases=leases)
     if not lease.acquire():  # another checker holds it (and progresses)
         return 0
     own = entry_owned(eid)
@@ -31,7 +31,7 @@ def check_entry(repo: str, eid: str, clock: TimeSource, store: Any, *, missing_r
             return 0
         fix = may_land_on_red(facts_for(gate_reds(repo, runs=runs, missing_row_said=missing_row_said), store, tick_facts), e, repo, store=store,
                            runs=runs, production=production, inbox=inbox).red_fix  # its own tree
-        slot = check_tree_slot(store, repo, d, fix=fix)
+        slot = check_tree_slot(store, repo, d, fix=fix, leases=leases)
         if not slot:  # all trees busy: it stays queued, the tick starts it again when one frees
             return 0
         i, slot_h = slot

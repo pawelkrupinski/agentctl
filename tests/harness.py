@@ -292,7 +292,8 @@ def context_with(runs):
     return sys.modules["agentctl.context"].Context(runs=runs, clock=WiredClock(), runner=WiredRunner(),
                                                    inbox=process_inbox(), machine=WiredMachine(),
                                                    sleeps=sys.modules["agentctl.hostsleep"].SleepLog(),
-                                                   caches=sys.modules["agentctl.caches"].Caches())
+                                                   caches=sys.modules["agentctl.caches"].Caches(),
+                                                   leases=sys.modules["agentctl.leases"].HeldLeases())
 
 
 def case_context():
@@ -308,25 +309,25 @@ def _with_case(module, name, context_kws):
     function is looked up at each call, so what a test patched (`A.<name> = ...`) is what runs."""
     def call(*args, **wired):
         ctx = case_context()
-        kws = {k: getattr(ctx if k in ("runs", "machine", "inbox") else ctx.caches, k) for k in context_kws}
+        kws = {k: getattr(ctx if k in ("runs", "machine", "inbox", "leases") else ctx.caches, k) for k in context_kws}
         return getattr(sys.modules[f"agentctl.{module}"], name)(*args, **kws, **wired)
     return call
 
 
 case_tick = _with_case("queuepush", "tick_changes", ("behind_said", "identity_known", "kept_known", "missing_row_said",
-                                                     "overlap_known", "policy_said", "production", "runs", "tick_facts", "inbox"))
+                                                     "overlap_known", "policy_said", "production", "runs", "tick_facts", "inbox", "leases"))
 case_tick_batch = _with_case("batchtick", "tick_batch", ("identity_known", "kept_known", "missing_row_said",
-                                                         "overlap_known", "production", "runs", "tick_facts", "inbox"))
+                                                         "overlap_known", "production", "runs", "tick_facts", "inbox", "leases"))
 _case_check_round = _with_case("checkpass", "run_check_round", ("machine", "missing_row_said", "policy_said", "production",
-                                                                "runs", "tick_facts", "inbox"))
+                                                                "runs", "tick_facts", "inbox", "leases"))
 
 
 def case_check_entry(*args):
     """checkround.check_entry(*args) as landqueue.waiting_command wires it: the case's context, its round
     checkpass.run_check_round's (looked up at each call, as _with_case's)."""
-    return _with_case("checkround", "check_entry", ("missing_row_said", "production", "runs", "tick_facts", "inbox"))(
+    return _with_case("checkround", "check_entry", ("missing_row_said", "production", "runs", "tick_facts", "inbox", "leases"))(
         *args, check_round=_case_check_round)
-case_push_change = _with_case("queuediff", "push_change", ("missing_row_said", "production", "runs", "tick_facts", "inbox"))
+case_push_change = _with_case("queuediff", "push_change", ("missing_row_said", "production", "runs", "tick_facts", "inbox", "leases"))
 
 
 def case_inputs(clock, store):

@@ -6,20 +6,21 @@
 # and a refusal leaves the offer waiting for the next tick. The session is a detached `claude --bg`, so what the
 # governor decides here is whether to START it: the ticket is released at once.
 
-from agentctl.gov import gov_admit
+from agentctl.gov import LeaseBeat, gov_admit
 from agentctl.govbudget import GOV_MEM_GB
 from agentctl.machine import MachineProbe
 
 
 class GovernorAdmission:
-    """ports.AgentGovernor over the real governor, on this laptop's `machine`."""
+    """ports.AgentGovernor over the real governor, on this laptop's `machine`, renewing the process's `leases` while it
+    asks."""
 
-    def __init__(self, machine: MachineProbe):
-        self.machine = machine
+    def __init__(self, machine: MachineProbe, leases: LeaseBeat):
+        self.machine, self.leases = machine, leases
 
     def hold(self, label: str) -> str | None:
         try:
-            ticket = gov_admit("agent", GOV_MEM_GB["agent"], label, kind="agent", wait=False, machine=self.machine)
+            ticket = gov_admit("agent", GOV_MEM_GB["agent"], label, kind="agent", wait=False, machine=self.machine, leases=self.leases)
         except OSError as e:
             return f"the governor could not be asked ({e}): {label} does not start"
         if ticket is None:

@@ -340,7 +340,7 @@ class Task:
         self.go.clear()
         if self.abort:
             raise SimAbort()
-        A.lock_beat(f"sim tick {self.sim.tick}")  # its check's progress renews the leases it holds
+        self.sim.leases.beat(f"sim tick {self.sim.tick}")  # its check's progress renews the leases it holds
 
 
 # ----------------------------------------------------------------------------------------------------- the simulation
@@ -349,6 +349,7 @@ class Sim:
 
     def __init__(self, seed, trees=4, calm=False, script=None, n_changes=None, profile=None):
         self.seed, self.rng = seed, random.Random(seed)
+        self.leases = A.HeldLeases()  # the leases the simulated processor and its checkers hold: a seed's own
         self.calm = calm
         self.trees = trees
         self.profile = profile or {}
@@ -703,7 +704,7 @@ class Sim:
         """What fails on the change's base: the open gate red's own test, in the gate's newest run (queuefailure)."""
         return {k: f"Main #{self.red_run}{A.GATE_RUN_WHERE}" for k in A.test_keys([MAIN_FAILS_LINE])} if self.reds else {}
 
-    def run_entry_checks(self, repo, d, e, tree, base, head, mode, cls, log_path, clock, st, own=None, machine=None, inbox=None):
+    def run_entry_checks(self, repo, d, e, tree, base, head, mode, cls, log_path, clock, st, own=None, machine=None, inbox=None, leases=None):
         open_ = set(self.reds) | set(self.outside)
         red_fix = lambda x: bool({str(f) for f in x.get("fixes") or []} & open_)  # the simulation's truth
         if red_fix(e) and not tree.endswith("-wt-check-redfix"):
@@ -722,7 +723,7 @@ class Sim:
         ok, out = self.verdict(head, f"{mode} {head[:8]}")
         return ok, out, "in the simulation"
 
-    def batch_check(self, repo, d, tree, base, tip, clock, st, cls="check", depth="fast", runs=None, range_base=None, machine=None, inbox=None):
+    def batch_check(self, repo, d, tree, base, tip, clock, st, cls="check", depth="fast", runs=None, range_base=None, machine=None, inbox=None, leases=None):
         self.batch_checks += 1
         self.batch_check_ticks.append((self.tick, depth, tip))
         self.local.task.block(self.rng.randint(*self.profile.get("verify_ticks", (1, 2))) if depth == "verify"
@@ -810,7 +811,7 @@ class Sim:
         self._spawn(f"check-{eid}", lambda: case_check_entry(repo, eid, *on_clock(self.sim_clock)))
 
     def spawn_batch_executor(self, repo, d, bid):
-        self._spawn(f"batch-{bid}", lambda: A.check_batch(repo, bid, *on_clock(self.sim_clock), machine=case_context().machine, runs=case_context().runs, inbox=case_context().inbox))
+        self._spawn(f"batch-{bid}", lambda: A.check_batch(repo, bid, *on_clock(self.sim_clock), machine=case_context().machine, runs=case_context().runs, inbox=case_context().inbox, leases=self.leases))
 
     def _spawn(self, name, fn):
         t = Task(self, name, fn)
@@ -1154,7 +1155,7 @@ class Sim:
                               machine=case_context().machine, missing_row_said=case_context().caches.missing_row_said,
                               policy_said=case_context().caches.policy_said,
                               production=case_context().caches.production, watch=None,
-                              runs=case_context().runs, tick_facts=case_context().caches.tick_facts, inbox=case_context().inbox)  # a cancel never waits
+                              runs=case_context().runs, tick_facts=case_context().caches.tick_facts, inbox=case_context().inbox, leases=self.leases)  # a cancel never waits
 
     def records(self):
         """The queue's changes, as its readers see them (waitingdir.ChangeRecords: each change item's record, its state
@@ -1513,12 +1514,12 @@ class Sim:
                                 missing_row_said=case_context().caches.missing_row_said,
                                 overlap_known=case_context().caches.overlap_known, policy_said=case_context().caches.policy_said,
                                 production=case_context().caches.production, runs=case_context().runs,
-                                tick_facts=case_context().caches.tick_facts, inbox=case_context().inbox):
+                                tick_facts=case_context().caches.tick_facts, inbox=case_context().inbox, leases=self.leases):
             A.wlog(self.d, f"tick {self.tick}: {x}")
         for x in A.tick_batch(self.repo, self.d, *on_clock(self.sim_clock), identity_known=case_context().caches.identity_known,
                               kept_known=case_context().caches.kept_known, missing_row_said=case_context().caches.missing_row_said,
                               overlap_known=case_context().caches.overlap_known, production=case_context().caches.production,
-                              runs=case_context().runs, tick_facts=case_context().caches.tick_facts, inbox=case_context().inbox):
+                              runs=case_context().runs, tick_facts=case_context().caches.tick_facts, inbox=case_context().inbox, leases=self.leases):
             A.wlog(self.d, f"tick {self.tick}: {x}")
         if self.tick % 10 == 0:
             A.stats_pass(self.sim_clock, self.store, self.repo, self.d)

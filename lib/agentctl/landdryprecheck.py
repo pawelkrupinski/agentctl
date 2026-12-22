@@ -10,11 +10,11 @@ from agentctl.landsync import sync
 from agentctl.landchecks import classed_dry_run
 from agentctl.redgatereds import gate_reds
 from agentctl.machine import MachineProbe
-from agentctl.ports import InboxSink, ItemStore, LandShell, RunsReader, TimeSource
+from agentctl.ports import InboxSink, ItemStore, LandShell, LeaseSet, RunsReader, TimeSource
 
 
 def precheck(repo: str, main_ref: str, sh: LandShell, log_path: str, a: argparse.Namespace, clock: TimeSource, store: ItemStore, *,
-             fix_replay_proofs: dict[Any, Any], machine: MachineProbe, missing_row_said: set[str], never_green_at: dict[Any, Any], production: dict[str, bool], retired: dict[Any, Any], runs: RunsReader, tick_facts: dict[str, Any], inbox: InboxSink) -> int | None:
+             fix_replay_proofs: dict[Any, Any], leases: LeaseSet, machine: MachineProbe, missing_row_said: set[str], never_green_at: dict[Any, Any], production: dict[str, bool], retired: dict[Any, Any], runs: RunsReader, tick_facts: dict[str, Any], inbox: InboxSink) -> int | None:
     """Before the lock: sync and the hook's dry run (the long part). None when land goes on to the lock (with
     a.prechecked = (head, base) when the dry run passed there), else land's rc."""
     rc, head = sync(repo, main_ref, sh, clock, store, a, fix_replay_proofs)
@@ -33,7 +33,7 @@ def precheck(repo: str, main_ref: str, sh: LandShell, log_path: str, a: argparse
     rc = classed_dry_run(repo, hook, head, commits, reds, log_path, "before the lock", clock, store,
                          "--checks-only" if joining else "--range", a=a, fix_replay_proofs=fix_replay_proofs, machine=machine,
                          missing_row_said=missing_row_said, never_green_at=never_green_at, production=production,
-                         retired=retired, runs=runs, tick_facts=tick_facts, inbox=inbox)
+                         retired=retired, runs=runs, tick_facts=tick_facts, inbox=inbox, leases=leases)
     if rc is not None:
         return rc
     a.prechecked = (head, git(repo, "rev-parse", main_ref).strip())

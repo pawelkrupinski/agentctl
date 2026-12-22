@@ -132,7 +132,7 @@ def run(script):
                                             regen_answered=case_context().caches.regen_answered, route_seen=case_context().caches.route_seen,
                                             runs=case_context().runs, status=case_context().caches.status,
                                             status_page=case_context().caches.status_page, step_errors=case_context().caches.step_errors,
-                                            tick_facts=case_context().caches.tick_facts, zombies_seen=case_context().caches.zombies_seen, inbox=case_context().inbox)
+                                            tick_facts=case_context().caches.tick_facts, zombies_seen=case_context().caches.zombies_seen, inbox=case_context().inbox, leases=case_context().leases)
             else:
                 got = server.server_processor("REPO", Clock(), "ST", "REGISTRY", once, service,
                                               batch_said=case_context().caches.batch_said, behind_said=case_context().caches.behind_said,
@@ -149,7 +149,7 @@ def run(script):
                                               production=case_context().caches.production, ran_at=case_context().caches.ran_at,
                                               retired=case_context().caches.retired, runs=case_context().runs,
                                               step_errors=case_context().caches.step_errors, tick_facts=case_context().caches.tick_facts,
-                                              trailer_fixes=case_context().caches.trailer_fixes, zombies_seen=case_context().caches.zombies_seen, looks=case_context().caches.main_looks)
+                                              trailer_fixes=case_context().caches.trailer_fixes, zombies_seen=case_context().caches.zombies_seen, looks=case_context().caches.main_looks, leases=case_context().leases)
         finally:
             flag = session.IN_PROCESSOR[0]
             session.IN_PROCESSOR[:] = before

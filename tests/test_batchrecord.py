@@ -41,7 +41,7 @@ class BatchRecordTest(unittest.TestCase):
     def round(self):
         ctx = case_context()
         return BatchRound("REPO", "movies#1", self.clock, self.st, self.d, "TREE", self.st.item("batch", "movies#1"),
-                          self.members, machine=ctx.machine, ci_runs=ctx.runs)
+                          self.members, machine=ctx.machine, ci_runs=ctx.runs, leases=ctx.leases)
 
     def check_fails_and_bisects_to_b(self):
         """Whole batch fails; the bisect: first 2 members fail, first 1 passes, first 2 fail again (the culprit confirmed)."""

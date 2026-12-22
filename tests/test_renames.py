@@ -49,7 +49,7 @@ class RenameTest(unittest.TestCase):
                                   code_restart=case_context().caches.code_restart, machine=case_context().machine, missing_row_said=case_context().caches.missing_row_said,
                                   policy_said=case_context().caches.policy_said,
                                   production=case_context().caches.production, watch=None,
-                                  runs=case_context().runs, tick_facts=case_context().caches.tick_facts, inbox=case_context().inbox)
+                                  runs=case_context().runs, tick_facts=case_context().caches.tick_facts, inbox=case_context().inbox, leases=case_context().leases)
         finally:
             A.waiting_state, A.main_clone, A.movies_repo_path = saved
         self.assertEqual(seen, ["/the/movies/clone"])

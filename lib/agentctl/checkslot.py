@@ -15,7 +15,7 @@ import json
 import os
 import time
 from agentctl.checkcap import maybe_adjust_cap
-from agentctl.ports import InboxSink, SampledMachine, SlotTicket
+from agentctl.ports import InboxSink, LeaseSet, SampledMachine, SlotTicket
 
 
 class Slot:
@@ -49,10 +49,13 @@ class Slot:
 
 
 @contextlib.contextmanager
-def check_slot(repo: str, label: str, cls: str = "check", *, machine: SampledMachine, inbox: InboxSink) -> Generator[Slot, None, None]:
+def check_slot(repo: str, label: str, cls: str = "check", *, machine: SampledMachine, inbox: InboxSink,
+               leases: LeaseSet) -> Generator[Slot, None, None]:
     """Hold a check ticket of the governor for a pre-commit check run (waiting, with a line saying why, until it is
-    admitted). Records the run in runs.jsonl and adjusts the cap afterwards."""
-    ticket = gov_admit_waiting(cls, GOV_MEM_GB["check"], label, kind="check", max_wait=knob_gov_admit_max(), machine=machine)
+    admitted: the leases this process holds renewed meanwhile). Records the run in runs.jsonl and adjusts the cap
+    afterwards."""
+    ticket = gov_admit_waiting(cls, GOV_MEM_GB["check"], label, kind="check", max_wait=knob_gov_admit_max(), machine=machine,
+                               leases=leases)
     slot = Slot(label, cls, machine=machine, ticket=ticket)
     slot.cap = checks_cap(machine.ram_gb())
     slot.running = len(slot_holders())

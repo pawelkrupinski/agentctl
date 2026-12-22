@@ -15,7 +15,7 @@ import os
 from typing import Any, Optional
 from agentctl.statemachines import StaleVersion
 from agentctl.store import StoreUnavailable
-from agentctl.ports import Item, ItemStore
+from agentctl.ports import Item, ItemStore, LeaseSet
 
 
 HOOK_CAPABILITIES = "scripts/hooks/pre-push-capabilities"  # movies' versioned list, one capability a line (# comments)
@@ -132,7 +132,7 @@ def queued_tail(waits: bool = False) -> str:
             else f"not on main yet: END YOUR TURN; its verdict comes to `agentctl inbox`; to wake on it, {UNTIL_DONE_WAIT}")
 
 
-def submit_ref(repo: str, d: str, e: dict[str, Any]) -> str | None:
+def submit_ref(repo: str, d: str, e: dict[str, Any], *, leases: LeaseSet) -> str | None:
     """Push the change to refs/heads/land/<entry> (bounded); e records it (`ref`, else `push_error`), its caller saves
     it. Never fatal in phase 1 (the queue does not need it); in phase 2 (ci-runner fetches the change from it) the
     caller refuses without it."""
@@ -143,7 +143,7 @@ def submit_ref(repo: str, d: str, e: dict[str, Any]) -> str | None:
 
     def push():  # the same sha to the change's own ref: idempotent, so tried again through a blip (net_retry)
         rc_, out_ = run_watched(["git", "push", "--quiet", remote(), f"{e['head']}:{ref}"], repo, tool_env(),
-                                os.path.join(d, f"submit-{e['id']}"), "submit", **push_bounds())
+                                os.path.join(d, f"submit-{e['id']}"), "submit", **push_bounds(), leases=leases)
         if rc_ != 0 and is_transient_network(out_) and not credential_failure(out_):
             raise RuntimeError(tail_of(out_ or "", 2)[:200])
         return rc_, out_

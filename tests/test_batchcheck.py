@@ -67,20 +67,20 @@ def run_check_batch(module, script):
         out["data"].update(data or {})
         return out
 
-    def batch_check(repo, d, tree, base, tip, clock, st, cls, depth, runs, range_base=None, machine=None, inbox=None):
+    def batch_check(repo, d, tree, base, tip, clock, st, cls, depth, runs, range_base=None, machine=None, inbox=None, leases=None):
         log.append(f"batch_check {tree} {base} {tip} {cls} {depth} {runs} {range_base}")
         return next(checks)
 
     save = record("save", show=lambda d, e: sorted(e.items()))
     patches = {
         "waiting_state": lambda repo: ("D", "CLONE", "W"),
-        "LeaseHold": lambda name, ttl, mx, store=None: FakeHold(log, name, script.get("lease", True)),
-        "tree_slot": lambda st, d, i, mx: FakeHold(log, f"slot-{i}", script.get("slot", True)),
+        "LeaseHold": lambda name, ttl, mx, store=None, leases=None: FakeHold(log, name, script.get("lease", True)),
+        "tree_slot": lambda st, d, i, mx, leases=None: FakeHold(log, f"slot-{i}", script.get("slot", True)),
         "batch_members": lambda st, d, it: members,
         "batch_check": batch_check,
         "record_attempts": lambda *a, **k: True,  # the attempts' record (batchrecord, tests/test_batchrecord.py) is no step of these scenarios
         "batch_move": batch_move,
-        "bisect": lambda repo, d, mem, base, tree, clock, st, depth, runs, failed, range_base=None, cls=None, machine=None, inbox=None, on_round=None:
+        "bisect": lambda repo, d, mem, base, tree, clock, st, depth, runs, failed, range_base=None, cls=None, machine=None, inbox=None, on_round=None, leases=None:
             log.append(f"bisect {depth} {failed!r} {range_base} {cls}") or script["bisect"],
         "culprit_own_failure": lambda st, repo, d, e, base, out, now, **_: log.append(f"own {e['id']} {out!r} {now}") or script["own"],
         "queue_verdict": record("verdict", show=lambda st, d, e, kind, text, lines, rejected_by=None: (e["id"], kind, text, lines)),
@@ -95,7 +95,7 @@ def run_check_batch(module, script):
             for part in BATCH_PARTS:
                 if hasattr(part, name):
                     stack.enter_context(mock.patch.object(part, name, fake))
-        result = module.check_batch("REPO", "b1", FakeClock(1000.0), FakeBatchStore(log, script), machine=case_context().machine, runs=case_context().runs, inbox=case_context().inbox)
+        result = module.check_batch("REPO", "b1", FakeClock(1000.0), FakeBatchStore(log, script), machine=case_context().machine, runs=case_context().runs, inbox=case_context().inbox, leases=case_context().leases)
     return result, log
 
 

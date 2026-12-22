@@ -9,17 +9,17 @@ from agentctl.queueinfra import requeue_infra
 from agentctl.queuesubmit import queued_tail, submit_ref
 from agentctl.changequeue import queue_change
 from agentctl.landsubmit import submit_to_server
-from agentctl.ports import InboxSink
+from agentctl.ports import InboxSink, LeaseSet
 
 
-def requeue_as_infra(repo: str, head: str, out: str, why: str, reason: str, fields: dict[str, Any], clock: Any, store: Any, *, inbox: InboxSink) -> int:
+def requeue_as_infra(repo: str, head: str, out: str, why: str, reason: str, fields: dict[str, Any], clock: Any, store: Any, *, inbox: InboxSink, leases: LeaseSet) -> int:
     """The change (its queue entry `fields`) goes to ci-runner's queue, or to this laptop's land queue as an infra
     re-queue (requeue_infra's STALLED condition bounds it): `why` its note, `reason` the infra reason."""
     d, _clone, _wt = waiting_state(repo)
     if host_role() == "sync":  # ONE QUEUE: ci-runner's (its checks run there, its own network)
-        return submit_to_server(repo, d, fields, store, note=f" after {why}")
+        return submit_to_server(repo, d, fields, store, note=f" after {why}", leases=leases)
     e, _ahead = queue_change(store, d, fields)
-    if submit_ref(repo, d, e):
+    if submit_ref(repo, d, e, leases=leases):
         ChangeRecords(store, d).save(e)
     requeue_infra(store, d, e, why, clock.time(), reason=reason, detail=out, repo=repo, inbox=inbox)
     e = ChangeRecords(store, d).get(str(e["id"])) or e

@@ -12,14 +12,15 @@ from agentctl.landpatterns import RACE, REDGATE
 from agentctl.landrun import push_argv, push_bounds, run_watched
 from agentctl.queueslots import queue_verdict
 from agentctl.waiting import tail_of
+from agentctl.ports import LeaseSet
 
 
 def push_tip(st: Any, repo: str, d: str, it: dict[str, Any], tree: str, tip: str, env: Any, n: int,
-             say: Callable[..., None], fail: Callable[[str, int], Any]) -> Optional[str]:
+             say: Callable[..., None], fail: Callable[[str, int], Any], *, leases: LeaseSet) -> Optional[str]:
     """Push the tip (n members); why it did not land, else None. A push that failed or stalled is `fail`ed
     (batchitem.batch_fail with why and n)."""
     bid = it["id"]
-    rc, out = run_watched(push_argv(remote(), tip), tree, env, os.path.join(d, f"push-{tip[:10]}"), "push", **push_bounds())
+    rc, out = run_watched(push_argv(remote(), tip), tree, env, os.path.join(d, f"push-{tip[:10]}"), "push", **push_bounds(), leases=leases)
     with open(os.path.join(d, "checks.log"), "a") as f:
         f.write(f"=== push {ts()} {tip[:10]} rc {rc}\n{out}\n")
     git(repo, "fetch", "--quiet", remote(), "main", check=False)

@@ -11,7 +11,7 @@ from agentctl.checkrun import remote_check, remote_checks_supported, remote_matc
 from agentctl.entrylocalchecks import local_entry_checks
 from agentctl.runnerwait import RunnerWaitAlert
 from agentctl.machine import MachineProbe
-from agentctl.ports import InboxSink, ItemStore, QueueEntry, TimeSource
+from agentctl.ports import InboxSink, ItemStore, LeaseSet, QueueEntry, TimeSource
 
 
 def spawn_executor(repo: str, d: str, eid: str) -> None:
@@ -27,17 +27,17 @@ def checks_here():
 
 
 def run_entry_checks(repo: str, d: str, e: QueueEntry, tree: str, base: str, head: str | None, mode: str, cls: str, log_path: str,
-                      clock: TimeSource, st: ItemStore, own: object = None, *, machine: MachineProbe, inbox: InboxSink):
+                      clock: TimeSource, st: ItemStore, own: object = None, *, machine: MachineProbe, inbox: InboxSink, leases: LeaseSet):
     """(ok, output, where) of the change's checks: on the CI tier when the repo has the remote check workflow (owner
     decision 1; the reconciler is ci-runner's, the laptop runs no checks since its tick went), else in the tree,
     admitted by the governor. ok None: stalled."""
-    got = remote_entry_checks(repo, d, e, tree, base, head, mode, cls, clock, st, own, inbox)
+    got = remote_entry_checks(repo, d, e, tree, base, head, mode, cls, clock, st, own, inbox, leases=leases)
     return got if got is not None else local_entry_checks(st, repo, d, e, tree, base, head, mode, cls, log_path,
-                                                                  machine=machine, inbox=inbox)
+                                                                  machine=machine, inbox=inbox, leases=leases)
 
 
 def remote_entry_checks(repo: Any, d: Any, e: Any, tree: Any, base: Any, head: Any, mode: Any, cls: Any, clock: Any, st: Any,
-                        own: Any, inbox: InboxSink) -> Any:
+                        own: Any, inbox: InboxSink, *, leases: LeaseSet) -> Any:
     """run_entry_checks' answer from the CI tier, or None when the checks run here (no remote workflow, or its run gave
     no verdict and this machine may check)."""
     adopted = remote_matches(e, base, head, mode)
@@ -46,7 +46,7 @@ def remote_entry_checks(repo: Any, d: Any, e: Any, tree: Any, base: Any, head: A
         return None
     wlog(d, f"{e['id']}: checks on {why}")
     ok, out = remote_check(repo, e, base, head, mode, clock, st, own, red=cls == "red",
-                           notice=RunnerWaitAlert(st, inbox))
+                           notice=RunnerWaitAlert(st, inbox), leases=leases)
     if ok is not None:
         return ok, out, f"on ci-runner ({why})"
     if not checks_here():

@@ -542,7 +542,7 @@ class EscalationsTest(unittest.TestCase):
 MUTATIONS = {
     "ee7b744 (the batch keeps its age-order place)": (
         'if not fix and self.batch_seq is not None and self.batch_seq < e["seq"] \\\n'
-        '                and not check_tree_slot_free(st, self.repo, self.d) \\\n'
+        '                and not check_tree_slot_free(st, self.repo, self.d, leases=self.leases) \\\n'
         '                and policy_blocks("older-batch", st, e["id"], "the last free check tree kept for the older batch",\n'
         '                                  said=self.policy_said):',
         "if False:  # MUTATION", "loadlone"),

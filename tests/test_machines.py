@@ -122,7 +122,7 @@ class DeadlineTickTest(unittest.TestCase):
                 production=case_context().caches.production, ran_at=case_context().caches.ran_at,
                 retired=case_context().caches.retired, runs=case_context().runs,
                 tick_facts=case_context().caches.tick_facts, trailer_fixes=case_context().caches.trailer_fixes,
-                zombies_seen=case_context().caches.zombies_seen, sleeps=case_context().sleeps, looks=case_context().caches.main_looks)])
+                zombies_seen=case_context().caches.zombies_seen, sleeps=case_context().sleeps, looks=case_context().caches.main_looks, leases=case_context().leases)])
 
 
 class OneLoopTest(unittest.TestCase):

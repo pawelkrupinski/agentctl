@@ -107,6 +107,33 @@ class LeaseRows(Protocol):
     def set_meta(self, name: str, epoch: int, secret: str, meta: dict[str, Any]) -> None: ...
 
 
+class LeaseHolding(Protocol):
+    """One lease a process holds, as the set of them reads it (leases.LeaseHold): its name and live row, renewed with the
+    holder's progress, noted with what the holder does."""
+
+    name: str
+    lease: dict[str, Any] | None
+
+    def renew(self, progress: object) -> str: ...
+
+    def note(self, step: str) -> None: ...
+
+
+class LeaseSet(Protocol):
+    """THE LEASES A PROCESS HOLDS (leases.HeldLeases, the one its Context carries): a hold joins it on acquire and leaves
+    on release; the work's progress renews them all (beat), and what the holder does is noted in the landing lease."""
+
+    landing: LeaseHolding | None
+
+    def join(self, hold: LeaseHolding) -> None: ...
+
+    def leave(self, hold: LeaseHolding) -> None: ...
+
+    def beat(self, progress: object = None) -> None: ...
+
+    def note(self, step: str) -> None: ...
+
+
 class QueueStore(ItemStore, LeaseRows, Protocol):
     """The store the land queue reads and writes: its changes' items, and the leases its check trees and checkers hold."""
 

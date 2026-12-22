@@ -6,12 +6,12 @@ import re
 import contextlib
 import json
 from typing import Any, Generator
-from agentctl.ports import TimeSource
+from agentctl.ports import LeaseSet, TimeSource
 from agentctl.queueknobs import (
     knob_land_lease_max, knob_land_lease_ttl, knob_land_lock_timeout, knob_land_wait_report_min)
 from agentctl.core import git, print_error
 from agentctl.repos import slug
-from agentctl.leases import LeaseHold, landing_lease_hold
+from agentctl.leases import LeaseHold
 
 
 def land_lease_name(repo: str) -> str:
@@ -25,18 +25,18 @@ def land_lease_name(repo: str) -> str:
     return "land/" + re.sub(r"[^A-Za-z0-9._-]", "_", key.strip("/"))
 
 
-def land_lease_hold(repo: str, store: Any) -> LeaseHold:
+def land_lease_hold(repo: str, store: Any, leases: LeaseSet) -> LeaseHold:
     return LeaseHold(land_lease_name(repo), knob_land_lease_ttl(),
                      knob_land_lease_max(), meta={"repo": repo},
-                     store=store)
+                     store=store, leases=leases)
 
 
 @contextlib.contextmanager
-def land_lock(repo: str, clock: TimeSource, store: Any) -> Generator[bool, None, None]:
+def land_lock(repo: str, clock: TimeSource, store: Any, leases: LeaseSet) -> Generator[bool, None, None]:
     """Hold the repository's landing lease, waiting for it (LAND_LOCK_TIMEOUT s at most) with a line saying who holds
     it and doing what, repeated every LAND_WAIT_REPORT_MIN minutes. Yields True when held, False when the wait timed
     out."""
-    h = land_lease_hold(repo, store)
+    h = land_lease_hold(repo, store, leases)
     if not (h.acquire() or waited_for_lease(h, clock)):
         yield False
         return
@@ -45,10 +45,10 @@ def land_lock(repo: str, clock: TimeSource, store: Any) -> Generator[bool, None,
 
 
 @contextlib.contextmanager
-def land_lock_if_free(repo: str, store: Any) -> Generator[bool, None, None]:
+def land_lock_if_free(repo: str, store: Any, leases: LeaseSet) -> Generator[bool, None, None]:
     """The landing lease when it is free now, else False: the tick's pushes, where busy now is tried again next tick
     (never a tick held for hours)."""
-    h = land_lease_hold(repo, store)
+    h = land_lease_hold(repo, store, leases)
     if not h.acquire():
         yield False
         return
@@ -79,11 +79,11 @@ def waited_for_lease(h: LeaseHold, clock: TimeSource) -> bool:
 
 @contextlib.contextmanager
 def holding_land_lease(h: LeaseHold) -> Generator[None, None, None]:
-    landing_lease_hold[0] = h
+    h.leases.landing = h
     try:
         yield
     finally:
-        landing_lease_hold[0] = None
+        h.leases.landing = None
         h.release()
 
 

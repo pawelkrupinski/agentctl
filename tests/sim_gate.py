@@ -183,8 +183,9 @@ def counts(results):
 # definition before it is fingerprinted. So is the machine probe a fake takes (`machine=None`: lib/agentctl/machine.py),
 # and the inbox writer a fake takes (`inbox=None`: every writer takes it as a parameter since 2026-11-30, ports.InboxSink),
 # and a memo or reader the case's context owns, handed down by name (`looked=case_context().caches.landed_looked`,
-# `runs=case_context().runs`: lib/agentctl/caches.py).
-CONTEXT_ARGUMENT = re.compile(r", (?:ctx|machine|inbox)=(?:case_context\(\)(?!\.)|None)|,\s+\w+=case_context\(\)(?:\.caches)?\.\w+|, \*\*_(?=[:)])")
+# `runs=case_context().runs`: lib/agentctl/caches.py), and the leases the process holds (`leases=self.leases`,
+# `leases=None`: leases.HeldLeases, a module global until 2026-12-22).
+CONTEXT_ARGUMENT = re.compile(r", (?:ctx|machine|inbox|leases)=(?:case_context\(\)(?!\.)|None)|, leases=self\.leases|,\s+\w+=case_context\(\)(?:\.caches)?\.\w+|, \*\*_(?=[:)])")
 
 
 def fingerprints(src=None, gate_src=None, profiles_src=None):

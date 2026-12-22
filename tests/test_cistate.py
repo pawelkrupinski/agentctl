@@ -173,7 +173,7 @@ class StaleLocalRedTest(RedBase):
         saved = A.slug
         A.slug = lambda r: MOVIES
         try:
-            return A.recheck_local(self.r.path, wait=True, machine=A.machine_probe(A.knob_machine()), threads={}, inbox=case_context().inbox)
+            return A.recheck_local(self.r.path, wait=True, machine=A.machine_probe(A.knob_machine()), threads={}, inbox=case_context().inbox, leases=case_context().leases)
         finally:
             A.slug = saved
 

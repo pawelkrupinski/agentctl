@@ -5,7 +5,7 @@ from typing import Any
 from agentctl.queueknobs import knob_baseline
 from agentctl.core import git, remote
 from agentctl.machine import MachineProbe
-from agentctl.ports import InboxSink, RunsReader
+from agentctl.ports import InboxSink, LeaseSet, RunsReader
 from agentctl.landbaseline import judge_against_baseline
 from agentctl.landbaselinerun import run_on_baseline_tree
 from agentctl.landnotlanded import refused
@@ -15,12 +15,12 @@ from agentctl.landpatterns import REDGATE
 
 
 def dry_run(repo: Any, hook: Any, head: Any, log_path: Any, attempt: Any, clock: Any, store: Any, mode: Any = "--range",
-            rechecked: Any = False, cls: Any = "check", a: Any = None, judged: Any = None, *, fix_replay_proofs: dict[Any, Any], machine: MachineProbe, missing_row_said: set[str], never_green_at: dict[Any, Any], retired: dict[Any, Any], runs: RunsReader, inbox: InboxSink) -> Any:
+            rechecked: Any = False, cls: Any = "check", a: Any = None, judged: Any = None, *, fix_replay_proofs: dict[Any, Any], machine: MachineProbe, missing_row_said: set[str], never_green_at: dict[Any, Any], retired: dict[Any, Any], runs: RunsReader, inbox: InboxSink, leases: LeaseSet) -> Any:
     """The repo hook's dry run over origin/main..head, admitted by the governor as a check (`red` for a fix of a red
     run), watched for a stall: None when it passed, else land's rc (0: handed to the queue as infra: clock, store)."""
     return DryRun(repo, hook, head, log_path, attempt, clock, store, mode, rechecked, cls, a, judged, machine=machine,
                   fix_replay_proofs=fix_replay_proofs, missing_row_said=missing_row_said,
-                  never_green_at=never_green_at, retired=retired, runs=runs, inbox=inbox).run()
+                  never_green_at=never_green_at, retired=retired, runs=runs, inbox=inbox, leases=leases).run()
 
 
 class DryRun:
@@ -29,8 +29,8 @@ class DryRun:
 
     def __init__(self, repo: Any, hook: Any, head: Any, log_path: Any, attempt: Any, clock: Any, store: Any, mode: Any,
                  rechecked: Any, cls: Any, a: Any, judged: Any, *, machine: MachineProbe, fix_replay_proofs: dict[Any, Any],
-                 missing_row_said: set[str], never_green_at: dict[Any, Any], retired: dict[Any, Any], runs: RunsReader, inbox: InboxSink) -> None:
-        self.inbox = inbox
+                 missing_row_said: set[str], never_green_at: dict[Any, Any], retired: dict[Any, Any], runs: RunsReader, inbox: InboxSink, leases: LeaseSet) -> None:
+        self.inbox, self.leases = inbox, leases
         self.machine, self.fix_replay_proofs, self.missing_row_said = machine, fix_replay_proofs, missing_row_said
         self.never_green_at, self.retired, self.runs = never_green_at, retired, runs
         self.repo, self.hook, self.head, self.log_path, self.attempt = repo, hook, head, log_path, attempt
@@ -38,11 +38,11 @@ class DryRun:
 
     def run_baseline(self, repo: str, hook: str, head: str, synth: str, main: str, log_path: str) -> tuple[int | None, str] | None:
         """The change's checks on plain main's tree (landbaselinerun.run_on_baseline_tree) in this run's check slot."""
-        return run_on_baseline_tree(repo, hook, head, synth, main, log_path, machine=self.machine, inbox=self.inbox)
+        return run_on_baseline_tree(repo, hook, head, synth, main, log_path, machine=self.machine, inbox=self.inbox, leases=self.leases)
 
     def run(self) -> Any:
         rc, failed = check_hook(self.repo, self.hook, self.head, self.mode, self.cls, self.log_path, self.attempt,
-                                machine=self.machine, inbox=self.inbox)
+                                machine=self.machine, inbox=self.inbox, leases=self.leases)
         return rc if failed is None else self._failed(failed)
 
     def _failed(self, out: Any) -> Any:
@@ -54,7 +54,7 @@ class DryRun:
             if isinstance(known, str):  # landbaseline.NETWORK_SHAPED: no verdict on either run
                 return network_requeue(repo, self.head, out, self.log_path, self.clock, self.store, self.a, fix_replay_proofs=self.fix_replay_proofs,
                                    missing_row_said=self.missing_row_said, never_green_at=self.never_green_at, retired=self.retired,
-                                   runs=self.runs, inbox=self.inbox)
+                                   runs=self.runs, inbox=self.inbox, leases=self.leases)
             if known and not new:
                 return self._known_red(out, known, main_at)
             if known:
@@ -77,7 +77,7 @@ class DryRun:
             return dry_run(self.repo, self.hook, self.head, self.log_path, f"{self.attempt}, against the known-red baseline",
                            self.clock, self.store, self.mode, rechecked=int(rechecked) + 1, cls=self.cls, a=self.a, judged=main_at, machine=self.machine,
                            fix_replay_proofs=self.fix_replay_proofs, missing_row_said=self.missing_row_said,
-                           never_green_at=self.never_green_at, retired=self.retired, runs=self.runs, inbox=self.inbox)
+                           never_green_at=self.never_green_at, retired=self.retired, runs=self.runs, inbox=self.inbox, leases=self.leases)
         return refused(self.store, self.repo, out, self.log_path,
                        f"the pre-push checks failed only where plain {remote()}/main fails too ({checks}; a known red, "
                        "claimable as `local`), and the hook still held them against it (no baseline mode, or no baseline "

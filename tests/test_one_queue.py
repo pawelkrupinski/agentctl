@@ -118,7 +118,7 @@ class LocalQueueTest(OneQueueBase):
         self.saved_role, self.saved_ref = os.environ.get("AGENTCTL_ROLE"), A.submit_ref
         os.environ["AGENTCTL_ROLE"] = "sync-test"  # the laptop
         self.refs = []
-        A.submit_ref = lambda repo, d, e, to_server=False: self.refs.append(e["id"]) or f"refs/heads/land/{e['id']}"
+        A.submit_ref = lambda repo, d, e, to_server=False, leases=None: self.refs.append(e["id"]) or f"refs/heads/land/{e['id']}"
 
     def tearDown(self):
         os.environ["AGENTCTL_ROLE"] = self.saved_role
@@ -133,7 +133,7 @@ class LocalQueueTest(OneQueueBase):
         self.entry("q-106", wb, hb, seq=2)
         self.land_rebased(hb)
         remote = FakeRemote(self.st)
-        did = A.migrate_local_queue(self.r.path, remote, inbox=case_context().inbox)
+        did = A.migrate_local_queue(self.r.path, remote, inbox=case_context().inbox, leases=case_context().leases)
         self.assertEqual(sorted(did), ["q-106: its commits are on main (by content): landed",
                                        "q-97: moved to ci-runner's queue"])
         self.assertEqual(self.refs, ["q-97"])
@@ -141,7 +141,7 @@ class LocalQueueTest(OneQueueBase):
         es = {e["id"]: e for e in A.waiting_entries(self.d, open_only=False)}
         self.assertEqual(sorted(es), ["q-106"], "the moved entry's file is gone: the store's item is the change")
         self.assertEqual(es["q-106"]["status"], "landed")
-        self.assertEqual(A.migrate_local_queue(self.r.path, remote, inbox=case_context().inbox), [], "moved once")
+        self.assertEqual(A.migrate_local_queue(self.r.path, remote, inbox=case_context().inbox, leases=case_context().leases), [], "moved once")
 
     def test_an_entry_an_older_revision_marked_migrated_is_decided_never_sent_again(self):
         """VERSION SKEW (docs/design/one-change-model.md, rule 4): a laptop that ran an older revision left the entry it
@@ -151,7 +151,7 @@ class LocalQueueTest(OneQueueBase):
         e = A.waiting_entries(self.d, open_only=False)[0]
         A.save_entry(self.d, dict(e, status="migrated"))
         remote = FakeRemote(self.st)
-        self.assertEqual(A.migrate_local_queue(self.r.path, remote, inbox=case_context().inbox), [])
+        self.assertEqual(A.migrate_local_queue(self.r.path, remote, inbox=case_context().inbox, leases=case_context().leases), [])
         self.assertEqual((self.refs, remote.submitted), ([], []))
         self.assertEqual([x["status"] for x in A.waiting_entries(self.d, open_only=False)], ["migrated"])
 
@@ -159,8 +159,8 @@ class LocalQueueTest(OneQueueBase):
         wa, ha = self.change("a", "a\n")
         self.entry("q-110", wa, ha)
         inbox = recording_inbox()
-        did = A.migrate_local_queue(self.r.path, FakeRemote(self.st, refuse=True), inbox=inbox)
-        A.migrate_local_queue(self.r.path, FakeRemote(self.st, refuse=True), inbox=inbox)
+        did = A.migrate_local_queue(self.r.path, FakeRemote(self.st, refuse=True), inbox=inbox, leases=case_context().leases)
+        A.migrate_local_queue(self.r.path, FakeRemote(self.st, refuse=True), inbox=inbox, leases=case_context().leases)
         self.assertIn("LOCAL QUEUE: q-110", did[0])
         self.assertEqual(len(inbox.verdicts()), 1, "once an hour, not every cycle")
         self.assertEqual(A.waiting_entries(self.d, open_only=False)[0]["status"], "waiting")
@@ -169,7 +169,7 @@ class LocalQueueTest(OneQueueBase):
         os.environ["AGENTCTL_ROLE"] = "server"
         wa, ha = self.change("a", "a\n")
         self.entry("q-1", wa, ha)
-        self.assertEqual(A.migrate_local_queue(self.r.path, FakeRemote(self.st), inbox=case_context().inbox), [])
+        self.assertEqual(A.migrate_local_queue(self.r.path, FakeRemote(self.st), inbox=case_context().inbox, leases=case_context().leases), [])
 
 
 class StrandedTest(OneQueueBase):
@@ -247,13 +247,13 @@ class TreeSlotTest(OneQueueBase):
         trees = []
         saved = A._push_change
         A._push_change = lambda repo, d, e, i, clock, st, **_: trees.append(i) or "landed"
-        other = A.tree_slot(self.st, self.d, 1)
+        other = A.tree_slot(self.st, self.d, 1, leases=case_context().leases)
         self.assertTrue(other.acquire())
         try:
             e = {"id": "c-1", "tree": 1, "tip": "6" * 40, "status": "checked"}
             self.assertEqual(case_push_change(self.r.path, self.d, e, *on_clock(A.Clock())), "landed")
             self.assertEqual(trees, [A.PUSH_TREE], "never the tree another checker holds")
-            push = A.tree_slot(self.st, self.d, A.PUSH_TREE)
+            push = A.tree_slot(self.st, self.d, A.PUSH_TREE, leases=case_context().leases)
             self.assertTrue(push.acquire(), "the push tree's lease is released after the push")
             try:
                 self.assertEqual(case_push_change(self.r.path, self.d, e, *on_clock(A.Clock())), "busy", "both held: it waits")
@@ -267,7 +267,7 @@ class TreeSlotTest(OneQueueBase):
             other.release()
 
     def test_a_batch_push_never_touches_a_check_tree_another_checker_holds(self):
-        other = A.tree_slot(self.st, self.d, 1)
+        other = A.tree_slot(self.st, self.d, 1, leases=case_context().leases)
         self.assertTrue(other.acquire())
         try:
             e = {"id": "c-1", "tree": 1, "tip": "6" * 40, "status": "checked"}
@@ -275,7 +275,7 @@ class TreeSlotTest(OneQueueBase):
             saved = A.batch_members
             A.batch_members = lambda st, d, it_: [e]
             try:
-                self.assertEqual(A.push_batch_item(self.r.path, self.d, self.st, it, inbox=case_context().inbox), "batch b-1: its check tree is busy")
+                self.assertEqual(A.push_batch_item(self.r.path, self.d, self.st, it, inbox=case_context().inbox, leases=case_context().leases), "batch b-1: its check tree is busy")
             finally:
                 A.batch_members = saved
         finally:
@@ -287,7 +287,7 @@ class BatchLeaseTest(OneQueueBase):
     def test_the_batch_executor_holds_its_leases_through_check_and_bisect(self):
         it = self.st.put_item("batch", A.batch_key(self.d) + "#1", "checking",
                               {"tree": 1, "base": "7" * 40, "tip": "6" * 40, "members": []})
-        A.check_batch(self.r.path, it["id"], *on_clock(self.clock), machine=case_context().machine, runs=case_context().runs, inbox=case_context().inbox)
+        A.check_batch(self.r.path, it["id"], *on_clock(self.clock), machine=case_context().machine, runs=case_context().runs, inbox=case_context().inbox, leases=case_context().leases)
         for name in (f"check/batch-{it['id']}", f"slot/check/{A.batch_key(self.d)}/1"):
             row = self.st.get(name)
             self.assertAlmostEqual(row["max_until"] - row["acquired_at"], A.BATCH_LEASE_MAX, delta=5, msg=name)

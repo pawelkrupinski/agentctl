@@ -2,22 +2,21 @@
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
 from typing import Any
-from agentctl.ports import RunsReader
+from agentctl.ports import LeaseSet, RunsReader
 from agentctl.timefmt import ts
 from agentctl.core import print_error, remote
 from agentctl.gating import mark_gate_dirty
-from agentctl.leases import lock_note
 from agentctl.landpatterns import LAND_RETRIES
 from agentctl.landrun import push_argv, push_bounds, run_watched, tool_env
 from agentctl.landverdict import push_verdict
 
 
-def land_push(repo: str, main_ref: Any, log_path: Any, a: Any, clock: Any, store: Any, attempt: Any, head: str, *, missing_row_said: set[str], never_green_at: dict[Any, Any], retired: dict[Any, Any], runs: RunsReader) -> Any:
+def land_push(repo: str, main_ref: Any, log_path: Any, a: Any, clock: Any, store: Any, attempt: Any, head: str, *, missing_row_said: set[str], never_green_at: dict[Any, Any], retired: dict[Any, Any], runs: RunsReader, leases: LeaseSet) -> Any:
     """One push of head to main, its output appended to the land log: land's exit code, or PUSH_AGAIN."""
     print_error(f"pushing {head[:10]} to {remote()}/main (attempt {attempt + 1}/{LAND_RETRIES + 1}; hook log: {log_path})")
-    lock_note(f"push of {head[:10]}")
+    leases.note(f"push of {head[:10]}")
     a.pushed_at = clock.time()
-    rc, out = run_watched(push_argv(remote(), head), repo, tool_env(), log_path, "push", **push_bounds())
+    rc, out = run_watched(push_argv(remote(), head), repo, tool_env(), log_path, "push", **push_bounds(), leases=leases)
     if rc == 0:
         mark_gate_dirty()
     with open(log_path, "a") as f:

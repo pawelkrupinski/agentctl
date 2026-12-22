@@ -181,7 +181,7 @@ class WatchGroupTest(unittest.TestCase):
                 r.choice([None, 100, 10 ** 4]), r.random() < 0.3, r.choice([None, 30, 300]), hooks)
 
     def test_watch_group(self):
-        check(self, "watch_group", self.build, lambda A: A._watch_group, 3000)
+        check(self, "watch_group", self.build, lambda A: partial(A._watch_group, leases=case_context().leases), 3000)
 
 
 # ------------------------------------------------------------------------------------------------ redhold
@@ -308,7 +308,7 @@ class BatchCheckTest(unittest.TestCase):
         def run(A):
             def go(repo, d, tree, base, tip, clock, st, cls, depth, runs, rb):
                 return A.batch_check(repo, d, tree, base, tip, clock, st, cls=cls, depth=depth, runs=runs, range_base=rb,
-                                     machine=A.FixedMachine(), inbox=case_context().inbox), runs
+                                     machine=A.FixedMachine(), inbox=case_context().inbox, leases=case_context().leases), runs
             return go
         check(self, "batch_check", self.build, run, 3000)
 
@@ -489,7 +489,7 @@ class SyncStepsTest(unittest.TestCase):
                                                   ran_at=case_context().caches.ran_at, regen_answered=case_context().caches.regen_answered,
                                                   route_seen=case_context().caches.route_seen, runs=case_context().runs,
                                                   status=case_context().caches.status, tick_facts=case_context().caches.tick_facts,
-                                                  zombies_seen=case_context().caches.zombies_seen, inbox=case_context().inbox))  # not the real movies checkout's drift (the step ran the real probe)
+                                                  zombies_seen=case_context().caches.zombies_seen, inbox=case_context().inbox, leases=case_context().leases))  # not the real movies checkout's drift (the step ran the real probe)
                 out = [name for name, _fn in steps]
                 for k in picks:
                     name, fn = steps[k % len(steps)]
@@ -583,7 +583,7 @@ class RunLocalRecheckTest(unittest.TestCase):
         return ("/repo", "main1234567890")
 
     def test_run_local_recheck(self):
-        check(self, "run_local_recheck", self.build, lambda A: partial(A.run_local_recheck, machine=A.FixedMachine(), inbox=case_context().inbox), 3000)
+        check(self, "run_local_recheck", self.build, lambda A: partial(A.run_local_recheck, machine=A.FixedMachine(), inbox=case_context().inbox, leases=case_context().leases), 3000)
 
 
 # ------------------------------------------------------------------------------------------------ orphanreap

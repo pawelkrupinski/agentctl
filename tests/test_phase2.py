@@ -403,7 +403,7 @@ class ServerSideTest(Phase2Base):
                 ran_at=case_context().caches.ran_at, regen_answered=case_context().caches.regen_answered,
                 route_seen=case_context().caches.route_seen, runs=case_context().runs,
                 status=case_context().caches.status, tick_facts=case_context().caches.tick_facts,
-                zombies_seen=case_context().caches.zombies_seen, inbox=case_context().inbox)]
+                zombies_seen=case_context().caches.zombies_seen, inbox=case_context().inbox, leases=case_context().leases)]
         self.assertEqual(names, ["laptop role", "outbox", "file events", "state mirror", "children", "events", "notifier", "alerts", "workspace trust", "landed worktrees", "local queue", "landed changes", "regen holds", "claims", "dispatcher", "escalation dispatcher", "pins", "drift explorer", "revert notes", "fixer landing",
                                  "vendor drift", "network watch", "tunnel probe", "red status snapshot", "upkeep", "root checkout", "bin follow", "recovery"])
         server = [n for n, _ in A.server_steps(self.repo, self.tmp, lambda f: f, *on_clock(A.Clock()), registry(A), batch_said=case_context().caches.batch_said, behind_said=case_context().caches.behind_said,
@@ -419,7 +419,7 @@ class ServerSideTest(Phase2Base):
                 production=case_context().caches.production, ran_at=case_context().caches.ran_at,
                 retired=case_context().caches.retired, runs=case_context().runs,
                 tick_facts=case_context().caches.tick_facts, trailer_fixes=case_context().caches.trailer_fixes,
-                zombies_seen=case_context().caches.zombies_seen, sleeps=case_context().sleeps, looks=case_context().caches.main_looks)]
+                zombies_seen=case_context().caches.zombies_seen, sleeps=case_context().sleeps, looks=case_context().caches.main_looks, leases=case_context().leases)]
         self.assertEqual(server, ["clone health", "landed changes", "stranded changes", "change tick", "land hold", "batch tick", "watches", "land refs",
                                   "lease archive", "entry files", "children", "gate summary", "red time", "red tick", "recovery", "issues",
                                   "reverts", "queue stall", "crash loops", "file events", "timeline", "quiet deadlines",
@@ -1028,7 +1028,7 @@ class LandHoldTest(Phase2Base):
                                        code_restart=case_context().caches.code_restart, machine=case_context().machine, missing_row_said=case_context().caches.missing_row_said,
                                        policy_said=case_context().caches.policy_said,
                                        production=case_context().caches.production, watch=None,
-                                       runs=case_context().runs, tick_facts=case_context().caches.tick_facts, inbox=case_context().inbox)
+                                       runs=case_context().runs, tick_facts=case_context().caches.tick_facts, inbox=case_context().inbox, leases=case_context().leases)
         return rc, out.getvalue()
 
     def test_a_hold_made_on_the_laptop_holds_ci_runners_batch_until_released(self):
@@ -1087,7 +1087,7 @@ class LandHoldTest(Phase2Base):
                     production=case_context().caches.production, ran_at=case_context().caches.ran_at,
                     retired=case_context().caches.retired, runs=case_context().runs,
                     tick_facts=case_context().caches.tick_facts, trailer_fixes=case_context().caches.trailer_fixes,
-                    zombies_seen=case_context().caches.zombies_seen, sleeps=case_context().sleeps, looks=case_context().caches.main_looks))["land hold"]()
+                    zombies_seen=case_context().caches.zombies_seen, sleeps=case_context().sleeps, looks=case_context().caches.main_looks, leases=case_context().leases))["land hold"]()
         finally:
             A.tick_land_hold = saved
         self.assertEqual(ticked, [self.st], "the reconciler's step ticks the hold on the store it was handed")

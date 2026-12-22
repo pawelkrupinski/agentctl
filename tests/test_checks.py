@@ -98,7 +98,7 @@ class SlotTest(unittest.TestCase):
         """Another process holding a check ticket for `seconds`."""
         ready = os.path.join(self.tmp.name, "ready")
         code = (f"import sys, time; sys.path.insert(0, {HERE!r}); from agentctl_view import load; A = load(sys.argv[1])\n"
-                "t = A.gov_admit('check', 1.0, 'land movies-wt-x abc', kind='check', machine=A.machine_probe(A.knob_machine()))\n"
+                "t = A.gov_admit('check', 1.0, 'land movies-wt-x abc', kind='check', machine=A.machine_probe(A.knob_machine()), leases=A.HeldLeases())\n"
                 "open(sys.argv[2], 'w').close(); time.sleep(float(sys.argv[3]))")
         p = subprocess.Popen([sys.executable, "-c", code, TOOL, ready, str(seconds)])
         self.procs.append(p)
@@ -109,7 +109,7 @@ class SlotTest(unittest.TestCase):
     def take(self):
         err = io.StringIO()
         with contextlib.redirect_stderr(err):
-            with A.check_slot("/repo", "land test", machine=self.m, inbox=case_context().inbox) as slot:
+            with A.check_slot("/repo", "land test", machine=self.m, inbox=case_context().inbox, leases=case_context().leases) as slot:
                 slot.done(0, "")
         return err.getvalue()
 
@@ -136,13 +136,13 @@ class SlotTest(unittest.TestCase):
     def test_a_red_fix_skips_the_check_cap(self):
         self.holder(30)
         t0 = time.time()
-        with A.check_slot("/repo", "land fix", "red", machine=self.m, inbox=case_context().inbox) as slot:
+        with A.check_slot("/repo", "land fix", "red", machine=self.m, inbox=case_context().inbox, leases=case_context().leases) as slot:
             self.assertEqual(slot.env({})["KINOWO_GOV_CLASS"], "red")
         self.assertLess(time.time() - t0, 5)
 
     def test_a_checks_ticket_carries_its_hooks_cores(self):
         """The hook's sbt-warm calls take no cores ticket of their own: the check's is charged them (2026-11-18)."""
-        with A.check_slot("/repo", "land x", machine=self.m, inbox=case_context().inbox) as slot:
+        with A.check_slot("/repo", "land x", machine=self.m, inbox=case_context().inbox, leases=case_context().leases) as slot:
             self.assertEqual(slot.env({})["KINOWO_GOV_CPU_HELD"], "1")
             self.assertEqual(slot.ticket.rec["cores"], A.GOV_JOB_CORES["check"])
 
@@ -167,14 +167,14 @@ class StallTest(unittest.TestCase):
             samples = StallSamples()
             samples.cpu = lambda pgid, n=[]: (n.append(1), 0.01 * len(n))[1]
             rc, out = A.run_watched(["sleep", "60"], d, dict(os.environ), os.path.join(d, "log"), "x",
-                                    stall=1.5, cpu=samples.cpu, clock=samples.clock)
+                                    stall=1.5, cpu=samples.cpu, clock=samples.clock, leases=case_context().leases)
         self.assertIsNone(rc, "stalled")
 
     def test_real_cpu_is_progress(self):
         with tempfile.TemporaryDirectory() as d:
             samples = StallSamples(busy=True)  # 5 CPU seconds a sample, 60 s of clock: busy however loaded
             rc, out = A.run_watched(["sleep", "2"], d, dict(os.environ), os.path.join(d, "log"), "x",
-                                    stall=1.5, cpu=samples.cpu, clock=samples.clock)
+                                    stall=1.5, cpu=samples.cpu, clock=samples.clock, leases=case_context().leases)
         self.assertEqual(rc, 0)
 
 

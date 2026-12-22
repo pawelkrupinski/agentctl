@@ -50,12 +50,12 @@ class PushBoundTest(unittest.TestCase):
         t0 = time.monotonic()
         # stall 5 s, not 1: at load 25 the shell had not even printed its line within a second, so the output read
         # empty (2026-10-29)
-        rc, out = A.run_watched([script], d, dict(os.environ), os.path.join(d, "log"), "push", stall=5)
+        rc, out = A.run_watched([script], d, dict(os.environ), os.path.join(d, "log"), "push", stall=5, leases=case_context().leases)
         self.assertIsNone(rc)  # stalled: its group ended
         self.assertLess(time.monotonic() - t0, 90)  # generous: the full suite loads the machine
         self.assertTrue(A.TRANSIENT_PUSH.search(out))
         rc, _out = A.run_watched(["sh", "-c", "while :; do echo tick; sleep 0.2; done"], d, dict(os.environ),
-                                 os.path.join(d, "log2"), "push", stall=60, wall=2)
+                                 os.path.join(d, "log2"), "push", stall=60, wall=2, leases=case_context().leases)
         self.assertIsNone(rc)  # busy forever: the wall bound ends it
 
 
@@ -75,7 +75,7 @@ class PushBoundTest(unittest.TestCase):
         # (another session, the step's tree) running or runnable: progress, whatever the load.
         ticks = iter(range(10 ** 6))
         rc, out = A.run_watched([sys.executable, script], d, dict(os.environ), os.path.join(d, "log"), "push",
-                                stall=3, clock=lambda: float(next(ticks)))
+                                stall=3, clock=lambda: float(next(ticks)), leases=case_context().leases)
         self.assertEqual(rc, 0, out)
         self.assertIn("done", out)
 
@@ -94,18 +94,19 @@ class LeaseTest(unittest.TestCase):
     def test_a_push_hanging_under_the_landing_lease_loses_it_and_ends(self):
         d = tempfile.mkdtemp()
         st = A.Store(path=os.path.join(d, "store.db"), clock=A.wall_epoch)  # a real wait: the lease lapses on the wall
-        h = A.LeaseHold("land/x", 2, 300, store=st)
+        leases = A.HeldLeases()  # the process's leases: the landing lease among them
+        h = A.LeaseHold("land/x", 2, 300, store=st, leases=leases)
         self.assertTrue(h.acquire())
-        A.landing_lease_hold[0] = h
+        leases.landing = h
         script = os.path.join(d, "push.sh")
         with open(script, "w") as f:
             f.write("#!/bin/sh\necho 'Connection to localhost closed by remote host.'\nexec sleep 300\n")
         os.chmod(script, 0o755)
         try:
             t0 = time.monotonic()
-            rc, _out = A.run_watched([script], d, dict(os.environ), os.path.join(d, "log"), "push", stall=600)
+            rc, _out = A.run_watched([script], d, dict(os.environ), os.path.join(d, "log"), "push", stall=600, leases=leases)
         finally:
-            A.landing_lease_hold[0] = None
+            leases.landing = None
             h.release()
         self.assertIsNone(rc)  # the lease lapsed (no progress): its group ended, long before the stall bound
         self.assertLess(time.monotonic() - t0, 60)
@@ -142,33 +143,35 @@ class PushHookTest(unittest.TestCase):
         gate = os.path.join(d, "go")
         clock = PollClock(0.75, gate, 1000.0 + 7, delay)  # the hook quiet for 7 s: past the TTL and stall=3
         st = A.Store(path=os.path.join(d, "store.db"), clock=clock.now)
-        h = A.LeaseHold("land/x", 2, 300, store=st)
+        leases = A.HeldLeases()  # the process's leases: the landing lease among them
+        h = A.LeaseHold("land/x", 2, 300, store=st, leases=leases)
         self.assertTrue(h.acquire())
-        A.landing_lease_hold[0] = h
+        leases.landing = h
         try:
             rc, out = A.run_watched([self.hook_push(d, 0, hook_body=wait_for(gate))], d, dict(os.environ),
                                     os.path.join(d, "log"), "push", stall=3, wall=120, hook_stall=60, clock=clock.now,
-                                    sampler=clock.poll, hooks=lambda pgid: True)  # ps is no part of this: a loaded machine's ps read raced the hook's exec (test_ps_rows holds group_runs_hook)
+                                    sampler=clock.poll, hooks=lambda pgid: True, leases=leases)  # ps is no part of this: a loaded machine's ps read raced the hook's exec (test_ps_rows holds group_runs_hook)
             self.assertEqual(rc, 0, f"a quiet hook within its own bound ended the push: {out}")
             self.assertIn("pushed", out)
             self.assertEqual(h.renew("after"), "ok", "the landing lease is still this lander's")
             self.assertGreater(clock.now() - 1000.0, 2 * 2, "quiet past twice the lease's TTL")
         finally:
-            A.landing_lease_hold[0] = None
+            leases.landing = None
             h.release()
 
     def test_a_transport_hanging_after_the_hook_still_loses_the_lease(self):
         d = tempfile.mkdtemp()
         st = A.Store(path=os.path.join(d, "store.db"), clock=A.wall_epoch)  # a real wait: the lease lapses on the wall
-        h = A.LeaseHold("land/x", 2, 300, store=st)
+        leases = A.HeldLeases()  # the process's leases: the landing lease among them
+        h = A.LeaseHold("land/x", 2, 300, store=st, leases=leases)
         self.assertTrue(h.acquire())
-        A.landing_lease_hold[0] = h
+        leases.landing = h
         try:
             t0 = time.monotonic()
             rc, out = A.run_watched([self.hook_push(d, 0, "exec sleep 300")], d, dict(os.environ),
-                                    os.path.join(d, "log"), "push", stall=600, wall=900, hook_stall=600)
+                                    os.path.join(d, "log"), "push", stall=600, wall=900, hook_stall=600, leases=leases)
         finally:
-            A.landing_lease_hold[0] = None
+            leases.landing = None
             h.release()
         self.assertIsNone(rc)
         self.assertLess(time.monotonic() - t0, 60)
@@ -176,7 +179,7 @@ class PushHookTest(unittest.TestCase):
 
     def test_a_stalled_verdict_says_why_it_ended_not_a_bound_it_never_used(self):
         d = tempfile.mkdtemp()
-        rc, out = A.run_watched(["sleep", "30"], d, dict(os.environ), os.path.join(d, "log"), "push", stall=1)
+        rc, out = A.run_watched(["sleep", "30"], d, dict(os.environ), os.path.join(d, "log"), "push", stall=1, leases=case_context().leases)
         self.assertIsNone(rc)
         self.assertEqual(A.stall_reason(out), "no output and no CPU for 1 s")
         o = io.StringIO()
@@ -208,11 +211,12 @@ class QuietStepTest(unittest.TestCase):
         gate = os.path.join(d, "go")
         clock = PollClock(2.0, gate, 1000.0 + 6, delay)  # quiet for 6 s of the clock: twice the TTL, within stall=8
         st = A.Store(path=os.path.join(d, "store.db"), clock=clock.now)
-        h = A.LeaseHold("check/batch-x#1", 3, 300, store=st)
+        leases = A.HeldLeases()  # the process's leases: the landing lease among them
+        h = A.LeaseHold("check/batch-x#1", 3, 300, store=st, leases=leases)
         self.assertTrue(h.acquire())
         try:
             rc, _out = A.run_watched(["sh", "-c", wait_for(gate)], d, dict(os.environ), os.path.join(d, "log"),
-                                     "drift", stall=8, quiet_ok=True, clock=clock.now, sampler=clock.poll)
+                                     "drift", stall=8, quiet_ok=True, clock=clock.now, sampler=clock.poll, leases=leases)
             self.assertEqual(rc, 0, "quiet for twice the TTL, within its stall bound: it ran to the end")
             self.assertEqual(h.renew("after"), "ok", "the lease is still this holder's")
             self.assertGreaterEqual(clock.now() - 1000.0, 2 * 3, "quiet for twice the lease's TTL")
@@ -241,7 +245,7 @@ class ExitedWhileJudgedTest(unittest.TestCase):
             t[0] += 100.0  # every reading is past the stall bound
             return t[0]
         rc, _out = A.run_watched(["sleep", "1"], d, dict(os.environ), os.path.join(d, "log"), "check", stall=0.8,
-                                 cpu=cpu, clock=clock)
+                                 cpu=cpu, clock=clock, leases=case_context().leases)
         self.assertEqual(rc, 0, "it exited by itself: no stall, no group to end")
 
     def test_ending_a_group_whose_members_all_exited_is_no_error(self):
@@ -274,7 +278,7 @@ class UnboundTest(unittest.TestCase):
                     raise KeyError("a bug in the sampler")
             with self.assertRaises(KeyError):
                 A.run_watched(["sh", "-c", "echo $$ > pid; exec sleep 60"], d, dict(os.environ), os.path.join(d, "log"),
-                              "push", stall=5, sampler=boom)
+                              "push", stall=5, sampler=boom, leases=case_context().leases)
             pid = int(open(os.path.join(d, "pid")).read())
             with self.assertRaises(ProcessLookupError):
                 os.killpg(pid, 0)
@@ -286,7 +290,7 @@ class UnboundTest(unittest.TestCase):
             name = A.land_lease_name(d)
             st.acquire(name, "other:land:1", 600, 3600)
             t0 = time.monotonic()
-            with A.land_lock_if_free(d, A.CurrentStore(A.process_store)) as held:
+            with A.land_lock_if_free(d, A.CurrentStore(A.process_store), leases=case_context().leases) as held:
                 self.assertFalse(held)
             self.assertLess(time.monotonic() - t0, 5)
 
@@ -323,7 +327,7 @@ class BatchRetryTest(unittest.TestCase):
         A.batch_check = lambda *a, **k: next(results)
         try:
             culprit, _out = A.bisect(d, d, batch, "base", d, FakeClock(), A.CurrentStore(A.process_store),
-                                    machine=A.FixedMachine(), inbox=case_context().inbox)
+                                    machine=A.FixedMachine(), inbox=case_context().inbox, leases=case_context().leases)
         finally:
             A.batch_check = saved
         self.assertIsNone(culprit)  # flaky: nobody rejected
@@ -360,7 +364,7 @@ class GovBoundTest(unittest.TestCase):
         try:
             with self.assertRaises(A.GovTimeout):
                 A.gov_admit("check", 1, "t", kind="check", max_wait=0.5, report=lambda m: None,
-                            machine=A.machine_probe(A.knob_machine()))
+                            machine=A.machine_probe(A.knob_machine()), leases=case_context().leases)
         finally:
             A.gov_fits, A.gov_waiters = saved
 
@@ -376,7 +380,7 @@ class GovBoundTest(unittest.TestCase):
         out = io.StringIO()
         try:
             with tempfile.TemporaryDirectory() as d, contextlib.redirect_stdout(out):
-                rc = A.dry_run(d, "/bin/true", "a" * 40, os.path.join(d, "log"), 1, *on_clock(A.Clock()), fix_replay_proofs=case_context().caches.fix_replay_proofs, machine=case_context().machine, missing_row_said=case_context().caches.missing_row_said, never_green_at=case_context().caches.never_green_at, retired=case_context().caches.retired, runs=case_context().runs, inbox=case_context().inbox)
+                rc = A.dry_run(d, "/bin/true", "a" * 40, os.path.join(d, "log"), 1, *on_clock(A.Clock()), fix_replay_proofs=case_context().caches.fix_replay_proofs, machine=case_context().machine, missing_row_said=case_context().caches.missing_row_said, never_green_at=case_context().caches.never_green_at, retired=case_context().caches.retired, runs=case_context().runs, inbox=case_context().inbox, leases=case_context().leases)
         finally:
             A.check_slot = saved
         self.assertEqual(rc, 1)

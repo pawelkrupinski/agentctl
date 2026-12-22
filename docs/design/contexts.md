@@ -101,8 +101,7 @@ memo's owner is a design of its own -- the content-addressed git memos (`landedt
 memos (`repos`, `redrepos`, `configfile`: a config reader cli builds; dropping them repeats their "unreadable" line on
 every call), `allowedpaths`' said-once and `laptoprole.machine_id` (the machine probe's); the guard flags (5:
 `conditions._OPENING`, `storetoken._NO_VAULT`) and the token notes (`storetoken._token_missing`, read by the recovery
-step and every store read); `leases._held_leases` (every LeaseHold's renewal, from `lock_beat` callers without a
-holder list); and small chains not reached yet (`clones`, `fixerblockers`, `fixersession`, `gov`, `hostsleep`,
+step and every store read); and small chains not reached yet (`clones`, `fixerblockers`, `fixersession`, `gov`, `hostsleep`,
 `redepisode.episode_unread`). `core.PROCESS_CACHES` goes with the last `process_cache`.
 
 ### The rest, decided per memo (2026-11-28, second pass)
@@ -136,7 +135,7 @@ Left, with the decision each takes when its callers are visited:
 | `generated._generated_slugs`, `repos._red_repos_cache`, `redrepos._families_cache`, `configfile` memos | config the process reads once (a repo's slug, the repos file, the config files, keyed by mtime): the honest home is a `Config` / repo-table reader object built once at cli; callers take it when visited. Not a pure memo: the file changes under the process (mtime key) and dropping the memo repeats the "unreadable" line on every call |
 | `allowedpaths._skipped_paths`, `laptoprole._laptop_role_seen`, `redepisode.episode_unread` | a "said once" / a result read back: `Caches` fields, once the call tree (`gate_red_units`, `queue_facts`: 18 test call sites, 40+ callers) takes the parameter |
 | `gov._gov_alive` | a clock-bound probe of the machine (a pid's start time): `MachineProbe`'s (`hostsleep._SLEEP_CACHE` went to the Context's `sleeps` instead, 2026-12-22: `machine` does not reach the red tick's lease ladder either) |
-| `clones._clone_lock_depth`, `leases._held_leases` | a guard (a thread's re-entrancy depth) and a registry of the leases a process holds: `lock_beat`'s three callers (the land watcher, the governor's wait, the remote check's beat) hold no list; the lease's creator passes it when they take it |
+| `clones._clone_lock_depth` | a guard (a thread's re-entrancy depth). The leases a process holds went to the Context's `leases` (`leases.HeldLeases`, 2026-12-22, ac-state-4): every LeaseHold takes the set it joins, and the land watcher, the governor's wait (as `govwait.LeaseBeat`) and the remote check's beat take it as `leases: ports.LeaseSet` from cli's handlers and the processor |
 
 The store, the condition registry and an explicit `clock` stay their own parameters where they are already passed
 (830 functions take a store). Folding them into the context is a later cleanup, made where a function is changed

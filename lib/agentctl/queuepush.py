@@ -2,7 +2,7 @@
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
 from typing import Any
-from agentctl.ports import InboxSink, RunsReader
+from agentctl.ports import InboxSink, LeaseSet, RunsReader
 from agentctl.changekind import facts_tick
 from agentctl.batchselect import batch_holds
 from agentctl.queuekinds import classified_queue
@@ -11,7 +11,7 @@ from agentctl.queuechangepass import ChangePass
 
 def tick_changes(repo: str, d: str, clock: Any, st: Any, *, behind_said: dict[Any, Any], identity_known: dict[Any, Any],
                  kept_known: dict[Any, Any], missing_row_said: set[str], overlap_known: dict[Any, Any], policy_said: dict[Any, Any],
-                 production: dict[str, bool], runs: RunsReader, tick_facts: dict[str, Any], inbox: InboxSink) -> list[str]:
+                 production: dict[str, bool], runs: RunsReader, tick_facts: dict[str, Any], inbox: InboxSink, leases: LeaseSet) -> list[str]:
     """One tick over the change items: re-queueing re-derived (only the newest entry per worktree and branch runs), an
     executor started for each queued or lease-less checking change (red fixes first, while a slot is free), a
     checking change past its deadline back to queued (infra), a queued one past its deadline escalated, and each
@@ -40,5 +40,5 @@ def tick_changes(repo: str, d: str, clock: Any, st: Any, *, behind_said: dict[An
             did += ChangePass(repo, d, st, clock, t, facts, kinds, phase, todo, held, pheld, batch_seq, queue.stacks,
                               behind_said=behind_said, identity_known=identity_known, missing_row_said=missing_row_said,
                               overlap_known=overlap_known, policy_said=policy_said, production=production, runs=runs,
-                              tick_facts=tick_facts, inbox=inbox).entries(queue.newest)
+                              tick_facts=tick_facts, inbox=inbox, leases=leases).entries(queue.newest)
         return did

@@ -10,14 +10,15 @@ from agentctl.entrychecks import spawn_executor
 from agentctl.queuebatchfirst import batch_goes_first, behind_batch, check_tree_slot_free
 from agentctl.queuechangewaits import retry_hold
 from agentctl.queuepushstep import said_once
+from agentctl.ports import LeaseSet
 
 
 class ChangeStart:
     """The stages of ChangePass.check that end in an executor started (or the hold that keeps it from starting)."""
 
     def __init__(self, repo: Any, d: Any, st: Any, t: Any, held: Any, pheld: Any, batch_seq: Any, behind_said: Any,
-                 policy_said: Any) -> None:
-        self.behind_said, self.policy_said = behind_said, policy_said
+                 policy_said: Any, leases: LeaseSet) -> None:
+        self.behind_said, self.policy_said, self.leases = behind_said, policy_said, leases
         self.repo, self.d, self.st, self.t, self.held, self.pheld, self.batch_seq = repo, d, st, t, held, pheld, batch_seq
 
     def retrying(self, e: Any, alive: Any) -> Any:
@@ -49,12 +50,12 @@ class ChangeStart:
     def start(self, e: Any, fix: Any, did: Any) -> Any:
         """Its executor started, if a check tree is free (and not the last one, kept for an older batch)."""
         st = self.st
-        slot = check_tree_slot(st, self.repo, self.d, fix=fix)
+        slot = check_tree_slot(st, self.repo, self.d, fix=fix, leases=self.leases)
         if not slot:
             note_hold(st, e, "trees", "every check tree is busy (a check slot)", self.t)
             return
         if not fix and self.batch_seq is not None and self.batch_seq < e["seq"] \
-                and not check_tree_slot_free(st, self.repo, self.d) \
+                and not check_tree_slot_free(st, self.repo, self.d, leases=self.leases) \
                 and policy_blocks("older-batch", st, e["id"], "the last free check tree kept for the older batch",
                                   said=self.policy_said):
             slot[1].release()  # AGE ORDER: the last free tree is the older changes' batch's
