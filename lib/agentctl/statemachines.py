@@ -1,7 +1,7 @@
 # agentctl, part `statemachines`: the machines (design §5): every item type's states, each with its deadline, its automatic exit and the states it may go to; a change's exits and their events
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
-from typing import Any, Callable, Optional
+from typing import Any, Callable, Iterable, Optional
 
 
 # ---------------------------------------------------------------- the machines (design §5; phase 1 step 5)
@@ -28,7 +28,8 @@ class StateSpec:
     every 5 min for an hour while three changes waited behind it). test_machines holds the rule."""
     __slots__ = ("deadline", "on_deadline", "exits", "terminal", "escalate", "wait")
 
-    def __init__(self, deadline, on_deadline, exits=(), terminal=False, escalate=False, wait=False):
+    def __init__(self, deadline: float, on_deadline: str | None, exits: Iterable[str] = (), terminal: bool = False,
+                 escalate: bool = False, wait: bool = False) -> None:
         self.deadline, self.on_deadline, self.exits = float(deadline), on_deadline, tuple(exits)
         self.terminal, self.escalate, self.wait = terminal, escalate, wait
 
@@ -228,12 +229,12 @@ def _exit_events(store: Any) -> Any:
     return evs
 
 
-def _reaches_inbox(ev: Any, state: Any) -> Any:
+def _reaches_inbox(ev: dict[str, Any], state: str) -> bool:
     """Whether event ev is a transition to `state` that reaches an inbox (an audience worktree or a non-info severity)."""
     return ev.get("to_state") == state and bool((ev.get("audience") or {}).get("worktree") or ev["severity"] != "info")
 
 
-def change_exits_unannounced(store, since=0):
+def change_exits_unannounced(store: Any, since: float = 0) -> list[str]:
     """THE INVARIANT's check: the terminal change items (entered their state at or after `since`) whose terminal
     transition has no event that reaches an inbox (an audience or a non-info severity). Empty is healthy.
     THE ITEMS ARE READ FIRST (2026-11-17 10:14 `…-ref-scrapers-2a9c4e`, 2026-11-16 11:32 `…-keeperflake-054603`: the

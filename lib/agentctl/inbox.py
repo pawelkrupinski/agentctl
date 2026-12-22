@@ -3,7 +3,7 @@
 
 import re
 import sys
-from typing import Any, Callable, List, Optional
+from typing import Any, Callable, List, Optional, TextIO
 from agentctl.inboxentry import INBOX_COMMANDS
 from agentctl.paths import tilde
 from agentctl.ports import InboxSink
@@ -16,11 +16,12 @@ INBOX_TAIL = 15
 class VerdictTee:
     """stdout, with every line also kept: the verdict lines, and the last INBOX_TAIL lines for context."""
 
-    def __init__(self, stream, on_line=None):
+    def __init__(self, stream: TextIO, on_line: Callable[[str], None] | None = None) -> None:
         self.stream, self.on_line, self.partial = stream, on_line, ""
-        self.verdicts, self.tail = [], []
+        self.verdicts: list[str] = []
+        self.tail: list[str] = []
 
-    def write(self, s):
+    def write(self, s: str) -> int:
         n = self.stream.write(s)
         self.partial += s
         while "\n" in self.partial:
@@ -28,22 +29,22 @@ class VerdictTee:
             self._line(line)
         return n
 
-    def _line(self, line):
+    def _line(self, line: str) -> None:
         self.tail = (self.tail + [line])[-INBOX_TAIL:]
         if VERDICT_LINE.match(line):
             self.verdicts.append(line)
             if self.on_line:
                 self.on_line(line)
 
-    def finish(self):
+    def finish(self) -> None:
         if self.partial:
             self._line(self.partial)
             self.partial = ""
 
-    def flush(self):
+    def flush(self) -> None:
         return self.stream.flush()
 
-    def __getattr__(self, name):
+    def __getattr__(self, name: str):
         return getattr(self.stream, name)
 
 
@@ -142,7 +143,7 @@ def with_inbox(command: str, handler: Callable[[Any], Any], a: Any, *, inbox: In
     return InboxRun(command, a, inbox=inbox).run(handler)
 
 
-def entry_line(e):
+def entry_line(e: dict[str, Any]) -> str:
     where = tilde(e.get("cwd") or "")
     state = f"exit {e.get('exit')}" if e.get("final", True) else "still running"
     return f"{e['id']} {'read  ' if e['read'] else 'UNREAD'} {e.get('command')} {where} {state}: {e.get('verdict')}"

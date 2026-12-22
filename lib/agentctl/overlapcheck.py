@@ -142,7 +142,7 @@ def overlap_of(repo: str, older: QueueEntry, younger: QueueEntry, known: dict[An
 IN_FLIGHT = HOLDER_IN_FLIGHT
 
 
-def ordered_overlap(repo: Optional[str], older: dict[str, Any], younger: dict[str, Any]) -> list[str]:
+def ordered_overlap(repo: str, older: dict[str, Any], younger: dict[str, Any]) -> list[str]:
     """The generated files both changes change whose registry entry is declared ORDER-SENSITIVE (ONLY A VOIDED CHECK
     HOLDS): they hold the younger behind a check in flight."""
     both = shared_paths(repo, older, younger)

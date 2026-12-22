@@ -14,7 +14,7 @@ from agentctl.worktrees import worktree_exclude
 OWNER_NOTEBOOK = "RED-NOTEBOOK.md"
 
 
-def owner_worktree(repo, fam, rec):
+def owner_worktree(repo: str, fam: str, rec: dict[str, Any]) -> str | None:
     """The owner's ONE worktree: the recorded one while it exists, else <clone>-wt-owner-<family>, on the no-log volume when it is there (treeplace; created off
     origin/main, or its branch taken up again). The notebook and RED-INBOX.md are excluded from commits. It is LOCKED
     (`git worktree lock`), which `cleanup` keeps: an owner's tree is clean and its HEAD an ancestor of main between
@@ -42,7 +42,7 @@ def owner_worktree(repo, fam, rec):
     return wt
 
 
-def lock_owner_worktree(repo, fam, wt):
+def lock_owner_worktree(repo: str, fam: str, wt: str) -> None:
     """Lock the owner's worktree against `git worktree remove` / prune (idempotent: an already locked tree refuses
     the lock, which is fine)."""
     git(repo, "worktree", "lock", "--reason", f"agentctl red owner {fam}: its one worktree", wt, check=False)

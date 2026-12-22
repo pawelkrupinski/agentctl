@@ -11,9 +11,9 @@ from agentctl.blameopen import PATHISH
 from agentctl.runsigs import cause_of
 
 
-def run_workflows():
+def run_workflows() -> dict[str, Any]:
     """{run number or id: workflow} of every run whose signatures are known."""
-    out = {}
+    out: dict[str, Any] = {}
     for p in glob.glob(reds_dir("runsig", "*.json")):
         rec = read_record(p)
         if rec:
@@ -23,7 +23,8 @@ def run_workflows():
     return out
 
 
-def fix_between(repo, rec, red_head, green_head, causes, workflows):
+def fix_between(repo: str | None, rec: dict[str, Any], red_head: str | None, green_head: str | None, causes: dict[str, Any],
+                workflows: dict[str, Any]) -> tuple[str | None, bool]:
     """The commit between a red run's head and the next passing run's head that FIXED this red rather than it passing
     by chance (the owner, 2026-10-27: live drift #2051 was called a flake, and 03d646e63, `Fixes-Red: 2049`, which fixed
     the same failure in another workflow, had landed between): a `Fixes-Red:` naming one of its runs, a run with the

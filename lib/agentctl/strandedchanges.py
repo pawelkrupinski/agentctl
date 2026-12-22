@@ -2,21 +2,22 @@
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
 from functools import partial
+from typing import Any
 from agentctl.answer import Answer
 from agentctl.statemachines import machine_state, open_items
 from agentctl.repos import movies_repo_path
 from agentctl.waitingdir import ChangeRecords, waiting_state
 from agentctl.conditions import open_condition, run_probe
-from agentctl.ports import InboxSink
+from agentctl.ports import InboxSink, ItemStore
 
 
-def stranded_changes(repo, d, store, now_ = None, *, inbox: InboxSink):
+def stranded_changes(repo: str, d: str, store: ItemStore, now_: float | None = None, *, inbox: InboxSink) -> list[str]:
     """THE SERVER'S: each open store change item its queue (d) has no entry for -- no source, nothing will ever check,
     push or close it -- opens a STRANDED CHANGE condition naming it; its probe (the item closed, or an entry for it)
     closes it. Returns the ids."""
     st = store
     entries = {e["id"] for e in ChangeRecords(st, d).every()}
-    out = []
+    out: list[str] = []
     for it in open_items(st, "change"):
         if it["id"] in entries:
             continue
@@ -32,7 +33,7 @@ def stranded_changes(repo, d, store, now_ = None, *, inbox: InboxSink):
     return out
 
 
-def probe_change_source(a, store):
+def probe_change_source(a: dict[str, Any], store: ItemStore) -> tuple[bool, str]:
     """The change item is closed, or the server's queue carries it again."""
     it = store.item("change", a["id"])
     if not it or machine_state("change", it["state"]).terminal:

@@ -41,7 +41,7 @@ def hook_identity_flag(hook: str | None) -> str | None:
     return "--identity-change" if "--identity-change)" in text else "--plan" if "--plan)" in text else None
 
 
-def identity_change(repo: str, e: QueueEntry, known: dict[tuple[str, str | None], bool]) -> bool | None:
+def identity_change(repo: str, e: QueueEntry, known: dict[tuple[str, str | None], bool]):
     """Whether the change is an identity change (a batch may hold one): G5's identity-model commits, or the hook's
     --identity-change naming a path that can move takes (a hook without it: its --plan selecting the `identity` area). None when it cannot tell (no plan, unreadable commits): checked alone. Kept per
     entry and head in `known` (the process's, caches.py; never written to the entry: an executor may be saving it meanwhile)."""
