@@ -32,9 +32,14 @@ def internal_tree(path: str | None) -> bool:
     credited movies-wt-baseline-65721). A queued change's owner is its queue entry's source worktree."""
     import hashlib
     p = os.path.realpath(path or "")
-    return os.path.exists(internal_trees_dir(hashlib.sha1(p.encode()).hexdigest() + ".json")) \
-        or bool(INTERNAL_TREE.search(p.rstrip("/"))) or p.startswith(os.path.realpath(CACHE_TREES).rstrip("/") + "/") \
-        or p.startswith(os.path.realpath(waiting_dir()).rstrip("/") + "/")
+    tagged = os.path.exists(internal_trees_dir(hashlib.sha1(p.encode()).hexdigest() + ".json"))
+    return internal_path(p, tagged, os.path.realpath(CACHE_TREES), os.path.realpath(waiting_dir()))
+
+
+def internal_path(p: str, tagged: bool, cache_root: str, waiting_root: str) -> bool:
+    """Whether the real path p is an internal tree: tagged at creation, a legacy-named one, or under the tool caches' or the waiting root."""
+    return (tagged or bool(INTERNAL_TREE.search(p.rstrip("/"))) or p.startswith(cache_root.rstrip("/") + "/")
+            or p.startswith(waiting_root.rstrip("/") + "/"))
 
 
 def agent_worktrees(repo: str) -> list[dict[str, Any]] | None:

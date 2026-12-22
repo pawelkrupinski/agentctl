@@ -2,7 +2,7 @@
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
 import json
-from typing import Any, Collection
+from typing import Any, Collection, Sequence
 from agentctl.answer import Answer
 from agentctl.statemachines import is_terminal
 from agentctl.redknobs import knob_ever_green_recheck
@@ -93,7 +93,11 @@ def newest_green_main(o_r: str, workflow: str, *, runs: RunsReader):
     """The newest green run of workflow on main from GitHub (its file when main names it), or None."""
     wfile = _main_wfile(o_r, workflow)
     # listing: GitHub's own success filter; [] is 'never green' only from this complete filtered answer
-    listed = runs.main_runs(o_r, wfile, 1, status="success")
+    return first_green(runs.main_runs(o_r, wfile, 1, status="success"))
+
+
+def first_green(listed: Sequence[Run] | None) -> Run | None:
+    """The first run of a success-filtered listing that concluded success, None for none (or no listing)."""
     return next((r for r in listed or [] if r.get("conclusion") == "success"), None)
 
 
@@ -269,11 +273,16 @@ def red_untracked_runs(store: MetaOffers, o_r: str, units: list[Any], *, ci_runs
     """{(workflow, run id): why} of the runs whose every red is untracked (ci-why and the status line leave them out)."""
     obs = red_obs_for(o_r, red_obs_of_units(units))
     _tracked, untracked = red_split_untracked(store, o_r, obs, clock.time(), ci_runs=ci_runs, clock=clock, never_green_at=never_green_at)
-    runs = {}
+    return runs_all_untracked(obs, untracked)
+
+
+def runs_all_untracked(obs: dict[str, Observation], untracked: dict[str, tuple[Observation, str]]) -> dict[tuple[str, int | None], str]:
+    """{(workflow, run id): the why of its first red} of the runs whose every observation is untracked."""
+    runs: dict[tuple[str, int | None], list[str | None]] = {}
     for ob in obs.values():
         k = (ob["workflow"], ob["run"].get("databaseId"))
         runs.setdefault(k, []).append(untracked.get(ob["key"], (None, None))[1])
-    return {k: whys[0] for k, whys in runs.items() if all(whys)}
+    return {k: str(whys[0]) for k, whys in runs.items() if all(whys)}
 
 
 def red_active_untracked(store: MetaOffers, o_r: str, it: Item, untracked: dict[str, tuple[Observation, str]], obs: dict[str, Observation] | None, now_: float, *, ci_runs: RunsReader, clock: TimeSource, never_green_at: dict[tuple[str, ...], float]):

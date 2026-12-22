@@ -1408,13 +1408,9 @@ mixed	lib/agentctl/redrekey.py:merge_rekeyed	3
 mixed	lib/agentctl/redrekey.py:red_merge_rekeyed	4
 mixed	lib/agentctl/redrepos.py:_family_applies	3
 mixed	lib/agentctl/redrepos.py:_family_names_red	6
-mixed	lib/agentctl/redrepos.py:load_families	5
 mixed	lib/agentctl/redrepos.py:red_families	3
 mixed	lib/agentctl/redrepos.py:red_family	9
 mixed	lib/agentctl/redrepos.py:red_outside_gate	4
-mixed	lib/agentctl/redrepos.py:red_repo_note	3
-mixed	lib/agentctl/redrepos.py:red_workflow_policies	6
-mixed	lib/agentctl/redrepos.py:red_workflows_on_main	3
 mixed	lib/agentctl/redretired.py:RetiredRun.stale	3
 mixed	lib/agentctl/redretired.py:RetiredRun.why	5
 mixed	lib/agentctl/redretired.py:_workflow_listing	3
@@ -1457,11 +1453,9 @@ mixed	lib/agentctl/redunkicked.py:unkicked_unit	6
 mixed	lib/agentctl/reduntracked.py:_job_green_in_history	4
 mixed	lib/agentctl/reduntracked.py:_never_green_jobs	7
 mixed	lib/agentctl/reduntracked.py:job_ever_green	5
-mixed	lib/agentctl/reduntracked.py:newest_green_main	3
 mixed	lib/agentctl/reduntracked.py:red_active_untracked	5
 mixed	lib/agentctl/reduntracked.py:red_never_green	4
 mixed	lib/agentctl/reduntracked.py:red_split_untracked	4
-mixed	lib/agentctl/reduntracked.py:red_untracked_runs	4
 mixed	lib/agentctl/reduntracked.py:workflow_ever_green	6
 mixed	lib/agentctl/redvault.py:_vault_resume_key	4
 mixed	lib/agentctl/redvault.py:red_vault_block	4
@@ -1492,12 +1486,8 @@ mixed	lib/agentctl/remotestore.py:store_url	3
 mixed	lib/agentctl/reportholders.py:ReportHolders.__init__	5
 mixed	lib/agentctl/reportholders.py:ReportHolders.flake_lines	3
 mixed	lib/agentctl/repos.py:_red_repos_at	3
-mixed	lib/agentctl/repos.py:bin_repo	4
-mixed	lib/agentctl/repos.py:escalation_repo_path	3
-mixed	lib/agentctl/repos.py:movies_repo_path	3
 mixed	lib/agentctl/repos.py:red_repo	3
 mixed	lib/agentctl/repos.py:red_repo_clone	6
-mixed	lib/agentctl/repos.py:red_repo_conf	3
 mixed	lib/agentctl/repos.py:repo_path_for	6
 mixed	lib/agentctl/repos.py:slug	4
 mixed	lib/agentctl/revertnotes.py:cmd_revert	3
@@ -1524,7 +1514,6 @@ mixed	lib/agentctl/runnercapacity.py:lost_jobs_of	4
 mixed	lib/agentctl/runnercapacity.py:workflow_pass	6
 mixed	lib/agentctl/runowners.py:agent_worktrees	6
 mixed	lib/agentctl/runowners.py:holder_of_branch	3
-mixed	lib/agentctl/runowners.py:internal_tree	4
 mixed	lib/agentctl/runowners.py:orphan_why	4
 mixed	lib/agentctl/runowners.py:owner_gone	6
 mixed	lib/agentctl/runowners.py:owner_gone_why	4

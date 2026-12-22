@@ -17,19 +17,33 @@ from agentctl.core import HOME, REPOS, SHORT, print_error, git, git_ok, host_rol
 # $AGENTCTL_BIN_REPO ('-': none, the tests').
 def bin_repo() -> str | None:
     r = knob_bin_repo() or os.path.dirname(TOOL_PATH)
-    return None if r == "-" or not os.path.isdir(os.path.join(r, ".git")) else r
+    return usable_bin_repo(r, os.path.isdir(os.path.join(r, ".git")))
+
+
+def usable_bin_repo(r: str, is_checkout: bool) -> str | None:
+    """The agentctl checkout r, None when the knob says none ('-') or r holds no `.git`."""
+    return None if r == "-" or not is_checkout else r
 
 
 def escalation_repo_path(repo: str) -> str | None:
     """The checkout an escalation fixer of repo `bin` (agentctl's) or `movies` works off (escalationtable.py)."""
-    return bin_repo() if repo == "bin" else movies_repo_path() if repo == "movies" else None
+    clone = ESCALATION_CLONES.get(repo)
+    return clone() if clone else None
 
 
 def movies_repo_path() -> str:
     """THE movies clone of this host: $AGENTCTL_MOVIES_REPO, else the server's own clone (~/movies) on ci-runner, else
     ~/projects/movies. Every invariant, probe and step resolves the repository here."""
-    return knob_movies_repo() or os.path.join(
-        HOME, "movies" if host_role() == "server" else os.path.join("projects", "movies"))
+    return movies_clone(knob_movies_repo(), host_role())
+
+
+def movies_clone(configured: str | None, role: str) -> str:
+    """The configured movies clone, else the server's own (~/movies), else ~/projects/movies."""
+    return configured or os.path.join(HOME, "movies" if role == "server" else os.path.join("projects", "movies"))
+
+
+# the checkouts an escalation fixer works off, by repo (escalation_repo_path)
+ESCALATION_CLONES = {"bin": bin_repo, "movies": movies_repo_path}
 
 
 GATED_REPOS = ("pawelkrupinski/movies",)
@@ -244,7 +258,12 @@ def _red_repos_at(path: str, mtime: float | None) -> list[dict[str, Any]]:
 
 
 def red_repo_conf(o_r: str) -> Optional[Dict[str, Any]]:
-    return next((c for c in red_repos() if c["repo"] == o_r), None)
+    return conf_of_repo(red_repos(), o_r)
+
+
+def conf_of_repo(confs: List[Dict[str, Any]], o_r: str) -> Optional[Dict[str, Any]]:
+    """The watched-repo entry of o_r, None when it is not watched."""
+    return next((c for c in confs if c["repo"] == o_r), None)
 
 
 def red_repo_of(d: Any) -> str:

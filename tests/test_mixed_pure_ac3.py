@@ -322,5 +322,79 @@ class GovFitsPureTest(unittest.TestCase):
         self.assertIsNone(A.checks_capped(checks, 2))
 
 
+class ReposPureTest(unittest.TestCase):
+    def test_usable_bin_repo_needs_a_checkout_and_no_dash(self):
+        self.assertEqual(A.usable_bin_repo("/b", True), "/b")
+        self.assertIsNone(A.usable_bin_repo("/b", False))
+        self.assertIsNone(A.usable_bin_repo("-", True))
+
+    def test_movies_clone_configured_else_by_the_host_role(self):
+        self.assertEqual(A.movies_clone("/m", "server"), "/m")
+        self.assertEqual(A.movies_clone(None, "server"), os.path.join(A.HOME, "movies"))
+        self.assertEqual(A.movies_clone("", "laptop"), os.path.join(A.HOME, "projects", "movies"))
+
+    def test_escalation_clones_name_bin_and_movies_only(self):
+        self.assertEqual(set(A.ESCALATION_CLONES), {"bin", "movies"})
+        self.assertIsNone(A.escalation_repo_path("infra"))
+
+    def test_conf_of_repo_finds_the_watched_entry(self):
+        confs = [{"repo": "o/a", "push": "land"}, {"repo": "o/b"}]
+        self.assertEqual(A.conf_of_repo(confs, "o/b"), {"repo": "o/b"})
+        self.assertIsNone(A.conf_of_repo(confs, "o/c"))
+        self.assertIsNone(A.conf_of_repo([], "o/a"))
+
+
+class RunOwnersPureTest(unittest.TestCase):
+    def test_internal_path_by_tag_legacy_name_or_root(self):
+        f = A.internal_path
+        self.assertTrue(f("/x/y", True, "/c", "/q"))
+        self.assertTrue(f("/x/movies-wt-check-12", False, "/c", "/q"))
+        self.assertTrue(f("/x/movies-wt-waiting", False, "/c", "/q"))
+        self.assertTrue(f("/c/tree", False, "/c/", "/q"))
+        self.assertTrue(f("/q/tree", False, "/c", "/q/"))
+        self.assertFalse(f("/c", False, "/c", "/q"))  # the root itself is no tree under it
+        self.assertFalse(f("/x/movies-wt-check-x", False, "/c", "/q"))
+        self.assertFalse(f("/x/y", False, "/c", "/q"))
+
+
+class RedUntrackedPureTest(unittest.TestCase):
+    def test_first_green_is_the_first_success_of_the_listing(self):
+        runs = [{"conclusion": "failure", "id": 1}, {"conclusion": "success", "id": 2}, {"conclusion": "success", "id": 3}]
+        self.assertEqual(A.first_green(runs)["id"], 2)
+        self.assertIsNone(A.first_green([]))
+        self.assertIsNone(A.first_green(None))
+
+    def test_runs_all_untracked_keeps_runs_whose_every_observation_is(self):
+        run1, run2 = {"databaseId": 1}, {"databaseId": 2}
+        obs = {"k1": {"workflow": "W", "run": run1, "key": "k1"}, "k2": {"workflow": "W", "run": run1, "key": "k2"},
+               "k3": {"workflow": "W", "run": run2, "key": "k3"}, "k4": {"workflow": "W", "run": run2, "key": "k4"}}
+        untracked = {"k1": ({}, "why1"), "k2": ({}, "why2"), "k3": ({}, "why3")}
+        self.assertEqual(A.runs_all_untracked(obs, untracked), {("W", 1): "why1"})  # run 2's k4 is tracked
+        self.assertEqual(A.runs_all_untracked({}, {}), {})
+
+
+class RedReposPureTest(unittest.TestCase):
+    def test_repo_note_and_its_diagnosis(self):
+        self.assertEqual(A.repo_note({"note": "n"}), "n")
+        self.assertIsNone(A.repo_note(None))
+        self.assertIsNone(A.repo_note({}))
+        self.assertEqual(A.note_with_diagnosis("n", ""), "n")
+        self.assertEqual(A.note_with_diagnosis("n", "failing: t"), "n THIS RED'S RUN, from its log: failing: t.")
+
+    def test_policies_of_reads_rows_skipping_blanks_and_comments(self):
+        txt = "# header\n\nWf A\tno\t-\twhy a\t-\nWf B\tyes\tcmd\t\tOther\n  # c\n"
+        got = A.policies_of(txt)
+        self.assertEqual(got["Wf A"], {"verify_dispatch": False, "replay": None, "why": "why a", "on_missing_data": None})
+        self.assertEqual(got["Wf B"], {"verify_dispatch": True, "replay": "cmd", "why": "", "on_missing_data": "Other"})
+        self.assertEqual(A.policies_of(None), {})
+
+    def test_compiled_families_keeps_named_ones_with_patterns_compiled(self):
+        got = A.compiled_families({"families": [{"name": "f", "jobs": ["a.*"]}, {"jobs": ["x"]}, {"name": "g"}]})
+        self.assertEqual([x["name"] for x in got], ["f", "g"])
+        self.assertTrue(got[0]["_jobs"][0].search("abc"))
+        self.assertEqual(got[1]["_jobs"], [])
+        self.assertEqual(A.compiled_families({}), [])
+
+
 if __name__ == "__main__":
     unittest.main()

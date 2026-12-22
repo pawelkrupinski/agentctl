@@ -82,10 +82,19 @@ def red_repo_note(o_r: str, run: dict[str, Any], failure: Callable[[str, Any], s
     """The repo's own rules for its fixer (red-repos.json `note`: agentctl's -- how it pushes, never rerun or quarantine)
     followed by its failing run's diagnosis from the run's log (the failing tests, the seed, the REPLAY command); ''
     for a repo with no note."""
-    note = (red_repo_conf(o_r) or {}).get("note")
+    note = repo_note(red_repo_conf(o_r))
     if not note:
         return ""
-    why = diagnosis(failure(o_r, run.get("databaseId")))
+    return note_with_diagnosis(note, diagnosis(failure(o_r, run.get("databaseId"))))
+
+
+def repo_note(conf: dict[str, Any] | None) -> str | None:
+    """The `note` of a watched repo's entry, None for an unwatched repo or an entry without one."""
+    return (conf or {}).get("note")
+
+
+def note_with_diagnosis(note: str, why: str) -> str:
+    """The repo's note followed by what its failing run's log says to do, when it says anything."""
     return f"{note}" + (f" THIS RED'S RUN, from its log: {why}." if why else "")
 
 
@@ -96,7 +105,17 @@ def red_workflow_policies(repo: Optional[str], ref: Optional[str] = None) -> dic
     """{workflow: {verify_dispatch: bool, replay: command or None, why, on_missing_data: workflow or None}} from
     RED_WORKFLOWS_FILE at ref (main). on_missing_data names the workflow whose fresh run answers a red of this workflow
     that lacked data (the owner, 2026-12-05: a new recording, never a replay of the same one)."""
-    txt = git(repo, "show", f"{ref or remote() + '/main'}:{RED_WORKFLOWS_FILE}", check=False).stdout if repo else ""
+    txt = git(repo, "show", f"{red_workflows_ref(ref)}:{RED_WORKFLOWS_FILE}", check=False).stdout if repo else ""
+    return policies_of(txt)
+
+
+def red_workflows_ref(ref: Optional[str]) -> str:
+    """The ref RED_WORKFLOWS_FILE is read at: the one given, else the remote's main."""
+    return ref or f"{remote()}/main"
+
+
+def policies_of(txt: str | None) -> dict[str, dict[str, Any]]:
+    """{workflow: policy} of RED_WORKFLOWS_FILE's text: one tab-separated row each, blank and `#` lines skipped."""
     rows = (line for line in (txt or "").splitlines() if line.strip() and not line.lstrip().startswith("#"))
     return dict(_policy_row([c.strip() for c in line.split("\t")]) for line in rows)
 
@@ -111,7 +130,7 @@ def _policy_row(cols: list[str]) -> tuple[str, dict[str, Any]]:
 def red_workflows_on_main(repo: Optional[str], ref: Optional[str] = None) -> bool:
     """RED_WORKFLOWS_FILE exists at ref (main). Absent is not "no workflow has a replay": a repo whose red-repos.json
     entry says `red_workflows` refuses Fixes-Red landings while it is (fix_replay_refusal)."""
-    return bool(repo and git_ok(repo, "cat-file", "-e", f"{ref or remote() + '/main'}:{RED_WORKFLOWS_FILE}"))
+    return bool(repo and git_ok(repo, "cat-file", "-e", f"{red_workflows_ref(ref)}:{RED_WORKFLOWS_FILE}"))
 
 
 # VERIFY PROMPTLY BY DEFAULT (the owner, 2026-11-21: "structural fix for the order independence being abandoned" --
@@ -154,11 +173,16 @@ def _families_at(path: str, mtime: float) -> list[dict[str, Any]]:
 def load_families(path: str) -> list[dict[str, Any]]:
     """The families of the config file at path, their job patterns compiled; none when it is unreadable."""
     try:
-        fams = load_record(path).get("families") or []
-        return [dict(x, _jobs=[re.compile(j) for j in x.get("jobs") or []]) for x in fams if x.get("name")]
+        return compiled_families(load_record(path))
     except (OSError, ValueError, re.error) as e:
         print_error(f"red families: {path} unreadable ({e}): none apply")
         return []
+
+
+def compiled_families(record: dict[str, Any]) -> list[dict[str, Any]]:
+    """The named families of the config's parsed JSON, each with its job patterns compiled (`_jobs`)."""
+    fams = record.get("families") or []
+    return [dict(x, _jobs=[re.compile(j) for j in x.get("jobs") or []]) for x in fams if x.get("name")]
 
 
 def _family_names_red(fam: dict[str, Any], d: dict[str, Any], jobs: list[str]) -> bool:
