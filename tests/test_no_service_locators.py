@@ -33,7 +33,7 @@ GETTERS = {
 # docs/design/contexts.md -- every reader holding a `ctx` reads its field instead)
 READER_CEILINGS = {
     "clock.wire_clock": (73, 94),
-    "procrunner.wire_runner": (39, 52),
+    "procrunner.wire_runner": (39, 50),
 }
 
 

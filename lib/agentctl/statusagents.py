@@ -4,6 +4,7 @@
 import os
 import re
 import threading
+from collections.abc import Callable
 from typing import Any
 from agentctl.caches import StatusMemos
 from agentctl.clock import epoch_now
@@ -138,11 +139,11 @@ def _read_commits(c: dict[str, Any], wt: str, head: str | None, due: bool) -> No
         c.update(head=head, commits=commits, recent_files=recent[:20])
 
 
-def _read_dirty(c: dict[str, Any], wt: str, due: bool) -> None:
-    """The worktree's dirty files into its memo c (and when they were read), when due."""
+def _read_dirty(c: dict[str, Any], wt: str, due: bool, clock: Callable[[], float]) -> None:
+    """The worktree's dirty files into its memo c (and when they were read, by the clock), when due."""
     if due:
         c["dirty"] = dirty_lines(status_git(wt, "status", "--porcelain"))
-        c["dirty_at"] = epoch_now()
+        c["dirty_at"] = clock()
 
 
 def status_worktree_read(wt: str, head: str | None, worktrees: dict[str, Any]) -> None:
@@ -152,7 +153,7 @@ def status_worktree_read(wt: str, head: str | None, worktrees: dict[str, Any]) -
     commits_due, dirty_due = worktree_reads_due(c, head, epoch_now())
     try:
         _read_commits(c, wt, head, commits_due)
-        _read_dirty(c, wt, dirty_due)
+        _read_dirty(c, wt, dirty_due, epoch_now)
         c.pop("error", None)
     except READ_ERRORS as e:
         c["error"] = str(e)[:200]
@@ -311,11 +312,11 @@ def _start_enrichers(agents: list[dict[str, Any]], memos: StatusMemos, bound: fl
     return ths
 
 
-def _join_until(ths: list[threading.Thread], wait: float) -> None:
-    """Join each thread, all within `wait` s from now."""
-    end = epoch_now() + wait
+def _join_until(ths: list[threading.Thread], wait: float, clock: Callable[[], float]) -> None:
+    """Join each thread, all within `wait` s from now (by the clock)."""
+    end = clock() + wait
     for th in ths:
-        th.join(max(0.0, end - epoch_now()))
+        th.join(max(0.0, end - clock()))
 
 
 def mark_unread(agents: list[dict[str, Any]], done: set[int], wait: float) -> None:
@@ -330,7 +331,7 @@ def status_enrich_all(agents: list[dict[str, Any]], memos: StatusMemos, bound: f
     agent still unread then keeps its row with `detail_error`."""
     b = bound if bound is not None else knob_status_agent_bound()
     done: set[int] = set()
-    _join_until(_start_enrichers(agents, memos, b, done), b + 2)
+    _join_until(_start_enrichers(agents, memos, b, done), b + 2, epoch_now)
     mark_unread(agents, done, b + 2)
     return agents
 

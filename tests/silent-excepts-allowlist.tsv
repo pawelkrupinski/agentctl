@@ -3,8 +3,8 @@ lib/agentctl/claudefiles.py	_stream_result	ValueError	a torn or foreign line / f
 lib/agentctl/config.py	config_constants	ValueError, TypeError, ArithmeticError	a malformed line, field or entry is skipped; the rest still count
 lib/agentctl/config.py	config_default	ValueError, SyntaxError	a malformed line, field or entry is skipped; the rest still count
 lib/agentctl/core.py	reap_children	ChildProcessError	no child is left to reap: the loop's end
-lib/agentctl/fixersession.py	_scan_bg_turn	ValueError	a torn or foreign line / field of a log or state text is skipped; the rest still count
-lib/agentctl/fixersession.py	bg_resumable	ValueError	a torn or foreign line / field of a log or state text is skipped; the rest still count
+lib/agentctl/fixerturn.py	scan_turn	ValueError	a torn or foreign line / field of a log or state text is skipped; the rest still count
+lib/agentctl/fixerturn.py	has_conversation	ValueError	a torn or foreign line / field of a log or state text is skipped; the rest still count
 lib/agentctl/forge.py	stuck_durations	ValueError, TypeError	a malformed line, field or entry is skipped; the rest still count
 lib/agentctl/goveviction.py	gov_evict	BlockingIOError	a non-blocking lock another process holds: this one yields to it by design
 lib/agentctl/govbudget.py	check_runs	ValueError	a torn or foreign line / field of a log or state text is skipped; the rest still count
@@ -37,3 +37,4 @@ devtools/suitemark.py	_key	FileExistsError	a lost race to create the key is no f
 lib/agentctl/exceptionreview.py	close_reworked	MOVES	a rework another writer closed or moved meanwhile (a lost compare-and-set) is left to it; the scan goes on
 lib/agentctl/exceptionreview.py	open_reviews	MOVES	a pending review another tick started meanwhile (a lost compare-and-set) is left to it; the next slot goes on
 lib/agentctl/exceptionreview.py	deadline_moves	MOVES	an item another writer moved past its deadline meanwhile (a lost compare-and-set) is left to it
+lib/agentctl/worktreeread.py	read_first_text	OSError	a loose ref that cannot be read falls through to the next git dir, then to packed-refs (the status page reads what it can)

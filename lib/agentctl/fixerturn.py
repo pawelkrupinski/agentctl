@@ -144,7 +144,7 @@ def has_conversation(lines: Iterable[str]) -> bool:
     return False
 
 
-def _assistant_text(line: Any) -> Any:
+def _assistant_text(line: str) -> str:
     """The text blocks of one transcript line when it is an assistant message, else ''."""
     try:
         e = json.loads(line)

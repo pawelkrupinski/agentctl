@@ -19,6 +19,10 @@ from agentctl.sbtorphans import missing_tree_paths, sbt_orphans
 from agentctl.maintfiles import dir_exists, exclude_marker, lacks_marker, terminate, touch, unlink_quiet
 
 
+ProcRow = tuple[int, int, str, str]  # (pid, ppid, etime, command) of a running process
+FoundRow = tuple[str, int, str, str, str]  # (kind, pid, etime, why, what) of an orphan found
+
+
 def loop_body(cmd):
     m = re.search(r"eval '(.*)' < /dev/null", cmd, re.S)
     return m.group(1) if m else cmd
@@ -256,7 +260,8 @@ def _owner_rows(a: argparse.Namespace, sbt_only: bool) -> list[tuple[Any, ...]]:
     return [] if sbt_only else cmd_owner_orphans(a)
 
 
-def _found_orphans(sbt_only: bool, procs: Any, cwds: Any, me: set[int], machine: MachineProbe) -> list[Any]:
+def _found_orphans(sbt_only: bool, procs: list[ProcRow], cwds: dict[int, str], me: set[int],
+                   machine: MachineProbe) -> list[FoundRow]:
     """The orphans found among procs: wait loops (not in the sbt-only sweep), sbt servers, test fixture servers."""
     found = [] if sbt_only else wait_loop_orphans(procs, cwds, me)
     found += sbt_orphans(procs, cwds, me, machine)
@@ -264,7 +269,7 @@ def _found_orphans(sbt_only: bool, procs: Any, cwds: Any, me: set[int], machine:
     return found
 
 
-def _stale_jvm_rows(sbt_only: bool, found: Any, machine: MachineProbe) -> Any:
+def _stale_jvm_rows(sbt_only: bool, found: list[FoundRow], machine: MachineProbe) -> list[Any]:
     return [] if sbt_only else stale_jvms(found, machine)
 
 
@@ -273,16 +278,17 @@ def _say_owners(owners: list[tuple[Any, ...]]) -> None:
         print(f"{kind:9} pid {pid!s:<6}  {why}\n          {what}")
 
 
-def nothing_found(found: Any, owners: Any) -> bool:
+def nothing_found(found: list[FoundRow], owners: list[tuple[Any, ...]]) -> bool:
     return not found and not owners
 
 
-def _say_none_found(found: Any, owners: Any) -> None:
+def _say_none_found(found: list[FoundRow], owners: list[tuple[Any, ...]]) -> None:
     if nothing_found(found, owners):
         print("no orphans")
 
 
-def _reap_jvms_or_say(jvms: Any, found: Any, owners: Any, a: argparse.Namespace, procs: Any, machine: MachineProbe) -> None:
+def _reap_jvms_or_say(jvms: list[Any], found: list[FoundRow], owners: list[tuple[Any, ...]], a: argparse.Namespace,
+                      procs: list[ProcRow], machine: MachineProbe) -> None:
     """The stale JVMs reaped (listed, and terminated with --kill); else `no orphans` when nothing at all was found."""
     if jvms:
         jvm_reap(jvms, a.kill, procs, machine)
@@ -304,12 +310,12 @@ def cmd_orphans(a: argparse.Namespace, machine: MachineProbe) -> int:
     return 0
 
 
-def kill_targets(kill: Any, found: Any) -> Any:
+def kill_targets(kill: object, found: list[FoundRow]) -> list[FoundRow]:
     """The orphans to terminate: the ones found with --kill, none without."""
     return found if kill else []
 
 
-def _say_found(found: Any) -> None:
+def _say_found(found: list[FoundRow]) -> None:
     for kind, pid, etime, why, what in found:
         print(f"{kind:9} pid {pid:<6} up {etime:>11}  {why}\n          {what}")
 
@@ -412,18 +418,18 @@ def stale_jvms(found: Any, machine: MachineProbe) -> Any:
         return []
 
 
-def is_java_sbt(kind: Any, pid: Any, procs: Any) -> bool:
+def is_java_sbt(kind: str, pid: int, procs: list[ProcRow]) -> bool:
     """The orphan is an sbt server whose process (in procs) runs java."""
     return kind == "sbt" and "java" in (next((c for p, _pp, _e, c in procs if p == pid), "").split(" ", 1)[0])
 
 
-def _dump_java_sbt(kind: Any, pid: Any, procs: Any, cwds: Any) -> None:
+def _dump_java_sbt(kind: str, pid: int, procs: list[ProcRow], cwds: dict[int, str]) -> None:
     """An sbt server's thread dump, taken before it is terminated."""
     if is_java_sbt(kind, pid, procs):
         print(f"thread dump of sbt server pid {pid}: {thread_dump(pid, cwds.get(pid, ''))}")
 
 
-def _terminate_children(pid: Any) -> list[str]:
+def _terminate_children(pid: int) -> list[str]:
     """SIGTERM to each child of pid; the children."""
     kids = run_cmd(["pgrep", "-P", str(pid)]).stdout.split()
     for k in kids:
@@ -431,7 +437,7 @@ def _terminate_children(pid: Any) -> list[str]:
     return kids
 
 
-def killed_line(kind: Any, pid: Any, how: Any, kids: list[str]) -> str:
+def killed_line(kind: str, pid: int, how: object, kids: list[str]) -> str:
     """The line a terminated orphan is logged with: how it ended (None: it was already gone), and its children."""
     return (f"killed {kind} pid {pid} ({how})" if how else f"{kind} pid {pid} was gone") + (f" (+children {kids})" if kids else "")
 

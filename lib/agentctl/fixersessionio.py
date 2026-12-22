@@ -50,7 +50,7 @@ def transcript_lines_quiet(path: str | None) -> Iterator[str]:
         return
 
 
-def run_process(argv: list[str], **kw: object) -> Any:
+def run_process(argv: list[str], **kw: object) -> "subprocess.CompletedProcess[Any]":
     """The CompletedProcess of argv, its output captured, its stdin closed (kw: what subprocess.run takes: timeout, cwd,
     env, text); OSError or subprocess.TimeoutExpired (PROCESS_ERRORS) when it cannot be run in time."""
     return process_runner().run(argv, stdin=subprocess.DEVNULL, capture_output=True, **kw)
