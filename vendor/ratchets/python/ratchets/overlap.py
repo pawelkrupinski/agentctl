@@ -12,6 +12,9 @@ baseline and its exemptions table, which no library gate reads):
 
   python3 -m ratchets.overlap list|check [--root DIR] [--pair BASELINE=TABLE]...    exit 0 none (or list), 1 overlap, 2 unreadable
 
+It says how many of the named pairs it read (both files present) and how many rows: a `--pair` file that is missing, or no row read
+from any pair, is exit 2 (could not measure), never a pass.
+
 A table's rows are `kind<TAB>key<TAB>...` (the one exception model, or the older coupling shape): only the first two cells are read."""
 from __future__ import annotations
 
@@ -77,14 +80,41 @@ def judge(files: Files, pairs: Sequence[Tuple[str, str]]) -> List[str]:
     return [line for baseline, table in dict.fromkeys(pairs) for line in refusals_of_files(files, baseline, table)]
 
 
+def coverage(files: Files, pairs: Sequence[Tuple[str, str]]) -> Tuple[int, int]:
+    """(the pairs whose two files are both present, the rows of those files): what the check actually read."""
+    present = [pair for pair in dict.fromkeys(pairs) if files.is_file(pair[0]) and files.is_file(pair[1])]
+    rows = sum(len(keys_of(files.read_text_or(path, ""))) for pair in present for path in pair)
+    return len(present), rows
+
+
 def judged(checkout: Checkout, args: argparse.Namespace) -> int:
-    pairs = registry_pairs(checkout.registry) + [parse_pair(p) for p in args.pair]
+    named = [parse_pair(p) for p in args.pair]
+    pairs = list(dict.fromkeys(registry_pairs(checkout.registry) + named))
     if not pairs:
         raise ValueError("no baseline/table pair to read: the registry names none and no --pair was given")
+    refuse_missing(checkout.files, named)
     found = judge(checkout.files, pairs)
-    print("\n".join(found))
-    print(f"overlap: {len(found)} keys held both frozen and exempted, {len(pairs)} baseline/table pairs read")
+    if found:
+        print("\n".join(found))
+    if not said_coverage(checkout.files, pairs, len(found)):
+        return 2
     return 1 if found and args.command == "check" else 0
+
+
+def refuse_missing(files: Files, named: Sequence[Tuple[str, str]]) -> None:
+    """ValueError (exit 2) when a `--pair` names a file that is not there: the consumer said it exists."""
+    missing = sorted({path for pair in named for path in pair if not files.is_file(path)})
+    if missing:
+        raise ValueError(f"--pair names a file that is not there: {', '.join(missing)}")
+
+
+def said_coverage(files: Files, pairs: Sequence[Tuple[str, str]], found: int) -> bool:
+    """Says what was read; False (not measured) when no row was read from any pair."""
+    read, rows = coverage(files, pairs)
+    print(f"overlap: {found} keys held both frozen and exempted, {read} of {len(pairs)} named baseline/table pairs read ({rows} rows)")
+    if rows == 0:
+        print("overlap: no row read from any pair (every table missing or empty): not measured", file=sys.stderr)
+    return rows > 0
 
 
 def main(argv: List[str]) -> int:

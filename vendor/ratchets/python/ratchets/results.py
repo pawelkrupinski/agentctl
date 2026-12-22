@@ -122,12 +122,31 @@ def measured_total(kind: str, measured: Optional[Rows]) -> Optional[Json]:
     return {"rows": len(values), "total": number(sum(values))}
 
 
+def coupling_shaped(cells: Sequence[str]) -> bool:
+    """A row of the coupling exemptions shape, `kind pattern limit|exempt owner why [added]`: its third cell is a limit or `exempt`,
+    where the exception model's (`kind key added why limit`) is a date."""
+    return len(cells) >= 5 and (cells[2] == "exempt" or cells[2].isdigit())
+
+
+def coupling_rows(text: str) -> Dict[Tuple[str, str], Json]:
+    """The coupling-shaped rows of a table, each as the artifact's exception row (`exempt` is no limit, a missing `added` is "")."""
+    out: Dict[Tuple[str, str], Json] = {}
+    for line in text.splitlines():
+        cells = line.split("\t")
+        if line.strip() and not line.startswith("#") and coupling_shaped(cells):
+            limit = None if cells[2] == "exempt" else number(float(cells[2]))
+            out[(cells[0], cells[1])] = {"key": cells[1], "added": cells[5] if len(cells) > 5 else "", "why": cells[4], "limit": limit}
+    return out
+
+
 def exception_rows(text: str) -> Dict[str, List[Json]]:
     limits = reasons.table_limits(text)
+    coupling = coupling_rows(text)
     out: Dict[str, List[Json]] = {}
     for (kind, key), (added, why) in sorted(exemptions.parse(text).items()):
         limit = limits.get((kind, key))
-        out.setdefault(kind, []).append({"key": key, "added": added, "why": why, "limit": None if limit is None else number(limit)})
+        row = coupling.get((kind, key)) or {"key": key, "added": added, "why": why, "limit": None if limit is None else number(limit)}
+        out.setdefault(kind, []).append(row)
     return out
 
 
