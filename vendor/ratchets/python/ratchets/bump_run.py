@@ -11,7 +11,7 @@ from typing import Callable, Dict, List, Optional, Sequence, Tuple
 
 from ratchets import bump_lock, bump_paths, bump_plan
 from ratchets.bump_paths import Judgement, Rule
-from ratchets.bump_plan import COULD_NOT_TELL, Row, fill, tail
+from ratchets.bump_plan import COULD_NOT_TELL, Row, StepOutcome, fill_row, parity_summary, tail
 from ratchets.bump_ports import Host, Reply
 from ratchets.bump_table import Consumer
 
@@ -24,6 +24,7 @@ PIN_LIMIT, WORKTREE_LIMIT, COMMIT_LIMIT = 300, 600, 300
 class Failure:
     report: str
     code: int
+    output: str = ""  # the step's whole output (the report keeps its tail)
 
 
 @dataclass(frozen=True)
@@ -78,12 +79,25 @@ class Bump:
         return self.stopped(failed_check, parity, "fails") if failed_check else self.commit_and_land(parity)
 
     def before_and_parity(self, skipped: bool) -> Optional[Tuple[Failure, str]]:
-        """The failure and the parity column of the first of before, pin, parity that failed; the parity rows are not run when skipped."""
-        for scripts, shown in ((self.consumer.before, "-"), (self.pin_steps(), "-"), ((), "-") if skipped else (self.consumer.parity, "differs")):
+        """The failure and the parity column of the first of before, pin that failed, else of the parity steps (none when skipped).
+        The parity steps ALL run, whatever one of them says: a release's gaps show together, not one CI round each."""
+        for scripts in (self.consumer.before, self.pin_steps()):
             failed = self.steps(scripts)
             if failed:
-                return failed, shown
-        return None
+                return failed, "-"
+        failed = None if skipped else self.parity_steps()
+        return (failed, "differs") if failed else None
+
+    def parity_steps(self) -> Optional[Failure]:
+        """Every parity row run in order; one Failure that names each failed step's verdict and every UNEXPLAINED line, None when all passed."""
+        outcomes = [self.outcome(text) for text in self.consumer.parity]
+        summary = parity_summary(outcomes)
+        return Failure(*summary) if summary else None
+
+    def outcome(self, text: str) -> StepOutcome:
+        failed = self.step(text)
+        label = fill_row(text, self.run.tag, self.run.folder, self.tree, self.consumer.expected).splitlines()[0][:80]
+        return StepOutcome(label, failed.code, failed.report.splitlines()[0], failed.output or failed.report) if failed else StepOutcome(label, 0)
 
     def judge_diff(self) -> Optional[Judgement]:
         """What the library's diff from the pin to the tag touches, said once; None (full parity, the safe side) when no class table was
@@ -104,7 +118,7 @@ class Bump:
         return judged
 
     def script(self, text: str, cwd: str, seconds: float) -> Reply:
-        filled = fill(text, self.run.tag, self.run.folder, self.tree)
+        filled = fill_row(text, self.run.tag, self.run.folder, self.tree, self.consumer.expected)
         return self.host.script(filled, cwd, seconds, f"{self.run.folder}/tmp")
 
     def read_pin(self) -> "str | Row":
@@ -142,14 +156,14 @@ class Bump:
     def step(self, text: str) -> Optional[Failure]:
         started = self.now()
         left = self.run.deadline - started
-        label = fill(text, self.run.tag, self.run.folder, self.tree).splitlines()[0][:80]
+        label = fill_row(text, self.run.tag, self.run.folder, self.tree, self.consumer.expected).splitlines()[0][:80]
         if left <= 0:
             return Failure(f"{label}: the repository's deadline passed", TIMED_OUT)
         self.say(f"{self.consumer.name}: {label}")
         done = self.script(text, self.tree, left)  # a step's bound is what is left of the consumer's `timeout`, no shorter cap
         if done.code == TIMED_OUT:
-            return Failure(f"{label}: STEP timed out after {int(self.now() - started)} s (bound: the consumer's timeout, {int(left)} s left when it started)\n{tail(done.text)}", done.code)
-        return None if done.code == 0 else Failure(f"{label}: rc {done.code}\n{tail(done.text)}", done.code)
+            return Failure(f"{label}: STEP timed out after {int(self.now() - started)} s (bound: the consumer's timeout, {int(left)} s left when it started)\n{tail(done.text)}", done.code, done.text)
+        return None if done.code == 0 else Failure(f"{label}: rc {done.code}\n{tail(done.text)}", done.code, done.text)
 
     def stopped(self, failure: Failure, parity: str, checks: str = "-") -> Row:
         """`unread` when the failing step itself answered `could not tell` (2), else `stopped`; the worktree is left."""

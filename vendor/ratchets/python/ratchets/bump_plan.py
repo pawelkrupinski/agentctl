@@ -25,8 +25,45 @@ class Row:
     result: str = ""
 
 
+PARITY_SAMPLE = 10  # `{sample}`: how many of the consumer's recent ranges a verdicts stage judges in a bump (the CI parity keeps its 200)
+UNEXPLAINED_SHOWN = 30
+
+
+@dataclass(frozen=True)
+class StepOutcome:
+    """One parity step's answer: its command's first line, exit code, the step's own one-line report and its whole output."""
+    label: str
+    code: int
+    report: str = ""
+    text: str = ""
+
+
 def fill(text: str, tag: str, run: str, tree: str = "") -> str:
     return text.replace("{tag}", tag).replace("{run}", run).replace("{library}", f"{run}/library").replace("{tree}", tree)
+
+
+def fill_row(text: str, tag: str, run: str, tree: str, expected: str) -> str:
+    """`fill` of a consumer's row, with its `{expected}` path and the verdicts stage's `{sample}` count too."""
+    return fill(text, tag, run, tree).replace("{expected}", expected).replace("{sample}", str(PARITY_SAMPLE))
+
+
+def parity_summary(outcomes: List[StepOutcome]) -> Optional[Tuple[str, int]]:
+    """Every parity step ran; (the summary naming each step's verdict and every UNEXPLAINED line, the worst exit code: 1 a difference
+    beats 2 could not tell) or None when all passed. The first line is the one the table shows."""
+    failed = [o for o in outcomes if o.code != 0]
+    if not failed:
+        return None
+    code = EXIT_STOPPED if any(o.code != COULD_NOT_TELL for o in failed) else COULD_NOT_TELL
+    verdicts = ", ".join(f"{o.label} ({'could not tell' if o.code == COULD_NOT_TELL else f'differs, rc {o.code}'})" for o in failed)
+    return "\n".join([f"parity: {len(failed)} of {len(outcomes)} steps failed: {verdicts}"] + [line for o in failed for line in step_lines(o)]), code
+
+
+def step_lines(outcome: StepOutcome) -> List[str]:
+    """A failed step's report line, then every UNEXPLAINED line it printed (the tail of its output when it printed none)."""
+    found = [line for line in outcome.text.splitlines() if "UNEXPLAINED" in line]
+    shown = found[:UNEXPLAINED_SHOWN] or outcome.text.rstrip().splitlines()[-5:]
+    more = [f"    ... and {len(found) - UNEXPLAINED_SHOWN} more UNEXPLAINED"] if len(found) > UNEXPLAINED_SHOWN else []
+    return [f"  {outcome.report or f'{outcome.label}: rc {outcome.code}'}"] + [f"    {line}" for line in shown] + more
 
 
 def read_pin_command(consumer: Consumer) -> str:

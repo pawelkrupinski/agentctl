@@ -31,6 +31,7 @@ from ratchets import design_scopes
 from ratchets import design_split
 from ratchets import exemptions
 from ratchets import gate_run
+from ratchets import measured_rows
 from ratchets import optional_booleans
 from ratchets import overlap
 from ratchets import rules_table
@@ -188,9 +189,23 @@ def ratchet_of_gate(git: tool_git.Git, checkout: Checkout, command: str, ranges:
     if command == "check":  # `update` writes the baseline without the exempted keys: it is the cure
         problems += overlap.refusals_of_files(checkout.files, registry.setting("design-baseline"), table.path)
     say_refused(problems)
-    status = gate_run.judge(judged_spec(registry, run), limits(rules) + kept_rows(table, text, measured), scanned_of(found),
-                            command, ranges, checkout)
+    spec = judged_spec(registry, run)
+    record_measured(checkout, spec, table.path, limits(rules) + measured, scanned_of(found))
+    status = gate_run.judge(spec, limits(rules) + kept_rows(table, text, measured), scanned_of(found), command, ranges,
+                            dataclasses.replace(checkout, results=None))
     return verdict(problems, status)
+
+
+def record_measured(checkout: Checkout, spec: baseline_ratchet.Spec, exceptions: str, rows: List[Row],
+                    scanned: Mapping[str, int]) -> None:
+    """The rows the gate measured, the keys its exemptions table keeps too, recorded for the results artifact (measured_rows.py)
+    under the table's name. The engine judges only the kept rows (`kept_rows`), so its own record would leave the kept keys
+    out: a release that strikes an exemption (the key falls within its rule) then changed no recorded row, and `parity rows`
+    called the declared difference stale while `parity verdicts` refused the undeclared strike. Nothing when the run records
+    nowhere (`checkout.results` None)."""
+    if checkout.results is None:
+        return
+    measured_rows.record(checkout.files, checkout.results, spec.tool, spec.baseline, exceptions, gate_run.current_text(rows, scanned))
 
 
 def main(argv: List[str]) -> int:
