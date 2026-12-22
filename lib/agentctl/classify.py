@@ -141,6 +141,12 @@ def harness_failure(lines: Iterable[str]) -> Optional[str]:
 def job_log_verdict(lines: List[str], kind: str, why: str, jl: List[str]) -> Tuple[str, str, List[str], bool]:
     """(kind, why, key lines, regression) of a TEST job once its whole log is read: a control pass's order verdict
     keys the red (ORDER_VERDICT), else the harness failing before any test ran makes it infra (HARNESS_LOG)."""
+    kind, why, keys, regression = _job_log_reading(lines, kind, why, jl)
+    return kind, why, marked_first(keys, lines), regression  # a vendored library's frames in the log mark the key line, whatever the verdict (librarytable)
+
+
+def _job_log_reading(lines: List[str], kind: str, why: str, jl: List[str]) -> Tuple[str, str, List[str], bool]:
+    """job_log_verdict's verdict and key lines before the library mark."""
     if kind != "test":
         return kind, why, jl, False
     ov = order_verdict(lines)
@@ -152,7 +158,7 @@ def job_log_verdict(lines: List[str], kind: str, why: str, jl: List[str]) -> Tup
     if hf:
         return ("infra", f"HARNESS: the build tool or the test wrapper failed before any test ran (not a test red): "
                 f"{hf[:160]}", [hf] + [l for l in jl if l != hf], False)
-    return kind, why, marked_first(jl, lines), False  # a vendored library's frames in the log mark the key line (librarytable)
+    return kind, why, jl, False
 
 
 def is_regression(line: object) -> bool:

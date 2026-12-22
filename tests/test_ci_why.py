@@ -379,6 +379,18 @@ class CiWhyTest(FakeForge):
         rc, out, _ = self.why()
         self.assertRegex(out, r"at ratchets\.bytecode\.ExemptionSlackReport.*\(library ratchets\)")
 
+    def test_a_library_frame_marks_the_key_line_under_every_verdict_not_only_a_plain_test_red(self):
+        # commit 40d33d26 moved the mark to the plain-test return only: an order verdict, the harness verdict and a non-test job
+        # lost it, so a library red under one of them no longer routed to the library
+        frame = "\tat ratchets.bytecode.ExemptionSlackReport$.run(ExemptionSlackReport.scala:41)"
+        order = "ORDER DEPENDENCE (or a flake): `AUITests` fail in the ios order but pass in default order"
+        regression = "REGRESSION, not an order dependence: `M.A/testX` fail in default order too"
+        harness = "[error] [launcher] error during sbt launcher: AccessDeniedException: /root/.sbt"
+        for lines, kind in (([order, frame], "test"), ([regression, frame], "test"), ([harness, frame], "test"), (["boom", frame], "infra")):
+            _kind, _why, keys, _regression = A.job_log_verdict(lines, kind, "w", [lines[0]])
+            self.assertTrue(keys[0].endswith(" (library ratchets)"), (lines[0], keys))
+            self.assertEqual(A.job_log_verdict(lines[:1], kind, "w", [lines[0]])[2][0].count("(library"), 0, "no frame, no mark")
+
     def test_an_order_verdict_says_order_and_a_plain_test_failure_says_neither(self):
         self.scenario([{**job("takes (poland)", conclusion="failure"), "steps": [step("Every XCUITest class alone", "failure")]}],
                       "takes (poland)\tEvery XCUITest\t2026-11-22T03:00:01Z ##[error]ORDER DEPENDENCE (or a flake): `AUITests` fail in the ios "
