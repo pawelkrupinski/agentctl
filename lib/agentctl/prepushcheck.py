@@ -127,10 +127,10 @@ IDENTIFIER = re.compile(r"[A-Za-z_]\w{2,}")
 def diff_lines(repo: str, a: str, b: str, path: str) -> tuple[set[str], set[str]]:
     """(removed, added): the substantive lines (stripped, with a word of 3+ characters) a..b takes out of and puts into
     path; `}` and blank lines say nothing about whose content it is."""
-    return changed_lines(git(repo, "diff", "--no-renames", "-U0", a, b, "--", path))
+    return substantive_lines(git(repo, "diff", "--no-renames", "-U0", a, b, "--", path))
 
 
-def changed_lines(diff: str) -> tuple[set[str], set[str]]:
+def substantive_lines(diff: str) -> tuple[set[str], set[str]]:
     """(removed, added) of a -U0 diff's substantive lines (see diff_lines)."""
     removed, added = set(), set()
     for ln in diff.splitlines():

@@ -82,7 +82,7 @@ def read_incidents(url: str) -> list[GhJson]:
         return []
 
 
-def actions_incident_lines(incidents: list[GhJson], since: Any, until: Any) -> list[str]:
+def actions_incident_lines(incidents: list[GhJson], since: str, until: str | None) -> list[str]:
     """['<name> (<shortlink>)'] of the incidents naming Actions that overlap since..until (+1 h); [] when a bound is no time."""
     try:
         lo = dt.datetime.fromisoformat(str(since).replace("Z", "+00:00"))

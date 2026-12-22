@@ -54,7 +54,7 @@ def out_of_build_reach(tree: str, tip: str, paths: list[str]):
     return r.returncode == 1  # 0: the build names one of them (it may read it); else unreadable
 
 
-def may_be_out_of_reach(build: Any, paths: list[str]) -> bool:
+def may_be_out_of_reach(build: dict[str, Any] | None, paths: list[str]) -> bool:
     """False when the build cannot be read, there are no paths, or a path is one the build compiles: a root file but
     Markdown (build.sbt, the Dockerfile ...) is the build's or read by it; source too."""
     if build is None or not paths:
@@ -232,7 +232,7 @@ def check_reads(hook: str | None, tree: str, mode: str, paths: list[str], standi
     return checks_in_plan(mode, out, standing, per_file)
 
 
-def checks_in_plan(mode: str, out: Any, standing: set[str], per_file: frozenset[str]) -> set[str]:
+def checks_in_plan(mode: str, out: list[str], standing: set[str], per_file: frozenset[str]) -> set[str]:
     """The checks a dry-run mode's answer `out` names, as words: the whole-tree ratchets as one, `--plan` less the checks
     judging each file alone, `--lint-plan` less the standing rows."""
     if mode in WHOLE_TREE_MODES:

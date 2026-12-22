@@ -29,9 +29,9 @@ class PrepushCheckPureTest(unittest.TestCase):
         self.assertEqual(A.retires_paths("a/b.py\n \nc.py \0\0d.py\0"), {"a/b.py", "c.py", "d.py"})
         self.assertEqual(A.retires_paths("\0"), set())
 
-    def test_changed_lines_keeps_substantive_lines_and_skips_headers(self):
+    def test_substantive_lines_keeps_substantive_lines_and_skips_headers(self):
         diff = "--- a/f\n+++ b/f\n@@ -1 +1 @@\n-old line\n+new line\n+}\n- \n context\n"
-        self.assertEqual(A.changed_lines(diff), ({"old line"}, {"new line"}))
+        self.assertEqual(A.substantive_lines(diff), ({"old line"}, {"new line"}))
 
     def test_outside_problem_names_the_files_outside_the_allowed_set(self):
         files = [("M", "src/a.py"), ("M", "docs/b.md"), ("A", "src/c.py")]
