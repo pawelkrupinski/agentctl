@@ -11,11 +11,11 @@ from agentctl.rednewerprobe import probe_red_newer_verdict, red_newer_probe
 from agentctl.redwaits import RED_WAITS_ON, red_wait_cycle
 from agentctl.redfixcandidates import red_fix_of, waits_on_main
 from agentctl.verdict import VerdictKind, landed_sha, parse_verdict
-from agentctl.ports import InboxSink
+from agentctl.ports import InboxSink, Item, RedStore
 from agentctl.redwaitpin import red_waits_on_consumer, red_waits_pin_of, waits_pin_fix
 
 
-def red_waits_on_of(outcome, own_key, store):
+def red_waits_on_of(outcome: str, own_key: str | None, store: RedStore) -> dict[str, str] | None:
     """{sha, red} when a fixer's verdict says this red waits on another red's commit, else None."""
     verdict = parse_verdict(outcome)
     waits = verdict.waits_on if verdict is not None else None
@@ -29,7 +29,7 @@ def red_waits_on_of(outcome, own_key, store):
     return {"sha": waits.sha, "red": key}
 
 
-def red_already_fixed(store, it, upd, outcome, t, *, inbox: InboxSink):
+def red_already_fixed(store: RedStore, it: Item, upd: dict[str, Any], outcome: str, t: float, *, inbox: InboxSink) -> list[str]:
     """Its fixer found the red already fixed on main: the red's probe (a newer decided run of its workflow no longer
     failing this way) closes it when it passes; else it waits in fix-pending (verify) for the run that decides it --
     cleared by it, or offered again, the claim then counted as an attempt (redpending.FixPending)."""
@@ -39,7 +39,7 @@ def red_already_fixed(store, it, upd, outcome, t, *, inbox: InboxSink):
     except Exception as e:  # an unreadable snapshot decides nothing: the verify state waits for the run
         ok, why = None, f"probe failed ({type(e).__name__})"
     store.update_item("red", it["id"], it["version"], upd)
-    it = store.item("red", it["id"])
+    it = store.item("red", it["id"]) or it
     if ok:
         red_close(store, it, "cleared", f"its fixer found it already fixed, and {why}", inbox=inbox)
         return [f"cleared {red_what(d)} (already fixed: {why})"]

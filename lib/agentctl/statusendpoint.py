@@ -42,7 +42,7 @@ STATUS_PAGE_FALLBACK = 3015
 STATUS_PAGE_HOSTS = (STATUS_PAGE_HOST, "127.0.0.1", "localhost")
 
 
-def status_host_ok(host):
+def status_host_ok(host: str | None) -> bool:
     """Only agentctl.localhost, 127.0.0.1 and localhost (any port): another name pointing here is a rebinding page."""
     h = (host or "").strip().lower()
     if not h or h.startswith("["):
@@ -51,7 +51,7 @@ def status_host_ok(host):
     return name in STATUS_PAGE_HOSTS and (not port or port.isdigit())
 
 
-def status_log_path(p):
+def status_log_path(p: str | None) -> str | None:
     """The real path of a log /log may serve: a regular .log/.out/.txt file under the state root or the reds dir (after
     symlinks: no traversal out); else None."""
     if not p or "\0" in p or not os.path.isabs(os.path.expanduser(p)):
@@ -204,6 +204,6 @@ class StatusServer(http.server.ThreadingHTTPServer):
         self.machine, self.memos = machine, memos
 
 
-def status_page_server(host, port, machine, memos):
+def status_page_server(host: str, port: int, machine: MachineProbe, memos: StatusMemos) -> StatusServer:
     """The page's HTTP server (not started)."""
     return StatusServer((host, port), machine, memos)

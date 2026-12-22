@@ -1,13 +1,13 @@
 # agentctl, part `redspawn`: starting what a red's tier says: the revert fallback or a headless fixer
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
-from typing import Any
+from typing import Any, Sequence
 from agentctl.redrepos import red_repo_note
 from agentctl.fixerland import red_dispatch
 from agentctl.culpritfix import lander_spawn
 from agentctl.culpritnote import blame_note
 from agentctl.redtierrevert import spawn_revert
-from agentctl.ports import InboxSink
+from agentctl.ports import InboxSink, RedStore
 
 
 def _spawn_facts(o_r: str, pic: dict[str, Any], extra: Any) -> dict[str, Any]:
@@ -38,7 +38,8 @@ def _spawn_fixer(store: Any, o_r: str, repo: str, off: dict[str, Any], took: dic
                         extra=extra, store=store, inbox=inbox)
 
 
-def red_spawn(store, o_r, repo, off, took, extra=(), *, inbox: InboxSink):
+def red_spawn(store: RedStore, o_r: str, repo: str, off: dict[str, Any], took: dict[str, Any], extra: Sequence[dict[str, Any]] = (),
+              *, inbox: InboxSink) -> tuple[bool, str]:
     """Start what the tier says, under the taken lease: the revert fallback, or a headless fixer (fresh worktree; the
     same session and worktree for `resume`)."""
     u = _spawn_facts(o_r, off["picture"], extra)
@@ -52,7 +53,7 @@ def red_spawn(store, o_r, repo, off, took, extra=(), *, inbox: InboxSink):
     return _spawn_fixer(store, o_r, repo, off, took, u, extra, inbox=inbox)
 
 
-def red_investigation_brief(pic):
+def red_investigation_brief(pic: dict[str, Any]) -> str:
     verdicts = " | ".join(f"{h.get('at')}: {h.get('holder')}: {str(h.get('outcome'))[:160]}" for h in pic.get("history") or [])
     return (f"DEEP INVESTIGATION (effort max) after {pic.get('attempts')} attempts did not clear it. Failing: "
             f"`{pic.get('job')}`: {str(pic.get('line') or '')[:300]!r}. Refuted fixes: "

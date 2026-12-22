@@ -23,12 +23,12 @@ ProcRow = tuple[int, int, str, str]  # (pid, ppid, etime, command) of a running 
 FoundRow = tuple[str, int, str, str, str]  # (kind, pid, etime, why, what) of an orphan found
 
 
-def loop_body(cmd):
+def loop_body(cmd: str) -> str:
     m = re.search(r"eval '(.*)' < /dev/null", cmd, re.S)
     return m.group(1) if m else cmd
 
 
-def is_wait_loop(cmd) -> bool:
+def is_wait_loop(cmd: str) -> bool:
     if re.search(r"\bagentctl wait\b", cmd):
         return True
     if not re.match(r"\S*(zsh|bash|sh) ", cmd):
@@ -37,7 +37,7 @@ def is_wait_loop(cmd) -> bool:
     return bool(re.search(r"\bsleep\b", body) and re.search(r"\b(until|while)\b", body))
 
 
-def loop_targets(body):
+def loop_targets(body: str):
     ids = set(re.findall(r"run (?:view|watch) (\d+)", body)) | set(re.findall(r"/runs/(\d+)", body))
     ids |= {i for m in re.findall(r"for \w+ in ((?:\d+\s+)*\d+)\s*;", body) for i in m.split()}
     m = re.search(r"(?:-R|--repo)[ =]([\w.-]+/[\w.-]+)", body) or re.search(r"agentctl wait run (\S+)", body)
@@ -242,7 +242,7 @@ FIXTURE_SERVER = re.compile(r"serve\.py\b|FixtureServerMain")
 FIXTURE_MAX_AGE = 6 * 3600
 
 
-def fixture_reason(cmd, ppid, etime, isdir = dir_exists):
+def fixture_reason(cmd: str, ppid: int, etime: str, isdir: Callable[[str], bool] = dir_exists) -> str | None:
     """Why a test fixture server (`python -I <tmp>/serve.py`, tools.FixtureServerMain) is stale, or None: its temp dir is
     gone, or it is older than 6 h and orphaned (no live parent test)."""
     if not FIXTURE_SERVER.search(cmd) or "agentctl" in cmd:

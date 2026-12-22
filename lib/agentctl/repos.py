@@ -115,7 +115,7 @@ def red_repo_entry(x: Dict[str, Any]) -> Dict[str, Any]:
             "signed": signed, "note": x.get("note")}
 
 
-def red_repos_parse(raw):
+def red_repos_parse(raw: Dict[str, Any] | None):
     """The watched repos from red-repos.json's parsed JSON: [{repo, gate: [(name, file)], family, push, clone}], the
     primary first (added when the file lacks it). Raises ValueError on a malformed entry: a typo must not quietly
     stop a repo being watched."""
@@ -146,7 +146,7 @@ def droppable_ok(rule: Dict[str, Any]) -> bool:
             and isinstance(stale, list) and all(isinstance(p, str) and p for p in stale))
 
 
-def generated_parse(repo, raw):
+def generated_parse(repo: str, raw: List[Dict[str, Any]] | None):
     """A repo's GENERATED FILES (generated.py): [{paths: [glob], regen: [argv] or None, timeout: s}] from its `generated`
     entries (`{"paths": [...], "regen": "<command run in the tree>", "timeout": <s, optional>, "merge": "rows" | "regen"
     | "derived", "block": [<begin line prefix>, <end line prefix>] (optional)}`; no `regen`: a table merged row by row
@@ -263,7 +263,7 @@ def red_repo_short(o_r: str) -> str:
     return o_r.split("/", 1)[-1]
 
 
-def red_repo_clone(o_r):
+def red_repo_clone(o_r: str) -> str | None:
     """This machine's clone of o_r: its config's `clone` when it is a git checkout, else a known clone (REPOS); None."""
     c = red_repo_conf(o_r) or {}
     p = c.get("clone")
@@ -316,7 +316,7 @@ def repo_signs(o_r: str) -> bool:
     return True if c is None else bool(c.get("signed", True))
 
 
-def precheck_hook(repo):
+def precheck_hook(repo: str) -> str | None:
     """The repo's own pre-push hook, when it has one with a dry-run mode (movies: scripts/hooks/pre-push --range)."""
     hook = os.path.join(repo, "scripts", "hooks", "pre-push")
     return hook if os.access(hook, os.X_OK) else None
@@ -326,7 +326,7 @@ def repo_of_waiting(d: str) -> str:
     return movies_repo_path()
 
 
-def waiting_supported(repo):
+def waiting_supported(repo: str) -> bool:
     """A repo hook, if any, must have --checks-only (its checks without the red gate) to check a waiting tip."""
     hook = precheck_hook(repo)
     if not hook:
@@ -335,7 +335,7 @@ def waiting_supported(repo):
         return "--checks-only" in f.read()
 
 
-def batching(repo):
+def batching(repo: str) -> bool:
     """Whether land batches here (every change joins `waiting`): a repo hook with --checks-only (movies)."""
     hook = precheck_hook(repo)
     return bool(hook) and waiting_supported(repo)

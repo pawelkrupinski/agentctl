@@ -8,13 +8,13 @@ from agentctl.ciwhy import gate_from_snap, gate_report_only, outside_from_snap
 from agentctl.branchreds import branch_reds, entry_predicts
 from agentctl.redunits import gate_red_units, local_units, red_obs_of_units, stuck_obs
 from agentctl.redunkicked import unkicked_obs
-from agentctl.ports import ListedRuns, RunsReader
+from agentctl.ports import ListedRuns, Observation, RedUnit, RunsReader, Snapshot
 
 
-def predict_units(o_r, snap):
+def predict_units(o_r: str, snap: Snapshot) -> list[RedUnit]:
     """Red units for the branch reds that PREDICT MAIN RED: gate reds (claimed, RED UNCLAIMED, dispatched) before main
     fails. Their signatures are the run's: main failing the same way later is the same red."""
-    units = []
+    units: list[RedUnit] = []
     for e in branch_reds(snap):
         if not entry_predicts(e):
             continue
@@ -36,7 +36,7 @@ def outside_run_rows(outside: list[Any], mine: ListedRuns) -> list[Any]:
     return [(n, r, mine.outside.get(n, []), False) for n, r, _s, _c in outside]
 
 
-def red_observe(o_r, repo, snap, *, missing_row_said, runs):
+def red_observe(o_r: str, repo: str, snap: Snapshot, *, missing_row_said: set[str], runs: RunsReader) -> dict[str, Observation]:
     """{key: observation} of everything red on main now: the gate, every other workflow (its newest decided run, audit
     #7), main's local checks, the branch runs that predict main red, and the stuck runs (audit #8). A report-only gate
     run's reds (gate_report_only) are outside the gate's."""

@@ -14,6 +14,7 @@ from agentctl.generated import without_step_commits
 from agentctl.worktrees import worktrees
 from agentctl.worktreeclose import close_worktree
 from agentctl.worktreefree import free_worktree
+from agentctl.ports import Item, ItemStore
 
 
 UNTIL_DONE_AGAIN = "~/bin/agentctl land --until-done"
@@ -28,13 +29,13 @@ def _unitemed_entries(repo: Any, known: Any, ours: Any, store: Any) -> Any:
             if e["id"] not in known and ours(e) and change_state_of(e.get("status"))]
 
 
-def own_change_item(repo, head, store):
+def own_change_item(repo: str, head: str, store: ItemStore) -> Item | None:
     """The change land submitted from worktree `repo` at `head`, as {id, state, data, entered_at}: the open one, else
     the newest decided one. Read from the store's change items and from this host's queue entries (an entry the tick
     has not made an item of yet: the reconciler's own queue)."""
     rp = os.path.realpath(repo)
 
-    def ours(x):
+    def ours(x: dict[str, Any]) -> bool:
         return x.get("head") == head and os.path.realpath(x.get("worktree") or "") == rp
     mine = [it for it in store.items("change") if ours(it.get("data") or {})]
     known = {it["id"] for it in mine}
@@ -44,7 +45,7 @@ def own_change_item(repo, head, store):
     return max(pool, key=lambda it: (it.get("entered_at") or 0, it["id"])) if pool else None
 
 
-def next_command(repo, why):
+def next_command(repo: str, why: str | None) -> str:
     """The command an agent runs next after NOT LANDED `why` (one line)."""
     w = why or ""
     if re.search(r"no longer applies|conflict", w, re.I):
@@ -83,7 +84,7 @@ def _left_alone_reason(repo: Any, item: Any) -> Any:
 
 def until_done_finish(repo: Any, eid: Any, sha: Any, a: Any, item: Any = None) -> Any:
     """LANDED: the proof, then the cleanup (LAND --UNTIL-DONE above). Returns the exit code."""
-    def kept(why):
+    def kept(why: str) -> int:
         print(f"LANDED {sha} (queued {eid}); NOT DONE: the worktree {repo} is kept: {why}", flush=True)
         return 3
     why = _left_alone_reason(repo, item)

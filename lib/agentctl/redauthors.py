@@ -9,6 +9,7 @@ from agentctl.allowedpaths import allowed_path
 from agentctl.runowners import worktree_holding
 from agentctl.gitrepo import commit_known
 from agentctl.authorliveness import author_liveness
+from agentctl.ports import ItemStore, RedUnit
 
 
 def _green_older_than(runs: Any, rid: Any) -> Any:
@@ -23,7 +24,7 @@ def _green_before(repo: Any, u: Any) -> Any:
     return green["headSha"] if green and commit_known(repo, green['headSha']) else None
 
 
-def red_commits(repo, u, limit=30):
+def red_commits(repo: str | None, u: RedUnit, limit: int = 30) -> list[str]:
     """The commits of the red run since the workflow's last green run on main (newest first); just its head when the
     range cannot be read here."""
     red = u["run"].get("headSha")
@@ -90,7 +91,7 @@ def _by_worktree(commits: Any, owner: Any) -> Any:
     return by_wt
 
 
-def red_authors(repo, store, u, now_=None):
+def red_authors(repo: str | None, store: ItemStore, u: RedUnit, now_: float | None = None) -> list[dict[str, Any]]:
     """[{worktree, session, shas, pids, live, activity}] for the commits of the red run, the newest commit's author
     first. Live: an agent process works in that worktree now and it was active lately."""
     t = now_ if now_ is not None else wall_epoch()  # against git times and mtimes

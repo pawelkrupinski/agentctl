@@ -2,7 +2,7 @@
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
 import fnmatch
-from typing import Any
+from agentctl.ports import QueueEntry
 from agentctl.statefile import read_text_or
 from agentctl.gitrepo import commit_files
 from agentctl.repos import precheck_hook
@@ -11,12 +11,12 @@ from agentctl.queue import hook_query
 from agentctl.redland import fetch_entry_commits
 
 
-def shared_paths(repo: Any, older: Any, younger: Any) -> list[str]:
+def shared_paths(repo: str, older: QueueEntry, younger: QueueEntry) -> list[str]:
     """The files both heads change, sorted."""
     return sorted(set(change_paths_of(repo, older) or []) & set(change_paths_of(repo, younger) or []))
 
 
-def change_paths_of(repo: Any, e: Any, commits: Any = None) -> list[str] | None:
+def change_paths_of(repo: str, e: QueueEntry, commits: list[str] | None = None) -> list[str] | None:
     """The paths the entry's commits (or those of them in `commits`) touch (their commits fetched from
     refs/heads/land/<id> when this clone has none); None when they cannot be read."""
     fetch_entry_commits(repo, e)
@@ -29,19 +29,19 @@ def change_paths_of(repo: Any, e: Any, commits: Any = None) -> list[str] | None:
     return sorted(paths)
 
 
-def pure_move_claimed(repo, commit):
+def pure_move_claimed(repo: str, commit: str) -> bool:
     """Whether the commit's message carries the trailer `Pure-Move: verified` (movies' scripts/pure-move-check claim)."""
     return commit_trailer_values(repo, commit, "Pure-Move") == {"verified"}
 
 
-def hook_identity_flag(hook: Any) -> Any:
+def hook_identity_flag(hook: str | None) -> str | None:
     """The hook's flag that answers 'does this change touch identity': --identity-change, else --plan, else None. A flag
     is never asked unless the hook has it: an unknown flag runs the real checks."""
     text = read_text_or(hook or "", "")
     return "--identity-change" if "--identity-change)" in text else "--plan" if "--plan)" in text else None
 
 
-def identity_change(repo, e, known):
+def identity_change(repo: str, e: QueueEntry, known: dict[tuple[str, str | None], bool]) -> bool | None:
     """Whether the change is an identity change (a batch may hold one): G5's identity-model commits, or the hook's
     --identity-change naming a path that can move takes (a hook without it: its --plan selecting the `identity` area). None when it cannot tell (no plan, unreadable commits): checked alone. Kept per
     entry and head in `known` (the process's, caches.py; never written to the entry: an executor may be saving it meanwhile)."""
@@ -79,9 +79,9 @@ IDENTITY_MODEL_GLOBS = ("identity/*", "worker/src/main/*/identity/*", "worker/sr
                         "worker/src/test/scala/scripts/IdentityDrift*")
 
 
-def identity_model_commits(repo, commits):
+def identity_model_commits(repo: str, commits: list[str]) -> list[str]:
     """The commits among `commits` that touch the identity model."""
-    out = []
+    out: list[str] = []
     for c in commits:
         if any(fnmatch.fnmatch(p, g) for p in commit_files(repo, c) or () for g in IDENTITY_MODEL_GLOBS):
             out.append(c)
