@@ -1,6 +1,7 @@
 # agentctl, part `storeapi`: the store over HTTP: its API and the request handler that serves it
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
+import gzip
 import json
 import os
 import re
@@ -41,6 +42,18 @@ from agentctl.caches import MainLooks
 # laptop copy: a lost store.db is rebuilt from the land/* refs and GitHub's runs (design §16), the backup timer keeps
 # 24 hourly copies on ci-runner.
 STORE_BODY_MAX = 4 << 20     # bytes: a larger request body is refused unread (413)
+
+
+# THE WIRE UNDER LOAD (2026-12-22: three times that evening localhost:3014 accepted connections while every request
+# through the laptop's tunnel timed out for minutes; a kickstart of the tunnel cured it at once). On ci-runner sshd's
+# sockets to the store held up to 945 KB of unread answer each, one connection 63 MB of a single request's answer:
+# whole-table reads (`items("change")`: 3834 items, 19.5 MB of JSON) queued on the tunnel's ONE ssh connection, every
+# small call behind them timed out and was asked again, and the answers already sent for the abandoned ones still had
+# to cross the link -- until a kickstart dropped the connection and all it carried.
+STORE_GZIP_MIN = 16 << 10    # bytes: a 200 answer this large is gzipped for a client that accepts gzip (19.5 MB -> 3.1 MB, 95 ms at level 1)
+STORE_LISTEN_QUEUE = 128     # connections waiting for accept (http.server's default 5 on ci-runner's Python 3.13)
+STORE_SOCKET_TIMEOUT = 120   # s a connection may stay silent (an idle keep-alive, a body that never comes) or refuse
+#                              to take an answer (a client gone inside the tunnel) before its thread lets it go
 
 
 def cancel_why(body: Any) -> str | None:
@@ -257,11 +270,20 @@ class StoreApiEndpoint(BaseHTTPRequestHandler):
             code, ctype, out = self._answer(method)
         except Exception as e:  # the last resort (handle() answers its own errors): a 500, never a dropped connection
             code, ctype, out = self.api.internal_error(method, self.path, e)
-        self.send_response(code)
-        self.send_header("Content-Type", ctype)
-        self.send_header("Content-Length", str(len(out)))
-        self.end_headers()
-        self.wfile.write(out)
+        gzipped = wants_gzip(code, out, self.headers.get("Accept-Encoding") or "")
+        if gzipped:
+            out = gzip.compress(out, 1)
+        try:
+            self.send_response(code)
+            self.send_header("Content-Type", ctype)
+            if gzipped:
+                self.send_header("Content-Encoding", "gzip")
+            self.send_header("Content-Length", str(len(out)))
+            self.end_headers()
+            self.wfile.write(out)
+        except OSError as e:  # the client gave up (a reset, a broken pipe) or stopped reading: one line, not a traceback
+            self.close_connection = True
+            sys.stderr.write(f"agentctl-store: {method} {self.path}: the answer ({len(out)} bytes) was not taken: {e}\n")
 
     def do_GET(self) -> Any:
         self._go("GET")
@@ -274,11 +296,22 @@ class StoreApiEndpoint(BaseHTTPRequestHandler):
             sys.stderr.write("agentctl-store: %s\n" % (format % args))
 
 
-def store_server(api: StoreAPI, host: str, port: int):
-    """A ThreadingHTTPServer serving api (returns it; serve_forever() is the caller's)."""
-    srv = ThreadingHTTPServer((host, port), type("Handler", (StoreApiEndpoint,), {"api": api}))
-    srv.daemon_threads = True
-    return srv
+def wants_gzip(code: int, out: bytes, accept_encoding: str) -> bool:
+    """Whether an answer goes gzipped: a 200 of STORE_GZIP_MIN bytes or more to a client accepting gzip (an error's body
+    stays plain, read as it is by the client's error path)."""
+    return code == 200 and len(out) >= STORE_GZIP_MIN and "gzip" in accept_encoding.lower()
+
+
+class StoreHttpServer(ThreadingHTTPServer):
+    """The store's listener: its own listen queue, whatever the interpreter's default (STORE_LISTEN_QUEUE)."""
+    request_queue_size = STORE_LISTEN_QUEUE
+    daemon_threads = True
+
+
+def store_server(api: StoreAPI, host: str, port: int, socket_timeout: float = STORE_SOCKET_TIMEOUT):
+    """A StoreHttpServer serving api (returns it; serve_forever() is the caller's). socket_timeout: each connection's
+    (STORE_SOCKET_TIMEOUT)."""
+    return StoreHttpServer((host, port), type("Handler", (StoreApiEndpoint,), {"api": api, "timeout": socket_timeout}))
 
 
 # A REVOKE NEEDS NO SECRET, SO THE ROLE GUARDS IT TOO (2026-11-19: all night every family owner ended "STOPPED: the

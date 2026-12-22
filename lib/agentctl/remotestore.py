@@ -1,6 +1,7 @@
 # agentctl, part `remotestore`: the store over HTTP: RemoteStore, the phase-2 API's client, its retries of an unsent call, and the machine its calls speak for
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
+import gzip
 import json
 import os
 import sys
@@ -62,13 +63,16 @@ def open_within(req: urllib.request.Request, timeout: float) -> bytes:
     trickling a byte now and then never timed out (2026-11-27, the e2e slow link: `status` over a throttled proxy was
     still reading after 45 s against its 15 s bound). The read runs in a daemon thread the caller waits on for
     `timeout`: past it the call fails as a timeout like any other (the thread ends with its connection, or the
-    process). Its errors are the caller's, as raised."""
+    process). Its errors are the caller's, as raised. It asks for a gzipped answer (the store's STORE_GZIP_MIN: a
+    whole-table read crosses the laptop's tunnel at a sixth of its size) and hands back the plain one."""
     got: dict[str, Any] = {}
+    req.add_header("Accept-Encoding", "gzip")
 
     def fetch() -> None:
         try:
             with urllib.request.urlopen(req, timeout=timeout) as r:
-                got["body"] = r.read()
+                raw = r.read()
+                got["body"] = gzip.decompress(raw) if r.headers.get("Content-Encoding") == "gzip" else raw
         except BaseException as e:  # handed to the caller, raised there
             got["error"] = e
     reader = threading.Thread(target=fetch, name="store-call", daemon=True)

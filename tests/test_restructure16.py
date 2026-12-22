@@ -435,6 +435,7 @@ class CallOnceTest(unittest.TestCase):
 class Reader(contextlib.AbstractContextManager):
     def __init__(self, payload):
         self.payload = payload
+        self.headers = {}  # an answer's headers: open_within reads Content-Encoding (2026-12-22, gzipped answers)
 
     def read(self):
         return self.payload

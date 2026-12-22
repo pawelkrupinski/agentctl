@@ -1,0 +1,92 @@
+"""The store's wire under load (2026-12-22: three times that evening localhost:3014 accepted connections while every
+request through the laptop's tunnel timed out for minutes). On ci-runner, sshd's sockets to the store held up to 945 KB
+of unread answer each, one connection 63 MB of a single request's answer: whole-table reads (`items("change")`, 19.5 MB
+of JSON, 3834 items) queued behind each other on the tunnel's ONE ssh connection, every small call stalled behind them,
+timed out and was asked again. The store's answers are gzipped for a client that asks (19.5 MB -> 3.1 MB, 95 ms at level
+1), its listen queue holds a burst, and a connection that goes quiet frees its thread."""
+import gzip, json, os, socket, sys, tempfile, threading, time, unittest, urllib.request
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+from test_agentctl import A  # noqa: E402
+from test_phase2 import Phase2Base  # noqa: E402
+from harness import case_context  # noqa: E402
+
+
+def bare_api():
+    """A StoreAPI over a store in a temp directory, for a server the test drives at the socket."""
+    path = os.path.join(tempfile.mkdtemp(prefix="agentctl-wire-"), "store.db")
+    ctx = case_context()
+    return A.StoreAPI(A.Store(path=path, clock=A.epoch_now), runs=ctx.runs, link_reads=ctx.caches.link_reads,
+                      looks=ctx.caches.main_looks)
+
+
+class StoreWireTest(Phase2Base):
+    def big_store(self):
+        for i in range(300):  # an answer well past STORE_GZIP_MIN
+            self.st.put_item("change", f"c{i:04d}", "landed", {"branch": f"lane-{i}", "note": "x" * 200})
+
+    def post_items(self, headers):
+        req = urllib.request.Request(self.url + "/v1/store/items", data=json.dumps({"args": ["change"], "kwargs": {}}).encode(),
+                                     method="POST", headers={"Authorization": "token tok-pawel", **headers})
+        with urllib.request.urlopen(req, timeout=10) as r:
+            return r.headers.get("Content-Encoding"), r.read()
+
+    def test_a_large_answer_is_gzipped_for_a_client_that_asks_and_plain_for_one_that_does_not(self):
+        self.big_store()
+        enc, body = self.post_items({"Accept-Encoding": "gzip"})
+        self.assertEqual(enc, "gzip")
+        plain_enc, plain = self.post_items({})
+        self.assertIsNone(plain_enc)
+        self.assertEqual(json.loads(gzip.decompress(body)), json.loads(plain))
+        self.assertLess(len(body) * 5, len(plain))
+
+    def test_the_client_asks_for_gzip_and_reads_it(self):
+        self.big_store()
+        items = self.remote.items("change")  # RemoteStore's every call goes through open_within
+        self.assertEqual(len(items), 300)
+        self.assertEqual(items[7]["data"]["branch"], "lane-7")
+        req = urllib.request.Request(self.url + "/v1/store/items", method="POST",
+                                     data=json.dumps({"args": ["change"], "kwargs": {}}).encode(),
+                                     headers=self.remote._headers())
+        body = A.open_within(req, 10)
+        self.assertEqual(req.get_header("Accept-encoding"), "gzip", "the client asks for gzip")
+        self.assertEqual(len(json.loads(body)["result"]), 300, "and hands its caller the plain answer")
+
+    def test_a_small_answer_stays_plain(self):
+        enc, body = self.post_items({"Accept-Encoding": "gzip"})
+        self.assertIsNone(enc)
+        self.assertEqual(json.loads(body)["result"], [])
+
+
+class StoreListenQueueTest(unittest.TestCase):
+    def test_the_listen_queue_holds_a_burst_whatever_the_interpreter(self):
+        """ci-runner's Python 3.13 listens with http.server's request_queue_size 5 (`ss -ltn`: Send-Q 5 on :3014;
+        TcpExtListenOverflows 9416), the laptop's 3.15 with 128: the laptop's tick runs ~15 store calls at once and sshd
+        opens one socket per channel, so a burst past 5 had its SYNs dropped while the accept loop was busy. The store
+        sets its own queue, never the interpreter's default."""
+        srv = A.store_server(bare_api(), "127.0.0.1", 0)
+        try:
+            self.assertGreaterEqual(type(srv).__dict__.get("request_queue_size", 0), 128)
+        finally:
+            srv.server_close()
+
+
+class StoreQuietConnectionTest(unittest.TestCase):
+    def test_a_connection_that_sends_nothing_is_closed_and_frees_its_thread(self):
+        """A keep-alive connection, or one whose client went away inside the tunnel, held a handler thread forever
+        (BaseHTTPRequestHandler's timeout is None)."""
+        srv = A.store_server(bare_api(), "127.0.0.1", 0, socket_timeout=0.3)
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        try:
+            with socket.create_connection(("127.0.0.1", srv.server_port), timeout=5) as s:
+                t = time.monotonic()
+                self.assertEqual(s.recv(1), b"")
+                self.assertLess(time.monotonic() - t, 3)
+        finally:
+            srv.shutdown()
+            srv.server_close()
+
+
+if __name__ == "__main__":
+    unittest.main()
