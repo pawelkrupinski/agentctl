@@ -116,15 +116,21 @@ def _unread_by_item(d: str, t: float) -> dict[str, list[dict[str, Any]]]:
     return groups
 
 
+def alert_folded(es: list[dict[str, Any]]) -> tuple[dict[str, Any], list[dict[str, Any]]]:
+    """An item's unread entries folded into the newest, counted in it: (that entry, the older ones)."""
+    es.sort(key=lambda e: (e.get("at") or 0, e["id"]))
+    live, older = es[-1], es[:-1]
+    if older:
+        live.update(count=sum(int(e.get("count") or 1) for e in es), first_at=es[0].get("first_at") or es[0].get("at"),
+                    folded=[e["id"] for e in older][-50:])
+    return live, older
+
+
 def _fold_item(d: str, es: list[dict[str, Any]]) -> dict[str, Any]:
     """An item's unread entries folded into the newest (the older ones acked, counted in it), written; that entry."""
-    es.sort(key=lambda e: (e.get("at") or 0, e["id"]))
-    live = es[-1]
-    if len(es) > 1:
-        live.update(count=sum(int(e.get("count") or 1) for e in es), first_at=es[0].get("first_at") or es[0].get("at"),
-                    folded=[e["id"] for e in es[:-1]][-50:])
-        for e in es[:-1]:
-            alert_ack(d, e["id"])
+    live, older = alert_folded(es)
+    for e in older:
+        alert_ack(d, e["id"])
     write_json(os.path.join(d, live["id"] + ".json"), live)
     return live
 
@@ -212,16 +218,23 @@ def alert_live_for(d: str, idx: dict[str, Any], rec: dict[str, Any], t: float) -
     return None if live and alert_is_news_of_another_change(d, live, rec) else live
 
 
-def alert_merge_into(d: str, live: dict[str, Any], rec: dict[str, Any]) -> str:
-    """Fold rec into the item's live alert; the owner's alert is surfaced again (its count) at a new level. Returns the
-    live alert's id."""
+def alert_merged(live: dict[str, Any], rec: dict[str, Any]) -> bool:
+    """rec folded into the item's live alert, the owner's counted as surfaced again at a new level. Whether the live
+    alert is shown again (an unread one needs no unack)."""
     surface = rec["audience"] == "owner" and (live.get("audience") != "owner"
                                               or (rec.get("tier") and rec.get("tier") != live.get("tier")))
     alert_fold(live, rec)
     if surface:
         live["surfaced"] = int(live.get("surfaced") or 1) + 1
+    return bool(surface or rec["audience"] == "author")
+
+
+def alert_merge_into(d: str, live: dict[str, Any], rec: dict[str, Any]) -> str:
+    """Fold rec into the item's live alert; the owner's alert is surfaced again (its count) at a new level. Returns the
+    live alert's id."""
+    shown_again = alert_merged(live, rec)
     write_json(os.path.join(d, live["id"] + ".json"), live)
-    if alert_acked(d, live["id"]) and (surface or rec["audience"] == "author"):
+    if shown_again:
         alert_unack(d, live["id"])  # shown again: the owner's at a new level; an author's every new verdict
     return live["id"]
 

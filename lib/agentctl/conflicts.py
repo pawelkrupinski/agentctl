@@ -127,10 +127,15 @@ def hunks_resolve(base: str, ours: str, theirs: str) -> tuple[str, list[str]] | 
     """(merged text, [what each hunk took]) of a source conflict whose every conflicting hunk resolves (A SOURCE
     CONFLICT IS RESOLVED ...), or None."""
     r = merge_diff3(base, ours, theirs)
-    if r.returncode < 0 or r.returncode > 127:
+    return diff3_resolved(r.returncode, r.stdout, ours)
+
+
+def diff3_resolved(returncode: int, merged: str, ours: str) -> tuple[str, list[str]] | None:
+    """hunks_resolve over `git merge-file --diff3`'s exit code and text (`ours` fixes the final newline)."""
+    if returncode < 0 or returncode > 127:
         return None
     walk = DiffHunks()
-    if not all(walk.add(line) for line in r.stdout.splitlines(True)) or walk.region is not None:
+    if not all(walk.add(line) for line in merged.splitlines(True)) or walk.region is not None:
         return None
     text = "".join(walk.out)
     return (text if ours.endswith("\n") or not ours else text.rstrip("\n")), walk.how
@@ -165,8 +170,13 @@ def first_hunk(base: str, ours: str, theirs: str) -> tuple[int, str, str] | None
     """(line number, ours' first line, theirs' first line) of the first conflicting hunk of a three-way merge (diff3),
     or None when it merges cleanly or git cannot tell."""
     r = merge_diff3(base, ours, theirs)
-    lines = r.stdout.splitlines()
-    if r.returncode <= 0 or "<<<<<<< ours" not in lines:
+    return diff3_first_hunk(r.returncode, r.stdout)
+
+
+def diff3_first_hunk(returncode: int, merged: str) -> tuple[int, str, str] | None:
+    """first_hunk over `git merge-file --diff3`'s exit code and text."""
+    lines = merged.splitlines()
+    if returncode <= 0 or "<<<<<<< ours" not in lines:
         return None
     at = lines.index("<<<<<<< ours")
     mid = lines.index("||||||| base", at)
@@ -225,11 +235,16 @@ def source_resolve(wt: str, files: list[str], resolved: list[dict[str, Any]]) ->
 
 
 def _conflict_kinds(wt: Any, files: list[str]) -> tuple[list[str], list[str], list[str]]:
-    """(generated, union-safe prose, source) files of the conflicted ones."""
+    """(generated, prose, source) files of the conflicted ones."""
     gen = [f for f in files if generated_entry(wt, f)]
-    prose = [f for f in files if f not in gen and union_safe(f)]
-    source = [f for f in files if f not in gen and f not in prose]
-    return gen, prose, source
+    return (gen, *prose_and_source(files, gen))
+
+
+def prose_and_source(files: list[str], gen: list[str]) -> tuple[list[str], list[str]]:
+    """(union-safe prose, source) among the conflicted files that are no generated ones."""
+    rest = [f for f in files if f not in gen]
+    prose = [f for f in rest if union_safe(f)]
+    return prose, [f for f in rest if f not in prose]
 
 
 def _regenerated(wt: Any, gen: list[str], regenerated: Any, provisional: Any, notes: Any) -> bool:
