@@ -20,7 +20,7 @@ IX	21	6445c35ea684	0	no executor for a decided change
 IW	14	8d0f4d8602e4	0	a red fix of an open gate red the store names never waits for green past N ticks
 IK	6	8d0f4d8602e4	0	a tools-only change failing only as the open gate red fails never waits for green past N ticks
 IR	13	f395939c0588	0	the queue never lands on a red gate a production commit naming no run of the open red
-IH	11	9b2787bc80e3	0	two holders reading no hold at once make exactly one hold, both report it and both moves are said
+IH	12	f920f974b979	0	two holders reading no hold at once make exactly one hold, both report it and both moves are said
 IT	12	2fce3f1a38e1	0	no overlap hold outlives its TTL while its holder is not in flight
 IE	9	1e6777832257	0	never two escalation fixers of one kind, nor more than the cap in all
 IO	9	1e6777832257	0	an owner-only escalation kind never dispatches
