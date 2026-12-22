@@ -32,7 +32,7 @@ def read_first_text(paths: list[str]) -> str | None:
     return None
 
 
-def is_dir(path: str | None) -> bool:
+def worktree_dir_exists(path: str | None) -> bool:
     return bool(path) and os.path.isdir(str(path))
 
 

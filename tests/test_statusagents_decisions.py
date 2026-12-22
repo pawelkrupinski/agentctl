@@ -88,9 +88,9 @@ class AgentRowTest(unittest.TestCase):
             self.assertEqual(want, sa.alive_probe_due(a), repr(a))
 
     def test_an_agent_without_a_worktree_has_the_empty_one(self):
-        self.assertEqual("/w", sa.worktree_of({"worktree": "/w"}))
-        self.assertEqual("", sa.worktree_of({"worktree": None}))
-        self.assertEqual("", sa.worktree_of({}))
+        self.assertEqual("/w", sa.agent_worktree({"worktree": "/w"}))
+        self.assertEqual("", sa.agent_worktree({"worktree": None}))
+        self.assertEqual("", sa.agent_worktree({}))
 
     def test_fields_that_read_nothing_are_left_out(self):
         self.assertEqual({"a": [], "b": 0}, sa.present_fields({"a": [], "b": 0, "c": None}))
@@ -121,9 +121,9 @@ class WorktreeReadTest(unittest.TestCase):
             self.assertIsNone(worktreeread.read_text_if_file(os.path.join(d, "none")))
             self.assertEqual("text", worktreeread.read_first_text([os.path.join(d, "none"), path]))
             self.assertIsNone(worktreeread.read_first_text([os.path.join(d, "none")]))
-            self.assertTrue(worktreeread.is_dir(d))
-            self.assertFalse(worktreeread.is_dir(path))
-            self.assertFalse(worktreeread.is_dir(None))
+            self.assertTrue(worktreeread.worktree_dir_exists(d))
+            self.assertFalse(worktreeread.worktree_dir_exists(path))
+            self.assertFalse(worktreeread.worktree_dir_exists(None))
             self.assertEqual(4, worktreeread.file_signature(path)[0])
             self.assertIsNone(worktreeread.file_signature(os.path.join(d, "none")))
             self.assertIsNone(worktreeread.file_signature(None))

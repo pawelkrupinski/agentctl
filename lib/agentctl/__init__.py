@@ -45,7 +45,7 @@ MODULES = ("answer", "exceptionescapes", "sbtcacheprune", "dockerprune", "caches
            "dispatchrun", "dispatchcmd", "orphantree", "checkpoll", "checkbranch", "orphansweep", "branchsettle",
            "cleanup", "uplink", "fixerbrief", "dispatchinputs", "workflowdispatch", "redmainfetch", "redfixfollow",
            "inboxdir", "inboxentry", "escalations", "inbox", "owned", "context", "redfixcheck", "redfixes",
-           "laptoprole", "maint", "maintainsimulators", "maintainmachine", "coderestart", "waitloop", "queueslots",
+           "laptoprole", "maintfiles", "maint", "maintainsimulators", "maintainmachine", "coderestart", "waitloop", "queueslots",
            "outboxflush", "queuepushtree", "checkmark", "checkregen", "batchmembers", "checkrun", "redprobechecks",
            "redprobe", "waitingcancel", "queuenewest", "sweepcmd", "maintainsweep", "fixertask", "changequeue",
            "redfixcandidates", "conditions", "exceptionreview", "serverclone", "queuestall", "batchrecord",

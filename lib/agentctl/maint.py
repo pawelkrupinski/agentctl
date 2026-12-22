@@ -4,9 +4,9 @@
 import argparse
 import os
 import re
-import signal
+from functools import partial
+from itertools import chain
 from typing import Any, Callable
-from contextlib import suppress
 from agentctl.psparse import tosec
 from agentctl.selfcode import code_version
 from agentctl.core import REPOS, git, pid_alive, run_cmd
@@ -16,6 +16,7 @@ from agentctl.jvmreap import end_process, jvm_candidates, jvm_reap, jvm_scan, re
 from agentctl.forge import gh_json
 from agentctl.owned import owner_records
 from agentctl.sbtorphans import missing_tree_paths, sbt_orphans
+from agentctl.maintfiles import dir_exists, exclude_marker, lacks_marker, terminate, touch, unlink_quiet
 
 
 def loop_body(cmd):
@@ -45,56 +46,84 @@ def loop_targets(body):
     return repo, sorted(ids, key=int)
 
 
+def dead_owner_records(records: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """The owner records whose process is gone."""
+    return [rec for rec in records if not rec["alive"]]
+
+
 def owner_orphans_dead_only() -> None:
     """Cancel a DEAD owner's runs and drop its record (what --kill does to it), and log it; live owners untouched."""
-    for rec in owner_records():
-        if rec["alive"]:
-            continue
+    for rec in dead_owner_records(owner_records()):
         _remove_owner_record(rec)
         reap_log(f"removed dead owner {rec.get('kind')} {rec.get('key')} pid {rec.get('pid')}")
 
 
-def _remove_owner_record(rec) -> None:
+def _remove_owner_record(rec: dict[str, Any]) -> None:
     """An owner's .json and .verdict files."""
     for ext in (".json", ".verdict"):
-        with suppress(FileNotFoundError):
-            os.unlink(rec["path"][: -len(".json")] + ext)
+        unlink_quiet(rec["path"][: -len(".json")] + ext)
 
 
-def _stale_owner_reasons(rec, current):
-    """Why a live owner is a stray: running old code, or its cwd is gone."""
+def stale_owner_reasons(rec: dict[str, Any], current: str | None, cwd_exists: Callable[[str | None], bool]) -> list[str]:
+    """Why a live owner is a stray: running old code, or its cwd is gone (cwd_exists asked only of a cwd it names)."""
     reasons = []
     if current and rec.get("code") and rec["code"] != current:
         reasons.append(f"running old code ({rec['code'][:8]}, now {current[:8]}): it restarts at its next poll")
-    if rec.get("cwd") and not os.path.isdir(rec["cwd"]):
+    if rec.get("cwd") and not cwd_exists(rec["cwd"]):
         reasons.append(f"cwd gone: {rec['cwd']}")
     return reasons
 
 
-def _owner_orphan(rec, current, kill):
-    """(the stray row of an owner record, or None); with kill, a dead owner's record is removed and a live stray gets
-    SIGTERM."""
+def owner_verdict(rec: dict[str, Any], current: str | None, kill: object,
+                  cwd_exists: Callable[[str | None], bool]) -> tuple[tuple[Any, ...] | None, bool, bool]:
+    """(the stray row of an owner record or None, whether its dead owner's record is to be removed, whether its live
+    stray is to get SIGTERM): a dead owner's record is removed and a live stray terminated only with kill."""
     what = f"{rec.get('kind')} {rec.get('key')} ({rec.get('owner')}, since {rec.get('started')})"
     if not rec["alive"]:
-        if kill:
-            _remove_owner_record(rec)
-            print(f"removed the dead owner's record {rec['path']}")
-        return ("owner", rec.get("pid"), "process gone, record left", what)
-    reasons = _stale_owner_reasons(rec, current)
+        return ("owner", rec.get("pid"), "process gone, record left", what), bool(kill), False
+    reasons = stale_owner_reasons(rec, current, cwd_exists)
     if not reasons:
-        return None
-    if kill and rec.get("pid"):
-        with suppress(ProcessLookupError):
-            os.kill(int(rec["pid"]), signal.SIGTERM)
-            print(f"sent SIGTERM to owner pid {rec['pid']} ({rec.get('kind')})")
-    return ("owner", rec.get("pid"), "; ".join(reasons), what)
+        return None, False, False
+    return ("owner", rec.get("pid"), "; ".join(reasons), what), False, bool(kill and rec.get("pid"))
 
 
-def owner_orphans(kill):
+def _remove_dead_record(rec: dict[str, Any], removed: bool) -> None:
+    """The dead owner's record removed, and said, when `removed`."""
+    if removed:
+        _remove_owner_record(rec)
+        print(f"removed the dead owner's record {rec['path']}")
+
+
+def _sigterm_owner(rec: dict[str, Any]) -> None:
+    """SIGTERM to the live stray owner's pid, said when it was still there."""
+    if terminate(rec["pid"]):
+        print(f"sent SIGTERM to owner pid {rec['pid']} ({rec.get('kind')})")
+
+
+def _term_owner(rec: dict[str, Any], terminated: bool) -> None:
+    """The live stray owner sent SIGTERM when `terminated`."""
+    if terminated:
+        _sigterm_owner(rec)
+
+
+def _owner_orphan(rec: dict[str, Any], current: str | None, kill: object) -> tuple[Any, ...] | None:
+    """(the stray row of an owner record, or None); with kill, a dead owner's record is removed and a live stray gets
+    SIGTERM."""
+    row, removed, terminated = owner_verdict(rec, current, kill, dir_exists)
+    _remove_dead_record(rec, removed)
+    _term_owner(rec, terminated)
+    return row
+
+
+def owner_orphans(kill: object) -> list[tuple[Any, ...]]:
     """Owner records that are strays: a dead process's, an owner on old code, an owner whose cwd is gone. With kill: a
     dead one's record is removed; a live one gets SIGTERM."""
     current = code_version()
-    rows = (_owner_orphan(rec, current, kill) for rec in owner_records())
+    return strays([_owner_orphan(rec, current, kill) for rec in owner_records()])
+
+
+def strays(rows: list[tuple[Any, ...] | None]) -> list[tuple[Any, ...]]:
+    """The rows that are strays (None: an owner that is no stray)."""
     return [row for row in rows if row]
 
 
@@ -111,29 +140,23 @@ SPOTLIGHT_MARKER = ".metadata_never_index"
 # is marked at a later pass, once nothing runs there.
 
 
+def git_common_dir(repo: str) -> str | None:
+    """The path of the repo's shared git dir as git prints it (relative to the repo); None when git cannot say."""
+    r = git(repo, "rev-parse", "--git-common-dir", check=False)
+    return None if r.returncode else str(r.stdout).strip()
+
+
 def spotlight_info_exclude(repo: str) -> bool:
     """The marker kept out of `git status` by repo's shared info/exclude; False when that cannot be made sure of (the
     repo's trees are never marked then: the marker would dirty them)."""
-    r = git(repo, "rev-parse", "--git-common-dir", check=False)
-    if r.returncode:
-        return False
-    common = os.path.join(repo, r.stdout.strip())  # an absolute common dir stays itself
-    excl = os.path.join(common, "info", "exclude")
-    try:
-        have = open(excl).read() if os.path.exists(excl) else ""
-        if SPOTLIGHT_MARKER not in have.split():
-            os.makedirs(os.path.dirname(excl), exist_ok=True)
-            with open(excl, "a") as f:
-                f.write(("" if not have or have.endswith("\n") else "\n") + SPOTLIGHT_MARKER + "\n")
-    except OSError:
-        return False
-    return True
+    common = git_common_dir(repo)
+    # an absolute common dir stays itself
+    return common is not None and exclude_marker(os.path.join(repo, common, "info", "exclude"), SPOTLIGHT_MARKER)
 
 
 def spotlight_unmarked(wt: str) -> list[str]:
     """Worktree wt and its target/, those that exist without the marker."""
-    return [d for d in (wt, os.path.join(wt, "target")) if os.path.isdir(d)
-            and not os.path.exists(os.path.join(d, SPOTLIGHT_MARKER))]
+    return list(filter(lambda d: lacks_marker(d, SPOTLIGHT_MARKER), (wt, os.path.join(wt, "target"))))
 
 
 def in_use(wt: str, cwds: list[str]) -> bool:
@@ -142,22 +165,26 @@ def in_use(wt: str, cwds: list[str]) -> bool:
     return any(c == real or c.startswith(real + os.sep) for c in cwds)
 
 
+def worktree_paths(porcelain: str) -> list[str]:
+    """The worktree paths of `git worktree list --porcelain` output."""
+    return [ln[len("worktree "):] for ln in porcelain.splitlines() if ln.startswith("worktree ")]
+
+
+def _takes_markers(repo: str) -> bool:
+    """The repo exists and has its info/exclude (its trees may be marked)."""
+    return dir_exists(repo) and spotlight_info_exclude(repo)
+
+
 def _repo_worktrees(repo: str) -> list[str]:
     """The worktree paths of a repo that takes markers (it exists and has its info/exclude)."""
-    if not os.path.isdir(repo) or not spotlight_info_exclude(repo):
+    if not _takes_markers(repo):
         return []
-    out = git(repo, "worktree", "list", "--porcelain", check=False).stdout
-    return [l[len("worktree "):] for l in out.splitlines() if l.startswith("worktree ")]
+    return worktree_paths(git(repo, "worktree", "list", "--porcelain", check=False).stdout)
 
 
 def _drop_markers(dirs: list[str]) -> list[str]:
     """Marker files into dirs; the dirs it marked."""
-    marked = []
-    for d in dirs:
-        with suppress(OSError):
-            open(os.path.join(d, SPOTLIGHT_MARKER), "a").close()
-            marked.append(d)
-    return marked
+    return list(filter(lambda d: touch(os.path.join(d, SPOTLIGHT_MARKER)), dirs))
 
 
 def _once(read: Callable[[], list[str]]) -> Callable[[], list[str]]:
@@ -171,17 +198,38 @@ def _once(read: Callable[[], list[str]]) -> Callable[[], list[str]]:
     return get
 
 
+def real_cwds(cwds: Callable[[], dict[int, str]]) -> list[str]:
+    """The real paths of the processes' working directories (cwds: {pid: cwd})."""
+    return [os.path.realpath(c) for c in cwds().values()]
+
+
+def marking_due(todo: list[str], wt: str, busy: Callable[[], list[str]]) -> bool:
+    """Worktree wt lacks markers (todo) and no process works in it (busy: the real cwds, asked only then)."""
+    return bool(todo) and not in_use(wt, busy())
+
+
+def _mark_worktree(wt: str, busy: Callable[[], list[str]]) -> list[str]:
+    """The markers dropped into worktree wt (and its target/); none while a process works there (marked once nothing runs)."""
+    todo = spotlight_unmarked(wt)
+    if marking_due(todo, wt, busy):
+        return _drop_markers(todo)
+    return []
+
+
+def _mark_repo(repo: str, busy: Callable[[], list[str]]) -> list[str]:
+    return list(chain.from_iterable(_mark_worktree(wt, busy) for wt in _repo_worktrees(repo)))
+
+
+def repos_to_mark(repos: list[str] | None) -> list[str]:
+    """The repos to mark: the ones named, else every repo agentctl watches."""
+    return REPOS if repos is None else repos
+
+
 def spotlight_exclude(repos: list[str] | None, cwds: Callable[[], dict[int, str]]) -> list[str]:
     """Markers into every worktree (and its target/) of the repos that no process works in (cwds: {pid: cwd}, read
     once, only when some tree lacks its marker); returns the paths it marked."""
-    marked: list[str] = []
-    busy = _once(lambda: [os.path.realpath(c) for c in cwds().values()])
-    for repo in repos if repos is not None else REPOS:
-        for wt in _repo_worktrees(repo):
-            todo = spotlight_unmarked(wt)
-            if todo and not in_use(wt, busy()):  # in use: marked once nothing runs there
-                marked += _drop_markers(todo)
-    return marked
+    busy = _once(partial(real_cwds, cwds))
+    return list(chain.from_iterable(_mark_repo(repo, busy) for repo in repos_to_mark(repos)))
 
 
 FIXTURE_SERVER = re.compile(r"serve\.py\b|FixtureServerMain")
@@ -190,7 +238,7 @@ FIXTURE_SERVER = re.compile(r"serve\.py\b|FixtureServerMain")
 FIXTURE_MAX_AGE = 6 * 3600
 
 
-def fixture_reason(cmd, ppid, etime, isdir = os.path.isdir):
+def fixture_reason(cmd, ppid, etime, isdir = dir_exists):
     """Why a test fixture server (`python -I <tmp>/serve.py`, tools.FixtureServerMain) is stale, or None: its temp dir is
     gone, or it is older than 6 h and orphaned (no live parent test)."""
     if not FIXTURE_SERVER.search(cmd) or "agentctl" in cmd:
@@ -203,43 +251,102 @@ def fixture_reason(cmd, ppid, etime, isdir = os.path.isdir):
     return None
 
 
-def cmd_orphans(a: argparse.Namespace, machine: MachineProbe) -> int:
-    sbt_only = getattr(a, "sbt_only", False)  # the daily sweep: stuck sbt servers only
-    owners = [] if sbt_only else cmd_owner_orphans(a)
-    procs = [(r.pid, r.ppid, r.etime, r.args) for r in machine.process_rows(("pid", "ppid", "etime", "command"))]
-    cwds = machine.process_cwds()
-    me = {os.getpid(), os.getppid()}
+def _owner_rows(a: argparse.Namespace, sbt_only: bool) -> list[tuple[Any, ...]]:
+    """The owner orphans, none in the daily sweep (stuck sbt servers only)."""
+    return [] if sbt_only else cmd_owner_orphans(a)
+
+
+def _found_orphans(sbt_only: bool, procs: Any, cwds: Any, me: set[int], machine: MachineProbe) -> list[Any]:
+    """The orphans found among procs: wait loops (not in the sbt-only sweep), sbt servers, test fixture servers."""
     found = [] if sbt_only else wait_loop_orphans(procs, cwds, me)
     found += sbt_orphans(procs, cwds, me, machine)
     found += fixture_orphans(procs, me)
-    jvms = [] if sbt_only else stale_jvms(found, machine)
+    return found
+
+
+def _stale_jvm_rows(sbt_only: bool, found: Any, machine: MachineProbe) -> Any:
+    return [] if sbt_only else stale_jvms(found, machine)
+
+
+def _say_owners(owners: list[tuple[Any, ...]]) -> None:
     for kind, pid, why, what in owners:
         print(f"{kind:9} pid {pid!s:<6}  {why}\n          {what}")
-    reap_found(a.kill, found, procs, cwds)
+
+
+def nothing_found(found: Any, owners: Any) -> bool:
+    return not found and not owners
+
+
+def _say_none_found(found: Any, owners: Any) -> None:
+    if nothing_found(found, owners):
+        print("no orphans")
+
+
+def _reap_jvms_or_say(jvms: Any, found: Any, owners: Any, a: argparse.Namespace, procs: Any, machine: MachineProbe) -> None:
+    """The stale JVMs reaped (listed, and terminated with --kill); else `no orphans` when nothing at all was found."""
     if jvms:
         jvm_reap(jvms, a.kill, procs, machine)
-    elif not found and not owners:
-        print("no orphans")
+    else:
+        _say_none_found(found, owners)
+
+
+def cmd_orphans(a: argparse.Namespace, machine: MachineProbe) -> int:
+    sbt_only = getattr(a, "sbt_only", False)  # the daily sweep: stuck sbt servers only
+    owners = _owner_rows(a, sbt_only)
+    procs = [(r.pid, r.ppid, r.etime, r.args) for r in machine.process_rows(("pid", "ppid", "etime", "command"))]
+    cwds = machine.process_cwds()
+    me = {os.getpid(), os.getppid()}
+    found = _found_orphans(sbt_only, procs, cwds, me, machine)
+    jvms = _stale_jvm_rows(sbt_only, found, machine)
+    _say_owners(owners)
+    reap_found(a.kill, found, procs, cwds)
+    _reap_jvms_or_say(jvms, found, owners, a, procs, machine)
     return 0
+
+
+def kill_targets(kill: Any, found: Any) -> Any:
+    """The orphans to terminate: the ones found with --kill, none without."""
+    return found if kill else []
+
+
+def _say_found(found: Any) -> None:
+    for kind, pid, etime, why, what in found:
+        print(f"{kind:9} pid {pid:<6} up {etime:>11}  {why}\n          {what}")
 
 
 def reap_found(kill: Any, found: Any, procs: Any, cwds: Any) -> Any:
     """The orphans found, listed; terminated with --kill."""
-    for kind, pid, etime, why, what in found:
-        print(f"{kind:9} pid {pid:<6} up {etime:>11}  {why}\n          {what}")
-    for kind, pid, *_ in found if kill else []:
+    _say_found(found)
+    for kind, pid, *_ in kill_targets(kill, found):
         kill_orphan(kind, pid, found, procs, cwds)
+
+
+def safe_owner_rows(owners: list[tuple[Any, ...]]) -> list[tuple[Any, ...]]:
+    """A dead owner's rows only (--safe: an owner merely on old code re-execs itself)."""
+    return [o for o in owners if "process gone" in o[2]]
+
+
+def owner_kill_flag(a: argparse.Namespace) -> object:
+    """Whether the owners' stray records and processes are to be killed: --kill, but not with --safe (that reaps the
+    dead only, afterwards)."""
+    return a.kill and not getattr(a, "safe", False)
+
+
+def reaping_dead_owners(a: argparse.Namespace) -> bool:
+    """--safe with --kill (the scheduled reaper): a dead owner's record and runs are removed, nothing else."""
+    return bool(getattr(a, "safe", False) and a.kill)
+
+
+def _reap_dead_owners(owners: list[tuple[Any, ...]]) -> list[tuple[Any, ...]]:
+    owner_orphans_dead_only()
+    return safe_owner_rows(owners)
 
 
 def cmd_owner_orphans(a: Any) -> Any:
     """The owners' orphans: with --safe (the scheduled reaper) never an owner merely on old code (it re-execs itself):
     a dead owner's record and runs only."""
-    safe = getattr(a, "safe", False)
-    owners = owner_orphans(a.kill and not safe) if safe else owner_orphans(a.kill)
-    if safe and a.kill:
-        owners = [o for o in owners if "process gone" in o[2]]
-        owner_orphans_dead_only()
-    return owners
+    owners = owner_orphans(owner_kill_flag(a))
+    return _reap_dead_owners(owners) if reaping_dead_owners(a) else owners
 
 
 def run_finished(status_cache: Any, repo: Any, rid: Any) -> Any:
@@ -305,16 +412,35 @@ def stale_jvms(found: Any, machine: MachineProbe) -> Any:
         return []
 
 
-def kill_orphan(kind: Any, pid: Any, found: Any, procs: Any, cwds: Any) -> Any:
-    """One orphan terminated with its children (an sbt server's thread dump taken first), logged."""
-    if kind == "sbt" and "java" in (next((c for p, _pp, _e, c in procs if p == pid), "").split(" ", 1)[0]):
+def is_java_sbt(kind: Any, pid: Any, procs: Any) -> bool:
+    """The orphan is an sbt server whose process (in procs) runs java."""
+    return kind == "sbt" and "java" in (next((c for p, _pp, _e, c in procs if p == pid), "").split(" ", 1)[0])
+
+
+def _dump_java_sbt(kind: Any, pid: Any, procs: Any, cwds: Any) -> None:
+    """An sbt server's thread dump, taken before it is terminated."""
+    if is_java_sbt(kind, pid, procs):
         print(f"thread dump of sbt server pid {pid}: {thread_dump(pid, cwds.get(pid, ''))}")
+
+
+def _terminate_children(pid: Any) -> list[str]:
+    """SIGTERM to each child of pid; the children."""
     kids = run_cmd(["pgrep", "-P", str(pid)]).stdout.split()
     for k in kids:
-        with suppress(ProcessLookupError):
-            os.kill(int(k), signal.SIGTERM)
-    how = end_process(pid, term_grace())
-    line = (f"killed {kind} pid {pid} ({how})" if how else f"{kind} pid {pid} was gone") + (f" (+children {kids})" if kids else "")
+        terminate(k)
+    return kids
+
+
+def killed_line(kind: Any, pid: Any, how: Any, kids: list[str]) -> str:
+    """The line a terminated orphan is logged with: how it ended (None: it was already gone), and its children."""
+    return (f"killed {kind} pid {pid} ({how})" if how else f"{kind} pid {pid} was gone") + (f" (+children {kids})" if kids else "")
+
+
+def kill_orphan(kind: Any, pid: Any, found: Any, procs: Any, cwds: Any) -> Any:
+    """One orphan terminated with its children (an sbt server's thread dump taken first), logged."""
+    _dump_java_sbt(kind, pid, procs, cwds)
+    kids = _terminate_children(pid)
+    line = killed_line(kind, pid, end_process(pid, term_grace()), kids)
     print(line)
     reap_log(line + ": " + orphan_detail(found, pid))
 

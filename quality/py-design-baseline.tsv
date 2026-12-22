@@ -160,8 +160,6 @@ effect	lib/agentctl/localrecord.py:files	3
 effect	lib/agentctl/localrun.py:files	2
 effect	lib/agentctl/logrotate.py:files	10
 effect	lib/agentctl/machine.py:files	1
-effect	lib/agentctl/maint.py	1
-effect	lib/agentctl/maint.py:files	10
 effect	lib/agentctl/maintain.py:files	1
 effect	lib/agentctl/maintaincache.py:files	15
 effect	lib/agentctl/maintainsimulators.py:files	1
@@ -661,18 +659,6 @@ mixed	lib/agentctl/logrotate.py:agentctl_logs	5
 mixed	lib/agentctl/logrotate.py:logs_under	7
 mixed	lib/agentctl/logrotate.py:rotate_log	10
 mixed	lib/agentctl/logrotate.py:rotate_logs	5
-mixed	lib/agentctl/maint.py:_owner_orphan	6
-mixed	lib/agentctl/maint.py:_repo_worktrees	5
-mixed	lib/agentctl/maint.py:_stale_owner_reasons	6
-mixed	lib/agentctl/maint.py:cmd_orphans	9
-mixed	lib/agentctl/maint.py:cmd_owner_orphans	7
-mixed	lib/agentctl/maint.py:kill_orphan	8
-mixed	lib/agentctl/maint.py:owner_orphans	4
-mixed	lib/agentctl/maint.py:owner_orphans_dead_only	3
-mixed	lib/agentctl/maint.py:reap_found	4
-mixed	lib/agentctl/maint.py:spotlight_exclude	7
-mixed	lib/agentctl/maint.py:spotlight_info_exclude	6
-mixed	lib/agentctl/maint.py:spotlight_unmarked	4
 mixed	lib/agentctl/maintain.py:_watchdog_watch	6
 mixed	lib/agentctl/maintain.py:cmd_maintain	4
 mixed	lib/agentctl/maintaincache.py:CacheExpiry.drop	6
