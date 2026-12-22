@@ -164,18 +164,12 @@ class RegistryRead:
         self.reg: dict[str, dict[str, Any]] = {}
         self.seen: set[str] = set()
 
-    def _admits(self, real: str | None, aid: str) -> bool:
-        """A streamable transcript no entry holds yet, under an id no entry has."""
-        return bool(real) and real not in self.seen and aid not in self.reg
-
-    def _register(self, aid: str, real: str | None, fields: dict[str, Any]) -> None:
-        self.seen.add(str(real))
-        self.reg[aid] = {"id": aid, "transcript": real, **fields}
-
     def add(self, aid: str, path: object, **k: Any) -> None:
+        """Register agent aid when its transcript is streamable, no entry holds it yet and no entry has the id."""
         real = live_transcript_ok(path)
-        if self._admits(real, aid):
-            self._register(aid, real, k)
+        if real and real not in self.seen and aid not in self.reg:
+            self.seen.add(real)
+            self.reg[aid] = {"id": aid, "transcript": real, **k}
 
     def _fresh(self, p: str) -> bool:
         return self.t - mtime(p) <= LIVE_MAX_AGE

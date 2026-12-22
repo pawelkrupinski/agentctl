@@ -42,12 +42,8 @@ def file_event(item_type: str, item_id: str, frm: Optional[str], to: str, cause:
     when = wall_epoch() if at is None else float(at)
     return {"at": when, "kind": f"{item_type}.{to}", "item_type": item_type, "item_id": item_id, "from_state": frm,
             "to_state": to, "cause": checked_cause(cause), "detail": None if detail is None else str(detail)[:300],
-            "actor": process_actor(_argv()), "text": text or f"{item_type} {item_id}: {frm or '-'} -> {to}",
+            "actor": process_actor(sys.argv[1:]), "text": text or f"{item_type} {item_id}: {frm or '-'} -> {to}",
             "dedupe": f"{item_type}:{item_id}:{to}:{key if key is not None else round(when, 3)}"}
-
-
-def _argv() -> list[str]:
-    return sys.argv[1:]
 
 
 def note_events(rows: list[dict[str, Any]]) -> None:

@@ -79,11 +79,6 @@ def _git_path_lines(p: str) -> list[str]:
     return r.stdout.splitlines() if r.returncode == 0 else []
 
 
-def _trust_candidates(p: str) -> tuple[str, set[str]]:
-    """(the main checkout of path p, every directory whose trust covers p: p up to its top, and the main checkout)."""
-    return trust_roots(p, list(map(os.path.realpath, _git_path_lines(p))))
-
-
 def trust_projects(config: object) -> dict[str, Any] | None:
     """The `projects` of claude's config; None when the config (a missing, torn or foreign file) holds none."""
     projects = config.get("projects") if isinstance(config, dict) else None
@@ -113,7 +108,8 @@ def claude_trust_gap(path: str | None) -> str | None:
     projects = trust_projects(read_record(claude_config_path()))
     if not trust_judgeable(projects, path, dir_exists):
         return None
-    main, cands = _trust_candidates(os.path.realpath(str(path)))
+    p = os.path.realpath(str(path))
+    main, cands = trust_roots(p, [os.path.realpath(line) for line in _git_path_lines(p)])
     return None if trusted_by(projects, cands) else trust_gap_message(main)
 
 
