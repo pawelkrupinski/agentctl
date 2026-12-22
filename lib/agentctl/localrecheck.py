@@ -1,6 +1,7 @@
 # agentctl, part `localrecheck`: main's local checks run again: their lock, the recheck and its record of what failed and passed, the leftovers released
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
+from typing import Any
 from agentctl.core import git, print_error, remote
 from agentctl.repos import precheck_hook
 from agentctl.redunits import local_red, local_stale
@@ -18,7 +19,7 @@ from agentctl.ports import InboxSink
 # processor's patrol (the governor's check class), synchronously by `red patrol`, or by the next land's dry run. A pass
 # clears the red, releases its claims, stops its dispatched fixer (process groups) and puts FIX OK in the inbox; the
 # fixer's worktrees whose commits are patch-equivalent on main are removed, any other is listed in the inbox.
-def recheck_local(repo, wait: bool = True, *, machine, threads, inbox: InboxSink):
+def recheck_local(repo: str, wait: bool = True, *, machine, threads: dict[str, Any], inbox: InboxSink) -> list[str]:
     """Recompute a stale local red on the current origin/main. Returns action lines (when it ran synchronously).
     threads: the process's bounded threads (Caches.bounded), where a background recheck still at work is found."""
     main = local_stale(repo)
@@ -36,7 +37,7 @@ def recheck_local(repo, wait: bool = True, *, machine, threads, inbox: InboxSink
     return _recheck_guarded(repo, main, machine, inbox=inbox)
 
 
-def _recheck_guarded(repo, main, machine, *, inbox: InboxSink):
+def _recheck_guarded(repo: str, main: str, machine, *, inbox: InboxSink) -> list[str]:
     """One recheck at a time across processes (the processor's and a `red patrol`): the second one leaves it."""
     try:
         lock = recheck_lock()
@@ -51,7 +52,7 @@ def _recheck_guarded(repo, main, machine, *, inbox: InboxSink):
         return []
 
 
-def run_local_recheck(repo, main, machine, *, inbox: InboxSink):
+def run_local_recheck(repo: str, main: str, machine, *, inbox: InboxSink) -> list[str]:
     """Run the recorded failing checks on main's tree (the hook over <recorded main>..main, every other check skipped)."""
     failing = sorted(local_red().get("checks") or {})
     hook = precheck_hook(repo)

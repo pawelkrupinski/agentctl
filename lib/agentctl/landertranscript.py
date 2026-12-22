@@ -26,7 +26,7 @@ LANDER_TRANSCRIPT_WINDOW = 600   # s: a transcript written this recently that ra
 LAND_CALL = re.compile(r"agentctl land(?![ \t]+(status|hold|release|cancel|--help)\b)(?=[\s;&|)'\"]|$)")
 
 
-def _tail_lines(path, size=256 * 1024):
+def _tail_lines(path: str, size: int = 256 * 1024) -> list[dict[str, Any]]:
     """The transcript's JSON entries in its last `size` bytes (a partial first line dropped)."""
     try:
         with open(path, "rb") as f:
@@ -36,7 +36,7 @@ def _tail_lines(path, size=256 * 1024):
     except OSError:
         return []
     lines = data.splitlines()[1:] if n > size else data.splitlines()
-    out = []
+    out: list[dict[str, Any]] = []
     for line in lines:
         try:
             out.append(json.loads(line))
@@ -68,22 +68,23 @@ def _tool_command(block: Any) -> str | None:
     return cmd if isinstance(cmd, str) else None
 
 
-def land_calls(path):
+def land_calls(path: str) -> list[tuple[str, str]]:
     """[(timestamp, command)] of the Bash calls in a transcript's tail that run `agentctl land` (not land status etc.):
     a call, never a mention -- a subagent that only read about land is no lander (2026-11-17)."""
     return [(str(d.get("timestamp") or ""), cmd) for d in _tail_lines(path) for cmd in _bash_commands(d) if LAND_CALL.search(cmd)]
 
 
-def shell_args_text(args):
+def shell_args_text(args: str) -> str:
     """A process's `ps` command line as the shell got it: ps's \\012 / \\011 escapes and the eval wrapper's '"'"'
     quoting undone, so a Bash tool call's command reads as a substring of its shell's."""
     return args.replace("'\"'\"'", "'").replace("\\012", "\n").replace("\\011", "\t")
 
 
-def process_ancestry(stop_pid=None, depth=8):
+def process_ancestry(stop_pid: int | None = None, depth: int = 8) -> list[str]:
     """The command lines (shell_args_text) of this process's ancestors up to the Claude process (stop_pid): the
     calling Bash tool call's shell is among them."""
-    out, pid = [], os.getppid()
+    out: list[str] = []
+    pid = os.getppid()
     for _ in range(depth):
         if pid <= 1 or pid == stop_pid:
             break
@@ -131,7 +132,8 @@ def _process_ancestry_of_claude() -> Any:
     return process_ancestry(claude_pid())
 
 
-def lander_transcript(sid, now_=None, worktree=None, ancestry=None):
+def lander_transcript(sid: str | None, now_: float | None = None, worktree: str | None = None,
+                      ancestry: list[str] | None = None) -> tuple[str | None, str | None]:
     """(transcript path, subagent id) of the session `sid`'s agent that runs THIS land: among the session's own
     transcript (<projects>/*/<sid>.jsonl) and its subagents' (<sid>/subagents/agent-<id>.jsonl) written in the last
     LANDER_TRANSCRIPT_WINDOW s, the one whose Bash call runs `agentctl land` (land_calls) -- first the call this
@@ -156,7 +158,7 @@ def lander_transcript(sid, now_=None, worktree=None, ancestry=None):
     return pick, agent
 
 
-def transcript_cwd(path):
+def transcript_cwd(path: str) -> str | None:
     """The cwd a transcript's session ran in (its first entry that says), or None."""
     try:
         with open(path, errors="replace") as f:

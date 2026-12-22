@@ -1,6 +1,8 @@
 # agentctl, part `queuebatchfirst`: the batch goes first: the open batch solo changes wait for, a free check tree, the line said once for a change held behind it
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
+from typing import Any, Collection
+from agentctl.ports import Item, ItemStore, QueueStore
 from agentctl.waitingdir import ChangeRecords
 from agentctl.batchitem import current_batch
 from agentctl.queueslots import check_tree_slot
@@ -9,7 +11,7 @@ from agentctl.queueslots import check_tree_slot
 DEEP_BATCHES = ("full", "verify")  # the depths whose members are queue entries of their own: backlog and push batches
 
 
-def check_tree_slot_free(st, repo, d):
+def check_tree_slot_free(st: QueueStore, repo: str, d: str) -> bool:
     """Whether a check tree is free now (its lease taken and given back at once)."""
     slot = check_tree_slot(st, repo, d)
     if slot:
@@ -27,7 +29,7 @@ def check_tree_slot_free(st, repo, d):
 BATCH_FIRST = ("assembling", "checking", "bisecting", "pushing")
 
 
-def batch_goes_first(st, d, states=BATCH_FIRST):
+def batch_goes_first(st: ItemStore, d: str, states: Collection[str] = BATCH_FIRST) -> Item | None:
     """The open batch, when solo changes wait for it (its state in `states`, changes waiting in it or a backlog batch),
     else None."""
     it = current_batch(st, d)
@@ -37,7 +39,7 @@ def batch_goes_first(st, d, states=BATCH_FIRST):
     return it if it and it["state"] in states and (backlog or ChangeRecords(st, d).waiting()) else None
 
 
-def behind_batch(e, it, what, said):
+def behind_batch(e: dict[str, Any], it: Item, what: str, said: dict[tuple[str, str], str]) -> list[str]:
     """The tick's line for a change held behind the batch: once per change, batch and kind."""
     k = (e["id"], what)
     if said.get(k) == it["id"]:

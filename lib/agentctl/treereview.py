@@ -2,7 +2,8 @@
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
 import os
-from typing import Any
+import datetime
+from typing import Any, Callable
 from agentctl.clock import Stopwatch, stopwatch, wall_epoch
 from agentctl.timefmt import now
 from agentctl.tickknobs import knob_cleanup_item_timeout
@@ -98,7 +99,7 @@ def plan_worktrees(repo: str, main: str, min_age_h: float, cwds: dict[int, str],
     return [review.verdict(w) for w in wts[1:]]  # the first entry is the main checkout
 
 
-def still_in_use(repo, path):
+def still_in_use(repo: str, path: str) -> str | None:
     """Why worktree `path` must be kept after all, read now (not at plan time), or None."""
     w = next((w for w in worktrees(repo) if w["worktree"] == path), None)
     if w is None:
@@ -111,13 +112,15 @@ def still_in_use(repo, path):
     return None  # (no gitdir-activity re-read: the plan's own `git status` refreshed the index's mtime)
 
 
-def plan_measure(o_r, runs_for, now_=None):
+def plan_measure(o_r: str, runs_for: Callable[[str], list[dict[str, Any]]],
+                 now_: datetime.datetime | None = None) -> list[tuple[str, str, str, str]]:
     """Remote measure/* branches: [(action, name, sha, reason)]. runs_for(name) -> list of run dicts."""
     now_ = now_ or now()
     return [measure_decision(name, sha, when, runs_for(name), now_) for name, sha, when in forge_branches(o_r, "measure/")]
 
 
-def measure_decision(name, sha, commit_time, runs, now_):
+def measure_decision(name: str, sha: str, commit_time: datetime.datetime, runs: list[dict[str, Any]],
+                     now_: datetime.datetime) -> tuple[str, str, str, str]:
     if not name.startswith("measure/"):
         return ("skip", name, sha, "not a measure/ branch")
     active = [r for r in runs if r.get("status") != "completed"]

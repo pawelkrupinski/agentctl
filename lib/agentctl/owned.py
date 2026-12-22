@@ -6,7 +6,7 @@ import os
 import re
 import signal
 import sys
-from typing import Any
+from typing import Any, Iterator
 from agentctl.statefile import read_record, unlink_file, write_json
 from agentctl.selfcode import code_version
 from agentctl.filelock import FileLock, lock_held
@@ -22,7 +22,7 @@ def owners_dir():
 
 
 class Held(Exception):
-    def __init__(self, holder):
+    def __init__(self, holder: dict[str, Any]) -> None:
         super().__init__(f"held by pid {holder.get('pid')} ({holder.get('owner')}) since {holder.get('started')}")
         self.holder = holder
 
@@ -35,7 +35,7 @@ def _process_handler(handler: Any) -> bool:
 class Owned:
     """One long-running instance of (kind, key): see the section comment."""
 
-    def __init__(self, kind, key, argv=None):
+    def __init__(self, kind: str, key: object, argv: list[str] | None = None) -> None:
         self.kind, self.key = kind, re.sub(r"[^\w.-]", "_", str(key))[-150:]
         base = os.path.join(owners_dir(), f"{kind}-{self.key}")
         self.lockpath, self.record = base + ".lock", base + ".json"
@@ -71,7 +71,7 @@ class Owned:
         stands (2026-11-28: `agentctl tick`'s SIGTERM handler, a stop BETWEEN ticks, was replaced by this one, so a stop
         cut the server's tick inside a step -- a red moved to `offered` with its offer never written, and the e2e red
         fixer scenarios' sync found no offer to dispatch)."""
-        def end(signum, frame):
+        def end(signum: int, frame: object) -> None:
             raise Terminated(128 + signum)
         end.owned_end = True  # type: ignore[attr-defined]
         for s in (signal.SIGTERM, signal.SIGHUP, signal.SIGINT):
@@ -95,17 +95,17 @@ class Owned:
 
     def __enter__(self):
         if not self.acquire():
-            raise Held(self.holder)
+            raise Held(self.holder or {})
         return self
 
-    def __exit__(self, *exc):
+    def __exit__(self, *exc: object) -> bool:
         self.release()
         return False
 
 
-def owner_records():
+def owner_records() -> list[dict[str, Any]]:
     """Every owner record, each with `alive` (its lock is held) and `path`."""
-    out = []
+    out: list[dict[str, Any]] = []
     for p in sorted(glob.glob(os.path.join(owners_dir(), "*.json"))):
         rec = read_record(p)
         if rec is None:
@@ -115,7 +115,7 @@ def owner_records():
     return out
 
 
-def backoff(floor, cap):
+def backoff(floor: float, cap: float) -> Iterator[float]:
     """Poll delays: floor, x1.5 each time, never above cap (<= 300 s)."""
     d = floor
     while True:

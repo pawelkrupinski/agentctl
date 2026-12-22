@@ -38,7 +38,7 @@ def stop_checker(e: dict[str, Any]) -> None:
             note_failure("checker not signalled", exc)
 
 
-def supersede(st, d, e, by, why) -> None:
+def supersede(st, d: str, e: dict[str, Any], by: str, why: str) -> None:
     """The entry gives way to `by` (a newer entry of the same worktree and branch, or one carrying the same change): its
     checker, if running, is stopped; said in the inbox."""
     line = f"SUPERSEDED {e['id']} by {by}: {why}"
@@ -48,7 +48,7 @@ def supersede(st, d, e, by, why) -> None:
     wlog(d, line)
 
 
-def supersede_older_waiting(st, d, worktree, branch, eid) -> None:
+def supersede_older_waiting(st, d: str, worktree: str, branch: str | None, eid: str) -> None:
     """Waiting again replaces this worktree and branch's older waiting entry: only the newest (eid) lands."""
     for old in ChangeRecords(st, d).waiting():
         if old["id"] != eid and same_change_source(old, worktree, branch):

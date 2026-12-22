@@ -24,7 +24,7 @@ from agentctl.fixreplayrefusal import fix_replay_refusal
 LAND_BEFORE_QUEUE = "scripts/land-before-queue"
 
 
-def land_before_queue(repo, head):
+def land_before_queue(repo: str, head: str) -> str:
     """The head after the repo's LAND_BEFORE_QUEUE step: head itself, or a descendant the step committed onto it."""
     tool = os.path.join(repo, LAND_BEFORE_QUEUE)
     if not os.access(tool, os.X_OK):
@@ -53,7 +53,7 @@ def land_before_queue(repo, head):
 # FIX REPLAY at land (redland.py): on the rebased head, agentctl runs each bare `Fix-Replay: <command>` of a Fixes-Red push
 # at origin/main and at head (once per base, head and command), keeps the proof for the submission (change_fields'
 # `replays`), and refuses a gate red's fix it does not prove; a red outside the gate only warns.
-def fix_replay_proofs(repo, head, known):
+def fix_replay_proofs(repo: str, head: str, known: dict[tuple[str, str], list[dict[str, str]]]) -> list[dict[str, str]]:
     """agentctl's replays of the push origin/main..head (run_fix_replays), run once per base and head (`known`: the
     process's memo of them, caches.Caches.fix_replay_proofs)."""
     base = git(repo, "rev-parse", f"{remote()}/main").strip()
@@ -62,7 +62,7 @@ def fix_replay_proofs(repo, head, known):
     return known[(base, head)]
 
 
-def fix_replay_blocks(repo, head, store, known):
+def fix_replay_blocks(repo: str, head: str, store, known: dict[tuple[str, str], list[dict[str, str]]]) -> bool:
     """True (its NOT LANDED printed) when FIX REPLAY refuses the push origin/main..head."""
     commits = waiting_commits(repo, f"{remote()}/main", head)
     verdict = fix_replay_refusal(repo, commits, store, proofs=fix_replay_proofs(repo, head, known))

@@ -5,6 +5,7 @@ import re
 from typing import Any, overload
 from agentctl.statemachines import is_terminal, machine_state, open_items
 from agentctl.repos import RED_PRIMARY, red_job_names, red_repo_of, red_repo_short
+from agentctl.ports import ItemStore
 from agentctl.workflows import LOCAL_FLOW
 from agentctl.classify import norm_line
 from agentctl.redrepos import red_is_other, red_repo_key
@@ -88,7 +89,7 @@ def canon_job(job: str | None) -> str | None:
     return f"{m.group(1)}page tests ({m.group(2)} / {m.group(3)})" if m else job
 
 
-def red_key(workflow, job, line):
+def red_key(workflow: str, job: str | None, line: str | None) -> str:
     """A red's identity: its workflow and normalized first error line (the failing test or step); the job only when no
     line was read. Never the job name alone: matrix jobs failing the same way are one red."""
     import hashlib
@@ -96,24 +97,24 @@ def red_key(workflow, job, line):
     return hashlib.sha1((f"{workflow}\0{n}" if n else f"{workflow}\0job {canon_job(job)}").encode()).hexdigest()[:12]
 
 
-def red_active_of(store, o_r):
+def red_active_of(store: ItemStore, o_r: str) -> dict[str, dict[str, Any]]:
     """red_active, only o_r's reds: another watched repo's own, else the primary's (a red with no `repo`)."""
     mine = o_r if red_is_other(o_r) else RED_PRIMARY
     return {k: it for k, it in red_active(store).items() if red_repo_of(it["data"]) == mine}
 
 
-def red_obs_for(o_r, obs):
+def red_obs_for(o_r: str, obs: dict[str, dict[str, Any]]) -> dict[str, dict[str, Any]]:
     """Observations keyed for the store: another repo's keys bound to it (red_repo_key), the primary's as they are."""
     if not red_is_other(o_r):
         return obs
-    out = {}
+    out: dict[str, dict[str, Any]] = {}
     for key, ob in obs.items():
         k = red_repo_key(o_r, key)
         out[k] = dict(ob, key=k)
     return out
 
 
-def red_item_of_run(store, n, workflow=None):
+def red_item_of_run(store: ItemStore, n: object, workflow: str | None = None) -> list[dict[str, Any]]:
     """The non-terminal reds a run number or id names (newest spell first)."""
     n = str(n).lstrip("#")
     return [it for it in red_active(store).values() if n in set(it["data"].get("runs") or [])
