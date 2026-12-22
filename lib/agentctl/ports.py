@@ -76,6 +76,27 @@ class RunsReader(Protocol):
     def main_runs_of(self, o_r: str) -> ListedRuns: ...
 
 
+class SlotTicket(Protocol):
+    """What a check slot takes of the governor's ticket it holds (govticket.GovTicket): how long its admission waited, its
+    record (the cores charged), and its release."""
+    @property
+    def waited(self) -> float: ...
+
+    @property
+    def rec(self) -> dict[str, Any]: ...
+
+    def release(self) -> None: ...
+
+
+class SampledMachine(Protocol):
+    """What a check slot takes of the machine (machine.MachineProbe): its RAM and one sample of its load, CPU, memory
+    pressure and swap."""
+
+    def ram_gb(self) -> float: ...
+
+    def sample(self) -> tuple[float, float, Any, Any]: ...
+
+
 class AgentGovernor(Protocol):
     """What the escalation dispatcher asks of the governor before it launches a governed agent session (agentgovernor.py's
     GovernorAdmission, built by the composition root; a test's refuses on demand): why the laptop does not admit one now

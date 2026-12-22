@@ -15,13 +15,11 @@ import json
 import os
 import time
 from agentctl.checkcap import maybe_adjust_cap
-from agentctl.govticket import GovTicket
-from agentctl.machine import MachineProbe
-from agentctl.ports import InboxSink
+from agentctl.ports import InboxSink, SampledMachine, SlotTicket
 
 
 class Slot:
-    def __init__(self, label: str, cls: str = "check", *, machine: MachineProbe, ticket: GovTicket | None = None) -> None:
+    def __init__(self, label: str, cls: str = "check", *, machine: SampledMachine, ticket: SlotTicket | None = None) -> None:
         self.machine = machine
         self.label, self.cls, self.ticket, self.waited = label, cls, ticket, ticket.waited if ticket else 0.0
         self.t0 = time.monotonic()  # wall: waits on and times real processes and threads
@@ -51,7 +49,7 @@ class Slot:
 
 
 @contextlib.contextmanager
-def check_slot(repo: str, label: str, cls: str = "check", *, machine: MachineProbe, inbox: InboxSink) -> Generator[Slot, None, None]:
+def check_slot(repo: str, label: str, cls: str = "check", *, machine: SampledMachine, inbox: InboxSink) -> Generator[Slot, None, None]:
     """Hold a check ticket of the governor for a pre-commit check run (waiting, with a line saying why, until it is
     admitted). Records the run in runs.jsonl and adjusts the cap afterwards."""
     ticket = gov_admit_waiting(cls, GOV_MEM_GB["check"], label, kind="check", max_wait=knob_gov_admit_max(), machine=machine)

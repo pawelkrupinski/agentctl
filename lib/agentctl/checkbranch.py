@@ -90,7 +90,7 @@ def remote_check_pushed(repo: str, e: Any, base: str, head: str | None, mode: An
     return rem, None
 
 
-def remote_check_decided(o_r: str, e: Any, rem: Any, clock: Any, st: Any, d: str | None) -> tuple[bool | None, str] | None:
+def remote_check_decided(o_r: str, e: Any, rem: Any, clock: Any, st: Any, d: str | None) -> tuple[bool, str] | tuple[None, str] | None:
     """(ok, output) once the remote check is over -- collected, never started in REMOTE_START, or timed out -- the check
     branch deleted; None while it runs."""
     if rem.get("status"):

@@ -13,10 +13,9 @@ from agentctl.workflows import STEP_TIMED_OUT
 from agentctl.classify import SETUP_STEP
 from agentctl.forge import RED_CONCLUSIONS, gh_json
 from agentctl.gating import GATING_CHECKS_FILE, gate_flows, gating_checks
-from agentctl.ciruns import CiRuns, Run
 from agentctl.gitrepo import commit_known
 from agentctl.paths import state_root
-from agentctl.ports import Job, RunsReader
+from agentctl.ports import Job, Run, RunsReader
 
 
 def registry_name(name: object) -> str:
@@ -240,14 +239,14 @@ def red_streak(runs: list[Run] | None, skip: Callable[[Run], bool] | None = None
     return oldest.get("updatedAt") or oldest.get("createdAt"), len(streak)
 
 
-def gate_snap_rows(o_r: str, gate: list[tuple[Any, Any, Any, Any]], *, runs: CiRuns) -> list[dict[str, Any]]:
+def gate_snap_rows(o_r: str, gate: list[tuple[Any, Any, Any, Any]], *, runs: RunsReader) -> list[dict[str, Any]]:
     """The snapshot's `gate` rows of gate_runs' units (the inverse of gate_from_snap): each with its listed runs."""
     mine = runs.main_runs_of(o_r)
     return [{"name": n, "decided": d, "newer": nw, "since": st[0], "count": st[1],
              "runs": mine.gate.get(n, []), "no_verdict": mine.no_verdict.get(n)} for n, d, nw, st in gate]
 
 
-def gate_from_snap(snap: Any, *, runs: CiRuns) -> Any:
+def gate_from_snap(snap: Any, *, runs: RunsReader) -> Any:
     out = []
     for g in snap["gate"]:
         runs.main_runs_of(snap["repo"]).gate[g["name"]] = g["runs"]
@@ -256,7 +255,7 @@ def gate_from_snap(snap: Any, *, runs: CiRuns) -> Any:
     return out
 
 
-def outside_from_snap(snap: Any, *, runs: CiRuns) -> Any:
+def outside_from_snap(snap: Any, *, runs: RunsReader) -> Any:
     out = []
     for g in snap["outside"]:
         runs.main_runs_of(snap["repo"]).outside[g["name"]] = g["runs"]
