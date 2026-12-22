@@ -28,8 +28,9 @@ def red_verify_scheduled(store, it, f, sha, o_r, repo, t, *, runs):
         red_move(store, it, "fix-pending", line, data={"fix": {**f, "verify_by": t + RED_VERIFY_HOLD}},
                  deadline_s=RED_VERIFY_HOLD, severity="info")
         return [line]
-    since = [r for r in workflow_main_runs(o_r, f.get("verify_file"), runs) if f.get("verify_file")
-             and r.get("createdAt") and parse_time(r["createdAt"]).timestamp() >= float(f.get("next_run_at") or 0) - 60]
+    since = [r for r in workflow_main_runs(o_r, f["verify_file"], runs)
+             if r.get("createdAt") and parse_time(r["createdAt"]).timestamp() >= float(f.get("next_run_at") or 0) - 60
+             ] if f.get("verify_file") else []
     why = (f"its {hhmmz(f['next_run_at'])} run #{since[-1].get('number')} ended {since[-1].get('conclusion')} "
            f"without deciding it" if since else f"no {wf} run was dispatched for its {hhmmz(f['next_run_at'])} slot")
     # A MISSED DEADLINE IS NEVER SILENT (the owner, 2026-11-21: Order independence #94 passed its `verified by 06:27Z`
