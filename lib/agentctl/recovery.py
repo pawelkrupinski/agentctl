@@ -17,8 +17,8 @@ from agentctl.ports import InboxSink, ItemStore
 
 def recover_tunnel_reset(cond: dict[str, Any] | None, a: dict[str, Any], store: ItemStore) -> str:
     st = read_json_file(tunnel_state_path())
-    if st.get("network") or st.get("fails") or st.get("pending_since"):
-        st.update(fails=0, network=False, pending_since=None, escalated=False)
+    if st.get("network") or st.get("fails") or st.get("kicks"):
+        st.update(fails=0, network=False, kicks=[], escalated=False)
         write_json_file(tunnel_state_path(), st)
     return ""
 

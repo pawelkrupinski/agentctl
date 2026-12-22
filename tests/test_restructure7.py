@@ -234,15 +234,20 @@ class NetWatchTest(unittest.TestCase):
             r = case.rng
             case.put("time", types.SimpleNamespace(time=lambda: 1000.0))
             state = {}
-            for k, gen in (("fails", lambda: r.choice([0, 1, 2, 5])), ("pending_since", lambda: r.choice([None, 10.0, 880.0, 930.0, 990.0, 1080.0])),
-                           ("network", lambda: r.random() < 0.5), ("escalated", lambda: r.random() < 0.3), ("last_kick", lambda: r.choice([0, 500.0, 990.0]))):
+            # 2026-12-22 (tunnelheal): kicks, a list of this outage's kick times, replaced pending_since and last_kick; the
+            # store's own failed reads (state.json's store_error) fail the tunnel too -- re-recorded then
+            for k, gen in (("fails", lambda: r.choice([0, 1, 2, 5])), ("kicks", lambda: r.choice([[], [500.0], [880.0], [700.0, 930.0], [800.0, 990.0]])),
+                           ("network", lambda: r.random() < 0.5), ("escalated", lambda: r.random() < 0.3)):
                 if r.random() < 0.6:
                     state[k] = gen()
             case.fake("read_json_file", lambda rng, path: dict(state))
             case.fake("write_json_file", lambda rng, path, st: None)
             case.fake("tunnel_state_path", lambda rng: "/s/tunnel.json")
             case.fake("tunnel_ports", lambda rng: [(1234, 22)])
-            case.fake("state_read", lambda rng: rng.choice([{}, {"network": {"at": 5}}, {"network": {}}]))
+            case.fake("state_read", lambda rng: rng.choice([{}, {"network": {"at": 5}}, {"network": {}},
+                                                            {"store_error": {"since": 950.0, "at": 990.0, "why": "timed out"}},
+                                                            {"store_error": {"since": 980.0, "at": 990.0, "why": "timed out"}}]))
+            case.fake("tunnel_probe", lambda rng: rng.choice(["ok", "timeout", "refused"]))
             case.fake("state_update", lambda rng, **k: None)
             case.fake("mark_gate_dirty", lambda rng: None)
             case.fake("print_error", lambda rng, m: None)

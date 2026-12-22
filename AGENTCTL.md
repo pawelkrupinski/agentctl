@@ -3930,18 +3930,28 @@ store token, the role (`ROLE`, `HOST`), and the tests' hooks.
 
 - **`vault <ns> locked`.** Pass the line to the lead: the user runs `! secrets unlock <ns>`. Don't retry in a loop,
   and never try to unlock.
-- **Tunnel down** (`Connection refused` on localhost:3014, the store unreachable). Run `agentctl env --check`. The fix
-  is `launchctl kickstart -k gui/$(id -u)/net.bitcashier.forgejo-tunnel` (the launchd agent kept its name; it carries
-  only the store now). The tunnel restarts itself under launchd, so wait a few seconds and land again.
-  Its source is `~/bin/launchd/net.bitcashier.forgejo-tunnel.plist` (installed as a copy; 8192 open files, not
-  launchd's 256: a lossy uplink strands an fd per abandoned request). On a lossy uplink (any lost ping of 10 to
-  1.1.1.1, e.g. a phone hotspot) the processor never kicks it -- a restart only drops what is in flight -- and the
-  status line says NETWORK until a clean sample.
+- **Tunnel down** (`Connection refused` on localhost:3014, the store unreachable). Run `agentctl env --check`. The
+  processor's tunnel watch restarts the tunnel itself (`launchctl kickstart -k` of the launchd agent
+  net.bitcashier.forgejo-tunnel, which kept its name and carries only the store now): when its probe fails twice in a
+  row, OR when the store's own reads (state.json's `store_error`) failed 30 s apart with none answering -- on
+  2026-12-22 the probe's tiny GET / still got through while every real call timed out. At most one kick per 3 min
+  (`tunnelheal.TUNNEL_KICK_MIN_GAP`); the owner hears once (STALLED, saying the kicks it tried) only when 2 kicks left
+  the store silent 2 min on, so a wedge is restarted ~30-35 s after the second failed read and a `land` riding out the
+  outage in the store client's retry sees the store again within about a minute. Its source is
+  `~/bin/launchd/net.bitcashier.forgejo-tunnel.plist` (installed as a copy; 8192 open files, not launchd's 256: a lossy
+  uplink strands an fd per abandoned request). On a lossy uplink (any lost ping of 10 to 1.1.1.1, e.g. a phone
+  hotspot) the processor never kicks it -- a restart only drops what is in flight -- and the status line says NETWORK
+  until a clean sample.
 - **`STORE UNREACHABLE` from `status` / `land status`, or WU.** Both commands bound each store call (15 s, never
-  retried) and name the store and the tunnel instead of hanging. A tunnel that listens but does not answer (WU) is a
-  wedged forward or a saturated uplink: a second forward (`ssh -O forward -L 13014:10.1.0.3:3014 ci-runner`, then
-  `curl localhost:13014/` -- a 401 is an answer) tells which; a wedged one is kickstarted as above. The readers of
-  open items ask the store for the open states only (`open_items`), never every decided change (4 MB on 2026-11-26).
+  retried) and name the store and the tunnel instead of hanging. WHY A TUNNEL LISTENS AND NOTHING ANSWERS (2026-12-22,
+  measured on ci-runner): the tunnel is ONE ssh connection carrying every call, and whole-table reads
+  (`items("change")`: 3834 items, 19.5 MB of JSON) queue on it; sshd's sockets to the store held up to 945 KB of unread
+  answer, one 63 MB for a single request, so every small call behind them timed out, was asked again, and the answers
+  of the abandoned ones still had to cross the link. A kick drops the connection and all it carries. The store gzips an
+  answer of 16 KB or more for a client asking (`STORE_GZIP_MIN`; 19.5 MB -> 3.1 MB), listens with a queue of 128 (not
+  ci-runner's Python 3.13 default 5) and lets a silent connection go after 120 s. WU now says only that the self-heal
+  is not acting (no kick for 5 min while the store is silent): the processor's tunnel probe is not running. The
+  readers of open items ask the store for the open states only (`open_items`), never every decided change.
 - **`version skew` (StoreLacksCall).** ci-runner's store is pinned behind the laptop's ~/bin (agentctl's tests.yml
   red) and lacks a call the client makes (a 404 naming it). The call is not sent again for 10 min
   (`store-lacking.json` under the state root); what it carried (the offline event log) stays for a store that has it.

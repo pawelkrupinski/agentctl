@@ -128,8 +128,8 @@ DISPATCH_TABLE: dict[str, EscalationRoute] = {
                                 "past the governor (a ticketless fan-out, a job charged too few cores); never stop a "
                                 "process you did not start", after=SELF_HEALING_AFTER,
                                 owner_when=r"agentctl never stops a process it did not start"),
-    "INVARIANT:WU": agent_route("the store tunnel listens but does not answer: tell a wedged forward from a slow "
-                                "uplink (AGENTCTL.md, Troubleshooting) and fix agentctl's side"),
+    "INVARIANT:WU": agent_route("the store tunnel listens but does not answer and the tunnel watch has not restarted "
+                                "it: find why the processor's tunnel probe does not run (AGENTCTL.md, Troubleshooting)"),
     "INVARIANT:WB": owner_route("irreversible", "uncommitted edits in ~/bin are somebody's work in progress: only "
                                                 "their author or the owner may commit or drop them"),
     "INVARIANT:WN": owner_route("tty-trust", "macOS notifications fail on both channels: their permission is the "

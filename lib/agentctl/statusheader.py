@@ -66,7 +66,7 @@ def status_header(t: Any, clock: Callable[[], float], d: Any = None, probes: boo
          "pins": pins_status(None, t)}
     if probes:
         tunnel = read_json_file(tunnel_state_path())
-        h["tunnel"] = {k: tunnel.get(k) for k in ("fails", "last_kick", "pending_since", "escalated", "network")}
+        h["tunnel"] = {k: tunnel.get(k) for k in ("fails", "kicks", "escalated", "network")}
         h["store_port"] = port_open(tunnel_ports()[0][0], timeout=1.0)
     h["line"] = render_status_line(h, t)
     return h

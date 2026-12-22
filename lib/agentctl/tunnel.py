@@ -3,12 +3,14 @@
 
 import re
 import subprocess
+from typing import Any
 import urllib.error
 import urllib.request
 from agentctl.procrunner import process_runner
 from agentctl.storeknobs import knob_tunnel_state
 from agentctl.remotestore import default_store_url, store_url
 from agentctl.paths import state_root
+from agentctl.cistate import state_read
 
 
 # ---------------------------------------------------------------- env
@@ -28,6 +30,11 @@ TUNNEL_PROBE_TIMEOUT = 5
 
 def tunnel_state_path():
     return knob_tunnel_state() or state_root("tunnel-health.json")
+
+
+def store_failure() -> dict[str, Any] | None:
+    """The store's last unanswered read through the tunnel (state.json's store_error: since, at, why), None once one answered."""
+    return state_read().get("store_error") or None
 
 
 def tunnel_probe():

@@ -58,7 +58,7 @@ MODULES = ("answer", "exceptionescapes", "sbtcacheprune", "dockerprune", "procru
            "branchroute", "branchreport", "branches", "redepisode", "redunits", "redgate", "redunkicked", "redgone",
            "redseen", "localleftovers", "localrecord", "landcleared", "redearlyread", "redrununits", "tokensocket",
            "storetoken", "fixersessionio", "fixerturn", "fixersession", "fixerenv", "testtmp", "memguard",
-           "procwatch", "sessionroll", "redland", "remotestore", "tunnel", "storestate", "statusline",
+           "procwatch", "sessionroll", "redland", "remotestore", "tunnel", "tunnelheal", "storestate", "statusline",
            "processstore", "statusheader", "statusstore", "fixeroutcome", "memguardrun", "invariantmachine",
            "redleaseattempt", "heldlease", "fixerkeep", "fixertold", "fixerlandlook", "fixerlandwatch",
            "ownerheartbeat", "ownerclaim", "ownerspawn", "owner", "fixerdispatchrecord", "fixerland", "orphanfixer",

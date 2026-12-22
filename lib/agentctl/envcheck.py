@@ -40,7 +40,8 @@ def check_tunnels() -> tuple[list[str], list[str]]:
         ok = port_open(port)
         (report if ok else problems).append(f"tunnel localhost:{port} ({what}): {'open' if ok else 'REFUSED'}")
     if problems:
-        problems.append(f"  fix: launchctl kickstart -k gui/$(id -u)/{TUNNEL_LABEL}")
+        problems.append(f"  the processor's tunnel watch restarts {TUNNEL_LABEL} by itself (`agentctl status` says when it "
+                        "gave up); ~/Library/Logs/forgejo-tunnel.log says why ssh stopped")
     return report, problems
 
 

@@ -84,16 +84,20 @@ class TunnelTest(unittest.TestCase):
 
     def test_watch_kicks_after_two_rate_limited_then_escalates(self):
         down = lambda: "timeout"
-        self.assertEqual(A.tunnel_watch(A.CurrentStore(A.process_store, A.epoch_now), 1000, down, inbox=self.sink), "down")
-        self.assertEqual(A.tunnel_watch(A.CurrentStore(A.process_store, A.epoch_now), 1010, down, inbox=self.sink), "kicked")
-        self.assertEqual(A.tunnel_watch(A.CurrentStore(A.process_store, A.epoch_now), 1030, down, inbox=self.sink), "down")  # < 60 s since the kick
-        self.assertEqual(A.tunnel_watch(A.CurrentStore(A.process_store, A.epoch_now), 1075, down, inbox=self.sink), "kicked")
+        gap, wait = A.TUNNEL_KICK_MIN_GAP, A.TUNNEL_RESTORE_WAIT
+        watch = lambda t: A.tunnel_watch(A.CurrentStore(A.process_store, A.epoch_now), t, down, inbox=self.sink)
+        self.assertEqual(watch(1000), "down")
+        self.assertEqual(watch(1010), "kicked")
+        self.assertEqual(watch(1030), "down")  # under the gap since the kick
+        self.assertEqual(watch(1010 + gap), "kicked")
         self.assertEqual(len(self.kicks), 2)
         self.assertEqual(self.inbox, [])
-        self.assertEqual(A.tunnel_watch(A.CurrentStore(A.process_store, A.epoch_now), 1135, down, inbox=self.sink), "escalated")  # 125 s after the first kick
-        self.assertEqual(A.tunnel_watch(A.CurrentStore(A.process_store, A.epoch_now), 1140, down, inbox=self.sink), "down")  # only once
+        self.assertEqual(watch(1010 + gap + wait), "escalated")  # the second kick did not bring it back either
+        self.assertEqual(watch(1015 + gap + wait), "down")  # only once
         self.assertEqual(len(self.inbox), 1)
         self.assertIn("STALLED", self.inbox[0])
+        self.assertIn("restarted the tunnel 2 times", self.inbox[0])
+
 
     def test_watch_lossy_uplink_is_a_network_note_not_a_kick(self):
         down, lossy, clean = (lambda: "timeout"), (lambda: 0.5), (lambda: 0.0)
@@ -195,7 +199,9 @@ class OutageWithoutStoreTest(unittest.TestCase):
             t = A.epoch_now()
             self.assertEqual(A.tunnel_watch(A.CurrentStore(A.process_store, A.epoch_now), t, probe=lambda: "refused", inbox=case_context().inbox), "down")
             self.assertEqual(A.tunnel_watch(A.CurrentStore(A.process_store, A.epoch_now), t + 1, probe=lambda: "refused", inbox=case_context().inbox), "kicked")
-            self.assertEqual(A.tunnel_watch(A.CurrentStore(A.process_store, A.epoch_now), t + 1 + A.TUNNEL_RESTORE_WAIT, probe=lambda: "refused", inbox=case_context().inbox), "escalated")
+            t2 = t + 1 + A.TUNNEL_KICK_MIN_GAP
+            self.assertEqual(A.tunnel_watch(A.CurrentStore(A.process_store, A.epoch_now), t2, probe=lambda: "refused", inbox=case_context().inbox), "kicked")
+            self.assertEqual(A.tunnel_watch(A.CurrentStore(A.process_store, A.epoch_now), t2 + A.TUNNEL_RESTORE_WAIT, probe=lambda: "refused", inbox=case_context().inbox), "escalated")
             self.assertTrue(A.read_json_file(A.tunnel_state_path())["escalated"])
         finally:
             A.open_condition, A.launchctl_kick = saved[0], saved[1]
