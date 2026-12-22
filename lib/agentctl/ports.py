@@ -2,10 +2,11 @@
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
 import enum
-from typing import Any, Protocol
+from typing import Any, Callable, Collection, Protocol
 
 Run = dict[str, Any]  # a workflow run as gh lists it (RUN_FIELDS)
 Job = dict[str, Any]  # a run's job as `gh run view --json jobs` prints it
+Item = dict[str, Any]  # a store item row: type, id, state, version, entered_at, deadline, level, data (a dict)
 
 
 class TimeSource(Protocol):
@@ -29,6 +30,27 @@ class ListedRuns(Protocol):
     def runs_of(self, name: str) -> list[Run]: ...
 
     def lists(self) -> list[tuple[str, list[Run]]]: ...
+
+
+class ItemStore(Protocol):
+    """What the readers and writers of a machine's items take of the store (store.Store, RemoteStore, CurrentStore; a test's
+    fake): an item by type and id, a type's items, one created, moved by compare-and-set, or its data merged, the next
+    number of a counter, and the store's clock."""
+
+    clock: Callable[[], float]
+
+    def item(self, typ: str, iid: str) -> Item | None: ...
+
+    def items(self, typ: str, states: Collection[str] | None = None) -> list[Item]: ...
+
+    def put_item(self, typ: str, iid: str, state: str, data: dict[str, Any] | None = None) -> Item | None: ...
+
+    def transition(self, typ: str, iid: str, to: str, expect_version: int, data: dict[str, Any] | None = None,
+                   event: str | None = None, deadline_s: float | None = None, level: int | None = None) -> int: ...
+
+    def update_item(self, typ: str, iid: str, expect_version: int, data: dict[str, Any]) -> int: ...
+
+    def next_seq(self, key: str) -> int: ...
 
 
 class RunsReader(Protocol):
