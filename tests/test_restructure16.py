@@ -583,7 +583,7 @@ class RunLocalRecheckTest(unittest.TestCase):
         return ("/repo", "main1234567890")
 
     def test_run_local_recheck(self):
-        check(self, "run_local_recheck", self.build, lambda A: partial(A.run_local_recheck, machine=A.FixedMachine(), inbox=case_context().inbox, leases=case_context().leases), 3000)
+        check(self, "run_local_recheck", self.build, lambda A: partial(A.run_local_recheck, machine=A.FixedMachine(), inbox=case_context().inbox, leases=case_context().leases, clock=case_context().clock), 3000)
 
 
 # ------------------------------------------------------------------------------------------------ orphanreap

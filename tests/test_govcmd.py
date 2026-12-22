@@ -14,6 +14,7 @@ from unittest import mock
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from test_agentctl import A  # noqa: E402
+from fake_clock import FakeClock  # noqa: E402
 from harness import case_context, fixed_machine  # noqa: E402,F401 (puts lib on the path)
 
 NOW = 1_000_000.0
@@ -59,8 +60,8 @@ def run_gov(module, script):
             "gov_tickets": lambda: [1, 2, 3],
             "gov_waiters": lambda alive_at: [1],
             "gov_status": lambda machine: print("STATUS") or 0,
-            "cmd_checks": lambda ns, machine: print(f"checks {ns.ccmd} {ns.days}") or script.get("checks_rc", 0),
-            "gov_usage": lambda days: usage,
+            "cmd_checks": lambda ns, machine, clock: print(f"checks {ns.ccmd} {ns.days}") or script.get("checks_rc", 0),
+            "gov_usage": lambda days, now: usage,
             "gov_measured_cores": lambda job, rows, machine_cores: None if job == "unmeasured" else 2.0,
             "gov_dir": lambda: gdir,
             "epoch_now": lambda: NOW,
@@ -69,7 +70,7 @@ def run_gov(module, script):
             for holder in bound_in(module, name):
                 stack.enter_context(mock.patch.object(holder, name, fake))
         stack.enter_context(contextlib.redirect_stdout(out))
-        rc = module.cmd_gov(argparse.Namespace(**script["args"]), fixed_machine(cores=8, load1=2.5), leases=case_context().leases)
+        rc = module.cmd_gov(argparse.Namespace(**script["args"]), fixed_machine(cores=8, load1=2.5), leases=case_context().leases, clock=FakeClock(NOW))
     return rc, log, out.getvalue()
 
 

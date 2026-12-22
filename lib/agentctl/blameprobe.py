@@ -6,7 +6,6 @@ import os
 import subprocess
 import sys
 from agentctl.selfcode import TOOL_PATH
-from agentctl.clock import wall_epoch
 from agentctl.core import spawn_detached
 from agentctl.procs import process_start
 from agentctl.paths import reds_dir
@@ -19,7 +18,7 @@ def blame_boundary(b: dict[str, Any], i: int) -> str:
 
 
 # -- the probes: a detached `agentctl red probe` per boundary, its verdict in a JSON file
-def blame_probe_start(repo: str, o_r: str, d: dict[str, Any], b: dict[str, Any], i: int) -> dict[str, Any]:
+def blame_probe_start(repo: str, o_r: str, d: dict[str, Any], b: dict[str, Any], i: int, *, now: float) -> dict[str, Any]:
     num = (b.get("run") or {}).get("number")
     out = reds_dir(red_repo_tag(o_r, num), f"blame-{i}-{os.urandom(2).hex()}.json")
     os.makedirs(os.path.dirname(out), exist_ok=True)
@@ -28,7 +27,7 @@ def blame_probe_start(repo: str, o_r: str, d: dict[str, Any], b: dict[str, Any],
     with open(out[:-5] + ".log", "a") as logf:
         p = spawn_detached(argv, cwd=repo, stdin=subprocess.DEVNULL, stdout=logf, stderr=logf, start_new_session=True)
     return {"boundary": i, "commit": blame_boundary(b, i), "out": out, "pid": p.pid, "process_start": process_start(p.pid),
-            "at": wall_epoch(), "kind": b["kind"]}
+            "at": now, "kind": b["kind"]}
 
 
 def blame_tokens(d: dict[str, Any]) -> list[str]:

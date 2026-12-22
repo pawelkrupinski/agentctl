@@ -275,7 +275,7 @@ class DispatchTest(RedReposBase):
         spawned = []
         saved = A.red_spawn, A.cached_dispatch_blocker, A.red_capacity
         A.red_spawn = lambda store, o_r, repo, off, took, extra=(), inbox=None: spawned.append((o_r, repo)) or (True, "ok")
-        A.cached_dispatch_blocker = lambda memo, ttl=60: None
+        A.cached_dispatch_blocker = lambda memo, now, ttl=60: None
         A.red_capacity = lambda *a, **k: (True, None)
         try:
             self.tick()
@@ -288,7 +288,7 @@ class DispatchTest(RedReposBase):
     def test_a_repo_with_no_clone_here_is_offered_with_the_reason(self):
         saved = A.red_spawn, A.cached_dispatch_blocker, A.red_capacity
         A.red_spawn = lambda *a, **k: self.fail("no clone: no spawn")
-        A.cached_dispatch_blocker = lambda memo, ttl=60: None
+        A.cached_dispatch_blocker = lambda memo, now, ttl=60: None
         A.red_capacity = lambda *a, **k: (True, None)
         try:
             self.infra_green(9002, 3456)

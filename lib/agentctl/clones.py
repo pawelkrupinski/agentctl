@@ -8,7 +8,7 @@ import contextlib
 import fcntl
 import time
 from agentctl.statefile import write_json
-from agentctl.clock import wall_epoch, stopwatch
+from agentctl.clock import stopwatch
 from agentctl.storeknobs import knob_clone_lock_wait, knob_movies_remote
 from agentctl.core import git, git_ok, remote
 from agentctl.repos import server_repo
@@ -69,7 +69,7 @@ def clone_side(repo: str, what: str) -> str:
 def note_clone_suspect(repo: str, error: str) -> Any:
     """A git error on the clone that looks like corruption: the clone health step looks at it next tick."""
     if heal_enabled(repo) and CORRUPT_GIT.search(error or ""):
-        write_json(clone_side(repo, "suspect.json"), {"at": wall_epoch(), "error": (error or "").strip()[-2000:]})
+        write_json(clone_side(repo, "suspect.json"), {"error": (error or "").strip()[-2000:]})
         return True
     return False
 

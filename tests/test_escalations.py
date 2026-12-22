@@ -26,7 +26,7 @@ class FakeLauncher:
     def host(self):
         return "laptop-test"
 
-    def blocker(self):
+    def blocker(self, now):
         return self.block
 
     def governor_hold(self, route, kind):
@@ -559,8 +559,8 @@ class TrustAskTest(unittest.TestCase):
             saved = {k: os.environ.get(k) for k in env}
             os.environ.update(env)
             try:
-                self.assertEqual(len(A.trust_asks(inbox=case_context().inbox)), 1)
-                self.assertEqual(A.trust_asks(inbox=case_context().inbox), [])
+                self.assertEqual(len(A.trust_asks(inbox=case_context().inbox, clock=case_context().clock)), 1)
+                self.assertEqual(A.trust_asks(inbox=case_context().inbox, clock=case_context().clock), [])
                 asks = [e for e in A.inbox_entries() if "tty-trust" in str(e.get("verdict"))]
                 self.assertEqual(len(asks), 1)
                 self.assertIn("every escalation fixer of bin", asks[0]["verdict"])

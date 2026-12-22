@@ -36,9 +36,9 @@ CONTEXT_MEMO_KWARGS = frozenset({"code_restart", "fix_replay_proofs", "missing_r
                                  "trailer_fixes"})
 
 # the functions that took the process's clock from `ctx` and take it by name since: their fakes never saw a clock
-NEW_CLOCK_KWARG = frozenset({"refused", "backlog_batchable", "classify_change", "queued_waiting_on_changes"})
+NEW_CLOCK_KWARG = frozenset({"refused", "backlog_batchable", "classify_change", "queued_waiting_on_changes", "check_slot", "trust_asks", "recheck_in_tree"})
 # the functions that took what they read from `ctx` as the time and a text reader of its readers, by name since: their fakes never saw them
-NEW_READER_KWARGS = {"write_red_status_snapshot": ("now", "text_of")}
+NEW_READER_KWARGS = {"write_red_status_snapshot": ("now", "text_of"), "blame_probe_start": ("now",)}
 
 DIGESTS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fixtures", "restructure4-digests.json")
 

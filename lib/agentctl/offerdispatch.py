@@ -24,7 +24,7 @@ def red_dispatcher(store: Any, o_r: str, repo: str | None, t: float, blocker_mem
     if not offs:
         return acts
     offs.sort(key=lambda o: (o["priority"], KIND_ORDER.get(o["picture"].get("kind"), 1), o["opened_at"]))
-    blocker = cached_dispatch_blocker(blocker_memo)
+    blocker = cached_dispatch_blocker(blocker_memo, t)
     gone: set[str] = set()
     for off in offs:
         if off["id"] not in gone:

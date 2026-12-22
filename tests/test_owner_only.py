@@ -409,10 +409,10 @@ class TrustAskTest(OwnerOnlyBase):
             json.dump({"projects": {os.path.realpath(self.clone): {"hasTrustDialogAccepted": ok}}}, f)
 
     def test_an_untrusted_clone_is_asked_once_when_registered_and_retracted_once_trusted(self):
-        out = A.trust_asks(inbox=case_context().inbox)
+        out = A.trust_asks(inbox=case_context().inbox, clock=case_context().clock)
         self.assertEqual(len(out), 1, out)
         for _ in range(5):  # every later pass, and every flap of a red's offer reason: no new entry
-            self.assertEqual(A.trust_asks(inbox=case_context().inbox), [])
+            self.assertEqual(A.trust_asks(inbox=case_context().inbox, clock=case_context().clock), [])
         asks = self.unread_owner()
         self.assertEqual(len(asks), 1, [e["verdict"] for e in asks])
         self.assertTrue(asks[0]["verdict"].startswith("RED BLOCKED ON OWNER [tty-trust]: WAITING ON YOU:"))

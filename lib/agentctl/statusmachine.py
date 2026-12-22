@@ -21,7 +21,7 @@ def status_pressure(machine: MachineProbe) -> str:
 
 def status_dispatcher(st: Any, t: float, machine: MachineProbe, blocker_memo: Any) -> dict[str, Any]:
     """The dispatcher's section; off_flag: whether the DISPATCH_OFF file is there."""
-    return {"blocker": cached_dispatch_blocker(blocker_memo), "off_flag": dispatch_off(),
+    return {"blocker": cached_dispatch_blocker(blocker_memo, t), "off_flag": dispatch_off(),
             "repos_off": repo_dispatch_off_all(st),
             "alive": len(red_fixers_alive(st, t)), "cap": red_cap(), "pressure": status_pressure(machine),
             "escalated": [{"type": typ, "id": it["id"], "words": words} for typ, it, words in escalated_now(st)]}

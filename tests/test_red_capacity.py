@@ -22,7 +22,7 @@ class CapacityBase(unittest.TestCase):
         self.saved = (A.red_spawn, A.cached_dispatch_blocker, A.fixer_records)
         self.spawned = []
         A.red_spawn = lambda store, o_r, repo, off, took, extra=(), inbox=None: self.spawned.append(off["picture"]["key"]) or (True, "ok")
-        A.cached_dispatch_blocker = lambda memo, ttl=60: None
+        A.cached_dispatch_blocker = lambda memo, now, ttl=60: None
         A.fixer_records = lambda: []
         self.envs = {}
         self.env(AGENTCTL_LAPTOP_PRESSURE="-")  # the laptop running the tests is never the one under test
@@ -313,10 +313,10 @@ class DispatchBlockerMemoTest(unittest.TestCase):
         A.dispatch_blocker = lambda: reads.append(1) or "no claude"
         self.addCleanup(setattr, A, "dispatch_blocker", saved)
         memo, other = {}, {}
-        self.assertEqual(A.cached_dispatch_blocker(memo), "no claude")
-        self.assertEqual(A.cached_dispatch_blocker(memo), "no claude")
+        self.assertEqual(A.cached_dispatch_blocker(memo, 0.0), "no claude")
+        self.assertEqual(A.cached_dispatch_blocker(memo, 0.0), "no claude")
         self.assertEqual(len(reads), 1)
-        A.cached_dispatch_blocker(other)
+        A.cached_dispatch_blocker(other, 0.0)
         self.assertEqual(len(reads), 2, "another memo has not read it yet")
 
 

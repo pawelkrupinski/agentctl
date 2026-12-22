@@ -1,8 +1,10 @@
 # agentctl, part `govcmd`: agentctl gov: the governor's command line
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
+from functools import partial
 from typing import Any
 from agentctl.machine import MachineProbe
+from agentctl.ports import TimeSource
 from agentctl.clihandler import Handler
 from agentctl.gov import LeaseBeat, gov_admit
 from agentctl.govchecks import cmd_checks
@@ -49,18 +51,24 @@ def gov_route_cmd(a: Any, machine: MachineProbe) -> int:
 
 GOV_COMMANDS = {"probe": gov_probe, "usage": gov_usage_cmd, "cores": gov_cores_cmd,
                 "route": gov_route_cmd, "replay": gov_replay_cmd, "evict": gov_evict_cmd, "capacity": gov_capacity_cmd,
-                "status": gov_status_cmd, "stats": gov_stats_cmd}
+                "status": gov_status_cmd}
 
 
-def cmd_gov(a: Any, machine: MachineProbe, *, leases: LeaseBeat) -> int:
-    """`agentctl gov <gcmd>`: `admit` waits holding the process's leases (renewed while it waits); the rest read."""
+def gov_commands(clock: TimeSource) -> dict[str, Any]:
+    """GOV_COMMANDS with `stats` bound to the clock its window is read back from."""
+    return {**GOV_COMMANDS, "stats": partial(gov_stats_cmd, clock=clock)}
+
+
+def cmd_gov(a: Any, machine: MachineProbe, *, leases: LeaseBeat, clock: TimeSource) -> int:
+    """`agentctl gov <gcmd>`: `admit` waits holding the process's leases (renewed while it waits), `stats` reports a
+    window back from the clock's now; the rest read."""
     if a.gcmd == "admit":
         return gov_admit_cmd(a, machine, leases=leases)
-    handler = GOV_COMMANDS.get(a.gcmd)
+    handler = gov_commands(clock).get(a.gcmd)
     return handler(a, machine) if handler else 2
 
 
-def gov_handlers(machine: MachineProbe, leases: LeaseBeat) -> dict[str, Handler]:
+def gov_handlers(machine: MachineProbe, leases: LeaseBeat, clock: TimeSource) -> dict[str, Handler]:
     """The governor's commands by name: `gov` and `checks` (the check slots), the machine probe and the process's leases
     bound in."""
-    return {"gov": lambda a: cmd_gov(a, machine, leases=leases), "checks": lambda a: cmd_checks(a, machine)}
+    return {"gov": lambda a: cmd_gov(a, machine, leases=leases, clock=clock), "checks": lambda a: cmd_checks(a, machine, clock)}

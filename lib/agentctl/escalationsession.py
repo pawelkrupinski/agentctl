@@ -30,9 +30,9 @@ class SessionLauncher:
     def host(self) -> str:
         return socket_host()
 
-    def blocker(self) -> Optional[str]:
+    def blocker(self, now: float) -> Optional[str]:
         """Dispatch OFF, no usable claude CLI, a permission mode a headless session cannot run in (the red's)."""
-        return cached_dispatch_blocker(self.blocker_memo)
+        return cached_dispatch_blocker(self.blocker_memo, now)
 
     def governor_hold(self, route: EscalationRoute, kind: str) -> Optional[str]:
         """Why the governor does not admit this governed session now, None when it does (agentgovernor.py)."""

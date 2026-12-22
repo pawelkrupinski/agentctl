@@ -5,11 +5,10 @@ import os
 import shlex
 from agentctl.escalationtable import escalation_repos
 from agentctl.statefile import read_record, write_json
-from agentctl.clock import wall_epoch
 from agentctl.repos import escalation_repo_path, red_repo_clone, red_repos
 from agentctl.paths import state_root, tilde
 from agentctl.fixersession import TRUST_ASK_PREFIX, claude_trust_gap
-from agentctl.ports import InboxSink
+from agentctl.ports import InboxSink, TimeSource
 
 
 def trust_ask_line(path: str, gap: str, waits: str = "every red of that repo") -> str:
@@ -34,9 +33,10 @@ def trusted_clones() -> dict[str, str]:
     return out
 
 
-def trust_asks(*, inbox: InboxSink) -> list[str]:
+def trust_asks(*, inbox: InboxSink, clock: TimeSource) -> list[str]:
     """The sync's pass: each checkout a session launches in (trusted_clones) checked for claude's workspace trust; an
     untrusted one asked once."""
+    now = clock.time()
     path = state_root("trust-asks.json")
     asked = read_record(path) or {}
     out, now_asked = [], {}
@@ -44,7 +44,7 @@ def trust_asks(*, inbox: InboxSink) -> list[str]:
         gap = claude_trust_gap(clone)
         if not gap:
             continue
-        now_asked[clone] = asked.get(clone) or wall_epoch()
+        now_asked[clone] = asked.get(clone) or now
         if clone not in asked:
             inbox.write("red", trust_ask_line(clone, gap, waits), [], [], 1, item=TRUST_ASK_PREFIX + os.path.realpath(clone))
             out.append(f"asked the owner to trust {tilde(clone)} ({waits})")

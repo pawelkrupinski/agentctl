@@ -22,7 +22,7 @@ def red_tick_repo(repo: str, store: RedStore, registry: CheckRegistry, snap: Sna
     with red_lock:
         now = clock.time()
         ran_at["red tick"] = now
-        recheck_local(repo, wait=False, machine=machine, threads=bounded, inbox=inbox, leases=leases)
+        recheck_local(repo, wait=False, machine=machine, threads=bounded, inbox=inbox, leases=leases, clock=clock)
 
         acts = red_tick(store, o_r, repo, snap or ci_state_load(o_r, now), dispatch=dispatch, registry=registry, blocker=blocker, clock=clock,
                        inbox=inbox, lander_landed_at=lander_landed_at, link_reads=link_reads, sleeps=sleeps, main_fetched=main_fetched,

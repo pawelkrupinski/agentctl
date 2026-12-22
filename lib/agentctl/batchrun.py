@@ -41,7 +41,7 @@ def batch_check(repo: str, d: str, tree: str, base: str, tip: str, clock: TimeSo
     rng_base = (range_base or base) if depth == "verify" else base
     if host_role() == "server" and remote_checks_supported(tree):  # ci-runner: the CI check tier (owner decision 1)
         return _remote_batch_check(repo, tip, base, rng_base, mode, depth, cls, clock, st, runs, inbox, leases=leases)
-    return local_batch_check(repo, d, tree, base, tip, rng_base, hook, mode, cls, machine=machine, inbox=inbox, leases=leases)
+    return local_batch_check(repo, d, tree, base, tip, rng_base, hook, mode, cls, machine=machine, inbox=inbox, leases=leases, clock=clock)
 
 
 def _remote_batch_check(repo: str, tip: str, base: str, rng_base: str, mode: str, depth: str, cls: str, clock: TimeSource, st: ItemStore, runs: dict[str, str] | None, inbox: InboxSink, *, leases: LeaseSet) -> tuple[bool, str, bool]:

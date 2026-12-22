@@ -6,7 +6,6 @@ import re
 from collections.abc import Collection, Iterable, Mapping
 from typing import Any
 from agentctl.ports import Job
-from agentctl.clock import wall_epoch
 from agentctl.timefmt import parse_time
 from agentctl.workflows import workflow_job_names, workflow_job_timeouts
 from agentctl.statsrecords import stat_number
@@ -155,7 +154,7 @@ def remote_job_p90s(since: float) -> dict[str, float]:
             if r.get("job") and stat_number(r.get("p90")) and int(stat_number(r.get("n")) or 0) >= REMOTE_P90_MIN}
 
 
-def remote_read_bounds(o_r: str, sha: str) -> dict[str, float]:
+def remote_read_bounds(o_r: str, sha: str, now: float) -> dict[str, float]:
     """remote_job_bounds of REMOTE_WORKFLOW at commit sha and the recorded p90s; {} when neither can be read."""
     import base64
     try:
@@ -163,7 +162,7 @@ def remote_read_bounds(o_r: str, sha: str) -> dict[str, float]:
         timeouts = workflow_job_timeouts(base64.b64decode(r.get("content") or "").decode(errors="replace"))
     except Exception:
         timeouts = {}
-    return remote_job_bounds(timeouts, remote_job_p90s(wall_epoch() - REMOTE_P90_WINDOW))
+    return remote_job_bounds(timeouts, remote_job_p90s(now - REMOTE_P90_WINDOW))
 
 
 def _runs_in_time(j: Any, t: Any, bounds: Any) -> Any:

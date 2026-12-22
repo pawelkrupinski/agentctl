@@ -109,7 +109,7 @@ class SlotTest(unittest.TestCase):
     def take(self):
         err = io.StringIO()
         with contextlib.redirect_stderr(err):
-            with A.check_slot("/repo", "land test", machine=self.m, inbox=case_context().inbox, leases=case_context().leases) as slot:
+            with A.check_slot("/repo", "land test", machine=self.m, inbox=case_context().inbox, leases=case_context().leases, clock=case_context().clock) as slot:
                 slot.done(0, "")
         return err.getvalue()
 
@@ -136,13 +136,13 @@ class SlotTest(unittest.TestCase):
     def test_a_red_fix_skips_the_check_cap(self):
         self.holder(30)
         t0 = time.time()
-        with A.check_slot("/repo", "land fix", "red", machine=self.m, inbox=case_context().inbox, leases=case_context().leases) as slot:
+        with A.check_slot("/repo", "land fix", "red", machine=self.m, inbox=case_context().inbox, leases=case_context().leases, clock=case_context().clock) as slot:
             self.assertEqual(slot.env({})["KINOWO_GOV_CLASS"], "red")
         self.assertLess(time.time() - t0, 5)
 
     def test_a_checks_ticket_carries_its_hooks_cores(self):
         """The hook's sbt-warm calls take no cores ticket of their own: the check's is charged them (2026-11-18)."""
-        with A.check_slot("/repo", "land x", machine=self.m, inbox=case_context().inbox, leases=case_context().leases) as slot:
+        with A.check_slot("/repo", "land x", machine=self.m, inbox=case_context().inbox, leases=case_context().leases, clock=case_context().clock) as slot:
             self.assertEqual(slot.env({})["KINOWO_GOV_CPU_HELD"], "1")
             self.assertEqual(slot.ticket.rec["cores"], A.GOV_JOB_CORES["check"])
 

@@ -550,7 +550,7 @@ class DispatcherRemoteTest(Phase2Base):
         oid = self.st.offer("fixer", f"red:{it['id']}", A.red_lease("k1"), "fresh", 1, A.epoch_now() + 600, pic)
         spawned, saved = [], (A.red_spawn, A.cached_dispatch_blocker, A.fixer_records)
         A.red_spawn = lambda store, o_r, repo, off, took, extra=(), inbox=None: spawned.append((off["id"], took["epoch"])) or (True, "ok")
-        A.cached_dispatch_blocker = lambda memo, ttl=60: None
+        A.cached_dispatch_blocker = lambda memo, now, ttl=60: None
         A.fixer_records = lambda: []
         try:
             acts = A.red_dispatcher(self.remote, "pawelkrupinski/movies", self.repo, A.epoch_now(), {}, inbox=case_context().inbox)
@@ -636,7 +636,7 @@ class RedFamilyTest(Phase2Base):
         seed_gating_checks()  # no clone, no forge: the gate's workflows as last read
         self.spawned, self.fns = [], (A.red_spawn, A.cached_dispatch_blocker)
         A.red_spawn = lambda store, o_r, repo, off, took, extra=(), inbox=None: self.spawned.append((off, extra)) or (True, "ok")
-        A.cached_dispatch_blocker = lambda memo, ttl=60: None
+        A.cached_dispatch_blocker = lambda memo, now, ttl=60: None
 
     def tearDown(self):
         A.red_spawn, A.cached_dispatch_blocker = self.fns

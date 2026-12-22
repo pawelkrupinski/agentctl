@@ -20,7 +20,7 @@ class CheckSlotEdgesTest(unittest.TestCase):
         os.environ.pop("AGENTCTL_MAX_CHECKS", None)
         try:
             A.cap_state = lambda: {}
-            A.check_runs = lambda days, now: seen.setdefault("runs_now", now) and []
+            A.check_runs = lambda now, days=7: seen.setdefault("runs_now", now) and []
             A.adjust_cap = lambda runs, cap, mx, last, now: seen.update(now=now) or (cap, None)
             A.maybe_adjust_cap(36.0, now=0, inbox=recording_inbox())
         finally:

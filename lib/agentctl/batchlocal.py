@@ -10,7 +10,7 @@ from agentctl.core import git, print_error
 from agentctl.waitingdir import wlog
 from agentctl.landrun import run_watched, tool_env
 from agentctl.checkslot import check_slot
-from agentctl.ports import InboxSink, LeaseSet
+from agentctl.ports import InboxSink, LeaseSet, TimeSource
 from agentctl.machine import MachineProbe
 
 
@@ -27,14 +27,14 @@ def sbt_stop(tree: str) -> None:
 STALL_SIGNAL = re.compile(r"(^|\s)(pre-push |sbt-warm )?STALLED:", re.M)
 
 
-def local_batch_check(repo: str, d: str, tree: str, base: str, tip: str, rng_base: str, hook: str, mode: str, cls: str, *, machine: MachineProbe, inbox: InboxSink, leases: LeaseSet) -> tuple[bool, str, bool]:
+def local_batch_check(repo: str, d: str, tree: str, base: str, tip: str, rng_base: str, hook: str, mode: str, cls: str, *, machine: MachineProbe, inbox: InboxSink, leases: LeaseSet, clock: TimeSource) -> tuple[bool, str, bool]:
     """The hook's dry run here, twice at most: a stall is retried once on a fresh sbt server."""
     out = ""
     for attempt in (1, 2):
         git(tree, "checkout", "-q", "--force", "--detach", tip)
         sbt_stop(tree)
         wlog(d, f"checking {base[:10]}..{tip[:10]} (attempt {attempt}, fresh sbt server)")
-        with check_slot(repo, f"waiting batch {tip[:10]}", cls, machine=machine, inbox=inbox, leases=leases) as slot:
+        with check_slot(repo, f"waiting batch {tip[:10]}", cls, machine=machine, inbox=inbox, leases=leases, clock=clock) as slot:
             rc, out = run_watched([hook, mode, f"{rng_base}..{tip}"], tree, slot.env(tool_env()),
                                   os.path.join(d, f"check-{tip[:10]}"), f"batch-check-{attempt}", sampler=slot.sample, leases=leases)
             slot.done(rc, out)

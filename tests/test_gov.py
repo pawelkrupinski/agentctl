@@ -217,7 +217,7 @@ class GovernorTest(unittest.TestCase):
     def test_capacity_prints_one_line(self):
         self.set_busy(self.m.cores() * 0.2)
         with contextlib.redirect_stdout(io.StringIO()) as out:
-            rc = A.cmd_gov(A.argparse.Namespace(gcmd="capacity"), self.m, leases=case_context().leases)
+            rc = A.cmd_gov(A.argparse.Namespace(gcmd="capacity"), self.m, leases=case_context().leases, clock=case_context().clock)
         self.assertEqual(rc, 0)
         line = out.getvalue().strip()
         self.assertRegex(line, r"^spare: [\d.]+ of \d+ cores busy")

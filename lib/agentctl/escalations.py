@@ -44,7 +44,7 @@ class EscalationLauncher(Protocol):
 
     def host(self) -> str: ...
 
-    def blocker(self) -> Optional[str]: ...
+    def blocker(self, now: float) -> Optional[str]: ...
 
     def governor_hold(self, route: EscalationRoute, kind: str) -> Optional[str]: ...
 
@@ -297,7 +297,7 @@ def dispatch_offers(store: Any, t: float, launcher: EscalationLauncher, conditio
     """Each open escalation offer, oldest first: started when its kind has no live fixer, a slot is free, its backoff
     is over and claude may launch in its repo -- else its reason written on it."""
     acts: list[str] = []
-    blocker = launcher.blocker()
+    blocker = launcher.blocker(t)
     for off in store.offers(OFFER_KIND):
         it = conditions.get(off["item"].split(":", 1)[1])
         if it is None:

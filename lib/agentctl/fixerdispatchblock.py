@@ -6,7 +6,6 @@ import subprocess
 from typing import Any
 from agentctl.procrunner import process_runner
 from agentctl.statefile import read_record
-from agentctl.clock import wall_epoch
 from agentctl.fixerknobs import knob_claude, knob_claude_settings
 from agentctl.core import HOME
 from agentctl.paths import reds_dir
@@ -17,16 +16,16 @@ def dispatch_off() -> bool:
     return os.path.exists(reds_dir("DISPATCH_OFF"))
 
 
-def cached_dispatch_blocker(memo: dict[Any, Any], ttl: float = 60) -> str | None:
+def cached_dispatch_blocker(memo: dict[Any, Any], now: float, ttl: float = 60) -> str | None:
     """dispatch_blocker runs `claude --help`: once a minute per process is enough for a display (`memo`: Caches.status.blocker)."""
     key = (reds_dir(), dispatch_off(), knob_claude(),
            knob_claude_settings())
     hit = memo.get(key)
-    if hit and wall_epoch() - hit[0] < ttl:
+    if hit and now - hit[0] < ttl:
         cached: str | None = hit[1]
         return cached
     v = dispatch_blocker()
-    memo[key] = (wall_epoch(), v)
+    memo[key] = (now, v)
     return v
 
 

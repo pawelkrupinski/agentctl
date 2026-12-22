@@ -24,7 +24,7 @@ class BlameBase(RedsBase):
         self.probed = []
         self.saved_probe = A.blame_probe_start
 
-        def fake_probe(repo, o_r, d, b, i):
+        def fake_probe(repo, o_r, d, b, i, now):
             commit = A.blame_boundary(b, i)
             self.probed.append((b["kind"], commit))
             out = os.path.join(self.tmp.name, f"probe-{len(self.probed)}.json")
@@ -34,7 +34,7 @@ class BlameBase(RedsBase):
                                    **({"seeds": True} if b["kind"] == "drift" and v != "none" else {})})
             me = os.getpid()  # no verdict scripted: a probe still running on CI (a live pid)
             return {"boundary": i, "commit": commit, "out": out, "pid": None if v else me,
-                    "start": None if v else A.process_start(me), "at": A.epoch_now(), "kind": b["kind"]}
+                    "start": None if v else A.process_start(me), "at": now, "kind": b["kind"]}
         A.blame_probe_start = fake_probe
 
     def tearDown(self):

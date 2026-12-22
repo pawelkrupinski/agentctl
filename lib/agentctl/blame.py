@@ -163,7 +163,7 @@ def _blame_search(store: ItemStore, it: Item, repo: str, o_r: str, t: float, b: 
     why = _blame_unprobeable(it["data"], b, i)
     if why:
         return blame_finish(store, it, b, why, t, inbox=inbox)
-    return _blame_probe_line(store, it, repo, o_r, b, i)
+    return _blame_probe_line(store, it, repo, o_r, b, i, t)
 
 
 def _blame_unprobeable(d: dict[str, Any], b: dict[str, Any], i: int) -> str | None:
@@ -179,10 +179,10 @@ def _blame_unprobeable(d: dict[str, Any], b: dict[str, Any], i: int) -> str | No
             "judged older inputs): the culprit is undetermined")
 
 
-def _blame_probe_line(store: ItemStore, it: Item, repo: str, o_r: str, b: dict[str, Any], i: int) -> list[str]:
+def _blame_probe_line(store: ItemStore, it: Item, repo: str, o_r: str, b: dict[str, Any], i: int, t: float) -> list[str]:
     """Starts the CI probe of boundary i, records it on the red, and returns the step's line."""
     d = it["data"]
-    b = dict(b, probe=blame_probe_start(repo, o_r, d, b, i))  # counted among the CI probes when its verdict lands (ci: True)
+    b = dict(b, probe=blame_probe_start(repo, o_r, d, b, i, now=t))  # counted among the CI probes when its verdict lands (ci: True)
     store.update_item("red", it["id"], it["version"], {"blame": b})
     line = (f"RED BLAME: {red_what(d)}: probing {blame_boundary(b, i)[:10]} (boundary {i} of {len(b['groups'])}, "
             f"{b['kind']}) on CI")

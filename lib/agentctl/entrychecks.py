@@ -33,7 +33,7 @@ def run_entry_checks(repo: str, d: str, e: QueueEntry, tree: str, base: str, hea
     admitted by the governor. ok None: stalled."""
     got = remote_entry_checks(repo, d, e, tree, base, head, mode, cls, clock, st, own, inbox, leases=leases)
     return got if got is not None else local_entry_checks(st, repo, d, e, tree, base, head, mode, cls, log_path,
-                                                                  machine=machine, inbox=inbox, leases=leases)
+                                                                  machine=machine, inbox=inbox, leases=leases, clock=clock)
 
 
 def remote_entry_checks(repo: Any, d: Any, e: Any, tree: Any, base: Any, head: Any, mode: Any, cls: Any, clock: Any, st: Any,

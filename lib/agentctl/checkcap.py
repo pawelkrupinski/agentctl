@@ -86,7 +86,7 @@ def maybe_adjust_cap(ram_gb: float, now: float, *, inbox: InboxSink):
         return None
     st = cap_state()
     cap = int(st.get("cap", CHECKS_DEFAULT_CAP))
-    new, why = adjust_cap(check_runs(7, now), cap, gov_max_checks(ram_gb), st.get("changed_at"), now)
+    new, why = adjust_cap(check_runs(now), cap, gov_max_checks(ram_gb), st.get("changed_at"), now)
     if why is None or new == cap:
         return None
     st = {"cap": new, "changed_at": now, "reason": why, "previous": cap}

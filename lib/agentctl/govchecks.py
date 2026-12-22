@@ -3,6 +3,7 @@
 
 from typing import Any
 from agentctl.machine import MachineProbe
+from agentctl.ports import TimeSource
 from agentctl.govbudget import cap_state, check_runs, checks_cap, slot_holders
 from agentctl.govknobs import knob_max_checks
 from agentctl.percentile import pct
@@ -17,8 +18,8 @@ def _checks_level_line(level: Any, rs: Any) -> Any:
             f"{pct(wait, .9):>8.0f}s {max(mem) if mem else '-':>8} {int(max(swp)) if swp else '-':>8}")
 
 
-def _checks_stats(a: Any, ram_gb: float) -> Any:
-    runs = check_runs(a.days)
+def _checks_stats(a: Any, ram_gb: float, now: float) -> Any:
+    runs = check_runs(now, a.days)
     cap = checks_cap(ram_gb)
     st = cap_state()
     print(f"check slots: cap {cap}" + (" ($AGENTCTL_MAX_CHECKS)" if knob_max_checks() else
@@ -30,9 +31,9 @@ def _checks_stats(a: Any, ram_gb: float) -> Any:
     return 0
 
 
-def cmd_checks(a: Any, machine: MachineProbe) -> int:
+def cmd_checks(a: Any, machine: MachineProbe, clock: TimeSource) -> int:
     if a.ccmd == "stats":
-        return _checks_stats(a, machine.ram_gb())
+        return _checks_stats(a, machine.ram_gb(), clock.time())
     if a.ccmd == "status":
         cap = checks_cap(machine.ram_gb())
         holders = slot_holders(cap)

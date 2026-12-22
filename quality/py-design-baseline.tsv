@@ -654,7 +654,6 @@ mixed	lib/agentctl/fixeractivity.py:fixer_mark	4
 mixed	lib/agentctl/fixeractivity.py:session_activity	3
 mixed	lib/agentctl/fixerblockers.py:land_cwds	5
 mixed	lib/agentctl/fixerbrief.py:fixer_brief	4
-mixed	lib/agentctl/fixerdispatchblock.py:cached_dispatch_blocker	3
 mixed	lib/agentctl/fixerdispatchblock.py:claude_cli	5
 mixed	lib/agentctl/fixerdispatchblock.py:dispatch_blocker	6
 mixed	lib/agentctl/fixerdispatchblock.py:interactive_mode	3
@@ -697,7 +696,7 @@ mixed	lib/agentctl/fixertask.py:fixer_task	3
 mixed	lib/agentctl/fixertask.py:fixer_task_context	6
 mixed	lib/agentctl/fixertask.py:fixer_task_verdicts	5
 mixed	lib/agentctl/fixertask.py:lander_prompt	3
-mixed	lib/agentctl/fixertrust.py:trust_asks	7
+mixed	lib/agentctl/fixertrust.py:trust_asks	6
 mixed	lib/agentctl/fixertrust.py:trusted_clones	5
 mixed	lib/agentctl/fixerturn.py:bg_ended	4
 mixed	lib/agentctl/fixerturn.py:bg_waiting	3
@@ -757,7 +756,7 @@ mixed	lib/agentctl/ghtally.py:gh_tally	5
 mixed	lib/agentctl/gitenv.py:without_git_variables	3
 mixed	lib/agentctl/gitrepo.py:commit_files	3
 mixed	lib/agentctl/gov.py:gov_admit	4
-mixed	lib/agentctl/govbudget.py:check_runs	7
+mixed	lib/agentctl/govbudget.py:check_runs	6
 mixed	lib/agentctl/govbudget.py:slot_holders	3
 mixed	lib/agentctl/govchecks.py:_checks_stats	5
 mixed	lib/agentctl/govchecks.py:cmd_checks	4

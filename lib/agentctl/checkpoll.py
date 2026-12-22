@@ -141,7 +141,7 @@ def remote_progressed(o_r: str, rem: Any, status: Any, run: Any, now: float) -> 
     if status in ("queued", "running", "waiting", "in_progress"):
         jobs = jobs_of(api(o_r, "GET", f"actions/runs/{rem['run']}/jobs", {"per_page": 100}))
         if rem.get("job_bounds") is None:
-            rem["job_bounds"] = remote_read_bounds(o_r, rem["tip"])
+            rem["job_bounds"] = remote_read_bounds(o_r, rem["tip"], now)
         rem = remote_progress(rem, run, jobs, now, rem["job_bounds"])
         rem["jobs"] = remote_jobs_summary(jobs)
     return rem, jobs

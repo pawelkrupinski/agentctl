@@ -38,11 +38,11 @@ class DryRun:
 
     def run_baseline(self, repo: str, hook: str, head: str, synth: str, main: str, log_path: str) -> tuple[int | None, str] | None:
         """The change's checks on plain main's tree (landbaselinerun.run_on_baseline_tree) in this run's check slot."""
-        return run_on_baseline_tree(repo, hook, head, synth, main, log_path, machine=self.machine, inbox=self.inbox, leases=self.leases)
+        return run_on_baseline_tree(repo, hook, head, synth, main, log_path, machine=self.machine, inbox=self.inbox, leases=self.leases, clock=self.clock)
 
     def run(self) -> Any:
         rc, failed = check_hook(self.repo, self.hook, self.head, self.mode, self.cls, self.log_path, self.attempt,
-                                machine=self.machine, inbox=self.inbox, leases=self.leases)
+                                machine=self.machine, inbox=self.inbox, leases=self.leases, clock=self.clock)
         return rc if failed is None else self._failed(failed)
 
     def _failed(self, out: Any) -> Any:

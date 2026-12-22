@@ -2168,7 +2168,7 @@ class SimEscalations:
     def host(self):
         return "sim"
 
-    def blocker(self):
+    def blocker(self, now):
         return None
 
     def repo_path(self, repo):
