@@ -12,9 +12,10 @@ from agentctl.allowedpaths import allowed_dir
 # -- interactive holders: the tick renews a claim from its worktree's activity; imported claim files lapse unless busy
 def red_wt_mark(wt: str | None) -> str:
     """An interactive claim's progress mark: its worktree's HEAD, `git status` and the newest change's mtime."""
-    if wt is None or not allowed_dir(wt):
+    if not allowed_dir(wt):
         return ""
     import hashlib
+    wt = str(wt)
     head = git(wt, "rev-parse", "HEAD", check=False).stdout.strip()
     st = git(wt, "status", "--porcelain", check=False).stdout
     newest = 0.0
