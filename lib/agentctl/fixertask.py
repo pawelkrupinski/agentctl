@@ -147,7 +147,7 @@ OWNER_ONLY_DENIED = ("Bash(*agentctl land*)", "Bash(*bin/deploy*)", "Bash(*nixos
                      "Bash(*switch-to-configuration*)", "Bash(*git*push*)")
 
 
-def red_owner_rules(o_r, num):
+def red_owner_rules(o_r: str, num: int | str | None) -> str:
     return (f" OWNER-ONLY REPO ({o_r}): this overrides every `land` above. NEVER `agentctl land`, never push, never "
             "deploy: a push to its main IS a deploy, and it is the owner's. Prepare the fix on your worktree's branch "
             f"(rebased on {remote()}/main, one commit per step, a `Fixes-Red: {num}` trailer, the repo's own checks run), "
@@ -163,7 +163,7 @@ def _lander_continuation(l: Any, name: Any) -> str:
             f"{l.get('agent')} of session {str(l.get('session'))[:8]}): read its last part first, it is your own context. ")
 
 
-def lander_prompt(u, wt):
+def lander_prompt(u: dict[str, Any], wt: str) -> str:
     """The revived lander's task (fixer_prompt's, for tier `lander`)."""
     l = u["lander"]
     num, rid = u["run"].get("number"), u["run"].get("databaseId")

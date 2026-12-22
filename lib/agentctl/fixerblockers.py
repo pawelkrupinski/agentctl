@@ -18,7 +18,7 @@ def in_fixer():
     return not claude_session_id() and bool(knob_red_fixer())
 
 
-def land_cwds():
+def land_cwds() -> dict[str, int]:
     """{worktree: pid} of every running `agentctl land`."""
     out = {}
     for pid, _pp, _e, cmd in ps():
@@ -30,7 +30,7 @@ def land_cwds():
     return out
 
 
-def short_flow(name):
+def short_flow(name: str) -> str:
     return "main" if name == "Main" else "convergence" if "convergence" in name.lower() else name.lower()
 
 

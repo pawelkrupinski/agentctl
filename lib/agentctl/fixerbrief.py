@@ -19,7 +19,7 @@ FIXER_BRIEF = os.path.join(os.path.dirname(TOOL_PATH), "docs", "fixer-brief.md")
 REPO_SECTION = re.compile(r"^### REPO (\S+)\s*$", re.M)
 
 
-def fixer_brief_for(text, o_r):
+def fixer_brief_for(text: str, o_r: str) -> str:
     """The brief for a red of o_r: everything but the `### REPO <owner/name>` sections of OTHER repos (each section
     runs to the next `#`/`##`/`### REPO` heading)."""
     out, pos = [], 0
@@ -34,7 +34,7 @@ def fixer_brief_for(text, o_r):
     return re.sub(r"\n{3,}", "\n\n", "".join(out)).strip()
 
 
-def fixer_brief(o_r=None):
+def fixer_brief(o_r: str | None = None) -> tuple[str, str]:
     """(path, text) of the fixer brief: $AGENTCTL_BRIEF_SRC when it names a readable file (an override, for trying a
     wording out), else the tracked docs/fixer-brief.md -- with only o_r's per-repo section (default the primary). Never
     raises: a missing brief is said in the prompt."""

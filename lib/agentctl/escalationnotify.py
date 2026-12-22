@@ -3,7 +3,7 @@
 
 import json
 import re
-from typing import Any
+from typing import Any, Protocol
 from agentctl.statemachines import machine_state
 from agentctl.blameknobs import knob_ask_remind_max
 from agentctl.core import attempt
@@ -20,7 +20,7 @@ NOTIFY_LOOKBACK = 500  # events before the notifier's cursor looked at again: th
 NOTIFY_BURST = 3  # more items than this to tell in one pass (a catch-up after a sleep or an outage): ONE summary
 
 
-def escalation_stale(it, ev) -> bool:
+def escalation_stale(it: dict[str, Any] | None, ev: dict[str, Any]) -> bool:
     """The escalation no longer describes its item: the item is gone, closed, in another state than the event put it
     in (a red escalated UNCLAIMED and leased since), or re-entered that state after it (a new spell). Nothing to tell."""
     if not it:
@@ -35,7 +35,13 @@ def escalation_stale(it, ev) -> bool:
     return float(it.get("entered_at") or 0) > float(ev["at"])
 
 
-def notify_failure(store):
+class MetaReader(Protocol):
+    """What reading the notifier's last failure takes of the store (store.Store / RemoteStore, a test's fake): a meta value."""
+
+    def meta_get(self, key: str, default: str | None = None) -> str | None: ...
+
+
+def notify_failure(store: MetaReader) -> dict[str, Any] | None:
     """{at, cause} of the notifier's last failed delivery (both channels failed), or None: invariant WN's reading."""
     try:
         return json.loads(store.meta_get("notify_failed") or "null") or None
@@ -43,7 +49,7 @@ def notify_failure(store):
         return None
 
 
-def _escalation_line(ev):
+def _escalation_line(ev: dict[str, Any]) -> str:
     return (ev.get("refs") or {}).get("verdict") or ev.get("text") or ev["kind"]
 
 

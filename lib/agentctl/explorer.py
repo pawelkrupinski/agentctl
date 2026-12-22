@@ -60,7 +60,7 @@ def _explorer_header(rows: Any) -> Any:
     return head
 
 
-def explorer_parse(raw):
+def explorer_parse(raw: bytes | bytearray | str) -> list[dict[str, str]]:
     """The asset's flips: [{venue, rawTitle, country, seed, ...}]. Raises ValueError when it is not the explorer's tsv."""
     text = raw.decode("utf-8") if isinstance(raw, (bytes, bytearray)) else str(raw)
     rows = list(csv.reader(io.StringIO(text), delimiter="\t", quoting=csv.QUOTE_NONE))
@@ -69,22 +69,22 @@ def explorer_parse(raw):
     return [dict(zip(head, [c.strip() for c in r])) for r in rows[1:] if len(r) >= 4 and r[0].strip()]
 
 
-def explorer_iid(row):
+def explorer_iid(row: dict[str, str]) -> str:
     return f"{row['country']}:{row['venue']}|{row['rawTitle']}"
 
 
-def explorer_named(backlog_text, row):
+def explorer_named(backlog_text: str, row: dict[str, Any]) -> bool:
     """Some backlog row names the listing (its country, venue and title all on one line)."""
     return any(row["venue"] in ln and row["rawTitle"] in ln and row["country"] in ln
                for ln in backlog_text.splitlines())
 
 
-def explorer_backlog(repo):
+def explorer_backlog(repo: str) -> str:
     r = git(repo, "show", f"{remote()}/main:{EXPLORER_BACKLOG}", check=False)
     return r.stdout if r.returncode == 0 else ""
 
 
-def explorer_file(o_r, repo, rows, now_):
+def explorer_file(o_r: str, repo: str, rows: list[dict[str, str]], now_: float) -> str | None:
     """ONE commit for the new rows in a fresh worktree off main, landed by a detached `agentctl land`. Returns the
     worktree, or None when the script printed nothing (no commit) or the worktree/commit failed (logged)."""
     wt, why = fresh_worktree(repo, "explorer", int(now_))

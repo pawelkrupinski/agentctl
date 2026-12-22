@@ -10,10 +10,11 @@ from agentctl.storetoken import detached_env
 from agentctl.checkrun import remote_check, remote_checks_supported, remote_matches
 from agentctl.entrylocalchecks import local_entry_checks
 from agentctl.runnerwait import RunnerWaitAlert
-from agentctl.ports import InboxSink
+from agentctl.machine import MachineProbe
+from agentctl.ports import InboxSink, ItemStore, QueueEntry, TimeSource
 
 
-def spawn_executor(repo, d, eid):
+def spawn_executor(repo: str, d: str, eid: str) -> None:
     """`agentctl waiting check <eid>`, detached: the change's checks (check_entry)."""
     spawn_tool(["waiting", "check", eid, "--repo", repo], os.path.join(d, "processor.log"), cwd=repo, env=detached_env(repo))
     time.sleep(1)  # it takes its tree slot before the next looks  # wall: waits on and times real processes and threads
@@ -25,7 +26,8 @@ def checks_here():
     return host_role() != "server"
 
 
-def run_entry_checks(repo, d, e, tree, base, head, mode, cls, log_path, clock, st, own=None, *, machine, inbox: InboxSink):
+def run_entry_checks(repo: str, d: str, e: QueueEntry, tree: str, base: str, head: str | None, mode: str, cls: str, log_path: str,
+                      clock: TimeSource, st: ItemStore, own: object = None, *, machine: MachineProbe, inbox: InboxSink) -> tuple[bool | None, str, str]:
     """(ok, output, where) of the change's checks: on the CI tier when the repo has the remote check workflow (owner
     decision 1; the reconciler is ci-runner's, the laptop runs no checks since its tick went), else in the tree,
     admitted by the governor. ok None: stalled."""

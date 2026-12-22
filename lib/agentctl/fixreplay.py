@@ -5,6 +5,7 @@ import os
 import shutil
 import subprocess
 from collections.abc import Callable
+from typing import Any
 from agentctl.procrunner import process_runner
 from agentctl.escalationtable import re
 from agentctl.redknobs import knob_fix_replay_timeout
@@ -48,7 +49,7 @@ FIX_REPLAY_NONE_MIN = 30  # characters of a `Fix-Replay: none — <why>` reason
 FIX_REPLAY_VAGUE = re.compile(r"(?i)(?<![\w/])n/?a(?![\w/])|flak|can'?t|cannot")
 
 
-def agentctl_revert_fix_replay(reason):
+def agentctl_revert_fix_replay(reason: str) -> str:
     """The `Fix-Replay: none — <why>` line agentctl's OWN revert of a culprit carries (blame's revert, the fixer's revert
     fallback; 2026-11-21 Main #2806-#2808: blame's revert carried none, FIX REPLAY refused it, main stayed red ~1 h). A
     revert puts main back to code that passed: there is no fix to replay, and the reason names the reverted change and
@@ -56,7 +57,7 @@ def agentctl_revert_fix_replay(reason):
     return f"Fix-Replay: none — {reason}\n"
 
 
-def red_replay_command(repo, d):
+def red_replay_command(repo: str | None, d: dict[str, Any]) -> str | None:
     """The replay command for red data d (its run id in place of `{run}`), or None."""
     cmd = red_workflow_policy(repo, d.get("workflow"))["replay"]
     run = (d.get("last_run") or {}).get("databaseId")
@@ -97,7 +98,7 @@ class _ReplayTrailers:
             self.bare.append(value)
 
 
-def fix_replay_trailers(repo, commits):
+def fix_replay_trailers(repo: str, commits: list[str] | None) -> tuple[set[str], list[tuple[str, str, str]], list[str], list[str]]:
     """(the names Fixes-Red: gives, [(command, base, head)] of claimed results, [command] agentctl runs, [none
     reasons]) over commits' trailers."""
     found = _ReplayTrailers()
@@ -106,7 +107,7 @@ def fix_replay_trailers(repo, commits):
     return found.named, found.claimed, found.bare, found.nones
 
 
-def fix_replay_none_lint(reason):
+def fix_replay_none_lint(reason: str) -> str | None:
     """Why a `Fix-Replay: none` reason is no reason (too short, or vague), or None."""
     if len(reason or "") < FIX_REPLAY_NONE_MIN:
         return f"{len(reason or '')} characters, under {FIX_REPLAY_NONE_MIN}"
@@ -114,7 +115,7 @@ def fix_replay_none_lint(reason):
     return f"it says {m.group(0)!r}: name what cannot replay and why" if m else None
 
 
-def run_fix_replays(repo, base, head, commits):
+def run_fix_replays(repo: str, base: str, head: str, commits: list[str] | None) -> list[dict[str, str]]:
     """AGENTCTL'S REPLAY (above): each bare `Fix-Replay: <command>` of a Fixes-Red push, run at base and at head, each in
     a throwaway detached worktree of repo: [{cmd, base, head, base_sha, head_sha}], a side PASS (exit 0), FAIL or
     TIMEOUT. Nothing to run (no Fixes-Red:, no bare command): []."""

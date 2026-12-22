@@ -26,7 +26,7 @@ def unlanded_commits(wt: Any) -> Any:
     return out
 
 
-def fixers_of(key, run, fam=None):
+def fixers_of(key: str | None, run: tuple[str | None, str], fam: str | None = None) -> list[dict[str, Any]]:
     """The fixer records of a red: by its key (any run of it), by its run, or by its family (red-families.json)."""
     return [r for r in fixer_records() if key in fixer_keys(r) or (r.get("workflow"), str(r.get("run"))) == run
             or (fam and red_family(r) == fam)]

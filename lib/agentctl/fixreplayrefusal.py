@@ -2,6 +2,7 @@
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
 from typing import Any, Iterator
+from agentctl.ports import ItemStore
 from agentctl.statemachines import is_terminal
 from agentctl.core import remote
 from agentctl.repos import red_repo_conf, red_repo_of
@@ -92,7 +93,8 @@ def _outside_replay_refusal(repo: Any, d: Any, claimed: Any) -> str | None:
             f"head=PASS, and record it as the trailer `Fix-Replay: {cmd} base=FAIL head=PASS`{said}")
 
 
-def fix_replay_refusal(repo, commits, store, proofs=None):
+def fix_replay_refusal(repo: str, commits: list[str] | None, store: ItemStore,
+                       proofs: list[dict[str, Any]] | None = None) -> tuple[str, str] | None:
     """(policy id, why) when the Fixes-Red: of commits is refused by FIX REPLAY (above) -- `fix-replay` for a gate red,
     enforced; `fix-replay-outside` for a red outside the gate whose workflow names a replay, warn-only -- or None.
     proofs: agentctl's own replays (run_fix_replays; the submission's `replays`). An unread store refuses nothing (the

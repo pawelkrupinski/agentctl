@@ -55,7 +55,7 @@ def dispatched_run_id(o_r: str, a: Any, t0: Any) -> Any:
     return None
 
 
-def cancel_run(o_r, rid, why):
+def cancel_run(o_r: str, rid: int | str, why: str) -> None:
     """Cancel a CI run this tool started (a cancel is a no-op on a finished run, on either forge)."""
     try:
         r = process_runner().run(forge_argv(o_r, "run", "cancel", str(rid)), capture_output=True, text=True,

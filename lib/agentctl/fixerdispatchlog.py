@@ -7,7 +7,7 @@ from agentctl.timefmt import ts
 from agentctl.paths import reds_dir
 
 
-def dispatch_log(u, what):
+def dispatch_log(u: dict[str, Any], what: str) -> str:
     """One line to reds/dispatch.log; returns it."""
     line = f"{ts()} {u['workflow']} #{u['run'].get('number')} [{u.get('job')}] red {u.get('key')}: {what}"
     os.makedirs(reds_dir(), exist_ok=True)

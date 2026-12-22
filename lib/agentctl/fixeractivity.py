@@ -11,7 +11,7 @@ from agentctl.workflows import itertools
 from agentctl.claudefiles import claude_jobs_root
 
 
-def fixer_mark(rec, wt):
+def fixer_mark(rec: dict[str, Any], wt: str) -> str:
     """A dispatched fixer's (or an owner's) progress mark: its transcript's bytes, its worktree's HEAD and `git status`,
     and the session's other real activity (session_activity: its sub-agents' transcripts, its commands' output, its job
     directory's files)."""
@@ -43,7 +43,7 @@ def claude_temp_root():
     return f"/tmp/claude-{os.getuid()}"
 
 
-def session_activity_dirs(transcript, bid=None):
+def session_activity_dirs(transcript: str | None, bid: str | None = None) -> list[str]:
     """The directories a session writes to besides its transcript (see REAL ACTIVITY IS PROGRESS)."""
     if not transcript or not str(transcript).endswith(".jsonl"):
         return []
@@ -72,7 +72,7 @@ def _activity_stats(transcript: Any, bid: Any) -> Any:
     return stats
 
 
-def session_activity(transcript, bid=None):
+def session_activity(transcript: str | None, bid: str | None = None) -> str:
     """':act <bytes>@<newest mtime>' over session_activity_dirs, '' when there is none: a mark part that moves while
     the session's sub-agents, commands or job files grow."""
     stats = _activity_stats(transcript, bid)

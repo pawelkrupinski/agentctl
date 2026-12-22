@@ -21,7 +21,7 @@ from agentctl.fixerturn import has_conversation, last_assistant_text
 BG_STARTED = re.compile(r"backgrounded\W+([0-9a-f]{6,})")
 
 
-def bg_row_brief(ent):
+def bg_row_brief(ent: dict[str, Any] | None) -> str:
     """What `claude agents` says of a session, in one line."""
     if ent is None:
         return "not listed"
@@ -31,7 +31,7 @@ def bg_row_brief(ent):
     return ", ".join(f"{k} {str(ent[k])[:160]}" for k in keys if ent.get(k) not in (None, "")) or "no state"
 
 
-def fixer_label(rec):
+def fixer_label(rec: dict[str, Any]) -> str:
     """The session's name in `claude agents`: 'red fixer #2392 · convergence takes-drift-2 (united-states)',
     'orphan · movies-wt-proxy-park'."""
     if rec.get("orphan"):
@@ -241,7 +241,7 @@ def _session_transcript(session: str | None) -> str | None:
     return bg_transcript(session) if session else None
 
 
-def bg_resumable(session):
+def bg_resumable(session: str | None) -> bool:
     """True when `session`'s transcript holds a conversation (a user or assistant entry): `claude --resume` finds it."""
     try:
         return has_conversation(transcript_lines(_session_transcript(session), missing_ok=True))
@@ -250,7 +250,7 @@ def bg_resumable(session):
         return False
 
 
-def bg_failure(bid):
+def bg_failure(bid: str | None) -> str:
     """Why claude says a background session failed or is blocked (its job's `detail`, ~/.claude/jobs/<id>/state.json:
     e.g. `source session ... not found`, `Prompt is too long · automatic compaction failed: You've hit your weekly
     limit ...`), '' when it did not or says nothing more than its state: a crash's verdict carries the actual error,
@@ -262,6 +262,6 @@ def bg_failure(bid):
     return "" if detail == job["state"] else detail
 
 
-def bg_final_text(path):
+def bg_final_text(path: str) -> str:
     """The session's last assistant answer (its text blocks), '' when there is none."""
     return last_assistant_text(transcript_lines_quiet(path))

@@ -11,7 +11,7 @@ from agentctl.heldlease import HeldLease
 from agentctl.reddecision import verdict_cut
 import json
 import os
-from typing import Any
+from typing import Any, Iterable, Protocol
 
 
 class FixerLeases:
@@ -124,7 +124,13 @@ class FixerLeases:
                 self.sleep(self.poll)  # wall: waits on and times real processes and threads
 
 
-def fixer_meta_sent(st, leases, meta):
+class MetaStore(Protocol):
+    """What sending a fixer's meta asks of the store (store.Store / RemoteStore, a test's fake): one lease's meta merged."""
+
+    def set_meta(self, name: str, epoch: int, secret: str, meta: dict[str, Any]) -> None: ...
+
+
+def fixer_meta_sent(st: MetaStore, leases: Iterable[tuple[str, int, str]], meta: dict[str, Any]) -> bool:
     """Merge a fixer's meta (worktree, session, pid, log: a resume finds its session by it) into its leases, the store
     keeping only its holder's: True, or False when the store did not answer and the wrapper must send it again."""
     try:

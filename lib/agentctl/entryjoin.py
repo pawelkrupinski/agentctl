@@ -2,6 +2,7 @@
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
 import os
+from typing import Any
 from agentctl.statemachines import change_event
 from agentctl.timefmt import ts
 from agentctl.core import remote
@@ -10,7 +11,7 @@ from agentctl.queueslots import set_change
 from agentctl.redfixes import fixes_of
 from agentctl.waiting import note_waiting, waiting_commits
 from agentctl.waitingcancel import supersede_older_waiting
-from agentctl.ports import InboxSink
+from agentctl.ports import InboxSink, ItemStore, RunsReader
 
 
 # ONE CHANGE, ONE ITEM (2026-11-18 07:15Z: `waiting: 6 — movies-sentry, movies-tg-inapp, flapmem, movies-sentry, ...`
@@ -24,7 +25,8 @@ from agentctl.ports import InboxSink
 QUEUE_ONLY_FIELDS = ("backlog_batch", "batch_alone", "push_alone", "remote_run")  # a check's, not a wait's
 
 
-def queue_join(st, repo, d, e, tree, head, why=None, *, runs, inbox: InboxSink):
+def queue_join(st: ItemStore, repo: str, d: str, e: dict[str, Any], tree: str, head: str, why: str | None = None, *,
+               runs: RunsReader, inbox: InboxSink) -> int:
     """Under the landing lock, main red (or its checks failing only as its base fails, why): the checked change waits
     for green at `head` (ONE CHANGE, ONE ITEM, above); its WAITING note says why."""
     commits = waiting_commits(repo, f"{remote()}/main", head)

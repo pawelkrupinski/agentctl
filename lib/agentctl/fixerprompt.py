@@ -12,7 +12,8 @@ from agentctl.fixertask import fixer_replay_notes
 from agentctl.fixerbrief import fixer_brief
 
 
-def fixer_prompt(u, wt, brief, resume_note=None, owner=None):
+def fixer_prompt(u: dict[str, Any], wt: str, brief: str, resume_note: str | None = None,
+                 owner: dict[str, Any] | None = None) -> str:
     """The fixer's prompt for red u; owner: a family owner's turn ({family, notebook, reds}), whose leases its wrapper
     holds (no claim) and whose session lives on across reds."""
     num = u["run"].get("number")
@@ -64,7 +65,7 @@ WAITS_ON_BRIEF = (" If this red's fix is ANOTHER red's commit that is not on mai
                   "main and verifies this red against the next run containing it -- never a NOT LANDED for such a hold.")
 
 
-def owner_intro(owner):
+def owner_intro(owner: dict[str, Any]) -> str:
     fam = owner["family"]
     reds = "; ".join(owner.get("reds") or [])
     return (f"You are the LONG-LIVED OWNER of the `{fam}` red family: one background session (the owner sees it in "
