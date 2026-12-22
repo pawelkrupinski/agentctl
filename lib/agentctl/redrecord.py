@@ -2,7 +2,7 @@
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
 import re
-from typing import Any
+from typing import Any, overload
 from agentctl.statemachines import is_terminal, machine_state, open_items
 from agentctl.repos import RED_PRIMARY, red_job_names, red_repo_of, red_repo_short
 from agentctl.workflows import LOCAL_FLOW
@@ -76,7 +76,11 @@ def red_closed_of(store: Any, key: str, items: list[dict[str, Any]] | None = Non
     return last
 
 
-def canon_job(job):
+@overload
+def canon_job(job: str) -> str: ...
+@overload
+def canon_job(job: None) -> None: ...
+def canon_job(job: str | None) -> str | None:
     """A job's name as red keys have always spelled it: ci.yml's page tests were `page tests (<engine> / <variant>)` until
     2026-11-01 and are now `page-tests-<engine> (<variant>)`; the new name keys as the old, so an open red keeps its key."""
     import re

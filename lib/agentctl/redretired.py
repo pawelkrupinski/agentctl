@@ -4,10 +4,10 @@
 from agentctl.clock import Clock, epoch_now
 import os
 import re
-from typing import Any
+from typing import Any, Callable
 from agentctl.timefmt import parse_time
 from agentctl.forge import gh_json
-from agentctl.ciruns import CiRuns
+from agentctl.ports import Run, RunsReader
 from agentctl.workflows import fix_workflow_jobs, workflow_triggers
 from agentctl.redknobs import knob_red_stale_days
 
@@ -17,7 +17,7 @@ RETIRE_MAIN_TTL = 60         # s: main's head is read again after this
 RETIRE_FAIL_TTL = 60         # s: an unreadable repo is not asked again before this
 
 
-def _retire_get(key, ttl, f, memo):
+def _retire_get(key: tuple[str, ...], ttl: float | None, f: Callable[[], Any], memo: dict[Any, Any]):
     """f()'s answer, kept in memo (the process's Caches.retired) for ttl s (None: for good)."""
     hit = memo.get(key)
     now = epoch_now()
@@ -30,17 +30,17 @@ def _retire_get(key, ttl, f, memo):
     return v
 
 
-def retire_main(o_r, memo):
+def retire_main(o_r: str, memo: dict[Any, Any]) -> tuple[str, str | None]:
     """(sha, committer date) of main's head."""
-    def read():
+    def read() -> tuple[str, str | None]:
         c = gh_json(o_r, "api", f"repos/{o_r}/commits/main")
         return c["sha"], ((c.get("commit") or {}).get("committer") or {}).get("date")
     return _retire_get(("main", o_r), RETIRE_MAIN_TTL, read, memo)
 
 
-def retire_file(o_r, sha, path, memo):
+def retire_file(o_r: str, sha: str, path: str, memo: dict[Any, Any]):
     """The text of path at sha, or None when it does not exist there."""
-    def read():
+    def read() -> str | None:
         import base64
         try:
             c = gh_json(o_r, "api", f"repos/{o_r}/contents/{path}?ref={sha}")
@@ -63,9 +63,9 @@ def _workflow_listing(o_r: Any, sha: Any) -> Any:
     return ls if isinstance(ls, list) else []
 
 
-def retire_flows(o_r, sha, memo):
+def retire_flows(o_r: str, sha: str, memo: dict[Any, Any]) -> dict[str, tuple[str, str]]:
     """{workflow name: (path, text)} of the workflow files at sha."""
-    def read():
+    def read() -> dict[str, tuple[str, str]]:
         out = {}
         for f in _workflow_listing(o_r, sha):
             p = f.get("path") or ""
@@ -78,16 +78,16 @@ def retire_flows(o_r, sha, memo):
     return _retire_get(("flows", o_r, sha), None, read, memo)
 
 
-def retire_run(o_r, rid, memo):
+def retire_run(o_r: str, rid: int | str, memo: dict[Any, Any]):
     return _retire_get(("run", o_r, str(rid)), None, lambda: gh_json(o_r, "api", f"repos/{o_r}/actions/runs/{rid}"),
                        memo)
 
 
-def retire_jobs(o_r, rid, *, runs):
+def retire_jobs(o_r: str, rid: int | str, *, runs: RunsReader):
     return runs.run_jobs(o_r, rid)
 
 
-def retire_newest(runs: CiRuns, o_r: str, path: str) -> dict[str, Any] | None:
+def retire_newest(runs: RunsReader, o_r: str, path: str) -> dict[str, Any] | None:
     """The newest run on main of the workflow file (its created_at and head_sha), or None: read through `runs`."""
     # listing: the newest run of the file on main; none listed (a file not on main yet) is no newest, the red run itself stands
     listed = runs.main_runs(o_r, os.path.basename(path), 1, fresh_for=600)
@@ -173,7 +173,7 @@ def _job_summary(body: Any) -> Any:
     return job.summary()
 
 
-def retire_jobs_of(text):
+def retire_jobs_of(text: str | None):
     """{job key: {name, matrix (None | "dynamic" | set of its values), steps [(name, if)]}} of a workflow file, by
     indentation (no YAML parser here); None when it cannot be read (no `jobs:`, no job)."""
     jobs = fix_workflow_jobs(text or "")
@@ -182,13 +182,13 @@ def retire_jobs_of(text):
     return {key: _job_summary(body) for key, (body, _nm) in jobs.items()}
 
 
-def _tmpl_re(tmpl):
+def _tmpl_re(tmpl: str):
     """A name template as a regex: each ${{ ... }} matches anything."""
     parts = re.split(r"\$\{\{.*?\}\}", tmpl)
     return re.compile("^" + ".+?".join(re.escape(p) for p in parts) + "$")
 
 
-def _name_match(tmpl, name):
+def _name_match(tmpl: str, name: str):
     if name.endswith("..."):  # GitHub cuts a long job name: its head must fit the template
         head = name[:-3]
         parts = re.split(r"\$\{\{.*?\}\}", tmpl)
@@ -197,7 +197,7 @@ def _name_match(tmpl, name):
     return bool(_tmpl_re(tmpl).match(name))
 
 
-def _row_of(name):
+def _row_of(name: str):
     """(head, [row values]) of a job name `head (v1, v2, ...)`; values None without a row. A cut last value is left out."""
     m = re.match(r"^(.*?) \((.*?)\)?$", name)
     if not m or "(" not in name:
@@ -208,7 +208,7 @@ def _row_of(name):
     return m.group(1), [v for v in vals if v]
 
 
-def _job_has(j, key, name):
+def _job_has(j: dict[str, Any], key: str, name: str):
     """True when current job j (its key) can produce the job name."""
     tmpl = j["name"] or key
     if _name_match(tmpl, name):
@@ -232,7 +232,7 @@ def _ran_gated_step_gone(step: Any, gated: Any, now: Any) -> Any:
     return step.get("conclusion") in ("success", "failure") and n in gated and not any(_name_match(t, n) for t in now)
 
 
-def _step_branch_gone(key, cur, old, steps):
+def _step_branch_gone(key: str, cur: dict[str, dict[str, Any]], old: dict[str, dict[str, Any]] | None, steps: list[dict[str, Any]] | None):
     """A step the run's job ran under an `if:` on its inputs or matrix (the row's branch), gone from the job now."""
     if not old or key not in old or key not in cur:
         return None
@@ -264,7 +264,7 @@ def _matrix_now(cj: Any, key: Any) -> Any:
     return None if "${{" in tmpl else set(_row_of(tmpl)[1] or [])
 
 
-def red_job_retired(name, cur, old, steps=None):
+def red_job_retired(name: str, cur: dict[str, dict[str, Any]], old: dict[str, dict[str, Any]] | None, steps: list[dict[str, Any]] | None = None):
     """Why the job `name` (a run's) is gone from the current workflow `cur`, else None. old: the workflow at the run's
     commit (None when unread). A caller's `x / y` job is judged by its own job x."""
     name = name.split(" / ", 1)[0].strip()
@@ -284,14 +284,14 @@ def red_job_retired(name, cur, old, steps=None):
     return f"its matrix row ({', '.join(vals)}) of job {k} is gone"
 
 
-def _retire_fail(o_r, memo):
+def _retire_fail(o_r: str, memo: dict[Any, Any]):
     memo[("fail", o_r)] = (epoch_now(), True)
 
 
 class RetiredRun:
     """Why a red run's check is retired, a method per stage: its workflow gone or stale, then its failing jobs gone."""
 
-    def __init__(self, o_r: Any, workflow: Any, run: Any, rid: Any, jobs: Any, now: Any, *, runs: CiRuns, clock: Clock, retired: dict[Any, Any]) -> None:
+    def __init__(self, o_r: Any, workflow: Any, run: Any, rid: int | str, jobs: Any, now: Any, *, runs: RunsReader, clock: Clock, retired: dict[Any, Any]) -> None:
         self.runs, self.clock, self.retired = runs, clock, retired
         self.o_r, self.workflow, self.run, self.rid, self.jobs, self.now = o_r, workflow, run, rid, jobs, now
 
@@ -355,7 +355,7 @@ class RetiredRun:
         return whys
 
 
-def red_run_retired(o_r, workflow, run, jobs=None, now=None, *, runs, clock, retired):
+def red_run_retired(o_r: str, workflow: str | None, run: Run | None, jobs: list[str | None] | None = None, now: float | None = None, *, runs: RunsReader, clock: Clock, retired: dict[Any, Any]):
     """Why the red run of `workflow` can never clear -- "check retired at <sha>: ..." or "stale: no run since <date>" --
     else None. jobs: its failing jobs' names (default: the run's failed jobs). Anything unread or unparseable: None."""
     rid = (run or {}).get("databaseId") or (run or {}).get("id")

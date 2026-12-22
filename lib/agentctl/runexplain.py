@@ -241,7 +241,7 @@ class RunExplanation:
             return jl, None
         self.fetched += 1
         was = len(self.unread)
-        ann: list[str] = []
+        ann: list[bool] = []
         whole = job_log_lines(self.o_r, self.rid, j, self.tail, self.unread, ann)
         note = None
         if jl and len(self.unread) > was:  # keyed by a weak line only because the annotations went unread: never cached

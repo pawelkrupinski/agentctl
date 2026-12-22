@@ -5,7 +5,8 @@ import json
 import os
 import re
 import sys
-from typing import Any
+from typing import Any, Iterable, TextIO
+from agentctl.ports import Item, StatsStore, TimeSource
 from agentctl.timefmt import iso_at
 from agentctl.statemachines import is_terminal
 from agentctl.statsrecords import stat_number, landing_records, state_spans, watch_record
@@ -38,7 +39,7 @@ def stats_url():
     return STATS_URL_SERVER if host_role() == "server" else None
 
 
-def stats_post(url, records):
+def stats_post(url: str, records: Iterable[dict[str, Any]]):
     """POST records to VictoriaLogs' JSON-line insert API (historical _time is kept). Raises on a failure."""
     import urllib.request
     body = "\n".join(json.dumps(r, sort_keys=True) for r in records).encode()
@@ -49,7 +50,7 @@ def stats_post(url, records):
         r.read()
 
 
-def stats_query(url, query, start=None, end=None, limit=5000):
+def stats_query(url: str, query: str, start: float | None = None, end: float | None = None, limit: int = 5000) -> list[dict[str, Any]]:
     """A LogsQL query's rows (dicts); raises on a failure."""
     import urllib.parse, urllib.request
     form = {"query": query, "limit": str(limit)}
@@ -63,7 +64,7 @@ def stats_query(url, query, start=None, end=None, limit=5000):
 
 
 # ---------------------------------------------------------------- the pass (the reconciler's `stats` step)
-def item_events(st, typ, iid):
+def item_events(st: StatsStore, typ: str, iid: str):
     """The item's events, in order."""
     if hasattr(st, "item_events"):
         return st.item_events(typ, iid)
@@ -86,7 +87,7 @@ def change_paths(repo: Any, entry: Any, d: Any) -> Any:
     return [p for p in r.stdout.splitlines() if p] if getattr(r, "returncode", 1) == 0 else None
 
 
-def check_runs_of(url, change_id, around):
+def check_runs_of(url: str, change_id: str, around: tuple[float, float]) -> list[dict[str, Any]]:
     """The change's precommit-check runs (source:ci): [{run_id, path_queue_s, path_work_s, wall_s, start, jobs}]."""
     if not re.fullmatch(r"[A-Za-z0-9_-]+", change_id):  # a regexp without metacharacters: no escaping in LogsQL
         return []
@@ -103,11 +104,11 @@ def check_runs_of(url, change_id, around):
     return list(runs.values())
 
 
-def stats_sent(st, name, iid):
+def stats_sent(st: StatsStore, name: str, iid: str):
     return st.meta_get(f"stats:{name}:{iid}") is not None
 
 
-def stats_pass(clock, store, repo=None, d=None, url=None, out=None):
+def stats_pass(clock: TimeSource, store: StatsStore, repo: str | None = None, d: str | None = None, url: str | None = None, out: TextIO | None = None):
     """One pass: the records due (an exit older than STATS_SETTLE, not sent yet), sent; returns how many."""
     url = url or stats_url()
     if not url:
@@ -121,10 +122,11 @@ class StatsPass:
     def __init__(self, clock: Any, st: Any, repo: Any, d: Any, url: Any, out: Any) -> None:
         self.clock, self.st, self.repo, self.url, self.out = clock, st, repo, url, out
         self.t = clock.time()
-        self.since = stat_number(st.meta_get("stats_since"))
-        if self.since is None:
-            self.since = self.t
-            st.meta_set("stats_since", self.since)
+        since = stat_number(st.meta_get("stats_since"))
+        if since is None:
+            since = self.t
+            st.meta_set("stats_since", since)
+        self.since = since
         self.deadline = clock.monotonic() + knob_stats_pass_bound()
         self.entries = {e["id"]: e for e in ChangeRecords(st, d).every()} if d else {}
         self.waits: Any = None
@@ -206,7 +208,7 @@ class StatsPass:
         return [condition_record(it, item_events(self.st, "condition", iid), self.since)]
 
 
-def stats_echo(recs, out=None):
+def stats_echo(recs: list[dict[str, Any]], out: TextIO | None = None):
     """A live record on stdout (the reconciler's journal): `agentctl.<name> {json}`; a backfilled one is not."""
     for r in recs:
         if not r.get("backfill"):
@@ -221,7 +223,7 @@ def _change_waiting_spans(st: Any, c: Any, now: Any) -> Any:
     return [(c["id"], a, b if b is not None else now) for s, a, b, _e in spans if s == "waiting"]
 
 
-def change_waits(st, changes, now):
+def change_waits(st: StatsStore, changes: list[Item], now: float):
     """[(change id, entered waiting, left)] over every change item's events."""
     return [w for c in changes for w in _change_waiting_spans(st, c, now)]
 
@@ -274,7 +276,7 @@ class _GatePass:
         return True
 
 
-def gate_runs_pass(st, url, t, since, cap, out=None):
+def gate_runs_pass(st: StatsStore, url: str, t: float, since: float, cap: int, out: TextIO | None = None):
     """The gate runs the collector has exported (source:ci kind:run on main) and no record names yet: one record each.
     The first passes walk back STATS_GATE_HISTORY in 7-day windows (meta stats_gate_from); then the last 3 days."""
     window = _GatePass(st, url, t, since, out)
@@ -296,11 +298,11 @@ def gate_runs_pass(st, url, t, since, cap, out=None):
     return n
 
 
-def maybe_stats_pass(repo, d, clock, st):
+def maybe_stats_pass(repo: str | None, d: str, clock: TimeSource, st: StatsStore):
     """The reconciler's step: a pass every STATS_EVERY s when there is a store to write to."""
     if not stats_url():
         return 0
-    if clock.time() - float(st.meta_get("stats_at", 0) or 0) < knob_stats_every():
+    if clock.time() - float(st.meta_get("stats_at") or 0) < knob_stats_every():
         return 0
     st.meta_set("stats_at", clock.time())
     n = stats_pass(clock, st, repo, d)

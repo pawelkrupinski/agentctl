@@ -11,6 +11,7 @@ Snapshot = dict[str, Any]  # the CI snapshot (ci_snapshot): branches, runs, gate
 BranchEntry = dict[str, Any]  # one branch run's row of the snapshot's `branches`: run, workflow, branch, owner, red, alive, orphan, ...
 QueueEntry = dict[str, Any]  # a land queue entry (ChangeRecords): id, seq, worktree, branch, head, commits, status, ...
 Item = dict[str, Any]  # a store item row: type, id, state, version, entered_at, deadline, level, data (a dict)
+Observation = dict[str, Any]  # a red's observation (red_obs_of_units): key, workflow, red_kind, jobs, job, run, runs_list, ...
 
 
 class TimeSource(Protocol):
@@ -59,6 +60,40 @@ class ItemStore(Protocol):
     def next_seq(self, key: str) -> int: ...
 
 
+class StoreMeta(Protocol):
+    """What a reader and writer of the store's meta rows take of it (store.Store, RemoteStore, CurrentStore; a test's fake)."""
+
+    def meta_get(self, k: str, default: str | None = None) -> str | None: ...
+
+    def meta_set(self, k: str, v: object) -> None: ...
+
+
+class StoreOffers(Protocol):
+    """What a closer of a store's offers takes of it: one offer closed with its outcome."""
+
+    def close_offer(self, item: str, why: str) -> None: ...
+
+
+class StoreEvents(Protocol):
+    """What a reader of the store's event feed takes of it: the feed after a cursor, and one item's events in order."""
+
+    def events(self, after: int = 0, limit: int = 500) -> list[dict[str, Any]]: ...
+
+    def item_events(self, typ: str, iid: str) -> list[dict[str, Any]]: ...
+
+
+class StatsStore(ItemStore, StoreMeta, StoreEvents, Protocol):
+    """The store a stats pass reads (items and events) and marks its sent records in (meta rows)."""
+
+
+class MetaOffers(StoreMeta, StoreOffers, Protocol):
+    """A store whose meta rows and offers a red's bookkeeping reads, writes and closes."""
+
+
+class RedStore(ItemStore, MetaOffers, Protocol):
+    """The store a red's tick, its observations and its holders read and write: items, meta rows and offers."""
+
+
 class RunsReader(Protocol):
     """What a reader of CI runs takes of the one reader (ciruns.CiRuns): a workflow's runs on main, what was last
     listed, main's newest runs, a run's jobs and a repository's listed runs."""
@@ -98,6 +133,13 @@ class SampledMachine(Protocol):
     def cores(self) -> int: ...
 
     def sample(self) -> tuple[float, float, Any, Any]: ...
+
+
+class CheckRegistry(Protocol):
+    """What a reader of stored probes takes of the registry (conditionregistry.ConditionRegistry, built by cli): the check of a
+    probe's kind, which runs on the probe's args and answers (verdict, text)."""
+
+    def check(self, kind: str) -> Callable[[dict[str, Any]], tuple[Any, str]]: ...
 
 
 class AgentGovernor(Protocol):

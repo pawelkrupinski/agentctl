@@ -4,6 +4,7 @@
 import re
 from typing import Any, Iterator
 from agentctl.procrunner import process_runner
+from agentctl.ports import Job
 from agentctl.timefmt import iso_epoch
 from agentctl.workflows import STEP_TIMED_OUT
 from agentctl.classify import ANSI, LOG_TS, NOISE, NOT_A_FAILURE, RUNNER_LOST_LOG, RUNNER_LOST_MARK, STRONG, WEAK
@@ -57,7 +58,7 @@ def _line_kind(line: Any) -> Any:
     return "weak" if WEAK.search(line) and not NOISE.search(line) else None
 
 
-def relevant_lines(log_text, tail, strong_jobs=None):
+def relevant_lines(log_text: str | None, tail: int, strong_jobs: set[str] | None = None):
     """{job: [last `tail` relevant lines]} from `gh run view --log-failed` output (job<TAB>step<TAB>line).
     Strong markers (*** FAILED, [error], ::error::, assertion, exit code) win; plain fail/error words only when a job
     has none, and never from INFO/DEBUG log lines. strong_jobs, a set: the jobs with a STRONG line are added to it."""
@@ -98,7 +99,7 @@ FLIP_TAKES = re.compile(r": (?=(?:none|[a-z]+:\S+) \[|[a-z]+:\S|\[)")
 FLIP_KEY_MAX = 5  # listings named in a key; more are a stable hash of the whole set
 
 
-def flip_listings(log):
+def flip_listings(log: str) -> list[str]:
     """The sorted set of `cc:venue|title` (lowercased, spaces collapsed) the report of a takes-drift job names: the rows
     under each `## <cc>` header (flips and divergences; never a `KNOWN:` baseline row or a `FIXED,` one)."""
     out, cc = set(), None
@@ -117,7 +118,7 @@ def flip_listings(log):
     return sorted(out)
 
 
-def flip_key_line(listings):
+def flip_key_line(listings: list[str]):
     """The red's key line for a set of flipped listings: the listings themselves, or past FLIP_KEY_MAX a stable hash of
     them (letters only: norm_line reads hex runs and digits as noise)."""
     import hashlib
@@ -143,7 +144,7 @@ def _flag_refused(flag: Any, stderr: Any) -> Any:
     return bool(flag) and "unknown flag" in (stderr or "") and ESCAPE_FLAG in (stderr or "")
 
 
-def fetch_job_log_api(o_r, job_id):
+def fetch_job_log_api(o_r: str, job_id: int | str):
     """A job's whole log through the REST API (`gh run view --log` can hit stream cancels, and truncates: below); raises
     with stderr. gh's escape-sequence refusal is a failed read, never the log (a 99-byte "log", 2026-11-19)."""
     env = forge_env(o_r)
@@ -159,7 +160,7 @@ def fetch_job_log_api(o_r, job_id):
                         or [f"exit {r.returncode}"])[-1][:200])
 
 
-def drift_key(o_r, job, first_line):
+def drift_key(o_r: str, job: Job, first_line: str | None):
     """(key line, note) of a failed takes-drift job: the flipped listings' key line, or (None, why) when the job is no
     drift row, or its log was not read ("LOG UNREADABLE": never cached, read again) or names no listing (fallback)."""
     if not (job.get("databaseId") and first_line and DRIFT_LINE.search(first_line)):
@@ -174,7 +175,7 @@ def drift_key(o_r, job, first_line):
     return flip_key_line(found), None
 
 
-def raw_tails(log_text, n=3):
+def raw_tails(log_text: str, n: int = 3) -> dict[str, tuple[int, list[str]]]:
     """{job: (line count, last n cleaned lines)} of a --log-failed output."""
     out = {}
     for raw in log_text.splitlines():
@@ -186,7 +187,7 @@ def raw_tails(log_text, n=3):
     return out
 
 
-def read_log(o_r, *args):
+def read_log(o_r: str, *args: str):
     """A log gh serves, read twice at most. A read it failed (the ci-runner actions API resetting or refusing
     the connection under load) raises with its stderr: never an empty log, which ci-why read as a 0-length one, INFRA
     (convergence #2473, run 3656: the takes-drift rows' flip failures handed to a diagnose-only fixer)."""
@@ -198,7 +199,7 @@ def read_log(o_r, *args):
     raise RuntimeError((r.stderr.strip().splitlines() or [f"exit {r.returncode}"])[-1][:200])
 
 
-def fetch_failed_log(o_r, run_id, attempt=None):
+def fetch_failed_log(o_r: str, run_id: int | str, attempt: int | None = None):
     return read_log(o_r, str(run_id), "--log-failed", *(["--attempt", str(attempt)] if attempt else []))
 
 
@@ -213,7 +214,7 @@ UNMAPPED_STEP = "UNKNOWN STEP"
 STEP_TS = re.compile(r"^\ufeff?(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d)")
 
 
-def failed_steps(job):
+def failed_steps(job: Job | None) -> list[dict[str, Any]]:
     return [s for s in (job or {}).get("steps") or [] if s.get("conclusion") in ("failure", "timed_out")]
 
 
@@ -222,7 +223,7 @@ def _step_windows(steps: Any) -> Any:
             for s in steps if s.get("startedAt") and s.get("completedAt")]
 
 
-def step_window_lines(log, steps):
+def step_window_lines(log: str | None, steps: list[dict[str, Any]]) -> list[tuple[str, str]]:
     """The lines of a REST job log (`<ts> <line>`) inside the windows of `steps` (startedAt..completedAt, to the
     second): [(step name, line)]; a line with no timestamp goes with the line before it. [] when no step has times."""
     wins = _step_windows(steps)
@@ -238,7 +239,7 @@ def step_window_lines(log, steps):
     return out
 
 
-def log_last_ts(log):
+def log_last_ts(log: str | None):
     return next((m.group(1) for m in (STEP_TS.match(l) for l in reversed((log or "").splitlines())) if m), None)
 
 
@@ -308,13 +309,13 @@ class _FailedLog:
             self.notes.append(note)
 
 
-def failed_jobs_log(o_r, run_id, jobs, attempt=None, notes=None):
+def failed_jobs_log(o_r: str, run_id: int | str, jobs: list[Job], attempt: int | None = None, notes: list[str] | None = None):
     """The --log-failed text of a run's failed `jobs`, every job gh could not map (its lines all UNKNOWN STEP, or
     none) read through REST instead (above). notes, a list: each job's shortfall is appended."""
     by_job, gh_err = _failed_log_by_job(o_r, run_id, attempt)
     log = _FailedLog(o_r, notes, gh_err is None)
     for j in jobs:
-        log.add(j, by_job.pop(j.get("name"), []))
+        log.add(j, by_job.pop(j.get("name", ""), []))
     for rest in by_job.values():
         log.out += rest
     if not log.read_any and gh_err is not None:
@@ -322,7 +323,7 @@ def failed_jobs_log(o_r, run_id, jobs, attempt=None, notes=None):
     return "\n".join(log.out) + ("\n" if log.out else "")
 
 
-def fetch_job_log(o_r, run_id, job_id):
+def fetch_job_log(o_r: str, run_id: int | str, job_id: int | str):
     """A job's whole log: REST's (complete), else gh's run-zip read (cut at ~2 MB, see above)."""
     try:
         return fetch_job_log_api(o_r, job_id)
@@ -343,14 +344,13 @@ def _annotation_lines(clean: Any, tail: Any) -> Any:
     return (timed[-1:] + [n for n in notes if n not in timed])[:tail]
 
 
-def job_log_lines(o_r, run_id, job, tail, unread=None, annotated=None):
+def job_log_lines(o_r: str, run_id: int | str, job: Job | str, tail: int, unread: list[str] | None = None, annotated: list[bool] | None = None) -> list[str]:
     """Relevant lines from a job's WHOLE log. The per-step slices (what --log-failed prints) are shifted by a
     few lines from the stored log, so a failed step's slice can hold only its neighbours' checkout/cache lines while
     its `::error` annotation and output sit just past it (run 1988, takes (united-kingdom)). `::error` annotations
     first, else the strong/weak markers. `unread`, a list: a failed read's error is appended to it. `annotated`, a
     list: True is appended when the lines are the job's annotations (or its step timeout), False otherwise."""
-    jid = job.get("databaseId") if isinstance(job, dict) else None
-    if not jid:
+    if not isinstance(job, dict) or not (jid := job.get("databaseId")):
         return []
     try:
         log = fetch_job_log(o_r, run_id, jid)
@@ -368,7 +368,7 @@ def job_log_lines(o_r, run_id, job, tail, unread=None, annotated=None):
     return relevant_lines("\n".join(f"{name}\t-\t{l}" for l in clean), tail).get(name, [])
 
 
-def choose_job_lines(slice_lines, slice_strong, whole, whole_annotated):
+def choose_job_lines(slice_lines: list[str], slice_strong: bool, whole: list[str], whole_annotated: bool):
     """A failed job's lines -- its red's KEY is the first. A STRONG line in the failed step's slice wins; else the job's
     own `::error` annotations (read from its whole log); else the slice's WEAK lines; else the whole log's. One failure,
     three reds (Verify scrape recording, GermanyConvergenceSpec serving Bambi '(1989)' as a B-Movie): the slice's weak
@@ -385,11 +385,10 @@ def choose_job_lines(slice_lines, slice_strong, whole, whole_annotated):
 HOOK_BLOCK = re.compile(r"blocked by:|pre-push\S* .*FAILED|\u2717|\u2716|^\s*(FAIL\b|\u2500\u2500 FAIL)|\bexpected:|\bactual:")
 
 
-def hook_lines(o_r, run_id, job, tail):
+def hook_lines(o_r: str, run_id: int | str, job: Job | str, tail: int) -> list[str]:
     """A precommit-check run's own verdict: the hook's `blocked by:` line and the failing checks' lines (its `FAIL`
     headers, `✗` rows, expected/actual), not the last lines of a passing subtest further down the log."""
-    jid = job.get("databaseId") if isinstance(job, dict) else None
-    if not jid:
+    if not isinstance(job, dict) or not (jid := job.get("databaseId")):
         return []
     try:
         log = fetch_job_log(o_r, run_id, jid)

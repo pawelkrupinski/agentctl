@@ -7,7 +7,7 @@ import re
 import signal
 import subprocess
 import time
-from typing import Any, TypedDict
+from typing import Any, Callable, TypedDict
 from agentctl.procrunner import process_runner
 from agentctl.queueknobs import knob_land_stall_min, knob_push_stall_secs, knob_push_wall_min
 from agentctl.fixerknobs import knob_stall_cpu_seconds
@@ -60,8 +60,8 @@ def stall_clock():
     return time.monotonic()  # wall: waits on and times real processes and threads
 
 
-def run_watched(argv, cwd, env, log_path, step, stall = None, sampler = None, cpu = None, clock = None, wall = None,
-                quiet_ok: bool = False, hook_stall = None, hooks = None):
+def run_watched(argv: list[str], cwd: str, env: dict[str, str] | None, log_path: str, step: str, stall: float | None = None, sampler: Callable[[], None] | None = None, cpu: Callable[[int], float] | None = None, clock: Callable[[], float] | None = None, wall: float | None = None,
+                quiet_ok: bool = False, hook_stall: float | None = None, hooks: Callable[[int], bool] | None = None):
     """Run argv (its own process group, stdin closed), its output into a file beside log_path. (returncode, output);
     returncode None when it STALLED: no output and no CPU in its process group for `stall` seconds, after which the
     group is ended. Waits with Popen.wait, never a sleep. `cpu` (pgid -> CPU seconds) and `clock` are the samples the
@@ -95,7 +95,7 @@ def run_watched(argv, cwd, env, log_path, step, stall = None, sampler = None, cp
 STALL_LINE = "agentctl: ended, "  # run_watched's last output line of a run it ended: STALL_LINE + why
 
 
-def stall_reason(output):
+def stall_reason(output: str | None):
     """Why run_watched ended a run (its output's STALL_LINE), or None."""
     for line in reversed((output or "").splitlines()):
         if line.startswith(STALL_LINE):
@@ -106,7 +106,7 @@ def stall_reason(output):
 HOOK_COMMAND = re.compile(r"(^|[\s/])hooks/pre-push(\s|$)")
 
 
-def group_runs_hook(pgid) -> bool:
+def group_runs_hook(pgid: int) -> bool:
     """Whether a live process of group `pgid` is a git pre-push hook (`.../hooks/pre-push <remote> <url>`)."""
     return any(r.pgid == int(pgid) and HOOK_COMMAND.search(r.args) for r in ps_rows(("pgid", "command")))
 
@@ -127,7 +127,7 @@ def _group_gone_on(p: Any, sig: Any) -> Any:
     return False
 
 
-def _end_group(p) -> None:
+def _end_group(p: subprocess.Popen[Any]) -> None:
     """SIGTERM, then SIGKILL, the step's process group. macOS answers EPERM for a group whose members have all exited
     but are not reaped yet (2026-11-22: a quiet step ending as its watch ended it, at load 290): the step is over then;
     a live leader it refuses is signalled alone."""
@@ -168,7 +168,7 @@ def poll_verdict(lease_why: Any, stalled: Any, bound: Any, in_hook: Any, waited:
     return None
 
 
-def _exited_within(p, seconds) -> bool:
+def _exited_within(p: subprocess.Popen[Any], seconds: float) -> bool:
     """Whether the process exited within `seconds`."""
     try:
         p.wait(timeout=seconds)
@@ -177,12 +177,12 @@ def _exited_within(p, seconds) -> bool:
         return False
 
 
-def _in_hook(hook_stall, hooks, pid):
+def _in_hook(hook_stall: float | None, hooks: Callable[[int], bool], pid: int):
     """Whether the group is in the pre-push hook (only judged when a hook bound is set)."""
     return hook_stall is not None and hooks(pid)
 
 
-def _judged_end(p, why, step):
+def _judged_end(p: subprocess.Popen[Any], why: str, step: str):
     """Ends the group on the verdict `why` (and returns it) -- unless it exited while it was judged (a late wakeup under
     load): its own end, None."""
     if p.poll() is not None:
@@ -192,7 +192,7 @@ def _judged_end(p, why, step):
     return why
 
 
-def _watch_group(p, out_path, step, stall, sampler, cpu_of, clock, wall, quiet_ok: bool = False, hook_stall = None, hooks = None):
+def _watch_group(p: subprocess.Popen[Any], out_path: str, step: str, stall: float, sampler: Callable[[], None] | None, cpu_of: Callable[[int], float], clock: Callable[[], float], wall: float | None, quiet_ok: bool = False, hook_stall: float | None = None, hooks: Callable[[int], bool] = group_runs_hook):
     """run_watched's wait: why it ended the group (it stalled, lost a lease, passed its wall bound), or None when the
     group exited by itself."""
     seen, polls, in_hook = GroupProgress(clock()), 0, False
@@ -252,7 +252,7 @@ def push_bounds() -> PushBounds:
                       hook_stall=knob_land_stall_min() * 60)
 
 
-def push_argv(remote, src, dst: str = "main"):
+def push_argv(remote: str, src: str, dst: str = "main"):
     argv = ["git", "push", remote, f"{src}:refs/heads/{dst}"]
     assert not any(a in ("--no-verify", "-n", "--force", "-f") or a.startswith("--force") for a in argv)
     return argv

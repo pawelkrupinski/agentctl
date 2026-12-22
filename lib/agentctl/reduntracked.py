@@ -2,14 +2,14 @@
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
 import json
-from typing import Any
+from typing import Any, Collection
 from agentctl.answer import Answer
 from agentctl.statemachines import is_terminal
 from agentctl.redknobs import knob_ever_green_recheck
 from agentctl.core import attempt, print_error
 from agentctl.gating import main_workflow_files
 from agentctl.redrepos import red_is_other
-from agentctl.ciruns import CiRuns
+from agentctl.ports import Item, Job, MetaOffers, Observation, Run, RunsReader, StoreMeta, TimeSource
 from agentctl.ciwhy import decided_runs, registry_name
 from agentctl.redrecord import canon_job, red_obs_for
 from agentctl.red import red_move, red_stop_holder
@@ -48,7 +48,7 @@ UNTRACKED_KINDS = ("gate", "outside", "stuck-run", "predicts")
 _UNREAD: dict[str, Any] = {}  # newest_green_main raised: the answer is unknown, not 'never green'
 
 
-def ever_green_record(store):
+def ever_green_record(store: StoreMeta) -> dict[str, Any]:
     try:
         v = json.loads(store.meta_get(EVER_GREEN_META) or "{}")
         return v if isinstance(v, dict) else {}
@@ -56,7 +56,7 @@ def ever_green_record(store):
         return {}
 
 
-def ever_green_note(store, o_r, workflow, run_id, jobs=()):
+def ever_green_note(store: MetaOffers, o_r: str, workflow: str, run_id: int | None, jobs: Collection[str] = ()) -> None:
     """Records workflow (and its green jobs) as green once, in the store; only a change is written."""
     rec = ever_green_record(store)
     mine = rec.setdefault(o_r, {})
@@ -70,16 +70,17 @@ def ever_green_note(store, o_r, workflow, run_id, jobs=()):
     store.meta_set(EVER_GREEN_META, json.dumps(rec, sort_keys=True))
 
 
-def green_job_names(jobs):
-    return sorted({canon_job(j.get("name")) for j in jobs or [] if j.get("conclusion") == "success" and j.get("name")})
+def green_job_names(jobs: list[Job] | None):
+    names: list[str] = [j["name"] for j in jobs or [] if j.get("conclusion") == "success" and j.get("name")]
+    return sorted({canon_job(name) for name in names})
 
 
-def job_matches(name, job):
+def job_matches(name: str, job: str):
     a, b = canon_job(name), canon_job(job)
     return a == b or registry_name(a) == registry_name(b) and " / " not in b
 
 
-def decided_run_jobs(o_r, rid, *, runs):
+def decided_run_jobs(o_r: str, rid: int | None, *, runs: RunsReader):
     return runs.run_jobs(o_r, rid)
 
 
@@ -88,7 +89,7 @@ def _main_wfile(o_r: str, workflow: str) -> str:
     return main_workflow_files(o_r).get(workflow, workflow) if not red_is_other(o_r) else workflow
 
 
-def newest_green_main(o_r, workflow, *, runs):
+def newest_green_main(o_r: str, workflow: str, *, runs: RunsReader):
     """The newest green run of workflow on main from GitHub (its file when main names it), or None."""
     wfile = _main_wfile(o_r, workflow)
     # listing: GitHub's own success filter; [] is 'never green' only from this complete filtered answer
@@ -101,7 +102,7 @@ def _completed_green(runs: Any) -> Any:
     return next((r for r in runs or [] if r.get("status") == "completed" and r.get("conclusion") == "success"), None)
 
 
-def workflow_ever_green(store, o_r, workflow, runs, now_: float, *, ci_runs, clock, never_green_at):
+def workflow_ever_green(store: MetaOffers, o_r: str, workflow: str, runs: list[Run], now_: float, *, ci_runs: RunsReader, clock: TimeSource, never_green_at: dict[tuple[str, ...], float]):
     """YES when workflow has had a green run on main, NO when GitHub says it never had, UNKNOWN when unread."""
     t = now_
     if workflow in (ever_green_record(store).get(o_r) or {}).get("flows", {}):
@@ -131,7 +132,7 @@ def _has_success(runs: list[Any]) -> bool:
     return any(r.get("conclusion") == "success" for r in runs)
 
 
-def _job_candidate_runs(o_r: Any, workflow: Any, runs: Any, *, ci_runs: CiRuns) -> list[Any]:
+def _job_candidate_runs(o_r: Any, workflow: Any, runs: Any, *, ci_runs: RunsReader) -> list[Any]:
     """The runs whose jobs are read for a job's green: the decided ones, green first (EVER_GREEN_JOB_RUNS of them), led
     by the newest green run on main when none of them is green."""
     cands = sorted(decided_runs(runs), key=lambda r: r.get("conclusion") != "success")[:EVER_GREEN_JOB_RUNS]
@@ -141,7 +142,7 @@ def _job_candidate_runs(o_r: Any, workflow: Any, runs: Any, *, ci_runs: CiRuns) 
     return cands
 
 
-def _job_green_in_runs(store: Any, o_r: Any, workflow: Any, job: Any, cands: list[Any], *, ci_runs: CiRuns) -> Answer:
+def _job_green_in_runs(store: Any, o_r: Any, workflow: Any, job: Any, cands: list[Any], *, ci_runs: RunsReader) -> Answer:
     """YES when a run of cands has job green (every green job found is noted), UNKNOWN when a green run could not be read
     (its jobs may hold this one), NO when none of them has it."""
     for r in cands:
@@ -160,7 +161,7 @@ def _job_green_in_runs(store: Any, o_r: Any, workflow: Any, job: Any, cands: lis
     return Answer.NO
 
 
-def _job_green_in_history(store: Any, o_r: Any, workflow: Any, job: Any, read: list[Any], *, ci_runs: CiRuns) -> Answer:
+def _job_green_in_history(store: Any, o_r: Any, workflow: Any, job: Any, read: list[Any], *, ci_runs: RunsReader) -> Answer:
     """The look back: YES when a green run of workflow on main beyond `read` (the runs already read) has job green,
     UNKNOWN when the listing or a green run's jobs could not be read, NO when none of the bounded history has it."""
     try:
@@ -173,13 +174,13 @@ def _job_green_in_history(store: Any, o_r: Any, workflow: Any, job: Any, read: l
     return _job_green_in_runs(store, o_r, workflow, job, older[:EVER_GREEN_LOOKBACK_READS], ci_runs=ci_runs)
 
 
-def _job_green_in_window_or_history(store: Any, o_r: Any, workflow: Any, job: Any, cands: list[Any], *, ci_runs: CiRuns) -> Answer:
+def _job_green_in_window_or_history(store: Any, o_r: Any, workflow: Any, job: Any, cands: list[Any], *, ci_runs: RunsReader) -> Answer:
     """_job_green_in_runs over the window's candidates, then, when they hold no green of the job, over the look back."""
     seen = _job_green_in_runs(store, o_r, workflow, job, cands, ci_runs=ci_runs)
     return _job_green_in_history(store, o_r, workflow, job, cands, ci_runs=ci_runs) if seen is Answer.NO else seen
 
 
-def job_ever_green(store, o_r, workflow, job, runs, now_: float, *, ci_runs, clock, never_green_at):
+def job_ever_green(store: MetaOffers, o_r: str, workflow: str, job: str, runs: list[Run], now_: float, *, ci_runs: RunsReader, clock: TimeSource, never_green_at: dict[tuple[str, ...], float]):
     """YES when job of (ever green) workflow concluded success in a run on main; NO when it did in none of the runs
     read -- the snapshot's window, then the bounded look back through the workflow's green runs (a skipped job there is
     no evidence) --, every green one read; UNKNOWN (tracked) otherwise."""
@@ -198,7 +199,7 @@ def job_ever_green(store, o_r, workflow, job, runs, now_: float, *, ci_runs, clo
     return seen
 
 
-def _never_green_jobs(store: Any, o_r: Any, ob: Any, wf: Any, runs: Any, now_: Any, *, ci_runs: CiRuns, clock: Any, never_green_at: dict[Any, Any]) -> Any:
+def _never_green_jobs(store: Any, o_r: Any, ob: Any, wf: Any, runs: Any, now_: Any, *, ci_runs: RunsReader, clock: Any, never_green_at: dict[Any, Any]) -> Any:
     """Why a gate or outside red is untracked when every one of its jobs never passed on main, or None."""
     jobs = [j for j in ob.get("jobs") or [ob.get("job")] if j and j not in ("?", "infra", "stuck")]
     if jobs and all(job_ever_green(store, o_r, wf, j, runs, now_, ci_runs=ci_runs, clock=clock, never_green_at=never_green_at) is Answer.NO for j in jobs):
@@ -206,7 +207,7 @@ def _never_green_jobs(store: Any, o_r: Any, ob: Any, wf: Any, runs: Any, now_: A
     return None
 
 
-def red_never_green(store, o_r, ob, now_: float, *, ci_runs, clock, never_green_at):
+def red_never_green(store: MetaOffers, o_r: str, ob: Observation, now_: float, *, ci_runs: RunsReader, clock: TimeSource, never_green_at: dict[tuple[str, ...], float]):
     """Why observation ob is untracked ("never green: ..."), or None (tracked). Its workflow never green on main; or, a
     gate or outside red, every one of its jobs never green there."""
     if ob.get("red_kind") not in UNTRACKED_KINDS or not ob.get("workflow"):
@@ -220,7 +221,7 @@ def red_never_green(store, o_r, ob, now_: float, *, ci_runs, clock, never_green_
     return _never_green_jobs(store, o_r, ob, wf, runs, now_, ci_runs=ci_runs, clock=clock, never_green_at=never_green_at)
 
 
-def red_split_untracked(store, o_r, obs, now_: float, *, ci_runs, clock, never_green_at):
+def red_split_untracked(store: MetaOffers, o_r: str, obs: dict[str, Observation], now_: float, *, ci_runs: RunsReader, clock: TimeSource, never_green_at: dict[tuple[str, ...], float]) -> tuple[dict[str, Observation], dict[str, tuple[Observation, str]]]:
     """(tracked obs, {key: (ob, why)} untracked): the observations of checks never green on main set apart."""
     tracked, untracked = {}, {}
     for key, ob in (obs or {}).items():
@@ -236,7 +237,7 @@ def red_split_untracked(store, o_r, obs, now_: float, *, ci_runs, clock, never_g
     return tracked, untracked
 
 
-def red_note_untracked(store, o_r, untracked):
+def red_note_untracked(store: MetaOffers, o_r: str, untracked: dict[str, tuple[Observation, str]]):
     """The untracked reds of o_r kept in the store (meta UNTRACKED_META) for red status -v; written only on a change."""
     try:
         cur = json.loads(store.meta_get(UNTRACKED_META) or "{}")
@@ -255,7 +256,7 @@ def red_note_untracked(store, o_r, untracked):
     store.meta_set(UNTRACKED_META, json.dumps(cur, sort_keys=True))
 
 
-def red_untracked_list(store):
+def red_untracked_list(store: StoreMeta) -> list[tuple[str, dict[str, Any]]]:
     """[(repo, row)] of every untracked red (red_note_untracked's)."""
     try:
         cur = json.loads(store.meta_get(UNTRACKED_META) or "{}")
@@ -264,7 +265,7 @@ def red_untracked_list(store):
     return [(o_r, r) for o_r, rows in sorted((cur or {}).items()) for r in rows or []]
 
 
-def red_untracked_runs(store, o_r, units, *, ci_runs, clock, never_green_at):
+def red_untracked_runs(store: MetaOffers, o_r: str, units: list[Any], *, ci_runs: RunsReader, clock: TimeSource, never_green_at: dict[tuple[str, ...], float]) -> dict[tuple[str, int | None], str]:
     """{(workflow, run id): why} of the runs whose every red is untracked (ci-why and the status line leave them out)."""
     obs = red_obs_for(o_r, red_obs_of_units(units))
     _tracked, untracked = red_split_untracked(store, o_r, obs, clock.time(), ci_runs=ci_runs, clock=clock, never_green_at=never_green_at)
@@ -275,7 +276,7 @@ def red_untracked_runs(store, o_r, units, *, ci_runs, clock, never_green_at):
     return {k: whys[0] for k, whys in runs.items() if all(whys)}
 
 
-def red_active_untracked(store, o_r, it, untracked, obs, now_: float, *, ci_runs, clock, never_green_at):
+def red_active_untracked(store: MetaOffers, o_r: str, it: Item, untracked: dict[str, tuple[Observation, str]], obs: dict[str, Observation] | None, now_: float, *, ci_runs: RunsReader, clock: TimeSource, never_green_at: dict[tuple[str, ...], float]):
     """Why an open red is untracked now (its observation is, or its workflow/jobs were never green on main), else None.
     Only on a read observation (obs not None): an unknown never closes a red."""
     if obs is None or is_terminal("red", it["state"]):
@@ -294,7 +295,7 @@ def red_active_untracked(store, o_r, it, untracked, obs, now_: float, *, ci_runs
         return None
 
 
-def red_untrack(store, it, why):
+def red_untrack(store: MetaOffers, it: Item, why: str):
     """An open red of a check never green on main, closed quietly: its offer closed, its holder told to stop, no inbox
     line (the owner: no alert until it is green once)."""
     store.close_offer(f"red:{it['id']}", "cleared")

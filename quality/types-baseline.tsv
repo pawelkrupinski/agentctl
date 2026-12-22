@@ -4,8 +4,8 @@
 #   pyright-errors  <key>, its annotation debt: missing or unknown parameter types, bare generics. Only falls.
 #   pyright-other  <key>, every other error rule: kept at zero, so no row is ever written
 # A row may only fall (update records it, no trailer); `Typing:` admits a `pyright-errors` row added or raised, never a `pyright-other` one; no exceptions row admits either kind.
-limit	pyright-other	0
 limit	pyright-errors	0
+limit	pyright-other	0
 pyright-errors	govusage	29
 pyright-errors	govwait	4
 pyright-errors	hostsleep	6
@@ -18,7 +18,6 @@ pyright-errors	invariantmachine	3
 pyright-errors	invariantw1	5
 pyright-errors	invariantw2	1
 pyright-errors	issues	25
-pyright-errors	joblog	92
 pyright-errors	jvmreap	4
 pyright-errors	landbaseline	18
 pyright-errors	landbeat	6
@@ -36,7 +35,6 @@ pyright-errors	landnetwork	24
 pyright-errors	landnotlanded	26
 pyright-errors	landprecheck	28
 pyright-errors	landrefusals	2
-pyright-errors	landrun	73
 pyright-errors	landspawn	6
 pyright-errors	landstash	6
 pyright-errors	landsteps	20
@@ -76,7 +74,6 @@ pyright-errors	ownerturnprompt	16
 pyright-errors	ownerworktree	13
 pyright-errors	park	32
 pyright-errors	policy	23
-pyright-errors	prepushcheck	85
 pyright-errors	pressure	7
 pyright-errors	processorloop	4
 pyright-errors	queue	42
@@ -84,7 +81,6 @@ pyright-errors	queuebatchfirst	21
 pyright-errors	queuechangewaits	12
 pyright-errors	queueenter	38
 pyright-errors	queuefollow	59
-pyright-errors	queuerecheck	106
 pyright-errors	queueslots	54
 pyright-errors	queuesubmit	22
 pyright-errors	queueuntil	15
@@ -135,10 +131,9 @@ pyright-errors	redprobe	18
 pyright-errors	redprobechecks	16
 pyright-errors	redqueuefamily	3
 pyright-errors	redquotawaits	12
-pyright-errors	redrecord	24
+pyright-errors	redrecord	21
 pyright-errors	redrekey	12
 pyright-errors	redrepos	24
-pyright-errors	redretired	99
 pyright-errors	redrevert	8
 pyright-errors	redseen	16
 pyright-errors	redspawn	14
@@ -149,7 +144,6 @@ pyright-errors	redtickrun	110
 pyright-errors	redunblock	9
 pyright-errors	redunits	40
 pyright-errors	redunkicked	33
-pyright-errors	reduntracked	135
 pyright-errors	redvault	16
 pyright-errors	redvaultask	2
 pyright-errors	redverifyslot	62
@@ -172,7 +166,6 @@ pyright-errors	serverreportsteps	5
 pyright-errors	sessionpaths	17
 pyright-errors	statefile	5
 pyright-errors	statemachines	13
-pyright-errors	stats	75
 pyright-errors	status	23
 pyright-errors	statusendpoint	14
 pyright-errors	statusfixers	2

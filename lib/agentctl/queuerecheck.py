@@ -1,10 +1,12 @@
 # agentctl, part `queuerecheck`: what a recheck runs: out of the build's reach, minimal rechecks, per-file lints, one side compiled against the other.
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
+import argparse
 import os
 import subprocess
-from typing import Any
+from typing import Any, Collection
 from agentctl.procrunner import process_runner
+from agentctl.ports import QueueEntry
 from agentctl.core import print_error, git
 from agentctl.repos import batching, precheck_hook
 from agentctl.buildview import BUILD_VIEW_PATHS, build_view_change, read_build
@@ -40,7 +42,7 @@ def _build_files(tree: Any, tip: Any) -> Any:
                                              if f.endswith(".sbt")]
 
 
-def out_of_build_reach(tree, tip, paths):
+def out_of_build_reach(tree: str, tip: str, paths: list[str]):
     """Whether no path of the change is one the sbt build compiles or reads at tip (OUT OF THE BUILD'S REACH); False when
     the build cannot be read."""
     b = read_build(tree, tip)
@@ -97,7 +99,7 @@ def _deleted_read(tree: Any, base: Any, moved: Any, tip: Any, landed_paths: Any,
     return None
 
 
-def recheck_reason(tree, base, moved, tip, change_paths, full_tip=None):
+def recheck_reason(tree: str, base: str, moved: str, tip: str, change_paths: list[str], full_tip: str | None = None):
     """(commits main moved by, why the change must be FULLY checked again or None) -- THE RULE (queue.py), of what landed in
     base..moved against the change's paths (moved..tip, the rebased change; tree checked out at tip). full_tip: the tip
     the full check passed, for SELECTION-AWARE."""
@@ -143,7 +145,7 @@ PER_FILE_MODE = "--per-file-lints"
 PER_FILE_CHECKS = frozenset({"shellcheck", "actionlint", "eslint"})
 
 
-def hook_text_modes(hook, flags=(PER_FILE_MODE,)):
+def hook_text_modes(hook: str | None, flags: tuple[str, ...] = (PER_FILE_MODE,)) -> list[str]:
     """The flags the hook (a path) answers, of flags: a flag is never asked unless the hook has it."""
     try:
         with open(hook or "") as f:
@@ -153,12 +155,12 @@ def hook_text_modes(hook, flags=(PER_FILE_MODE,)):
     return [m for m in flags if f"{m})" in text]
 
 
-def hook_modes(hook):
+def hook_modes(hook: str | None) -> list[str]:
     """The dry-run modes of READ_MODES the hook (a path) answers."""
     return hook_text_modes(hook, READ_MODES)
 
 
-def compiled_path(path):
+def compiled_path(path: str):
     """Whether sbt compiles path or builds with it: a source file, or the build (a root *.sbt, project/)."""
     return path.endswith((".scala", ".java", ".sbt")) or path.startswith("project/")
 
@@ -172,7 +174,7 @@ def _config_word(parts: Any) -> str:
     return f"{parts[0]}/{config}/compile"
 
 
-def own_configs(plan, paths):
+def own_configs(plan: Collection[str], paths: list[str]) -> set[str]:
     """The configs of a compile plan (`<module>/<Config>/compile` words) standing for the paths' OWN code, as compiled:
     `<module>/src/test|it|page/` its config; `src/main/` (and fixtures) its module's Test config, which compiles main
     with it. A compiled path under no module of the plan (the build, project/) is every config of it; a config the plan
@@ -199,7 +201,7 @@ def own_configs(plan, paths):
 # web/Test/compile, which compiles a web change; worker's plan holds none of web's; a repochecks spec's plan holds
 # worker/It/compile (worker's integration specs compile against repochecks' specs), which a worker/src/main change is
 # not compiled in alone (worker/Test/compile stands for it, and the spec's plan does not hold it).
-def compile_meets(hook, tree, mine, theirs):
+def compile_meets(hook: str | None, tree: str, mine: list[str], theirs: list[str]):
     """The configs where one side's code is compiled against the other's, as words; None when a plan is unreadable."""
     a, b = hook_query(hook, tree, "--compile-plan", mine), hook_query(hook, tree, "--compile-plan", theirs)
     if a is None or b is None:
@@ -208,7 +210,7 @@ def compile_meets(hook, tree, mine, theirs):
     return (a & own_configs(b, theirs)) | (b & own_configs(a, mine))
 
 
-def check_reads(hook, tree, mode, paths, standing, per_file):
+def check_reads(hook: str | None, tree: str, mode: str, paths: list[str], standing: set[str], per_file: frozenset[str]) -> set[str] | None:
     """The checks of one dry-run mode that paths select, as words (MINIMAL RECHECKS); None when unreadable."""
     out = hook_query(hook, tree, mode, paths)
     if out is None:
@@ -282,7 +284,7 @@ class OverlapRead:
         return _reads_main(mode, both)
 
 
-def read_overlap(tree, landed_paths, change_paths):
+def read_overlap(tree: str, landed_paths: list[str], change_paths: list[str]):
     """Why the change's checks must run again over what main changed meanwhile (landed_paths): a check both sides'
     paths select, in words -- or None when none is (its verdict is kept). MINIMAL RECHECKS, above; tree is checked out
     at the rebased tip."""
@@ -303,10 +305,10 @@ def read_overlap(tree, landed_paths, change_paths):
     return None
 
 
-def own_diff_changed(tree, base, tip, moved, new_head):
+def own_diff_changed(tree: str, base: str, tip: str, moved: str, new_head: str):
     """Whether rebasing the change (base..tip) onto moved (moved..new_head) changed its own diff: their patch ids
     differ (MINIMAL RECHECKS: a generated row merged, a three-way pick). True when either cannot be read."""
-    def pid(a, b):
+    def pid(a: str, b: str):
         diff = git(tree, "diff", "--no-renames", "--binary", a, b, check=False)
         if diff.returncode != 0:
             return None
@@ -324,14 +326,14 @@ def own_diff_changed(tree, base, tip, moved, new_head):
 RECHECK_LOG_MAX = 12  # the rounds and kept verdicts a change keeps (`land status <id>` prints them)
 
 
-def recheck_logged(e, kind, why, main, at):
+def recheck_logged(e: QueueEntry, kind: str, why: object, main: str | None, at: float):
     """e's recheck log with one more decision: a `full` round, a `verify` round or a `kept` verdict, why, on which
     main, at `at`."""
     return (list(e.get("rechecks") or [])[-(RECHECK_LOG_MAX - 1):]
             + [{"at": int(at), "kind": kind, "main": (main or "")[:10], "why": str(why)[:300]}])
 
 
-def verdict_kept(repo, e, main, known):
+def verdict_kept(repo: str, e: QueueEntry, main: str | None, known: dict[tuple[str, str, str, str], bool]):
     """Whether checked change e would keep its verdict on main (MINIMAL RECHECKS) as the repo reads it now -- no
     shared file, no forcing path, no check reading what landed -- so it pushes alone rather than waiting for a push
     batch's verify round. Its push decides again, at its rebased tip (_push_change). `known`: the caller's memo,
@@ -348,14 +350,14 @@ def verdict_kept(repo, e, main, known):
     return known[key]
 
 
-def same_change_source(e, worktree, branch):
+def same_change_source(e: QueueEntry, worktree: str | None, branch: str | None):
     """Whether entry e came from this worktree and branch (an entry from before branches were recorded: the worktree)."""
     if os.path.realpath(e.get("worktree") or "") != os.path.realpath(worktree or ""):
         return False
     return not e.get("branch") or not branch or e["branch"] == branch
 
 
-def queue_mode(repo, a):
+def queue_mode(repo: str, a: argparse.Namespace):
     """Whether land queues: a repo whose hook can check a change apart (movies), unless --follow / --no-watch
     (scripts) or AGENTCTL_QUEUE=0. A dispatched red fixer queues too (RED FIX LANDS THROUGH THE QUEUE, below)."""
     if getattr(a, "follow", False) or getattr(a, "no_watch", False):

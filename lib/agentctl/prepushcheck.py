@@ -1,9 +1,10 @@
 # agentctl, part `prepushcheck`: the prepush check of a commit range: empty commits, reverts of other agents' work, a coherent edit that undoes another file's change (`agentctl prepush-check`)
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
+import argparse
 import os
 import sys
-from typing import Any, Iterator
+from typing import Any, Iterable, Iterator
 import re
 from agentctl.queueknobs import knob_max_foreign
 from agentctl.fixerknobs import knob_allow
@@ -13,7 +14,7 @@ from agentctl.onmain import ALLOW_EMPTY_TRAILER, deliberate_empty, is_empty_comm
 
 
 # ---------------------------------------------------------------- prepush-check
-def changed_files(repo, a, b):
+def changed_files(repo: str, a: str, b: str) -> list[tuple[str, str]]:
     """[(status, path)] for a..b (renames split into delete + add)."""
     out = git(repo, "diff", "--name-status", "--no-renames", "-z", a, b)
     parts = out.split("\0")
@@ -25,7 +26,7 @@ def changed_files(repo, a, b):
     return res
 
 
-def renamed_away(repo, a, b):
+def renamed_away(repo: str, a: str, b: str) -> set[str]:
     """Old paths that a..b MOVES (git rename detection, default 50% similarity, so a move with a small edit counts): a
     moved file is not a deletion of main's work (2026-11-07/08: a 50-file module extraction and a renamed slice
     directory were refused as 'undoing' the commits that created the old paths). A deletion with no matching add is
@@ -41,7 +42,7 @@ def renamed_away(repo, a, b):
     return old
 
 
-def blobs(repo, specs):
+def blobs(repo: str, specs: list[str]) -> dict[str, str | None]:
     """Map 'rev:path' -> blob sha or None, in one cat-file call."""
     if not specs:
         return {}
@@ -50,7 +51,7 @@ def blobs(repo, specs):
     return {s: (None if l.endswith("missing") else l.strip()) for s, l in zip(specs, lines)}
 
 
-def reverted_commits(repo, mb, head):
+def reverted_commits(repo: str, mb: str, head: str) -> set[str]:
     shas = set()
     for body in git(repo, "log", "--format=%B%x00", f"{mb}..{head}").split("\0"):
         shas.update(re.findall(r"This reverts commit ([0-9a-f]{7,40})", body))
@@ -63,7 +64,7 @@ def reverted_commits(repo, mb, head):
     return files
 
 
-def declared_retirements(repo, mb, head):
+def declared_retirements(repo: str, mb: str, head: str) -> set[str]:
     """Paths named by a `Retires: <path>` trailer (final trailer block) of a commit in mb..head AND absent at head:
     a declared deletion is the author's call, not a squash undoing main. Undeclared or still-present files don't count."""
     paths = set()
@@ -72,7 +73,7 @@ def declared_retirements(repo, mb, head):
     return {p for p in paths if git(repo, "cat-file", "-e", f"{head}:{p}", check=False).returncode != 0}
 
 
-def foreign_reverts(repo, base, head, files, depth=8, since="45.days"):
+def foreign_reverts(repo: str, base: str, head: str, files: list[tuple[str, str]], depth: int = 8, since: str = "45.days") -> list[tuple[str, str]]:
     """Files whose content at head equals an OLDER version from main's history -- i.e. the push would undo
     someone's change on main (absence counts: deleting a file main recently added)."""
     hits = []
@@ -99,7 +100,7 @@ SUBSTANTIVE_LINE = re.compile(r"\w{3}")
 IDENTIFIER = re.compile(r"[A-Za-z_]\w{2,}")
 
 
-def diff_lines(repo, a, b, path):
+def diff_lines(repo: str, a: str, b: str, path: str) -> tuple[set[str], set[str]]:
     """(removed, added): the substantive lines (stripped, with a word of 3+ characters) a..b takes out of and puts into
     path; `}` and blank lines say nothing about whose content it is."""
     removed, added = set(), set()
@@ -112,7 +113,7 @@ def diff_lines(repo, a, b, path):
     return removed, added
 
 
-def identifiers(lines):
+def identifiers(lines: Iterable[str]):
     return {t for ln in lines for t in IDENTIFIER.findall(ln)}
 
 
@@ -128,7 +129,7 @@ def undone_in_other_file(repo: str, mb: str, head: str, q: str, commit: str, gon
     return bool(push_added - commit_removed) and 2 * len(restored) < max(len(commit_removed), 1)
 
 
-def coherent_edit(repo, mb, head, path, commit, files, hits):
+def coherent_edit(repo: str, mb: str, head: str, path: str, commit: str, files: list[tuple[str, str]], hits: list[tuple[str, str]]):
     """True when head's return of `path` to its content before `commit` is part of the push's own coherent edit, not an
     undo of `commit`: the identifiers the push takes out of `path` it also takes out of another file `commit` touched,
     where it removes lines `commit` added WITHOUT restoring what `commit` replaced there (the replacement is new content)
@@ -147,7 +148,7 @@ def coherent_edit(repo, mb, head, path, commit, files, hits):
     return any(undone_in_other_file(repo, mb, head, q, commit, gone) for q in theirs if q not in skip and q in pushed)
 
 
-def allowed(path, globs):
+def allowed(path: str, globs: Iterable[str]):
     return any(fnmatch.fnmatch(path, g) or path.startswith(g.rstrip("/") + "/") for g in globs)
 
 
@@ -189,7 +190,7 @@ def foreign_reverts_of(repo: str, base: str, mb: str, head: str, files: Any, all
     return [(p, c) for p, c in reverts if not (allow and allowed(p, allow))]
 
 
-def check_range(repo, base, head, allow, max_foreign):
+def check_range(repo: str, base: str, head: str, allow: list[str], max_foreign: int):
     mb = git(repo, "merge-base", base, head).strip()
     files = changed_files(repo, mb, head)
     stat = git(repo, "diff", "--shortstat", mb, head).strip()
@@ -218,7 +219,7 @@ def hook_ranges(repo: str, remote: str, lines: list[str]) -> Iterator[tuple[str,
             yield base, lsha
 
 
-def cmd_prepush(a):
+def cmd_prepush(a: argparse.Namespace):
     repo = os.getcwd()
     allow = (a.allow or []) + knob_allow().split()
     max_foreign = a.max_foreign if a.max_foreign is not None else int(knob_max_foreign())
