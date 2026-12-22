@@ -80,6 +80,12 @@ def fix_red_verdict(repo: str, sha: str, d: dict[str, Any], changed: list[str], 
         rd = red_job_reads(repo, sha, d, runs=runs)
     except (Exception, SystemExit):
         rd = None
+    return red_fix_verdict(d, rd, changed)
+
+
+def red_fix_verdict(d: dict[str, Any], rd: dict[str, Any] | None, changed: list[str]) -> dict[str, Any]:
+    """{ok, why?} of a test red d whose failing job reads `rd` (None: unread) against the paths a commit `changed`: it
+    counts unless every path is one the job plainly does not read. Unsure counts."""
     if rd is None or not changed or not all(fix_path_unread(p, rd) for p in changed):
         return {"ok": True}
     return {"ok": False, "why": (f"it touches nothing {red_what(d)} reads "
@@ -89,16 +95,25 @@ def fix_red_verdict(repo: str, sha: str, d: dict[str, Any], changed: list[str], 
 def fix_cache(sha: str) -> tuple[str, dict[str, dict[str, Any]]]:
     """(path, the verdicts cached for commit sha under the current FIX_RULES)."""
     path = reds_dir("fixcheck", f"{sha}.json")
-    cache = read_record(path) or {}
-    return path, {k: v for k, v in cache.items() if isinstance(v, dict) and v.get("rules") == FIX_RULES}
+    return path, current_verdicts(read_record(path) or {})
+
+
+def current_verdicts(cache: dict[str, Any]) -> dict[str, dict[str, Any]]:
+    """The cached verdicts written under the current FIX_RULES."""
+    return {k: v for k, v in cache.items() if isinstance(v, dict) and v.get("rules") == FIX_RULES}
 
 
 def fix_cache_put(path: str, cache: dict[str, dict[str, Any]], fresh: dict[str, dict[str, Any]]):
     try:
         os.makedirs(os.path.dirname(path), exist_ok=True)
-        write_json(path, {**cache, **{k: {**v, "rules": FIX_RULES} for k, v in fresh.items()}})
+        write_json(path, cache_with(cache, fresh))
     except OSError as e:
         note_failure("fix cache not written", e)
+
+
+def cache_with(cache: dict[str, dict[str, Any]], fresh: dict[str, dict[str, Any]]) -> dict[str, dict[str, Any]]:
+    """The verdict cache with the fresh verdicts stamped with the current FIX_RULES."""
+    return {**cache, **{k: {**v, "rules": FIX_RULES} for k, v in fresh.items()}}
 
 
 def fix_reaches_red(repo: str | None, sha: str, d: dict[str, Any], *, runs: RunsReader):
@@ -131,39 +146,53 @@ class FixValues:
 
     def judge(self, v: Any) -> None:
         its = [it for it in self.items if v in {str(x) for x in red_names(it["data"]) if x is not None}]
-        if not its or v == "local":
-            self.ok.add(v)  # unsure: the red unknown (not cached), or local
-            if its:
-                self.fresh[v] = {"ok": True, "why": "local"}
-            return
-        verdict = self.red_verdicts(its)
-        self.fresh[v] = {"ok": True} if verdict["ok"] else verdict
-        if verdict["ok"]:
-            self.ok.add(v)
-        else:
-            self.bad[v] = verdict["why"]
+        verdict = self.red_verdicts(its) if its and v != "local" else None
+        counts, fresh, bad = value_judgment(v, bool(its), verdict)
+        self.ok |= counts
+        self.fresh.update(fresh)
+        self.bad.update(bad)
 
     def record(self, path: Any, cache: Any) -> None:
         """The fresh verdicts cached; each value that does not count told to its author."""
         if not self.fresh:
             return
         fix_cache_put(path, cache, self.fresh)
-        for v, c in self.fresh.items():
-            if not v.startswith("red:") and not c.get("ok"):
-                fix_not_counted_tell(self.repo, self.sha, v, c["why"], inbox=self.inbox)
+        for v, why in refused_values(self.fresh):
+            fix_not_counted_tell(self.repo, self.sha, v, why, inbox=self.inbox)
 
     def red_verdicts(self, its: Any) -> Any:
         """The value's verdict: the first red's, until one refuses (a value counts when any red it names reads the
         commit); each red's own verdict kept too: the red takes the fix only on its own (fix_reaches_red)."""
         if self.changed is None:
             self.changed = fix_changed(self.repo, self.sha)
-        verdict = None
+        verdicts = []
         for it in its:
             rv = fix_red_verdict(self.repo, self.sha, it["data"], self.changed, runs=self.runs)
             self.fresh[f"red:{it['data']['key']}"] = rv
-            if verdict is None or not verdict["ok"]:
-                verdict = rv
-        return verdict
+            verdicts.append(rv)
+        return first_counting(verdicts)
+
+
+def first_counting(verdicts: list[dict[str, Any]]) -> dict[str, Any]:
+    """A value's verdict over its reds' own: the first that counts, else the last (a value counts when any red it names
+    reads the commit)."""
+    return next((v for v in verdicts if v["ok"]), verdicts[-1])
+
+
+def value_judgment(value: str, red_known: bool, verdict: dict[str, Any] | None) -> tuple[set[str], dict[str, Any], dict[str, str]]:
+    """(the value if it counts, the verdict to cache under it, {value: why not}) of one `Fixes-Red:` value, given whether
+    a red it names is known and, for a value judged against its reds, their verdict (None for a `local` value or an unknown
+    red: unsure counts, and an unknown red's is not cached)."""
+    if verdict is None:
+        return {value}, ({value: {"ok": True, "why": "local"}} if red_known else {}), {}
+    if verdict["ok"]:
+        return {value}, {value: {"ok": True}}, {}
+    return set(), {value: verdict}, {value: verdict["why"]}
+
+
+def refused_values(fresh: dict[str, dict[str, Any]]) -> list[tuple[str, str]]:
+    """(value, why) of each freshly judged `Fixes-Red:` value that does not count (the per-red verdicts, `red:<key>`, aside)."""
+    return [(v, c["why"]) for v, c in fresh.items() if not v.startswith("red:") and not c.get("ok")]
 
 
 def _cached_verdicts(values: Any, cache: Any) -> Any:
@@ -245,21 +274,37 @@ def red_failing_steps(text: str | None, d: dict[str, Any], failing: list[str]) -
 def red_failing_part(text: str | None, d: dict[str, Any], failing: list[str]) -> str | None:
     """Red d's failing steps in workflow text, with their job's own keys and no comment or blank line; None when the
     text has no such step."""
-    parts = ["\n".join([pre] + hit) for pre, hit in red_failing_steps(text, d, failing)]
+    return failing_part(red_failing_steps(text, d, failing))
+
+
+def failing_part(steps: list[tuple[str, list[str]]]) -> str | None:
+    """The failing steps' texts of red_failing_steps, with their job's own keys and no comment or blank line; None when
+    there are none."""
+    parts = ["\n".join([pre] + hit) for pre, hit in steps]
     lines = [l.rstrip() for p in parts for l in p.splitlines() if l.strip() and not l.lstrip().startswith("#")]
     return "\n".join(lines) or None
 
 
-def red_own_code(repo: str, sha: str, wf: tuple[str, str], part: str, own: list[str]) -> set[str]:
-    """The repo paths failing part `part` (its steps' texts `own`, in workflow wf) names that no other job of any
+def red_own_code(repo: str, sha: str, wf: tuple[str, str], part: str, steps: list[tuple[str, list[str]]]) -> set[str]:
+    """The repo paths failing part `part` (its `steps`, red_failing_steps, in workflow wf) names that no other job of any
     workflow (or action) at commit sha names."""
     files = fix_tree_files(repo, sha)
+    return unshared_paths(files, fix_show_many(repo, sha, workflow_paths(files)), wf, part, steps)
+
+
+def workflow_paths(files: list[str]) -> list[str]:
+    """The workflow and action files (.github/*.yml, .yaml) among a tree's files."""
+    return [f for f in files if f.startswith(".github/") and f.endswith((".yml", ".yaml"))]
+
+
+def unshared_paths(files: list[str], texts: dict[str, str], wf: tuple[str, str], part: str, steps: list[tuple[str, list[str]]]) -> set[str]:
+    """red_own_code over what was read: the files of the tree that part names, no other job's text (`texts` by path, the
+    red's workflow wf's own failing steps cut out) names."""
     named = {m.group(1).rstrip("/.") for m in FIX_REPO_PATH.finditer(part)} & set(files)
-    ci = [f for f in files if f.startswith(".github/") and f.endswith((".yml", ".yaml"))]
-    texts = fix_show_many(repo, sha, ci)
     texts[wf[0]] = wf[1]
-    for txt in own:
-        texts[wf[0]] = texts[wf[0]].replace(txt, "")
+    for _pre, hit in steps:
+        for txt in hit:
+            texts[wf[0]] = texts[wf[0]].replace(txt, "")
     others = "\n".join(texts.values())
     return {p for p in named if not re.search(rf"(?<![\w/.-]){re.escape(p)}(?![\w-])", others)}
 
@@ -277,12 +322,11 @@ def red_link_read(repo: str, sha: str, d: dict[str, Any], *, runs: RunsReader) -
     wf = red_workflow_file(repo, sha, d, fix_tree_files(repo, sha))
     if not wf:
         return None
-    failing = red_failed_steps(d, runs=runs)
-    part = red_failing_part(wf[1], d, failing)
+    steps = red_failing_steps(wf[1], d, red_failed_steps(d, runs=runs))
+    part = failing_part(steps)
     if not part:
         return None
-    own = [txt for _pre, hit in red_failing_steps(wf[1], d, failing) for txt in hit]
-    return wf[0], part, red_own_code(repo, sha, wf, part, own)
+    return wf[0], part, red_own_code(repo, sha, wf, part, steps)
 
 
 def red_commit_link(repo: str, c: str, d: dict[str, Any], rd: LinkReads, *, runs: RunsReader) -> str | None:

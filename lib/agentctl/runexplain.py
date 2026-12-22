@@ -1,6 +1,7 @@
 # agentctl, part `runexplain`: one run explained: its failed jobs and attempts, their annotations, jobs never created and GitHub's incidents then
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
+import base64
 import datetime as dt
 import json
 import urllib.request
@@ -69,12 +70,24 @@ def github_incidents(since: Any, until: Any) -> list[str]:
     url = knob_githubstatus_url()
     if not url or not since:
         return []
+    return actions_incident_lines(read_incidents(url), since, until)
+
+
+def read_incidents(url: str) -> list[GhJson]:
+    """The incidents the status page at url lists; [] when it cannot be read."""
     try:
         with urllib.request.urlopen(url, timeout=8) as f:
-            incidents = json.load(f).get("incidents") or []
+            return json.load(f).get("incidents") or []
+    except (Exception, SystemExit):
+        return []
+
+
+def actions_incident_lines(incidents: list[GhJson], since: Any, until: Any) -> list[str]:
+    """['<name> (<shortlink>)'] of the incidents naming Actions that overlap since..until (+1 h); [] when a bound is no time."""
+    try:
         lo = dt.datetime.fromisoformat(str(since).replace("Z", "+00:00"))
         hi = dt.datetime.fromisoformat(str(until or since).replace("Z", "+00:00")) + dt.timedelta(hours=1)
-    except (Exception, SystemExit):
+    except ValueError:
         return []
     return [f"{i.get('name')} ({i.get('shortlink') or i.get('id')})" for i in incidents if actions_incident_in(i, lo, hi)]
 
@@ -96,14 +109,31 @@ def never_created_lines(o_r: str, d: GhJson) -> tuple[str, str]:
     commit names that the run lacks, and the githubstatus.com Actions incidents of its window."""
     missing = []
     try:
-        path = (gh_json(o_r, "api", f"repos/{o_r}/actions/workflows/{d['workflowDatabaseId']}") or {}).get("path")
-        body = gh_json(o_r, "api", f"repos/{o_r}/contents/{path}?ref={d.get('headSha')}") if path else {}
-        import base64
-        txt = base64.b64decode((body or {}).get("content") or "").decode(errors="replace")
-        missing = jobs_never_created(workflow_jobs(txt), d.get("jobs") or [])
+        missing = jobs_never_created(workflow_jobs(workflow_text(o_r, d)), d.get("jobs") or [])
     except (Exception, SystemExit) as e:
         print_error(f"could not read run's workflow file ({str(e)[:120]})")
-    incidents = github_incidents(d.get("createdAt"), d.get("updatedAt"))
+    return never_created_report(missing, github_incidents(d.get("createdAt"), d.get("updatedAt")))
+
+
+def workflow_text(o_r: str, d: GhJson) -> str:
+    """The workflow file of a run at the run's commit ("" when the workflow has no path)."""
+    path = workflow_path(gh_json(o_r, "api", f"repos/{o_r}/actions/workflows/{d['workflowDatabaseId']}"))
+    body = gh_json(o_r, "api", f"repos/{o_r}/contents/{path}?ref={d.get('headSha')}") if path else {}
+    return decoded_content(body)
+
+
+def workflow_path(workflow: Optional[GhJson]) -> Optional[str]:
+    """The path of the workflow file in gh's workflow object (None when it has none)."""
+    return (workflow or {}).get("path")
+
+
+def decoded_content(body: Optional[GhJson]) -> str:
+    """The text of a file in gh's contents object (base64; "" when it has none)."""
+    return base64.b64decode((body or {}).get("content") or "").decode(errors="replace")
+
+
+def never_created_report(missing: list[str], incidents: list[str]) -> tuple[str, str]:
+    """never_created_lines' (job label, why) over what was read: the jobs the run lacks and the incidents of its window."""
     why = ("GitHub-side: every job the run created passed, yet the run failed"
            + (f"; never created: {', '.join(missing)}" if missing else "; a job GitHub never created?")
            + (f"; githubstatus: {'; '.join(incidents)}" if incidents else "") + " -- not a code red")
@@ -127,6 +157,17 @@ def explain_run_jobs(o_r: str, run: GhJson, tail: int, repo: Optional[str] = Non
     x.add_unread_notes(lines)
     lines.insert(0, f"  verdict: {x.verdict(lines)}")
     return lines, x.num, x.per_job
+
+
+def first_line_or_step(jl: list[str], bad: list[GhJson]) -> str:
+    """What names a failed job in its red key when it has no key line: its first error line, else its failing step."""
+    return jl[0] if jl else (f"step failed: {bad[0]['name']}" if bad else "")
+
+
+def job_report_lines(name: str, kind: str, why: str, jl: list[str], key_line: Optional[str], notes: list[Optional[str]]) -> list[str]:
+    """One failed job's report: its kind and why, its red key, its error lines and the notes (drift's, the log's)."""
+    lines = [f"  [{kind}] {name}: {why}"] + ([f"      red key: {key_line}"] if key_line else [])
+    return lines + [f"      {l}" for l in jl] + [x for x in notes if x]
 
 
 NO_VERDICT = ("NO VERDICT (an incomplete run: only `verdict complete` failed -- a takes or takes-drift row was "
@@ -282,9 +323,8 @@ class RunExplanation:
     def _job_report(self, j: GhJson, kind: str, why: str, jl: list[str], bad: list[GhJson], note: Optional[str]) -> list[str]:
         # a job with no error line is known by its failing STEP (a red is its failing test or step, never its job name)
         key_line, drift_note = drift_key(self.o_r, j, jl[0] if jl else "")
-        self.per_job.append((j["name"], kind, key_line or (jl[0] if jl else (f"step failed: {bad[0]['name']}" if bad else ""))))
-        lines = [f"  [{kind}] {j['name']}: {why}"] + ([f"      red key: {key_line}"] if key_line else [])
-        return lines + [f"      {l}" for l in jl] + [x for x in (drift_note, note) if x]
+        self.per_job.append((j["name"], kind, key_line or first_line_or_step(jl, bad)))
+        return job_report_lines(j["name"], kind, why, jl, key_line, [drift_note, note])
 
     def never_created(self) -> list[str]:
         """A red run whose every created job passed: GitHub failed the run itself."""

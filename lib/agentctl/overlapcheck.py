@@ -6,7 +6,7 @@ from agentctl.ports import ItemStore, QueueEntry
 from agentctl.statemachines import StaleVersion, machine_state
 from agentctl.holdgraph import HOLDER_IN_FLIGHT, as_own, dependency_between
 from agentctl.core import git, remote
-from agentctl.generated import droppable_path, generated_entry, order_sensitive, without_derived, without_generated
+from agentctl.generated import derived, droppable_registry, generated_registry, order_sensitive, registered_entry, without_generated
 from agentctl.waitingdir import ChangeRecords, wlog
 from agentctl.conflicts import conflict_hunks, hunks_resolve, own_commits_conflict, union_safe
 from agentctl.queuerecheck import same_change_source
@@ -45,9 +45,15 @@ def pair_conflict(repo: str, older: QueueEntry, younger: QueueEntry):
     exit 1 lists them), or None: they merge cleanly, or git cannot tell (an old git, a head missing)."""
     r = git(repo, "merge-tree", "--write-tree", "--name-only", "--no-messages", older["head"], younger["head"],
             check=False)
-    if r.returncode != 1:
+    return merge_tree_conflicts(r.returncode, r.stdout)
+
+
+def merge_tree_conflicts(returncode: int, stdout: str) -> Optional[list[str]]:
+    """The conflicting files `git merge-tree --write-tree --name-only` lists (exit 1: the tree's line, then the files), or
+    None: it merged cleanly (0) or git could not tell."""
+    if returncode != 1:
         return None
-    return [x for x in r.stdout.splitlines()[1:] if x.strip()] or ["(a file both change)"]
+    return [x for x in stdout.splitlines()[1:] if x.strip()] or ["(a file both change)"]
 
 
 # THE BATCH TIERS (the owner, 2026-11-21: "make agentctl batch even more, merge / fix conflicts"): two queued changes
@@ -91,18 +97,34 @@ def held_files(repo: Optional[str], paths: list[str], strict: bool) -> list[str]
     """The files of paths (both changes change them) that hold the younger (ONLY A VOIDED CHECK HOLDS): a source; with
     strict (a change whose generated files could not be resolved in a batch, checked alone) an ORDER-SENSITIVE
     generated file too. Every other generated file -- a derived one always -- is combined over the merged tree, and a
-    step's own file (droppable_path) is dropped or kept by the pick (A STEP'S OWN FILES HOLD NOTHING)."""
-    return [p for p in paths if not droppable_path(repo, p)
-            and (not generated_entry(repo, p) or strict and order_sensitive(repo, p))]
+    step's own file (droppable) is dropped or kept by the pick (A STEP'S OWN FILES HOLD NOTHING). The registries are read
+    once for the paths."""
+    if not paths:
+        return []
+    return held_among(generated_registry(repo), droppable_registry(repo), paths, strict)
+
+
+def held_among(generated: list[dict[str, Any]], droppable: list[dict[str, Any]], paths: list[str], strict: bool) -> list[str]:
+    """held_files over registries already read."""
+    return [p for p in paths if not registered_entry(droppable, p)
+            and (not registered_entry(generated, p) or strict and order_sensitive(registered_entry(generated, p)))]
 
 
 def conflicting(repo: Optional[str], files: Optional[list[str]], strict: bool) -> Optional[list[str]]:
     """The files of a textual conflict that are one: no generated file's or step's own, or with strict none but a
     derived file's or a step's own (A STEP'S OWN FILES HOLD NOTHING)."""
+    if not files:
+        return None
+    return conflicting_among(generated_registry(repo), droppable_registry(repo), files, strict)
+
+
+def conflicting_among(generated: list[dict[str, Any]], droppable: list[dict[str, Any]], files: list[str],
+                      strict: bool) -> Optional[list[str]]:
+    """conflicting over registries already read."""
     if strict:
-        kept = [f for f in without_derived(repo, files) or [] if not droppable_path(repo, f)]
+        kept = [f for f in files if not derived(registered_entry(generated, f)) and not registered_entry(droppable, f)]
     else:
-        kept = without_generated(repo, files) if files is not None else None
+        kept = [f for f in files if not registered_entry(generated, f) and not registered_entry(droppable, f)]
     return kept or None
 
 
@@ -146,7 +168,12 @@ def ordered_overlap(repo: str, older: dict[str, Any], younger: dict[str, Any]) -
     """The generated files both changes change whose registry entry is declared ORDER-SENSITIVE (ONLY A VOIDED CHECK
     HOLDS): they hold the younger behind a check in flight."""
     both = shared_paths(repo, older, younger)
-    return [f for f in both if order_sensitive(repo, f)]
+    return ordered_among(generated_registry(repo), both) if both else []
+
+
+def ordered_among(generated: list[dict[str, Any]], paths: list[str]) -> list[str]:
+    """ordered_overlap's files over a registry already read."""
+    return [f for f in paths if order_sensitive(registered_entry(generated, f))]
 
 
 def main_conflict(repo: str, e: QueueEntry, known: dict[Any, Any]):

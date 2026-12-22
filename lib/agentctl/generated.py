@@ -87,10 +87,6 @@ def droppable_registry(repo: Optional[str]) -> List[Dict[str, Any]]:
     return (conf or {}).get("droppable_commits") or []
 
 
-def droppable_path(repo: Optional[str], path: str) -> bool:
-    return registered_entry(droppable_registry(repo), path) is not None
-
-
 def droppable_rule(repo: str, commit: str) -> Optional[Dict[str, Any]]:
     """The registered rule commit is the output of (its subject, and every file it touches within the rule's paths), or None."""
     rules = droppable_registry(repo)
@@ -146,13 +142,6 @@ def code_changed(repo: str, fork: str, onto: str, file: str) -> bool:
     return any(line[:1] in "+-" and not line.startswith(("+++", "---")) and not COMMENT_ONLY.match(line) for line in diff)
 
 
-def without_derived(repo: Optional[str], paths: Optional[List[str]]) -> Optional[List[str]]:
-    """paths less the repo's DERIVED files: regenerated over whatever tree they land in, never anyone's conflict, not
-    even a change's checked alone (A DERIVED FILE HOLDS NOTHING)."""
-    registry = generated_registry(repo)
-    return [p for p in paths if not derived(registered_entry(registry, p))] if paths else paths
-
-
 # ONLY A VOIDED CHECK HOLDS (2026-11-25: py-scalafix `held: its check waits for py-isolated (checking): both change
 # docs/tools.md` -- a change checked alone, batch_alone, was judged strictly, every file it shares an overlap, the
 # derived page too; and a generated file held a change behind a check in flight by default, unless its entry opted
@@ -165,10 +154,10 @@ def without_derived(repo: Optional[str], paths: Optional[List[str]]) -> Optional
 # and its snapshots (the queue simulator, 2026-11-25, the six baseline lanes of 2026-11-19 over 20 seeds: held, 40
 # checks, landed in a mean 5.4 ticks, p90 7; unheld, 108 checks, 5.8, p90 9 -- the younger's check is voided by the
 # older's landing and made again). So a new generated file is a registry row, and whether it holds is data on it.
-def order_sensitive(repo: Optional[str], path: str) -> bool:
-    """Whether path is a generated file of an entry declared ORDER-SENSITIVE (`order_sensitive: true`): both changes
-    changing it holds the younger behind a check in flight (ONLY A VOIDED CHECK HOLDS)."""
-    return bool((generated_entry(repo, path) or {}).get("order_sensitive"))
+def order_sensitive(g: Optional[Dict[str, Any]]) -> bool:
+    """Whether a registry entry is declared ORDER-SENSITIVE (`order_sensitive: true`): both changes changing its files
+    holds the younger behind a check in flight (ONLY A VOIDED CHECK HOLDS)."""
+    return bool((g or {}).get("order_sensitive"))
 
 
 def table_parse(text: str, whole_line: bool = False) -> Tuple[List[str], List[Tuple[str, str]]] | None:

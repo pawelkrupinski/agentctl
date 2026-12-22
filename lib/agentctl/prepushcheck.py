@@ -4,7 +4,7 @@
 import argparse
 import os
 import sys
-from typing import Any, Iterable, Iterator
+from typing import Any, Iterable
 import re
 from agentctl.queueknobs import knob_max_foreign
 from agentctl.fixerknobs import knob_allow
@@ -31,7 +31,12 @@ def renamed_away(repo: str, a: str, b: str) -> set[str]:
     moved file is not a deletion of main's work (2026-11-07/08: a 50-file module extraction and a renamed slice
     directory were refused as 'undoing' the commits that created the old paths). A deletion with no matching add is
     no rename and still counts."""
-    parts = git(repo, "diff", "-M", "--name-status", "-z", a, b).split("\0")
+    return renamed_paths(git(repo, "diff", "-M", "--name-status", "-z", a, b))
+
+
+def renamed_paths(name_status: str) -> set[str]:
+    """The old paths of the renames in `git diff -M --name-status -z` output (`R<score>`, old, new; others: status, path)."""
+    parts = name_status.split("\0")
     old, i = set(), 0
     while i < len(parts) and parts[i]:
         if parts[i][0] == "R":
@@ -47,19 +52,25 @@ def blobs(repo: str, specs: list[str]) -> dict[str, str | None]:
     if not specs:
         return {}
     r = git(repo, "cat-file", "--batch-check=%(objectname)", input="\n".join(specs) + "\n")
-    lines = r.splitlines()
+    return blob_shas(specs, r.splitlines())
+
+
+def blob_shas(specs: list[str], lines: list[str]) -> dict[str, str | None]:
+    """Each spec's blob sha from `cat-file --batch-check` lines (one per spec, in order), None where git said missing."""
     return {s: (None if l.endswith("missing") else l.strip()) for s, l in zip(specs, lines)}
 
 
+def revert_trailer_shas(log_bodies: str) -> set[str]:
+    """The commits named by `This reverts commit <sha>` in `git log --format=%B%x00` output."""
+    return set(re.findall(r"This reverts commit ([0-9a-f]{7,40})", log_bodies))
+
+
 def reverted_commits(repo: str, mb: str, head: str) -> set[str]:
-    shas = set()
-    for body in git(repo, "log", "--format=%B%x00", f"{mb}..{head}").split("\0"):
-        shas.update(re.findall(r"This reverts commit ([0-9a-f]{7,40})", body))
     files = set()
-    for s in shas:
+    for s in revert_trailer_shas(git(repo, "log", "--format=%B%x00", f"{mb}..{head}")):
         r = git(repo, "show", "--name-only", "--format=", s, check=False)
         if r.returncode == 0:
-            files.update(l for l in r.stdout.splitlines() if l)
+            files.update(filter(None, r.stdout.splitlines()))
     files.update(declared_retirements(repo, mb, head))
     return files
 
@@ -67,19 +78,32 @@ def reverted_commits(repo: str, mb: str, head: str) -> set[str]:
 def declared_retirements(repo: str, mb: str, head: str) -> set[str]:
     """Paths named by a `Retires: <path>` trailer (final trailer block) of a commit in mb..head AND absent at head:
     a declared deletion is the author's call, not a squash undoing main. Undeclared or still-present files don't count."""
-    paths = set()
-    for body in git(repo, "log", "--format=%(trailers:key=Retires,valueonly,unfold)%x00", f"{mb}..{head}").split("\0"):
-        paths.update(l.strip() for l in body.splitlines() if l.strip())
-    return {p for p in paths if git(repo, "cat-file", "-e", f"{head}:{p}", check=False).returncode != 0}
+    out = git(repo, "log", "--format=%(trailers:key=Retires,valueonly,unfold)%x00", f"{mb}..{head}")
+    return absent_at(head, blobs(repo, head_specs(head, retires_paths(out))))
+
+
+def retires_paths(log_trailers: str) -> set[str]:
+    """The paths of the `Retires:` values in `git log --format=%(trailers:...)%x00` output."""
+    return {l.strip() for body in log_trailers.split("\0") for l in body.splitlines() if l.strip()}
+
+
+def head_specs(head: str, paths: Iterable[str]) -> list[str]:
+    """`head:path` for each path: the specs `blobs` reads."""
+    return [f"{head}:{p}" for p in paths]
+
+
+def absent_at(head: str, found: dict[str, str | None]) -> set[str]:
+    """The paths whose `head:path` spec has no blob in `found` (blobs' answer): they do not exist at head."""
+    return {spec.removeprefix(f"{head}:") for spec, sha in found.items() if sha is None}
 
 
 def foreign_reverts(repo: str, base: str, head: str, files: list[tuple[str, str]], depth: int = 8, since: str = "45.days") -> list[tuple[str, str]]:
     """Files whose content at head equals an OLDER version from main's history -- i.e. the push would undo
     someone's change on main (absence counts: deleting a file main recently added)."""
     hits = []
-    head_specs = [f"{head}:{p}" for _, p in files]
-    head_blob = blobs(repo, head_specs)
-    for (_, p), hs in zip(files, head_specs):
+    specs = head_specs(head, [p for _, p in files])
+    head_blob = blobs(repo, specs)
+    for (_, p), hs in zip(files, specs):
         hb = head_blob[hs]
         commits = git(repo, "log", f"-n{depth}", f"--since={since}", "--format=%H", base, "--", p).split()
         if not commits:
@@ -103,8 +127,13 @@ IDENTIFIER = re.compile(r"[A-Za-z_]\w{2,}")
 def diff_lines(repo: str, a: str, b: str, path: str) -> tuple[set[str], set[str]]:
     """(removed, added): the substantive lines (stripped, with a word of 3+ characters) a..b takes out of and puts into
     path; `}` and blank lines say nothing about whose content it is."""
+    return changed_lines(git(repo, "diff", "--no-renames", "-U0", a, b, "--", path))
+
+
+def changed_lines(diff: str) -> tuple[set[str], set[str]]:
+    """(removed, added) of a -U0 diff's substantive lines (see diff_lines)."""
     removed, added = set(), set()
-    for ln in git(repo, "diff", "--no-renames", "-U0", a, b, "--", path).splitlines():
+    for ln in diff.splitlines():
         if ln.startswith(("---", "+++")) or ln[:1] not in ("+", "-"):
             continue
         body = ln[1:].strip()
@@ -168,15 +197,22 @@ def reverts_problem(repo: str, base: str, head: str, reverts: list[Any], max_for
     """The problem line for files reverted back to an older main version past the cap, or None."""
     if len(reverts) <= max_foreign:
         return None
-    gone = [p for p, _c in reverts if git(repo, "cat-file", "-e", f"{head}:{p}", check=False).returncode != 0]
+    gone = absent_at(head, blobs(repo, head_specs(head, [p for p, _c in reverts])))
+    return reverts_refusal(reverts, gone, max_foreign, f"{remote()}/main")
+
+
+def reverts_refusal(reverts: list[Any], gone: set[str], max_foreign: int, main_ref: str) -> str:
+    """The refusal line for `reverts` (path, commit) past the cap; `gone` are those already absent at head (an intended
+    deletion is declared with `Retires:`)."""
+    declared = [p for p, _c in reverts if p in gone]
     return (
         f"{len(reverts)} file(s) would be reverted/deleted back to an older main version (max {max_foreign}) -- "
-        f"a squash onto a moved main? `git rebase {remote()}/main` and re-check. "
+        f"a squash onto a moved main? `git rebase {main_ref}` and re-check. "
         + ", ".join(f"{p} (undoes {c})" for p, c in reverts[:20])
         + (f". AN INTENDED DELETION (a lane removing its own scaffolding) is declared, never forced: one "
            f"`Retires: <path>` trailer per file in the commit's final trailer block (here: "
-           + "; ".join(f"Retires: {p}" for p in gone[:10]) + (" ..." if len(gone) > 10 else "") + ")"
-           if gone else "")
+           + "; ".join(f"Retires: {p}" for p in declared[:10]) + (" ..." if len(declared) > 10 else "") + ")"
+           if declared else "")
         + ". AGENTCTL_MAX_FOREIGN raises the cap for every file and is a bypass: name it in your report"
     )
 
@@ -195,28 +231,38 @@ def check_range(repo: str, base: str, head: str, allow: list[str], max_foreign: 
     files = changed_files(repo, mb, head)
     stat = git(repo, "diff", "--shortstat", mb, head).strip()
     print(f"prepush-check: {base}...{head[:12]}: {stat or 'no changes'}")
+    outside = outside_problem(files, allow)
+    empty = empty_commits_problem(repo, base, mb, head)
+    reverts = reverts_problem(repo, base, head, foreign_reverts_of(repo, base, mb, head, files, allow), max_foreign)
+    return [p for p in (outside, empty, reverts) if p]
+
+
+def outside_problem(files: list[tuple[str, str]], allow: list[str]) -> str | None:
+    """The problem line for the changed files outside the allowed set (none allowed = no limit), or None."""
     outside = [p for _, p in files if allow and not allowed(p, allow)]
-    problems: list[str | None] = [f"{len(outside)} file(s) outside the allowed set {allow}: " + ", ".join(outside[:20])] if outside else []
-    problems.append(empty_commits_problem(repo, base, mb, head))
-    reverts = foreign_reverts_of(repo, base, mb, head, files, allow)
-    problems.append(reverts_problem(repo, base, head, reverts, max_foreign))
-    return [p for p in problems if p]
+    return f"{len(outside)} file(s) outside the allowed set {allow}: " + ", ".join(outside[:20]) if outside else None
 
 
-def hook_ranges(repo: str, remote: str, lines: list[str]) -> Iterator[tuple[str, str]]:
+def hook_ranges(repo: str, remote: str, lines: list[str]) -> list[tuple[str, str]]:
     """(base, pushed sha) of every pushed branch of a pre-push hook's stdin `lines`: deletes and tags have nothing to
     check."""
     base_ref = f"refs/remotes/{remote}/main"
+    return pushed_ranges(lines, base_ref, git_ok(repo, "rev-parse", "--verify", "-q", base_ref))
+
+
+def pushed_ranges(lines: list[str], base_ref: str, base_ref_exists: bool) -> list[tuple[str, str]]:
+    """(base, pushed sha) of each `<local ref> <local sha> <remote ref> <remote sha>` line that pushes a branch: the base is
+    origin's main when it exists, else the remote's old tip (zeros for a new branch with no main: nothing to compare)."""
+    ranges = []
     for line in lines:
         parts = line.split()
         if len(parts) != 4:
             continue
         _, lsha, rref, rsha = parts
-        if lsha == ZERO or not rref.startswith("refs/heads/"):
-            continue
-        base = base_ref if git_ok(repo, "rev-parse", "--verify", "-q", base_ref) else rsha
-        if base != ZERO:
-            yield base, lsha
+        base = base_ref if base_ref_exists else rsha
+        if lsha != ZERO and rref.startswith("refs/heads/") and base != ZERO:
+            ranges.append((base, lsha))
+    return ranges
 
 
 def cmd_prepush(a: argparse.Namespace):

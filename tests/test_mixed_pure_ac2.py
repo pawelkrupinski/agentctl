@@ -1,0 +1,214 @@
+"""The pure decisions split out of mixed functions (ac-mixed-2, 2026-12-22): each runs on plain values, no fake."""
+import os, sys, unittest
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+from test_agentctl import A  # noqa: E402
+
+
+class PrepushCheckPureTest(unittest.TestCase):
+    def test_renamed_paths_are_the_old_side_of_r_entries_only(self):
+        out = "R087\0old/a.py\0new/a.py\0M\0keep.py\0D\0gone.py\0R100\0b\0c\0"
+        self.assertEqual(A.renamed_paths(out), {"old/a.py", "b"})
+        self.assertEqual(A.renamed_paths(""), set())
+
+    def test_blob_shas_marks_missing_and_strips(self):
+        self.assertEqual(A.blob_shas(["a:x", "a:y"], ["abc123 ", "a:y missing"]), {"a:x": "abc123", "a:y": None})
+
+    def test_revert_trailer_shas_reads_every_revert_line(self):
+        log = "Revert x\n\nThis reverts commit abcdef1234.\n\0plain\0This reverts commit 0123456789abcdef0123456789abcdef01234567\0"
+        self.assertEqual(A.revert_trailer_shas(log), {"abcdef1234", "0123456789abcdef0123456789abcdef01234567"})
+        self.assertEqual(A.revert_trailer_shas("This reverts commit abc\0"), set())  # under 7 hex digits
+
+    def test_absent_at_names_the_paths_with_no_blob_at_head(self):
+        self.assertEqual(A.head_specs("h", ["a", "b/c"]), ["h:a", "h:b/c"])
+        self.assertEqual(A.absent_at("h", {"h:a": "abc", "h:b/c": None}), {"b/c"})
+        self.assertEqual(A.absent_at("h", {}), set())
+
+    def test_retires_paths_strips_and_skips_blank_lines(self):
+        self.assertEqual(A.retires_paths("a/b.py\n \nc.py \0\0d.py\0"), {"a/b.py", "c.py", "d.py"})
+        self.assertEqual(A.retires_paths("\0"), set())
+
+    def test_changed_lines_keeps_substantive_lines_and_skips_headers(self):
+        diff = "--- a/f\n+++ b/f\n@@ -1 +1 @@\n-old line\n+new line\n+}\n- \n context\n"
+        self.assertEqual(A.changed_lines(diff), ({"old line"}, {"new line"}))
+
+    def test_outside_problem_names_the_files_outside_the_allowed_set(self):
+        files = [("M", "src/a.py"), ("M", "docs/b.md"), ("A", "src/c.py")]
+        got = A.outside_problem(files, ["src/"])
+        self.assertEqual(got, "1 file(s) outside the allowed set ['src/']: docs/b.md")
+        self.assertIsNone(A.outside_problem(files, ["src/", "docs/"]))
+        self.assertIsNone(A.outside_problem(files, []))  # no allowed set: no limit
+
+    def test_reverts_refusal_declares_only_the_files_already_gone(self):
+        reverts = [("a.py", "c1"), ("b.py", "c2")]
+        msg = A.reverts_refusal(reverts, {"b.py"}, 1, "origin/main")
+        self.assertIn("2 file(s) would be reverted", msg)
+        self.assertIn("`git rebase origin/main`", msg)
+        self.assertIn("a.py (undoes c1), b.py (undoes c2)", msg)
+        self.assertIn("(here: Retires: b.py)", msg)
+        self.assertNotIn("Retires:", A.reverts_refusal(reverts, set(), 1, "origin/main"))
+
+    def test_pushed_ranges_take_branch_pushes_against_main_or_the_old_tip(self):
+        zero = A.ZERO
+        lines = [f"refs/heads/x L1 refs/heads/x R1", "short line", f"refs/heads/y {zero} refs/heads/y R2",
+                 "refs/tags/t L3 refs/tags/t R3", "refs/heads/z L4 refs/heads/z " + zero]
+        self.assertEqual(A.pushed_ranges(lines, "refs/remotes/origin/main", True),
+                         [("refs/remotes/origin/main", "L1"), ("refs/remotes/origin/main", "L4")])
+        self.assertEqual(A.pushed_ranges(lines, "refs/remotes/origin/main", False), [("R1", "L1")])  # a new branch has no tip
+
+
+class OverlapCheckPureTest(unittest.TestCase):
+    GEN = [{"paths": ["t/order.tsv"], "order_sensitive": True}, {"paths": ["t/snap/*"], "merge": "regen"},
+           {"paths": ["t/derived.md"], "merge": "derived"}]
+    DROP = [{"paths": ["t/carry.tsv"]}]
+
+    def test_merge_tree_conflicts_lists_files_only_on_exit_one(self):
+        self.assertEqual(A.merge_tree_conflicts(1, "treeoid\na.py\n\nb.py\n"), ["a.py", "b.py"])
+        self.assertEqual(A.merge_tree_conflicts(1, "treeoid\n"), ["(a file both change)"])
+        self.assertIsNone(A.merge_tree_conflicts(0, "treeoid\n"))
+        self.assertIsNone(A.merge_tree_conflicts(129, ""))  # an old git: cannot tell
+
+    def test_held_among_holds_on_sources_and_only_strict_order_sensitive_generated(self):
+        paths = ["src/a.py", "t/order.tsv", "t/snap/x", "t/carry.tsv", "t/derived.md"]
+        self.assertEqual(A.held_among(self.GEN, self.DROP, paths, False), ["src/a.py"])
+        self.assertEqual(A.held_among(self.GEN, self.DROP, paths, True), ["src/a.py", "t/order.tsv"])
+
+    def test_conflicting_among_drops_generated_unless_strict_which_drops_only_derived(self):
+        files = ["src/a.py", "t/order.tsv", "t/derived.md", "t/carry.tsv"]
+        self.assertEqual(A.conflicting_among(self.GEN, self.DROP, files, False), ["src/a.py"])
+        self.assertEqual(A.conflicting_among(self.GEN, self.DROP, files, True), ["src/a.py", "t/order.tsv"])
+        self.assertIsNone(A.conflicting_among(self.GEN, self.DROP, ["t/derived.md"], True))
+
+    def test_ordered_among_keeps_the_declared_order_sensitive_files(self):
+        self.assertEqual(A.ordered_among(self.GEN, ["src/a.py", "t/order.tsv", "t/snap/x"]), ["t/order.tsv"])
+
+
+class RunExplainPureTest(unittest.TestCase):
+    INCIDENTS = [
+        {"name": "Actions degraded", "shortlink": "https://stspg.io/a", "created_at": "2026-11-09T10:00:00+00:00",
+         "resolved_at": "2026-11-09T11:00:00+00:00"},
+        {"name": "Git ops", "id": "g", "created_at": "2026-11-09T10:00:00+00:00", "resolved_at": None},
+        {"name": "Hooks", "components": [{"name": "Actions"}], "id": "h", "created_at": "2026-11-09T10:00:00+00:00"}]
+
+    def test_incident_lines_keep_the_actions_incidents_overlapping_the_window(self):
+        got = A.actions_incident_lines(self.INCIDENTS, "2026-11-09T10:30:00Z", "2026-11-09T10:40:00Z")
+        self.assertEqual(got, ["Actions degraded (https://stspg.io/a)", "Hooks (h)"])  # Hooks names Actions by a component, still open
+        self.assertEqual(A.actions_incident_lines(self.INCIDENTS, "2026-11-09T13:00:00Z", None), ["Hooks (h)"])  # the resolved one is over
+
+    def test_incident_lines_are_empty_for_a_bound_that_is_no_time(self):
+        self.assertEqual(A.actions_incident_lines(self.INCIDENTS, "yesterday", None), [])
+
+    def test_never_created_report_names_the_missing_jobs_and_incidents(self):
+        label, why = A.never_created_report(["promote-image"], ["Actions degraded (x)"])
+        self.assertEqual(label, "never created: promote-image")
+        self.assertEqual(why, "GitHub-side: every job the run created passed, yet the run failed; never created: "
+                              "promote-image; githubstatus: Actions degraded (x) -- not a code red")
+        label, why = A.never_created_report([], [])
+        self.assertEqual(label, "run failed with every job green")
+        self.assertIn("; a job GitHub never created? -- not a code red", why)
+
+    def test_first_line_or_step_names_a_job_by_its_line_else_its_failing_step(self):
+        self.assertEqual(A.first_line_or_step(["boom", "x"], []), "boom")
+        self.assertEqual(A.first_line_or_step([], [{"name": "Run tests"}]), "step failed: Run tests")
+        self.assertEqual(A.first_line_or_step([], []), "")
+
+    def test_job_report_lines_order_key_error_lines_then_notes(self):
+        self.assertEqual(A.job_report_lines("unit", "test", "why", ["l1"], "key", [None, "note"]),
+                         ["  [test] unit: why", "      red key: key", "      l1", "note"])
+        self.assertEqual(A.job_report_lines("unit", "infra", "why", [], None, [None, None]), ["  [infra] unit: why"])
+
+
+class QueueRecheckPureTest(unittest.TestCase):
+    def test_a_change_may_be_out_of_the_builds_reach_only_when_no_path_is_compiled(self):
+        build = {"projects": ["worker", "."]}
+        self.assertTrue(A.may_be_out_of_reach(build, ["scripts/x.sh", "docs/y.md"]))
+        self.assertFalse(A.may_be_out_of_reach(build, ["docs/y.md", "worker/src/main/A.scala"]))
+        self.assertFalse(A.may_be_out_of_reach(build, ["worker/notes.txt"]))  # a project directory is the build's
+        self.assertFalse(A.may_be_out_of_reach(build, ["Dockerfile"]))  # a root file but Markdown
+        self.assertTrue(A.may_be_out_of_reach(build, ["README.md"]))
+        self.assertFalse(A.may_be_out_of_reach(None, ["scripts/x.sh"]))  # the build cannot be read
+        self.assertFalse(A.may_be_out_of_reach(build, []))
+
+    def test_grep_names_are_the_distinct_sorted_file_names(self):
+        self.assertEqual(A.grep_names(["a/x.sh", "b/x.sh", "c/y.md"]), ["-e", "x.sh", "-e", "y.md"])
+
+    def test_flags_answered_are_the_case_arms_the_hook_has(self):
+        text = "case $1 in\n  --plan) ...;;\n  --lint-plan) ...;;\nesac"
+        self.assertEqual(A.flags_answered(text, ("--plan", "--compile-plan", "--lint-plan")), ["--plan", "--lint-plan"])
+
+    def test_checks_in_plan_takes_each_modes_own_rule(self):
+        self.assertEqual(A.checks_in_plan("--coupling-plan", ["x"], set(), frozenset()), {"the whole production tree"})
+        self.assertEqual(A.checks_in_plan("--quality-plan", [], set(), frozenset()), set())
+        self.assertEqual(A.checks_in_plan("--plan", ["a", "shellcheck"], {"a"}, frozenset({"shellcheck"})), {"a"})
+        self.assertEqual(A.checks_in_plan("--lint-plan", ["a", "b"], {"a"}, frozenset()), {"b"})
+        self.assertEqual(A.checks_in_plan("--compile-plan", ["m/Test/compile"], {"m/Test/compile"}, frozenset()), {"m/Test/compile"})
+
+    def test_per_file_checks_add_sbt_and_script_tests_by_what_the_hook_answers(self):
+        base = A.PER_FILE_CHECKS
+        self.assertEqual(A.per_file_checks([]), base)
+        self.assertEqual(A.per_file_checks(["--coupling-plan", "--quality-plan"]), base | {"sbt"})
+        self.assertEqual(A.per_file_checks(["--coupling-plan"]), base)  # one whole-tree mode is not enough
+        self.assertEqual(A.per_file_checks(["--script-test-plan"]), base | {"scripttests"})
+
+    def test_patch_id_word_is_the_first_word_when_git_succeeded(self):
+        self.assertEqual(A.patch_id_word(0, "abc123 def456\n"), "abc123")
+        self.assertEqual(A.patch_id_word(0, ""), "")  # an empty diff has no id: the same on both sides
+        self.assertIsNone(A.patch_id_word(1, "abc123 def456\n"))
+
+
+class RedFixCheckPureTest(unittest.TestCase):
+    OK, REFUSED = {"ok": True}, {"ok": False, "why": "it touches nothing x reads (a)"}
+
+    def test_value_judgment_counts_a_local_or_unknown_value_and_caches_only_a_known_local(self):
+        self.assertEqual(A.value_judgment("local", True, None), ({"local"}, {"local": {"ok": True, "why": "local"}}, {}))
+        self.assertEqual(A.value_judgment("2717", False, None), ({"2717"}, {}, {}))  # an unknown red is not cached
+
+    def test_value_judgment_follows_the_reds_verdict(self):
+        self.assertEqual(A.value_judgment("7", True, self.OK), ({"7"}, {"7": {"ok": True}}, {}))
+        self.assertEqual(A.value_judgment("7", True, self.REFUSED), (set(), {"7": self.REFUSED}, {"7": self.REFUSED["why"]}))
+
+    def test_first_counting_is_the_first_red_that_reads_the_commit_else_the_last(self):
+        other = {"ok": False, "why": "other"}
+        self.assertIs(A.first_counting([self.REFUSED, self.OK, other]), self.OK)
+        self.assertIs(A.first_counting([self.REFUSED, other]), other)
+
+    def test_refused_values_leave_out_the_per_red_verdicts_and_the_counted(self):
+        fresh = {"7": self.REFUSED, "red:k": self.REFUSED, "8": {"ok": True}}
+        self.assertEqual(A.refused_values(fresh), [("7", self.REFUSED["why"])])
+
+    def test_red_fix_verdict_counts_unless_every_path_is_plainly_unread(self):
+        rd = {"files": set(), "tops": {}, "text": "", "broad": False, "named": set()}
+        self.assertEqual(A.red_fix_verdict({"key": "k"}, None, ["docs/a.md"]), {"ok": True})  # unread: unsure counts
+        self.assertEqual(A.red_fix_verdict({"key": "k"}, rd, []), {"ok": True})
+        got = A.red_fix_verdict({"key": "k", "kind": "test"}, rd, ["docs/a.md", ".github/workflows/x.yml"])
+        self.assertFalse(got["ok"])
+        self.assertIn("(docs/a.md, .github/workflows/x.yml)", got["why"])
+
+    def test_current_verdicts_drop_other_rules_and_non_verdicts(self):
+        cache = {"a": {"ok": True, "rules": A.FIX_RULES}, "b": {"ok": True, "rules": A.FIX_RULES - 1}, "c": "x"}
+        self.assertEqual(A.current_verdicts(cache), {"a": {"ok": True, "rules": A.FIX_RULES}})
+
+    def test_cache_with_stamps_the_fresh_verdicts_over_the_old(self):
+        got = A.cache_with({"a": {"ok": True, "rules": 1}}, {"a": {"ok": False}, "b": {"ok": True}})
+        self.assertEqual(got, {"a": {"ok": False, "rules": A.FIX_RULES}, "b": {"ok": True, "rules": A.FIX_RULES}})
+
+    def test_workflow_paths_are_the_yaml_files_under_dot_github(self):
+        files = [".github/workflows/a.yml", ".github/actions/b/action.yaml", ".github/CODEOWNERS", "src/c.yml"]
+        self.assertEqual(A.workflow_paths(files), files[:2])
+
+    def test_unshared_paths_are_those_only_the_failing_steps_name(self):
+        files = ["scripts/own.sh", "scripts/shared.sh", "README.md"]
+        wf = (".github/workflows/w.yml", "jobs:\n  t:\n    - run: scripts/own.sh\n    - run: scripts/shared.sh\n")
+        texts = {".github/workflows/o.yml": "run: scripts/shared.sh"}
+        steps = [("", ["    - run: scripts/own.sh"])]
+        part = "run: scripts/own.sh scripts/shared.sh"
+        self.assertEqual(A.unshared_paths(files, texts, wf, part, steps), {"scripts/own.sh"})
+
+    def test_failing_part_drops_comments_and_blank_lines(self):
+        self.assertEqual(A.failing_part([("timeout: 5", ["  # c\n  run: x  ", ""])]), "timeout: 5\n  run: x")
+        self.assertIsNone(A.failing_part([]))
+
+
+if __name__ == "__main__":
+    unittest.main()

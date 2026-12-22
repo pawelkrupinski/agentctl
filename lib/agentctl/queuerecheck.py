@@ -45,18 +45,27 @@ def _build_files(tree: Any, tip: Any) -> Any:
 def out_of_build_reach(tree: str, tip: str, paths: list[str]):
     """Whether no path of the change is one the sbt build compiles or reads at tip (OUT OF THE BUILD'S REACH); False when
     the build cannot be read."""
-    b = read_build(tree, tip)
-    if b is None or not paths:
+    if not may_be_out_of_reach(read_build(tree, tip), paths):
         return False
-    dirs = (set(b["projects"]) - {"."}) | set(BUILD_SHARED_DIRS) | {"project"}
-    if any(_in_build(p, dirs) for p in paths):
-        return False  # a root file but Markdown (build.sbt, the Dockerfile ...) is the build's or read by it; source too
     files = _build_files(tree, tip)
     if not files:
         return False
-    names = [a for p in sorted({os.path.basename(p) for p in paths}) for a in ("-e", p)]
-    r = git(tree, "grep", "-l", "-F", *names, tip, "--", *files, check=False)
+    r = git(tree, "grep", "-l", "-F", *grep_names(paths), tip, "--", *files, check=False)
     return r.returncode == 1  # 0: the build names one of them (it may read it); else unreadable
+
+
+def may_be_out_of_reach(build: Any, paths: list[str]) -> bool:
+    """False when the build cannot be read, there are no paths, or a path is one the build compiles: a root file but
+    Markdown (build.sbt, the Dockerfile ...) is the build's or read by it; source too."""
+    if build is None or not paths:
+        return False
+    dirs = (set(build["projects"]) - {"."}) | set(BUILD_SHARED_DIRS) | {"project"}
+    return not any(_in_build(p, dirs) for p in paths)
+
+
+def grep_names(paths: list[str]) -> list[str]:
+    """`-e <file name>` for each distinct file name of paths: git grep's patterns for the build files that name them."""
+    return [a for p in sorted({os.path.basename(p) for p in paths}) for a in ("-e", p)]
 
 
 def _build_view_moves(tree: Any, tip: Any, full_tip: Any, change_paths: Any, builds: Any, new: Any) -> Any:
@@ -152,7 +161,12 @@ def hook_text_modes(hook: str | None, flags: tuple[str, ...] = (PER_FILE_MODE,))
             text = f.read()
     except OSError:
         return []
-    return [m for m in flags if f"{m})" in text]
+    return flags_answered(text, flags)
+
+
+def flags_answered(hook_text: str, flags: tuple[str, ...]) -> list[str]:
+    """The flags a hook's text answers (a `case` arm `<flag>)`)."""
+    return [m for m in flags if f"{m})" in hook_text]
 
 
 def hook_modes(hook: str | None) -> list[str]:
@@ -215,6 +229,12 @@ def check_reads(hook: str | None, tree: str, mode: str, paths: list[str], standi
     out = hook_query(hook, tree, mode, paths)
     if out is None:
         return None
+    return checks_in_plan(mode, out, standing, per_file)
+
+
+def checks_in_plan(mode: str, out: Any, standing: set[str], per_file: frozenset[str]) -> set[str]:
+    """The checks a dry-run mode's answer `out` names, as words: the whole-tree ratchets as one, `--plan` less the checks
+    judging each file alone, `--lint-plan` less the standing rows."""
     if mode in WHOLE_TREE_MODES:
         return {"the whole production tree"} if out else set()
     if mode == "--plan":
@@ -231,6 +251,14 @@ def _reads_main(mode: str, both: Any) -> str | None:
         return None
     return (f"its {mode.lstrip('-')} reads what main changed: {', '.join(both[:3])}"
             + (f" (+{len(both) - 3} more)" if len(both) > 3 else ""))
+
+
+def per_file_checks(modes: list[str]) -> frozenset[str]:
+    """The checks that judge each file alone (a shared file is THE RULE's, not a check both sides read): the per-file
+    lints, `sbt` when the hook cannot say what its whole-tree ratchets read (one check both sides may share), and the
+    script self-tests when the hook names them per test."""
+    return PER_FILE_CHECKS | ({"sbt"} if all(m in modes for m in WHOLE_TREE_MODES) else set()) \
+        | ({SCRIPT_TESTS_CHECK} if SCRIPT_TEST_MODE in modes else set())
 
 
 class OverlapRead:
@@ -253,9 +281,7 @@ class OverlapRead:
             if standing is None:
                 return "its lint plan cannot be read"
             self.standing = set(standing)
-        # a hook that cannot say what its whole-tree ratchets read: its `sbt` check is one check both sides may share
-        self.per_file = PER_FILE_CHECKS | ({"sbt"} if all(m in modes for m in WHOLE_TREE_MODES) else set()) \
-            | ({SCRIPT_TESTS_CHECK} if SCRIPT_TEST_MODE in modes else set())
+        self.per_file = per_file_checks(modes)
         self.per_file_mode = PER_FILE_MODE in hook_text_modes(self.hook)
         return None
 
@@ -305,6 +331,11 @@ def read_overlap(tree: str, landed_paths: list[str], change_paths: list[str]):
     return None
 
 
+def patch_id_word(returncode: int, stdout: str) -> str | None:
+    """The patch id `git patch-id` printed (its first word; "" for an empty diff), None when it failed."""
+    return (stdout.split() or [""])[0] if returncode == 0 else None
+
+
 def own_diff_changed(tree: str, base: str, tip: str, moved: str, new_head: str):
     """Whether rebasing the change (base..tip) onto moved (moved..new_head) changed its own diff: their patch ids
     differ (MINIMAL RECHECKS: a generated row merged, a three-way pick). True when either cannot be read."""
@@ -318,7 +349,7 @@ def own_diff_changed(tree: str, base: str, tip: str, moved: str, new_head: str):
         except (OSError, subprocess.TimeoutExpired) as e:  # an unreadable git is told: the recheck then runs in full
             print_error(f"patch-id of {a[:10]}..{b[:10]}: unreadable ({str(e)[:160]})")
             return None
-        return (r.stdout.split() or [""])[0] if r.returncode == 0 else None
+        return patch_id_word(r.returncode, r.stdout)
     old, new = pid(base, tip), pid(moved, new_head)
     return old is None or new is None or old != new
 
