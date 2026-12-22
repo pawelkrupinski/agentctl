@@ -8,7 +8,7 @@ import functools
 import os
 from dataclasses import dataclass
 from enum import Enum
-from typing import Optional
+from typing import Optional, cast
 from agentctl.clock import epoch_now
 from agentctl.core import attempt, git, git_ok, remote, run_cmd
 from agentctl.landedtwin import cherry_landed, content_twin
@@ -119,38 +119,53 @@ def equivalent_on(repo: str, c: str, upstream: str, limit: int = 400) -> Optiona
     pid = patch_id(repo, c)
     if not pid:
         return None
-    mb = git(repo, "merge-base", c, upstream, check=False).stdout.strip()
-    rng = f"{mb}..{upstream}" if mb else upstream
-    walked = git(repo, "rev-list", "--no-merges", "-n", str(limit), rng, check=False).stdout.split()
-    ids = patch_ids(repo, walked)
-    for u in walked:
-        if ids.get(u) == pid:
-            return str(u)
-    twin: Optional[str] = content_twin(repo, c, upstream)
+    walked = git(repo, "rev-list", "--no-merges", "-n", str(limit), since_merge_base(repo, c, upstream), check=False).stdout.split()
+    carrier = first_carrying(walked, patch_ids(repo, walked), pid)
+    twin: Optional[str] = carrier or content_twin(repo, c, upstream)
     return twin
+
+
+def since_merge_base(repo: str, c: str, upstream: str) -> str:
+    """The range of `upstream` since its merge-base with c (all of it when they share none)."""
+    mb = git(repo, "merge-base", c, upstream, check=False).stdout.strip()
+    return f"{mb}..{upstream}" if mb else upstream
+
+
+def first_carrying(walked: list[str], ids: dict[str, str], pid: str) -> Optional[str]:
+    """The first of the walked commits whose patch-id is pid."""
+    return next((str(u) for u in walked if ids.get(u) == pid), None)
 
 
 def upstream_patch_ids(repo: str, since_commit: str, upstream: str, limit: int = 400) -> dict[str, str]:
     """{patch-id: commit} of `upstream`'s non-merge commits since its merge-base with `since_commit`, in one pass."""
-    mb = git(repo, "merge-base", since_commit, upstream, check=False).stdout.strip()
-    rng = f"{mb}..{upstream}" if mb else upstream
     log = git(repo, "log", "-p", "--no-merges", "--no-color", "--no-ext-diff", "-n", str(limit), "--format=commit %H",
-              rng, check=False).stdout
+              since_merge_base(repo, since_commit, upstream), check=False).stdout
     if not log.strip():
         return {}
-    r = run_cmd(["git", "patch-id", "--stable"], cwd=repo, input=log)
-    return {pid: c for pid, c in (l.split() for l in r.stdout.splitlines() if len(l.split()) == 2)}
+    return commit_by_patch_id(run_cmd(["git", "patch-id", "--stable"], cwd=repo, input=log).stdout)
+
+
+def commit_by_patch_id(output: str) -> dict[str, str]:
+    """{patch-id: commit} of `git patch-id`'s lines (a later commit with the same patch wins)."""
+    return {pid: c for c, pid in patch_id_pairs(output).items()}
 
 
 def contains_local(repo: str, sha: str, head: str | None) -> Landed:
     """LANDED / NOT_LANDED when both commits are here, else UNKNOWN."""
+    settled = landed_without_reading(sha, head)
+    if settled is not None:
+        return settled
+    asked = cast(str, head)  # landed_without_reading settled a missing head
+    if not commit_known(repo, asked):
+        return Landed.UNKNOWN
+    return Landed.of(is_ancestor(repo, sha, asked))
+
+
+def landed_without_reading(sha: str, head: str | None) -> Landed | None:
+    """What a run's head says of sha before git is asked: UNKNOWN with no head, LANDED when it is sha, else None."""
     if not head:
         return Landed.UNKNOWN
-    if head == sha:
-        return Landed.LANDED
-    if not commit_known(repo, head):
-        return Landed.UNKNOWN
-    return Landed.of(is_ancestor(repo, sha, head))
+    return Landed.LANDED if head == sha else None
 
 
 def last_fetch(repo: str) -> float:
@@ -166,13 +181,19 @@ def contains(repo: str, sha: str, head: str | None, refetch_after: float) -> boo
     """Whether a run's head commit contains sha, fetching main when head is unknown here -- at most once per head per
     refetch_after seconds (review 2026-11-26: a head that never arrives, force-pushed away, fetched main on every
     land-watch tick). The clone's own FETCH_HEAD says when it last fetched: no process state to keep."""
-    if not head:
-        return False
-    if head == sha:
-        return True
-    if not commit_known(repo, head) and epoch_now() - last_fetch(repo) >= refetch_after:
+    settled = landed_without_reading(sha, head)
+    if settled is not None:
+        return settled is Landed.LANDED
+    asked = cast(str, head)  # landed_without_reading settled a missing head
+    if not commit_known(repo, asked):
+        fetch_main_when_stale(repo, refetch_after)
+    return is_ancestor(repo, sha, asked)
+
+
+def fetch_main_when_stale(repo: str, refetch_after: float) -> None:
+    """Fetch main unless the clone fetched within refetch_after seconds."""
+    if epoch_now() - last_fetch(repo) >= refetch_after:
         git(repo, "fetch", "--quiet", remote(), "main", check=False)
-    return is_ancestor(repo, sha, head)
 
 
 # ONE ON-MAIN CHECK (2026-11-26). Four copies answered it: redfixes.red_sha_on_main (the clone), red_sha_on_main_api

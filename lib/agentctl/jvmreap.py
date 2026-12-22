@@ -8,6 +8,7 @@ import signal
 import subprocess
 import time
 from contextlib import suppress
+from dataclasses import dataclass
 from typing import Any
 from agentctl.procrunner import process_runner
 from agentctl.psparse import tosec
@@ -56,14 +57,15 @@ def sbt_warm_state():
 
 
 def _read_serving(path: Any) -> Any:
-    """(checkout root, the fields of its .serving mark) of one sbt-warm mark; None when it cannot be read."""
+    """(checkout root, the fields of its .serving mark) of one sbt-warm mark; None when it cannot be read or holds too few."""
     try:
         with open(path) as f:
             parts = f.read().split(None, 2)
         with open(path[: -len(".serving")] + ".root") as f:
-            return f.read().strip(), parts
+            root = f.read().strip()
     except OSError:
         return None
+    return (root, parts) if len(parts) >= 2 else None
 
 
 def _serving_row(parts: Any) -> Any:
@@ -76,7 +78,7 @@ def sbt_serving() -> dict[str, tuple[int, int | None, str]]:
     out = {}
     for path in glob.glob(os.path.join(sbt_warm_state(), "*.serving")):
         seen = _read_serving(path)
-        if seen and len(seen[1]) >= 2:
+        if seen:
             out[seen[0]] = _serving_row(seen[1])
     return out
 
@@ -97,45 +99,71 @@ def comparable(rec: dict[str, Any], now: float) -> bool:
     return bool(0 <= now - rec.get("at", rec["since"]) <= SBT_SAMPLE_MAX_GAP_MIN * 60)
 
 
-def working(rec: dict[str, Any], cpu: float, now: float) -> bool:
+def working(rec: dict[str, Any], cpu: float, now: float, progress_cpu_per_min: float) -> bool:
     """Whether the server used CPU since the previous pass faster than an idle JVM does (or its pid was reused: less CPU
     than before)."""
     if cpu < rec.get("cpu", -1):
         return True
     minutes = max((now - rec.get("at", rec["since"])) / 60, 1 / 60)
-    return bool((cpu - rec["cpu"]) / minutes > knob_sbt_progress_cpu_per_min())
+    return bool((cpu - rec["cpu"]) / minutes > progress_cpu_per_min)
+
+
+def idle_minutes(rec: dict[str, Any], cpu: float, now: float, progress_cpu_per_min: float) -> float | None:
+    """The minutes the server has been without progress since its record's `since`, or None when it starts over: no
+    record, none comparable (comparable), or it worked since the previous pass (working)."""
+    if not rec or not comparable(rec, now) or working(rec, cpu, now, progress_cpu_per_min):
+        return None
+    return (now - rec["since"]) / 60
 
 
 def _ended_serving(serve: tuple[int, int | None, str]) -> list[str]:
     """The reason the serving command (sbt-warm pid, owner pid, command) is orphaned -- its sbt-warm or owner ended."""
+    spid, owner, _cmd = serve
+    return serving_ended(serve, pid_alive(spid), pid_alive(owner) if owner else True)
+
+
+def serving_ended(serve: tuple[int, int | None, str], warm_alive: bool, owner_alive: bool) -> list[str]:
+    """_ended_serving over what was read: whether the serving sbt-warm and the owner (True when there is none) are alive."""
     spid, owner, cmd = serve
-    if not pid_alive(spid) or (owner and not pid_alive(owner)):
-        return [f"serving `{cmd[:60]}` for {'sbt-warm pid ' + str(spid) if not pid_alive(spid) else 'owner pid ' + str(owner)}, which ended"]
-    return []
+    if warm_alive and owner_alive:
+        return []
+    return [f"serving `{cmd[:60]}` for {'sbt-warm pid ' + str(spid) if not warm_alive else 'owner pid ' + str(owner)}, which ended"]
 
 
-def _detached_idle(mins: float, swap_free_mb: float | None) -> list[str]:
+@dataclass(frozen=True)
+class SbtLimits:
+    """The sbt reaper's tunables, read once per pass of one server (sbt_limits): the minutes a command may run with no CPU
+    (stall), a detached server may idle (idle; idle_pressure under swap free below swap_floor_mb) and the CPU seconds a
+    minute that count as progress."""
+    stall_min: float
+    idle_min: float
+    idle_pressure_min: float
+    swap_floor_mb: float
+    progress_cpu_per_min: float
+
+
+def sbt_limits() -> SbtLimits:
+    return SbtLimits(knob_sbt_stall_min(), knob_sbt_idle_min(), knob_sbt_idle_pressure_min(), knob_swap_free_floor_mb(),
+                     knob_sbt_progress_cpu_per_min())
+
+
+def _detached_idle(mins: float, swap_free_mb: float | None, limits: SbtLimits) -> list[str]:
     """A detached server with no client: idle for SBT_IDLE_MIN (SBT_IDLE_PRESSURE_MIN under low swap)."""
-    floor = knob_swap_free_floor_mb()
-    pressed = swap_free_mb is not None and swap_free_mb < floor
-    if pressed:
-        limit = knob_sbt_idle_pressure_min()
-    else:
-        limit = knob_sbt_idle_min()
-    if mins < limit:
+    pressed = swap_free_mb is not None and swap_free_mb < limits.swap_floor_mb
+    if mins < (limits.idle_pressure_min if pressed else limits.idle_min):
         return []
     return [f"detached, no client and idle for {int(mins)} min" + (f" (swap free {int(swap_free_mb or 0)} MB)" if pressed else "")]
 
 
 def _no_cpu_reasons(mins: float, cwd: str, clients: dict[str, Any], ppid: int | None, kept: Any,
-                    swap_free_mb: float | None) -> list[str]:
+                    swap_free_mb: float | None, limits: SbtLimits) -> list[str]:
     """What the server's CPU-less minutes mean: a stalled command (a client), or a detached idle server (none)."""
     if clients.get(cwd):
-        if mins >= knob_sbt_stall_min():
+        if mins >= limits.stall_min:
             return [f"a command running (sbtn pid {clients[cwd][0]}) and no CPU for {int(mins)} min"]
         return []
     if ppid == 1 and cwd not in kept:
-        return _detached_idle(mins, swap_free_mb)
+        return _detached_idle(mins, swap_free_mb, limits)
     return []
 
 
@@ -147,14 +175,16 @@ def sbt_stuck_reasons(pid: int, cwd: str, cpu: float, clients: dict[str, Any], s
     SBT_IDLE_MIN (SBT_IDLE_PRESSURE_MIN under low swap); "no CPU" is under SBT_PROGRESS_CPU_PER_MIN since the
     previous pass, judged only against a comparable sample (SBT_SAMPLE_MAX_GAP_MIN). Updates state[pid] = {cpu, at
     (that sample), since (idle from)}."""
+    limits = sbt_limits()
     serve = serving.get(cwd)
     reasons = _ended_serving(serve) if serve else []
-    rec = state.get(str(pid))
-    if not rec or not comparable(rec, now) or working(rec, cpu, now):
+    rec = state.get(str(pid)) or {}
+    idle_min = idle_minutes(rec, cpu, now, limits.progress_cpu_per_min)
+    if idle_min is None:
         state[str(pid)] = {"cpu": cpu, "at": now, "since": now}
         return reasons
     rec.update(cpu=cpu, at=now)
-    return reasons + _no_cpu_reasons((now - rec["since"]) / 60, cwd, clients, ppid, kept, swap_free_mb)
+    return reasons + _no_cpu_reasons(idle_min, cwd, clients, ppid, kept, swap_free_mb, limits)
 
 
 def thread_dump(pid: int, cwd: str) -> str:
@@ -370,10 +400,12 @@ def _busy_duplicate(pid: int, rule: str, machine: MachineProbe) -> str | None:
     """Why a dup-sbt-server is not reaped: it is busy now (recent CPU above DUP_MAX_RECENT_CPU_PERCENT)."""
     if rule != "dup-sbt-server":
         return None
-    for row in machine.process_rows(("pcpu",), pids=(pid,)):
-        if row.pcpu > float(jvm_knob("DUP_MAX_RECENT_CPU_PERCENT", 5)):
-            return f"busy now ({row.pcpu}% CPU), not idle"
-    return None
+    return busy_now(machine.process_rows(("pcpu",), pids=(pid,)), float(jvm_knob("DUP_MAX_RECENT_CPU_PERCENT", 5)))
+
+
+def busy_now(rows: list[Any], max_recent_cpu: float) -> str | None:
+    """Why a duplicate is not reaped: its recent CPU in `rows` is above the limit."""
+    return next((f"busy now ({row.pcpu}% CPU), not idle" for row in rows if row.pcpu > max_recent_cpu), None)
 
 
 def _own_group(pid: int, own_pgid: int) -> str | None:

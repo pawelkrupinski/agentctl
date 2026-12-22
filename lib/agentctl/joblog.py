@@ -154,10 +154,13 @@ def fetch_job_log_api(o_r: str, job_id: int | str):
                            text=True, env=env, timeout=300)
         if r.returncode == 0 and not ESCAPE_REFUSAL.match(r.stdout or ""):
             return r.stdout
-        if _flag_refused(flag, r.stderr):
-            flag = []
-    raise RuntimeError((r.stderr.strip().splitlines() or r.stdout.strip().splitlines()
-                        or [f"exit {r.returncode}"])[-1][:200])
+        flag = [] if _flag_refused(flag, r.stderr) else flag
+    raise RuntimeError(failure_line(r.returncode, r.stderr, r.stdout))
+
+
+def failure_line(returncode: int, *streams: str) -> str:
+    """What a failed gh call says: the last line of the first of its output streams that has one, else its exit code."""
+    return next((s.strip().splitlines()[-1] for s in streams if s.strip()), f"exit {returncode}")[:200]
 
 
 def drift_key(o_r: str, job: Job, first_line: str | None):
@@ -196,7 +199,7 @@ def read_log(o_r: str, *args: str):
         r = process_runner().run(forge_argv(o_r, "run", "view", *args), capture_output=True, text=True, env=env, timeout=300)
         if r.returncode == 0:
             return r.stdout
-    raise RuntimeError((r.stderr.strip().splitlines() or [f"exit {r.returncode}"])[-1][:200])
+    raise RuntimeError(failure_line(r.returncode, r.stderr))
 
 
 def fetch_failed_log(o_r: str, run_id: int | str, attempt: int | None = None):
@@ -268,11 +271,16 @@ def _failed_log_by_job(o_r: Any, run_id: Any, attempt: Any) -> tuple[dict[str, l
         text = fetch_failed_log(o_r, run_id, attempt)
     except Exception as e:
         return {}, e
+    return lines_by_job(text), None
+
+
+def lines_by_job(log_failed: str) -> dict[str, list[str]]:
+    """{job name: its lines} of a `--log-failed` text (`<job>\t<step>\t<line>`; a line with no tabs belongs to `?`)."""
     by_job: dict[str, list[str]] = {}
-    for raw in text.splitlines():
+    for raw in log_failed.splitlines():
         parts = raw.split("\t", 2)
         by_job.setdefault(parts[0] if len(parts) == 3 else "?", []).append(raw)
-    return by_job, None
+    return by_job
 
 
 def _gh_left_unmapped(j: Any, mine: Any) -> bool:
@@ -385,15 +393,26 @@ def choose_job_lines(slice_lines: list[str], slice_strong: bool, whole: list[str
 HOOK_BLOCK = re.compile(r"blocked by:|pre-push\S* .*FAILED|\u2717|\u2716|^\s*(FAIL\b|\u2500\u2500 FAIL)|\bexpected:|\bactual:")
 
 
+def fetch_job_log_quietly(o_r: str, run_id: int | str, job_id: int | str) -> str | None:
+    """fetch_job_log, None when it could not be read."""
+    try:
+        return fetch_job_log(o_r, run_id, job_id)
+    except Exception:
+        return None
+
+
 def hook_lines(o_r: str, run_id: int | str, job: Job | str, tail: int) -> list[str]:
     """A precommit-check run's own verdict: the hook's `blocked by:` line and the failing checks' lines (its `FAIL`
     headers, `✗` rows, expected/actual), not the last lines of a passing subtest further down the log."""
-    if not isinstance(job, dict) or not (jid := job.get("databaseId")):
+    jid = job.get("databaseId") if isinstance(job, dict) else None  # a name alone has no log to read
+    if not jid:
         return []
-    try:
-        log = fetch_job_log(o_r, run_id, jid)
-    except Exception:
-        return []
+    log = fetch_job_log_quietly(o_r, run_id, jid)
+    return hook_verdict_lines(log, tail) if log else []
+
+
+def hook_verdict_lines(log: str, tail: int) -> list[str]:
+    """The hook's verdict lines of a precommit-check log (none when it holds no `blocked by:` or `pre-push ... FAILED`)."""
     clean = [l for _job, l in log_entries(log)]
     if not any("blocked by:" in l or re.search(r"pre-push\S* .*FAILED", l) for l in clean):
         return []
@@ -403,11 +422,20 @@ def hook_lines(o_r: str, run_id: int | str, job: Job | str, tail: int) -> list[s
 
 def _job_lines(o_r: Any, run_id: Any, jd: Any, per: Any, tail: Any, may_fetch: Any) -> Any:
     """(the relevant lines of one failed job, whether a log fetch was spent on it)."""
-    job = jd["name"] if isinstance(jd, dict) else jd
-    lines: Any = per.get(job) or next((v for k, v in per.items() if k in job or job in k), [])
+    lines = lines_of(per, job_name(jd))
     if lines or not may_fetch or not isinstance(jd, dict):
         return lines, False
     return job_log_lines(o_r, run_id, jd, tail), True
+
+
+def job_name(job: dict[str, Any] | str) -> str:
+    """The name of a failed job given as a dict (name, databaseId) or as its name."""
+    return job["name"] if isinstance(job, dict) else job
+
+
+def lines_of(per: dict[str, list[str]], job: str) -> list[str]:
+    """The relevant lines `per` holds for a job: under its name, else under a name that contains it or is contained."""
+    return per.get(job) or next((v for k, v in per.items() if k in job or job in k), [])
 
 
 def _failure_head(job: Any, lines: Any) -> Any:
@@ -428,7 +456,7 @@ def failure_detail(o_r: Any, run_id: Any, failed: Any, tail: Any) -> list[str]:
     for jd in failed:
         lines, spent = _job_lines(o_r, run_id, jd, per, tail, fetched < MAX_JOB_LOG_FETCHES)
         fetched += spent
-        out.append(_failure_head(jd["name"] if isinstance(jd, dict) else jd, lines))
+        out.append(_failure_head(job_name(jd), lines))
         out += [f"     {l}" for l in lines]
     return out
 
@@ -452,10 +480,14 @@ def runner_lost_notes(o_r: str, jobs: list[Any]) -> list[str]:
     (queueinfra's INFRA_CHECK_FAILURE reads these lines: the change is checked again, never rejected)."""
     notes = []
     for j in jobs:
-        for said in job_annotations(o_r, {"databaseId": j.get("id")}):
-            if RUNNER_LOST_LOG.search(said):
-                notes.append(f"{RUNNER_LOST_MARK}{said} (job {j.get('name', '?')}, runner {j.get('runner_name') or 'unnamed'})")
+        notes += runner_lost_lines(j, job_annotations(o_r, {"databaseId": j.get("id")}))
     return notes
+
+
+def runner_lost_lines(job: dict[str, Any], annotations: list[str]) -> list[str]:
+    """`RUNNER LOST: <annotation> (job, runner)` for each of a REST job's failure annotations saying its runner went away."""
+    return [f"{RUNNER_LOST_MARK}{said} (job {job.get('name', '?')}, runner {job.get('runner_name') or 'unnamed'})"
+            for said in annotations if RUNNER_LOST_LOG.search(said)]
 
 
 def failure_message(a: Any) -> str | None:

@@ -29,17 +29,27 @@ def red_fix_is_set_aside(sha: str, aside: tuple[set[str], set[str]], facts: dict
     not read it (a sha the store supplied: a change's landed tip). 2026-11-12, b059f05c70fa: 19482f5c08 set aside
     unverified, its pre-rebase copy b6d3d8235 (the same patch, a change item's tip) parked the red again for 6 h."""
     shas, pids = aside
-    if any(sha.startswith(x) or x.startswith(sha) for x in shas):  # a verdict names ten digits, the red kept forty
+    if aside_by_sha(sha, shas):
         return True
     if not pids:
         return False
     patches = facts.setdefault("patches", {})
     if sha not in patches and facts.get("repo"):
-        try:
-            patches[sha] = patch_id(facts["repo"], sha)
-        except (Exception, SystemExit):
-            patches[sha] = None
+        patches[sha] = patch_id_or_none(facts["repo"], sha)
     return patches.get(sha) in pids
+
+
+def aside_by_sha(sha: str, shas: set[str]) -> bool:
+    """A candidate fix sha is one of the set-aside shas (a verdict names ten digits, the red kept forty: a prefix either way)."""
+    return any(sha.startswith(x) or x.startswith(sha) for x in shas)
+
+
+def patch_id_or_none(repo: str, sha: str) -> str | None:
+    """The commit's patch-id, None when git cannot show it."""
+    try:
+        return patch_id(repo, sha)
+    except (Exception, SystemExit):
+        return None
 
 
 # A FIX THE FAILING RUN HELD IS NONE (issue 20261121T225543-5f14cc, Order independence #100): "a fix landed before the
@@ -54,9 +64,15 @@ def fix_predates_red(repo: Any, d: dict[str, Any], sha: Any, at: Any) -> bool:
     has both, else by time: landed over an hour before the red opened."""
     head = (d.get("opened_run") or {}).get("headSha")
     held = contains_local(repo, sha, head) if repo and sha and head else Landed.UNKNOWN
+    return predates_red(held, at, d.get("opened_at"))
+
+
+def predates_red(held: Landed, at: float | None, opened_at: float | None) -> bool:
+    """Whether a fix predates its red: by the commits (`held`, the opening run's head holds it) when the clone could tell,
+    else by time: landed (`at`) over an hour before the spell opened (`opened_at`)."""
     if held is not Landed.UNKNOWN:
         return held is Landed.LANDED
-    return at is not None and float(at) < float(d.get("opened_at") or 0) - 3600
+    return at is not None and float(at) < float(opened_at or 0) - 3600
 
 
 # A WAIT ON A COMMIT ALREADY ON MAIN IS A LANDED FIX (issue 20261121T225543-5f14cc, Order independence #100): its fixer

@@ -90,11 +90,17 @@ def alert_live(d: str, idx: dict[str, Any], item: str, t: float) -> dict[str, An
     if not eid:
         return None
     e = read_record(os.path.join(d, eid + ".json"))
-    if e is None:
-        return None
-    if alert_acked(d, eid) and t - float(e.get("at") or 0) > knob_alert_quiet_max():
-        return None  # read and quiet for a day: its item's next event is news again
-    return e
+    return None if alert_lapsed_now(d, e, eid, t) else e  # read and quiet for a day: its item's next event is news again
+
+
+def alert_lapsed_now(d: str, e: dict[str, Any] | None, eid: str, t: float) -> bool:
+    """alert_lapsed for entry e as the inbox has it now: whether it was read, and the day, are read once."""
+    return alert_lapsed(e, e is not None and alert_acked(d, eid), t, knob_alert_quiet_max())
+
+
+def alert_lapsed(e: dict[str, Any] | None, acked: bool, t: float, quiet_max: float) -> bool:
+    """An alert whose entry is gone, or that was read (acked) and has been quiet for quiet_max seconds: nothing live."""
+    return e is None or (acked and t - float(e.get("at") or 0) > quiet_max)
 
 
 def _unread_by_item(d: str, t: float) -> dict[str, list[dict[str, Any]]]:
@@ -370,15 +376,10 @@ class AlertReconcile:
         lines = [self.reconcile(item, eid) for item, eid in list((self.idx.get("items") or {}).items())]
         return [line for line in lines if line]
 
-    def gone(self, e: dict[str, Any] | None, eid: str) -> bool:
-        """An alert whose entry is gone, or that was read and has been quiet for a day: nothing live."""
-        return e is None or (alert_acked(self.d, eid) and self.t - float(e.get("at") or 0)
-                             > knob_alert_quiet_max())
-
     def reconcile(self, item: str, eid: str) -> str | None:
         p = os.path.join(self.d, eid + ".json")
         e = read_record(p)
-        if self.gone(e, eid):
+        if alert_lapsed_now(self.d, e, eid, self.t):
             self.idx["items"].pop(item, None)
             return None
         try:
