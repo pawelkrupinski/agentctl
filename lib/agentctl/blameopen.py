@@ -15,7 +15,7 @@ from agentctl.lander import commit_keys
 from agentctl.landerindex import lander_index, lander_of_commit, lander_records
 
 
-def culprit_of(repo: str, u: dict[str, Any]) -> str | None:
+def culprit_of(repo: str | None, u: dict[str, Any]) -> str | None:
     """The commit that turned this red, when one alone can have: the only commit between the last green run's head and
     the first red run's head of the streak. None when unknown, and when that commit carries `Fixes-Red:`: A RED'S FIX
     IS NO CULPRIT (2026-12-05: Tool self-tests #876 failed on a flake right after blame's revert 88e17b2fe7 landed, and
@@ -165,12 +165,13 @@ class NoBlame(Exception):
     """A red whose culprit search is not opened: its message is why (blame_open's `why`)."""
 
 
-def blame_eligible(repo: str, ob: dict[str, Any]) -> None:
-    """Raises NoBlame unless the red is a gate test red and its clone is here."""
+def blame_eligible(repo: str | None, ob: dict[str, Any]) -> str:
+    """The clone of a gate test red; raises NoBlame unless the red is one and its clone is here."""
     if ob.get("kind") != "test" or ob.get("red_kind") != "gate":
         raise NoBlame("only a gate test red is blamed (infra, flakes and outside reds never)")
     if not repo:
         raise NoBlame("no clone here to read its range")
+    return repo
 
 
 def streak_boundary(ob: dict[str, Any]) -> tuple[list[Run], list[Run], Run]:
@@ -225,20 +226,20 @@ def blame_groups(store: ItemStore, repo: str, o_r: str, keys: list[dict[str, Any
     return groups
 
 
-def blame_open(store: ItemStore, repo: str, o_r: str, ob: dict[str, Any], t: float) -> dict[str, Any]:
+def blame_open(store: ItemStore, repo: str | None, o_r: str, ob: dict[str, Any], t: float) -> dict[str, Any]:
     """The red's culprit search, opened with the red (`blame` in its data): {state: none|probing, ...}."""
     try:
-        blame_eligible(repo, ob)
+        clone = blame_eligible(repo, ob)
         _decided, streak, green = streak_boundary(ob)
         first = streak[-1]
         base, head = green.get("headSha"), first.get("headSha")
-        blame_range(repo, base, head)
-        groups = blame_groups(store, repo, o_r, blame_range_keys(repo, base, head))
+        blame_range(clone, base, head)
+        groups = blame_groups(store, clone, o_r, blame_range_keys(clone, base, head))
     except NoBlame as why:
         return {"state": "none", "why": str(why)}
     return {"state": "probing", "base": base, "head": head, "groups": groups, "lo": None, "hi": len(groups),
             "probes": [], "kind": blame_kind(o_r, ob), "since": t,
             "run": {"number": first.get("number"), "databaseId": first.get("databaseId")},
-            "hint": blame_hint(repo, groups, ob)}
+            "hint": blame_hint(clone, groups, ob)}
 
 

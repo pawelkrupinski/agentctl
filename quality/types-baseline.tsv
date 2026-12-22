@@ -72,7 +72,6 @@ pyright-errors	processorloop	4
 pyright-errors	queuebatchfirst	21
 pyright-errors	queuechangewaits	12
 pyright-errors	queueenter	38
-pyright-errors	queueslots	54
 pyright-errors	queuesubmit	22
 pyright-errors	queueuntil	15
 pyright-errors	queueverifying	13
@@ -112,7 +111,6 @@ pyright-errors	redleasefixed	16
 pyright-errors	redmainfetch	6
 pyright-errors	rednewerprobe	9
 pyright-errors	redoffer	6
-pyright-errors	redopen	51
 pyright-errors	redownerask	10
 pyright-errors	redownerblock	12
 pyright-errors	redprobe	18
@@ -128,12 +126,10 @@ pyright-errors	redspawn	14
 pyright-errors	redstep	26
 pyright-errors	redtick	40
 pyright-errors	redtickothers	35
-pyright-errors	redtickrun	110
 pyright-errors	redunblock	9
 pyright-errors	redunkicked	32
 pyright-errors	redvault	16
 pyright-errors	redvaultask	2
-pyright-errors	redverifyslot	62
 pyright-errors	redview	9
 pyright-errors	redwaits	7
 pyright-errors	redworkflowname	7

@@ -2,15 +2,15 @@
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
 from typing import Any
-from agentctl.redpendingcase import PendingCase
 from agentctl.timefmt import ts
 from agentctl.workflows import LOCAL_FLOW
 from agentctl.agewords import fmt_age
 from agentctl.redrepos import verify_dispatchable
 from agentctl.workflowdispatch import red_verify_dispatch
 from agentctl.red import RED_FIX_RUN_START, red_fix_giveup, red_move, red_waits_for_its_run
-from agentctl.redverifyslot import (
-    red_fix_since, red_verify_await, red_verify_plan, red_verify_run_on_way, red_verify_scheduled)
+from agentctl.redverifyruns import red_verify_plan, red_verify_run_on_way
+from agentctl.redverifyslot import red_fix_since, red_verify_await, red_verify_scheduled
+from agentctl.redpendingcase import PendingCase
 
 
 class VerifyDeadline:

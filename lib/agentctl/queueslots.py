@@ -3,7 +3,7 @@
 
 import os
 import subprocess
-from typing import Any
+from typing import Any, Sequence
 from agentctl.procrunner import process_runner
 from agentctl.statemachines import StaleVersion, change_event, change_state_of, machine_state, open_items
 from agentctl.timefmt import ts
@@ -15,12 +15,13 @@ from agentctl.owned import Owned
 from agentctl.worktrees import mark_internal
 from agentctl.leases import LeaseHold, lease_live
 from agentctl.landrun import tool_env
+from agentctl.ports import Item, ItemStore, LeaseRows, QueueEntry
 
 
 CHECK_LEASE_MAX = 3 * 3600
 
 
-def tree_slot(st, d, i, max_hold = None):
+def tree_slot(st: LeaseRows, d: str, i: int | str, max_hold: float | None = None) -> LeaseHold:
     """THE lease of check tree i: whoever touches the tree -- a checker, the batch, a push -- holds it."""
     return LeaseHold(f"slot/check/{os.path.basename(d.rstrip('/'))}/{i}",
                      knob_check_lease_ttl(), max_hold or CHECK_LEASE_MAX,
@@ -42,7 +43,7 @@ RED_FIX_TREE = "redfix"  # <clone>-wt-check-redfix, under its own lease: only a 
 # (kind red_fix); where the GATE decides (waiting for green, a known red), only a fix of a gate red still does (gate_fix).
 
 
-def check_tree_slot(st, repo, d, fix: bool = False):
+def check_tree_slot(st: LeaseRows, repo: str, d: str, fix: bool = False) -> tuple[int | str, LeaseHold] | None:
     """(index, LeaseHold) of a free check tree slot, or None when all QUEUE_POOL are busy; a red fix (fix) tries the
     red-fix tree first."""
     for i in ([RED_FIX_TREE] if fix else []) + list(range(1, int(knob_check_trees()) + 1)):
@@ -52,22 +53,22 @@ def check_tree_slot(st, repo, d, fix: bool = False):
     return None
 
 
-def checker_lease(st, eid):
+def checker_lease(st: LeaseRows, eid: str) -> LeaseHold:
     return LeaseHold(f"check/{eid}", knob_check_lease_ttl(), CHECK_LEASE_MAX,
                      meta={"entry": eid}, store=st)
 
 
-def release_checker_lease(st: Any, eid: str) -> bool:
+def release_checker_lease(st: LeaseRows, eid: str) -> bool:
     """The checker lease of entry eid taken back (a cancel: its holder's next renewal answers lost); True when it was live."""
     return st.revoke(f"check/{eid}", "cancelled")
 
 
-def checker_alive(st, eid):
+def checker_alive(st: LeaseRows, eid: str) -> dict[str, Any] | None:
     """The live checker lease of entry eid (meta: its pid), or None."""
     return lease_live(f"check/{eid}", st)
 
 
-def check_tree(repo, i, sha):
+def check_tree(repo: str, i: int | str, sha: str) -> str:
     """The detached worktree <clone>-wt-check-<i> at sha (kept between checks: its build stays warm)."""
     _d, clone, _w = waiting_state(repo)
     tree = mark_internal(f"{clone}-wt-check-{i}")
@@ -101,12 +102,12 @@ def entry_owned(eid: str) -> Owned:
 PUSH_ATTEMPTS_MAX = 3
 
 
-def _landed_fields(fields):
+def _landed_fields(fields: dict[str, Any]) -> dict[str, Any]:
     return {k: fields[k] for k in ("landed_sha", "pushed_at", "batch", "batch_id", "superseded_by", "decided_on")
             if fields.get(k) is not None}
 
 
-def _item_data(cur, to, data, fields):
+def _item_data(cur: Item, to: str, data: dict[str, Any] | None, fields: dict[str, Any]) -> dict[str, Any] | None:
     """The data set_change puts on the change's item: the decided why (a fixer's land reads it there, await_queued),
     where and when it landed or what superseded it (an awaiter on any host reads it, await_entry, verdict_still_holds),
     and a hold of the state it leaves cleared (a new state's wait is said anew, note_hold: no stale reason)."""
@@ -120,7 +121,7 @@ def _item_data(cur, to, data, fields):
     return data
 
 
-def set_change(st: Any, d: str, e: dict[str, Any], to: str, data: dict[str, Any] | None = None,
+def set_change(st: ItemStore, d: str, e: QueueEntry, to: str, data: dict[str, Any] | None = None,
                event: dict[str, Any] | None = None, *, cause: str, detail: str | None = None,
                **fields: Any) -> None:
     """THE writer of a change's state: ONE transition of its item carrying its record (state + data + event;
@@ -128,6 +129,7 @@ def set_change(st: Any, d: str, e: dict[str, Any], to: str, data: dict[str, Any]
     store, a stranded supersede) keeps its decision, and e takes it, its record merged (ChangeRecords.save). cause: why
     it moved, one of causes.CAUSES (a keyword every caller names: tests/test_causes.py); detail: a short qualifier."""
     cur = st.put_item("change", e["id"], change_state_of(e.get("status")) or "queued", change_item_fields(e))
+    assert cur is not None, "put_item answers the item it wrote"
     e.update(status=to, **fields)
     data = {**(_item_data(cur, to, data, fields) or {}), RECORD_KEY: entry_record(e)}
     if not _move_item(st, e["id"], cur, to, data, event, cause, detail):
@@ -140,7 +142,7 @@ def set_change(st: Any, d: str, e: dict[str, Any], to: str, data: dict[str, Any]
 # waits for X (checking)` after X landed, until the next tick's lap called the hold stuck -- `its blocking change X is
 # landed` -- and W1, reading between the two, filed a change "2 h old"). The move that decides a change (landed,
 # rejected, cancelled, superseded: set_change, or a store-only cancel) releases every hold naming it at once.
-def clear_holds_on(st: Any, eid: str) -> None:
+def clear_holds_on(st: ItemStore, eid: str) -> None:
     """Every open change's recorded hold naming change eid as its blocker, released (eid is gone: the next tick reads
     each one's hold again); never a phantom blocker in `land status`, and never NO hold: until that tick the change
     waits on its `released` hold (THE SEVEN [change-unheld] ISSUES OF 2026-11-23: a cancel cleared the holds behind
@@ -156,7 +158,7 @@ def clear_holds_on(st: Any, eid: str) -> None:
             pass  # moved meanwhile: the next tick records its hold
 
 
-def _move_item(st: Any, cid: str, cur: dict[str, Any], to: str, data: Any, event: dict[str, Any] | None, cause: str,
+def _move_item(st: ItemStore, cid: str, cur: Item, to: str, data: Any, event: dict[str, Any] | None, cause: str,
                detail: str | None) -> bool:
     """Change item cid (read as cur) moved to `to` for `cause` unless it is decided; a stale read is read again once.
     Whether it moved."""
@@ -167,7 +169,9 @@ def _move_item(st: Any, cid: str, cur: dict[str, Any], to: str, data: Any, event
         st.transition("change", cid, to, cur["version"], data=data, event=event)
         return True
     except StaleVersion:  # another writer moved it: re-read once
-        cur = st.item("change", cid)
+        reread = st.item("change", cid)
+        assert reread is not None, "the change item moved a moment ago is still there"
+        cur = reread
     if machine_state("change", cur["state"]).terminal:
         return False
     st.transition("change", cid, to, cur["version"], data=data, event=event)
@@ -182,7 +186,8 @@ def carry_noted(e: dict[str, Any], verdict: str) -> str:
     return verdict if not dropped else "\n".join([f"{first}; carry dropped, stamps bump ({len(dropped)} step commit(s))", *rest])
 
 
-def queue_verdict(st, d, e, status, verdict, tail = (), code: int = 1, cause: str | None = None, **fields) -> None:
+def queue_verdict(st: ItemStore, d: str, e: QueueEntry, status: str, verdict: str, tail: Sequence[str] = (), code: int = 1,
+                  cause: str | None = None, **fields: Any) -> None:
     """A change's final verdict: its state (set_change), whose event the projector makes its author's inbox entry.
     `decided_on`: the main it was decided on (else the base it was checked on, else the one it was queued on): a land
     replays the verdict only while main is still that (verdict_still_holds). cause: a landing's is `landed`, a

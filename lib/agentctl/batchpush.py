@@ -10,11 +10,11 @@ from agentctl.queueslots import tree_slot
 from agentctl.batchpushready import batch_stale, prepare_push
 from agentctl.batchpushrun import land_members, push_tip
 from agentctl.batchplanfault import hold_for_environment
-from agentctl.ports import InboxSink, Item, ItemStore
+from agentctl.ports import InboxSink, Item, QueueStore
 from agentctl.batchrecord import attempt_ended, record_attempts
 
 
-def push_batch_item(repo: str, d: str, st: ItemStore, it: Item, *, inbox: InboxSink) -> str:
+def push_batch_item(repo: str, d: str, st: QueueStore, it: Item, *, inbox: InboxSink) -> str:
     """The tick's push of a passing batch, under the landing lease: main moved -> assembled again; else the tip pushed
     (the batch's fast pass stands for the push: PREPUSH_REUSE_FAST) and verified on main -> every change LANDED."""
     members = batch_members(st, d, it)
@@ -35,7 +35,7 @@ class BatchPush:
     """One push of a passing batch, under the landing lease: the checks that the batch is still pushable (main did not move,
     no member was decided, its tree is there), the push in the environment its depth earns, and each member's verdict."""
 
-    def __init__(self, repo: str, d: str, st: ItemStore, it: Item, members: list[dict[str, Any]], tip: str, base: str,
+    def __init__(self, repo: str, d: str, st: QueueStore, it: Item, members: list[dict[str, Any]], tip: str, base: str,
                  i: str, *, inbox: InboxSink) -> None:
         self.inbox = inbox
         self.repo, self.d, self.st, self.it, self.members, self.tip, self.base = repo, d, st, it, members, tip, base

@@ -6,12 +6,12 @@ from typing import Any
 from agentctl.statefile import note_failure
 from agentctl.timefmt import ts
 from agentctl.allowedpaths import allowed_path
+from agentctl.ports import InboxSink
 from agentctl.redrecord import lease_is_live, red_lease, red_what
 from agentctl.leases import lease_meta
-from agentctl.red import red_close
-from agentctl.redopen import red_culprit_search
 from agentctl.redearlyread import early_fate
-from agentctl.ports import InboxSink
+from agentctl.red import red_close
+from agentctl.redculprit import red_culprit_search
 
 
 def early_opened(it: dict[str, Any], acts: list[str], *, inbox: InboxSink) -> dict[str, Any]:

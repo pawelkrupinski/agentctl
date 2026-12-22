@@ -9,7 +9,7 @@ from agentctl.waiting import batch_order, must_wait
 from agentctl.batch import waiting_batch_max
 from agentctl.batchexecutor import spawn_batch_executor
 from agentctl.batchtree import assemble
-from agentctl.ports import InboxSink, Item, ItemStore, RunsReader
+from agentctl.ports import InboxSink, Item, QueueStore, RunsReader
 from agentctl.holdforgreen import gate_fix_in_flight, gate_fix_landed_since
 
 
@@ -44,7 +44,7 @@ def precheck_base(it: Item) -> str | None:
     return (it["data"].get("prechecked") or {}).get("base") or (it["data"].get("precheck_failed") or [None])[0]
 
 
-def red_precheck(repo: str, d: str, st: ItemStore, it: Item, waiting: list[dict[str, Any]], reds: set[str], *, production: dict[str, bool], runs: RunsReader, tick_facts: dict[str, Any], inbox: InboxSink) -> list[str]:
+def red_precheck(repo: str, d: str, st: QueueStore, it: Item, waiting: list[dict[str, Any]], reds: set[str], *, production: dict[str, bool], runs: RunsReader, tick_facts: dict[str, Any], inbox: InboxSink) -> list[str]:
     """The blocked-red waiting batch's step: pre-check every waiting change as one tree when its membership changed
     since the last pre-check, or the gate's fix landed under it, and a check tree is free (THE BATCH IS THE MECHANISM,
     above) -- never while the gate's fix is in flight: the changes are checked on what they will be pushed onto

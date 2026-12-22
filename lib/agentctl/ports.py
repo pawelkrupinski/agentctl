@@ -129,8 +129,15 @@ class MetaOffers(MetaRows, StoreOffers, Protocol):
     """A store whose meta rows and offers a red's bookkeeping reads, writes and closes."""
 
 
-class RedStore(ItemStore, MetaOffers, Protocol):
-    """The store a red's tick, its observations and its holders read and write: items, meta rows and offers."""
+class LeaseListing(Protocol):
+    """What a reader of the leases under a prefix takes of the store (Store, RemoteStore, CurrentStore; a test's fake)."""
+
+    def list(self, prefix: str) -> list[dict[str, Any]]: ...
+
+
+class RedStore(ItemStore, MetaOffers, LeaseListing, Protocol):
+    """The store a red's tick, its observations and its holders read and write: items, meta rows, offers and the leases
+    under a prefix."""
 
 
 class RunsReader(Protocol):
@@ -172,6 +179,14 @@ class SampledMachine(Protocol):
     def cores(self) -> int: ...
 
     def sample(self) -> tuple[float, float, Any, Any]: ...
+
+
+class MeteredMachine(Protocol):
+    """What the usage record of a governed job takes of the machine (machine.MachineProbe): its cores and its one-minute load."""
+
+    def cores(self) -> int: ...
+
+    def load1(self) -> float: ...
 
 
 class CheckRegistry(Protocol):
