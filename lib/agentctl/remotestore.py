@@ -9,10 +9,11 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
+import uuid
 from typing import Any, Callable
 from agentctl.statefile import read_json_file, read_text_or, write_json_file
 from agentctl.storecalls import STORE_CALLS, StoreCall
-from agentctl.storeknobs import knob_store_retries, knob_store_retry_base, knob_store_url
+from agentctl.storeknobs import STORE_RETRY_CAP, knob_store_retries, knob_store_retry_base, knob_store_url
 from agentctl.core import SHORT, attempt, host_role
 from agentctl.paths import state_root
 from agentctl.store import StoreAuthFailed, StoreLacksCall, StoreRefused, StoreUnavailable, store_errors
@@ -29,11 +30,26 @@ def contact_machine() -> str | None:
 
 
 class _StoreTransient(Exception):
-    """One failed attempt of a store call; unsent: it never reached the server (safe to send again)."""
+    """One failed attempt of a store call; unsent: it never reached the server (safe to send again); answered: the
+    store answered it with an error (a 5xx: it ran and failed, and it keeps no answer to replay)."""
 
-    def __init__(self, msg: str, unsent: bool = False) -> None:
+    def __init__(self, msg: str, unsent: bool = False, answered: bool = False) -> None:
         super().__init__(msg)
-        self.unsent = unsent
+        self.unsent, self.answered = unsent, answered
+
+
+def retry_pause(failed: int, waited: float, resend: bool, *, tries: int, patience: float | None,
+                base: float) -> float | None:
+    """The pause before sending a store call again after its attempt number `failed` (from 0) failed, `waited` s into
+    the call, or None: give up (StoreUnavailable). `resend`: the call may be sent again at all (a read, a call harmless
+    twice, one that never left, or one the store replays: RemoteStore.call). With `patience` (s) the call keeps trying
+    while the next pause still ends within it; without, it tries `tries` times more. Pure."""
+    pause = min(STORE_RETRY_CAP, base * (2 ** failed))
+    if not resend:
+        return None
+    if patience is None:
+        return pause if failed < tries else None
+    return pause if waited + pause <= patience else None
 
 
 def http_client_errors():
@@ -103,7 +119,7 @@ def _raise_http_error(e: urllib.error.HTTPError, method: str, path: str, url: st
         raise cls(b.get("message") or "")
     if e.code in (500, 502, 503, 504):  # the tunnel, the service between restarts, a busy database (a 500: retried
         # only when the call is safe -- `database is locked` after the 30 s busy timeout)
-        raise _StoreTransient(said, e.code == 503) from None
+        raise _StoreTransient(said, e.code == 503, answered=True) from None
     if e.code == 400:  # the store's own refusal (StoreAPI: a ValueError or TypeError of the call)
         raise StoreRefused(said) from None
     raise StoreUnavailable(said) from None
@@ -131,33 +147,60 @@ class RemoteStore(RemoteCalls):  # type: ignore[misc,valid-type]
     needs_token = True  # a call goes out with the caller's token (the file store reads a local database: Store.needs_token)
 
     def __init__(self, url: str, tok: str | None = None, *, clock: Callable[[], float], timeout: int = 60,
-                 retries: int | None = None,
-                 machine: str | None = None) -> None:
-        """machine: the machine the calls speak for (X-Agentctl-Machine), None for this host's (contact_machine)."""
+                 retries: int | None = None, machine: str | None = None,
+                 sleep: Callable[[float], None] | None = None, patience: float | None = None) -> None:
+        """machine: the machine the calls speak for (X-Agentctl-Machine), None for this host's (contact_machine).
+        patience: s a call keeps asking through an outage, saying so each pass (STORE_OUTAGE_WAIT: `land --until-done`), instead of
+        its `retries`. sleep: the pause between attempts (the wall's by default)."""
         self.url, self._tok, self.clock, self.timeout = url.rstrip("/"), tok, clock, timeout
-        self.retries, self.machine = retries, machine
+        self.retries, self.machine, self.patience = retries, machine, patience
+        self.sleep = sleep or time.sleep  # wall: waits on a real connection to come back
         self.path = self.url
+        # set once the store's answer said it replays a repeated request id (rpc): from then on a write whose request
+        # may have reached it is sent again under the same id, answered from the store's memory if it ran. An older
+        # store never says so, and a write that may have reached it stays unsent twice (version skew).
+        self.replays = threading.Event()
 
     def _token(self) -> str:
         return self._tok or os.environ.get("AGENTCTL_STORE_TOKEN") or token(SHORT["movies"])
 
     def call(self, method: str, path: str, body: object = None, timeout: float | None = None,
              safe: bool = False) -> dict[str, Any] | None:
-        """One API call, retried through a transient failure (a reset, a refusal, a timeout, a 502/503/504) up to
-        STORE_RETRIES times with backoff. A call that may have taken effect (a mutation whose request was sent) is
-        retried only when it never reached the server (refused). What is still failing after that raises
-        StoreUnavailable: no verdict either way -- never "lost"."""
+        """One API call, retried through a transient failure (a reset, a refusal, a timeout, a 502/503/504) with
+        backoff: STORE_RETRIES times, or for `patience` s (retry_pause). A call that may have taken effect (a mutation
+        whose request was sent) is retried only when it never reached the server (refused), or when the store replays
+        a repeated request: every attempt of such a call carries its one request id (X-Agentctl-Request), and the
+        store answers a repeat from its memory of the first (storeapi.RequestReplies), so a write lands once. What is
+        still failing after that raises StoreUnavailable: no verdict either way -- never "lost"."""
         self._refuse_lacking(path)
         safe = safe or method == "GET"
+        request = "" if safe else uuid.uuid4().hex  # only a call unsafe twice is remembered by the store
         tries = int(knob_store_retries()) if self.retries is None else self.retries
-        for attempt in range(tries + 1):
+        t0, failed = self.clock(), 0
+        while True:
             try:
-                return self._call_once(method, path, body, timeout)
+                return self._call_once(method, path, body, timeout, request)
             except _StoreTransient as e:
-                if attempt == tries or not (safe or e.unsent):
-                    raise StoreUnavailable(str(e)) from None
-                # wall: waits on and times real processes and threads
-                time.sleep(knob_store_retry_base() * (2 ** attempt))
+                self.sleep(self._pause_or_give_up(e, safe, failed, self.clock() - t0, tries))
+                failed += 1
+
+    def _pause_or_give_up(self, e: _StoreTransient, safe: bool, failed: int, waited: float, tries: int) -> float:
+        """The pause before attempt `failed` + 1 of a call (retry_pause), said each pass; StoreUnavailable: give up."""
+        replayed = self.replays.is_set() and not e.answered  # a lost answer the store kept
+        pause = retry_pause(failed, waited, safe or e.unsent or replayed, tries=tries, patience=self.patience,
+                            base=knob_store_retry_base())
+        self._say_waiting(e, waited, pause)
+        if pause is None:
+            raise StoreUnavailable(str(e)) from None
+        return pause
+
+    def _say_waiting(self, e: Exception, waited: float, pause: float | None) -> None:
+        """A patient store's state on each failed pass (stderr): what failed and how long it waits yet."""
+        if self.patience is not None:
+            then = f"asking again in {pause:.0f} s" if pause is not None else "giving up"
+            sys.stderr.write(f"agentctl: STORE UNREACHABLE ({e}): {waited:.0f} s of {self.patience:.0f} s waited, "
+                             f"{then}\n")
+            sys.stderr.flush()
 
     def _refuse_lacking(self, path: str) -> None:
         """StoreLacksCall, without the network, for a call the store said it lacks within LACKING_RECHECK."""
@@ -174,9 +217,11 @@ class RemoteStore(RemoteCalls):  # type: ignore[misc,valid-type]
             hdrs["X-Agentctl-Role"] = laptop_role_holder()
         return hdrs
 
-    def _call_once(self, method: str, path: str, body: object = None, timeout: float | None = None) -> dict[str, Any] | None:
+    def _call_once(self, method: str, path: str, body: object = None, timeout: float | None = None,
+                   request: str = "") -> dict[str, Any] | None:
         data = json.dumps(body).encode() if body is not None else None
-        req = urllib.request.Request(self.url + path, data=data, method=method, headers=self._headers())
+        hdrs = {**self._headers(), **({"X-Agentctl-Request": request} if request else {})}
+        req = urllib.request.Request(self.url + path, data=data, method=method, headers=hdrs)
         try:
             return json.loads(open_within(req, timeout or self.timeout) or b"null")
         except urllib.error.HTTPError as e:
@@ -189,6 +234,8 @@ class RemoteStore(RemoteCalls):  # type: ignore[misc,valid-type]
         answer = self.call("POST", f"/v1/store/{call.name}", {"args": list(args), "kwargs": kwargs}, safe=call.retry_safe)
         if answer is None:
             raise StoreUnavailable(f"POST /v1/store/{call.name}: an empty answer")
+        if answer.get("replays"):
+            self.replays.set()
         return answer["result"]
 
     def state(self) -> dict[str, Any] | None:

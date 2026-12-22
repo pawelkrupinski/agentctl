@@ -109,6 +109,16 @@ STORE_RETRIES = 4
 STORE_RETRY_BASE = 0.5   # s; doubled each attempt: 0.5 + 1 + 2 + 4 = 7.5 s at most
 
 
+# A COMMAND THAT MUST NOT BE LOST WAITS OUT AN OUTAGE (2026-12-22: `land --until-done` crashed twice in a day on one
+# `POST /v1/store/items: Remote end closed connection without response`, a tunnel blip longer than the 7.5 s above, and
+# its landing was lost until an agent noticed). `land --until-done`'s store (cliprocess.command_store) keeps asking for this long,
+# each pause doubling up to STORE_RETRY_CAP, and says its state on every pass.
+STORE_OUTAGE_WAIT = 600  # s
+
+
+STORE_RETRY_CAP = 30  # s: the longest pause between two attempts
+
+
 CLONE_TIMEOUT = 1800
 
 

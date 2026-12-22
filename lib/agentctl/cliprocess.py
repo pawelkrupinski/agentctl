@@ -9,7 +9,7 @@ from agentctl.actors import process_actor
 from agentctl.inboxentry import InboxWriter
 from agentctl.conditions import condition_guarded
 from agentctl.store import CurrentStore
-from agentctl.processstore import process_store
+from agentctl.processstore import StoreWait, process_store
 from agentctl.alerts import alert_write
 from agentctl.inbox import inbox_command, with_inbox
 from agentctl.clihandler import Handler
@@ -18,14 +18,25 @@ from agentctl.tokenrecovery import note_missing_tokens
 
 def waited_on(args: list[str]) -> bool:
     """A command someone waits on at a terminal (`status`, `land status`): its store calls are bounded and never
-    retried (server.py process_store waited_on); `status --line` reads no store at all."""
+    retried (processstore StoreWait.WAITED_ON); `status --line` reads no store at all."""
     words = [w for w in args if not w.startswith("-")]
     return words[:1] == ["status"] or words[:2] == ["land", "status"]
 
 
+def store_wait(args: list[str]) -> StoreWait:
+    """How the command `args` names rides out a store that does not answer: a command someone waits on fails fast
+    (waited_on); `land --until-done`, which waits for its verdict and whose crash strands a landing, waits out an
+    outage, saying so each pass (2026-12-22: crashed twice in a day on a tunnel blip); the rest retry for seconds (a
+    plain `land` then keeps its change in the outbox: QUEUED-LOCAL)."""
+    words = [w for w in args if not w.startswith("-")]
+    if waited_on(args):
+        return StoreWait.WAITED_ON
+    return StoreWait.OUTAGE if words[:1] == ["land"] and "--until-done" in args else StoreWait.USUAL
+
+
 def command_store(args: list[str], clock: Clock) -> CurrentStore:
     """The process's store for the command `args` names, acting as that command's actor."""
-    return CurrentStore(partial(process_store, waited_on=True) if waited_on(args) else process_store, clock.time,
+    return CurrentStore(partial(process_store, wait=store_wait(args), sleep=clock.sleep), clock.time,
                         actor=process_actor(args))
 
 

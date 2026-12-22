@@ -270,19 +270,26 @@ class RefusedSubmissionTest(Phase2Base):
 
 
 class RetryTest(Phase2Base):
-    def flaky_proxy(self, fail_first):
-        """A TCP proxy to the store that resets its first `fail_first` connections after reading the request."""
+    def flaky_proxy(self, fail_first, fate=None):
+        """A TCP proxy to the store that resets its first `fail_first` connections after reading the request; `fate`
+        (connection number from 1 -> "reset", "lose" or "pass") decides instead when given: "lose" forwards the
+        request and resets instead of answering (the write landed, its answer was lost)."""
         import socketserver
         seen = []
         target = ("127.0.0.1", self.srv.server_port)
+        fate = fate or (lambda n: "reset" if n <= fail_first else "pass")
+
+        def reset(sock):
+            sock.setsockopt(socket.SOL_SOCKET, socket.SO_LINGER, b"\x01\x00\x00\x00\x00\x00\x00\x00")
+            sock.close()  # RST: "Connection reset by peer"
 
         class H(socketserver.BaseRequestHandler):
             def handle(self):
                 seen.append(1)
-                if len(seen) <= fail_first:
+                this = fate(len(seen))
+                if this == "reset":
                     self.request.recv(65536)
-                    self.request.setsockopt(socket.SOL_SOCKET, socket.SO_LINGER, b"\x01\x00\x00\x00\x00\x00\x00\x00")
-                    self.request.close()  # RST: "Connection reset by peer"
+                    reset(self.request)
                     return
                 up = socket.create_connection(target)
                 self.request.settimeout(5)
@@ -307,8 +314,11 @@ class RetryTest(Phase2Base):
                         n = int(head.split(b"Content-Length: ")[1].split(b"\r\n")[0]) if b"Content-Length: " in head else 0
                         if len(body) >= n:
                             break
-                self.request.sendall(out)
                 up.close()
+                if this == "lose":
+                    reset(self.request)
+                    return
+                self.request.sendall(out)
         srv = socketserver.ThreadingTCPServer(("127.0.0.1", 0), H)
         srv.daemon_threads = True
         threading.Thread(target=srv.serve_forever, daemon=True).start()
@@ -333,6 +343,61 @@ class RetryTest(Phase2Base):
         with self.assertRaises(A.StoreUnavailable):
             A.RemoteStore("http://127.0.0.1:9", "tok-pawel", clock=A.epoch_now).acquire("red/s", "h", 600, 3600)
         self.assertLess(time.time() - t0, 5)
+
+
+    def test_a_write_dropped_on_its_way_is_sent_again_and_lands_once(self):
+        """2026-12-22: `land --until-done` crashed on one `Remote end closed connection without response`. A WRITE whose
+        connection dropped is sent again once the store said it replays a repeated request (its answer's `replays`)."""
+        url, seen = self.flaky_proxy(0, fate=lambda n: "reset" if n == 2 else "pass")
+        r = A.RemoteStore(url, "tok-pawel", clock=A.epoch_now)
+        self.assertIsNone(r.get("red/none"))  # an answer: this store replays a repeated request
+        took = r.acquire("red/w", "h", 600, 3600)  # dropped once, then answered
+        self.assertEqual(len(seen), 3)
+        self.assertEqual(self.st.get("red/w")["epoch"], took["epoch"])
+
+    def test_a_write_that_landed_but_lost_its_answer_is_not_applied_twice(self):
+        url, seen = self.flaky_proxy(0, fate=lambda n: "lose" if n == 2 else "pass")
+        r = A.RemoteStore(url, "tok-pawel", clock=A.epoch_now)
+        self.assertIsNone(r.get("red/none"))
+        self.assertEqual(r.next_seq("k"), 1)  # applied, its answer lost, sent again: the store's remembered answer
+        self.assertEqual(len(seen), 3)
+        self.assertEqual(self.st.next_seq("k"), 2)  # the first call took one number, not two
+
+    def test_the_store_answers_a_repeated_request_id_from_memory(self):
+        def ask(request=None):
+            hdrs = {"Authorization": "token tok-pawel", **({"X-Agentctl-Request": request} if request else {})}
+            return json.loads(self.api.handle("POST", "/v1/store/next_seq", hdrs, b'{"args": ["q"]}')[2])
+        first = ask("r1")
+        self.assertEqual((first["result"], first.get("replays")), (1, True))
+        self.assertEqual(ask("r1")["result"], 1)  # the same request: answered again, not run again
+        self.assertEqual(ask("r2")["result"], 2)
+        self.assertEqual(ask()["result"], 3)  # no request id: run as ever
+
+    def test_land_waits_out_a_store_outage_saying_so_and_carries_on(self):
+        """`land --until-done`'s store rides out an outage of minutes (STORE_OUTAGE_WAIT), saying its state each pass, where the
+        usual store gives up after its few retries; the first read land makes (own_change_item) then answers."""
+        url, seen = self.flaky_proxy(12)
+        self.sync()
+        os.environ["AGENTCTL_STORE_URL"] = url
+        clock = FakeClock()
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err):
+            self.assertIsNone(A.own_change_item(self.repo, "abc", A.command_store(["land", "--until-done"], clock)))
+        self.assertEqual(len(seen), 13)
+        self.assertIn("STORE UNREACHABLE", err.getvalue())
+        self.assertGreater(len(clock.slept), 4)
+        url, seen = self.flaky_proxy(12)
+        os.environ["AGENTCTL_STORE_URL"] = url
+        with self.assertRaises(A.StoreUnavailable):
+            A.own_change_item(self.repo, "abc", A.command_store(["land"], FakeClock()))  # plain land: the outbox
+
+    def test_an_outage_past_the_wait_still_raises(self):
+        clock = FakeClock()
+        with contextlib.redirect_stderr(io.StringIO()):
+            with self.assertRaises(A.StoreUnavailable):
+                A.RemoteStore("http://127.0.0.1:9", "tok-pawel", clock=clock.time, sleep=clock.sleep,
+                              patience=60).get("red/x")
+        self.assertLessEqual(sum(clock.slept), 60)
 
 
 class InternalErrorTest(Phase2Base):

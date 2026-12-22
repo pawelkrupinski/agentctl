@@ -8,21 +8,6 @@
 #   scanned python-files: how many files the measure read (its vacuity floor)
 # A row may only fall (update records it, no trailer); a row or a limit rises only in a commit carrying its kind's trailer: a key kept on purpose is a dated row
 # of the design exemptions table (its kind's trailer above on the commit adding it).
-limit	suffix	0
-limit	abbreviation	0
-limit	effect	0
-limit	state	0
-limit	import-io	0
-limit	mixed	0
-limit	optional-boolean	0
-limit	thread-local	0
-limit	fanout	9
-limit	distance	0.2
-limit	layer	0
-limit	unplaced	0
-limit	dircycle	0
-limit	databag	9
-limit	datafanout	15
 effect	devtools/baselinemerge.py	1
 effect	devtools/baselinemerge.py:files	6
 effect	devtools/govstep.py	2
@@ -226,7 +211,7 @@ effect	lib/agentctl/redrootcheckout.py:files	1
 effect	lib/agentctl/redunkicked.py:files	2
 effect	lib/agentctl/relandtree.py	1
 effect	lib/agentctl/relandtree.py:files	7
-effect	lib/agentctl/remotestore.py	2
+effect	lib/agentctl/remotestore.py	1
 effect	lib/agentctl/remotestore.py:network	2
 effect	lib/agentctl/repos.py:files	6
 effect	lib/agentctl/revertnotes.py:files	2
@@ -292,12 +277,24 @@ effect	lib/agentctl/worktrees.py:files	8
 effect	quality/tools.py	1
 effect	quality/tools.py:files	6
 effect	quality/tools.py:network	1
-state	lib/agentctl/clock.py	1
-state	lib/agentctl/core.py	1
-state	lib/agentctl/gating.py	3
-state	lib/agentctl/procrunner.py	1
-state	lib/agentctl/redepisode.py	1
-state	lib/agentctl/storetoken.py	2
+fanout	lib/agentctl/cliprobesstore.py	10
+fanout	lib/agentctl/escalationsession.py	10
+fanout	lib/agentctl/orphanwork.py	10
+limit	abbreviation	0
+limit	databag	9
+limit	datafanout	15
+limit	dircycle	0
+limit	distance	0.2
+limit	effect	0
+limit	fanout	9
+limit	import-io	0
+limit	layer	0
+limit	mixed	0
+limit	optional-boolean	0
+limit	state	0
+limit	suffix	0
+limit	thread-local	0
+limit	unplaced	0
 mixed	devtools/baselinemerge.py:drive	3
 mixed	devtools/baselinemerge.py:install	5
 mixed	devtools/govstep.py:run_step	3
@@ -1638,7 +1635,6 @@ mixed	lib/agentctl/store.py:wal_mode	4
 mixed	lib/agentctl/storeapi.py:StoreAPI._dispatch	4
 mixed	lib/agentctl/storeapi.py:StoreAPI._note_contact	6
 mixed	lib/agentctl/storeapi.py:StoreAPI._route_post	6
-mixed	lib/agentctl/storeapi.py:StoreAPI.handle	3
 mixed	lib/agentctl/storeapi.py:StoreAPI.route	4
 mixed	lib/agentctl/storeauth.py:store_secret	4
 mixed	lib/agentctl/storeauth.py:store_token_user	5
@@ -1799,6 +1795,9 @@ mixed	lib/agentctl/worktrees.py:worktree_of	3
 mixed	lib/agentctl/worktrees.py:worktrees	7
 mixed	quality/tools.py:ensure	4
 mixed	quality/tools.py:relock	6
-fanout	lib/agentctl/cliprobesstore.py	10
-fanout	lib/agentctl/escalationsession.py	10
-fanout	lib/agentctl/orphanwork.py	10
+state	lib/agentctl/clock.py	1
+state	lib/agentctl/core.py	1
+state	lib/agentctl/gating.py	3
+state	lib/agentctl/procrunner.py	1
+state	lib/agentctl/redepisode.py	1
+state	lib/agentctl/storetoken.py	2

@@ -6,6 +6,8 @@ import os
 import re
 import sys
 import urllib.parse
+from functools import partial
+from concurrent.futures import Future
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any, Callable, Collection, Iterable
 from agentctl.storecalls import served_calls
@@ -51,6 +53,56 @@ def cancel_by(body: Any) -> str | None:
     return body.get("by") if isinstance(body, dict) else None
 
 
+Answer = tuple[int, str, bytes]  # an HTTP answer: (status, content type, body)
+
+
+REPLY_KEEP = 900  # s a request's answer is kept for a repeat of it (RequestReplies): past the client's outage wait
+REPLY_WAIT = 300   # s a repeat waits for the first's answer while that one still runs
+
+
+class RequestReplies:
+    """A REPEATED REQUEST IS ANSWERED, NOT RUN AGAIN (2026-12-22: `land --until-done` crashed on one `Remote end closed
+    connection without response`; a write whose answer was lost could not be sent again, it might have landed). Each
+    client call unsafe twice (a WRITE, a cancel) carries one request id on every attempt (X-Agentctl-Request,
+    remotestore.RemoteStore.call); the first request with an id runs and its answer is kept REPLY_KEEP s, a repeat
+    gets that answer (waiting for it while the first still runs). A 5xx answer is not kept: the call failed inside
+    the store (its transaction rolled back), so a repeat runs it again. The map is written by the server's request
+    threads: `setdefault` on a str key is atomic, so exactly one request claims an id; an answer is a Future, set
+    once. Kept in memory: a store restarted between a write and its repeat runs the repeat (a restart is no blip; the
+    client's unsent-only rule held before this)."""
+
+    def __init__(self, clock: Callable[[], float]) -> None:
+        self.clock = clock
+        self.kept: dict[str, tuple[float, "Future[Answer]"]] = {}
+
+    def answer(self, request: str, run: Callable[[], Answer]) -> Answer:
+        mine: "Future[Answer]" = Future()
+        _at, first = self.kept.setdefault(request, (self.clock(), mine))
+        if first is not mine:
+            return first.result(timeout=REPLY_WAIT)
+        try:
+            reply = run()
+        except BaseException as e:  # kept for a repeat too, raised here as ever
+            mine.set_exception(e)
+            raise
+        if reply[0] >= 500:
+            self.kept.pop(request, None)
+        mine.set_result(reply)
+        self.forget_before(self.clock() - REPLY_KEEP)
+        return reply
+
+    def forget_before(self, t: float) -> None:
+        for request, (at, _reply) in list(self.kept.items()):
+            if at < t:
+                self.kept.pop(request, None)
+
+
+def request_id(method: str, headers: dict[str, str]) -> str:
+    """The client's id of a POST (X-Agentctl-Request), '' for none."""
+    found = next((v for k, v in headers.items() if k.lower() == "x-agentctl-request"), "")
+    return found.strip() if method == "POST" else ""
+
+
 class StoreAPI:
     """The HTTP API's logic, apart from the socket (tests call handle() directly too)."""
 
@@ -61,6 +113,7 @@ class StoreAPI:
         self.allow, self.metrics = set(allow), set(metrics)
         self.user_of = user_of or store_token_user
         self.repo = repo
+        self.replies = RequestReplies(store.clock)
 
     def login(self, tok: str) -> str | None:
         """The token's login (None: unknown or revoked). A local check: never cached, so a revoke counts at once."""
@@ -76,10 +129,15 @@ class StoreAPI:
         refused = self._unauthorized(method, u.path, headers)
         if refused:
             return refused
+        request = request_id(method, headers)
+        run = partial(self._answer, method, u.path, q, headers, body)
+        return self.replies.answer(request, run) if request else run()
+
+    def _answer(self, method: str, path: str, q: dict[str, str], headers: dict[str, str], body: bytes) -> Answer:
         try:
-            return self._dispatch(method, u.path, q, headers, body)
+            return self._dispatch(method, path, q, headers, body)
         except Exception as e:
-            return self.error_answer(method, u.path, e)
+            return self.error_answer(method, path, e)
 
     def _dispatch(self, method: Any, path: Any, q: Any, headers: Any, body: Any) -> Any:
         role = next((v for k, v in headers.items() if k.lower() == "x-agentctl-role"), None)
@@ -167,7 +225,8 @@ class StoreAPI:
             if m not in self.calls:
                 raise UnknownCall(m)
             args, kwargs = legacy_cause(m, b.get("args", []), b.get("kwargs", {}), getattr(st, m))
-            return self._json(200, {"result": getattr(st, m)(*args, **kwargs)})
+            # `replays`: this store answers a repeated request id from memory (RequestReplies; RemoteStore.replays)
+            return self._json(200, {"result": getattr(st, m)(*args, **kwargs), "replays": True})
         raise KeyError(f"POST {p}")
 
 

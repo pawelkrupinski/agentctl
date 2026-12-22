@@ -184,9 +184,10 @@ class LaptopRoleTest(unittest.TestCase):
         self.st.acquire("red/5254bffda9d2", "laptop:owner:outside-gate", 900, 3600)
         self.assertEqual(self.call("revoke", ["red/5254bffda9d2", "ORPHANED: x"], None)[0], 409)
         # the role holder's own reaper and the reconciler's reasons still revoke; leases nobody's laptop holds are free
-        self.assertEqual(self.call("revoke", ["red/5254bffda9d2", "ORPHANED: x"], pro2), (200, {"result": True}))
+        self.assertEqual(self.call("revoke", ["red/5254bffda9d2", "ORPHANED: x"], pro2),
+                         (200, {"result": True, "replays": True}))
         self.st.acquire("watch/7", "ci:watch:7", 900, 3600)
-        self.assertEqual(self.call("revoke", ["watch/7", "done"], None), (200, {"result": True}))
+        self.assertEqual(self.call("revoke", ["watch/7", "done"], None), (200, {"result": True, "replays": True}))
 
     def test_a_pre_role_machine_is_refused_even_while_the_role_lapsed(self):
         # Pro-2 asleep past LAPTOP_ROLE_TTL: an agentctl from before the role must still not act for the laptop

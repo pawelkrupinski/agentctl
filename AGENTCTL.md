@@ -467,7 +467,18 @@ holder names of fixers, owners and claims are kept: with one role holder they na
 
 THE CALLS (`lib/agentctl/storecalls.py`, 2026-11-27): one table, `STORE_CALLS`, names each store call, its parameters,
 its kind (`read`, `idempotent`, `write`: a call that may have reached the store is sent again only when it is not a
-`write`) and the API version that added it. The server serves exactly those calls (`POST /v1/store/<name>`; any other
+`write`, or when the store replays a repeated request -- below) and the API version that added it.
+A WRITE IS SENT AGAIN UNDER ONE REQUEST ID, AND `land` WAITS OUT AN OUTAGE (2026-12-22: `land --until-done` crashed
+twice in a day on `POST /v1/store/items: Remote end closed connection without response`, a read whose 4 retries
+(7.5 s) were shorter than a tunnel blip, and its landing was lost until an agent ran it again). Every attempt of a
+call unsafe twice carries one `X-Agentctl-Request` id; the store keeps each such call's answer 15 min
+(`storeapi.RequestReplies`, in memory; a 5xx is not kept) and answers a repeat from it, so a write whose answer was
+lost lands once. The client sends a write again only once the store has said it replays (`"replays": true` in its
+answers): an older store never does, and its writes stay unsent twice. `land --until-done`'s calls (cliprocess
+`store_wait`) keep
+trying for `STORE_OUTAGE_WAIT` (10 min), each pause doubling to 30 s, printing `agentctl: STORE UNREACHABLE (...): N s
+of 600 s waited, asking again in M s` each pass; a plain `land` still falls back to the outbox (QUEUED-LOCAL) after
+seconds, `status` and `land status` still fail fast. The server serves exactly those calls (`POST /v1/store/<name>`; any other
 name is a 404 `UnknownCall`), RemoteStore's methods are made from it where the class is defined, and
 `tests/test_storecalls.py` holds it to Store's methods and their parameters. A client asking a store older than its
 call gets `StoreLacksCall` (remembered 10 min) and falls back where it can; a row is never removed while a pinned
