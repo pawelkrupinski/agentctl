@@ -128,6 +128,6 @@ def run_step(name: str, step: Callable[[], Any], threads: dict[str, Any], errors
 STEP_NO_TOKEN = "no token"
 
 
-def step_failed(name, why):
+def step_failed(name: str, why: object) -> None:
     if why is not STEP_NO_TOKEN:
         print_error(f"{name} failed: {why}")

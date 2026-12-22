@@ -10,6 +10,8 @@ from agentctl.owned import backoff
 from agentctl.checkrunjobs import REMOTE_WORKFLOW
 from agentctl.checkpoll import remote_poll
 from agentctl.checkbranch import delete_check_branch
+from agentctl.procrunner import ProcessRunner
+from agentctl.ports import TimeSource
 
 
 class ProbeVerdict(TypedDict):
@@ -36,7 +38,7 @@ def _poll_probe_run(o_r: Any, rem: Any, branch: Any, wall: Any, clock: Any) -> A
     return rem
 
 
-def probe_checks(repo: str, o_r: str, commit: str, run: str | int, tokens: list[str], wall: float, clock, runner) -> ProbeVerdict:
+def probe_checks(repo: str, o_r: str, commit: str, run: str | int, tokens: list[str], wall: float, clock: TimeSource, runner: ProcessRunner) -> ProbeVerdict:
     """The boundary's TREE through precommit-check.yml on CI: a commit holding it on top of <remote>/main pushed as
     `check/blame-<run>-<sha>` (the change's paths -- everything after the boundary, undone -- select the checks, as
     the known-red baseline does). A pass counts only when the run's log names the failing test (else the check never

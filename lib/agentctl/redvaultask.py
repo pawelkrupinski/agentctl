@@ -25,7 +25,7 @@ VAULT_ASK = re.compile(r"secrets\s+unlock\s+([A-Za-z0-9_-]+)|decide\s+vault-([A-
 VAULT_TARGET = re.compile(r"vault-([A-Za-z0-9_-]+)")
 
 
-def vault_ask_ns(text):
+def vault_ask_ns(text: str | None) -> str | None:
     """The vault an owner ask waits on (`secrets unlock <ns>` in it), or None."""
     m = VAULT_ASK.search(str(text or ""))
     return (m.group(1) or m.group(2)) if m else None

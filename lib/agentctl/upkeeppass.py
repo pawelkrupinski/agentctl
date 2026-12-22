@@ -4,6 +4,7 @@
 import os
 import subprocess
 import sys
+from agentctl.ports import ItemStore
 from agentctl.procrunner import process_runner
 from agentctl.selfcode import TOOL_PATH
 from agentctl.timefmt import ts
@@ -21,9 +22,9 @@ UPKEEP_CLEANUP_BOUND = 1800  # the cleanup process's hard bound (killed past it)
 UPKEEP_CLEANUP_DEADLINE = 1200  # its own deadline: well before the bound, the removal reserve (300 s) included
 
 
-def run_upkeep(store, sbt_cache: SbtCacheFactory = disk_sbt_cache, docker: DockerFactory = cli_docker):
+def run_upkeep(store: ItemStore, sbt_cache: SbtCacheFactory = disk_sbt_cache, docker: DockerFactory = cli_docker) -> list[str]:
     """One upkeep pass (see above); its lines, also appended to the state root's upkeep.log."""
-    lines = []
+    lines: list[str] = []
     try:  # its own process: cleanup prints, and the processor's stdout is never redirected under its other threads
         r = process_runner().run([sys.executable, TOOL_PATH, "cleanup", "--execute", "--no-remote", "--deadline",
                             f"{UPKEEP_CLEANUP_DEADLINE:g}"], capture_output=True, text=True, timeout=UPKEEP_CLEANUP_BOUND,

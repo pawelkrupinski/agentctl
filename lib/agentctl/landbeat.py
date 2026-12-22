@@ -8,7 +8,7 @@ from agentctl.store import StoreUnavailable
 from agentctl.ports import LeaseSet
 
 
-def beat_mark(step, size, cpu, polls: int = 0, quiet_ok: bool = False):
+def beat_mark(step: str, size: int, cpu: float | None, polls: int = 0, quiet_ok: bool = False) -> str:
     """The progress mark a poll renews the leases with: output bytes and whole CPU seconds -- and, for a quiet_ok step,
     the poll count (every poll is progress: its own stall bound judges it)."""
     return f"{step}:{size}:{int(cpu or 0)}" + (f":{polls}" if quiet_ok else "")

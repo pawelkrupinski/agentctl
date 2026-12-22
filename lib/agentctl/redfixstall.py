@@ -9,7 +9,7 @@ from agentctl.agewords import fmt_age
 from agentctl.queuehold import change_hold_stuck
 from agentctl.queueslots import checker_alive
 from agentctl.changekind import HOLD_SHOWN, change_hold_visible, classify_change, kind_text
-from agentctl.ports import InboxSink, RunsReader, TimeSource
+from agentctl.ports import InboxSink, Item, LeaseRows, RunsReader, TimeSource
 
 
 # W1 AND WR READ THE TABLES (2026-11-20, the owner: "fix agentctl issues structurally"; W1 fired 18 times in three weeks,
@@ -22,7 +22,7 @@ from agentctl.ports import InboxSink, RunsReader, TimeSource
 W1_HARD_FACTOR = 3
 
 
-def change_progress(st, it, t):
+def change_progress(st: LeaseRows, it: Item, t: float) -> str | None:
     """None when open change item `it` progresses as its state's table says (a live checker; a hold within its bound;
     waiting on a red gate is the caller's), else why not."""
     state = it["state"]

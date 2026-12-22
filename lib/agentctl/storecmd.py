@@ -84,11 +84,11 @@ def store_alive_beat(st: Any) -> None:
             print_error(f"store: last_alive not written ({e})")
 
 
-def store_grace(st, now_=None):
+def store_grace(st: Store, now_: float | None = None) -> float:
     """§6.2 'Store downtime grace': at the service's start every live lease is extended by the time the store was down
     (meta last_alive), so a store restart never expires everyone at once. Returns the gap applied."""
     now_ = now_ if now_ is not None else st.clock()
-    last = float(st.meta_get("last_alive", 0) or 0)
+    last = float(st.meta_get("last_alive") or 0)
     gap = now_ - last if last else 0
     if gap > 60:
         c = st.db()

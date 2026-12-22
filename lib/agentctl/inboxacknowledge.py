@@ -62,7 +62,7 @@ def _inside_worktree(e: Any, top: str) -> bool:
     return False
 
 
-def own_inbox_entry(e, who=None):
+def own_inbox_entry(e: dict[str, Any], who: tuple[str | None, str | None, str | None] | None = None) -> bool:
     """Whether inbox entry e is the caller's: its session's, from inside its worktree, or its agent name's."""
     session, top, name = who or caller_identity()
     return bool(session and e.get("owner") == session) or bool(name and e.get("agent") == name) \

@@ -13,7 +13,7 @@ from agentctl.statusendpoint import STATUS_PAGE_FALLBACK, STATUS_PAGE_HOST, STAT
 from agentctl.statusopen import write_status_page_file
 
 
-def _bind_status_page(port, why, machine, memos):
+def _bind_status_page(port: int, why: list[str], machine: MachineProbe, memos: StatusMemos):
     """The page's server on 127.0.0.1:port, or None -- the reason appended to `why`."""
     try:
         if port == STATUS_PAGE_PORT and port_open(port, timeout=0.5):

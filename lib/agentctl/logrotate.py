@@ -20,7 +20,7 @@ def logs_under(root: str) -> Iterator[str]:
         yield from (os.path.join(d, f) for f in files if f.endswith(".log"))
 
 
-def agentctl_logs():
+def agentctl_logs() -> list[str]:
     """Every agentctl log (see above), by real path."""
     out = set()
     for root in {os.path.realpath(state_root()), os.path.realpath(reds_dir())}:
@@ -44,7 +44,7 @@ def _truncate_keeping_late(path: Any, pos: Any) -> None:
         os.close(fd)
 
 
-def rotate_log(path, max_bytes=None, keep=None):
+def rotate_log(path: str, max_bytes: int | None = None, keep: int | None = None) -> str | None:
     """Rotate one log when it is over max_bytes (see LOGS ROTATE BY SIZE): its newest max_bytes become .1, older parts
     shift, the file is truncated in place (no line lost to an O_APPEND writer but those appended in the instant between
     the last read and the truncate). Returns what it did, or None."""
@@ -78,13 +78,13 @@ def rotate_log(path, max_bytes=None, keep=None):
             + (f", {start >> 20} MB older dropped" if start > (1 << 20) else "") + (f", .{keep} dropped" if gone else ""))
 
 
-def rotate_logs():
+def rotate_logs() -> list[str]:
     """Rotate every agentctl log over the size (one rotator at a time: a lock in the state root). Returns the lines."""
     lock = FileLock(state_root("log-rotate.lock"))
     if not lock.try_acquire():
         return []
     try:
-        out = []
+        out: list[str] = []
         for p in agentctl_logs():
             try:
                 line = rotate_log(p)

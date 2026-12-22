@@ -14,7 +14,7 @@ def status_page_file():
     return state_root("status-page.json")
 
 
-def write_status_page_file(url, port, why) -> None:
+def write_status_page_file(url: str, port: int, why: list[str]) -> None:
     """status-page.json: where the page is served (`status --open` reads it); a failed write only says so."""
     try:
         write_json(status_page_file(), {"url": url, "port": port, "pid": os.getpid(), "at": epoch_now(), "fallback": why})

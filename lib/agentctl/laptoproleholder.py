@@ -5,6 +5,7 @@ import functools
 import os
 import subprocess
 from typing import Any
+from agentctl.ports import LeaseRows
 from agentctl.procrunner import process_runner
 from agentctl.escalationtable import re
 from agentctl.statefile import note_failure
@@ -67,7 +68,7 @@ def laptop_role_holder() -> str:
     return f"role:{role_host()}:{machine_id()}"
 
 
-def laptop_role_standby(store, t = None):
+def laptop_role_standby(store: LeaseRows, t: float | None = None) -> str | None:
     """None when this machine may do laptop duties (it holds the role, or no live holder stands); else the standby
     line naming the holder. Read only: never acquires."""
     try:

@@ -13,8 +13,8 @@ from agentctl.paths import state_root
 from agentctl.jvmreap import awake_now, is_sbt, sbt_serving, sbt_stuck_reasons, swap_free_mb, tree_cpu
 
 
-def missing_tree_paths(text):
-    gone = set()
+def missing_tree_paths(text: str) -> list[str]:
+    gone: set[str] = set()
     for p in re.findall(rf"{re.escape(HOME)}/(?:projects|bitcashier)/[\w.-]+", text):
         if not os.path.exists(p):
             gone.add(p)

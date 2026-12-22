@@ -41,7 +41,7 @@ def awake_now():
     return time.clock_gettime(SBT_SAMPLE_CLOCK)  # wall: waits on and times real processes and threads
 
 
-def parse_swap_free_mb(text):
+def parse_swap_free_mb(text: str | None) -> float | None:
     """`sysctl vm.swapusage` -> free MB, or None when it cannot be read (then the normal idle limit applies)."""
     m = re.search(r"free\s*=\s*([0-9.]+)M", text or "")
     return float(m.group(1)) if m else None
@@ -170,10 +170,9 @@ def thread_dump(pid: int, cwd: str) -> str:
         return f"(no thread dump: {e})"
 
 
-def is_sbt(cmd):
-    return ("java" in cmd.split(" ", 1)[0] and re.search(r"xsbt\.boot|sbt-launch|sbt\.boot|\bsbt\.server", cmd)) or bool(
-        re.search(r"scripts/sbt-warm --keep", cmd)
-    )
+def is_sbt(cmd: str) -> bool:
+    return bool(("java" in cmd.split(" ", 1)[0] and re.search(r"xsbt\.boot|sbt-launch|sbt\.boot|\bsbt\.server", cmd))
+                or re.search(r"scripts/sbt-warm --keep", cmd))
 
 
 REAP_LOG = None  # a test's override; else reap_log_path(): under the state root, resolved at each use

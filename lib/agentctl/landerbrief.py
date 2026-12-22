@@ -11,7 +11,7 @@ from agentctl.lander import blame_change_key
 
 
 # -- 4. the lander revived
-def lander_ci_why(rid, limit=25):
+def lander_ci_why(rid: str | int, limit: int = 25) -> str:
     """The failing step and its log lines, as `agentctl ci-why <run id>` says them (bounded; '' when it cannot)."""
     try:
         r = process_runner().run([sys.executable, TOOL_PATH, "ci-why", str(rid)], capture_output=True, text=True, timeout=90,

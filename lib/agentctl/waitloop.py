@@ -2,7 +2,7 @@
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
 import time
-from typing import Any
+from typing import Any, Callable
 from agentctl.statefile import load_record, unlink_file, write_json
 from agentctl.clock import wall_epoch
 from agentctl.filelock import lock_held
@@ -18,7 +18,7 @@ class Waiter:
     """One target waited on: OWNS it (and polls) or attaches to the live owner's verdict file. The verdict sits beside the
     owner record, so a waiter in any session finds it."""
 
-    def __init__(self, key, check, argv=None):
+    def __init__(self, key: str, check: Callable[[], tuple[bool, bool, str]], argv: list[str] | None = None) -> None:
         self.key, self.check = key, check
         self.own = Owned("wait", key, argv)
         self.verdict = self.own.record[: -len(".json")] + ".verdict"
@@ -33,7 +33,7 @@ class Waiter:
         self.holder = self.own.holder
         return False
 
-    def poll_owned(self):
+    def poll_owned(self) -> str:
         try:
             done, ok, text = self.check()
         except Exception as e:  # transient API trouble: report and keep waiting

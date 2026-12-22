@@ -3,7 +3,7 @@
 
 from agentctl.core import print_error
 from agentctl.repos import gated_repo, slug
-from agentctl.ports import RunsReader
+from agentctl.ports import Run, RunsReader
 from agentctl.ciwhy import gate_report_only, gate_runs
 from agentctl.waiting import UnreadGate
 from agentctl.redepisode import RedEpisode, streak_budget
@@ -38,7 +38,7 @@ def gate_reds(repo: str, *, runs: RunsReader, missing_row_said: set[str]) -> set
 # streak) that share a failure signature with its newest red run -- the names red_units links a red item by. A run of
 # an older episode (main went green since) never counts. movies' pre-push judges the same rule from gh's run list and
 # failed job names (episode_reds there).
-def episode_names(o_r, name, decided, *, runs):
+def episode_names(o_r: str, name: str, decided: Run, *, runs: RunsReader):
     """The names (numbers and ids) of workflow `name`'s red streak runs on main that fail the way its newest decided red
     run does: RedEpisode.of_run (its signatures unread: only that run, and `episode_unread` says why)."""
     return set(RedEpisode(o_r, name, runs.main_runs_of(o_r).gate.get(name) or [], streak_budget()).of_run(decided).names)

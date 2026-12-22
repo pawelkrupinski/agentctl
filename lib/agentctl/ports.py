@@ -173,7 +173,11 @@ class LeaseListing(Protocol):
     def list(self, prefix: str) -> list[dict[str, Any]]: ...
 
 
-class RedStore(ItemStore, MetaOffers, LeaseListing, LeaseRows, Protocol):
+class RoutingStore(ItemStore, LeaseRows, Protocol):
+    """What routing an alert reads of the store: its items, and a lease row by name (a red's, an owner's)."""
+
+
+class RedStore(MetaOffers, LeaseListing, RoutingStore, Protocol):
     """The store a red's tick, its observations and its holders read and write: items, meta rows, offers and the leases
     under a prefix and by name."""
 

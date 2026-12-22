@@ -2,6 +2,8 @@
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
 import json
+from typing import Any
+from agentctl.ports import MetaRows
 
 
 # DISPATCH OFF PER REPO (the owner, 2026-11-19 ~16:20Z: "no bitcashier builds" -- the laptop CPU-starved). The store's
@@ -11,7 +13,7 @@ import json
 REPO_DISPATCH_OFF = "repo_dispatch_off"
 
 
-def repo_dispatch_off_all(store):
+def repo_dispatch_off_all(store: MetaRows) -> dict[str, dict[str, Any]]:
     try:
         v = json.loads(store.meta_get(REPO_DISPATCH_OFF) or "{}")
         return v if isinstance(v, dict) else {}
@@ -19,7 +21,7 @@ def repo_dispatch_off_all(store):
         return {}
 
 
-def repo_dispatch_off(store, o_r):
+def repo_dispatch_off(store: MetaRows, o_r: str) -> dict[str, Any] | None:
     """The record of o_r's dispatch being off (the owner's), or None."""
     return repo_dispatch_off_all(store).get(o_r)
 

@@ -15,7 +15,7 @@ from agentctl.processorlink import waiting_processor_alive
 from agentctl.landrun import SDKMAN_BINS
 
 
-def service_plist(repo, log):
+def service_plist(repo: str, log: str) -> str:
     from xml.sax.saxutils import escape
     argv = [sys.executable, TOOL_PATH, "waiting", "run", "--service", "--repo", repo]
     args = "".join(f"\n        <string>{escape(x)}</string>" for x in argv)

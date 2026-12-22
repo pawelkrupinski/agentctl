@@ -14,7 +14,7 @@ from agentctl.worktreeclose import close_worktree
 from agentctl.ports import InboxSink
 
 
-def tidy_local_fixer(r: Any, *, inbox: InboxSink) -> Any:
+def tidy_local_fixer(r: Any, *, inbox: InboxSink) -> list[str]:
     """Remove the ended local fixer r's worktree when its commits are patch-equivalent on main, else list it in the
     inbox; mark the record tidied. The lines to report."""
     acts = []
@@ -33,19 +33,19 @@ def tidy_local_fixer(r: Any, *, inbox: InboxSink) -> Any:
     return acts
 
 
-def release_local_leftovers(repo, *, inbox: InboxSink):
+def release_local_leftovers(repo: str, *, inbox: InboxSink) -> list[str]:
     """With no local red: each ended local fixer's worktree is removed when its commits are patch-equivalent on main
     (git cherry); anything else is listed in the inbox, never deleted. Once per fixer record."""
     if local_red().get("checks"):
         return []
-    acts = []
+    acts: list[str] = []
     for r in fixer_records():
         if r.get("workflow") == LOCAL_FLOW and not r["alive"] and not r.get("tidied"):
             acts += tidy_local_fixer(r, inbox=inbox)
     return acts
 
 
-def local_cleared(repo, main, *, inbox: InboxSink):
+def local_cleared(repo: str, main: str, *, inbox: InboxSink):
     """The local red is gone (its red item clears at the next tick, its holder told to stop): FIX OK to the inbox, the
     fixer's worktrees tidied."""
     line = f"FIX OK: Local checks pass on {remote()}/main {main[:10]}; the red is cleared"

@@ -9,16 +9,16 @@ from agentctl.conditions import condition_item_of, open_condition, probe_gate_re
 from agentctl.redrecord import lease_is_live, red_active, red_what
 from agentctl.leases import lease_meta
 from agentctl.redblockvalid import block_invalid
-from agentctl.ports import InboxSink
+from agentctl.ports import InboxSink, ItemStore
 
 
 # -- an unreadable gate: no dispatch, one UNKNOWN per spell, an infra check
-def infra_check(o_r):
+def infra_check(o_r: str) -> str:
     """The gate is read from github.com with gh's own auth: no tunnel, no vault token in the way."""
     return f"read with {GH_CLI} (`gh auth status` names its auth; https://www.githubstatus.com for an outage)"
 
 
-def gate_unread_spell(o_r, why, store, now: float, *, inbox: InboxSink):
+def gate_unread_spell(o_r: str, why: str | None, store: ItemStore, now: float, *, inbox: InboxSink) -> str | None:
     """The patrol could not read the gate: no dispatch, ONE `UNKNOWN:` condition per spell, with an infra check; the
     gate_read probe (a snapshot written after it opened) clears it."""
     if why is None or condition_item_of(store, "gate-unread"):

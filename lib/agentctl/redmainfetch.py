@@ -2,6 +2,7 @@
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
 from typing import Any
+from agentctl.ports import Snapshot
 from agentctl.core import git_ok, print_error, remote
 from agentctl.gitrepo import commit_known
 from agentctl.clones import RED_MAIN_REFETCH, fetch_main
@@ -19,7 +20,7 @@ def _missing_heads(repo: Any, snap: Any) -> Any:
     return frozenset(h for h in heads if h and not commit_known(repo, h))
 
 
-def red_main_current(repo, snap, main_fetched, clock: Any):
+def red_main_current(repo: str | None, snap: Snapshot | None, main_fetched: dict[Any, Any], clock: Any) -> bool:
     """Fetch main into repo when the snapshot's main runs name a head commit it lacks. Returns True when it fetched. `main_fetched`: the caller's memo of
     when it last fetched for the same missing heads."""
     if not repo or not snap or not git_ok(repo, "rev-parse", "--verify", "-q", f"refs/remotes/{remote()}/main"):

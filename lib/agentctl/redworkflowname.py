@@ -2,6 +2,7 @@
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
 from typing import Any
+from agentctl.ports import Item, ItemStore
 from agentctl.timefmt import iso_at
 from agentctl.core import attempt
 from agentctl.workflows import LOCAL_FLOW
@@ -30,7 +31,7 @@ def workflow_rename(d: Any, name: Any, run: Any, at: Any) -> dict[str, Any]:
     return upd
 
 
-def red_workflow_named(store, it, o_r):
+def red_workflow_named(store: ItemStore, it: Item, o_r: str) -> Item | None:
     """The red under its workflow's name (renamed in place when its run says another); it unchanged otherwise."""
     d = it["data"]
     rid = (d.get("last_run") or {}).get("databaseId")

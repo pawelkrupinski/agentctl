@@ -12,7 +12,7 @@ from agentctl.red import RED_CLAIM_TTL, RED_FIXER_TTL
 from agentctl.redcommits import red_commits_naming, red_fixes_red_commits
 from agentctl.redclaimprogress import red_joined_progress, red_wt_mark
 from agentctl.verdict import VerdictKind, verdict_kind
-from agentctl.ports import InboxSink
+from agentctl.ports import InboxSink, RedStore
 
 
 def red_owned_progress_at(row: dict[str, Any], d: dict[str, Any]) -> float:
@@ -77,7 +77,7 @@ def _release_joined(store: Any, it: Any, d: dict[str, Any], row: dict[str, Any])
     return True
 
 
-def red_joined_idle(store, row, t):
+def red_joined_idle(store: RedStore, row: dict[str, Any], t: float) -> str | None:
     """None while a joined red is within its window or worked on (marked so), else the release outcome."""
     m = lease_meta(row)
     if not m.get("joined_at") or m.get("progressed"):

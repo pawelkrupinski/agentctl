@@ -3,7 +3,7 @@
 
 import os
 import shutil
-from typing import Any, NamedTuple, Optional
+from typing import Any, Literal, NamedTuple, Optional
 from agentctl.timefmt import ts
 from agentctl.core import PROTECTED_BRANCHES, print_error, git, git_ok, remote
 from agentctl.paths import state_root
@@ -121,7 +121,7 @@ GIT_IN_PROGRESS = (("rebase-merge", "rebase"), ("rebase-apply", "rebase"), ("CHE
                    ("REVERT_HEAD", "revert"), ("MERGE_HEAD", "merge"))
 
 
-def git_in_progress(repo):
+def git_in_progress(repo: str) -> set[str]:
     """The git operations in progress in worktree repo: {name} of rebase / cherry-pick / revert / merge."""
     args = [x for marker, _n in GIT_IN_PROGRESS for x in ("--git-path", marker)]
     paths = git(repo, "rev-parse", "--path-format=absolute", *args, check=False).stdout.splitlines()
@@ -132,7 +132,7 @@ class WorktreeGuard:
     """`with WorktreeGuard(repo):` -- on every exit, the operations started inside and left in progress are aborted and
     a branch left for a detached HEAD is checked out again (EVERY EXIT PUTS THE WORKTREE BACK, above)."""
 
-    def __init__(self, repo):
+    def __init__(self, repo: str) -> None:
         self.repo = repo
 
     def __enter__(self):
@@ -140,7 +140,7 @@ class WorktreeGuard:
         self.branch = git(self.repo, "symbolic-ref", "-q", "--short", "HEAD", check=False).stdout.strip() or None
         return self
 
-    def __exit__(self, *exc):
+    def __exit__(self, *exc: object) -> Literal[False]:
         try:
             for op in sorted(git_in_progress(self.repo) - self.before):
                 r = git(self.repo, op, "--abort", check=False)

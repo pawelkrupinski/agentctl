@@ -14,7 +14,7 @@ STATUS_AGENT_RECENT = 3 * 3600  # s an ended fixer stays on the page
 STATUS_RECORD_MAX_AGE = 8 * 3600  # s: an older fixer record (by mtime) is neither alive nor recently ended
 
 
-def status_fixer_records(t):
+def status_fixer_records(t: float):
     """fixer_records, of the records written in the last STATUS_RECORD_MAX_AGE s only (a fixer's wall time is bounded
     and its record is rewritten when it ends): ~150 old ones are never opened, nor their pids checked."""
     return fixer_records(max_age=STATUS_RECORD_MAX_AGE, now_=t)

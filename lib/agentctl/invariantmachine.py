@@ -55,7 +55,7 @@ WF_VM = "com.apple.Virtualization"
 WF_VM_RELEASE = "~/.rd/bin/rdctl shell -- sudo sh -c 'sync; echo 2 > /proc/sys/vm/drop_caches'"
 
 
-def file_holders(lsof_out):
+def file_holders(lsof_out: str) -> list[tuple[int, int, str]]:
     """`lsof -n -F pc` -> [(descriptors, pid, command)], the most first."""
     counts, pid, names = {}, None, {}
     for line in lsof_out.splitlines():

@@ -32,7 +32,7 @@ def swept_for_real(r: Any, dry_run: bool, count: int) -> bool:
     return not dry_run and r.returncode == 0 and count > 0
 
 
-def ios_simulator_sweep(root=None, dry_run=False, *, inbox: InboxSink):
+def ios_simulator_sweep(root: str | None = None, dry_run: bool = False, *, inbox: InboxSink):
     """Shut down the iOS Simulators agents left booted (2026-11-07: three booted for days pushed the laptop to load 368):
     movies' `scripts/ios-simulators sweep`, run from the movies root checkout, bounded, laptop only, skipped when the
     script is absent or xcrun is missing. Its output goes to the maintain log; an inbox info entry when it shut any down."""

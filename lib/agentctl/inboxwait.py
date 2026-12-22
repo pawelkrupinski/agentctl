@@ -25,7 +25,8 @@ def no_silences(now: float) -> frozenset[str]:
     return frozenset()
 
 
-def inbox_wait(kinds=None, since_ack=False, timeout=0, verbose=False, forever=False, audience="owner",
+def inbox_wait(kinds: str | None = None, since_ack: bool = False, timeout: float = 0, verbose: bool = False,
+               forever: bool = False, audience: str = "owner",
                silenced: Callable[[float], frozenset[str]] = no_silences):
     """THE NOTIFIER: block until an unread entry of `kinds` exists, print it (every one there is), exit 0; 2 at the
     timeout. kinds None: WAIT_KINDS_DEFAULT, and every alert addressed to the owner whatever its kind (an issue's

@@ -3,6 +3,7 @@
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
 from typing import Any
+from agentctl.ports import RedStore
 from agentctl.statemachines import is_terminal
 from agentctl.timefmt import iso_at, parse_time
 from agentctl.core import SHORT, attempt
@@ -43,9 +44,10 @@ def _waits_on(store: Any, key: Any) -> Any:
     return f.get("red")
 
 
-def red_wait_cycle(store, own_key, other):
+def red_wait_cycle(store: RedStore, own_key: str | None, other: str) -> list[str] | None:
     """The keys from `other` back to own_key when other waits (through its waits-on chain) on own_key, else None."""
-    chain, cur = [], other
+    chain: list[str] = []
+    cur: str | None = other
     while cur and len(chain) < RED_WAIT_CHAIN_MAX:
         chain.append(cur)
         cur = _waits_on(store, cur)

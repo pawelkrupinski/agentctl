@@ -22,7 +22,7 @@ def lease_worktree_and_log(m: Any) -> tuple[Any, Any]:
     return wt, log
 
 
-def red_history(row, t) -> dict[str, Any]:
+def red_history(row: dict[str, Any] | None, t: float) -> dict[str, Any]:
     m = lease_meta(row)
     wt, log = lease_worktree_and_log(m)
     notes = m.get("notes") or m.get("note") or ""

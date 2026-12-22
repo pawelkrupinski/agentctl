@@ -5,9 +5,9 @@ from agentctl.clock import epoch_now
 import os
 import re
 from contextlib import suppress
-from typing import Any, Protocol
+from typing import Any
 from agentctl.core import attempt
-from agentctl.ports import ItemStore
+from agentctl.ports import RoutingStore
 from agentctl.conditions import CONDITION_KINDS
 from agentctl.escalationtable import FIXER_AT_WORK
 from agentctl.inboxentry import INBOX_COMMANDS, inbox_kind
@@ -46,12 +46,6 @@ ALERT_CONDITION_OWNER_AFTER = {"INVARIANT": 1800, "STALLED": 3600, "NETWORK": 36
 
 
 ALERT_SELF_HEALING_INVARIANTS = {"W5", "WM", "W7"}  # heartbeat gaps: the processor/maintain/watchdog beat again
-
-
-class RoutingStore(ItemStore, Protocol):
-    """What routing an alert reads of the store beyond its items: a lease row by key (a red's, an owner's)."""
-
-    def get(self, key: str) -> dict[str, Any] | None: ...
 
 
 RUN_REF = re.compile(r"((?:[\w.-]+/)?[A-Za-z][\w .()/-]*? #\d+)")

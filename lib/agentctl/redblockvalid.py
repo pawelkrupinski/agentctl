@@ -112,7 +112,7 @@ OWNER_CMD_RUNNER_WS = re.compile(r"github-runner|actions-runner|/_work(/|$)")
 OWNER_CMD_SPLIT = re.compile(r"\s*(?:&&|\|\||;|\||\n|\bdo\b|\bthen\b|\belse\b)\s*")
 
 
-def owner_cmd_target_unscoped(arg):
+def owner_cmd_target_unscoped(arg: str) -> str | None:
     """Why one path a deletion names is not one named path, or None."""
     if re.search(r"[*?\[\]{}`]|\$\(", arg):
         return f"{arg!r} expands (a glob, brace or substitution): name each path"

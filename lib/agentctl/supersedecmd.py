@@ -11,6 +11,7 @@ from agentctl.core import git, remote
 from agentctl.paths import tilde
 from agentctl.onmain import landed_state
 from agentctl.superseded import superseded_marks, superseded_path
+from agentctl.ports import ItemStore
 
 
 def _successor_worktree(path: Any, by: Any) -> Any:
@@ -36,7 +37,7 @@ def _successor_change(by: Any, store: Any) -> Any:
     return it["id"], it["id"], os.path.realpath(wt) if wt else None, it["data"].get("head")
 
 
-def resolve_successor(by, repo, store):
+def resolve_successor(by: str, repo: str, store: ItemStore):
     """(display name, change id or None, successor worktree or None, its head or None) of `--by`: a worktree path (or
     the name of a sibling of repo's worktrees), else a change id (the whole id or a unique part of it)."""
     cands = [os.path.expanduser(by), os.path.join(os.path.dirname(os.path.realpath(repo)), by)]

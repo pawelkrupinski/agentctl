@@ -12,11 +12,13 @@ from agentctl.redtargets import red_targets
 from agentctl.redclaimprogress import red_joined_progress
 
 
-def bind_fixer_session(sid, record):
+def bind_fixer_session(sid: str | None, record: str | None) -> str | None:
     """The session -> fixer record binding (reds/sessions/<session id>.json): written by the wrapper once `claude
     agents` names its session, and by the fixer's own first command (`red claim N --fixer <record>`, in its prompt).
     Refused (None) for a record that ended or names another session."""
-    rec = read_record(record) if sid and record else None
+    if not sid or not record:
+        return None
+    rec = read_record(record)
     if not rec or rec.get("ended") or not record_session_is(rec, sid, unset=True):
         return None
     write_json(fixer_session_path(sid), {"record": record, "at": ts()})

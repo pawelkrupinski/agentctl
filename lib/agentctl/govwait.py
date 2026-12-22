@@ -27,7 +27,7 @@ class LeaseBeat(Protocol):
 class GovWait:
     """One unit of work waiting its turn at the governor: the loop that polls until it is the head and fits."""
 
-    def __init__(self, cls, mem: Any, cores: Any, label: Any, kind: Any, me: Any, report: Any, force: Any = False,
+    def __init__(self, cls: str, mem: Any, cores: Any, label: Any, kind: Any, me: Any, report: Any, force: Any = False,
                  wait: Any = True, max_wait: Any = None, floor: Any = None, *, machine, job: Any = None,
                  leases: LeaseBeat) -> None:
         self.machine, self.leases = machine, leases

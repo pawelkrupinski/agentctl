@@ -14,7 +14,7 @@ from agentctl.redclaimone import claim_one
 from agentctl.redrootcheckout import root_checkout
 
 
-def _claim_worktree(wt, fixer_wt, here):
+def _claim_worktree(wt: str | None, fixer_wt: str | None, here: str) -> str:
     """The worktree a claim is renewed by: the one named, the fixer record's, the cwd's, the cwd itself."""
     return os.path.realpath(wt or fixer_wt or worktree_of(here) or here)
 

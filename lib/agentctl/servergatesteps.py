@@ -7,7 +7,7 @@ from agentctl.conditionregistry import ConditionRegistry
 from agentctl.clock import Clock
 from agentctl.ciruns import CiRuns
 from agentctl.machine import MachineProbe
-from agentctl.ports import InboxSink, LeaseSet, SleepSource
+from agentctl.ports import InboxSink, LeaseSet, MetaItemStore, SleepSource
 from agentctl.recovery import maybe_recovery_tick
 from agentctl.redtickrun import maybe_red_tick
 from agentctl.gatepublish import maybe_publish_gate
@@ -18,11 +18,11 @@ def gate_is_red_now() -> bool:
     return bool(snapshot_gate_reds())
 
 
-def track_red_time(st, red, now_=None):
+def track_red_time(st: MetaItemStore, red: bool, now_: float | None = None) -> float:
     """meta red_accum: the seconds main has been red, summed (the W1 gauge leaves them out of a change's age)."""
     now_ = now_ if now_ is not None else st.clock()
-    last = float(st.meta_get("red_accum_at", 0) or 0)
-    acc = float(st.meta_get("red_accum", 0) or 0)
+    last = float(st.meta_get("red_accum_at") or 0)
+    acc = float(st.meta_get("red_accum") or 0)
     if red and last:
         acc += max(0.0, min(now_ - last, 600))
         st.meta_set("red_accum", acc)

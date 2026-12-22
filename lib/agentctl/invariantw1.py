@@ -14,7 +14,7 @@ from agentctl.changerows import change_rows
 from agentctl.w1judge import W1Judge, w1_since
 
 
-def w1_gate_reds(o_r, now_):
+def w1_gate_reds(o_r: str, now_: float) -> tuple[float, str | None]:
     """(seconds the gate has been red, the red gate rows as "<workflow> #N since HH:MMZ", comma-joined) read from the
     CI snapshot itself; (0.0, "") when every gate workflow is green, (0.0, None) with no snapshot. 2026-11-22: the gate
     was red on Identity takes #349 for 7 h while Main was green, and W1 said "waiting for green while main is green":

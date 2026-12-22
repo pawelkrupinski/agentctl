@@ -2,6 +2,7 @@
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
 from agentctl.clock import epoch_now
+import argparse
 import os
 from typing import Any, Optional, Protocol
 import re
@@ -10,7 +11,7 @@ from agentctl.timefmt import ts
 from agentctl.leasetable import LeaseLost
 from agentctl.procs import socket_host
 from agentctl.redrecord import lease_is_live
-from agentctl.ports import LeaseHolding, LeaseSet
+from agentctl.ports import LeaseHolding, LeaseListing, LeaseSet
 
 
 class LeaseStore(Protocol):
@@ -174,7 +175,7 @@ def _lease_line(r: dict[str, Any], now_: float) -> str:
             + (f"  -- {meta.get('note')}" if meta.get("note") else ""))
 
 
-def cmd_lease(a, st):
+def cmd_lease(a: argparse.Namespace, st: LeaseListing) -> int:
     """`agentctl lease list [prefix] [--all]` (debugging; the leases' holders, epochs, expiry, notes): the live ones and
     those free for under an hour; --all every one still in the table."""
     now_ = epoch_now()

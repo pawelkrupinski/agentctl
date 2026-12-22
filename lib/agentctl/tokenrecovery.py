@@ -1,12 +1,12 @@
 # agentctl, part `tokenrecovery`: the missing store tokens' notes and the repositories the host cannot read reds of
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
-from typing import Any
+from typing import Any, Sequence
 from agentctl.core import print_error
 from agentctl.storetoken import no_vault, take_token_notes, token_vault_key
 from agentctl.conditions import open_condition, run_probe
 from agentctl.recoveryprobes import probe_red_read, probe_token
-from agentctl.ports import InboxSink
+from agentctl.ports import InboxSink, ItemStore
 
 
 def token_unavailable_note(ns: str, why: str, store: Any, *, inbox: InboxSink) -> None:
@@ -32,7 +32,7 @@ def note_missing_tokens(store: Any, *, inbox: InboxSink) -> None:
         token_unavailable_note(ns, why, store, inbox=inbox)
 
 
-def red_no_read_access(repos, store, *, inbox: InboxSink):
+def red_no_read_access(repos: Sequence[str], store: ItemStore, *, inbox: InboxSink):
     """ONE condition while ci-runner cannot read the other watched repos: cleared by the red_read probe (the reader App
     configured on the host, and their runs read)."""
     return open_condition("UNKNOWN", f"NO READ ACCESS: {', '.join(repos)}: the reconciler cannot read their runs -- "

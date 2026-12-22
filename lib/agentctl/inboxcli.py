@@ -2,7 +2,7 @@
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
 import re
-from typing import Any
+from typing import Any, Sequence
 import json
 import argparse
 from agentctl.clock import epoch_now
@@ -15,13 +15,14 @@ from agentctl.core import attempt
 from agentctl.silenceread import not_silenced, silenced_items, silenced_keys
 from agentctl.redview import red_view
 from agentctl.inboxdir import inbox_dir, inbox_entries
+from agentctl.ports import Item, RedStore
 
 
 # THE ESCALATION THAT WAKES SOMEBODY is an event (severity escalate) the notifier delivers once (notified_at). What is
 # escalated NOW is level-triggered: every red or condition item whose state escalated and that still sits in it (a red
 # offered with nobody taking it, a fix unverified, a condition still open). Taking the red, verifying the fix, the probe
 # passing: the item leaves that state and the escalation is gone -- nobody acks a solved problem.
-def escalated_now(store):
+def escalated_now(store: RedStore) -> list[tuple[str, Item, str]]:
     """[(item type, item, words)] of the items escalated and still in that state."""
     st = store
     out = []
@@ -37,14 +38,14 @@ def escalated_now(store):
     return out
 
 
-def escalation_line(es):
+def escalation_line(es: Sequence[tuple[str, Item, str]]) -> str:
     if not es:
         return ""
     first = re.sub(r"\s+--\s+`.*$", "", es[0][2])[:90]
     return f"ESCALATED: {len(es)} ({first}{'; …' if len(es) > 1 else ''})"
 
 
-def entry_ids(e):
+def entry_ids(e: dict[str, Any]) -> list[str]:
     """The change ids an inbox entry carries: its own, and those of the verdicts merged into it (alert_write)."""
     return [x for x in [e.get("entry")] + list(e.get("entries") or []) if x]
 

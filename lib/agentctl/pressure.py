@@ -40,7 +40,7 @@ def ps_row_percent(row: PsRow) -> float:
 PRESSURE_LEVELS = {1: "normal", 2: "warn", 4: "critical"}
 
 
-def swap_growth(mb, now_):
+def swap_growth(mb: float | None, now_: float) -> tuple[float | None, float]:
     """(MB swap grew since the oldest sample within LAPTOP_SWAP_WINDOW, seconds that spans); this sample is kept."""
     if mb is None:
         return None, 0
@@ -102,7 +102,7 @@ def laptop_pressure(r: Optional[dict[str, Any]], load: bool = True) -> Optional[
     return "; ".join(why) or None
 
 
-def pressure_summary(r):
+def pressure_summary(r: dict[str, Any]) -> str:
     """Every number of the reading, for a status line."""
     q = lambda v, f="{}": "?" if v is None else f.format(v)
     lvl = f"{r['level']} ({PRESSURE_LEVELS.get(r['level'], '?')})" if r.get("level") is not None else "?"

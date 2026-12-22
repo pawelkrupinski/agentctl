@@ -11,7 +11,7 @@ from agentctl.waitingdir import logged, wlog
 from agentctl.timelinecmd import timeline_step
 from agentctl.stats import maybe_stats_pass
 from agentctl.checkpoll import remote_run_jobs
-from agentctl.ports import InboxSink
+from agentctl.ports import InboxSink, ItemStore
 from agentctl.exceptionreview import exception_review_step
 
 
@@ -43,11 +43,11 @@ def _expire(st: Any, typ: Any, it: Any, t: Any) -> Any:
     return f"{typ} {it['id']}: {spec.on_deadline}"
 
 
-def tick_quiet_deadlines(st, now_=None):
+def tick_quiet_deadlines(st: ItemStore, now_: float | None = None) -> list[str]:
     """The reconciler's step: each lander record past its 14 days goes `gone` (blame reads landings that recent) and
     each forgotten explorer flip `closed`, an info event apiece (no inbox entry, no notification). Returns what it did."""
     t = now_ if now_ is not None else st.clock()
-    did = []
+    did: list[str] = []
     for typ in QUIET_DEADLINE_TYPES:
         for it in st.items(typ):
             line = _expire(st, typ, it, t)

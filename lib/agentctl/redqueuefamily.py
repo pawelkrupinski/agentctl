@@ -1,11 +1,12 @@
 # agentctl, part `redqueuefamily`: the queue family of a red
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
+from typing import Any
 from agentctl.repos import RED_PRIMARY, red_repo_of
 from agentctl.redrepos import red_family
 
 
-def red_queue_family(d):
+def red_queue_family(d: dict[str, Any]) -> str:
     """The queue family of a red (its data, its picture, a fixer record): the configured family, else its run."""
     fam = red_family(d)
     if fam:

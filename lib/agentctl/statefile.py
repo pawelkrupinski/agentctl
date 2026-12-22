@@ -102,7 +102,7 @@ def tail_bytes(path: str, max_bytes: int) -> tuple[bytes, int]:
         return f.read(max_bytes), size
 
 
-def tail_lines(path, n):
+def tail_lines(path: str, n: int) -> list[str]:
     """The last n non-empty lines of a text file (its last 8 KiB), [] when unreadable."""
     try:
         with open(path, "rb") as f:

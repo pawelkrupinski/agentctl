@@ -87,5 +87,5 @@ def red_fix_follow(store: Any, f: dict[str, Any], repo: Any, t: float) -> tuple[
     return moved or _content_fix(f, ch, repo, t), ch["state"]
 
 
-def red_entry_status(facts, eid):
+def red_entry_status(facts: dict[str, Any], eid: object) -> str | None:
     return next((e.get("status") for e in facts.get("entries") or [] if e.get("id") == eid), None)

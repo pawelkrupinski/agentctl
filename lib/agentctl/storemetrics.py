@@ -2,7 +2,7 @@
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
 from typing import Any
-from agentctl.ciruns import CiRuns
+from agentctl.ports import MetaItemStore, RunsReader
 from agentctl.redfixcheck import LinkReadsCache
 from agentctl.statemachines import MACHINES, machine_state, open_items
 from agentctl.tickknobs import knob_tick
@@ -13,7 +13,8 @@ from agentctl.redhold import red_unheld
 from agentctl.caches import MainLooks
 
 
-def metrics_text(st, now_=None, *, runs, link_reads, looks: MainLooks):
+def metrics_text(st: MetaItemStore, now_: float | None = None, *, runs: RunsReader, link_reads: LinkReadsCache,
+                 looks: MainLooks) -> str:
     """The Prometheus text the module's agentctl-metrics copies to node-exporter (agentctl.rules' gauges)."""
     t = now_ if now_ is not None else st.clock()
     two = 2 * knob_tick()
@@ -44,7 +45,7 @@ def oldest_change_age(st: Any, t: float) -> float:
     return max(ages) if ages else 0
 
 
-def longest_unleased_red(st: Any, t: float, *, runs: CiRuns, link_reads: LinkReadsCache, looks: MainLooks) -> float:
+def longest_unleased_red(st: Any, t: float, *, runs: RunsReader, link_reads: LinkReadsCache, looks: MainLooks) -> float:
     """The longest a red on main has had no lease, fix, block or offer (0 when the store cannot say)."""
     unleased = 0.0
     try:

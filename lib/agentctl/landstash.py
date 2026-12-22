@@ -3,6 +3,8 @@
 
 import os
 import threading
+from types import FrameType
+from typing import Sequence
 from agentctl.govpool import contextlib
 from agentctl.core import git, print_error
 from agentctl.jvmreap import signal
@@ -13,13 +15,13 @@ class Interrupted(BaseException):
 
 
 @contextlib.contextmanager
-def exit_guard(signals=(signal.SIGTERM, signal.SIGHUP, signal.SIGINT)):
+def exit_guard(signals: Sequence[int] = (signal.SIGTERM, signal.SIGHUP, signal.SIGINT)):
     """SIGTERM / SIGHUP / SIGINT raise Interrupted inside the block (main thread only; elsewhere a no-op)."""
     if threading.current_thread() is not threading.main_thread():
         yield
         return
 
-    def raise_it(sig, _frame):
+    def raise_it(sig: int, _frame: FrameType | None):
         raise Interrupted(signal.Signals(sig).name)
 
     saved = {sg: signal.signal(sg, raise_it) for sg in signals}

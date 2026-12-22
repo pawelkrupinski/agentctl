@@ -2,7 +2,7 @@
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
 import os
-from typing import Any, Callable
+from typing import Any, Callable, Collection, Mapping
 from agentctl.statefile import write_json
 from agentctl.timefmt import ts
 from agentctl.core import remote
@@ -13,7 +13,7 @@ from agentctl.locallock import local_lock
 from agentctl.localbaselineout import write_baseline_out
 
 
-def note_local_red(main, fails, passes) -> None:
+def note_local_red(main: str, fails: Mapping[str, Collection[str]], passes: Collection[str]) -> None:
     """Keep reds/local.json: the checks failing on plain origin/main (added), those seen passing (cleared)."""
     with local_lock():
         rec = local_red()

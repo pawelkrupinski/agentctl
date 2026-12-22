@@ -7,7 +7,7 @@ from agentctl.clock import wall_epoch
 from agentctl.paths import reds_dir
 
 
-def write_baseline_out(main, out) -> None:
+def write_baseline_out(main: str, out: str | None) -> None:
     """reds/baseline-out/<main>: the hook's output on plain main (appended to a run for other paths on the same main),
     for the hook's known-red baseline; files older than 3 days go."""
     d = reds_dir("baseline-out")

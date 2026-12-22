@@ -15,7 +15,7 @@ from agentctl.redhold import red_unheld
 from agentctl.caches import MainLooks
 
 
-def watchdog_state():
+def watchdog_state() -> dict[str, Any]:
     return read_record(state_root("watchdog.json")) or {}
 
 

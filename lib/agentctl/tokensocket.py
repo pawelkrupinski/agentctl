@@ -14,7 +14,7 @@ def processor_sock() -> str:
     return token_sock_path(waiting_state(movies_repo_path())[0])
 
 
-def token_request(path, timeout=3):
+def token_request(path: str, timeout: float = 3) -> str:
     """Ask the processor's socket for the token; its answer ('' when it holds none). The processor answers as soon as
     it has read the request and closes its end, so by the time this side half-closes, the connection may already be
     gone: on macOS shutdown() then raises ENOTCONN (test_token flaked on it under load, and a real lookup returned
@@ -28,7 +28,7 @@ def token_request(path, timeout=3):
             s.shutdown(socket.SHUT_WR)
         except OSError as e:
             note_failure("token socket shutdown failed", e)
-        chunks = []
+        chunks: list[bytes] = []
         while True:
             b = s.recv(4096)
             if not b:
@@ -54,7 +54,7 @@ TOKEN_SHAPE = re.compile(r"[\w.~+/=-]{8,512}")
 TOKEN_REQUEST = b"?token\n"  # a client asking the processor for its token (not shaped like one)
 
 
-def hand_token(path, tok):
+def hand_token(path: str, tok: str):
     """Ask the processor at socket `path` for the token it holds and hand it `tok` when it holds another or none: True
     when handed over, False when it already held it, None when nothing answered."""
     import socket

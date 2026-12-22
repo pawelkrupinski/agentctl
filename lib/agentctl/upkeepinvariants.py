@@ -17,7 +17,7 @@ RUN_QUEUE_ESCALATE = 3.0         # x the cores: the 5-min load over it ...
 RUN_QUEUE_ESCALATE_AFTER = 600   # ... for this many seconds opens the WL invariant
 
 
-def probe_disk_free(a, *, machine):
+def probe_disk_free(a: dict[str, Any], *, machine: MachineProbe) -> tuple[bool, str]:
     free = machine.disk_free_gb(a.get("path"))
     floor = DISK_MIN_GB if a.get("min_gb") in (None, "") else float(a["min_gb"])  # 0 is a floor, not "unset"
     return free >= floor, f"{free:.1f} GB free on {a.get('path') or HOME}"

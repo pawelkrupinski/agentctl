@@ -2,6 +2,7 @@
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
 import os
+from typing import Any
 from agentctl.core import NO_SIGN, git, git_ok, remote
 from agentctl.paths import reds_dir
 from agentctl.waitingdir import waiting_state
@@ -13,7 +14,7 @@ from agentctl.fixreplay import agentctl_revert_fix_replay
 from agentctl.landspawn import spawn_land
 
 
-def red_revert(o_r, repo, u, culprit):
+def red_revert(o_r: str, repo: str, u: dict[str, Any], culprit: str) -> tuple[bool, str]:
     """The revert fallback: a revert of the culprit with `Fixes-Red: N`, landed by a detached `agentctl land` through
     the normal hook (its verdicts reach the inbox). (ok, message)."""
     num = u["run"].get("number")

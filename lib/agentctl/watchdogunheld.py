@@ -6,9 +6,10 @@ from agentctl.repos import movies_repo_path
 from agentctl.waitingdir import ChangeRecords, waiting_state
 from agentctl.changekind import file_unheld_change, unheld_changes
 from agentctl.statemachines import open_items
+from agentctl.ports import ItemStore, QueueEntry
 
 
-def watchdog_unheld(st, entries=None, now_=None):
+def watchdog_unheld(st: ItemStore, entries: dict[str, QueueEntry] | None = None, now_: float | None = None) -> list[str]:
     """THE WATCHDOG'S HOLD CHECK (changekind.py, A CHANGE PAST ITS DEADLINE WITH NO RECORDED HOLD): every queued or
     checked change past its state's deadline with nothing recorded holding it is agentctl's bug, filed ONCE as an
     agentctl issue -- never an owner page, never a wait for W1's 2 h. Returns one line per change filed (or already

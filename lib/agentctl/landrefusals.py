@@ -4,7 +4,7 @@
 import os
 import stat
 import sys
-from typing import Any
+from typing import Any, TextIO
 from agentctl.filelock import fcntl
 from agentctl.core import print_error
 from agentctl.repos import slug
@@ -21,7 +21,7 @@ from agentctl.fixerblockers import in_fixer
 LAND_SHARED_OUTPUT = 5
 
 
-def output_file_shared(stream):
+def output_file_shared(stream: TextIO) -> str | None:
     """When `stream` is a regular file: lock it for this process (flock, released at exit). The file's path when another
     running process holds that lock; None otherwise (a pipe, a terminal, a StringIO, or now this process's own)."""
     try:

@@ -18,11 +18,11 @@ def owner_alive(store: Any, fam: str, t: float) -> Optional[dict[str, Any]]:
     return row if lease_is_live(row, t) else None
 
 
-def owner_dir(fam):
+def owner_dir(fam: str) -> str:
     return reds_dir("owners", re.sub(r"[^A-Za-z0-9_.-]", "_", fam))
 
 
-def owner_record_path(fam):
+def owner_record_path(fam: str) -> str:
     return os.path.join(owner_dir(fam), "owner.json")
 
 

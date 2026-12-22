@@ -11,6 +11,7 @@ from agentctl.paths import reds_dir
 from agentctl.fixerdispatchblock import dispatch_blocker
 from agentctl.worktrees import claimant
 from agentctl.repodispatchoff import REPO_DISPATCH_OFF, repo_dispatch_off_all
+from agentctl.ports import MetaRows
 
 
 def red_cmd_auto(a: Any, st: Any, o_r: Any) -> Any:
@@ -34,7 +35,7 @@ def red_cmd_auto(a: Any, st: Any, o_r: Any) -> Any:
     return 0
 
 
-def repo_dispatch_set(store, o_r, off, by):
+def repo_dispatch_set(store: MetaRows, o_r: str, off: bool, by: str) -> None:
     cur = repo_dispatch_off_all(store)
     if off:
         cur[o_r] = {"at": ts(), "by": by}

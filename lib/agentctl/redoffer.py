@@ -77,7 +77,7 @@ def red_offer(store: Any, it: dict[str, Any], text: str, data: dict[str, Any] | 
     return it
 
 
-def red_family_tell(row, pic, fam):
+def red_family_tell(row: dict[str, Any], pic: dict[str, Any], fam: str) -> bool:
     """Tell the family's fixer a red was added to its lease: a line in RED-INBOX.md in its worktree."""
     wt = lease_meta(row).get("worktree")
     if not wt or not os.path.isdir(wt) or not allowed_path(wt):

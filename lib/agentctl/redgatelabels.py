@@ -19,7 +19,7 @@ def gate_red_now_label():
     return ", ".join(f"{short_flow(n)} #{dd.get('number')}" for n, dd in gate_red_runs()) or None
 
 
-def gate_own_red_label(d):
+def gate_own_red_label(d: dict[str, Any]) -> str | None:
     """'convergence #2550' when red d IS the gate's red (a run of the gate's red workflow carries its key), else None:
     its Fixes-Red fix lands on red (whichever run of the key it names), never blocked by that gate."""
     names = set(map(str, red_names(d)))
