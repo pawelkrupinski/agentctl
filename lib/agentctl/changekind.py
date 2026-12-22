@@ -3,10 +3,10 @@
 
 from typing import Any
 from contextlib import contextmanager, suppress
-from collections.abc import Generator
+from collections.abc import Generator, Iterable
 from agentctl.statemachines import StaleVersion, is_terminal, machine_state, open_items
 from agentctl.agewords import fmt_age
-from agentctl.ports import InboxSink, RunsReader, TimeSource
+from agentctl.ports import InboxSink, Item, ItemStore, QueueEntry, RunsReader, TimeSource
 from agentctl.redrecord import red_names
 from agentctl.issues import issue_open
 from agentctl.redland import may_land_on_red, red_kind_of
@@ -110,7 +110,7 @@ def facts_for(reds: Any, st: Any, tick: dict[str, Any]) -> dict[str, Any]:
     return memo[key]
 
 
-def gate_facts(gate):
+def gate_facts(gate: Iterable[object] | None) -> dict[str, Any]:
     """Facts with the gate's reds alone (no store read): for the decisions only the gate makes."""
     return {"gate": {str(x) for x in gate or ()}, "open": {}}
 
@@ -172,19 +172,19 @@ def red_fix_in_flight(entries: list[dict[str, Any]], facts: dict[str, Any], t: f
                            identity_known=identity_known, inbox=inbox)["red_fix"] for e in entries)
 
 
-def kind_order(kinds, e):
+def kind_order(kinds: dict[str, dict[str, Any]], e: QueueEntry) -> tuple[int, Any]:
     """The queue's sort key for entry e: its priority class (PRIORITY), then queue order."""
     return (kinds[e["id"]]["rank"] if e["id"] in kinds else PRIORITY_RANK["ordinary"], e["seq"])
 
 
-def kind_text(k):
+def kind_text(k: dict[str, Any] | None) -> str:
     """One line of what a change is, for `land status`: its red fixes and their kinds, else nothing."""
     if not k or not k.get("red_fix"):
         return ""
     return "red fix of " + ", ".join(f"{r['name']} ({r['kind']})" for r in k.get("reds") or [])
 
 
-def record_change_kind(st, e, kind):
+def record_change_kind(st: ItemStore, e: QueueEntry, kind: dict[str, Any]) -> None:
     """The kind on change e's item (`change_kind`), written only when it changed (a fact moved); never fails the tick."""
     try:
         it = st.item("change", e["id"])
@@ -197,7 +197,9 @@ def record_change_kind(st, e, kind):
         pass  # the next tick records it
 
 
-def classify_queue(repo, d, entries, facts, t, st, record=True, *, clock, runs, production, identity_known, inbox: InboxSink):
+def classify_queue(repo: str, d: str, entries: Iterable[QueueEntry], facts: dict[str, Any], t: float, st: ItemStore | None, record: bool = True, *,
+                   clock: TimeSource, runs: RunsReader, production: dict[str, bool], identity_known: dict[Any, Any],
+                   inbox: InboxSink) -> dict[str, dict[str, Any]]:
     """{entry id: kind} for entries, each recorded on its item (record_change_kind) when st is given."""
     kinds = {}
     for e in entries:
@@ -229,7 +231,7 @@ def change_hold_visible(st: Any, it: Any, e: Any, t: Any) -> Any:
     return None
 
 
-def change_past_deadline(it, t):
+def change_past_deadline(it: Item, t: float) -> bool:
     """Whether a queued or checked change has waited past its state's own deadline (from entering the state: the tick
     re-deadlines each lap, so the item's deadline alone never stays past)."""
     if it["state"] not in HOLD_SHOWN:
@@ -265,7 +267,7 @@ def file_unheld_change(st: Any, it: Any, t: Any, by: Any) -> Any:
     return iid
 
 
-def unheld_changes(st, entries, t):
+def unheld_changes(st: ItemStore, entries: dict[str, QueueEntry], t: float) -> list[tuple[Item, QueueEntry]]:
     """[(item, entry)] of the open queued or checked changes past their deadline with no visible hold."""
     out = []
     for it in st.items("change", list(HOLD_SHOWN)):
@@ -278,7 +280,7 @@ def unheld_changes(st, entries, t):
 HOLD_SHOWN = ("queued", "checked")  # the states whose item's `hold` says why it waits (a check, a push)
 
 
-def change_hold_now(it, e, t):
+def change_hold_now(it: Item, e: QueueEntry, t: float) -> dict[str, Any] | None:
     """The hold a queued change waits on now: its recorded one, its retry, or the governor's slot; None: nothing."""
     if e.get("retry_after", 0) > t:
         return {"kind": "retry", "why": "its retry (an infra failure of its last check)"}

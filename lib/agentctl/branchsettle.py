@@ -1,14 +1,15 @@
 # agentctl, part `branchsettle`: branch reds closed, reopened or retired against the snapshot
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
-from typing import Any
+from typing import cast
 from agentctl.statefile import unlink_file
 from agentctl.branchreds import routed_path
 from agentctl.runowners import owner_text
 from agentctl.orphansweep import branch_red_id
+from agentctl.ports import BranchEntry, Item, ItemStore, Snapshot
 
 
-def settle_branch_reds(o_r, snap, store):
+def settle_branch_reds(o_r: str, snap: Snapshot | None, store: ItemStore) -> list[str]:
     """Close the orphan branch reds (event: why), reopen the ones that found an owner (marked `reopened` in the snapshot
     so route_branch_reds tells that owner), retire the ones gone from the snapshot. Returns the event texts."""
     st = store
@@ -24,7 +25,7 @@ def settle_branch_reds(o_r, snap, store):
     return out + retire_branch_reds(st, o_r, live)
 
 
-def settle_branch_red(st: Any, e: Any, iid: Any, it: Any) -> Any:
+def settle_branch_red(st: ItemStore, e: BranchEntry, iid: str, it: Item | None) -> str | None:
     """One live red branch run: closed when it is an orphan, reopened when it found an owner; the event text, or None."""
     r = e["run"]
     what = f"{e['workflow']} #{r.get('number')} on {e['branch']}"
@@ -32,7 +33,7 @@ def settle_branch_red(st: Any, e: Any, iid: Any, it: Any) -> Any:
     if e.get("orphan"):
         if it and it["state"] == "orphaned":
             return None
-        it = it or st.put_item("branch-red", iid, "open", {"branch": e["branch"], "workflow": e["workflow"], "run": r})
+        it = cast(Item, it or st.put_item("branch-red", iid, "open", {"branch": e["branch"], "workflow": e["workflow"], "run": r}))
         cleanup = "; its finished branch is for `agentctl cleanup`" if e["branch"].startswith("measure/") else ""
         text = f"branch red closed itself: {what}: {e['orphan']}{cleanup}"
         st.transition("branch-red", iid, "orphaned", it["version"], data={"why": e["orphan"]},
@@ -47,7 +48,7 @@ def settle_branch_red(st: Any, e: Any, iid: Any, it: Any) -> Any:
     return text
 
 
-def retire_branch_reds(st: Any, o_r: Any, live: Any) -> Any:
+def retire_branch_reds(st: ItemStore, o_r: str, live: set[str]) -> list[str]:
     """The repo's open or orphaned branch reds gone from the snapshot (its branch deleted or green) or past their
     deadline: retired, the event texts."""
     out = []

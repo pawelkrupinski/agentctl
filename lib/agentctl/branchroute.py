@@ -2,7 +2,6 @@
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
 import os
-from typing import Any
 import datetime as dt
 from agentctl.statefile import read_record, write_json
 from agentctl.classify import NO_RED_KINDS
@@ -13,13 +12,13 @@ from agentctl.runexplain import explain_run_jobs
 from agentctl.runsigs import save_run_sigs
 from agentctl.branchreds import routed_path
 from agentctl.branchreds import entry_predicts
-from agentctl.ports import InboxSink
+from agentctl.ports import BranchEntry, InboxSink, Snapshot
 
 
 BRANCH_ROUTE_MAX_AGE = 24 * 3600  # a failure first seen older than this is recorded, not routed (no flood on upgrade)
 
 
-def branch_red_line(e):
+def branch_red_line(e: BranchEntry) -> str:
     r, rec = e["run"], e.get("owner")
     line = f"BRANCH RED: {e['workflow']} #{r.get('number')} on {e['branch']} → owner {owner_text(rec)}"
     if entry_predicts(e):
@@ -32,7 +31,7 @@ def branch_red_line(e):
     return line
 
 
-def branch_red_unrouted(e: Any, t: Any) -> Any:
+def branch_red_unrouted(e: BranchEntry, t: float) -> bool:
     """Whether this branch entry's red run is still to be routed. A run on a deleted branch is dropped silently (its
     owner finished with it); an orphan closed itself (settle_branch_reds), routed if it reopens; a run past the route
     window is recorded unrouted."""
@@ -49,7 +48,7 @@ def branch_red_unrouted(e: Any, t: Any) -> Any:
     return True
 
 
-def route_branch_red(o_r: Any, e: Any, *, inbox: InboxSink) -> Any:
+def route_branch_red(o_r: str, e: BranchEntry, *, inbox: InboxSink) -> str:
     """Write the inbox entry of one failed branch run, ci-why's first error lines under it, its signatures saved."""
     r = e["run"]
     try:
@@ -67,7 +66,7 @@ def route_branch_red(o_r: Any, e: Any, *, inbox: InboxSink) -> Any:
     return line
 
 
-def route_branch_reds(o_r, snap, t: float, *, inbox: InboxSink):
+def route_branch_reds(o_r: str, snap: Snapshot | None, t: float, *, inbox: InboxSink) -> list[str]:
     """ONE inbox entry per failed branch run (BRANCH RED) whose branch still exists, with ci-why's first error lines;
     signatures saved, so a PREDICTS MAIN RED run is a red unit. Returns the lines written."""
     return [route_branch_red(o_r, e, inbox=inbox) for e in (snap or {}).get("branches") or [] if branch_red_unrouted(e, t)]

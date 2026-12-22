@@ -3,6 +3,7 @@
 
 import os
 import subprocess
+from collections.abc import Callable
 from typing import Any
 from agentctl.core import git, host_role, print_error, remote
 from agentctl.networksignatures import check_push_failure, credential_failure
@@ -11,6 +12,7 @@ from agentctl.checkrunjobs import REMOTE_WORKFLOW
 from agentctl.checksummary import save_remote
 from agentctl.queue import VERIFY_AREAS_MODE, VERIFY_MODE
 from agentctl.dispatchrecords import record_dispatch
+from agentctl.ports import QueueEntry
 from agentctl.dispatchrun import cancel_run
 
 
@@ -26,14 +28,14 @@ REMOTE_TIMEOUT_MAX = 4 * 3600  # s past its push a run is cancelled however its 
 REMOTE_START = 15 * 60  # no run for the pushed branch by then: no verdict (checked locally instead)
 
 
-def delete_check_branch(o_r, branch):
+def delete_check_branch(o_r: str, branch: str) -> None:
     try:
         forge_delete_branch(o_r, branch)
     except Exception as ex:
         print_error(f"could not delete {branch} ({str(ex)[:120]}): `agentctl sweep` lists it")
 
 
-def remote_mode_prefix(e, base, mode):
+def remote_mode_prefix(e: QueueEntry, base: str, mode: str) -> str:
     """The check branch's mode prefix (remote_check): `fast-`, `verify-<full base sha>-` (`verifyareas-...`: with the
     area tests) or none."""
     if mode == "--fast-only":
@@ -50,7 +52,7 @@ def remote_mode_prefix(e, base, mode):
 CHECK_PUSH_DELAYS = (5, 20)
 
 
-def check_branch_push(repo, head, branch, sleep):
+def check_branch_push(repo: str, head: str | None, branch: str, sleep: Callable[[float], None]) -> "subprocess.CompletedProcess[str]":
     """git push of head to the check branch, tried again through a transient failure; the last result."""
     for delay in CHECK_PUSH_DELAYS:
         r = _push_to_check_branch(repo, head, branch)
@@ -61,7 +63,7 @@ def check_branch_push(repo, head, branch, sleep):
     return _push_to_check_branch(repo, head, branch)  # the last try: its result is the answer, whatever it is
 
 
-def _push_to_check_branch(repo: str, head: str, branch: str) -> "subprocess.CompletedProcess[str]":
+def _push_to_check_branch(repo: str, head: str | None, branch: str) -> "subprocess.CompletedProcess[str]":
     return git(repo, "push", "--quiet", "--force", remote(), f"{head}:refs/heads/{branch}", check=False)
 
 

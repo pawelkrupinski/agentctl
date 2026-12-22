@@ -6,6 +6,9 @@ from typing import Any, Callable, Collection, Protocol
 
 Run = dict[str, Any]  # a workflow run as gh lists it (RUN_FIELDS)
 Job = dict[str, Any]  # a run's job as `gh run view --json jobs` prints it
+Snapshot = dict[str, Any]  # the CI snapshot (ci_snapshot): branches, runs, gate rows ...: JSON-shaped
+BranchEntry = dict[str, Any]  # one branch run's row of the snapshot's `branches`: run, workflow, branch, owner, red, alive, orphan, ...
+QueueEntry = dict[str, Any]  # a land queue entry (ChangeRecords): id, seq, worktree, branch, head, commits, status, ...
 Item = dict[str, Any]  # a store item row: type, id, state, version, entered_at, deadline, level, data (a dict)
 
 

@@ -6,9 +6,10 @@ from agentctl.fixerblockers import short_flow
 from agentctl.runowners import owner_text
 from agentctl.branchreds import branch_reds, entry_predicts
 from agentctl.branchroute import branch_red_line
+from agentctl.ports import Snapshot
 
 
-def branch_lines(snap):
+def branch_lines(snap: Snapshot | None) -> list[str]:
     """ci-why's section on the branch reds."""
     reds = branch_reds(snap)
     if not reds:
@@ -20,7 +21,7 @@ def branch_lines(snap):
     return out
 
 
-def branch_summary(snap):
+def branch_summary(snap: Snapshot | None) -> str:
     """`branch reds: N → owner (workflow #n[ PREDICTS MAIN RED]); ...` for the status line, or ''."""
     reds = branch_reds(snap)
     if not reds:

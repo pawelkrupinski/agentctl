@@ -3,6 +3,7 @@
 
 from contextlib import suppress
 from typing import Any
+from agentctl.ports import Item, ItemStore
 from agentctl.statemachines import StaleVersion, machine_state
 from agentctl.queueknobs import knob_regen_recovery_wait
 from agentctl.causes import hold_attribution
@@ -52,7 +53,7 @@ def _record_regen_step(st: Any, d: Any, e: Any, it: Any, step: Any, t: Any, wait
     wlog(d, text)
 
 
-def _open_change_item(st, eid):
+def _open_change_item(st: ItemStore, eid: str) -> Item | None:
     """The change's item unless it is missing or ended (None)."""
     it = st.item("change", eid)
     return None if not it or machine_state("change", it["state"]).terminal else it

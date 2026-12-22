@@ -3,8 +3,10 @@
 
 import fcntl
 import os
+from collections.abc import Iterable
 from typing import Any
 from agentctl.ids import stamp
+from agentctl.ports import ItemStore, QueueEntry
 from agentctl.timefmt import iso_epoch, now, ts
 from agentctl.waitingdir import ChangeRecords, entry_queued_since
 from agentctl.conflicts import CONFLICT_PLACE_KEPT
@@ -19,7 +21,7 @@ def _conflict_rejected_at(last: Any) -> Any:
     return iso_epoch(last.get("decided"))
 
 
-def conflict_bounced(every, e, now_=None):
+def conflict_bounced(every: Iterable[QueueEntry], e: QueueEntry, now_: float | None = None) -> QueueEntry | None:
     """The newest entry of e's worktree and branch, when it was rejected for a conflict within CONFLICT_PLACE_KEPT s
     (and nothing of that source was queued since), or is still held for its regeneration (changelap.py regen_hold): the
     place e takes. None otherwise."""
@@ -40,7 +42,7 @@ def supersede_older(st: Any, d: Any, e: Any) -> None:
             supersede(st, d, old, e["id"], f"{e['worktree']} queued again ({e['head'][:10]}); only the newest entry runs")
 
 
-def queue_change(st, d, fields, entry_id=None):
+def queue_change(st: ItemStore, d: str, fields: dict[str, Any], entry_id: str | None = None) -> tuple[QueueEntry, int]:
     """A submitted change as a queued change: its item (carrying its record) made at once, then its entry's file
     (ChangeRecords.save); its number from the store's counter (ChangeRecords.draw_seq, under seq.lock: one submission
     at a time per queue); re-queueing from the same source supersedes the older one. Returns (entry, n ahead). Shared by

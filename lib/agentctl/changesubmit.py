@@ -4,6 +4,7 @@
 import os
 import re
 from typing import Any
+from agentctl.ports import ItemStore, QueueEntry
 from agentctl.statemachines import StaleVersion, TerminalState, open_items
 from agentctl.trailers import do_not_land
 from agentctl.repos import server_repo
@@ -25,22 +26,22 @@ def check_submission(repo: str, body: dict[str, Any]) -> None:
         raise ValueError("a bad change id")
 
 
-def submit_change(st, body, repo=None):
+def submit_change(st: ItemStore, body: dict[str, Any], repo: str | None = None) -> dict[str, Any]:
     """POST /v1/changes: a change the laptop pushed to refs/heads/land/<id> becomes a queued entry of the server's queue."""
-    repo = repo or server_repo()
-    check_submission(repo, body)
+    checkout = repo or server_repo()
+    check_submission(checkout, body)
     commits = body["commits"] if isinstance(body["commits"], list) else str(body["commits"]).split()
-    why = do_not_land(repo, commits, body.get("branch") or "") or blame_land_refusal(repo, commits, st, body.get("worktree"))
+    why = do_not_land(checkout, commits, body.get("branch") or "") or blame_land_refusal(checkout, commits, st, body.get("worktree"))
     if why:
         raise ValueError(f"NOT LANDED: {why}")
     fix_clash(st, body)  # a red another change fixes already refuses; one another session holds tells both
-    d = waiting_state(repo)[0]
+    d = waiting_state(checkout)[0]
     e, ahead = queue_change(st, d, {k: body.get(k) for k in SUBMIT_FIELDS}, body.get("id"))
     supersede_stranded(d, e, st)
     return {"id": e["id"], "seq": e["seq"], "ahead": ahead}
 
 
-def supersede_stranded(d, e, st):
+def supersede_stranded(d: str, e: QueueEntry, st: ItemStore) -> None:
     """A submission replaces every older open item of the same worktree that no entry carries (queue_change supersedes
     the entries; an item mirrored from another host's queue has none): SUPERSEDED, never left waiting."""
     carried = {x["id"] for x in ChangeRecords(st, d).every()}
