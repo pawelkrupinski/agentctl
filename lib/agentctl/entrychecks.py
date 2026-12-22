@@ -27,7 +27,7 @@ def checks_here():
 
 
 def run_entry_checks(repo: str, d: str, e: QueueEntry, tree: str, base: str, head: str | None, mode: str, cls: str, log_path: str,
-                      clock: TimeSource, st: ItemStore, own: object = None, *, machine: MachineProbe, inbox: InboxSink) -> tuple[bool | None, str, str]:
+                      clock: TimeSource, st: ItemStore, own: object = None, *, machine: MachineProbe, inbox: InboxSink):
     """(ok, output, where) of the change's checks: on the CI tier when the repo has the remote check workflow (owner
     decision 1; the reconciler is ci-runner's, the laptop runs no checks since its tick went), else in the tree,
     admitted by the governor. ok None: stalled."""

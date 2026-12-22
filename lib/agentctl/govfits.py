@@ -32,7 +32,7 @@ def gov_charged(tickets: list[dict[str, Any]]) -> float:
     return sum(float(t.get("cores") or 0) for t in tickets)
 
 
-def gov_ramp(tickets, now=None):
+def gov_ramp(tickets: list[dict[str, Any]], now: float | None = None) -> float:
     now = now or wall_epoch()
     return sum(float(t.get("mem") or 0) for t in tickets if now - t.get("at", 0) < GOV_RAMP)
 

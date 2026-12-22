@@ -90,10 +90,12 @@ class SlotTicket(Protocol):
 
 
 class SampledMachine(Protocol):
-    """What a check slot takes of the machine (machine.MachineProbe): its RAM and one sample of its load, CPU, memory
+    """What a check slot takes of the machine (machine.MachineProbe): its RAM, its cores and one sample of its load, CPU, memory
     pressure and swap."""
 
     def ram_gb(self) -> float: ...
+
+    def cores(self) -> int: ...
 
     def sample(self) -> tuple[float, float, Any, Any]: ...
 

@@ -9,7 +9,7 @@ from agentctl.govbudget import GOV_MEM_GB
 from agentctl.govusage import GOV_JOB_CORES, gov_job_cores
 from agentctl.govfits import gov_fits
 from agentctl.govclass import GOV_CLASSES
-from agentctl.pressure import gov_machine
+from agentctl.pressure import MachineProbe, gov_machine
 from agentctl.govwaiters import gov_waiters
 from agentctl.percentile import pct
 
@@ -61,7 +61,8 @@ def measure_lane_free(q: dict[str, Any] | None = None) -> tuple[bool, str]:
     return True, f"no job waits on {MEASURE_LANE} or a lane ahead of it"
 
 
-def gov_route(job, cls="agent", mem=None, kind="job", q=None, *, machine):
+def gov_route(job: str | None, cls: str = "agent", mem: float | None = None, kind: str = "job", q: dict[str, Any] | None = None, *,
+              machine: MachineProbe) -> tuple[str, str]:
     """("ci" | "local", why) for a job about to ask the governor: ci when it would be held now and the lane is free."""
     if cls == "red":
         return "local", "a red fix is never held"
@@ -84,7 +85,7 @@ def gov_route(job, cls="agent", mem=None, kind="job", q=None, *, machine):
 # would have admitted. Each admission is an arrival at at - waited, held until its end record (gov_log_end) or, where
 # none was written (before 2026-11-18), for --hold minutes; its cores are its record's, else its job's by label. The
 # replay admits oldest first while the charged cores + its own fit the cap (one at a time when none is charged).
-def replay_cores(r):
+def replay_cores(r: dict[str, Any]) -> float:
     if r.get("cores") is not None:
         return float(r["cores"])
     return GOV_JOB_CORES[replay_job(r)]

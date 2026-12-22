@@ -2,7 +2,7 @@
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
 import os
-from typing import Any
+from typing import Callable, Protocol
 from agentctl.clock import wall_epoch
 from agentctl.core import print_error
 from agentctl.govtickets import gov_dir
@@ -12,6 +12,12 @@ from agentctl.govclass import GOV_CLASSES
 from agentctl.govwaiters import gov_waiter_done, write_waiter
 from agentctl.govticket import GovTicket, gov_admit_write, gov_take_ticket, ticket_record
 from agentctl.govwait import GovWait
+
+
+class MachineCores(Protocol):
+    """What the governor's admission takes of the machine (machine.MachineProbe): its core count."""
+
+    def cores(self) -> int: ...
 
 
 # ---------------------------------------------------------------- the governor: ONE admission control for memory and CPU
@@ -48,8 +54,10 @@ from agentctl.govwait import GovWait
 # Every admission is a line of <gov>/admits.jsonl (class, GB, wait, what it waited on); every eviction a line of gov.log.
 
 
-def gov_admit(cls, mem=None, label="", kind="job", fd=None, ticket=None, wait=True, force=False, pid=None, cwd=None,
-              report=None, max_wait=None, cores=None, job=None, min_cores=None, *, machine):
+def gov_admit(cls: str, mem: float | None = None, label: str = "", kind: str = "job", fd: int | None = None,
+              ticket: str | None = None, wait: bool = True, force: bool = False, pid: int | None = None, cwd: str | None = None,
+              report: Callable[[str], None] | None = None, max_wait: float | None = None, cores: float | None = None,
+              job: str | None = None, min_cores: float | None = None, *, machine: MachineCores) -> GovTicket | None:
     """Admit one unit of work: a GovTicket once it may start (None for a --try that may not). With `fd`, the lock is
     taken on that inherited descriptor (a shell's, which then holds the ticket); else on a file this process keeps open.
     `cores`: what it is charged (default: its `job`'s, gov_job_cores); with `min_cores`, a pool admitted once that
@@ -68,19 +76,19 @@ def gov_admit(cls, mem=None, label="", kind="job", fd=None, ticket=None, wait=Tr
             return None
         # THE TICKET BEFORE THE WAITER GOES: the next head never looks between the two and misses this admission
         path, f = gov_take_ticket(d, t0, ticket, fd)
-        waited, cores = round(wall_epoch() - t0, 1), waiter.granted
-        rec = ticket_record(path, cls, mem, cores, job, label, kind, pid or os.getpid(), cwd or os.getcwd(), waited,
+        waited, charged = round(wall_epoch() - t0, 1), waiter.granted
+        rec = ticket_record(path, cls, mem, charged, job, label, kind, pid or os.getpid(), cwd or os.getcwd(), waited,
                             waiter.waited_on if waited >= 1 else None)
         gov_admit_write(d, path, rec)
         if waiter.said:
-            waiter.report(f"admitted by the governor after {int(waited)} s ({cls}, {mem:g} GB, {cores:g} cores, {label})")
+            waiter.report(f"admitted by the governor after {int(waited)} s ({cls}, {mem:g} GB, {charged:g} cores, {label})")
         return GovTicket(path, rec, f)
     finally:
         gov_waiter_done(me)
 
 
 def gov_admit_waiting(cls: str, mem: float | None = None, label: str = "", kind: str = "job", *, max_wait: float | None = None,
-                      machine: Any) -> GovTicket:
+                      machine: MachineCores) -> GovTicket:
     """gov_admit for a caller that waits: only a `--try` admission is ever refused, so the ticket is never None."""
     ticket = gov_admit(cls, mem, label, kind=kind, max_wait=max_wait, machine=machine)
     if ticket is None:

@@ -10,12 +10,14 @@ from agentctl.storeknobs import knob_github_api, knob_github_app, knob_github_la
 from agentctl.core import print_error
 from agentctl.tokenerrors import NoReadAccess
 from agentctl.paths import state_root
+import argparse
 import json
 import os
 import re
 import sys
 import urllib.error
 import urllib.request
+from typing import Any, MutableMapping, TextIO
 
 
 # ---------------------------------------------------------------- github-app (github-return plan §4.1 W5b, §4.2)
@@ -48,7 +50,7 @@ def ghapp_enabled():
     return knob_identity().strip().lower() == "github-app"
 
 
-def ghapp_config(role):
+def ghapp_config(role: str) -> tuple[str, str] | None:
     """(app id, key file) of a role, or None when it is not configured."""
     app, key = knob_github_app(role)
     return (app, key) if app and key else None
@@ -59,17 +61,17 @@ def ghapp_lander_repos():
             if r.strip()]
 
 
-def ghapp_role(o_r):
+def ghapp_role(o_r: str) -> str:
     """The App that acts on o_r: the lander on its repos, the reader everywhere else."""
     return "lander" if o_r in ghapp_lander_repos() else "reader"
 
 
-def _b64url(b):
+def _b64url(b: bytes) -> str:
     import base64
     return base64.urlsafe_b64encode(b).rstrip(b"=").decode()
 
 
-def ghapp_jwt(app_id, key_file, now_: float):
+def ghapp_jwt(app_id: str, key_file: str, now_: float) -> str:
     """The App's JWT (RS256, 9 min, iat 60 s back for clock drift), signed by openssl with the key file."""
     t = int(now_)
     head = _b64url(json.dumps({"alg": "RS256", "typ": "JWT"}, separators=(",", ":")).encode())
@@ -82,7 +84,7 @@ def ghapp_jwt(app_id, key_file, now_: float):
     return f"{head}.{body}.{_b64url(r.stdout)}"
 
 
-def _ghapp_http(method, path, bearer, body=None):
+def _ghapp_http(method: str, path: str, bearer: str, body: dict[str, Any] | None = None):
     req = urllib.request.Request(f"{github_api_base()}/{path.lstrip('/')}", method=method,
                                  data=json.dumps(body).encode() if body is not None else None,
                                  headers={"Authorization": f"Bearer {bearer}", "Accept": "application/vnd.github+json",
@@ -98,11 +100,11 @@ def _ghapp_http(method, path, bearer, body=None):
 
 
 
-def _ghapp_cache_path(role, o_r):
+def _ghapp_cache_path(role: str, o_r: str) -> str:
     return state_root("github-app", f"{role}-{o_r.replace('/', '_')}.json")
 
 
-def _ghapp_cached(role, o_r, now_):
+def _ghapp_cached(role: str, o_r: str, now_: float) -> str | None:
     """The App's installation token for o_r from its 0600 record (written when minted), while it is not near its
     expiry; else None. The record IS the cache: no copy of it is kept in the process."""
     hit = read_record(_ghapp_cache_path(role, o_r))
@@ -111,7 +113,7 @@ def _ghapp_cached(role, o_r, now_):
     return None
 
 
-def ghapp_token(o_r, role=None, now_=None):
+def ghapp_token(o_r: str, role: str | None = None, now_: float | None = None) -> str:
     """An installation token of o_r's App (the lander on its repos, else the reader), scoped to o_r alone. Raises
     NoReadAccess (a SystemExit, like every missing credential) when that App is not configured."""
     role = role or ghapp_role(o_r)
@@ -128,7 +130,7 @@ def ghapp_token(o_r, role=None, now_=None):
     got = _ghapp_http("POST", f"app/installations/{inst}/access_tokens", jwt,
                       {"repositories": [o_r.split("/", 1)[1]]})
     expires = parse_time(got.get("expires_at")).timestamp() if got.get("expires_at") else t + 3600
-    hit = {"token": got["token"], "expires": expires}
+    hit: dict[str, Any] = {"token": got["token"], "expires": expires}
     path = _ghapp_cache_path(role, o_r)
     try:
         os.makedirs(os.path.dirname(path), mode=0o700, exist_ok=True)
@@ -138,7 +140,7 @@ def ghapp_token(o_r, role=None, now_=None):
     return hit["token"]
 
 
-def ghapp_git_env(env=None):
+def ghapp_git_env(env: MutableMapping[str, str] | None = None) -> MutableMapping[str, str]:
     """env (default os.environ, changed in place) with agentctl as git's credential helper for https://github.com, per
     repository path (useHttpPath): every git agentctl runs then authenticates as the repo's App. A no-op without
     github-app."""
@@ -157,7 +159,7 @@ def ghapp_git_env(env=None):
     return env
 
 
-def ghapp_credential(stdin, stdout):
+def ghapp_credential(stdin: TextIO, stdout: TextIO) -> int:
     """git's credential helper protocol (`get` only): host github.com and path <o>/<r>[.git] -> x-access-token and
     the installation token of that repo's App. Anything else: no answer (git tries its next source)."""
     fields = dict(line.split("=", 1) for line in stdin.read().splitlines() if "=" in line)
@@ -168,7 +170,7 @@ def ghapp_credential(stdin, stdout):
     return 0
 
 
-def cmd_github_app(a):
+def cmd_github_app(a: argparse.Namespace) -> int:
     """`agentctl github-app token --repo O/R [--role lander|reader]` (prints a token: for the host's own scripts) or
     `agentctl github-app credential get` (git's credential helper)."""
     if a.gcmd == "credential":

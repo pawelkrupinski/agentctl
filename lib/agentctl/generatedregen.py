@@ -27,7 +27,7 @@ from agentctl.landrun import tool_env
 # never landed by a regenerator; its author regenerates and commits it. Where no regen command runs (the server role)
 # a snapshot is never kept provisionally: held. Then the batch's checks run over the combined tree as over any other
 # (movies: FilmScheduleEndToEnd asserts expected-schedules.txt and the read model; PageSnapshotSpec runs on Main).
-def snapshot_unexplained(base, ours, theirs, regenerated):
+def snapshot_unexplained(base: str, ours: str, theirs: str, regenerated: str) -> Optional[str]:
     """The first line of a regenerated snapshot neither side explains (added by neither, or dropped by neither), as
     `+line` / `-line`; None when each of its changes against the base is one of the sides' own."""
     from collections import Counter
@@ -43,7 +43,7 @@ def snapshot_unexplained(base, ours, theirs, regenerated):
     return None
 
 
-def regen_env():
+def regen_env() -> Dict[str, str]:
     """tool_env with the interpreter agentctl runs under last on PATH: a derived file's `python3 <script>` runs on a host
     whose PATH has no python3 of its own (ci-runner's reconciler: python3 by its store path; REGENERATED WHERE THE
     COMBINE HAPPENS)."""
@@ -54,7 +54,7 @@ def regen_env():
     return env
 
 
-def run_regen(wt, g):
+def run_regen(wt: str, g: Dict[str, Any]) -> Optional[str]:
     """Run registry entry g's regen command in wt: None, or why it failed, in words."""
     limit = g.get("timeout") or knob_generated_regen_timeout()
     cmd = " ".join(shlex.quote(x) for x in g["regen"])
@@ -168,7 +168,8 @@ def regen_failure(g: Dict[str, Any], why: str) -> str:
             if regen_only(g) else "a row both sides changed, and ") + why
 
 
-def regenerate(wt, files, regenerated=None, provisional=None, sides=None):
+def regenerate(wt: str, files: List[str], regenerated: Optional[List[str]] = None, provisional: Optional[List[str]] = None,
+               sides: Optional[Dict[str, Dict[int, str]]] = None) -> Optional[str]:
     """Resolve wt's conflicted generated files over the tree as it stands (the combined tree): each merged row by row,
     else its registry entry's regen command run in wt and its files staged -- or, where no regen command runs (the
     server role), merged row by row keeping the tree's (ours: main's) side of a row both sides changed, the file named

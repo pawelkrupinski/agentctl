@@ -32,7 +32,7 @@ def evictable_root(root_file: str, prefix: str) -> str | None:
     return None if os.path.exists(prefix + ".serving") or lock_held(prefix + ".busy") else root
 
 
-def idle_servers(min_idle=None):
+def idle_servers(min_idle: float | None = None) -> list[tuple[float, str, str]]:
     """The kept sbt servers the governor may evict, unused longest first: [(idle seconds, root, key prefix)]. Never the
     root checkout's (the owner's own), a serving one, or one a call is running in (its busy lock held)."""
     min_idle = GOV_EVICT_IDLE if min_idle is None else min_idle
@@ -57,7 +57,7 @@ def _stop_failed(script: str, root: str) -> str | None:
     return None
 
 
-def gov_evict(why):
+def gov_evict(why: str) -> str | None:
     """Stop the idle kept server unused longest (holding its busy lock, so no call starts under the stop). The evicted
     checkout, or None."""
     for idle, root, prefix in idle_servers():

@@ -42,6 +42,7 @@ def red_workflow_named(store, it, o_r):
     run = attempt(lambda: forge_actions_run(o_r, rid), None, catch=(Exception, SystemExit))
     if not run:
         return it  # unread now: tried again next tick
-    name = {f: n for n, f in files.items()}.get(run.get("workflow_id"))
+    by_file: dict[object, str] = {f: n for n, f in files.items()}  # keyed by file name: the run's `workflow_id` is looked up in it
+    name = by_file.get(run.get("workflow_id"))
     store.update_item("red", it["id"], it["version"], workflow_rename(d, name, run, iso_at(store.clock())))
     return store.item("red", it["id"])

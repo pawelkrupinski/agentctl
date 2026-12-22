@@ -6,20 +6,6 @@
 # A row may only fall (update records it, no trailer); `Typing:` admits a `pyright-errors` row added or raised, never a `pyright-other` one; no exceptions row admits either kind.
 limit	pyright-errors	0
 limit	pyright-other	0
-pyright-errors	forge	55
-pyright-errors	forgeapi	25
-pyright-errors	gatepublish	36
-pyright-errors	gating	24
-pyright-errors	generated	32
-pyright-errors	generatedregen	23
-pyright-errors	ghapp	44
-pyright-errors	gov	28
-pyright-errors	govbudget	6
-pyright-errors	govclass	14
-pyright-errors	goveviction	6
-pyright-errors	govfits	4
-pyright-errors	govroute	12
-pyright-errors	govticket	6
 pyright-errors	govusage	29
 pyright-errors	govwait	4
 pyright-errors	hostsleep	6
@@ -151,7 +137,7 @@ pyright-errors	redqueuefamily	3
 pyright-errors	redquotawaits	12
 pyright-errors	redrecord	24
 pyright-errors	redrekey	12
-pyright-errors	redrepos	25
+pyright-errors	redrepos	24
 pyright-errors	redretired	99
 pyright-errors	redrevert	8
 pyright-errors	redseen	16
@@ -211,7 +197,7 @@ pyright-errors	tokenrecovery	4
 pyright-errors	tokensocket	7
 pyright-errors	tools	11
 pyright-errors	trailers	9
-pyright-errors	treereview	22
+pyright-errors	treereview	21
 pyright-errors	upkeepfixers	3
 pyright-errors	upkeepinvariants	5
 pyright-errors	upkeeppass	3

@@ -4,7 +4,7 @@
 import os
 import subprocess
 import urllib.parse
-from typing import Any
+from typing import Any, Mapping
 from agentctl.procrunner import process_runner
 from agentctl.escalationtable import re
 from agentctl.govpool import contextlib, json
@@ -49,12 +49,12 @@ class ForgeHTTPError(RuntimeError):
 # CONDITIONAL GETS (simplification-2026-10-31 item 4): every agent and the runners page share one 5,000-an-hour budget,
 # and a GET GitHub answers 304 Not Modified to (If-None-Match: the ETag it sent last) costs none of it. Every GET keeps
 # its last answer and ETag under <cache>/etag/; an unchanged resource is read from there.
-def etag_path(url):
+def etag_path(url: str) -> str:
     import hashlib
     return state_root("etag", hashlib.sha1(url.encode()).hexdigest() + ".json")
 
 
-def _split_response(text):
+def _split_response(text: str) -> tuple[int | None, dict[str, str], str]:
     """(status code, {header lower: value}, body) of `gh api -i` output."""
     head, _, body = text.replace("\r\n", "\n").partition("\n\n")
     lines = head.splitlines()
@@ -97,7 +97,7 @@ def _gh_api_read(url: str, r: subprocess.CompletedProcess[Any], cached: Any) -> 
     return out
 
 
-def gh_api_once(o_r, method, path, params=None, body=None):
+def gh_api_once(o_r: str, method: str, path: str, params: Mapping[str, object] | None = None, body: object = None):
     url = f"repos/{o_r}/{path}" + ("?" + urllib.parse.urlencode(params) if params else "")
     cached = read_record(etag_path(url)) if method == "GET" else None
     argv = _gh_api_argv(method, url, cached, body)
@@ -118,7 +118,7 @@ def forge_commit_time(o_r: Any, sha: Any) -> Any:
     return parse_time(date)
 
 
-def api(o_r, method, path, params=None, body=None):
+def api(o_r: str, method: str, path: str, params: Mapping[str, object] | None = None, body: object = None):
     """GitHub's REST API under repos/<o_r>/, through `gh api` (forge.py)."""
     return gh_api_once(o_r, method, path, params, body)
 

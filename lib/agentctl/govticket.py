@@ -4,7 +4,7 @@
 import fcntl
 import json
 import os
-from typing import Any
+from typing import IO, Any
 from agentctl.clock import wall_epoch
 from agentctl.timefmt import ts
 from agentctl.statefile import write_json, note_failure, unlink_file
@@ -14,7 +14,7 @@ from agentctl.govtickets import gov_bump, gov_log_end
 
 
 class GovTicket:
-    def __init__(self, path, rec, f=None):
+    def __init__(self, path: str, rec: dict[str, Any], f: IO[str] | None = None) -> None:
         self.path, self.rec, self.f = path, rec, f
         self.waited, self.why = rec.get("waited", 0.0), rec.get("waited_on")
 

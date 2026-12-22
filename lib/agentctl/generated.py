@@ -6,7 +6,7 @@ import functools
 import os
 import re
 import subprocess
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, Iterable, List, Optional, Sequence, Tuple, TypeVar
 from agentctl.procrunner import process_runner
 from agentctl.core import git, host_role
 from agentctl.repos import red_repo_conf, slug
@@ -22,11 +22,14 @@ def _slug_of(real: str, repo: Optional[str]) -> Optional[str]:
         return None
 
 
-def unmerged(wt):
+Merged = TypeVar("Merged")  # one value of a three-way merge: a row's line, a column's text
+
+
+def unmerged(wt: str) -> list[str]:
     return git(wt, "diff", "--name-only", "--diff-filter=U", check=False).stdout.split()
 
 
-def conflict_stages(wt, files):
+def conflict_stages(wt: str, files: Iterable[str]) -> dict[str, dict[int, str]] | None:
     """{file: {1: base, 2: ours, 3: theirs}} of conflicted files, or None when one is added or deleted on one side."""
     stages = {}
     for f in files:
@@ -149,7 +152,7 @@ def order_sensitive(repo: Optional[str], path: str) -> bool:
     return bool((generated_entry(repo, path) or {}).get("order_sensitive"))
 
 
-def table_parse(text, whole_line=False):
+def table_parse(text: str, whole_line: bool = False) -> Tuple[List[str], List[Tuple[str, str]]] | None:
     """(header lines, [(key, line)]) of a generated table: `#` and blank lines head it, every other line a row keyed
     by all its tab-separated columns but the last (whole_line: by the whole line -- a SET table, one fact a line, like
     coupling-fanout-refs.tsv's `<class><TAB><target>`); None when a header line follows a row or a key repeats."""
@@ -167,13 +170,13 @@ def table_parse(text, whole_line=False):
     return head, rows
 
 
-def valued_table(text):
+def valued_table(text: str) -> bool:
     """Whether a table has a VALUE column: a row whose last column is a number (a baseline's); a set table has none."""
     return any(re.fullmatch(r"-?\d+(\.\d+)?", line.rsplit("\t", 1)[-1].strip())
                for line in text.splitlines() if "\t" in line and not line.startswith("#"))
 
 
-def three_way(b, o, t, prefer_ours=False):
+def three_way(b: Merged, o: Merged, t: Merged, prefer_ours: bool = False) -> Merged:
     """The merged side of one value (b base, o ours, t theirs), or KeyError when both changed it differently (prefer_ours:
     then ours)."""
     if o == t or t == b:
@@ -331,13 +334,13 @@ def regen_owed(wt: str, base: str, moved: str, head: Optional[str]) -> List[str]
     return sorted(f for f in names[0] & names[1] if regenerated_here(generated_entry(wt, f)))
 
 
-def tracked(wt, globs):
+def tracked(wt: str, globs: Sequence[str]) -> list[str]:
     """The tracked paths of wt's index matching globs."""
     out = git(wt, "ls-files", "--", *globs, check=False).stdout.split()
     return [p for p in out if any(fnmatch.fnmatch(p, g) for g in globs)]
 
 
-def snapshots_both_changed(wt, commit, before):
+def snapshots_both_changed(wt: str, commit: str, before: str) -> dict[str, dict[int, str]]:
     """{file: {1: base, 2: ours, 3: theirs}} of the SNAPSHOTS (`merge: regen`) commit changes which the tree had changed
     too since commit's parent (before: the tree's HEAD before the pick) -- git merged them cleanly, and a snapshot is
     regenerated all the same (SNAPSHOTS ARE REGENERATED, NEVER MERGED)."""

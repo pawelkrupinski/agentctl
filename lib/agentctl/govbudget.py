@@ -3,6 +3,7 @@
 
 import os
 import json
+from typing import Any
 from agentctl.statefile import note_failure, read_record
 from agentctl.clock import epoch_now
 from agentctl.govknobs import knob_checks_dir, knob_gov_budget_gb, knob_max_checks
@@ -54,12 +55,12 @@ def checks_cap(ram_gb: float) -> int:
     return max(1, min(gov_max_checks(ram_gb), int(cap_state().get("cap", CHECKS_DEFAULT_CAP))))
 
 
-def slot_holders(cap=None):
+def slot_holders(cap: int | None = None) -> list[str]:
     return [f"pid {t.get('pid')} {t.get('label')} since {t.get('since')} ({t.get('class')})"
             for t in gov_tickets() if t.get("kind") == "check"]
 
 
-def check_runs(days=7, now=None):
+def check_runs(days: int = 7, now: float | None = None) -> list[dict[str, Any]]:
     now = now or epoch_now()
     out = []
     try:

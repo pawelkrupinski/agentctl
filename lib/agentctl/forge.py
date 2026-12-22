@@ -6,7 +6,9 @@ import json
 import os
 import re
 import urllib.parse
-from typing import Any
+import datetime
+from typing import Any, Sequence, cast
+from agentctl.ports import Run
 from agentctl.statefile import read_record
 from agentctl.clock import epoch_now
 from agentctl.timefmt import iso_epoch, parse_time
@@ -27,7 +29,7 @@ def forge_argv(o_r: Any, *args: Any) -> list[str]:
     return [GH_CLI, *args, "-R", o_r]
 
 
-def forge_run_url(o_r, number=None, run=None):
+def forge_run_url(o_r: str, number: int | str | None = None, run: Run | None = None) -> str | None:
     """A run's web page: by run id (the run's own url when it carries one)."""
     run = run or {}
     if run.get("url") or run.get("html_url"):
@@ -104,7 +106,7 @@ def _workflow_name_index(flows: Any) -> Any:
     return {k: w["name"] for w in flows if w.get("name") for k in (w.get("id"), w.get("path")) if k}
 
 
-def forge_workflow_names(o_r):
+def forge_workflow_names(o_r: str) -> dict[int | str, str]:
     """{workflow id: name, workflow path: name} of o_r's workflows; {} when the page cannot be read (a run then keeps
     REST's own `name`)."""
     at, names = _workflow_names.get(o_r, (0.0, None))
@@ -160,7 +162,7 @@ def _run_list_shaped(r: Any, fields: list[str], names: Any) -> Any:
     return out
 
 
-def forge_run_list(o_r, args):
+def forge_run_list(o_r: str, args: Sequence[str]) -> "RunList | None":
     """`gh run list ...` (args from `run`), as gh prints it with --json, read through api(): None when it is not one
     this answers (gh is asked instead). A workflow file not on the default branch raises gh's own words for it."""
     opts = _run_list_options(args)
@@ -175,15 +177,15 @@ def forge_run_list(o_r, args):
 
 
 # -- GitHub's runs as agentctl's run record
-def github_run_status(status, conclusion):
+def github_run_status(status: str | None, conclusion: str | None) -> str:
     """A GitHub run's (status, conclusion) as one run status (success, failure, cancelled, skipped, running, waiting)."""
     if status != "completed":
         return "running" if status == "in_progress" else "waiting"
     return {"success": "success", "neutral": "success", "skipped": "skipped", "cancelled": "cancelled",
-            "stale": "cancelled", "action_required": "waiting"}.get(conclusion, "failure")
+            "stale": "cancelled", "action_required": "waiting"}.get(conclusion or "", "failure")
 
 
-def run_record(r):
+def run_record(r: Run) -> Run:
     """A GitHub actions run as the record agentctl reads: GitHub's own fields, its status folded into one word, and
     workflow_id the workflow FILE's basename."""
     return {"id": r.get("id"), "run_number": r.get("run_number"), "head_sha": r.get("head_sha"),
@@ -219,12 +221,13 @@ def forge_status_index_caught_up(o_r: str, created_at: Any) -> bool:
 # started is looked up by its own identity -- its workflow, branch and head sha, filtered by GitHub -- never by scanning
 # the newest N (forge_find_run). tests/test_listings.py fails any run listing in lib/agentctl/ whose call site does not
 # say, in a `# listing:` line, how it treats a run the listing left out.
-class RunList(list):
+class RunList(list[Run]):
     """A list of runs that knows whether it is everything that matched (`complete`)."""
     complete = False
 
 
-def forge_actions_runs(o_r, workflow=None, run_number=None, limit=50):
+def forge_actions_runs(o_r: str, workflow: str | None = None, run_number: int | str | None = None,
+                       limit: int | str = 50) -> RunList:
     """The newest action runs (run_record), optionally of one workflow file or with one run number: a RunList, complete
     when GitHub's page held every match."""
     path = f"actions/workflows/{urllib.parse.quote(workflow, safe='')}/runs" if workflow else "actions/runs"
@@ -238,7 +241,7 @@ def forge_actions_runs(o_r, workflow=None, run_number=None, limit=50):
     return out
 
 
-def forge_find_run(o_r, workflow, branch, head_sha):
+def forge_find_run(o_r: str, workflow: str, branch: str, head_sha: str) -> Run | None:
     """The newest run of workflow file `workflow` on `branch` at `head_sha` (run_record), found by GitHub's own filters
     -- never a scan of the newest N, which a busy repo pushes it out of -- or None when GitHub has none."""
     path = f"actions/workflows/{urllib.parse.quote(workflow, safe='')}/runs"
@@ -248,13 +251,13 @@ def forge_find_run(o_r, workflow, branch, head_sha):
     return max(hits, key=lambda r: int(r.get("id") or 0)) if hits else None
 
 
-def forge_actions_run(o_r, rid):
+def forge_actions_run(o_r: str, rid: int | str) -> Run:
     """One action run (run_record); {} when GitHub has none."""
     r = api(o_r, "GET", f"actions/runs/{rid}") or {}
     return run_record(r) if r else {}
 
 
-def forge_branches(o_r, prefix=""):
+def forge_branches(o_r: str, prefix: str = "") -> list[tuple[str, str, datetime.datetime]]:
     """[(name, sha, commit time)] of the repo's branches starting with prefix (the time costs one commit read per
     matching branch, so only matching ones are read)."""
     out, page, per = [], 1, 100
@@ -312,7 +315,7 @@ RED_CONCLUSIONS = ("failure", "timed_out")
 RUNNERS_PAGE_MAX_AGE = 5 * 60  # ci-runners-page reads GitHub's runners and jobs every ~15 s
 
 
-def runner_queue(now_=None):
+def runner_queue(now_: float | None = None) -> dict[str, Any] | None:
     """ci-runners-page's last good read of ci-runner (`running` tasks per runner, `waiting_jobs` per label, each runner's
     `limits`), or None when it is missing or older than RUNNERS_PAGE_MAX_AGE."""
     path = knob_runners_page_cache() or f"{HOME}/.cache/ci-runners-page/last-good.json"
@@ -352,7 +355,7 @@ def is_cancelled(r: dict[str, Any]) -> bool:
     return r.get("status") == "completed" and (r.get("conclusion") or "") in UNDECIDED
 
 
-def run_id_of_number(o_r, n):
+def run_id_of_number(o_r: str, n: int | str) -> int | None:
     """The run id whose run NUMBER (run_number, the #N of every link) is n, or None."""
     try:
         # listing: the newest 100 matched by number (GitHub filters by none); None is 'not found', callers fall back
@@ -360,6 +363,6 @@ def run_id_of_number(o_r, n):
     except (Exception, SystemExit):
         return None
     hit = next((x for x in runs if str(x.get("run_number")) == str(n)), None)
-    return hit and hit.get("id")
+    return cast("int | None", hit and hit.get("id"))
 
 
