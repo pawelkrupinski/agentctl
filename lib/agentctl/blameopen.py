@@ -3,18 +3,19 @@
 
 import os
 import re
-from typing import Any
+from typing import Any, Callable, Collection
 from agentctl.core import git, remote
 from agentctl.workflows import job_inner
 from agentctl.gitrepo import commit_known, is_ancestor
 from agentctl.trailers import commit_trailer_values
 from agentctl.repos import RED_PRIMARY
+from agentctl.ports import ItemStore, Job, Run
 from agentctl.ciwhy import decided_runs, is_decided, streak_runs
 from agentctl.lander import commit_keys
 from agentctl.landerindex import lander_index, lander_of_commit, lander_records
 
 
-def culprit_of(repo: str, u: Any) -> Any:
+def culprit_of(repo: str, u: dict[str, Any]) -> str | None:
     """The commit that turned this red, when one alone can have: the only commit between the last green run's head and
     the first red run's head of the streak. None when unknown, and when that commit carries `Fixes-Red:`: A RED'S FIX
     IS NO CULPRIT (2026-12-05: Tool self-tests #876 failed on a flake right after blame's revert 88e17b2fe7 landed, and
@@ -62,7 +63,7 @@ TEST_TOKEN = re.compile(r"\b([A-Z][A-Za-z0-9]+(?:Spec|Test|Tests|Suite|IT))\b")
 
 
 # -- 2. the culprit
-def _failure_tokens(d: Any) -> Any:
+def _failure_tokens(d: dict[str, Any]) -> set[str]:
     """The test and file names the red's line and jobs mention (longer than 3 characters)."""
     line = " ".join([str(d.get("line") or "")] + [str(j) for j in d.get("jobs") or []])
     toks = set(TEST_TOKEN.findall(line)) | {os.path.basename(p) for p in PATHISH.findall(line)}
@@ -70,13 +71,13 @@ def _failure_tokens(d: Any) -> Any:
     return toks
 
 
-def _group_files(repo: Any, g: Any) -> Any:
+def _group_files(repo: str, g: dict[str, Any]) -> list[str]:
     """The files the group's commits touch; [] when git cannot say."""
     r = git(repo, "diff-tree", "--no-commit-id", "--name-only", "-r", "--root", *g["commits"], check=False)
     return r.stdout.split() if r.returncode == 0 else []
 
 
-def blame_hint(repo: Any, groups: Any, d: Any) -> Any:
+def blame_hint(repo: str, groups: list[dict[str, Any]], d: dict[str, Any]) -> int | None:
     """The one change whose files the failing test or step names (its Spec/Test class, a path in its first line), or
     None: the boundary the search probes first."""
     toks = _failure_tokens(d)
@@ -90,11 +91,11 @@ def blame_hint(repo: Any, groups: Any, d: Any) -> Any:
     return hit[0] if len(hit) == 1 else None
 
 
-def is_drift_job(name: Any):
+def is_drift_job(name: str) -> bool:
     return bool(DRIFT_JOB.match(job_inner(name)))
 
 
-def blame_kind(o_r: Any, d: Any):
+def blame_kind(o_r: str, d: dict[str, Any]) -> str | None:
     """How a boundary is judged on CI: `drift` (the convergence drift rows, re-run with the red run's own seeds),
     `checks` (movies: the boundary's tree through precommit-check.yml), `run` (another repo: no CI probe, so its
     culprit is undetermined -- a decided run before the red judged older inputs, blame.py), or None (no CI check
@@ -112,13 +113,13 @@ def blame_kind(o_r: Any, d: Any):
 DRIFT_BOUNDARY_READS = 12  # the decided runs whose jobs are read for the newest that ran the red's row
 
 
-def ran_row(jobs: Any, rows: Any) -> bool:
+def ran_row(jobs: list[Job] | None, rows: Collection[str]) -> bool:
     """Whether a run's `jobs` hold one of the drift `rows` (inner names) run to a verdict."""
     return any(job_inner(str(j.get("name") or "")) in rows and j.get("conclusion") in ("success", "failure", "timed_out")
                for j in jobs or [])
 
 
-def drift_judged_runs(o_r: Any, ob: Any, run_jobs: Any) -> Any:
+def drift_judged_runs(o_r: str, ob: dict[str, Any], run_jobs: Callable[[str, Any], list[Job]] | None) -> list[Run]:
     """ob's runs (newest first) for a drift red, less every decided run that did not run the red's own drift row --
     up to the newest green run that did -- the DRIFT_GROUPS-th for a rotating `takes-drift (<country>)` row, whose nearer
     greens may have replayed another seed group (run_jobs(o_r, run id) reads a run's jobs). Past DRIFT_BOUNDARY_READS reads with
@@ -132,7 +133,7 @@ def drift_judged_runs(o_r: Any, ob: Any, run_jobs: Any) -> Any:
     return until_green_that_ran(runs, lambda r: ran_row(run_jobs(o_r, r.get("databaseId")), rows), greens)
 
 
-def within_reads(runs: Any) -> Any:
+def within_reads(runs: list[Run]) -> list[Run]:
     """runs up to (not including) the decided run past DRIFT_BOUNDARY_READS decided ones."""
     seen = 0
     for i, r in enumerate(runs):
@@ -142,7 +143,7 @@ def within_reads(runs: Any) -> Any:
     return runs
 
 
-def until_green_that_ran(runs: Any, ran: Any, greens: int = 1) -> Any:
+def until_green_that_ran(runs: list[Run], ran: Callable[[Run], bool], greens: int = 1) -> list[Run]:
     """runs (newest first) less every decided run for which ran(run) is false, ending at the `greens`-th newest green
     run that ran (the greens before it left out too: a rotating row's green on another seed group is no boundary; the
     rest of the list follows it whole); past DRIFT_BOUNDARY_READS decided runs the list ends where it is."""
@@ -164,7 +165,7 @@ class NoBlame(Exception):
     """A red whose culprit search is not opened: its message is why (blame_open's `why`)."""
 
 
-def blame_eligible(repo: Any, ob: Any) -> None:
+def blame_eligible(repo: str, ob: dict[str, Any]) -> None:
     """Raises NoBlame unless the red is a gate test red and its clone is here."""
     if ob.get("kind") != "test" or ob.get("red_kind") != "gate":
         raise NoBlame("only a gate test red is blamed (infra, flakes and outside reds never)")
@@ -172,7 +173,7 @@ def blame_eligible(repo: Any, ob: Any) -> None:
         raise NoBlame("no clone here to read its range")
 
 
-def streak_boundary(ob: Any) -> Any:
+def streak_boundary(ob: dict[str, Any]) -> tuple[list[Run], list[Run], Run]:
     """(decided runs, the red streak, the green run before it) of the red's workflow runs. Raises NoBlame."""
     runs = ob.get("runs_list") or []
     decided = decided_runs(runs)
@@ -182,7 +183,7 @@ def streak_boundary(ob: Any) -> Any:
     return decided, streak, decided[len(streak)]
 
 
-def blame_range(repo: Any, base: Any, head: Any) -> None:
+def blame_range(repo: str, base: str | None, head: str | None) -> None:
     """Raises NoBlame unless the range base..head can be read in the clone (fetching main once when head is missing)."""
     if not base or not head or not commit_known(repo, head):
         git(repo, "fetch", "--quiet", remote(), "main", check=False)
@@ -191,7 +192,7 @@ def blame_range(repo: Any, base: Any, head: Any) -> None:
         raise NoBlame(f"the range {str(base)[:10]}..{str(head)[:10]} cannot be read here")
 
 
-def blame_range_keys(repo: Any, base: Any, head: Any) -> Any:
+def blame_range_keys(repo: str, base: str | None, head: str | None) -> list[dict[str, Any]]:
     """The range's commits (commit_keys). Raises NoBlame when it holds none or more than BLAME_RANGE_MAX."""
     keys = commit_keys(repo, base, head)
     if not keys:
@@ -201,7 +202,7 @@ def blame_range_keys(repo: Any, base: Any, head: Any) -> Any:
     return keys
 
 
-def blame_group(repo: Any, rec: Any, k: Any) -> Any:
+def blame_group(repo: str, rec: dict[str, Any] | None, k: dict[str, Any]) -> dict[str, Any]:
     """A new group of the landed change `rec` (None: no record) whose first commit is `k`."""
     au = git(repo, "log", "-1", "--format=%an <%ae>", k["sha"], check=False).stdout.strip()
     return {"change": rec["change"] if rec else None, "commits": [k["sha"]], "lander": (rec or {}).get("lander"),
@@ -209,7 +210,7 @@ def blame_group(repo: Any, rec: Any, k: Any) -> Any:
             "author": au, "bot": bool(BOT_AUTHOR.search(au)), "subject": k.get("subject")}
 
 
-def blame_groups(store: Any, repo: Any, o_r: Any, keys: Any) -> Any:
+def blame_groups(store: ItemStore, repo: str, o_r: str, keys: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """The range's commits grouped by the change that landed them (consecutive commits of one change are one group)."""
     idx = lander_index(lander_records(store, o_r))
     groups: list[Any] = []
@@ -224,7 +225,7 @@ def blame_groups(store: Any, repo: Any, o_r: Any, keys: Any) -> Any:
     return groups
 
 
-def blame_open(store: Any, repo: str, o_r: Any, ob: Any, t: Any) -> dict[str, Any]:
+def blame_open(store: ItemStore, repo: str, o_r: str, ob: dict[str, Any], t: float) -> dict[str, Any]:
     """The red's culprit search, opened with the red (`blame` in its data): {state: none|probing, ...}."""
     try:
         blame_eligible(repo, ob)

@@ -2,7 +2,6 @@
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
 import os
-from typing import Any
 from agentctl.statemachines import machine_state
 from agentctl.core import HOME, PROTECTED_BRANCHES, git, print_error, remote
 from agentctl.procs import process_cwds
@@ -11,9 +10,10 @@ from agentctl.worktrees import worktrees
 from agentctl.worktreeclose import own_ancestry
 from agentctl.blamerefusal import REVERTS_CHANGE
 from agentctl.waitingcancel import cancel_submitted
+from agentctl.ports import ItemStore
 
 
-def blame_only_reverts(repo: str, wt: Any, change: Any = None):
+def blame_only_reverts(repo: str, wt: str, change: str | None = None) -> list[str] | None:
     """The worktree's commits off <remote>/main, when every one is blame's own revert (`Reverts-Change:`, of `change`
     when given) -- else None: somebody else's work is in it, never removed."""
     main = f"{remote()}/main"
@@ -28,7 +28,7 @@ def blame_only_reverts(repo: str, wt: Any, change: Any = None):
     return shas
 
 
-def _revert_worktree_blocker(repo: Any, rw: Any, change: Any) -> Any:
+def _revert_worktree_blocker(repo: str, rw: str, change: str | None) -> str | None:
     """Why blame's revert worktree rw must stay (said after `kept: `), else None: it holds other commits, is in use, or is dirty."""
     if blame_only_reverts(repo, rw, change) is None:
         return "it holds commits that are not blame's revert"
@@ -40,7 +40,7 @@ def _revert_worktree_blocker(repo: Any, rw: Any, change: Any) -> Any:
     return "uncommitted changes" if dirty.returncode or dirty.stdout.strip() else None
 
 
-def _blame_drop_branch(root: Any, branch: Any, head: Any, why: Any) -> Any:
+def _blame_drop_branch(root: str, branch: str, head: str, why: str) -> str:
     """' and branch X' once the revert's branch is deleted (unprotected, ref still at head), else ''."""
     if not branch or branch in PROTECTED_BRANCHES or \
             git(root, "update-ref", "-d", f"refs/heads/{branch}", head, check=False).returncode != 0:
@@ -49,7 +49,7 @@ def _blame_drop_branch(root: Any, branch: Any, head: Any, why: Any) -> Any:
     return f" and branch {branch}"
 
 
-def blame_drop_revert_worktree(repo: str, wt: Any, change: Any, why: Any, store: Any):
+def blame_drop_revert_worktree(repo: str, wt: str | None, change: str | None, why: str, store: ItemStore) -> str:
     """Remove the worktree blame made for a revert that will never land, and its branch: only when its commits are all
     blame's reverts (blame_only_reverts), its tree clean and nobody in it; its open queue entries cancelled. Logged in
     agentctl-deleted.log. Returns one line saying what."""
@@ -71,11 +71,12 @@ def blame_drop_revert_worktree(repo: str, wt: Any, change: Any, why: Any, store:
     return msg + (f"; cancelled {', '.join(cancelled)}" if cancelled else "")
 
 
-def _cancelled(st: Any, cid: Any, why: Any) -> Any:
+def _cancelled(st: ItemStore, cid: str, why: str) -> bool:
     """Cancel queued change cid; False (logged) when that failed."""
     try:
-        if hasattr(st, "cancel_change"):
-            st.cancel_change(cid, why=why)
+        cancel_change = getattr(st, "cancel_change", None)  # the remote store cancels itself; a local one goes through cancel_submitted
+        if cancel_change:
+            cancel_change(cid, why=why)
         else:
             cancel_submitted(st, cid, why=why)
         return True
@@ -84,10 +85,10 @@ def _cancelled(st: Any, cid: Any, why: Any) -> Any:
         return False
 
 
-def blame_cancel_changes_of(wt: Any, why: Any, st: Any) -> list[Any]:
+def blame_cancel_changes_of(wt: str, why: str, st: ItemStore) -> list[str]:
     """Cancel every open queued change submitted from `wt`; returns their ids."""
     rw = os.path.realpath(wt)
-    out: list[Any] = []
+    out: list[str] = []
     try:
         items = st.items("change")
     except (Exception, SystemExit):

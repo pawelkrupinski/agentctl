@@ -2,13 +2,14 @@
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
 import os
-from typing import Any
+from typing import Any, Collection, Protocol
 import re
 from agentctl.statemachines import is_terminal
 from agentctl.core import HOME, token_cache, git
 from agentctl.trailers import fixes_red_in_message
 from agentctl.lander import blame_change_key
 from agentctl.culpritrevert import blame_culprit
+from agentctl.ports import ItemStore
 
 
 # -- a withdrawn or refuted revert never lands again (2026-11-01: blame's wrong revert of ...-retained-input for #629 was
@@ -23,6 +24,7 @@ from agentctl.culpritrevert import blame_culprit
 # it are dead: blame_land_refusal is asked by every path that lands or queues commits (land's sync, the server's
 # submission, the queue's checker, a recovery re-land, orphan duty).
 REVERTS_CHANGE = re.compile(r"^Reverts-Change:\s*(\S+)", re.M)
+Records = tuple[dict[str, list[dict[str, Any]]], dict[str, Any]]  # (dead, live): blame_records
 
 
 def _dead_entry(run: str, why: str, verdict: str, rv: dict[str, Any]) -> dict[str, Any]:
@@ -81,7 +83,7 @@ class BlameLedger:
             self.live["worktrees"].add(os.path.realpath(rv["worktree"]))
 
 
-def blame_records(store: Any):
+def blame_records(store: ItemStore) -> Records:
     """(dead, live) from every red's blame. dead: {change: [{run, why, verdict, worktree, sha}]} -- the reverts blame
     withdrew or saw refuted ("not the culprit"), or whose red ended without them ("obsolete"); live: {"runs": {change: {run}}, "worktrees": {path}} -- the confirmed blames whose
     revert stands (a change blamed AGAIN for a newer red is reverted for that red: never refused)."""
@@ -95,7 +97,12 @@ def blame_records(store: Any):
     return ledger.dead, ledger.live
 
 
-def blame_records_quiet(st: Any) -> tuple[Any, Any]:
+class TokenStore(ItemStore, Protocol):
+    """The store as blame_records_quiet reads it: whether a call needs the caller's token (Store: no, RemoteStore: yes)."""
+    needs_token: bool
+
+
+def blame_records_quiet(st: TokenStore) -> Records:
     """blame_records for `agentctl land` on the laptop: a land never needs a token (it never runs `secrets`), so a
     remote store is read only with a token already in hand; else nothing here -- ci-runner's submission and its checker
     refuse the revert with their own store (submit_change, _check_entry)."""
@@ -129,7 +136,8 @@ def _worktree_refusal(worktree: str, dead: dict[str, Any], live: dict[str, Any])
     return None
 
 
-def blame_land_refusal(repo: str, commits: Any, store: Any, worktree: Any = None, records: Any = None):
+def blame_land_refusal(repo: str, commits: Collection[str] | None, store: ItemStore, worktree: str | None = None,
+                       records: Records | None = None) -> str | None:
     """Why these commits (from `worktree`) must never land, or None: a commit carrying `Reverts-Change: <change>` for a
     change blame withdrew or saw refuted (not the culprit) -- unless a confirmed blame of a newer red reverts that change
     again, under its own Fixes-Red -- or the worktree blame made for such a revert."""

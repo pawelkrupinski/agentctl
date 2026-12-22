@@ -11,13 +11,13 @@ from agentctl.dispatchrecords import dispatch_records, tracked_branch
 from agentctl.runowners import branch_base, orphan_why, owner_gone, owner_of
 from agentctl.branchsettle import settle_branch_reds
 from agentctl.branchroute import route_branch_reds
-from agentctl.ports import InboxSink
+from agentctl.ports import InboxSink, ItemStore, Run, RunsReader
 
 
 BRANCH_RUNS_LIMIT = 150
 
 
-def branch_exists(o_r: Any, name: Any):
+def branch_exists(o_r: str, name: str) -> bool:
     """False only when the forge says the branch is gone (404); True otherwise (an unread answer keeps it)."""
     try:
         gh_json(o_r, "api", f"repos/{o_r}/branches/{urllib.parse.quote(name, safe='')}")
@@ -26,7 +26,8 @@ def branch_exists(o_r: Any, name: Any):
         return not re.search(r"HTTP 404|Not Found", str(e))
 
 
-def branch_state(o_r: Any, repo: Any, store: Any, prev: Any = None, *, runs: Any) -> list[dict[str, Any]]:
+def branch_state(o_r: str, repo: str | None, store: ItemStore, prev: list[dict[str, Any]] | None = None, *,
+                 runs: RunsReader) -> list[dict[str, Any]]:
     """[entry] per tracked (branch, workflow): the newest completed run, its owner, whether its branch is alive, and for
     a red one whether it PREDICTS MAIN RED (why not). A red no longer listed carries over from prev until its branch
     is gone."""
@@ -47,7 +48,7 @@ def branch_state(o_r: Any, repo: Any, store: Any, prev: Any = None, *, runs: Any
     return out
 
 
-def carry_over_reds(latest: Any, prev: Any) -> Any:
+def carry_over_reds(latest: dict[tuple[str, str], Run], prev: list[dict[str, Any]] | None) -> None:
     """A red past the listed window stays one (put into latest) until its branch goes or turns green."""
     for e in prev or []:
         k = (e["branch"], e["workflow"])
@@ -55,7 +56,7 @@ def carry_over_reds(latest: Any, prev: Any) -> Any:
             latest[k] = dict(e["run"], headBranch=e["branch"], workflowName=e["workflow"])
 
 
-def newest_branch_runs(o_r: Any, *, runs: Any) -> Any:
+def newest_branch_runs(o_r: str, *, runs: RunsReader) -> tuple[dict[tuple[str, str], Run], dict[str, Run]]:
     """({(branch, workflow): its newest completed run}, {workflow: main's newest completed run}) from the newest
     BRANCH_RUNS_LIMIT runs listed and the gate and outside workflows' lists."""
     # listing: the newest BRANCH_RUNS_LIMIT; a red no longer listed carries over from prev until its branch is gone
@@ -74,7 +75,7 @@ def newest_branch_runs(o_r: Any, *, runs: Any) -> Any:
     return latest, newest_main
 
 
-def newer_gate_mains(o_r: str, newest_main: Any, runs: Any) -> Any:
+def newer_gate_mains(o_r: str, newest_main: dict[str, Run], runs: RunsReader) -> None:
     """The gate and outside workflows' own lists of main's runs, a newer completed one replacing the listing's."""
     for wf, rs in runs.main_runs_of(o_r).lists():
         m = next((r for r in rs if r.get("status") == "completed"), None)
@@ -82,7 +83,8 @@ def newer_gate_mains(o_r: str, newest_main: Any, runs: Any) -> Any:
             newest_main[wf] = m
 
 
-def red_branch_facts(o_r: Any, repo: Any, b: Any, r: Any, rec: Any, m: Any, inputs: Any) -> Any:
+def red_branch_facts(o_r: str, repo: str | None, b: str, r: Run, rec: dict[str, Any] | None, m: Run | None,
+                     inputs: dict[int, dict[str, Any] | None]) -> dict[str, Any]:
     """What a red branch run adds to its entry: its owner, base, whether it predicts main red (and why), whether it
     is an orphan, main's run and whether the recording is newer."""
     base = branch_base(b, r)
@@ -95,7 +97,7 @@ def red_branch_facts(o_r: Any, repo: Any, b: Any, r: Any, rec: Any, m: Any, inpu
             "newer_recording": newer_recording(mine, theirs) if mine is not None and theirs is not None else None}
 
 
-def settle_and_route_branch_reds(o_r: str, snap: Any, store: Any, t: float, *, inbox: InboxSink) -> None:
+def settle_and_route_branch_reds(o_r: str, snap: dict[str, Any], store: ItemStore, t: float, *, inbox: InboxSink) -> None:
     """A fresh snapshot's branch reds settled (orphans closed, owned ones reopened, gone ones retired), then routed to
     their owners; each failure is told, never fatal."""
     for failed, lines in (("not settled", lambda: settle_branch_reds(o_r, snap, store)),

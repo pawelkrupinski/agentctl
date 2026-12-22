@@ -14,12 +14,12 @@ from agentctl.redrepos import red_repo_tag
 from agentctl.blameopen import PATHISH, TEST_TOKEN
 
 
-def blame_boundary(b: Any, i: Any) -> Any:
+def blame_boundary(b: dict[str, Any], i: int) -> str:
     return b["base"] if i == 0 else b["groups"][i - 1]["end"]
 
 
 # -- the probes: a detached `agentctl red probe` per boundary, its verdict in a JSON file
-def blame_probe_start(repo: str, o_r: Any, d: Any, b: Any, i: Any):
+def blame_probe_start(repo: str, o_r: str, d: dict[str, Any], b: dict[str, Any], i: int) -> dict[str, Any]:
     num = (b.get("run") or {}).get("number")
     out = reds_dir(red_repo_tag(o_r, num), f"blame-{i}-{os.urandom(2).hex()}.json")
     os.makedirs(os.path.dirname(out), exist_ok=True)
@@ -31,6 +31,6 @@ def blame_probe_start(repo: str, o_r: Any, d: Any, b: Any, i: Any):
             "at": epoch_now(), "kind": b["kind"]}
 
 
-def blame_tokens(d: Any):
+def blame_tokens(d: dict[str, Any]) -> list[str]:
     line = " ".join([str(d.get("line") or "")])
     return sorted(set(TEST_TOKEN.findall(line)) | {os.path.basename(p) for p in PATHISH.findall(line)})

@@ -10,9 +10,9 @@ from agentctl.procs import record_alive
 from agentctl.jvmreap import signal
 
 
-def blame_probe_result(p: Any, t: Any):
+def blame_probe_result(p: dict[str, Any], t: float) -> dict[str, Any] | None:
     """The probe's verdict ({verdict: pass|fail|none, evidence, ci: True}), or None while it runs."""
-    rec = read_record(p.get("out"))
+    rec = read_record(p["out"])
     if rec and rec.get("verdict"):
         return {**rec, "ci": True}
     if p.get("pid") and record_alive(p):
@@ -23,7 +23,7 @@ def blame_probe_result(p: Any, t: Any):
     return {"verdict": "none", "evidence": "the probe ended with no verdict (see its .log)", "ci": True}
 
 
-def blame_probe_stop(p: Any):
+def blame_probe_stop(p: dict[str, Any] | None) -> None:
     if p and p.get("pid") and int(p["pid"]) != os.getpid() and record_alive(p):
         try:
             os.killpg(int(p["pid"]), signal.SIGTERM)
@@ -33,11 +33,11 @@ def blame_probe_stop(p: Any):
             note_failure("blame probe not signalled", e)
 
 
-def blame_refuted(repo: Any, b: Any, sha: Any, run: Any = None) -> Any:
+def blame_refuted(repo: str | None, b: dict[str, Any] | None, sha: str | None, run: dict[str, Any] | None = None) -> dict[str, Any] | None:
     """The landed fix `sha` that `run` refuted -- a run holding it failed with the red's own key (workflow and first
     error line) -- is this red's revert (its `Reverts-Change:` trailer): the blame is DISPROVEN. The blame, marked
     refuted with the reland due and the refuting run named -- the laptop's dispatcher relands it (reland_disproven)."""
-    if (b or {}).get("state") != "confirmed" or not (b.get("revert") or {}).get("ok") or not sha:
+    if not b or b.get("state") != "confirmed" or not (b.get("revert") or {}).get("ok") or not sha:
         return None
     body = git(repo, "log", "-1", "--format=%B", sha, check=False).stdout if repo else ""
     if "Reverts-Change:" not in body:

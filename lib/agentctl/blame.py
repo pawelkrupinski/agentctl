@@ -11,10 +11,10 @@ from agentctl.fixerdispatchlog import red_dispatch_log
 from typing import Any
 from agentctl.blameprobe import blame_boundary, blame_probe_start
 from agentctl.blameverdict import blame_probe_result, blame_probe_stop
-from agentctl.ports import InboxSink
+from agentctl.ports import InboxSink, Item, ItemStore
 
 
-def blame_next(b: Any):
+def blame_next(b: dict[str, Any]) -> int | None:
     """The boundary to judge next, or None when lo and hi are adjacent (decided)."""
     lo, hi = b.get("lo"), b["hi"]
     if lo is None:
@@ -29,7 +29,7 @@ def blame_next(b: Any):
     return (lo + hi) // 2
 
 
-def blame_waiting(b: Any):
+def blame_waiting(b: dict[str, Any] | None) -> str:
     """Why a `blame` offer is not taken yet: what the search is judging."""
     b = b or {}
     p = b.get("probe") or {}
@@ -49,7 +49,7 @@ def blame_waiting(b: Any):
 # is now judged by a CI probe (blame_probe_start); a red no probe repeats is undetermined: the normal fixer, no revert.
 
 
-def blame_apply(b: Any, i: Any, v: Any):
+def blame_apply(b: dict[str, Any], i: int, v: dict[str, Any]) -> tuple[dict[str, Any], str | None]:
     """A boundary's verdict into the search: (b, None) to go on, or (b, why) when the search ends undetermined."""
     b = dict(b, probes=(b.get("probes") or []) + [{"boundary": i, "commit": blame_boundary(b, i), **v}], probe=None)
     if v["verdict"] == "none":
@@ -66,7 +66,7 @@ def blame_apply(b: Any, i: Any, v: Any):
     return b, None
 
 
-def _blame_confirmed(store: Any, it: Any, b: Any, k: Any, t: Any, *, inbox: InboxSink) -> Any:
+def _blame_confirmed(store: ItemStore, it: Item, b: dict[str, Any], k: int, t: float, *, inbox: InboxSink) -> list[str]:
     """The culprit is group k: recorded, announced, and the red offered again with the tier its decision gives."""
     d, g = it["data"], b["groups"][k]
     b = dict(b, state="confirmed", culprit=k, parent=blame_boundary(b, k), decided_at=t,
@@ -81,7 +81,7 @@ def _blame_confirmed(store: Any, it: Any, b: Any, k: Any, t: Any, *, inbox: Inbo
     return [line]
 
 
-def blame_finish(store: Any, it: Any, b: Any, why: Any, t: Any, *, inbox: InboxSink):
+def blame_finish(store: ItemStore, it: Item, b: dict[str, Any], why: str | None, t: float, *, inbox: InboxSink) -> list[str]:
     """The search decided: confirmed (lo and hi adjacent), or undetermined with why. The red is offered again with the
     tier the decision gives (red_offer). Returns the act lines."""
     d = it["data"]
@@ -101,17 +101,17 @@ def blame_finish(store: Any, it: Any, b: Any, why: Any, t: Any, *, inbox: InboxS
     return [line]
 
 
-def _passing_probes(b: Any) -> Any:
+def _passing_probes(b: dict[str, Any]) -> list[dict[str, Any]]:
     """The search's probes that passed at its boundary lo."""
     return [p for p in b.get("probes") or [] if p.get("boundary") == b.get("lo") and p.get("verdict") == "pass"]
 
 
-def _seeded_ci_proof(probes: Any) -> Any:
+def _seeded_ci_proof(probes: list[dict[str, Any]]) -> bool:
     """Whether a CI drift probe among probes replayed the red's own seeds."""
     return any(p.get("ci") and p.get("kind") == "drift" and p.get("seeds") is True for p in probes)
 
 
-def _parent_unproven(b: Any) -> Any:
+def _parent_unproven(b: dict[str, Any]) -> str | None:
     """Why the search's passing parent is no proof for a drift red -- no CI probe re-ran it with the red's own seeds --
     or None."""
     lo = b.get("lo")
@@ -122,7 +122,7 @@ def _parent_unproven(b: Any) -> Any:
     return None
 
 
-def blame_unproven(d: Any, b: Any):
+def blame_unproven(d: dict[str, Any], b: dict[str, Any]) -> str | None:
     """Why the search's passing parent (boundary lo) is no proof for this red, or None. A convergence red's parent
     passes ONLY on a drift probe that replayed the red's own seeds, each row's verdict line naming the seed it pinned
     (probe_drift: `seeds: True`); anything else -- a green run on rotating seeds, an unknown kind -- leaves the culprit
@@ -134,7 +134,7 @@ def blame_unproven(d: Any, b: Any):
     return _parent_unproven(b)
 
 
-def blame_step(store: Any, it: dict[str, Any], repo: Any, o_r: Any, t: float, *, inbox: InboxSink) -> Any:
+def blame_step(store: ItemStore, it: Item, repo: str, o_r: str, t: float, *, inbox: InboxSink) -> list[str] | None:
     """One step of a probing red's culprit search (the red tick, before its offer step). Returns act lines, or None when
     the red is not probing."""
     b = it["data"].get("blame") or {}
@@ -154,7 +154,7 @@ def blame_step(store: Any, it: dict[str, Any], repo: Any, o_r: Any, t: float, *,
     return _blame_search(store, it, repo, o_r, t, b, inbox=inbox)
 
 
-def _blame_search(store: Any, it: Any, repo: Any, o_r: Any, t: Any, b: Any, *, inbox: InboxSink) -> Any:
+def _blame_search(store: ItemStore, it: Item, repo: str, o_r: str, t: float, b: dict[str, Any], *, inbox: InboxSink) -> list[str]:
     """The search from boundary to boundary: each one a CI probe judges (the step's lines), or the search ends
     (blame_finish)."""
     i = blame_next(b)
@@ -166,7 +166,7 @@ def _blame_search(store: Any, it: Any, repo: Any, o_r: Any, t: Any, b: Any, *, i
     return _blame_probe_line(store, it, repo, o_r, b, i)
 
 
-def _blame_unprobeable(d: Any, b: Any, i: Any) -> Any:
+def _blame_unprobeable(d: dict[str, Any], b: dict[str, Any], i: int) -> str | None:
     """Why boundary i cannot be probed on CI (the probes are spent, or no check repeats this red), or None."""
     started = len([x for x in b.get("probes") or [] if x.get("ci")])
     if started >= knob_blame_probes():
@@ -179,7 +179,7 @@ def _blame_unprobeable(d: Any, b: Any, i: Any) -> Any:
             "judged older inputs): the culprit is undetermined")
 
 
-def _blame_probe_line(store: Any, it: Any, repo: Any, o_r: Any, b: Any, i: Any) -> Any:
+def _blame_probe_line(store: ItemStore, it: Item, repo: str, o_r: str, b: dict[str, Any], i: int) -> list[str]:
     """Starts the CI probe of boundary i, records it on the red, and returns the step's line."""
     d = it["data"]
     b = dict(b, probe=blame_probe_start(repo, o_r, d, b, i))  # counted among the CI probes when its verdict lands (ci: True)
