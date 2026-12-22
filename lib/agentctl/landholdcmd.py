@@ -11,10 +11,10 @@ from agentctl.recovery import recover_clear_hold
 from agentctl.timefmt import local_hhmm
 
 
-def land_hold_command(a: argparse.Namespace, st: Any) -> int:
+def land_hold_command(a: argparse.Namespace, st: Any, now: float) -> int:
     """`land hold [--for M] [--why W]`: the hold item, in the store."""
     secs = int(float(getattr(a, "hold_for", None) or LAND_HOLD_DEFAULT // 60) * 60)
-    it = land_hold_set(st, secs, getattr(a, "hold_why", None), hold_by())
+    it = land_hold_set(st, secs, getattr(a, "hold_why", None), hold_by(), now)
     print(f"held: the processor takes no batch until `agentctl land release` or "
           f"{local_hhmm(it['deadline'])} (then the hold expires); changes still queue")
     return 0

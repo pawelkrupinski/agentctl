@@ -4,7 +4,6 @@
 import os
 from typing import Any
 from agentctl.ports import FlowDecision, Item, ItemStore, RunsReader
-from agentctl.clock import epoch_now
 from agentctl.core import print_error
 from agentctl.repos import movies_repo_path, red_repo_clone, slug
 from agentctl.clones import main_clone
@@ -26,14 +25,14 @@ def failed_jobs(o_r: str, rid: int | str, runs: RunsReader):
     return [j["name"] for j in runs.run_jobs(o_r, rid) if j.get("conclusion") in ("failure", "timed_out", "cancelled")]
 
 
-def start_watch(st: ItemStore, repo: str, sha: str, pushed_at: float | None, worktree: str | None = None, close: str | None = None, session: str | None = None, o_r: str | None = None, follower: dict[str, Any] | None = None) -> dict[str, Any] | None:
-    """The landed sha's watch item: created once, a second start leaves it as it is (the sha's ONE watch, whichever
+def start_watch(st: ItemStore, repo: str, sha: str, pushed_at: float, worktree: str | None = None, close: str | None = None, session: str | None = None, o_r: str | None = None, follower: dict[str, Any] | None = None) -> dict[str, Any] | None:
+    """The landed sha's watch item: created once (pushed_at: when it was pushed), a second start leaves it as it is (the sha's ONE watch, whichever
     host or follower starts it). follower: {followed_by, followed_until}, a `land --follow` that watches it itself
     (claim_watch)."""
     o_r = o_r or slug(repo)
     if not WATCH.get(o_r):
         return None
-    return st.put_item("watch", sha, "watching", {"repo": main_clone(repo), "o_r": o_r, "pushed_at": pushed_at or epoch_now(),
+    return st.put_item("watch", sha, "watching", {"repo": main_clone(repo), "o_r": o_r, "pushed_at": pushed_at,
                                                        "worktree": worktree or repo, "close": close, "session": session,
                                                        "next_at": 0, **(follower or {})})
 

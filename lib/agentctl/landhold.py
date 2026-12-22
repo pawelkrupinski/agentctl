@@ -1,7 +1,6 @@
 # agentctl, part `landhold`: the land hold (`land hold|release`): an item in the store, so ci-runner's reconciler honours a hold made on the laptop
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
-from agentctl.clock import epoch_now
 import os
 from typing import Any
 from agentctl.fixerrecords import agent_name
@@ -34,13 +33,13 @@ def hold_by() -> str:
     return name or f"{os.environ.get('USER', '?')}@{os.uname().nodename.split('.')[0]}"
 
 
-def land_hold_set(st: Any, secs: int, why: str | None, by: str) -> Any:
+def land_hold_set(st: Any, secs: int, why: str | None, by: str, now: float) -> Any:
     """Hold, or extend the hold in force to now + secs. Returns the hold item. ONE HOLD (2026-11-26): "make it unless
     one is in force" is one store transaction (Store.open_singleton), so two holders at once -- the laptop and
     ci-runner -- never make two holds; the one that finds a hold extends it."""
     secs = max(60, min(int(secs), LAND_HOLD_MAX))
-    data = {"by": by, "why": why or "", "at": epoch_now()}
-    land_hold(st, epoch_now())  # a hold past its deadline expires first (its event says so)
+    data = {"by": by, "why": why or "", "at": now}
+    land_hold(st, now)  # a hold past its deadline expires first (its event says so)
     for _ in range(2):
         it = _hold_or_extend(st, data, secs, why, by)
         if it is not None:
@@ -104,9 +103,9 @@ def _release_hold(st: Any, it: dict[str, Any] | None, by: str) -> bool:
     raise StaleVersion(f"hold {it and it['id']}: still moving after three reads; `land release` again")
 
 
-def tick_land_hold(st: Any) -> list[str]:
+def tick_land_hold(st: Any, now: float) -> list[str]:
     """The reconciler's step: a hold past its deadline expires even while no batch ticks."""
-    land_hold(st, epoch_now())
+    land_hold(st, now)
     return []
 
 

@@ -4,7 +4,6 @@
 import os
 import threading
 from agentctl.govpool import contextlib
-from agentctl.clock import epoch_now
 from agentctl.core import git, print_error
 from agentctl.jvmreap import signal
 
@@ -35,8 +34,8 @@ class Stash:
     """A NAMED stash (git's stash list is shared by every worktree of a clone): found again by its own sha, never by
     position, and restored exactly once."""
 
-    def __init__(self, repo: str) -> None:
-        self.repo, self.name = repo, f"agentctl-land-{os.getpid()}-{int(epoch_now())}"
+    def __init__(self, repo: str, now: float) -> None:
+        self.repo, self.name = repo, f"agentctl-land-{os.getpid()}-{int(now)}"
         self.sha: str | None = None
 
     def save(self) -> str:

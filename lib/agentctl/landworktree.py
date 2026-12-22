@@ -43,7 +43,7 @@ def land_in_worktree(repo: str, a: argparse.Namespace, clock: TimeSource, store:
         return 1
     try:
         if dirty:
-            stash = Stash(repo)
+            stash = Stash(repo, clock.time())
             stash_sha = stash.save()
             print_error(f"stashed local changes as {stash.name} ({stash_sha[:10]})")
         queued = land_queued(repo, main_ref, sh, a, clock, store, fix_replay_proofs=fix_replay_proofs, missing_row_said=missing_row_said, runs=runs, inbox=inbox, leases=leases)

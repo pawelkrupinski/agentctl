@@ -20,7 +20,7 @@ def queue_command(a: argparse.Namespace, store: Any, *, clock: TimeSource, missi
     if a.wcmd == "service":
         return waiting_service(a.action, repo)
     if a.wcmd == "pause":  # `land hold`: an item in the store (the reconciler's, wherever this runs)
-        return land_hold_command(a, store)
+        return land_hold_command(a, store, clock.time())
     if a.wcmd == "resume":
         return land_release_command(repo, d, store)
     if a.wcmd == "status":

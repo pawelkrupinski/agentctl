@@ -161,7 +161,7 @@ class LandTest(LandBase):
         self.r.write("f3.txt", "someone else's stash\n")
         sh(self.r.path, "git", "stash", "push", "-q", "-m", "foreign")
         self.r.write("f4.txt", "mine\n")
-        st = A.Stash(self.r.path)
+        st = A.Stash(self.r.path, A.epoch_now())
         st.save()
         self.r.write("f0.txt", "foreign 2\n")
         sh(self.r.path, "git", "stash", "push", "-q", "-m", "foreign2")  # pushes ours to stash@{1}

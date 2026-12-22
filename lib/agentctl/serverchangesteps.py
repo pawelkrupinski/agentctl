@@ -28,4 +28,4 @@ def change_steps(repo: str, d: str, clock: Clock, store: Any, registry: Conditio
                 repo, d, clock, store, behind_said=behind_said, identity_known=identity_known, kept_known=kept_known,
                 missing_row_said=missing_row_said, overlap_known=overlap_known, policy_said=policy_said, production=production,
                 runs=runs, tick_facts=tick_facts, inbox=inbox, leases=leases)])),
-            ("land hold", lambda: tick_land_hold(store)))
+            ("land hold", lambda: tick_land_hold(store, clock.time())))

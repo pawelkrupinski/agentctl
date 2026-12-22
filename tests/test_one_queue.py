@@ -13,6 +13,9 @@ from fake_probes import registry  # noqa: E402
 from fake_clock import FakeClock, on_clock  # noqa: E402
 
 
+NOW = 1_800_000_000.0  # the instant each drain runs at
+
+
 class OneQueueBase(Base):
     OUTBOX = False  # the laptop's outbox: its files alone
     def setUp(self):
@@ -133,7 +136,7 @@ class LocalQueueTest(OneQueueBase):
         self.entry("q-106", wb, hb, seq=2)
         self.land_rebased(hb)
         remote = FakeRemote(self.st)
-        did = A.migrate_local_queue(self.r.path, remote, inbox=case_context().inbox, leases=case_context().leases)
+        did = A.migrate_local_queue(self.r.path, remote, NOW, inbox=case_context().inbox, leases=case_context().leases)
         self.assertEqual(sorted(did), ["q-106: its commits are on main (by content): landed",
                                        "q-97: moved to ci-runner's queue"])
         self.assertEqual(self.refs, ["q-97"])
@@ -141,7 +144,7 @@ class LocalQueueTest(OneQueueBase):
         es = {e["id"]: e for e in A.waiting_entries(self.d, open_only=False)}
         self.assertEqual(sorted(es), ["q-106"], "the moved entry's file is gone: the store's item is the change")
         self.assertEqual(es["q-106"]["status"], "landed")
-        self.assertEqual(A.migrate_local_queue(self.r.path, remote, inbox=case_context().inbox, leases=case_context().leases), [], "moved once")
+        self.assertEqual(A.migrate_local_queue(self.r.path, remote, NOW, inbox=case_context().inbox, leases=case_context().leases), [], "moved once")
 
     def test_an_entry_an_older_revision_marked_migrated_is_decided_never_sent_again(self):
         """VERSION SKEW (docs/design/one-change-model.md, rule 4): a laptop that ran an older revision left the entry it
@@ -151,7 +154,7 @@ class LocalQueueTest(OneQueueBase):
         e = A.waiting_entries(self.d, open_only=False)[0]
         A.save_entry(self.d, dict(e, status="migrated"))
         remote = FakeRemote(self.st)
-        self.assertEqual(A.migrate_local_queue(self.r.path, remote, inbox=case_context().inbox, leases=case_context().leases), [])
+        self.assertEqual(A.migrate_local_queue(self.r.path, remote, NOW, inbox=case_context().inbox, leases=case_context().leases), [])
         self.assertEqual((self.refs, remote.submitted), ([], []))
         self.assertEqual([x["status"] for x in A.waiting_entries(self.d, open_only=False)], ["migrated"])
 
@@ -159,8 +162,8 @@ class LocalQueueTest(OneQueueBase):
         wa, ha = self.change("a", "a\n")
         self.entry("q-110", wa, ha)
         inbox = recording_inbox()
-        did = A.migrate_local_queue(self.r.path, FakeRemote(self.st, refuse=True), inbox=inbox, leases=case_context().leases)
-        A.migrate_local_queue(self.r.path, FakeRemote(self.st, refuse=True), inbox=inbox, leases=case_context().leases)
+        did = A.migrate_local_queue(self.r.path, FakeRemote(self.st, refuse=True), NOW, inbox=inbox, leases=case_context().leases)
+        A.migrate_local_queue(self.r.path, FakeRemote(self.st, refuse=True), NOW, inbox=inbox, leases=case_context().leases)
         self.assertIn("LOCAL QUEUE: q-110", did[0])
         self.assertEqual(len(inbox.verdicts()), 1, "once an hour, not every cycle")
         self.assertEqual(A.waiting_entries(self.d, open_only=False)[0]["status"], "waiting")
@@ -169,7 +172,7 @@ class LocalQueueTest(OneQueueBase):
         os.environ["AGENTCTL_ROLE"] = "server"
         wa, ha = self.change("a", "a\n")
         self.entry("q-1", wa, ha)
-        self.assertEqual(A.migrate_local_queue(self.r.path, FakeRemote(self.st), inbox=case_context().inbox, leases=case_context().leases), [])
+        self.assertEqual(A.migrate_local_queue(self.r.path, FakeRemote(self.st), NOW, inbox=case_context().inbox, leases=case_context().leases), [])
 
 
 class StrandedTest(OneQueueBase):

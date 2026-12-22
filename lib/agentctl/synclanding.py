@@ -18,6 +18,6 @@ def landing_steps(repo: str, d: str, store: Any, clock: Any, duty: Callable[[Cal
     while the laptop holds the role: `duty`)."""
     return [("workspace trust", lambda: print_errors(trust_asks(inbox=inbox))),
             ("landed worktrees", lambda: print_errors(close_landed_worktrees(store))),
-            ("local queue", lambda: print_errors(migrate_local_queue(repo, store, inbox=inbox, leases=leases), "land: ")),
+            ("local queue", lambda: print_errors(migrate_local_queue(repo, store, clock.time(), inbox=inbox, leases=leases), "land: ")),
             ("landed changes", lambda: print_errors(close_landed_changes(repo, clock, store=store, looked=landed_looked), "land: ")),
             ("regen holds", duty(lambda: print_errors(answer_regen_holds(d, store, regen_answered), "land: ")))]

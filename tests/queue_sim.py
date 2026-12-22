@@ -1197,7 +1197,7 @@ class Sim:
 
         def hold(name, secs, store):
             try:
-                got[name] = A.land_hold_set(store, secs, f"sim {name}", name)
+                got[name] = A.land_hold_set(store, secs, f"sim {name}", name, A.epoch_now())
             except Exception as e:  # a holder's failure is the violation, not the run's end
                 errors[name] = f"{type(e).__name__}: {e}"
 

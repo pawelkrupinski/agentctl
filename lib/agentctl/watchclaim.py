@@ -40,7 +40,7 @@ class WatchClaim:
         t = self.clock.time()
         try:
             st = self.store
-            it = start_watch(st, self.repo, self.sha, self.pushed_at, worktree=self.repo, close=self.close, o_r=self.o_r,
+            it = start_watch(st, self.repo, self.sha, self.pushed_at or t, worktree=self.repo, close=self.close, o_r=self.o_r,
                              session=claude_session_id(), follower=self.lease(t))
             for _ in range(3):
                 if it is None:  # watch_landed checks the repo is watched before it claims

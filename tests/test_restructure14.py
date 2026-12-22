@@ -254,7 +254,6 @@ class MigrateLocalQueueTest(unittest.TestCase):
         case.fake("drop_entry", lambda rng, d, eid: None)
         case.fake("close_item_landed", lambda rng, st, cid, why, via=None: True)
         case.fake("submit_ref", lambda rng, repo, d, e, to_server=False: rng.random() < 0.7)
-        case.fake("epoch_now", lambda rng: NOW)
         case.fake("inbox_write", lambda rng, *a, **k: None)
         case.fake("safe_cwd", lambda rng: "/safe")
         st = Probe(case, "st", submit=lambda rng, x: raising(rng, 0.25, None, r.choice([RuntimeError, SystemExit])))
@@ -263,7 +262,7 @@ class MigrateLocalQueueTest(unittest.TestCase):
     def test_migrate_local_queue(self):
         def run(A):
             def go(repo, st, entries):
-                return with_state(partial(A.migrate_local_queue, inbox=case_context().inbox, leases=case_context().leases), lambda repo, st: entries)(repo, st)
+                return with_state(partial(A.migrate_local_queue, now=NOW, inbox=case_context().inbox, leases=case_context().leases), lambda repo, st: entries)(repo, st)
             return go
         check(self, "migrate_local_queue", self.build, run, 8000)
 

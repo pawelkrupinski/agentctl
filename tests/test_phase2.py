@@ -1072,7 +1072,7 @@ class LandHoldTest(Phase2Base):
         self.assertTrue(any(e["kind"] == "hold.expired" for e in self.st.events()))
         ticked = []
         saved = A.tick_land_hold
-        A.tick_land_hold = ticked.append
+        A.tick_land_hold = lambda st, now: ticked.append(st)
         try:
             dict(A.server_steps(self.repo, "/d", lambda f: f, A.Clock(), self.st, registry(A), batch_said=case_context().caches.batch_said, behind_said=case_context().caches.behind_said,
                     blocker=case_context().caches.status.blocker, bounded=case_context().caches.bounded,

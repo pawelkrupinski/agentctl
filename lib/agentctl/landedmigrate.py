@@ -3,7 +3,6 @@
 
 import os
 from typing import Any
-from agentctl.clock import epoch_now
 from agentctl.timefmt import ts
 from agentctl.core import host_role
 from agentctl.procs import safe_cwd
@@ -32,15 +31,15 @@ def _migration_failure(repo: Any, st: Any, d: Any, e: Any, *, leases: LeaseSet) 
     return None
 
 
-def _tell_stranded(d: Any, e: Any, line: str, *, inbox: InboxSink) -> None:
+def _tell_stranded(d: Any, e: Any, line: str, now: float, *, inbox: InboxSink) -> None:
     """The unmoved entry's author hears of it once an hour."""
-    if epoch_now() - float(e.get("migrate_told_at") or 0) > 3600:
-        e["migrate_told_at"] = epoch_now()
+    if now - float(e.get("migrate_told_at") or 0) > 3600:
+        e["migrate_told_at"] = now
         ChangeRecords(None, d).save(e)  # the laptop's outbox: no item
         inbox.write("land", line, [line], [], 1, cwd=e.get("worktree") or safe_cwd())
 
 
-def migrate_local_queue(repo: Any, store: Any, *, inbox: InboxSink, leases: LeaseSet) -> Any:
+def migrate_local_queue(repo: Any, store: Any, now: float, *, inbox: InboxSink, leases: LeaseSet) -> Any:
     """THE LAPTOP'S (sync role): its local waiting dir holds no queue, only an OUTBOX (a `land --follow` while main is
     red: slots.join). Each open entry there is LANDED when its commits are on main by content, else pushed to
     refs/heads/land/<id> and submitted to ci-runner's queue under its own id, and its file DELETED: the store's item is
@@ -63,5 +62,5 @@ def migrate_local_queue(repo: Any, store: Any, *, inbox: InboxSink, leases: Leas
         line = (f"LOCAL QUEUE: {e['id']} ({e.get('worktree')}) is in the laptop's local queue, which nothing runs: {why}; "
                 "tried again every sync cycle")
         did.append(line)
-        _tell_stranded(d, e, line, inbox=inbox)
+        _tell_stranded(d, e, line, now, inbox=inbox)
     return did
