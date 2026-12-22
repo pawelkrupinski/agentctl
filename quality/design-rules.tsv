@@ -23,6 +23,7 @@ adapter	py	lib/agentctl/treeplace.py	files
 adapter	py	lib/agentctl/sbtcachefiles.py	files
 adapter	py	lib/agentctl/dockercli.py	process
 adapter	py	lib/agentctl/librarypingit.py	files
+adapter	py	lib/agentctl/livefiles.py	files
 # The quality tools' own entry points (composition roots): a gate is run as a process, the selftest builds a scratch repository,
 # the library's package is put on the path from the environment.
 adapter	py	quality/ratchet.py	process

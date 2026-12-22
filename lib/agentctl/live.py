@@ -1,20 +1,22 @@
 # agentctl, part `live`: the live sessions: their registry (leased, transcripts found), each one's state and annotation
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
-import glob
 import json
 import os
 import re
 import threading
+from itertools import chain
 from typing import Any
 from agentctl.caches import StatusMemos
 from agentctl.statefile import mtime, read_json_file, read_record, tail_bytes
 from agentctl.clock import epoch_now
 from agentctl.watchknobs import knob_live_globs
 from agentctl.core import attempt
-from agentctl.claudefiles import bg_transcript, claude_projects_root
+from agentctl.claudefiles import bg_transcript
 from agentctl.procs import record_alive
 from agentctl.paths import dispatches_dir, reds_dir
+from agentctl.livefiles import (
+    TranscriptStat, glob_paths, lstat_owned, real_projects_root, session_in_project, stat_transcript)
 
 
 # ---------------------------------------------------------------- live agent output (2026-10-29)
@@ -39,56 +41,118 @@ LIVE_ID_RE = re.compile(r"(?:fixer|session|task)-[A-Za-z0-9_-]{1,100}")
 _live_reg_lock = threading.Lock()
 
 
-def live_globs():
+def live_globs() -> list[str]:
     v = knob_live_globs()
     return [g for g in (v.split(os.pathsep) if v
                         else [f"/private/tmp/claude-{os.getuid()}/*/*/tasks/*.output"]) if g]
 
 
-def live_transcript_ok(p):
-    """The real path of a transcript the page may stream: a regular .jsonl file owned by this user under the Claude
-    projects root (after symlinks); else None."""
-    if not isinstance(p, str) or not p or "\0" in p or not os.path.isabs(p):
-        return None
-    try:
-        real = os.path.realpath(p)
-        st = os.stat(real)
-    except (OSError, ValueError):
-        return None
-    root = os.path.realpath(claude_projects_root()).rstrip(os.sep) + os.sep
-    if not real.endswith(".jsonl") or not real.startswith(root) or not os.path.isfile(real) or st.st_uid != os.getuid():
-        return None
-    return real
+def transcript_path_shaped(p: object) -> bool:
+    """A transcript path that can be looked at: a non-empty absolute string with no NUL."""
+    return isinstance(p, str) and bool(p) and "\0" not in p and os.path.isabs(p)
 
 
-def live_slug(wt):
+def streamable_transcript(found: TranscriptStat | None, root: str) -> str | None:
+    """The real path of a transcript the page may stream: a regular .jsonl file owned by this user under root (the
+    Claude projects root after symlinks, ending in a separator); else None. found: its stat, None when it has none."""
+    if found is None:
+        return None
+    allowed = found.real.endswith(".jsonl") and found.real.startswith(root) and found.is_file and found.owned
+    return found.real if allowed else None
+
+
+def live_transcript_ok(p: object) -> str | None:
+    """The real path of a transcript the page may stream (streamable_transcript); else None."""
+    if not transcript_path_shaped(p):
+        return None
+    return streamable_transcript(stat_transcript(str(p)), real_projects_root())
+
+
+def live_slug(wt: object) -> str:
     """Claude Code's project dir name of a working directory: every non-alphanumeric character a '-'."""
     return re.sub(r"[^A-Za-z0-9]", "-", str(wt or ""))
 
 
-def live_session_transcript(session, wt = None):
-    if not session or not re.fullmatch(r"[A-Za-z0-9_-]{1,100}", str(session)):
+def session_id_ok(session: object) -> bool:
+    return bool(session) and re.fullmatch(r"[A-Za-z0-9_-]{1,100}", str(session)) is not None
+
+
+def live_session_transcript(session: str | None, wt: str | None = None) -> str | None:
+    if not session_id_ok(session):
         return None
-    if wt:
-        p = os.path.join(claude_projects_root(), live_slug(wt), f"{session}.jsonl")
-        if os.path.isfile(p):
-            return p
-    return bg_transcript(session)
+    return session_in_project(str(session), live_slug(wt)) or bg_transcript(str(session))
 
 
-def live_id_part(s):
+def live_id_part(s: object) -> str:
     return re.sub(r"[^A-Za-z0-9_-]", "_", str(s))[:100]
 
 
-
-
-def live_meta(p, metas):
+def live_meta(p: str, metas: dict[str, Any]) -> dict[str, Any]:
     """A subagent's .meta.json, read again when its mtime moved (metas: StatusMemos.metas)."""
     m = mtime(p)
     hit = metas.get(p)
     if not hit or hit[0] != m:
         hit = metas[p] = (m, read_json_file(p) if m else {})
-    return hit[1]
+    meta: dict[str, Any] = hit[1]
+    return meta
+
+
+def fixer_record_number(path: str) -> str | None:
+    """The number of a fixer record's file name (`fixer.json`: 1, `fixer-3.json`: 3); None for any other name."""
+    m = re.fullmatch(r"fixer(?:-(\d+))?\.json", os.path.basename(path))
+    return (m.group(1) or "1") if m else None
+
+
+def fixer_records_named(paths: list[str]) -> list[tuple[str, str]]:
+    """(path, number) of each of paths that names a fixer record."""
+    numbered = ((p, fixer_record_number(p)) for p in paths)
+    return [(p, n) for p, n in numbered if n]
+
+
+def fixer_logged_transcript(r: dict[str, Any]) -> object:
+    """The transcript a fixer record names itself: its `transcript`, else its `log` when that is a .jsonl; else None."""
+    log = r.get("log")
+    return r.get("transcript") or (log if str(log or "").endswith(".jsonl") else None)
+
+
+def fixer_fields(p: str, r: dict[str, Any]) -> dict[str, Any]:
+    """The registry fields of a fixer record at p (its run dir names the run)."""
+    run = live_id_part(os.path.basename(os.path.dirname(p)))
+    return {"kind": "fixer", "label": r.get("label") or f"red fixer #{run}", "pid": r.get("pid"),
+            "process_start": r.get("process_start"), "started": r.get("started"), "ended": r.get("ended"),
+            "rc": r.get("rc"), "verdict": r.get("verdict"), "worktree": r.get("worktree"), "run": r.get("run"),
+            "record": p}
+
+
+def with_session(records: list[Any]) -> list[dict[str, Any]]:
+    """The dispatch records among records (None for a missing or unreadable one) that name a session, newest first (the
+    newest record of a session names it)."""
+    named = [r for r in records if r and r.get("session")]
+    return sorted(named, key=lambda r: -float(r.get("epoch") or 0))
+
+
+def session_label(r: dict[str, Any]) -> str:
+    """A dispatch record's session row label: `session <8>[ · agent][ · purpose]`."""
+    return (f"session {str(r['session'])[:8]}" + (f" · {r.get('agent')}" if r.get("agent") else "")
+            + (f" · {str(r.get('purpose'))[:80]}" if r.get("purpose") else ""))
+
+
+def leased_entries(leased: dict[str, dict[str, Any]]) -> list[tuple[str, Any, dict[str, Any]]]:
+    """(id, transcript, the other fields) of each leased holder the last Agents read saw."""
+    return [(aid, e.get("transcript"), {k: v for k, v in e.items() if k not in ("id", "transcript")})
+            for aid, e in leased.items()]
+
+
+def subagent_fields(p: str, meta: dict[str, Any]) -> dict[str, Any]:
+    """The registry fields of the subagent whose transcript is p, from its .meta.json."""
+    stem = os.path.basename(p).rsplit(".", 1)[0]
+    return {"kind": "subagent", "label": str(meta.get("description") or f"subagent {stem}")[:120],
+            "agent_type": meta.get("agentType"), "finished": bool(meta.get("finished"))}
+
+
+def meta_path(real: str | None) -> str | None:
+    """The .meta.json beside a subagent's .jsonl transcript (real); None without one."""
+    return real[:-len(".jsonl")] + ".meta.json" if real else None
 
 
 class RegistryRead:
@@ -100,66 +164,67 @@ class RegistryRead:
         self.reg: dict[str, dict[str, Any]] = {}
         self.seen: set[str] = set()
 
-    def add(self, aid: str, path: Any, **k: Any) -> None:
+    def _admits(self, real: str | None, aid: str) -> bool:
+        """A streamable transcript no entry holds yet, under an id no entry has."""
+        return bool(real) and real not in self.seen and aid not in self.reg
+
+    def _register(self, aid: str, real: str | None, fields: dict[str, Any]) -> None:
+        self.seen.add(str(real))
+        self.reg[aid] = {"id": aid, "transcript": real, **fields}
+
+    def add(self, aid: str, path: object, **k: Any) -> None:
         real = live_transcript_ok(path)
-        if real and real not in self.seen and aid not in self.reg:
-            self.seen.add(real)
-            self.reg[aid] = {"id": aid, "transcript": real, **k}
+        if self._admits(real, aid):
+            self._register(aid, real, k)
 
     def _fresh(self, p: str) -> bool:
         return self.t - mtime(p) <= LIVE_MAX_AGE
 
-    def fixers(self) -> None:
-        for p in glob.glob(reds_dir("*", "fixer*.json")):
-            m = re.fullmatch(r"fixer(?:-(\d+))?\.json", os.path.basename(p))
-            r = read_record(p) if m and self._fresh(p) else None
-            if m and r:
-                self._add_fixer(p, m.group(1) or "1", r)
+    def _fresh_record(self, p: str) -> dict[str, Any] | None:
+        """The record at p when it was written within LIVE_MAX_AGE, else None."""
+        return read_record(p) if self._fresh(p) else None
 
-    def _add_fixer(self, p: str, n: str, r: dict[str, Any]) -> None:
+    def fixers(self) -> None:
+        for p, n in fixer_records_named(glob_paths(reds_dir("*", "fixer*.json"))):
+            self._add_fixer(p, n, self._fresh_record(p))
+
+    def _add_fixer(self, p: str, n: str, r: dict[str, Any] | None) -> None:
+        if not r:
+            return
         run = live_id_part(os.path.basename(os.path.dirname(p)))
-        path = r.get("transcript") or (r.get("log") if str(r.get("log") or "").endswith(".jsonl") else None) \
-            or live_session_transcript(r.get("session"), r.get("worktree"))
-        self.add(f"fixer-{run}-{n}", path, kind="fixer", label=r.get("label") or f"red fixer #{run}",
-                 pid=r.get("pid"), process_start=r.get("process_start"), started=r.get("started"), ended=r.get("ended"),
-                 rc=r.get("rc"), verdict=r.get("verdict"), worktree=r.get("worktree"), run=r.get("run"), record=p)
+        self.add(f"fixer-{run}-{n}", self._fixer_transcript(r), **fixer_fields(p, r))
+
+    def _fixer_transcript(self, r: dict[str, Any]) -> object:
+        """The transcript a fixer record names, else its session's."""
+        return fixer_logged_transcript(r) or live_session_transcript(r.get("session"), r.get("worktree"))
 
     def _dispatch_records(self) -> list[dict[str, Any]]:
-        recs = []
-        for p in glob.glob(dispatches_dir("*.json")):
-            r = read_record(p) if self._fresh(p) else None
-            if r and r.get("session"):
-                recs.append(r)
-        return recs
+        return with_session([self._fresh_record(p) for p in glob_paths(dispatches_dir("*.json"))])
 
     def sessions(self) -> None:
-        for r in sorted(self._dispatch_records(), key=lambda r: -float(r.get("epoch") or 0)):  # the newest record of a session names it
-            s = str(r["session"])
-            self.add(f"session-{live_id_part(s)}", live_session_transcript(s, r.get("worktree")), kind="session",
-                     label=f"session {s[:8]}" + (f" · {r.get('agent')}" if r.get("agent") else "")
-                     + (f" · {str(r.get('purpose'))[:80]}" if r.get("purpose") else ""),
-                     pid=r.get("pid"), process_start=r.get("process_start"), worktree=r.get("worktree"))
+        for r in self._dispatch_records():
+            self.add(f"session-{live_id_part(r['session'])}", live_session_transcript(str(r["session"]), r.get("worktree")),
+                     kind="session", label=session_label(r), pid=r.get("pid"), process_start=r.get("process_start"),
+                     worktree=r.get("worktree"))
 
     def leased(self) -> None:
-        for aid, e in list(self.memos.leased.items()):
-            self.add(aid, e.get("transcript"), **{k: v for k, v in e.items() if k not in ("id", "transcript")})
+        for aid, transcript, fields in leased_entries(self.memos.leased):
+            self.add(aid, transcript, **fields)
 
     def _own_and_fresh(self, p: str) -> bool:
-        try:
-            return os.lstat(p).st_uid == os.getuid() and self._fresh(p)
-        except OSError:
-            return False
+        return lstat_owned(p) and self._fresh(p)
+
+    def _subagent_paths(self) -> list[str]:
+        return list(filter(self._own_and_fresh, chain.from_iterable(map(glob_paths, live_globs()))))
+
+    def _subagent_meta(self, p: str) -> dict[str, Any]:
+        path = meta_path(live_transcript_ok(p))
+        return live_meta(path, self.memos.metas) if path else {}
 
     def subagents(self) -> None:
-        for p in (p for g in live_globs() for p in glob.glob(g)):
-            if not self._own_and_fresh(p):
-                continue
+        for p in self._subagent_paths():
             stem = os.path.basename(p).rsplit(".", 1)[0]
-            real = live_transcript_ok(p)
-            meta = live_meta(real[:-len(".jsonl")] + ".meta.json", self.memos.metas) if real else {}
-            self.add(f"task-{live_id_part(stem)}", p, kind="subagent",
-                     label=str(meta.get("description") or f"subagent {stem}")[:120], agent_type=meta.get("agentType"),
-                     finished=bool(meta.get("finished")))
+            self.add(f"task-{live_id_part(stem)}", p, **subagent_fields(p, self._subagent_meta(p)))
 
 
 def live_registry_read(memos: StatusMemos, t: float) -> dict[str, dict[str, Any]]:
@@ -174,26 +239,42 @@ def live_registry_read(memos: StatusMemos, t: float) -> dict[str, dict[str, Any]
     return read.reg
 
 
+def registry_due(fresh: bool, reg: dict[str, Any], now: float) -> bool:
+    """Whether the registry memo `reg` ("reg", "at") is to be read again at now: asked fresh, never read, or past LIVE_REGISTRY_TTL."""
+    return fresh or reg.get("reg") is None or now - reg.get("at", 0.0) >= LIVE_REGISTRY_TTL
+
+
 def live_registry(memos: StatusMemos, fresh: bool = False) -> dict[str, dict[str, Any]]:
     """The live registry (live_registry_read), read again past LIVE_REGISTRY_TTL (memos.registry: the last read)."""
     reg = memos.registry
     with _live_reg_lock:
-        if fresh or reg.get("reg") is None or epoch_now() - reg.get("at", 0.0) >= LIVE_REGISTRY_TTL:
-            now = epoch_now()
+        now = epoch_now()
+        if registry_due(fresh, reg, now):
             reg["reg"], reg["at"] = live_registry_read(memos, now), now
         return reg["reg"]
 
 
-def live_lookup(aid, memos: StatusMemos):
+def agent_id_ok(aid: object) -> bool:
+    return isinstance(aid, str) and LIVE_ID_RE.fullmatch(aid) is not None
+
+
+def keep_streamable(e: dict[str, Any] | None, real: str | None) -> dict[str, Any] | None:
+    """The registry entry e, unless it names a transcript that is no longer streamable (real: its live_transcript_ok)."""
+    return None if e and not real else e
+
+
+def _registry_entry(aid: str, memos: StatusMemos) -> dict[str, Any] | None:
+    """The entry of agent aid in the cached registry, else in a fresh read (a fixer dispatched or a subagent started
+    within the cache's life)."""
+    return live_registry(memos).get(aid) or live_registry(memos, fresh=True).get(aid)
+
+
+def live_lookup(aid: object, memos: StatusMemos) -> dict[str, Any] | None:
     """The registry entry of a known agent id, else None (an id that is not one is never looked up)."""
-    if not isinstance(aid, str) or not LIVE_ID_RE.fullmatch(aid):
+    if not agent_id_ok(aid):
         return None
-    e = live_registry(memos).get(aid)
-    if e is None:  # a fixer dispatched or a subagent started within the cache's life
-        e = live_registry(memos, fresh=True).get(aid)
-    if e and not live_transcript_ok(e["transcript"]):
-        return None
-    return e
+    e = _registry_entry(str(aid), memos)
+    return keep_streamable(e, live_transcript_ok(e["transcript"]) if e else None)
 
 
 LIVE_TALK = ("user", "assistant", "queue-operation")
@@ -277,30 +358,39 @@ def live_state(e: dict[str, Any], info: dict[str, Any], t: float) -> tuple[str, 
     return "working", "its turn is running"
 
 
-def _leased_agents(agents: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
-    """The lease holders whose transcript may be streamed, under the id it will be known by (session-<stem>)."""
-    leased = {}
-    for a in agents:
-        real = live_transcript_ok(a.get("transcript"))
-        if real and a.get("leases"):
-            aid = f"session-{live_id_part(os.path.basename(real)[:-len('.jsonl')])}"
-            leased[aid] = {"transcript": real, "kind": a.get("kind") or "lease holder",
-                           "label": a.get("label") or a.get("holder"), "pid": a.get("pid")}
-    return leased
+def leased_holders(held: list[tuple[dict[str, Any], str | None]]) -> dict[str, dict[str, Any]]:
+    """The lease holders whose transcript may be streamed, under the id it will be known by (session-<stem>); held: each
+    Agents row with its transcript's live_transcript_ok."""
+    return {f"session-{live_id_part(os.path.basename(real)[:-len('.jsonl')])}":
+            {"transcript": real, "kind": a.get("kind") or "lease holder", "label": a.get("label") or a.get("holder"),
+             "pid": a.get("pid")} for a, real in held if real and a.get("leases")}
 
 
-def _mark_live(agents: list[dict[str, Any]], reg: dict[str, dict[str, Any]], t: float, tails: dict[str, Any]) -> set[str]:
-    """Give each row whose transcript is registered its live id and state; the ids it shows."""
+def _real_transcripts(agents: list[dict[str, Any]]) -> list[str | None]:
+    """Each Agents row's streamable transcript (live_transcript_ok), None for a row with none."""
+    return [live_transcript_ok(a.get("transcript")) for a in agents]
+
+
+def live_matches(agents: list[dict[str, Any]], reals: list[str | None],
+                 reg: dict[str, dict[str, Any]]) -> list[tuple[dict[str, Any], dict[str, Any], str]]:
+    """(row, its registry entry, its transcript) of each Agents row whose transcript is registered."""
     by_path = {e["transcript"]: e for e in reg.values()}
-    shown = set()
-    for a in agents:
-        real = live_transcript_ok(a.get("transcript"))
-        e = by_path.get(real) if real else None
-        if e:
-            a["live"] = e["id"]
-            a["live_state"], a["live_why"] = live_state({**e, "ended": a.get("ended") or e.get("ended")}, live_tail_info(real, tails), t)
-            shown.add(e["id"])
-    return shown
+    return [(a, by_path[real], real) for a, real in zip(agents, reals) if real is not None and real in by_path]
+
+
+def _mark_one(a: dict[str, Any], e: dict[str, Any], real: str, t: float, tails: dict[str, Any]) -> str:
+    """Give row a its live id and state; the id."""
+    a["live"] = e["id"]
+    a["live_state"], a["live_why"] = live_state({**e, "ended": a.get("ended") or e.get("ended")}, live_tail_info(real, tails), t)
+    return str(e["id"])
+
+
+def _mark_live(agents: list[dict[str, Any]], reals: list[str | None], reg: dict[str, dict[str, Any]], t: float,
+               tails: dict[str, Any]) -> set[str]:
+    """Give each row whose transcript is registered (reals: each row's streamable transcript) its live id and state; the
+    ids it shows."""
+    matches = live_matches(agents, reals, reg)
+    return {_mark_one(a, e, real, t, tails) for a, e, real in matches}
 
 
 def _extra_row(e: dict[str, Any], t: float, tails: dict[str, Any]) -> tuple[float, dict[str, Any]] | None:
@@ -315,14 +405,24 @@ def _extra_row(e: dict[str, Any], t: float, tails: dict[str, Any]) -> tuple[floa
                "last_progress": m, "transcript": e["transcript"]}
 
 
+def unshown_entries(reg: dict[str, dict[str, Any]], shown: set[str]) -> list[dict[str, Any]]:
+    """The registered agents no Agents row shows (a fixer has its own row elsewhere)."""
+    return [e for e in reg.values() if e["id"] not in shown and e["kind"] != "fixer"]
+
+
+def newest_extra_rows(rows: list[tuple[float, dict[str, Any]] | None]) -> list[dict[str, Any]]:
+    """The extra rows (their mtime and the row; None for an agent too old for one), newest first, LIVE_ROWS_MAX at most."""
+    found = sorted((row for row in rows if row), key=lambda x: -x[0])
+    return [a for _m, a in found[:LIVE_ROWS_MAX]]
+
+
 def live_annotate(agents: list[dict[str, Any]], memos: StatusMemos, t: float) -> list[dict[str, Any]]:
     """Give each Agents row whose transcript may be streamed its live id and state (a lease holder's transcript
     becomes known as session-<stem>), then add a row for every other known session or subagent written within
     LIVE_RECENT (newest first, LIVE_ROWS_MAX at most)."""
     memos.leased.clear()
-    memos.leased.update(_leased_agents(agents))
+    reals = _real_transcripts(agents)
+    memos.leased.update(leased_holders(list(zip(agents, reals))))
     reg = live_registry(memos, fresh=True)
-    shown = _mark_live(agents, reg, t, memos.tails)
-    extra = [row for row in (_extra_row(e, t, memos.tails) for e in reg.values() if e["id"] not in shown and e["kind"] != "fixer") if row]
-    extra.sort(key=lambda x: -x[0])
-    return agents + [a for _m, a in extra[:LIVE_ROWS_MAX]]
+    shown = _mark_live(agents, reals, reg, t, memos.tails)
+    return agents + newest_extra_rows([_extra_row(e, t, memos.tails) for e in unshown_entries(reg, shown)])

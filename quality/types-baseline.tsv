@@ -4,8 +4,8 @@
 #   pyright-errors  <key>, its annotation debt: missing or unknown parameter types, bare generics. Only falls.
 #   pyright-other  <key>, every other error rule: kept at zero, so no row is ever written
 # A row may only fall (update records it, no trailer); `Typing:` admits a `pyright-errors` row added or raised, never a `pyright-other` one; no exceptions row admits either kind.
-limit	pyright-other	0
 limit	pyright-errors	0
+limit	pyright-other	0
 pyright-errors	checkpoll	11
 pyright-errors	checkregen	16
 pyright-errors	checkrun	29
@@ -100,7 +100,7 @@ pyright-errors	landworktree	31
 pyright-errors	laptoprole	58
 pyright-errors	laptoproleholder	5
 pyright-errors	leases	4
-pyright-errors	live	28
+pyright-errors	live	11
 pyright-errors	livestream	27
 pyright-errors	localbaselineout	4
 pyright-errors	localleftovers	7

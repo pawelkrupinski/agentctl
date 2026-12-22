@@ -21,7 +21,7 @@ MODULES = ("answer", "exceptionescapes", "sbtcacheprune", "dockerprune", "caches
            "timeline", "checkrows", "networksignatures", "netretry", "librarytable", "classify", "causes", "eventrows", "leasetable",
            "offers", "backfill", "workflowcron", "fixchange", "entryfiles", "agewords", "runqueue", "gitrepo",
            "trailers", "exceptionhistory", "repos", "buildview", "generated", "paths", "ghapp", "config",
-           "fixerrecords", "actors", "live", "jvmreap", "beats", "livestream", "filelog", "waitingdir",
+           "fixerrecords", "actors", "livefiles", "live", "jvmreap", "beats", "livestream", "filelog", "waitingdir",
            "sessionpaths", "govtickets", "govbudget", "pressure", "govusage", "govfits", "store", "eventreader",
            "landhold", "logrotate", "queuehold", "clihandler", "landstash", "fixerdispatchblock", "forgeapi",
            "forge", "gating", "joblog", "hookoutput", "deletions", "redrepos", "cistate", "gatesummary",

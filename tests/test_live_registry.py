@@ -18,37 +18,18 @@ T0 = 1_000_000.0
 AGE = 86400.0
 
 
-class FakeOs:
-    """The real os, but for lstat and getuid: a path's owner is the script's."""
-
-    def __init__(self, owners):
-        self.owners = owners
-
-    def __getattr__(self, name):
-        return getattr(os, name)
-
-    def getuid(self):
-        return 1
-
-    def lstat(self, p):
-        if p not in self.owners:
-            raise OSError("gone")
-        return type("St", (), {"st_uid": self.owners[p]})()
-
-
 def run_registry(module, script):
     """live_registry_read(T0) over the script's files: the registry."""
     files = script.get("files", {})
     ok = set(script.get("ok", []))
     with contextlib.ExitStack() as stack:
-        fake_glob = type("G", (), {"glob": staticmethod(lambda pat: list(script.get("globs", {}).get(pat, [])))})
         patches = {
-            "glob": fake_glob, "reds_dir": lambda *p: "/R/" + "/".join(p), "dispatches_dir": lambda *p: "/D/" + "/".join(p),
+            "glob_paths": lambda pat: list(script.get("globs", {}).get(pat, [])), "reds_dir": lambda *p: "/R/" + "/".join(p), "dispatches_dir": lambda *p: "/D/" + "/".join(p),
             "mtime": lambda p: T0 - script.get("age", {}).get(p, 0) * AGE, "read_record": lambda p: copy.deepcopy(files.get(p)),
             "live_transcript_ok": lambda p: p if p in ok else None,
             "live_session_transcript": lambda s, wt=None: script.get("sessions", {}).get(s),
             "live_globs": lambda: script.get("patterns", ["/G/*"]), "live_meta": lambda p, metas: script.get("meta", {}).get(p, {}),
-            "os": FakeOs(script.get("owners", {})),
+            "lstat_owned": lambda p: script.get("owners", {}).get(p) == 1,
         }
         for name, fake in patches.items():
             stack.enter_context(mock.patch.object(module, name, fake))
