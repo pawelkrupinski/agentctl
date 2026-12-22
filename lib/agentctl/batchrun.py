@@ -9,10 +9,10 @@ from agentctl.queue import VERIFY_MODE
 from agentctl.checkrun import remote_check, remote_checks_supported
 from agentctl.batchlocal import local_batch_check
 from agentctl.runnerwait import RunnerWaitAlert
-from agentctl.ports import InboxSink
+from agentctl.ports import InboxSink, TimeSource
 
 
-def batch_mode(hook: Any):
+def batch_mode(hook: str) -> str:
     """The combined check's hook mode: `--fast-only` (compile of every test config, the fast tests, the touched files'
     lints and the checks a touched merge=union file selects: each change was checked in full alone, on an older main,
     and the rebase writes a union-merged file no member's check saw) when the hook has it, else the full `--range` dry run."""
@@ -25,7 +25,7 @@ RED_PRECHECK_MODE = "--checks-only"  # a waiting batch's pre-check while main is
 BATCH_FULL_MODE = "--range"  # a backlog batch's check: the full landing check a change gets (check/batch-<tip> on CI)
 
 
-def batch_check(repo: str, d: str, tree: Any, base: str, tip: Any, clock: Any, st: Any, cls: str = "check", depth: str = "fast", runs: Any = None, range_base: Any = None, *,
+def batch_check(repo: str, d: str, tree: str, base: str, tip: str, clock: TimeSource, st: Any, cls: str = "check", depth: str = "fast", runs: dict[str, str] | None = None, range_base: str | None = None, *,
                 machine: Any, inbox: InboxSink) -> tuple[bool, str, bool]:
     """The hook's dry run over base..tip in `tree` (depth fast: batch_mode's; full, a backlog batch: the full landing
     check, BATCH_FULL_MODE; verify, a push batch: the combined tree's VERIFY_MODE over range_base..tip, range_base the
@@ -44,7 +44,7 @@ def batch_check(repo: str, d: str, tree: Any, base: str, tip: Any, clock: Any, s
     return local_batch_check(repo, d, tree, base, tip, rng_base, hook, mode, cls, machine=machine, inbox=inbox)
 
 
-def _remote_batch_check(repo: str, tip: Any, base: str, rng_base: Any, mode: Any, depth: Any, cls: Any, clock: Any, st: Any, runs: Any, inbox: InboxSink) -> tuple[bool, str, bool]:
+def _remote_batch_check(repo: str, tip: str, base: str, rng_base: str, mode: str, depth: str, cls: str, clock: TimeSource, st: Any, runs: dict[str, str] | None, inbox: InboxSink) -> tuple[bool, str, bool]:
     """The batch's check on CI. (a push batch's branch: check/verify-<range base>-batch-<tip>, the workflow's
     --verify-only <range base>..HEAD)"""
     e = {"id": f"batch-{tip[:10]}", "head": tip, **({"full_base": rng_base} if depth == "verify" else {})}
