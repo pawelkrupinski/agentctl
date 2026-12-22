@@ -15,3 +15,8 @@ def env_text(name: str, default: str = "") -> str:
     """A knob's text: the environment's (or the config file's) when set and not empty, else the default."""
     return os.environ.get(name) or default
 
+
+
+def environment_of() -> dict[str, str]:
+    """The environment as it is now, read once: a copy a decision looks names up in (a knob SET to '' is set)."""
+    return dict(os.environ)

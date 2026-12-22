@@ -74,8 +74,6 @@ effect	lib/agentctl/coderestart.py	1
 effect	lib/agentctl/coderestart.py:files	4
 effect	lib/agentctl/conditions.py:network	3
 effect	lib/agentctl/conditiontick.py:files	1
-effect	lib/agentctl/config.py	1
-effect	lib/agentctl/config.py:files	4
 effect	lib/agentctl/configfile.py:files	1
 effect	lib/agentctl/conflicts.py:files	2
 effect	lib/agentctl/core.py	2
@@ -413,14 +411,7 @@ mixed	lib/agentctl/conditions.py:probe_http	6
 mixed	lib/agentctl/conditions.py:probe_tcp	3
 mixed	lib/agentctl/conditiontick.py:migrate_condition_files	8
 mixed	lib/agentctl/config.py:_config_doc	3
-mixed	lib/agentctl/config.py:_config_files_line	4
-mixed	lib/agentctl/config.py:_config_show	4
-mixed	lib/agentctl/config.py:_knob_line	6
-mixed	lib/agentctl/config.py:config_defaults_text	4
-mixed	lib/agentctl/config.py:config_doc_text	5
-mixed	lib/agentctl/config.py:config_doc_write	4
-mixed	lib/agentctl/config.py:config_knobs	4
-mixed	lib/agentctl/config.py:config_source_text	4
+mixed	lib/agentctl/config.py:config_doc_write	3
 mixed	lib/agentctl/conflicts.py:Pick.cherry_pick	3
 mixed	lib/agentctl/conflicts.py:Pick.one	9
 mixed	lib/agentctl/conflicts.py:Pick.run	4

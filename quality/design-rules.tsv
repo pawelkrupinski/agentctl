@@ -27,6 +27,7 @@ adapter	py	lib/agentctl/livefiles.py	files
 adapter	py	lib/agentctl/worktreeread.py	files process env clock
 adapter	py	lib/agentctl/maintfiles.py	files process
 adapter	py	lib/agentctl/fixersessionio.py	files process env
+adapter	py	lib/agentctl/knobsource.py	files
 # The quality tools' own entry points (composition roots): a gate is run as a process, the selftest builds a scratch repository,
 # the library's package is put on the path from the environment.
 adapter	py	quality/ratchet.py	process
