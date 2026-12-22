@@ -7,8 +7,8 @@ from agentctl.claudefiles import bg_transcript, fixer_verdict
 from agentctl.agewords import fmt_age
 from agentctl.ports import InboxSink
 from agentctl.inbox import INBOX_TAIL
-from agentctl.fixerturn import bg_turn
-from agentctl.fixersession import bg_failure, bg_session, bg_stop, bg_turn_over
+from agentctl.fixerturn import bg_turn, bg_turn_over
+from agentctl.fixersession import bg_failure, bg_session, bg_stop
 from agentctl.sessionroll import owner_turn_line
 from agentctl.ownerturn import GO_ON, OwnerTurn
 from agentctl.ownerkeep import OwnerLeases

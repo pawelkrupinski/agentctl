@@ -3,7 +3,7 @@
 
 from agentctl.statefile import read_record
 from agentctl.timefmt import ts
-from agentctl.fixersession import bg_turn_over
+from agentctl.fixerturn import bg_turn_over
 from agentctl.ownerturn import OwnerTurn
 from agentctl.ownerkeep import OwnerLeases
 from agentctl.ownerturnend import OwnerTurnEnd

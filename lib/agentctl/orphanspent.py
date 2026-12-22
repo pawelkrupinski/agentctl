@@ -8,8 +8,9 @@ from agentctl.core import on_ci_runner
 from agentctl.procs import record_alive
 from agentctl.paths import reds_dir
 from agentctl.fixerrecords import fixer_records
-from agentctl.fixersession import bg_rows, bg_stop, bg_waiting
 from agentctl.fixerdispatchblock import claude_cli
+from agentctl.fixerturn import bg_waiting
+from agentctl.fixersession import bg_rows, bg_stop
 
 
 # ---------------------------------------------------------------- SPENT SESSIONS (2026-11-02)

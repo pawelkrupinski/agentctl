@@ -9,7 +9,7 @@ import unittest
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from test_agentctl import A  # noqa: E402,F401 (puts lib on the path)
-from agentctl import fixersession as fs, fixersessionio as io  # noqa: E402
+from agentctl import fixersession as fs, fixersessionio as io, fixerturn as ft  # noqa: E402
 
 
 def entry(kind, **more):
@@ -75,27 +75,27 @@ class ClaudeOutputTest(unittest.TestCase):
 class TurnTest(unittest.TestCase):
     def test_where_a_turn_stands(self):
         turn = {"final": "", "pending": [], "closed": False}
-        self.assertEqual("no", fs.turn_standing(turn, False))
-        self.assertEqual("quiet", fs.turn_standing(turn, True))
-        self.assertEqual("quiet", fs.turn_standing({**turn, "closed": True}, False))
-        self.assertEqual("no", fs.turn_standing({**turn, "closed": True, "pending": ["b1"]}, False))
-        self.assertEqual("yes", fs.turn_standing({**turn, "final": "GAVE UP: no way", "closed": True, "pending": ["b1"]}, False))
+        self.assertEqual("no", ft.turn_standing(turn, False))
+        self.assertEqual("quiet", ft.turn_standing(turn, True))
+        self.assertEqual("quiet", ft.turn_standing({**turn, "closed": True}, False))
+        self.assertEqual("no", ft.turn_standing({**turn, "closed": True, "pending": ["b1"]}, False))
+        self.assertEqual("yes", ft.turn_standing({**turn, "final": "GAVE UP: no way", "closed": True, "pending": ["b1"]}, False))
 
     def test_a_wait_mark_names_the_pending_tasks_and_changes_every_period(self):
-        self.assertEqual("", fs.wait_mark([], 100, 10))
-        self.assertEqual(":waiting a,b @10", fs.wait_mark(["a", "b"], 100, 10))
-        self.assertNotEqual(fs.wait_mark(["a"], 100, 10), fs.wait_mark(["a"], 110, 10))
+        self.assertEqual("", ft.wait_mark([], 100, 10))
+        self.assertEqual(":waiting a,b @10", ft.wait_mark(["a", "b"], 100, 10))
+        self.assertNotEqual(ft.wait_mark(["a"], 100, 10), ft.wait_mark(["a"], 110, 10))
 
     def test_a_session_works_when_listed_not_ended_and_alive(self):
-        self.assertFalse(fs.session_working(None))
-        self.assertFalse(fs.session_working({"state": "done", "pid": os.getpid()}))
-        self.assertFalse(fs.session_working({"state": "working", "pid": 2 ** 22 + 12345}))
-        self.assertTrue(fs.session_working({"state": "working", "pid": os.getpid()}))
+        self.assertFalse(ft.session_working(None))
+        self.assertFalse(ft.session_working({"state": "done", "pid": os.getpid()}))
+        self.assertFalse(ft.session_working({"state": "working", "pid": 2 ** 22 + 12345}))
+        self.assertTrue(ft.session_working({"state": "working", "pid": os.getpid()}))
 
     def test_a_transcript_is_expected_of_a_listed_session_with_a_path(self):
-        self.assertTrue(fs.transcript_expected({"state": "x"}, "/p"))
-        self.assertFalse(fs.transcript_expected({}, "/p"))
-        self.assertFalse(fs.transcript_expected({"state": "x"}, None))
+        self.assertTrue(ft.transcript_expected({"state": "x"}, "/p"))
+        self.assertFalse(ft.transcript_expected({}, "/p"))
+        self.assertFalse(ft.transcript_expected({"state": "x"}, None))
 
     def test_a_conversation_is_a_user_or_assistant_entry_with_a_message(self):
         meta = entry("summary", summary="s")

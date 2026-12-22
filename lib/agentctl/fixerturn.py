@@ -7,6 +7,11 @@ import re
 from typing import Any, Iterable
 from agentctl.claudefiles import fixer_verdict
 from agentctl.fixersessionio import file_stamp, transcript_lines
+from agentctl.statefile import mtime
+from agentctl.clock import wall_epoch
+from agentctl.fixerknobs import knob_bg_idle_grace
+from agentctl.procs import process_alive
+from agentctl.fixersessionio import path_exists
 
 
 # a backgrounded shell, or a backgrounded subagent (2026-11-25, Alert backtest #28: an owner waiting on its own agent)
@@ -159,3 +164,94 @@ def last_assistant_text(lines: Iterable[str]) -> str:
         if t.strip():
             last = t
     return last
+
+
+# A SESSION AT WORK is one `claude agents` lists in a working state. `done` and `stopped` are ended turns; so is
+# `blocked` (or `idle`) with no live process behind it -- its turn over, waiting for input that never comes (2026-10-31:
+# the main-tests owner's session after a 403, pid gone; its wrapper waited for `done` and kept its reds leased for
+# hours). A `blocked` row with a live pid may still be waiting on its own background work: judged by its progress.
+BG_ENDED_STATES = ("done", "stopped", "failed", "error")
+
+
+BG_WAITING_STATES = ("blocked", "idle")
+
+
+def bg_ended(ent: dict[str, Any] | None) -> bool:
+    """The session's row says its turn is over (ent: bg_session's row; {} -- unread -- and None -- not listed -- say
+    nothing here)."""
+    if not ent:
+        return False
+    if ent.get("state") in BG_ENDED_STATES:
+        return True
+    pid = ent.get("pid")
+    return ent.get("state") in BG_WAITING_STATES and not process_alive(pid)
+
+
+def bg_waiting(ent: dict[str, Any] | None) -> bool:
+    """The row is a turn over with its process alive (claude's spare keeps it): what it waits for is the transcript's."""
+    pid = (ent or {}).get("pid")
+    return bool(ent) and (ent.get("state") or ent.get("status")) in BG_WAITING_STATES and process_alive(pid)
+
+
+def _quiet_long_enough(path: str | None, now: float | None) -> bool:
+    """The transcript has not been written for BG_IDLE_GRACE (now: the wall's time, unless the caller says)."""
+    return (wall_epoch() if now is None else now) - mtime(path) >= knob_bg_idle_grace()
+
+
+def _turn_over_by_transcript(ent: dict[str, Any] | None, path: str | None, now: float | None) -> bool:
+    """The session's transcript says its turn ended: a verdict in its final answer, or no background task of its own
+    pending for BG_IDLE_GRACE (it waits with its process alive, or its transcript closed the turn whatever its row says)."""
+    standing = turn_standing(bg_turn(path), bg_waiting(ent))
+    return _quiet_long_enough(path, now) if standing == "quiet" else standing == "yes"
+
+
+def transcript_expected(ent: dict[str, Any] | None, path: str | None) -> bool:
+    """The session is listed and has a transcript path (no row: no verdict either way)."""
+    return bool(ent) and bool(path)
+
+
+def _has_transcript(ent: dict[str, Any] | None, path: str | None) -> bool:
+    return transcript_expected(ent, path) and path_exists(path)
+
+
+def _read_turn_over(ent: dict[str, Any] | None, path: str | None, now: float | None) -> bool:
+    """No transcript yet: still starting (a resume compacting its history writes none for minutes), judged by its stall
+    budget, never "quiet" since mtime 0; else what the transcript says."""
+    return _has_transcript(ent, path) and _turn_over_by_transcript(ent, path, now)
+
+
+# A CLOSED TURN UNDER A `working` ROW (2026-11-21 21:53Z convergence owner session 0f6f7ecd, 22:55Z outside-gate
+# 0dedcd39): the session gave its final answer, verdict and all, and claude wrote the turn's `turn_duration` -- but its
+# row (and its job, ~/.claude/jobs/<id>/state.json) stayed `working` with the process alive. Only `blocked` / `idle`
+# rows had their transcript read, so the wrapper held the turn until RED_STALL (30 min) stopped it, and the orphan
+# reaper, seeing that stop, revoked the owner's heartbeat seconds later. A row in any state whose transcript closed the
+# turn is judged as a waiting one.
+def bg_turn_over(ent: dict[str, Any] | None, path: str | None, now: float | None = None) -> bool:
+    """The session's turn is over: its row says so (bg_ended), or it waits with its process alive -- or its transcript
+    closed the turn whatever its row says -- and its transcript says the turn ended: a verdict in its final answer, or
+    no background task of its own pending for BG_IDLE_GRACE."""
+    return bg_ended(ent) or _read_turn_over(ent, path, now)
+
+
+def wait_mark(pending: list[str], now: float, every: float) -> str:
+    """'' for no pending task, else a mark naming them that changes every renewal period."""
+    return f":waiting {','.join(pending)} @{int(now // max(every, 1))}" if pending else ""
+
+
+def session_working(ent: dict[str, Any] | None) -> bool:
+    """The session is listed, has not ended and its process is alive."""
+    return bool(ent) and not bg_ended(ent) and process_alive((ent or {}).get("pid"))
+
+
+def _pending_tasks(ent: dict[str, Any] | None, path: str | None) -> list[str]:
+    """The background tasks of a working session's own that its transcript shows pending (none for any other session)."""
+    pending: list[str] = bg_turn(path)["pending"] if session_working(ent) else []
+    return pending
+
+
+def bg_wait_mark(ent: dict[str, Any] | None, path: str | None, now: float, every: float) -> str:
+    """'' -- or, for a session with its process alive and its own background tasks pending (waiting on them, or
+    working beside them), a mark that changes every renewal period: waiting on its own CI run is work, and its lease is
+    renewed by it (bounded by the wall time). 2026-11-03: only a `blocked` / `idle` row counted, and an owner whose row
+    read `working` while its own measure ran in the background stalled at 30 min."""
+    return wait_mark(_pending_tasks(ent, path), now, every)

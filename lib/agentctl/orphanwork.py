@@ -9,10 +9,11 @@ from agentctl.redknobs import knob_red_orphan_grace, knob_red_stall
 from agentctl.core import on_ci_runner, pid_alive
 from agentctl.procs import record_alive, socket_host
 from agentctl.agewords import fmt_age
-from agentctl.fixersession import bg_session, bg_turn_over
 from agentctl.fixerdispatchblock import claude_cli
 from agentctl.leases import lease_meta
 from agentctl.owners import owner_record_path
+from agentctl.fixerturn import bg_turn_over
+from agentctl.fixersession import bg_session
 
 
 def _wrapper_verdict(rec: Any, pid: Any, holder_pid: Any) -> Any:
