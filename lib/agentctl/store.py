@@ -6,7 +6,7 @@ import os
 from contextlib import closing
 import sqlite3
 import time
-from typing import Any, Callable, cast
+from typing import Any, Callable, Collection, Mapping, cast
 from agentctl.statefile import json_object
 from agentctl.statemachines import (
     ARCHIVE, IllegalTransition, MACHINES, StaleVersion, StateSpec, TerminalState, change_exit_event, check_move,
@@ -98,14 +98,14 @@ class Store(OfferTable):
         d["data"] = json_object(d["data"])
         return d
 
-    def item(self, typ, iid):
+    def item(self, typ: str, iid: str):
         c = self.db()
         try:
             return self._item(c, typ, iid)
         finally:
             c.close()
 
-    def items(self, typ, states=None):
+    def items(self, typ: str, states: Collection[str] | None = None):
         c = self.db()
         try:
             rows = [self._item(c, typ, r["id"]) for r in c.execute("SELECT id FROM items WHERE type=? ORDER BY id", (typ,))]
@@ -113,7 +113,7 @@ class Store(OfferTable):
             c.close()
         return [r for r in rows if r is not None and (states is None or r["state"] in states)]
 
-    def put_item(self, typ, iid, state, data=None):
+    def put_item(self, typ: str, iid: str, state: str, data: Mapping[str, Any] | None = None):
         """Create the item in `state` (version 1); an existing item is left as it is. Returns the item."""
         spec = machine_state(typ, state)
         c = self.db()
@@ -154,7 +154,7 @@ class Store(OfferTable):
         finally:
             c.close()
 
-    def transition(self, typ, iid, to, expect_version, data=None, event=None, deadline_s=None, level=None):
+    def transition(self, typ: str, iid: str, to: str, expect_version: int, data: Mapping[str, Any] | None = None, event: Mapping[str, Any] | None = None, deadline_s: float | None = None, level: int | None = None):
         """THE way an item changes state: compare-and-set on its version (StaleVersion on a miss), never out of a
         terminal state (TerminalState), its deadline from MACHINES, its data merged, and its event written in the same
         transaction (kind `<type>.<to>` unless given; deduped). A self-transition (an escalation) bumps the version, keeps
@@ -191,7 +191,7 @@ class Store(OfferTable):
             ev = change_exit_event(iid, to, merged, ev)
         insert_event(c, {**move_event(typ, iid, cur["state"], to, cur["version"] + 1, spec.escalate, ev), "at": now_})
 
-    def _record_illegal(self, typ, iid, frm, to, why):
+    def _record_illegal(self, typ: str, iid: str, frm: str, to: str, why: str | None):
         c = self.db()
         try:
             said = f" (it would have said: {str(why)[:200]})" if why else ""
@@ -204,7 +204,7 @@ class Store(OfferTable):
         finally:
             c.close()
 
-    def update_item(self, typ, iid, expect_version, data):
+    def update_item(self, typ: str, iid: str, expect_version: int, data: Mapping[str, Any]):
         """Merge data into the item (compare-and-set on its version): no state, entered_at or deadline change, no
         event. Returns the new version (StaleVersion on a miss)."""
         c = self.db()
@@ -236,14 +236,14 @@ class Store(OfferTable):
         finally:
             c.close()
 
-    def mark_notified(self, seq):
+    def mark_notified(self, seq: int):
         c = self.db()
         try:
             c.execute("UPDATE events SET notified_at=? WHERE seq=? AND notified_at IS NULL", (self.clock(), seq))
         finally:
             c.close()
 
-    def meta_get(self, k, default=None):
+    def meta_get(self, k: str, default: str | None = None):
         c = self.db()
         try:
             r = c.execute("SELECT v FROM meta WHERE k=?", (k,)).fetchone()
@@ -251,7 +251,7 @@ class Store(OfferTable):
         finally:
             c.close()
 
-    def meta_set(self, k, v):
+    def meta_set(self, k: str, v: object):
         c = self.db()
         try:
             c.execute("INSERT OR REPLACE INTO meta VALUES (?,?)", (k, str(v)))
@@ -277,7 +277,7 @@ class Store(OfferTable):
         finally:
             c.close()
 
-    def events(self, after=0, limit=500):  # the feed after cursor `after`
+    def events(self, after: int = 0, limit: int = 500):  # the feed after cursor `after`
         return self._event_rows("SELECT * FROM events WHERE seq>? ORDER BY seq LIMIT ?", (after, limit))
 
     def record_events(self, rows: list[dict[str, Any]]) -> int:  # file-held state's moves (filelog.py, eventrows.py)
@@ -323,11 +323,11 @@ class Store(OfferTable):
     def backfill(self) -> dict[str, int]:  # derive what the history lacks (backfill.py; idempotent)
         return backfill_store(self.db)
 
-    def item_events(self, typ, iid):
+    def item_events(self, typ: str, iid: str):
         """One item's events, in order."""
         return self._event_rows("SELECT * FROM events WHERE item_type=? AND item_id=? ORDER BY seq", (typ, iid))
 
-    def archive_free_leases(self, older=None):
+    def archive_free_leases(self, older: float | None = None):
         """Free leases (released, revoked, lapsed) free for over LEASE_ARCHIVE_AFTER become one `lease.archived` event
         each (history: holder, epoch, outcome) and leave the table, which keeps only what is or was lately held."""
         cut = self.clock() - (LEASE_ARCHIVE_AFTER if older is None else older)

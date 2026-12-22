@@ -1,11 +1,13 @@
 # agentctl, part `queuefollow`: what follows a queued change: the fast precheck started beside it, and the wait for its verdict
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
-from typing import Any
+import argparse
+from typing import IO, Any, Callable
 import os
 import subprocess
 import sys
 import time
+from agentctl.ports import Item, ItemStore, TimeSource
 from agentctl.statemachines import MACHINES, StaleVersion, machine_state, update_fresh
 from agentctl.queueknobs import knob_fixer_land_wait
 from agentctl.core import git, git_ok, remote
@@ -22,12 +24,12 @@ from agentctl.queuesubmit import take_delivery
 FIXER_LAND_POLL = (15, 60)  # s: the await's backoff, first and cap
 
 
-def change_decided(state):
+def change_decided(state: str):
     """Whether `state` is a terminal state of the change machine (an awaiter's `unread` or a store blip is not)."""
     return state in MACHINES["change"] and MACHINES["change"][state].terminal
 
 
-def landed_sha_of(eid, data):
+def landed_sha_of(eid: str, data: dict[str, Any]):
     return data.get("tip") or next(iter(data.get("landed_commits") or {}), "") or data.get("head")
 
 
@@ -39,7 +41,7 @@ def _change_or_blip(store: Any, eid: Any) -> Any:
         return None, f"the store did not answer ({str(e)[:80]})"
 
 
-def await_verdict(eid, bound, clock, store):
+def await_verdict(eid: str, bound: float, clock: TimeSource, store: ItemStore) -> tuple[str, dict[str, Any], float]:
     """Block until queued change eid is decided (its store item; through a store blip, asked again), at most `bound` s:
     (state, its item's data, seconds waited); state `landed`, another terminal state, or the last open one read."""
     t0, delays = clock.time(), backoff(*FIXER_LAND_POLL)
@@ -57,7 +59,7 @@ def await_verdict(eid, bound, clock, store):
         clock.sleep(next(delays))
 
 
-def verdict_still_holds(repo, main_ref, it):
+def verdict_still_holds(repo: str, main_ref: str, it: Item) -> bool:
     """Whether rejected change item `it` may be replayed to a new `land --until-done` instead of being checked again
     (A VERDICT IS DURABLE, below): nobody has taken delivery of it yet (take_delivery) AND main is still the main it
     was decided on (`decided_on`). Main moved, the verdict said already, or no base recorded: it no longer holds."""
@@ -69,7 +71,7 @@ def verdict_still_holds(repo, main_ref, it):
         and git(repo, "rev-parse", main_ref).strip() == data["decided_on"]
 
 
-def await_queued(eid, clock, store):
+def await_queued(eid: str, clock: TimeSource, store: ItemStore):
     """Block until queued change eid is decided, bounded by FIXER_LAND_WAIT: LANDED <sha> (0), NOT LANDED: <why> (1),
     or NOT LANDED (still queued) (1)."""
     state, data, waited = await_verdict(eid, knob_fixer_land_wait(), clock, store)
@@ -97,11 +99,11 @@ FAST_PRECHECK = "scripts/land-precheck"
 FAST_PRECHECK_BOUND = 900
 
 
-def fast_precheck_spawn(argv, **kw):
-    return spawn_detached(argv, **kw)
+def fast_precheck_spawn(argv: list[str], *, cwd: str, stdin: int, stdout: IO[str], stderr: int, start_new_session: bool) -> subprocess.Popen[Any]:
+    return spawn_detached(argv, cwd=cwd, stdin=stdin, stdout=stdout, stderr=stderr, start_new_session=start_new_session)
 
 
-def start_fast_precheck(repo, main_ref, head, eid, a):
+def start_fast_precheck(repo: str, main_ref: str, head: str, eid: str, a: argparse.Namespace):
     """Start the precheck of queued change `eid` beside the queue; prints one line saying so."""
     if getattr(a, "no_fast_precheck", False) or not os.access(os.path.join(repo, FAST_PRECHECK), os.X_OK):
         return
@@ -119,7 +121,7 @@ def start_fast_precheck(repo, main_ref, head, eid, a):
           "with NOT LANDED in `agentctl inbox`", flush=True)
 
 
-def precheck_outcome(rc, out):
+def precheck_outcome(rc: int | None, out: str | None):
     """(outcome, the refusing step) of a fast precheck: passed (exit 0) / refused (1) / unchecked (2: a step could not
     run, or ended at its bound -- never `passed`), its `PRECHECK ...` line."""
     lines = (out or "").splitlines()
@@ -155,7 +157,7 @@ def _precheck_delays(cap: float) -> list[float]:
     return delays
 
 
-def note_precheck(eid, secs, rc, out, store, sleep=time.sleep, log: str | None = None):  # wall: waits on and times real processes and threads
+def note_precheck(eid: str, secs: float, rc: int | None, out: str | None, store: ItemStore, sleep: Callable[[float], None] = time.sleep, log: str | None = None):  # wall: waits on and times real processes and threads
     """The precheck's duration and outcome on its change item (`precheck`: the landing record's precheck_* fields),
     before a refusal cancels it; never fatal."""
     outcome, step = precheck_outcome(rc, out)

@@ -2,6 +2,7 @@
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
 from typing import Any, Callable, Optional
+from agentctl.ports import ItemStore, QueueEntry
 from agentctl.statemachines import StaleVersion, machine_state
 from agentctl.holdgraph import HOLDER_IN_FLIGHT, as_own, dependency_between
 from agentctl.core import git, remote
@@ -39,7 +40,7 @@ from agentctl.identitychange import shared_paths
 OVERLAP_OLDER = ("queued", "checking", "checked", "pushing", "waiting")
 
 
-def pair_conflict(repo, older, younger):
+def pair_conflict(repo: str, older: QueueEntry, younger: QueueEntry):
     """The files changes `older` and `younger` conflict in when assembled together (git merge-tree of their heads:
     exit 1 lists them), or None: they merge cleanly, or git cannot tell (an old git, a head missing)."""
     r = git(repo, "merge-tree", "--write-tree", "--name-only", "--no-messages", older["head"], younger["head"],
@@ -56,7 +57,7 @@ def pair_conflict(repo, older, younger):
 # verification); else (4) the younger waits and its author is told, the hunks and the fix named (conflict_hunks).
 # AGENTCTL.md THE BATCH TIERS; waiting.py SNAPSHOTS ARE REGENERATED, NEVER MERGED and A SOURCE CONFLICT IS RESOLVED IN
 # THE BATCH.
-def pair_resolvable(repo, older, younger, files):
+def pair_resolvable(repo: str, older: QueueEntry, younger: QueueEntry, files: list[str]) -> list[str]:
     """The files of `files` (where the two changes' heads conflict) that the backlog batch's assembly resolves
     (THE BATCH TIERS): UNION_SAFE prose, and source whose conflicting hunks are additions on both sides
     (waiting.py hunks_resolve, over the heads' merge base)."""
@@ -72,7 +73,7 @@ def pair_resolvable(repo, older, younger, files):
     return out
 
 
-def overlap_key(e):
+def overlap_key(e: QueueEntry):
     """An entry's part of overlap_of's cache key: its id, head and how many commits it is read with (holdgraph.py
     as_own: a stacked change's own)."""
     return e["id"], e.get("head"), len(e.get("commits") or [])
@@ -105,7 +106,7 @@ def conflicting(repo: Optional[str], files: Optional[list[str]], strict: bool) -
     return kept or None
 
 
-def held_and_conflicting(repo: Optional[str], older: dict[str, Any], younger: dict[str, Any],
+def held_and_conflicting(repo: str, older: dict[str, Any], younger: dict[str, Any],
                          strict: bool) -> tuple[list[str], Optional[list[str]]]:
     """(the files that hold the younger, the files of a textual conflict or None): held_files, and for a strict change
     (its generated files could not be resolved in a batch) every generated file their patches conflict in too -- rows
@@ -118,7 +119,7 @@ def held_and_conflicting(repo: Optional[str], older: dict[str, Any], younger: di
     return ([p for p in both if p in shared or p in (conflict or [])] if strict else shared), conflict
 
 
-def overlap_of(repo, older, younger, known, strict=False):
+def overlap_of(repo: str, older: QueueEntry, younger: QueueEntry, known: dict[Any, Any], strict: bool = False):
     """(the files both change, the files they conflict in or None, the conflicting files the batch resolves), per pair
     of heads (known: the process's Caches.overlap_known); the repo's generated files are neither (GENERATED FILES ARE NO OVERLAP,
     waiting.py) unless strict (a change whose generated files or source conflict could not be resolved in a batch):
@@ -148,7 +149,7 @@ def ordered_overlap(repo: Optional[str], older: dict[str, Any], younger: dict[st
     return [f for f in both if order_sensitive(repo, f)]
 
 
-def main_conflict(repo, e, known):
+def main_conflict(repo: str, e: QueueEntry, known: dict[Any, Any]):
     """(main, the files) when queued change e no longer applies on the current main (main moved since its base and
     they conflict: git merge-tree), else None; asked once per main and head (known: Caches.overlap_known)."""
     main = git(repo, "rev-parse", f"{remote()}/main", check=False).stdout.strip()
@@ -165,7 +166,7 @@ def main_conflict(repo, e, known):
     return (main, files) if files else None
 
 
-def overlap_candidate(o, e, stacks):
+def overlap_candidate(o: QueueEntry, e: QueueEntry, stacks: dict[str, QueueEntry]):
     """Whether entry o may hold queued change e as an older change it overlaps."""
     # A KEPT PLACE NEVER JUMPS A CHECK IN FLIGHT (2026-11-20, the simulated 2026-11-19 seed 0: a change queued again
     # after a conflict took its first entry's seq, 10, and so was "older" than a change it overlaps that was already
@@ -294,7 +295,7 @@ def tell_conflict(st: Any, d: Any, e: Any, o: Any, conflict: Any, waits: bool, r
     return text
 
 
-def hold_for_overlap(st, d, e, o, shared, conflict, said, waits=True, repo=None):
+def hold_for_overlap(st: ItemStore, d: str, e: QueueEntry, o: QueueEntry, shared: list[str], conflict: list[str] | None, said: dict[tuple[str, str], str], waits: bool = True, repo: str | None = None) -> list[str]:
     """The change tick's lines for a change held behind an older one it overlaps (waits; a red fix's: not held); its
     author told once of a conflict."""
     did = []

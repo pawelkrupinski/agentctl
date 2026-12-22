@@ -3,6 +3,7 @@
 
 import os
 from typing import Any
+from agentctl.ports import FlowDecision, Item, ItemStore, RunsReader
 from agentctl.clock import epoch_now
 from agentctl.core import print_error
 from agentctl.repos import movies_repo_path, red_repo_clone, slug
@@ -21,11 +22,11 @@ WATCH = {"pawelkrupinski/movies": {"main": ("Main", "main.yml"),
                                    "takes": ("Identity takes", "identity-takes.yml")}}
 
 
-def failed_jobs(o_r, rid, runs):
+def failed_jobs(o_r: str, rid: int | str, runs: RunsReader):
     return [j["name"] for j in runs.run_jobs(o_r, rid) if j.get("conclusion") in ("failure", "timed_out", "cancelled")]
 
 
-def start_watch(st, repo, sha, pushed_at, worktree=None, close=None, session=None, o_r=None, follower=None) -> dict[str, Any] | None:
+def start_watch(st: ItemStore, repo: str, sha: str, pushed_at: float | None, worktree: str | None = None, close: str | None = None, session: str | None = None, o_r: str | None = None, follower: dict[str, Any] | None = None) -> dict[str, Any] | None:
     """The landed sha's watch item: created once, a second start leaves it as it is (the sha's ONE watch, whichever
     host or follower starts it). follower: {followed_by, followed_until}, a `land --follow` that watches it itself
     (claim_watch)."""
@@ -37,7 +38,7 @@ def start_watch(st, repo, sha, pushed_at, worktree=None, close=None, session=Non
                                                        "next_at": 0, **(follower or {})})
 
 
-def watch_clone(dd):
+def watch_clone(dd: dict[str, Any]):
     """THIS host's clone of a watch item's repo. The item names its repo by o_r, its GitHub slug -- the same on every
     host -- and `repo`, the clone path of the host that made it, is used only where it is that repo here (review round
     7: a laptop follower's item, taken over by ci-runner's tick, named /Users/... there: every look failed, and the
@@ -55,7 +56,7 @@ def watch_clone(dd):
     raise RuntimeError(f"no clone of {o_r} on {os.uname().nodename} (red-repos.json `clone`, {movies_repo_path()})")
 
 
-def watch_event(it, verdict, severity="info", code=0):
+def watch_event(it: Item, verdict: str, severity: str = "info", code: int = 0):
     dd = it["data"]
     return {"text": verdict.splitlines()[0], "severity": severity,
             "audience": {"worktree": dd.get("worktree"), "session": dd.get("session")},
@@ -63,7 +64,7 @@ def watch_event(it, verdict, severity="info", code=0):
                      "command": "watch", "sha": it["id"], "close": dd.get("close")}}
 
 
-def watch_outcome(it):
+def watch_outcome(it: Item) -> str:
     """A watch item's verdict: its state, or -- an `unknown` item a follower re-watched (WatchClaim) -- that
     follower's `outcome`, kept on the item (a terminal state is never left)."""
     return (it.get("data") or {}).get("outcome") or it["state"]
@@ -83,10 +84,10 @@ def _watch_red_lines(o_r: Any, sha: Any, flows: Any, reds: Any, *, runs: Any) ->
     return "\n".join(lines)
 
 
-def watch_verdict(o_r, sha, flows, done, *, runs):
+def watch_verdict(o_r: str, sha: str, flows: dict[str, tuple[str, str]], done: dict[str, FlowDecision], *, runs: RunsReader) -> tuple[str, str, list[tuple[str, int | None]]] | None:
     """('red', lines, [(workflow, number)]) when a decided run is red, ('ok', line, []) when every flow is decided
     green (or the convergence never started), else None."""
-    reds = [(k, r) for k, (r, ok) in done.items() if ok is False]
+    reds = [(k, r) for k, (r, ok) in done.items() if r is not None and ok is False]
     if reds:
         return "red", _watch_red_lines(o_r, sha, flows, reds, runs=runs), [(flows[k][0], r.get("number")) for k, r in reds]
     if len(done) == len(flows):
@@ -96,7 +97,7 @@ def watch_verdict(o_r, sha, flows, done, *, runs):
     return None
 
 
-def watch_eval(repo, sha, pushed_at, o_r, flows, now_, *, runs):
+def watch_eval(repo: str, sha: str, pushed_at: float, o_r: str, flows: dict[str, tuple[str, str]], now_: float, *, runs: RunsReader) -> tuple[str, str, list[tuple[str, int | None]]] | None:
     """The tick's look at a watch item: ('ok', line, []), ('red', lines, reds) or None (undecided)."""
     done = {}
     watch_look(repo, sha, o_r, flows, done, pushed_at, pushed_at, now_, runs=runs)

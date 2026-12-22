@@ -9,7 +9,7 @@ from agentctl.redknobs import knob_ever_green_recheck
 from agentctl.core import attempt, print_error
 from agentctl.gating import main_workflow_files
 from agentctl.redrepos import red_is_other
-from agentctl.ports import Item, Job, MetaOffers, Observation, Run, RunsReader, StoreMeta, TimeSource
+from agentctl.ports import Item, Job, MetaOffers, Observation, Run, RunsReader, MetaRows, TimeSource
 from agentctl.ciwhy import decided_runs, registry_name
 from agentctl.redrecord import canon_job, red_obs_for
 from agentctl.red import red_move, red_stop_holder
@@ -48,7 +48,7 @@ UNTRACKED_KINDS = ("gate", "outside", "stuck-run", "predicts")
 _UNREAD: dict[str, Any] = {}  # newest_green_main raised: the answer is unknown, not 'never green'
 
 
-def ever_green_record(store: StoreMeta) -> dict[str, Any]:
+def ever_green_record(store: MetaRows) -> dict[str, Any]:
     try:
         v = json.loads(store.meta_get(EVER_GREEN_META) or "{}")
         return v if isinstance(v, dict) else {}
@@ -256,7 +256,7 @@ def red_note_untracked(store: MetaOffers, o_r: str, untracked: dict[str, tuple[O
     store.meta_set(UNTRACKED_META, json.dumps(cur, sort_keys=True))
 
 
-def red_untracked_list(store: StoreMeta) -> list[tuple[str, dict[str, Any]]]:
+def red_untracked_list(store: MetaRows) -> list[tuple[str, dict[str, Any]]]:
     """[(repo, row)] of every untracked red (red_note_untracked's)."""
     try:
         cur = json.loads(store.meta_get(UNTRACKED_META) or "{}")

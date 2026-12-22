@@ -1,7 +1,9 @@
 # agentctl, part `ownerleases`: a family owner's leases: the families each holder owns, handed to it and dropped, told to its session, listed
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
+from typing import Any, Callable, Iterable
 from agentctl.clock import epoch_now
+from agentctl.ports import LeaseRows
 from agentctl.filelock import FileLock
 import os
 from agentctl.statefile import read_record, write_json
@@ -10,28 +12,28 @@ from agentctl.redrecord import lease_is_live
 from agentctl.owners import owner_dir, owner_lease, owner_record_path
 
 
-def owner_holder(fam):
+def owner_holder(fam: str):
     return f"laptop:owner:{fam}"
 
 
-def owner_leases_path(fam):
+def owner_leases_path(fam: str):
     return os.path.join(owner_dir(fam), "leases.json")
 
 
-def family_owned(fam):
+def family_owned(fam: str):
     """A configured family with a long-lived owner (red-families.json `"owner": true`)."""
     return any(f["name"] == fam and f.get("owner") for f in red_families())
 
 
-def owner_leases(fam):
+def owner_leases(fam: str):
     return read_record(owner_leases_path(fam), {})
 
 
-def owner_set_leases(fam, leases):
+def owner_set_leases(fam: str, leases: dict[str, dict[str, Any]]):
     write_json(owner_leases_path(fam), leases, indent=None, mode=0o600)  # lease secrets: the owner's eyes only
 
 
-def owner_change_leases(fam, change):
+def owner_change_leases(fam: str, change: Callable[[dict[str, dict[str, Any]]], None]):
     """The family's leases read, changed in place by change(leases) and written back, under the family's lock."""
     with FileLock(os.path.join(owner_dir(fam), ".lock")):
         leases = owner_leases(fam)
@@ -39,20 +41,20 @@ def owner_change_leases(fam, change):
         owner_set_leases(fam, leases)
 
 
-def owner_hand(fam, name, took):
+def owner_hand(fam: str, name: str, took: dict[str, Any]):
     """The dispatcher hands a red lease it took for the owner to the owner's wrapper (its inbox of leases)."""
     owner_change_leases(fam, lambda leases: leases.update(
         {name: {"epoch": took["epoch"], "secret": took["secret"], "at": epoch_now()}}))
 
 
-def owner_drop(fam, names):
-    def drop(leases):
+def owner_drop(fam: str, names: Iterable[str]):
+    def drop(leases: dict[str, dict[str, Any]]):
         for n in names:
             leases.pop(n, None)
     owner_change_leases(fam, drop)
 
 
-def owner_tell_leases(st, leases, told, bid, wt, me, rec):
+def owner_tell_leases(st: LeaseRows, leases: dict[str, dict[str, Any]], told: dict[str, tuple[Any, Any, str]], bid: str, wt: str, me: int, rec: dict[str, Any]):
     """Each red lease the owner holds carries its worktree, notebook, wrapper pid and session (`red status` shows the
     holder's worktree, never "?"): sent once per lease epoch and session."""
     for n, x in leases.items():
@@ -64,7 +66,7 @@ def owner_tell_leases(st, leases, told, bid, wt, me, rec):
         told[n] = key
 
 
-def owners_status(store, t):
+def owners_status(store: LeaseRows, t: float) -> list[dict[str, Any]]:
     """Each configured owner family: its record and whether its heartbeat lives (the status model's `owners`)."""
     out = []
     for f in red_families():

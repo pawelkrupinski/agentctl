@@ -12,6 +12,7 @@ from agentctl.lander import commit_key, lander_name
 from agentctl.landerindex import lander_index, lander_of_commit, lander_records
 import re
 from typing import Any
+from agentctl.ports import Item, ItemStore, MetaItemStore
 from agentctl.revertnotes import REVERT_OPEN
 from agentctl.revertnotes import revert_texts
 from agentctl.exceptionescapes import matches
@@ -48,7 +49,7 @@ MACHINES["revert"] = {
 }
 
 
-def revert_scan(repo, since, main, now_):
+def revert_scan(repo: str, since: str | None, main: str, now_: float) -> list[dict[str, Any]] | None:
     """[{sha, subject, body, reverts, rework_of, relands}] of the commits since..main, oldest first: since None reads
     the last REVERT_LOOKBACK s. Trailers are read as git reads them (the final block only)."""
     rng = [f"{since}..{main}"] if since else [f"--since=@{int(now_ - REVERT_LOOKBACK)}", main]
@@ -68,7 +69,7 @@ def revert_scan(repo, since, main, now_):
     return list(reversed(out))
 
 
-def revert_resolve(repo, sha):
+def revert_resolve(repo: str, sha: str):
     """(full sha, its message) of a commit this clone has, or (None, None)."""
     r = git(repo, "log", "-1", "--format=%H%x1f%B", f"{sha}^{{commit}}", "--", check=False)
     if r.returncode != 0 or "\x1f" not in r.stdout:
@@ -77,7 +78,7 @@ def revert_resolve(repo, sha):
     return full.strip(), body
 
 
-def revert_landings(repo, c, idx):
+def revert_landings(repo: str, c: dict[str, Any], idx: dict[Any, Any]) -> list[list[Any]]:
     """The landings commit c reverts: [(record or None, [{sha, subject}])], one per landing (None: no landing record --
     the owner's commit, or one older than the records). A reverted commit that is itself a revert is a RELAND, never a
     notice."""
@@ -93,7 +94,7 @@ def revert_landings(repo, c, idx):
     return list(groups.values())
 
 
-def revert_matches(ref, sha):
+def revert_matches(ref: str | None, sha: str | None):
     return matches(ref or "", sha or "")  # exceptionescapes.py: the one reading of a 7+ hex reference
 
 
@@ -102,7 +103,7 @@ def reverted_shas(d: Any) -> list[Any]:
     return [x["sha"] for x in d.get("reverted") or []]
 
 
-def revert_closer(it, c):
+def revert_closer(it: Item, c: dict[str, Any]):
     """How commit c re-lands revert item it (`Rework-Of`, a revert of the revert, `Relands-Change`), or None."""
     d = it["data"] or {}
     shas = [d.get("revert_sha")] + reverted_shas(d)
@@ -115,7 +116,7 @@ def revert_closer(it, c):
     return None
 
 
-def revert_who(lander):
+def revert_who(lander: dict[str, Any] | None):
     """(the lander's audience, the orchestrator's session or None): a subagent's session id names the session that
     spawned it; a top-level session's spawner is not recorded -- the owner."""
     lander = lander or {}
@@ -123,18 +124,26 @@ def revert_who(lander):
     return aud, (lander.get("session") if lander.get("agent") else None)
 
 
-def revert_open(st, c, rec, reverted, t):
+def revert_data(c: dict[str, Any], rec: dict[str, Any] | None, reverted: list[dict[str, str]], t: float) -> dict[str, Any]:
+    """The data of the revert item of landing rec reverted by commit c: the revert's own words, the landing's lander and
+    worktree, whether the revert blames a change."""
+    lander = (rec or {}).get("lander") or None
+    return {"revert_sha": c["sha"], "revert_subject": c["subject"], "revert_message": c["body"][:4000],
+            "fixes": sorted(fixes_red_in_message(c["body"])), "reverted": reverted, "change": (rec or {}).get("change"),
+            "lander": lander, "worktree": (lander or {}).get("worktree") or (rec or {}).get("worktree"),
+            "blame": bool(re.search(r"^Reverts-Change:", c["body"], re.M)), "opened_at": t}
+
+
+def revert_open(st: ItemStore, c: dict[str, Any], rec: dict[str, Any] | None, reverted: list[dict[str, str]], t: float):
     """The revert item of landing rec reverted by commit c, and its notices (the lander's, the orchestrator's). None
     when it exists already."""
     iid = f"{c['sha'][:12]}-{reverted[0]['sha'][:12]}"
     if st.item("revert", iid):
         return None
-    lander = (rec or {}).get("lander") or None
-    d = {"revert_sha": c["sha"], "revert_subject": c["subject"], "revert_message": c["body"][:4000],
-         "fixes": sorted(fixes_red_in_message(c["body"])), "reverted": reverted, "change": (rec or {}).get("change"),
-         "lander": lander, "worktree": (lander or {}).get("worktree") or (rec or {}).get("worktree"),
-         "blame": bool(re.search(r"^Reverts-Change:", c["body"], re.M)), "opened_at": t}
+    d = revert_data(c, rec, reverted, t)
+    lander = d["lander"]
     it = st.put_item("revert", iid, "open", d)
+    assert it is not None  # put_item returns the item it has just created or found
     lv, ov, tail = revert_texts(iid, d)
     aud, orch = revert_who(lander)
     v = it["version"]
@@ -149,7 +158,7 @@ def revert_open(st, c, rec, reverted, t):
     return iid
 
 
-def revert_close(st, it, how, by):
+def revert_close(st: ItemStore, it: Item, how: str, by: str):
     try:
         st.transition("revert", it["id"], "reworked", it["version"], data={"reworked_by": by, "how": how, "closed_at": ts()},
                       event={"cause": "agent", "text": f"revert {it['id']}: reworked ({how})", "severity": "info"})
@@ -162,7 +171,7 @@ class RevertTick:
     """The reconciler's scan of main's new commits, a method per step: a commit that re-lands closes the notices it
     answers, a commit that reverts opens one per landing it reverts. `out` collects the lines."""
 
-    def __init__(self, repo: Any, st: Any, t: float, o_r: str) -> None:
+    def __init__(self, repo: str, st: MetaItemStore, t: float, o_r: str) -> None:
         self.repo, self.st, self.t, self.o_r = repo, st, t, o_r
         self.out: list[str] = []
         self.idx: Any = None  # the lander index, built once the first reverting commit needs it
@@ -194,7 +203,7 @@ class RevertTick:
                                 f" -- told {lander_name(rec.get('lander')) if rec and rec.get('lander') else 'the owner'}")
 
 
-def tick_reverts(repo, st, now_=None, o_r=None):
+def tick_reverts(repo: str, st: MetaItemStore, now_: float | None = None, o_r: str | None = None):
     """The reconciler's step: main's new commits scanned (re-lands close notices, reverts open them), then each notice
     past its deadline moved (open -> escalated, once, to the owner; escalated -> expired, quietly). Its lines."""
     t = now_ if now_ is not None else st.clock()
@@ -209,7 +218,7 @@ def tick_reverts(repo, st, now_=None, o_r=None):
     return tick.out + revert_deadlines(st, t)
 
 
-def revert_deadlines(st, t):
+def revert_deadlines(st: ItemStore, t: float) -> list[str]:
     out = []
     for it in st.items("revert", REVERT_OPEN):
         if it["deadline"] > t:

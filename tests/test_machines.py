@@ -77,7 +77,7 @@ class MachinesTest(unittest.TestCase):
         src = code_source()
         writes = [m.start() for m in re.finditer(r"UPDATE items SET state", src)]
         self.assertEqual(len(writes), 1)
-        body = src[src.index("    def transition(self, typ, iid, to,"):]
+        body = src[src.index("    def transition(self, "):]
         self.assertIn("UPDATE items SET state", body[:body.index("\n    def ", 10)])
 
 

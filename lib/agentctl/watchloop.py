@@ -14,15 +14,15 @@ from agentctl.landwatch import watch_verdict
 from agentctl.coderestart import restart_if_changed
 from agentctl.cireport import ci_why
 from agentctl.owned import Owned
-from agentctl.ports import InboxSink, RunsReader, TimeSource
+from agentctl.ports import InboxSink, RedStore, RunsReader, TimeSource, WatchFollowing
 
 
 class WatchLoop:
     """The follower's loop for one sha: read Main's and the convergence's runs, back off on an unreadable GitHub, and end
     with a named verdict (green, red with its ci-why, unknown at the bound, stalled) printed and given to the claim."""
 
-    def __init__(self, repo, sha, pushed_at, o_r, flows, own, clock, claim, store, *, runs, retired, missing_row_said, never_green_at,
-                 code_restart, inbox: InboxSink):
+    def __init__(self, repo: str, sha: str, pushed_at: float, o_r: str, flows: dict[str, tuple[str, str]], own: Owned, clock: TimeSource, claim: WatchFollowing | None, store: RedStore, *, runs: RunsReader, retired: dict[Any, Any], missing_row_said: set[str], never_green_at: dict[tuple[str, ...], float],
+                 code_restart: dict[str, Any], inbox: InboxSink):
         self.inbox = inbox
         self.runs, self.retired, self.missing_row_said, self.never_green_at = runs, retired, missing_row_said, never_green_at
         self.code_restart = code_restart
@@ -132,7 +132,7 @@ class WatchLoop:
             self.clock.sleep(next(self.err_delays) if self.unreachable is not None else next(self.delays))
 
 
-def _watch(repo, sha, pushed_at, o_r, flows, own, clock, fixes=(), claim=None, *, store, code_restart, missing_row_said, never_green_at, retired, runs, inbox: InboxSink):
+def _watch(repo: str, sha: str, pushed_at: float, o_r: str, flows: dict[str, tuple[str, str]], own: Owned, clock: TimeSource, fixes: Sequence[str] = (), claim: WatchFollowing | None = None, *, store: RedStore, code_restart: dict[str, Any], missing_row_said: set[str], never_green_at: dict[tuple[str, ...], float], retired: dict[Any, Any], runs: RunsReader, inbox: InboxSink):
     print_error(f"watching Main and the convergence for {sha[:10]} (up to "
         f"{int(knob_watch_timeout() // 60)} min; `--no-watch` skips this)"
         + (f"; its Fixes-Red {', '.join(fixes)} is verified by the red's own item (`agentctl red status`)" if fixes else ""))

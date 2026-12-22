@@ -17,6 +17,7 @@ def enqueue(repo, main_ref, sh, a, clock, store, *, fix_replay_proofs, missing_r
     rc, head = sync(repo, main_ref, sh, clock, store, a, fix_replay_proofs)
     if rc is not None:
         return rc
+    assert head is not None  # sync answers no head only with a refusing rc
     d, _clone, _wt = waiting_state(repo)
     fixer = in_fixer()
     waits = fixer or bool(getattr(a, "until_done", False))  # this land waits for the verdict itself

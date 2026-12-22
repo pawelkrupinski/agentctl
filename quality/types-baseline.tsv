@@ -41,10 +41,7 @@ pyright-errors	landsteps	20
 pyright-errors	landsubmit	12
 pyright-errors	landsync	31
 pyright-errors	landverdict	12
-pyright-errors	landwatch	64
-pyright-errors	landwatchlook	41
 pyright-errors	landworktree	31
-pyright-errors	laptoprole	58
 pyright-errors	laptoproleholder	4
 pyright-errors	leases	4
 pyright-errors	live	11
@@ -64,11 +61,9 @@ pyright-errors	orphanspent	18
 pyright-errors	orphansweep	24
 pyright-errors	orphanwork	12
 pyright-errors	outsideflows	16
-pyright-errors	overlapcheck	59
 pyright-errors	owned	20
 pyright-errors	owner	14
 pyright-errors	ownerheartbeat	24
-pyright-errors	ownerleases	47
 pyright-errors	owners	4
 pyright-errors	ownerturnprompt	16
 pyright-errors	ownerworktree	13
@@ -80,12 +75,10 @@ pyright-errors	queue	42
 pyright-errors	queuebatchfirst	21
 pyright-errors	queuechangewaits	12
 pyright-errors	queueenter	38
-pyright-errors	queuefollow	59
 pyright-errors	queueslots	54
 pyright-errors	queuesubmit	22
 pyright-errors	queueuntil	15
 pyright-errors	queueverifying	13
-pyright-errors	recordingpins	52
 pyright-errors	recovery	16
 pyright-errors	recoveryprobes	8
 pyright-errors	red	26
@@ -103,7 +96,6 @@ pyright-errors	reddispatch	35
 pyright-errors	redenforce	16
 pyright-errors	redfixbetween	13
 pyright-errors	redfixcandidates	35
-pyright-errors	redfixcheck	57
 pyright-errors	redfixerclaim	5
 pyright-errors	redfixes	32
 pyright-errors	redfixfollow	5
@@ -155,7 +147,6 @@ pyright-errors	remotestore	33
 pyright-errors	repodispatchoff	8
 pyright-errors	repos	14
 pyright-errors	revertnotes	32
-pyright-errors	reverts	62
 pyright-errors	runowners	35
 pyright-errors	runresolve	22
 pyright-errors	runsigs	16
@@ -173,7 +164,6 @@ pyright-errors	statusline	11
 pyright-errors	statuslogs	18
 pyright-errors	statusopen	6
 pyright-errors	statusserve	8
-pyright-errors	store	69
 pyright-errors	storeapi	53
 pyright-errors	storeauth	19
 pyright-errors	storecmd	5
@@ -201,7 +191,6 @@ pyright-errors	waitloop	7
 pyright-errors	watchclaim	31
 pyright-errors	watchdogunheld	6
 pyright-errors	watchfinish	13
-pyright-errors	watchloop	58
 pyright-errors	watchtick	16
 pyright-errors	workflowcron	24
 pyright-errors	workflowdispatch	12

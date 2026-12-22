@@ -3,7 +3,7 @@
 
 import enum
 from contextlib import AbstractContextManager
-from typing import Any, Callable, Collection, Protocol
+from typing import Any, Callable, Collection, Protocol, Sequence
 
 Run = dict[str, Any]  # a workflow run as gh lists it (RUN_FIELDS)
 Job = dict[str, Any]  # a run's job as `gh run view --json jobs` prints it
@@ -11,6 +11,7 @@ Snapshot = dict[str, Any]  # the CI snapshot (ci_snapshot): branches, runs, gate
 BranchEntry = dict[str, Any]  # one branch run's row of the snapshot's `branches`: run, workflow, branch, owner, red, alive, orphan, ...
 QueueEntry = dict[str, Any]  # a land queue entry (ChangeRecords): id, seq, worktree, branch, head, commits, status, ...
 Item = dict[str, Any]  # a store item row: type, id, state, version, entered_at, deadline, level, data (a dict)
+FlowDecision = tuple[Run, bool] | tuple[None, None]  # a watched flow's run and whether it is green; (None, None): a convergence that never started
 Observation = dict[str, Any]  # a red's observation (red_obs_of_units): key, workflow, red_kind, jobs, job, run, runs_list, ...
 
 
@@ -60,7 +61,7 @@ class ItemStore(Protocol):
     def next_seq(self, key: str) -> int: ...
 
 
-class StoreMeta(Protocol):
+class MetaRows(Protocol):
     """What a reader and writer of the store's meta rows take of it (store.Store, RemoteStore, CurrentStore; a test's fake)."""
 
     def meta_get(self, k: str, default: str | None = None) -> str | None: ...
@@ -74,6 +75,43 @@ class StoreOffers(Protocol):
     def close_offer(self, item: str, why: str) -> None: ...
 
 
+class MetaItemStore(ItemStore, MetaRows, Protocol):
+    """A store whose items and meta rows a step reads and writes (a cursor kept beside the items it scans for)."""
+
+
+class LeaseRows(Protocol):
+    """What a holder of a lease takes of the store (leasetable.LeaseTable through Store, RemoteStore, CurrentStore; a test's
+    fake): a lease by name, acquired or taken back, its holder's beat, and the holder's meta merged."""
+
+    clock: Callable[[], float]
+
+    def get(self, name: str) -> dict[str, Any] | None: ...
+
+    def acquire(self, name: str, holder: str, ttl: float, max_hold: float, progress: str = "", item: str | None = None,
+                meta: dict[str, Any] | None = None) -> dict[str, Any]: ...
+
+    def renew(self, name: str, epoch: int, secret: str, progress: str, ttl: float, note: str | None = None) -> str: ...
+
+    def revoke(self, name: str, outcome: str) -> bool: ...
+
+    def set_meta(self, name: str, epoch: int, secret: str, meta: dict[str, Any]) -> None: ...
+
+
+class QueueStore(ItemStore, LeaseRows, Protocol):
+    """The store the land queue reads and writes: its changes' items, and the leases its check trees and checkers hold."""
+
+
+class WatchFollowing(Protocol):
+    """What a follower's loop takes of its claim on a landed sha's watch (watchclaim.WatchClaim): renewed at every poll, given
+    up, or finished with the verdict it printed."""
+
+    def renew(self) -> None: ...
+
+    def release(self) -> None: ...
+
+    def finish(self, state: str, line: str, red_runs: Sequence[tuple[str, int | None]] = ()) -> None: ...
+
+
 class StoreEvents(Protocol):
     """What a reader of the store's event feed takes of it: the feed after a cursor, and one item's events in order."""
 
@@ -82,11 +120,11 @@ class StoreEvents(Protocol):
     def item_events(self, typ: str, iid: str) -> list[dict[str, Any]]: ...
 
 
-class StatsStore(ItemStore, StoreMeta, StoreEvents, Protocol):
+class StatsStore(ItemStore, MetaRows, StoreEvents, Protocol):
     """The store a stats pass reads (items and events) and marks its sent records in (meta rows)."""
 
 
-class MetaOffers(StoreMeta, StoreOffers, Protocol):
+class MetaOffers(MetaRows, StoreOffers, Protocol):
     """A store whose meta rows and offers a red's bookkeeping reads, writes and closes."""
 
 
