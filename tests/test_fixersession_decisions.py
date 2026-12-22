@@ -136,9 +136,9 @@ class SessionIoTest(unittest.TestCase):
             with self.assertRaises(OSError):
                 io.file_stamp(gone)
             self.assertTrue(core.dir_exists(d))
-            self.assertTrue(io.path_exists(path))
-            self.assertFalse(io.path_exists(None))
-            self.assertFalse(io.path_exists(gone))
+            self.assertTrue(core.path_exists(path))
+            self.assertFalse(core.path_exists(None))
+            self.assertFalse(core.path_exists(gone))
 
     def test_the_leaf_runs_a_process_and_reaches_the_environment(self):
         r = io.run_process(["echo", "hi"], text=True, timeout=30)

@@ -2,7 +2,6 @@
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 # An `adapter` row of quality/design-rules.tsv (files): config decides what the knobs are, this module touches the disk.
 
-import os
 from agentctl.selfcode import TOOL_PATH, code_files
 from agentctl.statefile import note_failure
 
@@ -31,8 +30,3 @@ def replace_file_text(path: str, text: str) -> None:
     """Write text over the file at path."""
     with open(path, "w") as f:
         f.write(text)
-
-
-def path_exists(path: str) -> bool:
-    """Whether anything is at path."""
-    return os.path.exists(path)

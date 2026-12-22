@@ -76,7 +76,7 @@ effect	lib/agentctl/conditiontick.py:files	1
 effect	lib/agentctl/configfile.py:files	1
 effect	lib/agentctl/conflicts.py:files	2
 effect	lib/agentctl/core.py	2
-effect	lib/agentctl/core.py:files	2
+effect	lib/agentctl/core.py:files	3
 effect	lib/agentctl/cpu.py:files	3
 effect	lib/agentctl/deletions.py:files	1
 effect	lib/agentctl/dispatchrecords.py	1

@@ -11,7 +11,7 @@ from agentctl.statefile import mtime
 from agentctl.clock import wall_epoch
 from agentctl.fixerknobs import knob_bg_idle_grace
 from agentctl.procs import process_alive
-from agentctl.fixersessionio import path_exists
+from agentctl.core import path_exists
 
 
 # a backgrounded shell, or a backgrounded subagent (2026-11-25, Alert backtest #28: an owner waiting on its own agent)

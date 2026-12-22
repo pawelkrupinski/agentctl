@@ -17,10 +17,6 @@ def claude_config_dir() -> str | None:
     return os.environ.get("CLAUDE_CONFIG_DIR")
 
 
-def path_exists(path: str | None) -> bool:
-    return bool(path) and os.path.exists(str(path))
-
-
 def file_stamp(path: str) -> tuple[int, float]:
     """(size, mtime) of the file at path; OSError when it cannot be stat'ed."""
     return os.path.getsize(path), os.path.getmtime(path)

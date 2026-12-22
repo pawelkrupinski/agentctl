@@ -9,10 +9,10 @@ import re
 from argparse import Namespace
 from typing import Any, Callable
 from agentctl.selfcode import TOOL_PATH
-from agentctl.knobsource import config_source_text, file_text, path_exists, replace_file_text
+from agentctl.knobsource import config_source_text, file_text, replace_file_text
 from agentctl.knobread import environment_of
 from agentctl.configfile import config_applied, config_files
-from agentctl.core import HOME
+from agentctl.core import HOME, path_exists
 from agentctl.paths import tilde
 
 

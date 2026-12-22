@@ -215,6 +215,11 @@ def dir_exists(path: str | None) -> bool:
     return bool(path) and os.path.isdir(str(path))
 
 
+def path_exists(path: str | None) -> bool:
+    """Whether anything is at path (False for no path)."""
+    return bool(path) and os.path.exists(str(path))
+
+
 def branch_of(wt: str | None) -> str:
     """The worktree's checked-out branch ('' when detached or gone)."""
     if not dir_exists(wt):
