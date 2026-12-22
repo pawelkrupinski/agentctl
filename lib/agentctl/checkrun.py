@@ -3,6 +3,7 @@
 
 import os
 from typing import Any, Callable
+from agentctl.ports import ItemStore, QueueEntry, TimeSource
 from agentctl.leasetable import LeaseLost
 from agentctl.core import print_error
 from agentctl.repos import slug
@@ -14,11 +15,11 @@ from agentctl.checkpoll import remote_check_polled
 from agentctl.checkbranch import remote_check_decided, remote_check_pushed
 
 
-def remote_checks_supported(tree):
+def remote_checks_supported(tree: str) -> bool:
     return os.path.exists(os.path.join(tree, ".github", "workflows", REMOTE_WORKFLOW))
 
 
-def remote_matches(e, base, head, mode):
+def remote_matches(e: QueueEntry, base: str, head: str | None, mode: str) -> dict[str, Any] | None:
     """The entry's recorded remote check, when it is the check of exactly this tip on this base in this mode."""
     rem = e.get("remote") or {}
     if rem.get("tip") == head and rem.get("base") == base and rem.get("mode") == mode and rem.get("head") == e.get("head") \
@@ -33,7 +34,8 @@ def remote_matches(e, base, head, mode):
 REMOTE_POLL_CAP = 30  # s
 
 
-def remote_check(repo, e, base, head, mode, clock, st, own=None, red=False, notice: Callable[[str, dict[str, Any], float], None] | None = None):
+def remote_check(repo: str, e: QueueEntry, base: str, head: str | None, mode: str, clock: TimeSource, st: ItemStore, own: object = None,
+                 red: bool = False, notice: Callable[[str, dict[str, Any], float], None] | None = None) -> tuple[bool | None, str]:
     """(ok, output) of the change's checks on ci-runner; ok None when no verdict came (the caller checks locally).
     The run belongs to the ENTRY, not to this process: its record (`remote` in the entry) is saved the moment the branch is
     pushed and again when the run is found, so a checker that dies or is replaced mid-wait strands nothing -- the next one

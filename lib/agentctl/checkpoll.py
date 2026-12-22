@@ -44,7 +44,7 @@ def _newest_page_open(o_r: Any, rid: Any) -> bool:
     return any(str(r.get("id")) == str(rid) and r.get("status") != "completed" for r in runs)
 
 
-def remote_run_listed(o_r, rid):
+def remote_run_listed(o_r: str, rid: object) -> bool:
     """GitHub's listings of undecided runs name run rid (what the runner scheduler reads: the status listings and the
     unfiltered newest page); True when they cannot be read (unsure: never a ghost)."""
     try:
@@ -82,7 +82,7 @@ def remote_jobs_summary(jobs: Any) -> list[dict[str, Any]]:
              "completed_at": j.get("completed_at")} for j in jobs or []]
 
 
-def remote_poll(o_r, rem, now):
+def remote_poll(o_r: str, rem: dict[str, Any], now: float) -> dict[str, Any]:
     """STATELESS: the remote check's state from the forge alone -- the run (found by its check/ branch and tip when its id
     is not known yet), its status, and for a decided run the verdict: decided by its verdict jobs while it still runs
     (VERDICT_JOBS above), else by its conclusion. Returns the updated record (a copy), its stamps at `now`; raises when the

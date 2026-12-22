@@ -9,22 +9,28 @@ from agentctl.govbudget import GOV_MEM_GB, checks_cap, checks_dir, slot_holders
 from agentctl.govusage import GOV_JOB_CORES
 from agentctl.gov import gov_admit_waiting
 import contextlib
+from collections.abc import Generator
+from typing import Any
 import json
 import os
 import time
 from agentctl.checkcap import maybe_adjust_cap
+from agentctl.govticket import GovTicket
+from agentctl.machine import MachineProbe
 from agentctl.ports import InboxSink
 
 
 class Slot:
-    def __init__(self, label, cls="check", *, machine, ticket=None):
+    def __init__(self, label: str, cls: str = "check", *, machine: MachineProbe, ticket: GovTicket | None = None) -> None:
         self.machine = machine
         self.label, self.cls, self.ticket, self.waited = label, cls, ticket, ticket.waited if ticket else 0.0
         self.t0 = time.monotonic()  # wall: waits on and times real processes and threads
-        self.samples, self.running, self.cap, self._last_sample = [], 0, 0, 0.0
-        self.rc, self.out = None, ""  # the check's result: set by done(); None while it runs
+        self.samples: list[tuple[float, float, Any, Any]] = []
+        self.running, self.cap, self._last_sample = 0, 0, 0.0
+        self.rc: int | None = None
+        self.out = ""  # the check's result: set by done(); None while it runs
 
-    def sample(self, force=False):
+    def sample(self, force: bool = False) -> None:
         if force or time.monotonic() - self._last_sample >= 30:  # wall: waits on and times real processes and threads
             self._last_sample = time.monotonic()  # wall: waits on and times real processes and threads
             try:
@@ -32,10 +38,10 @@ class Slot:
             except (OSError, ValueError) as e:  # a reading the machine would not give: the check goes on without it
                 print_error(f"could not sample the machine for a check: {e}")
 
-    def done(self, rc, out):
+    def done(self, rc: int | None, out: str) -> None:
         self.rc, self.out = rc, out
 
-    def env(self, env):
+    def env(self, env: dict[str, str]) -> dict[str, str]:
         """The hook's environment: its sbt JVM is admitted at this check's priority, and its sbt-warm calls take no cores
         ticket of their own (KINOWO_GOV_CPU_HELD): this check's ticket is charged the hook's cores already. So is every
         parallel runner in it: THE GOVERNED FAN-OUT (govpool.py, movies' scripts/gov-parallel) takes no ticket under
@@ -45,7 +51,7 @@ class Slot:
 
 
 @contextlib.contextmanager
-def check_slot(repo, label, cls="check", *, machine, inbox: InboxSink):
+def check_slot(repo: str, label: str, cls: str = "check", *, machine: MachineProbe, inbox: InboxSink) -> Generator[Slot, None, None]:
     """Hold a check ticket of the governor for a pre-commit check run (waiting, with a line saying why, until it is
     admitted). Records the run in runs.jsonl and adjusts the cap afterwards."""
     ticket = gov_admit_waiting(cls, GOV_MEM_GB["check"], label, kind="check", max_wait=knob_gov_admit_max(), machine=machine)
@@ -65,8 +71,8 @@ def check_slot(repo, label, cls="check", *, machine, inbox: InboxSink):
             print_error(f"could not adjust the check cap: {e}")
 
 
-def record_check(slot, duration):
-    def mx(i):
+def record_check(slot: Slot, duration: float) -> None:
+    def mx(i: int) -> float | None:
         vals = [x[i] for x in slot.samples if x and x[i] is not None]
         return max(vals) if vals else None
     rec = {"at": epoch_now(), "label": slot.label, "duration": round(duration, 1), "waited": round(slot.waited, 1),

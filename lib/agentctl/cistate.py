@@ -9,6 +9,7 @@ from agentctl.filelock import FileLock
 from agentctl.storeknobs import knob_state_file
 from agentctl.forge import RED_CONCLUSIONS
 from agentctl.paths import state_root
+from agentctl.ports import Snapshot
 
 
 # THE ONE CI-STATE SNAPSHOT (the owner, 2026-10-27: the watch, the gate summary, ci-why's outside list and the red patrol
@@ -52,7 +53,7 @@ def state_update(**parts: Any) -> dict[str, Any]:
     return d
 
 
-def ci_state_write(snap):
+def ci_state_write(snap: Snapshot) -> Snapshot:
     state_update(ci=snap)
     return snap
 

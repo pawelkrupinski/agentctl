@@ -2,6 +2,7 @@
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
 from typing import Any
+from agentctl.ports import ItemStore, QueueEntry
 from agentctl.timefmt import parse_time
 from agentctl.core import print_error
 from agentctl.checkrows import check_run_record, with_run
@@ -10,7 +11,7 @@ from agentctl.waitingdir import ChangeRecords
 from agentctl.checkrunjobs import REMOTE_WORKFLOW
 
 
-def save_remote(d, e, rem, st):
+def save_remote(d: str | None, e: QueueEntry, rem: dict[str, Any], st: ItemStore) -> None:
     """The remote check's record in the entry, saved at once (a replacement checker adopts it); `remote_run` mirrors the
     run for the push's hook and `land status`."""
     e["remote"] = rem
@@ -54,7 +55,7 @@ def mirror_update(d: dict[str, Any], rem: dict[str, Any]) -> dict[str, Any]:
     return new
 
 
-def remote_check_lines(c, t):
+def remote_check_lines(c: dict[str, Any] | None, t: float) -> list[str]:
     """`land status <id>`'s lines for a checking change's remote check summary c (remote_mirror)."""
     if not c:
         return []

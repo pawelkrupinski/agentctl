@@ -3,7 +3,8 @@
 
 import itertools
 import re
-from typing import Any, Callable
+from collections.abc import Iterable, Sequence
+from typing import Any, Callable, cast
 from contextlib import suppress
 from agentctl.statefile import read_record, write_json
 from agentctl.core import print_error, git
@@ -15,9 +16,10 @@ from agentctl.gating import GATING_CHECKS_FILE, gate_flows, gating_checks
 from agentctl.ciruns import CiRuns, Run
 from agentctl.gitrepo import commit_known
 from agentctl.paths import state_root
+from agentctl.ports import Job, RunsReader
 
 
-def registry_name(name):
+def registry_name(name: object) -> str:
     """The registry's name of a run's job: github.com names a called workflow's job `<caller job> / <job>`."""
     return str(name or "").split(" / ")[-1]
 
@@ -38,7 +40,7 @@ def failed_job_states(rows: Any, wfile: str, failed: list[Any]) -> tuple[dict[An
     return {n: p or "unproven" for n, p in proven.items()}, missing
 
 
-def gate_report_only_jobs(rows, wfile, jobs):
+def gate_report_only_jobs(rows: Iterable[dict[str, Any]], wfile: str, jobs: Iterable[Job] | None) -> tuple[bool, str]:
     """(True, why) when every failed job of a red run of gate workflow wfile is unproven -- or an aggregate following
     one -- and one is; or when wfile's own row is unproven: gating_checks.py report_only, the hook's rule exactly. A
     failed job with NO row is unproven, as the hook reads it (movies' rule: a new check gates only once it has been
@@ -66,7 +68,7 @@ def failed_jobs_verdict(proven: dict[Any, str], failed: list[Any], missing: list
     return True, "report only, unproven: " + ", ".join(unproven) + said
 
 
-def gate_report_only(o_r, name, run, *, runs, missing_row_said):
+def gate_report_only(o_r: str, name: str, run: Run | None, *, runs: RunsReader, missing_row_said: set[str]) -> tuple[bool, str]:
     """(True, why) when gate workflow `name`'s red run holds no push (gate_report_only_jobs); (False, why) when it gates
     -- also when its jobs or the registry cannot be read (an unread red gates, as the hook's exit 2 does)."""
     if not gated_repo(o_r) or not run or run.get("conclusion") not in RED_CONCLUSIONS:
@@ -89,25 +91,25 @@ def remember_report_only(name: str, rid: str, out: tuple[bool, str], said: set[s
     return out
 
 
-def commit_line(o_r, sha, repo=None):
+def commit_line(o_r: str, sha: str | None, repo: str | None = None) -> str:
     repo = repo or repo_path_for(o_r)
     if repo and commit_known(repo, sha):
-        return git(repo, "log", "-1", "--format=%h %an <%ae> %ad: %s", "--date=format:%m-%d %H:%M", sha).strip()
+        return git(repo, "log", "-1", "--format=%h %an <%ae> %ad: %s", "--date=format:%m-%d %H:%M", cast(str, sha)).strip()
     try:
         c = gh_json(o_r, "api", f"repos/{o_r}/git/commits/{sha}")
         a = c.get("author") or c.get("commit", {}).get("author", {})
         msg = c.get("message") or c.get("commit", {}).get("message", "")
-        return f"{sha[:9]} {a.get('name')} <{a.get('email')}>: {msg.splitlines()[0] if msg else ''}"
+        return f"{cast(str, sha)[:9]} {a.get('name')} <{a.get('email')}>: {msg.splitlines()[0] if msg else ''}"
     except Exception:
-        return sha[:9]
+        return cast(str, sha)[:9]  # a None sha (a run view with no headSha) raised TypeError here before the types, and still does
 
 
-def timed_out_jobs(log_text):
+def timed_out_jobs(log_text: str) -> set[str]:
     """The jobs of a --log-failed output whose log carries bounded-step's timed-out-step warning."""
     return {raw.split("\t", 1)[0] for raw in log_text.splitlines() if STEP_TIMED_OUT in raw and "\t" in raw}
 
 
-def job_is_phantom(j):
+def job_is_phantom(j: Job) -> bool:
     """Failed before it ever ran: no start time, failing in a setup step (or with no step at all)."""
     if j.get("conclusion") not in ("failure", "timed_out") or j.get("startedAt"):
         return False
@@ -125,12 +127,12 @@ VERDICT_COMPLETE_JOB = re.compile(r"(^|/\s*)verdict complete$")
 NO_VERDICT_FLOWS = {"Identity takes", "Identity model convergence"}
 
 
-def job_is_verdict_report(j):
+def job_is_verdict_report(j: Job) -> bool:
     """The job is a `verdict complete` (it reports on the other rows, it tests nothing)."""
     return bool(VERDICT_COMPLETE_JOB.search(str(j.get("name") or "")))
 
 
-def jobs_no_verdict(jobs):
+def jobs_no_verdict(jobs: Iterable[Job] | None) -> bool:
     """True when the failed jobs that really ran are all `verdict complete` (and there is one)."""
     real = [j for j in jobs or [] if j.get("conclusion") in RED_CONCLUSIONS and not job_is_phantom(j)]
     return bool(real) and all(job_is_verdict_report(j) for j in real)
@@ -142,7 +144,7 @@ def jobs_no_verdict(jobs):
 # whatever else failed: the run's verdict and its reds are the other jobs' alone.
 
 
-def run_no_verdict(o_r, r, *, runs):
+def run_no_verdict(o_r: str, r: Run, *, runs: RunsReader) -> bool:
     """A completed failed run that is incomplete (jobs_no_verdict): its jobs as the reader keeps them, else the verdict
     another process wrote (no-verdict-runs.json), else read once (and written there); an unreadable run is a verdict
     as listed (never written)."""
@@ -193,7 +195,8 @@ def flows_to_read(o_r: Any, flows: Any, *, runs: Any) -> Any:
     return [(n, n) for n in dict.fromkeys(r["workflowName"] for r in recent)]
 
 
-def gate_runs(o_r, flows=None, *, runs):
+def gate_runs(o_r: str, flows: Sequence[tuple[str, str]] | None = None, *,
+              runs: RunsReader) -> list[tuple[str, Run | None, Run | None, tuple[str | None, int]]]:
     """[(workflow, newest decided run on main | None, newer unfinished run | None, red_streak of its runs)]. flows: the
     workflows to read ([(name, file)]); default a gated repo's registry (gate_flows), else every workflow with a recent
     run on main."""

@@ -18,7 +18,7 @@ from agentctl.ports import InboxSink
 START_CODE = code_version()
 
 
-def code_rev(path=TOOL_PATH):
+def code_rev(path: str = TOOL_PATH) -> str:
     """The git revision agentctl's code is, for people (the code hash names no commit: d1677f40 was 4d0fc92): ci-runner
     runs an export at /var/lib/agentctl-src/<rev> (agentctl-src's `git archive`, the directory named by the full rev);
     a checkout says its HEAD, `+dirty` when agentctl's code differs from it; '' when neither tells."""
@@ -45,7 +45,7 @@ def start_rev(memo: dict[str, Any]):
     return memo["start_rev"]
 
 
-def smoke_check(path):
+def smoke_check(path: str) -> tuple[bool, str]:
     """(ok, why): the code compiles (the entry and its package's parts) and `--selftest` (import, parser, fixture
     reads) passes, in a process of its own."""
     r = process_runner().run([sys.executable, "-m", "py_compile"] + [p for _r, p in code_files(path)], capture_output=True,

@@ -3,7 +3,9 @@
 
 import fnmatch
 import re
+from collections.abc import Collection, Iterable, Mapping
 from typing import Any
+from agentctl.ports import Job
 from agentctl.clock import epoch_now
 from agentctl.timefmt import parse_time
 from agentctl.workflows import workflow_job_names, workflow_job_timeouts
@@ -39,13 +41,13 @@ JOB_FAILED = ("failure", "timed_out", "startup_failure", "action_required")
 EXPRESSION = re.compile(r"\$\{\{.*?\}\}")
 
 
-def job_name_glob(template):
+def job_name_glob(template: str) -> str:
     """The fnmatch pattern of the listed names a job name template stands for (`${{ ... }}` matches anything)."""
     parts = EXPRESSION.split(template)
     return "*".join(re.sub(r"([*?\[])", r"[\1]", p) for p in parts)
 
 
-def verdict_jobs(o_r, sha):
+def verdict_jobs(o_r: str, sha: str) -> tuple[list[str], list[str]]:
     """(the verdict's job-name globs, the name templates of the workflow's jobs they name), as REMOTE_WORKFLOW declares
     them at commit `sha`; ([], []) when it declares none, or when no job of its `jobs:` block can be read (then the run's
     own conclusion decides: an expectation that cannot be read never lets a success in early)."""
@@ -58,7 +60,7 @@ def verdict_jobs(o_r, sha):
     return (globs, expect) if expect else ([], [])
 
 
-def jobs_verdict(jobs, globs, expect = ()):
+def jobs_verdict(jobs: list[Job], globs: Iterable[str], expect: Collection[str] = ()) -> tuple[str | None, list[Job], list[Job]]:
     """(verdict, failed jobs, jobs still going outside the verdict) of a run from its jobs (GitHub's REST shape): verdict
     `failure` once any job concluded in failure, `success` once at least one job matches `globs`, every one that does
     has concluded otherwise and every template of `expect` (the workflow's verdict jobs) is listed, else None
@@ -71,24 +73,24 @@ def jobs_verdict(jobs, globs, expect = ()):
     return ("success" if _all_passed(jobs, named, expect) else None), [], going
 
 
-def _all_passed(jobs, named, expect):
+def _all_passed(jobs: list[Job], named: list[Job], expect: Collection[str]) -> bool:
     """Some job matches the globs, every one that does passed, and every template of `expect` is listed."""
     return bool(named) and all(_job_passed(j) for j in named) and _templates_created([j.get("name") or "" for j in jobs], expect)
 
 
-def _job_failed(j):
+def _job_failed(j: Job) -> bool:
     return j.get("status") == "completed" and j.get("conclusion") in JOB_FAILED
 
 
-def _job_named(j, globs):
+def _job_named(j: Job, globs: Iterable[str]) -> bool:
     return any(fnmatch.fnmatchcase(j.get("name") or "", g) for g in globs)
 
 
-def _job_passed(j):
+def _job_passed(j: Job) -> bool:
     return j.get("status") == "completed" and j.get("conclusion") in ("success", "skipped", "neutral")
 
 
-def _templates_created(listed, expect):
+def _templates_created(listed: list[str], expect: Collection[str]) -> bool:
     """Whether every job-name template of `expect` has a job in `listed` (by name, glob, or as a called workflow's)."""
     return all(any(n == t or fnmatch.fnmatchcase(n, job_name_glob(t)) or fnmatch.fnmatchcase(n, job_name_glob(t) + " / *")
                    for n in listed) for t in expect)
@@ -116,11 +118,11 @@ REMOTE_P90_WINDOW = 30 * 86400  # s of the collector's job rows a p90 is read fr
 REMOTE_P90_MIN = 5              # runs of a job before its p90 counts
 
 
-def remote_job_bounds(timeouts, p90s):
+def remote_job_bounds(timeouts: Mapping[str, int | None] | None, p90s: dict[str, float] | None) -> dict[str, float]:
     """{job name template or name: s a running job is expected to take at most}: each template's timeout-minutes
     (workflow_job_timeouts), else REMOTE_P90_HEADROOM x a listed name's p90 (p90s); a job in neither has
     REMOTE_JOB_CAP (remote_job_expected)."""
-    out = {t: s for t, s in (timeouts or {}).items() if s}
+    out: dict[str, float] = {t: s for t, s in (timeouts or {}).items() if s}
     bounded = [job_name_glob(t) for t in out]
     for name, p90 in (p90s or {}).items():
         if p90 and not any(fnmatch.fnmatchcase(name, g) for g in bounded):
@@ -128,17 +130,17 @@ def remote_job_bounds(timeouts, p90s):
     return out
 
 
-def remote_job_expected(bounds, name):
+def remote_job_expected(bounds: dict[str, float] | None, name: str | None) -> float:
     """The s job `name` is expected to run at most (remote_job_bounds), else REMOTE_JOB_CAP."""
     if name in (bounds or {}):
-        return bounds[name]
+        return (bounds or {})[name]
     for t, s in (bounds or {}).items():
         if EXPRESSION.search(t) and fnmatch.fnmatchcase(name or "", job_name_glob(t)):
             return s
     return REMOTE_JOB_CAP
 
 
-def remote_job_p90s(since):
+def remote_job_p90s(since: float) -> dict[str, float]:
     """{job name: p90 duration_s} of REMOTE_WORKFLOW's finished jobs (the collector's source:ci rows), {} when the store
     is not reachable from here (stats_url) or answers nothing."""
     url = stats_url()
@@ -153,7 +155,7 @@ def remote_job_p90s(since):
             if r.get("job") and stat_number(r.get("p90")) and int(stat_number(r.get("n")) or 0) >= REMOTE_P90_MIN}
 
 
-def remote_read_bounds(o_r, sha):
+def remote_read_bounds(o_r: str, sha: str) -> dict[str, float]:
     """remote_job_bounds of REMOTE_WORKFLOW at commit sha and the recorded p90s; {} when neither can be read."""
     import base64
     try:
@@ -175,7 +177,8 @@ def _runs_in_time(j: Any, t: Any, bounds: Any) -> Any:
     return t - started < remote_job_expected(bounds, j.get("name"))
 
 
-def remote_progress(rem, run, jobs, t, bounds = None):
+def remote_progress(rem: dict[str, Any], run: dict[str, Any], jobs: list[Job] | None, t: float,
+                    bounds: dict[str, float] | None = None) -> dict[str, Any]:
     """rem with progress_at moved to t when the run's jobs (or its update time) differ from the last poll's, or a job
     still runs inside its own expected duration (remote_job_expected over bounds)."""
     sig = [run.get("updated_at") or run.get("updatedAt")] + sorted(f"{j.get('name')}:{j.get('status')}" for j in jobs or [])

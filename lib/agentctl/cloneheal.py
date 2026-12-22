@@ -4,6 +4,7 @@
 import glob
 import os
 import threading
+from collections.abc import Iterable
 from typing import Any
 from agentctl.answer import Answer, CannotTell
 from agentctl.conditionregistry import ConditionRegistry
@@ -13,9 +14,9 @@ from agentctl.storeknobs import knob_clone_lock_wait, knob_clone_repair_retry, k
 from agentctl.core import git, git_ok, print_error, remote
 from agentctl.repos import server_repo
 from agentctl.clones import CORRUPT_GIT, clone_exclusive, clone_shared, clone_side, heal_enabled
-from agentctl.conditions import open_condition, recovery_recheck, run_probe
+from agentctl.conditions import ProbeResult, open_condition, recovery_recheck, run_probe
 from agentctl.serverclone import clean_clone_tmps, clone_into_temp, clone_verify, server_clone_remote
-from agentctl.ports import CloneHold, InboxSink
+from agentctl.ports import CloneHold, InboxSink, ItemStore
 
 
 def _clone_server_repo(repo: str) -> None:
@@ -52,7 +53,7 @@ def ensure_server_clone(given: str | None, store: Any, registry: ConditionRegist
 _clone_repairing = threading.Lock()
 
 
-def probe_clone_health(a, holding: CloneHold = CloneHold.NOT_HELD):
+def probe_clone_health(a: dict[str, Any], holding: CloneHold = CloneHold.NOT_HELD) -> tuple[bool, str]:
     """The clone verifies and a fetch of main works. A fetch failing without a corruption signature (the network,
     GitHub) cannot tell (CannotTell). `holding`: HELD when the caller holds the clone shared already (a check round's
     re-queue opening this condition), never stored with the condition: its re-runs take the clone themselves."""
@@ -100,7 +101,7 @@ def _relink_worktree(repo: Any, old: Any, name: Any, main_sha: Any) -> Any:
     return tree
 
 
-def relink_worktrees(repo, broken):
+def relink_worktrees(repo: str, broken: str) -> list[str]:
     """The broken clone's worktrees (the check and waiting trees) as worktrees of the new clone: their admin dirs made
     anew (the same paths: the clone's path did not change), HEAD on their branch when the new clone has it (carried
     over from the broken copy where readable), else detached at main, and their index rebuilt. Returns their paths."""
@@ -114,7 +115,7 @@ def relink_worktrees(repo, broken):
     return [t for t in trees if t]
 
 
-def prune_broken(repo, keep):
+def prune_broken(repo: str, keep: str) -> list[str]:
     """Every <repo>.broken-* but keep (at most one broken copy is kept)."""
     import shutil
     gone = []
@@ -125,12 +126,13 @@ def prune_broken(repo, keep):
     return gone
 
 
-def clone_condition(repo, text, probe, store, tail=(), *, inbox: InboxSink):
+def clone_condition(repo: str, text: str, probe: ProbeResult, store: ItemStore, tail: Iterable[str] = (), *, inbox: InboxSink) -> dict[str, Any] | None:
     return open_condition("CLONE", text, probe, [], key=f"clone-{os.path.basename(os.path.abspath(repo))}",
                           command="tick", tail=list(tail), store=store, inbox=inbox)
 
 
-def repair_clone(repo, why, store, registry: ConditionRegistry, ran_at, *, inbox: InboxSink):
+def repair_clone(repo: str, why: str, store: ItemStore, registry: ConditionRegistry, ran_at: dict[str, float], *,
+                 inbox: InboxSink) -> str | None:
     """Clone afresh into a temp directory, swap it in under the clone lock, keep the broken copy (one only), re-link the
     worktrees. Opens the CLONE condition (with git's error) first; its probe, passing after the swap, closes it.
     Returns what it did, or None when another repair runs or the users never let go (tried again next tick)."""
@@ -176,7 +178,8 @@ def repair_clone(repo, why, store, registry: ConditionRegistry, ran_at, *, inbox
         _clone_repairing.release()
 
 
-def clone_heal_tick(repo, store, registry: ConditionRegistry, ran_at, *, inbox: InboxSink):
+def clone_heal_tick(repo: str, store: ItemStore, registry: ConditionRegistry, ran_at: dict[str, float], *,
+                    inbox: InboxSink) -> str | None:
     """The processor's "clone health" step: a suspect clone (a fetch failed with a corruption signature) is probed;
     broken, it is repaired (at most every CLONE_REPAIR_RETRY); healthy, the mark goes (it was something else)."""
     sus = read_record(clone_side(repo, "suspect.json"))

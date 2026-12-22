@@ -2,6 +2,7 @@
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
 from typing import Any
+from agentctl.ports import ItemStore, QueueEntry
 from agentctl.statemachines import change_event
 from agentctl.clock import epoch_now
 from agentctl.core import remote
@@ -16,7 +17,7 @@ def regen_commands(tree: Any, files: Any) -> Any:
     return sorted({" ".join(g["regen"]) for g in (generated_entry(tree, f) for f in files) if g and g.get("regen")})
 
 
-def provisional_hint(tree, e):
+def provisional_hint(tree: str, e: QueueEntry) -> str:
     """`; its F kept main's rows ...: rebase, run `regen`, land again` for a change whose generated files the check
     tree merged keeping main's side of a row both changed (MAIN'S ROW, PROVISIONALLY, waiting.py); '' otherwise."""
     files = e.get("provisional") or []
@@ -34,7 +35,7 @@ def provisional_hint(tree, e):
 # change queued again from that worktree takes the held entry's place and queue age (changesubmit.py queue_change). A hold
 # nobody answers within CONFLICT_PLACE_KEPT is NEVER rejected (the owner, 2026-11-20: "2 drop the reject"): it RECOVERS
 # (regen_hold_overdue, below).
-def regen_hold(st, d, e, tree, failing, out):
+def regen_hold(st: ItemStore, d: str, e: QueueEntry, tree: str, failing: str, out: str | None) -> int:
     """Hold change e for its agent's regeneration (above): queued with retry_after at the hold's end, `regen_hold` on
     its entry, its author told the one command (the event's inbox entry). Returns 1 (nothing pushed)."""
     files = e.get("provisional") or []
