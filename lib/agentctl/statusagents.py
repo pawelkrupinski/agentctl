@@ -340,8 +340,9 @@ def _agents_of(st: Any, t: float, records: list[dict[str, Any]] | None) -> dict[
     """Every agent holding a red lease and every fixer record shown, by pid (or holder)."""
     agents: dict[str, Any] = {}
     lease_agents(st, t, agents)
-    for rec in filter(lambda r: fixer_shown(r, t), records if records is not None else status_fixer_records(t)):
-        merge_fixer(agents, rec)
+    for rec in records if records is not None else status_fixer_records(t):
+        if fixer_shown(rec, t):
+            merge_fixer(agents, rec)
     return agents
 
 
