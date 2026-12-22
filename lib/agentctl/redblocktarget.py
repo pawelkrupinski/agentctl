@@ -4,7 +4,7 @@
 from typing import Any
 from agentctl.core import attempt
 from agentctl.classify import QUOTA_LOG
-from agentctl.ports import RunsReader
+from agentctl.ports import ItemStore, RunsReader
 from agentctl.redrecord import red_item_of_run
 from agentctl.redask import OWNER_CAUSES
 from agentctl.redblockvalid import owner_cmd_unsafe
@@ -68,7 +68,8 @@ def tried_summary(its: list[Any]) -> str:
         (f"; fixers: {' | '.join(verdicts[-4:])}" if verdicts else "; no fixer dispatched")
 
 
-def owner_details(o_r, n, name, units, cmd, words, owner_cause, store):
+def owner_details(o_r: str, n: str, name: str | None, units: list[dict[str, Any]], cmd: str, words: str, owner_cause: str,
+                  store: ItemStore) -> str:
     """The owner's whole picture, one line each part: what fails, what was tried, why only the owner, the command, how
     it clears (the owner, 2026-10-28: "more details in the future pls")."""
     u = units[0] if units else {}

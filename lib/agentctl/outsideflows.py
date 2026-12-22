@@ -19,7 +19,7 @@ OUTSIDE_FLOW_RECHECK = 1800  # a workflow outside the newest-200 window is liste
 
 
 
-def stuck_history(o_r, name, runs):
+def stuck_history(o_r: str, name: str, runs: CiRuns) -> list[dict[str, Any]]:
     """The workflow's own last 30 finished runs on main (stuck_limit's, for a workflow the newest-200 list holds too few
     of): listed at most every OUTSIDE_FLOW_RECHECK; [] when its file is unknown or the list fails."""
     wfile = main_workflow_files(o_r).get(name)
@@ -60,7 +60,7 @@ def workflow_timeout_bound(txt: str) -> Any:
     return sum(map(_job_bound, jobs)) or GITHUB_JOB_TIMEOUT
 
 
-def stuck_timeout(o_r, name, bounds):
+def stuck_timeout(o_r: str, name: str, bounds: dict[tuple[str, str], int | None]) -> int | None:
     """workflow_timeout_bound of the workflow's file on origin/main (`bounds`: the process's memo per main sha and path,
     caches.Caches.flow_bounds), or None."""
     repo = scan_repo_for(o_r)
@@ -82,7 +82,7 @@ def main_flow_meta(o_r: str) -> FlowMeta:
     return next(iter(flow_meta.values()), blank_flow_meta())
 
 
-def main_callable_flows(o_r):
+def main_callable_flows(o_r: str) -> set[str]:
     """The workflows on origin/main whose only trigger is workflow_call: they never run on their own, so no newer run
     of theirs can ever clear a red run of theirs on main (red_callable_evidence does)."""
     return main_flow_meta(o_r)["callable"]

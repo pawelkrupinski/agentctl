@@ -26,7 +26,7 @@ def _red_streak_names(g: Any) -> Any:
     return out
 
 
-def snap_reds(snap):
+def snap_reds(snap: dict[str, Any] | None) -> set[str] | None:
     """The names (numbers and ids) of the gate's red runs on main in a CI snapshot: each red gate workflow's newest
     decided run and the failed runs of its streak since its last green; None when there is no snapshot (unread)."""
     if not snap:
@@ -35,7 +35,8 @@ def snap_reds(snap):
     return out - {"None"}
 
 
-def inv_wr(clock, st, reds = None, *, runs, tick_facts, production, identity_known, inbox: InboxSink):
+def inv_wr(clock: TimeSource, st: Any, reds: set[str] | None = None, *, runs: RunsReader, tick_facts: dict[str, Any],
+           production: dict[str, bool], identity_known: dict[Any, Any], inbox: InboxSink) -> tuple[bool, str]:
     """WR: A RED FIX NEVER WAITS FOR GREEN (the owner, 2026-11-16). No open change whose KIND (changekind.py: its
     `Fixes-Red:` against the gate's reds and every red the store has open) is a gate red's fix is on `waiting`, and no
     fix of any open red -- the gate's or one outside it (08010c, 2026-11-19) -- is still unlanded WR_MAX after it was

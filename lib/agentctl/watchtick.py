@@ -6,12 +6,13 @@ from agentctl.watchknobs import WATCH_TIMEOUT, knob_watch_poll
 from agentctl.core import print_error
 from agentctl.landwatch import WATCH, watch_clone, watch_eval, watch_event
 from agentctl.watchfinish import finish_watch
+from agentctl.ports import Item, ItemStore, RunsReader, TimeSource
 
 
-def tick_watches(clock, st, *, runs):
+def tick_watches(clock: TimeSource, st: ItemStore, *, runs: RunsReader) -> list[str]:
     """One evaluation of each due watch item. Returns what it decided."""
     t = clock.time()
-    did = []
+    did: list[str] = []
     for it in st.items("watch", states=("watching",)):
         dd = it["data"]
         if float(dd.get("followed_until") or 0) > t:  # a live `land --follow` watches it and writes its verdict here
@@ -23,7 +24,7 @@ def tick_watches(clock, st, *, runs):
     return did
 
 
-def tick_watch(st, it, t, *, runs):
+def tick_watch(st: ItemStore, it: Item, t: float, *, runs: RunsReader) -> list[str]:
     """One evaluation of a due watch item: what it decided (StaleVersion / TerminalState when a follower took it)."""
     dd = it["data"]
     if t > it["deadline"]:

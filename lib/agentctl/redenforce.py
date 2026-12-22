@@ -6,7 +6,7 @@ from typing import Any
 from agentctl.statemachines import StaleVersion, is_terminal
 from agentctl.fixchange import CHANGE_ENDED, red_change
 from agentctl.agewords import fmt_age
-from agentctl.ports import InboxSink, RunsReader, SleepSource
+from agentctl.ports import InboxSink, Item, RedStore, RunsReader, SleepSource
 from agentctl.redrecord import red_lease, red_what
 from agentctl.leases import red_block_of
 from agentctl.red import red_put_offer
@@ -18,7 +18,7 @@ from agentctl.redorphan import red_orphan_pass
 from agentctl.caches import MainLooks
 
 
-def red_fix_gone_why(store, it, t):
+def red_fix_gone_why(store: RedStore, it: Item, t: float) -> str:
     """Why a fix-pending red has no fix on its way, as its re-offer says it. 2026-11-22, Identity takes #349: "no fix on
     its way for 23 min in fix-pending" read as a queued fix overlooked, while its fix ...-779be4 had been REJECTED at
     04:28 (its landing check's itrest row) and the requeue grace had just run out: the change and its verdict are named."""
@@ -56,7 +56,7 @@ def _enforce_unheld(store: Any, it: Any, t: Any, acts: Any, *, link_reads: dict[
                   data={"cause": None, "block": None} if st == "blocked-external" else None)
 
 
-def red_enforce(store, facts, t, *, link_reads, runs, inbox: InboxSink, sleeps: SleepSource, looks: MainLooks):
+def red_enforce(store: RedStore, facts: dict[str, Any] | None, t: float, *, link_reads: dict[Any, Any], runs: RunsReader, inbox: InboxSink, sleeps: SleepSource, looks: MainLooks):
     """THE INVARIANT, SELF-RECOVERING (the owner, 2026-10-29): a red with no live holder (red_unheld) is offered again,
     escalated, its dead fix set aside -- the dispatcher, next in the same tick, gives it a fixer. Runs after every red's
     own step, so it only catches what the step's own transitions left resting."""

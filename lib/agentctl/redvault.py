@@ -3,6 +3,7 @@
 
 from typing import Any
 from agentctl.statemachines import StaleVersion
+from agentctl.ports import Item, RedStore
 from agentctl.repos import RED_PRIMARY, repo_signs
 from agentctl.redrecord import lease_is_live, red_of_key, red_what
 from agentctl.leases import block_lease, lease_meta
@@ -13,7 +14,7 @@ from agentctl.redoffer import red_offer
 from agentctl.redblocklease import join_block
 
 
-def red_vault_resume(store, it, ns, answer, t):
+def red_vault_resume(store: RedStore, it: Item, ns: str, answer: str, t: float) -> list[str]:
     """The owner is at the machine (`decide vault-<ns>`): red `it`, waiting on vault ns, offered again as a decide
     would, its fixer briefed to prove its OWN session can sign before anything else."""
     d = it["data"]
@@ -41,7 +42,7 @@ def red_vault_resume(store, it, ns, answer, t):
     return [f"resumed {red_what(d)} (the {ns} vault)"]
 
 
-def _vault_resume_key(store: Any, key: Any, ns: Any, answer: Any, t: Any) -> Any:
+def _vault_resume_key(store: RedStore, key: str, ns: str, answer: str, t: float) -> list[str]:
     """red_vault_resume's lines for the red `key` names, while it still waits on the vault ([] once it does not)."""
     for _try in range(10):  # StaleVersion: the store ticks meanwhile -- re-read and re-apply
         it = red_of_key(store, key)
@@ -55,7 +56,7 @@ def _vault_resume_key(store: Any, key: Any, ns: Any, answer: Any, t: Any) -> Any
     return []
 
 
-def red_vault_decide(store, ns, answer):
+def red_vault_decide(store: RedStore, ns: str, answer: str) -> tuple[int, list[str]]:
     """`agentctl decide vault-<ns> "<answer>"`: every red on vault ns's lease resumed (red_vault_resume), the lease
     released. (rc, lines)."""
     lname, t = block_lease(cause=f"vault-{ns}"), store.clock()

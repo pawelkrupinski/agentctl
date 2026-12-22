@@ -1,6 +1,7 @@
 # agentctl, part `recovery`: the recovery registry: the conditions' probes and their recoveries
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
+import argparse
 import json
 from typing import Any
 from agentctl.conditionregistry import ConditionRegistry
@@ -15,7 +16,7 @@ from agentctl.conditiontick import recovery_tick
 from agentctl.ports import InboxSink
 
 
-def recover_tunnel_reset(cond, a, store):
+def recover_tunnel_reset(cond: dict[str, Any] | None, a: dict[str, Any], store: Any) -> str:
     st = read_json_file(tunnel_state_path())
     if st.get("network") or st.get("fails") or st.get("pending_since"):
         st.update(fails=0, network=False, pending_since=None, escalated=False)
@@ -23,7 +24,7 @@ def recover_tunnel_reset(cond, a, store):
     return ""
 
 
-def recover_clear_flag(cond, a, store):
+def recover_clear_flag(cond: dict[str, Any] | None, a: dict[str, Any], store: Any) -> str:
     unlink_file(a["path"])
     return ""
 
@@ -67,7 +68,7 @@ def _condition_report(c: Any, t: Any) -> str:
             + f"  on recover: {', '.join(n for n, _x in c.get('on_recover') or []) or 'ack + gate dirty'}")
 
 
-def cmd_recover(a, store, registry: ConditionRegistry, *, inbox: InboxSink):
+def cmd_recover(a: argparse.Namespace, store: Any, registry: ConditionRegistry, *, inbox: InboxSink) -> int:
     if a.rcmd == "tick":
         lines = recovery_tick(store, registry, epoch_now(), force=True, inbox=inbox)
         print("\n".join(lines) if lines else "recover: nothing cleared")

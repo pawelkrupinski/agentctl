@@ -9,7 +9,7 @@ from agentctl.redland import sync_brief
 from agentctl.fixerprompt import fixer_prompt
 
 
-def owner_resume_target(rec):
+def owner_resume_target(rec: dict[str, Any]) -> str | None:
     """The session the owner's next turn resumes: its recorded one when that holds a conversation (fixer.bg_resumable),
     else the last one that did (`resumable`, kept here), else None -- a fresh session, never a resume claude refuses."""
     for sid in (rec.get("session"), rec.get("resumable")):
@@ -29,7 +29,8 @@ def red_brief(d: Any) -> Any:
             "decision": red_decision(d)}
 
 
-def owner_turn_prompt(fam, rec, st, names, first, resumed=False, handover=None):
+def owner_turn_prompt(fam: str, rec: dict[str, Any], st: Any, names: list[str], first: bool, resumed: bool = False,
+                      handover: str | None = None) -> str | None:
     """The turn's prompt: the first red's task (fixer_prompt) in the owner's voice, every red of the turn listed. A
     resumed session (its wrapper restarted) is told to continue, never to start over; a fresh one past its predecessor's
     context limit (sessionroll) gets the handover instead."""

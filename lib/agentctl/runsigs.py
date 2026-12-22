@@ -4,24 +4,24 @@
 import glob
 import os
 from contextlib import suppress
-from typing import Any
+from typing import Any, Iterable
 from agentctl.statefile import note_failure, read_record, write_json
 from agentctl.clock import epoch_now
 from agentctl.timefmt import ts
 from agentctl.classify import norm_line
 from agentctl.paths import reds_dir
 from agentctl.forge import RED_CONCLUSIONS
-from agentctl.ciruns import CiRuns
+from agentctl.ports import RunsReader
 from agentctl.runexplain import explain_run_jobs
 from agentctl.runresolve import resolve_run
 
 
-def signature(workflow, job, line):
+def signature(workflow: str | None, job: str, line: str | None) -> str:
     import hashlib
     return hashlib.sha1(f"{workflow}\0{job}\0{norm_line(line)}".encode()).hexdigest()[:12]
 
 
-def cause_of(job, line):
+def cause_of(job: str, line: str | None) -> str | None:
     """A failure's CAUSE across workflows (the owner, 2026-10-27: one sparse-checkout failure hit findings report #2049,
     live drift #2051 and lean vs whole #2050): its job and normalized first error line, no workflow. None without a
     line (an empty-log job says nothing about its cause)."""
@@ -48,7 +48,7 @@ def known_run_causes() -> Any:
     return out
 
 
-def learn_run_causes(o_r: Any, missing: Any, out: Any, *, runs: CiRuns) -> None:
+def learn_run_causes(o_r: Any, missing: Any, out: Any, *, runs: RunsReader) -> None:
     """Look up the runs `missing` once (those not looked up before and still red) and add their causes to `out`; a run that
     gave none is remembered as tried."""
     tried = read_record(reds_dir("unknown-runs.json")) or {}
@@ -68,7 +68,7 @@ def learn_run_causes(o_r: Any, missing: Any, out: Any, *, runs: CiRuns) -> None:
         write_json(reds_dir("unknown-runs.json"), tried)
 
 
-def name_causes(o_r=None, values=(), *, runs):
+def name_causes(o_r: str | None = None, values: Iterable[str] = (), *, runs: RunsReader) -> dict[str, set[str | None]]:
     """{run number or id: {causes}} from every run whose signatures are known (reds/runsig), plus, with o_r, the runs
     `values` name that are not known yet (looked up once, then cached like any run)."""
     out = known_run_causes()
