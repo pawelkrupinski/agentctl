@@ -13,10 +13,10 @@ from agentctl.conditions import open_conditions
 from agentctl.batchitem import batch_move, current_batch
 from agentctl.tokenrecovery import note_missing_tokens
 from agentctl.conditiontick import recovery_tick
-from agentctl.ports import InboxSink
+from agentctl.ports import InboxSink, ItemStore
 
 
-def recover_tunnel_reset(cond: dict[str, Any] | None, a: dict[str, Any], store: Any) -> str:
+def recover_tunnel_reset(cond: dict[str, Any] | None, a: dict[str, Any], store: ItemStore) -> str:
     st = read_json_file(tunnel_state_path())
     if st.get("network") or st.get("fails") or st.get("pending_since"):
         st.update(fails=0, network=False, pending_since=None, escalated=False)
@@ -24,7 +24,7 @@ def recover_tunnel_reset(cond: dict[str, Any] | None, a: dict[str, Any], store: 
     return ""
 
 
-def recover_clear_flag(cond: dict[str, Any] | None, a: dict[str, Any], store: Any) -> str:
+def recover_clear_flag(cond: dict[str, Any] | None, a: dict[str, Any], store: ItemStore) -> str:
     unlink_file(a["path"])
     return ""
 
@@ -68,7 +68,7 @@ def _condition_report(c: Any, t: Any) -> str:
             + f"  on recover: {', '.join(n for n, _x in c.get('on_recover') or []) or 'ack + gate dirty'}")
 
 
-def cmd_recover(a: argparse.Namespace, store: Any, registry: ConditionRegistry, *, inbox: InboxSink) -> int:
+def cmd_recover(a: argparse.Namespace, store: ItemStore, registry: ConditionRegistry, *, inbox: InboxSink) -> int:
     if a.rcmd == "tick":
         lines = recovery_tick(store, registry, epoch_now(), force=True, inbox=inbox)
         print("\n".join(lines) if lines else "recover: nothing cleared")

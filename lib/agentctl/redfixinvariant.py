@@ -9,7 +9,7 @@ from agentctl.agewords import fmt_age
 from agentctl.cistate import ci_state_load, snapshot_gate_reds
 from agentctl.changekind import facts_for
 from agentctl.redfixstall import red_fix_stalls
-from agentctl.ports import InboxSink, RunsReader, TimeSource
+from agentctl.ports import InboxSink, ItemStore, RunsReader, TimeSource
 
 
 def _red_streak_names(g: Any) -> Any:
@@ -35,7 +35,7 @@ def snap_reds(snap: dict[str, Any] | None) -> set[str] | None:
     return out - {"None"}
 
 
-def inv_wr(clock: TimeSource, st: Any, reds: set[str] | None = None, *, runs: RunsReader, tick_facts: dict[str, Any],
+def inv_wr(clock: TimeSource, st: ItemStore, reds: set[str] | None = None, *, runs: RunsReader, tick_facts: dict[str, Any],
            production: dict[str, bool], identity_known: dict[Any, Any], inbox: InboxSink) -> tuple[bool, str]:
     """WR: A RED FIX NEVER WAITS FOR GREEN (the owner, 2026-11-16). No open change whose KIND (changekind.py: its
     `Fixes-Red:` against the gate's reds and every red the store has open) is a gate red's fix is on `waiting`, and no

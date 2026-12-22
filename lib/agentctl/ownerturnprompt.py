@@ -7,6 +7,7 @@ from agentctl.redrecord import red_active, red_what
 from agentctl.redask import red_decision
 from agentctl.redland import sync_brief
 from agentctl.fixerprompt import fixer_prompt
+from agentctl.ports import ItemStore
 
 
 def owner_resume_target(rec: dict[str, Any]) -> str | None:
@@ -29,7 +30,7 @@ def red_brief(d: Any) -> Any:
             "decision": red_decision(d)}
 
 
-def owner_turn_prompt(fam: str, rec: dict[str, Any], st: Any, names: list[str], first: bool, resumed: bool = False,
+def owner_turn_prompt(fam: str, rec: dict[str, Any], st: ItemStore, names: list[str], first: bool, resumed: bool = False,
                       handover: str | None = None) -> str | None:
     """The turn's prompt: the first red's task (fixer_prompt) in the owner's voice, every red of the turn listed. A
     resumed session (its wrapper restarted) is told to continue, never to start over; a fresh one past its predecessor's
