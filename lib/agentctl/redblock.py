@@ -4,7 +4,6 @@
 from typing import Any
 from agentctl.answer import Answer
 from agentctl.conditionregistry import ConditionRegistry, PROBE_EVERY
-from agentctl.clock import epoch_now
 from agentctl.forgeapi import GH_CLI
 from agentctl.conditions import condition_item_of, open_condition, probe_gate_read, run_probe
 from agentctl.redrecord import lease_is_live, red_active, red_what
@@ -19,14 +18,14 @@ def infra_check(o_r):
     return f"read with {GH_CLI} (`gh auth status` names its auth; https://www.githubstatus.com for an outage)"
 
 
-def gate_unread_spell(o_r, why, store, *, inbox: InboxSink):
+def gate_unread_spell(o_r, why, store, now: float, *, inbox: InboxSink):
     """The patrol could not read the gate: no dispatch, ONE `UNKNOWN:` condition per spell, with an infra check; the
     gate_read probe (a snapshot written after it opened) clears it."""
     if why is None or condition_item_of(store, "gate-unread"):
         return None
     line = (f"UNKNOWN: the red patrol cannot read the gate ({why[:200]}): nothing dispatched, pushes fail closed. "
             f"Infra check: {infra_check(o_r)}")
-    c = open_condition("UNKNOWN", line, run_probe(probe_gate_read, {"repo": o_r, "since": epoch_now()}), [],
+    c = open_condition("UNKNOWN", line, run_probe(probe_gate_read, {"repo": o_r, "since": now}), [],
                        key="gate-unread", command="red", exit_code=2, store=store, inbox=inbox)
     return line if c else None
 

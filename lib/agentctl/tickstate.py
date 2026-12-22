@@ -4,7 +4,6 @@
 from typing import Any
 from agentctl.selfcode import code_version
 from agentctl.statemachines import MACHINES, machine_state
-from agentctl.clock import epoch_now
 from agentctl.landhold import hold_row, land_hold
 from agentctl.cistate import state_update
 from agentctl.coderestart import start_rev
@@ -50,11 +49,11 @@ def tick_snapshot(rows: list[Any], items: dict[str, list[Any]], asks: list[Any],
                 queued=[r["worktree"] for r in rows if r["state"] != "waiting"])
 
 
-def write_snapshot(d: str, store: Any, restarts: dict[str, Any]) -> None:
+def write_snapshot(d: str, store: Any, restarts: dict[str, Any], t: float) -> None:
     """The tick's part of state.json: read the store and the process, brief it (tick_snapshot), write it."""
     st = store
     rows = change_rows(st)  # ONE QUEUE: the store's items, never a host's entry files
-    t, version, rev = epoch_now(), code_version(), start_rev(restarts)
+    version, rev = code_version(), start_rev(restarts)
     items = _snapshot_items(st)
     asks = owner_asks(st, t) if "red" in MACHINES else []  # THE OWNER'S PENDING DECISIONS (ask.py)
     hold = land_hold(st, t)

@@ -1,7 +1,7 @@
 # agentctl, part `redretired`: retired checks: a red whose job or workflow no longer exists on main.
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
-from agentctl.clock import Clock, epoch_now
+from agentctl.clock import Clock
 import os
 import re
 from typing import Any, Callable
@@ -17,10 +17,9 @@ RETIRE_MAIN_TTL = 60         # s: main's head is read again after this
 RETIRE_FAIL_TTL = 60         # s: an unreadable repo is not asked again before this
 
 
-def _retire_get(key: tuple[str, ...], ttl: float | None, f: Callable[[], Any], memo: dict[Any, Any]):
+def _retire_get(key: tuple[str, ...], ttl: float | None, f: Callable[[], Any], memo: dict[Any, Any], now: float):
     """f()'s answer, kept in memo (the process's Caches.retired) for ttl s (None: for good)."""
     hit = memo.get(key)
-    now = epoch_now()
     if hit and (ttl is None or now - hit[0] < ttl):
         return hit[1]
     v = f()
@@ -30,15 +29,15 @@ def _retire_get(key: tuple[str, ...], ttl: float | None, f: Callable[[], Any], m
     return v
 
 
-def retire_main(o_r: str, memo: dict[Any, Any]) -> tuple[str, str | None]:
+def retire_main(o_r: str, memo: dict[Any, Any], now: float) -> tuple[str, str | None]:
     """(sha, committer date) of main's head."""
     def read() -> tuple[str, str | None]:
         c = gh_json(o_r, "api", f"repos/{o_r}/commits/main")
         return c["sha"], ((c.get("commit") or {}).get("committer") or {}).get("date")
-    return _retire_get(("main", o_r), RETIRE_MAIN_TTL, read, memo)
+    return _retire_get(("main", o_r), RETIRE_MAIN_TTL, read, memo, now)
 
 
-def retire_file(o_r: str, sha: str, path: str, memo: dict[Any, Any]):
+def retire_file(o_r: str, sha: str, path: str, memo: dict[Any, Any], now: float):
     """The text of path at sha, or None when it does not exist there."""
     def read() -> str | None:
         import base64
@@ -49,7 +48,7 @@ def retire_file(o_r: str, sha: str, path: str, memo: dict[Any, Any]):
                 return None
             raise
         return base64.b64decode(c.get("content") or "").decode("utf-8", "replace")
-    return _retire_get(("file", o_r, sha, path), None, read, memo)
+    return _retire_get(("file", o_r, sha, path), None, read, memo, now)
 
 
 def _workflow_listing(o_r: Any, sha: Any) -> Any:
@@ -63,7 +62,7 @@ def _workflow_listing(o_r: Any, sha: Any) -> Any:
     return ls if isinstance(ls, list) else []
 
 
-def retire_flows(o_r: str, sha: str, memo: dict[Any, Any]) -> dict[str, tuple[str, str]]:
+def retire_flows(o_r: str, sha: str, memo: dict[Any, Any], now: float) -> dict[str, tuple[str, str]]:
     """{workflow name: (path, text)} of the workflow files at sha."""
     def read() -> dict[str, tuple[str, str]]:
         out = {}
@@ -71,16 +70,16 @@ def retire_flows(o_r: str, sha: str, memo: dict[Any, Any]) -> dict[str, tuple[st
             p = f.get("path") or ""
             if not p.endswith((".yml", ".yaml")):
                 continue
-            txt = retire_file(o_r, sha, p, memo) or ""
+            txt = retire_file(o_r, sha, p, memo, now) or ""
             m = re.search(r"^name:\s*[\"']?(.+?)[\"']?\s*$", txt, re.M)
             out[m.group(1) if m else os.path.basename(p)] = (p, txt)
         return out
-    return _retire_get(("flows", o_r, sha), None, read, memo)
+    return _retire_get(("flows", o_r, sha), None, read, memo, now)
 
 
-def retire_run(o_r: str, rid: int | str, memo: dict[Any, Any]):
+def retire_run(o_r: str, rid: int | str, memo: dict[Any, Any], now: float):
     return _retire_get(("run", o_r, str(rid)), None, lambda: gh_json(o_r, "api", f"repos/{o_r}/actions/runs/{rid}"),
-                       memo)
+                       memo, now)
 
 
 def retire_jobs(o_r: str, rid: int | str, *, runs: RunsReader):
@@ -284,23 +283,23 @@ def red_job_retired(name: str, cur: dict[str, dict[str, Any]], old: dict[str, di
     return f"its matrix row ({', '.join(vals)}) of job {k} is gone"
 
 
-def _retire_fail(o_r: str, memo: dict[Any, Any]):
-    memo[("fail", o_r)] = (epoch_now(), True)
+def _retire_fail(o_r: str, memo: dict[Any, Any], now: float):
+    memo[("fail", o_r)] = (now, True)
 
 
 class RetiredRun:
     """Why a red run's check is retired, a method per stage: its workflow gone or stale, then its failing jobs gone."""
 
-    def __init__(self, o_r: Any, workflow: Any, run: Any, rid: int | str, jobs: Any, now: Any, *, runs: RunsReader, clock: Clock, retired: dict[Any, Any]) -> None:
-        self.runs, self.clock, self.retired = runs, clock, retired
+    def __init__(self, o_r: Any, workflow: Any, run: Any, rid: int | str, jobs: Any, now: float, *, runs: RunsReader, retired: dict[Any, Any]) -> None:
+        self.runs, self.retired = runs, retired
         self.o_r, self.workflow, self.run, self.rid, self.jobs, self.now = o_r, workflow, run, rid, jobs, now
 
     def why(self) -> Any:
         o_r = self.o_r
         memo = self.retired
-        self.sha, self.main_date = retire_main(o_r, memo)
-        flows = retire_flows(o_r, self.sha, memo)
-        self.r = retire_run(o_r, self.rid, memo)
+        self.sha, self.main_date = retire_main(o_r, memo, self.now)
+        flows = retire_flows(o_r, self.sha, memo, self.now)
+        self.r = retire_run(o_r, self.rid, memo, self.now)
         path = str(self.r.get("path") or "").split("@", 1)[0]
         if not path.startswith(".github/workflows/"):
             return None  # a forge-made workflow (Dependabot's `dynamic/...`): no file of ours retires it
@@ -312,13 +311,12 @@ class RetiredRun:
 
     def stale(self, cpath: Any, ctext: Any) -> Any:
         """"stale: ..." when the workflow made no run on main for RED_STALE_DAYS while main moved, else None."""
-        t = self.now if self.now is not None else self.clock.time()
         if workflow_triggers(ctext) == {"workflow_call"}:
             return None
         newest = retire_newest(self.runs, self.o_r, cpath) or self.r
         at = newest.get("created_at") or self.r.get("created_at")
         days = knob_red_stale_days()
-        if at and self.main_date and t - parse_time(at).timestamp() > days * 86400 \
+        if at and self.main_date and self.now - parse_time(at).timestamp() > days * 86400 \
                 and parse_time(self.main_date) > parse_time(at) and newest.get("head_sha") != self.sha:
             return f"stale: no run of {self.workflow} on main since {at[:10]} (main moved to {self.sha[:10]})"
         return None
@@ -329,7 +327,7 @@ class RetiredRun:
         if not cjobs:
             return None  # unparseable: the red stays
         head = self.r.get("head_sha") or (self.run or {}).get("headSha")
-        otext = retire_file(self.o_r, head, path, self.retired) if head else None
+        otext = retire_file(self.o_r, head, path, self.retired, self.now) if head else None
         ojobs = retire_jobs_of(otext) if otext else None
         api_jobs = retire_jobs(self.o_r, self.rid, runs=self.runs)
         names = self.failing_names(api_jobs)
@@ -358,17 +356,19 @@ class RetiredRun:
 def red_run_retired(o_r: str, workflow: str | None, run: Run | None, jobs: list[str | None] | None = None, now: float | None = None, *, runs: RunsReader, clock: Clock, retired: dict[Any, Any]):
     """Why the red run of `workflow` can never clear -- "check retired at <sha>: ..." or "stale: no run since <date>" --
     else None. jobs: its failing jobs' names (default: the run's failed jobs). Anything unread or unparseable: None."""
-    rid = (run or {}).get("databaseId") or (run or {}).get("id")
+    run = run or {}
+    rid = run.get("databaseId") or run.get("id")
     if not rid or not workflow:
         return None
+    now = now if now is not None else clock.time()
     memo = retired
-    if memo.get(("fail", o_r)) and clock.time() - memo[("fail", o_r)][0] < RETIRE_FAIL_TTL:
+    if memo.get(("fail", o_r)) and now - memo[("fail", o_r)][0] < RETIRE_FAIL_TTL:
         return None
     try:
-        return RetiredRun(o_r, workflow, run, rid, jobs, now, runs=runs, clock=clock, retired=retired).why()
+        return RetiredRun(o_r, workflow, run, rid, jobs, now, runs=runs, retired=retired).why()
     except (Exception, SystemExit) as e:
-        _retire_fail(o_r, memo)  # silent (the status line and ci-why call this): the red stays, the reason kept for a look
-        memo[("why", o_r)] = (clock.time(), f"{workflow} #{(run or {}).get('number')}: {str(e)[:200]}")
+        _retire_fail(o_r, memo, now)  # silent (the status line and ci-why call this): the red stays, the reason kept for a look
+        memo[("why", o_r)] = (now, f"{workflow} #{run.get('number')}: {str(e)[:200]}")
         return None
 
 

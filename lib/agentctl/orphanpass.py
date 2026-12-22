@@ -28,7 +28,7 @@ class OrphanPass:
 
     def __init__(self, store: Any, repo: str, dry_run: bool, now_: float, *, inbox: InboxSink) -> None:
         self.inbox = inbox
-        self.store, self.repo, self.dry_run = store, repo, dry_run
+        self.store, self.repo, self.dry_run, self.now = store, repo, dry_run, now_
         self.ledger = OrphanLedger(superseded_duty(repo, store, dry_run, inbox=inbox) + park_duty(repo, store, dry_run, now_, inbox=inbox))
         self.lands = land_entries_once()  # one inbox read for the whole pass
         follow_up = OrphanFollowUp(store, repo, self.ledger, self.lands, inbox=inbox)
@@ -61,5 +61,5 @@ class OrphanPass:
             self.ledger.did.append(f"orphan {o.name}: {len(o.commits)} commit(s); last verdict: {o.verdict or 'never landed'}")
             return
         o.items = worktree_change_items(o.wt, self.store)
-        if self.action.act(o):
+        if self.action.act(o, self.now):
             self.ledger.st[o.key] = o.rec

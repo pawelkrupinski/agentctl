@@ -14,7 +14,6 @@ from agentctl.core import attempt, host_role
 from agentctl.agewords import fmt_age
 from agentctl.paths import recovery_dir
 from agentctl.conditions import close_condition, condition_dict, condition_item_of, probed_here, run_probe
-from agentctl.clock import epoch_now
 from agentctl.ports import InboxSink
 
 
@@ -22,7 +21,7 @@ from agentctl.ports import InboxSink
 CONDITION_ESCALATE_EVERY = 2 * 3600  # an open condition escalates 10 min after opening, then every 2 h
 
 
-def migrate_condition_files(store: Any) -> Any:
+def migrate_condition_files(store: Any, now: float) -> Any:
     """Step 12's migration: every open condition file under recovery_dir() becomes a condition item; the file goes."""
     out = []
     for p in sorted(glob.glob(recovery_dir("*.json"))):
@@ -31,8 +30,8 @@ def migrate_condition_files(store: Any) -> Any:
             continue
         if c.get("kind") != "BLOCKED" and not condition_item_of(store, c["key"]):
             data = {k: v for k, v in c.items() if k != "path"}
-            data.setdefault("opened_at", epoch_now())
-            data["escalate_after"] = epoch_now() + CONDITION_ESCALATE_EVERY  # its inbox entry told already: no storm
+            data.setdefault("opened_at", now)
+            data["escalate_after"] = now + CONDITION_ESCALATE_EVERY  # its inbox entry told already: no storm
             store.put_item("condition", c["key"], "open", data)
             out.append(f"migrated the condition {c['key']}")
         unlink_file(p)
@@ -115,7 +114,7 @@ def recovery_tick(store: Any, registry: ConditionRegistry, t: float, force: bool
     st = store
     out: list[str] = []
     server = host_role() == "server"
-    out += attempt(lambda: migrate_condition_files(st), [], catch=(Exception, SystemExit),
+    out += attempt(lambda: migrate_condition_files(st, t), [], catch=(Exception, SystemExit),
                    what="recover: could not migrate the condition files")
     for it in st.items("condition", ["open"]):
         _tick_condition(st, it, t, force, server, out, registry, inbox=inbox)

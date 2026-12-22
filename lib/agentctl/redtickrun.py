@@ -33,7 +33,7 @@ def maybe_red_tick(repo: str, store: RedStore, registry: CheckRegistry, *,
         except (Exception, SystemExit) as e:
             print_error(f"red tick: skipped ({str(e).replace('agentctl: ', '')[:200]})")
             try:
-                gate_unread_spell(slug(repo), str(e)[:200], store, inbox=inbox)
+                gate_unread_spell(slug(repo), str(e)[:200], store, clock.time(), inbox=inbox)
             except (Exception, SystemExit) as spell_error:
                 print_error(f"red tick: the gate spell was not recorded ({str(spell_error)[:160]})")
         red_tick_others(store, registry, force=False, blocker=blocker, clock=clock, inbox=inbox, lander_landed_at=lander_landed_at,

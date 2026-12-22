@@ -3,7 +3,6 @@
 
 from dataclasses import dataclass
 from typing import Any
-from agentctl.clock import epoch_now
 from agentctl.redrecord import lease_is_live, red_what
 from agentctl.leases import block_lease, lease_meta
 from agentctl.redask import OWNER_CAUSES, OWNER_CAUSE_CATEGORY
@@ -32,7 +31,7 @@ class BlockPlan:
         return ", ".join(red_what(it["data"]) for it in self.items)
 
 
-def block_meta(a: Any, plan: BlockPlan) -> dict[str, Any]:
+def block_meta(a: Any, plan: BlockPlan, now: float) -> dict[str, Any]:
     """The meta of a new block lease: its probe, the owner's command and question, the reds it holds."""
     cause, ip, oc = getattr(a, "cause", None), plan.iprobe, plan.owner_cause
     text = f"BLOCKED: {cause} down (auto-clears when {plan.words})" if cause else f"BLOCKED ON OWNER: {plan.details}"
@@ -41,7 +40,7 @@ def block_meta(a: Any, plan: BlockPlan) -> dict[str, Any]:
                                         (f" -- {a.note}" if getattr(a, "note", "") else ""),
             "probe": {"kind": ip.kind, "args": ip.args}, "until": plan.words, "keys": plan.keys, "text": text,
             "details": plan.details, "verify": not (ip.kind == "workflow_green" and ip.args.get("workflow") == plan.workflow),
-            "probed_at": epoch_now()}
+            "probed_at": now}
 
 
 def open_block(st: Any, a: Any, plan: BlockPlan) -> str:
@@ -49,8 +48,9 @@ def open_block(st: Any, a: Any, plan: BlockPlan) -> str:
     NotBlocked when another holder has the name."""
     cause, ip, oc = getattr(a, "cause", None), plan.iprobe, plan.owner_cause
     lname = plan.lname or block_lease(plan.keys[0])
-    r = st.acquire(lname, f"owner:{oc}", BLOCK_TTL, BLOCK_MAX, progress=f"{ip.detail}@{int(epoch_now())}",
-                   meta={**block_meta(a, plan), "category": OWNER_CAUSE_CATEGORY[oc]})
+    now = st.clock()
+    r = st.acquire(lname, f"owner:{oc}", BLOCK_TTL, BLOCK_MAX, progress=f"{ip.detail}@{int(now)}",
+                   meta={**block_meta(a, plan, now), "category": OWNER_CAUSE_CATEGORY[oc]})
     same = st.get(lname) if "held" in r else None
     if "held" in r and lease_meta(same).get("kind") != "block":
         raise NotBlocked(1, f"{lname} is held by {r['held']['holder']}")

@@ -2,7 +2,6 @@
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
 from typing import Any
-from agentctl.clock import epoch_now
 from agentctl.paths import claude_session_id, tilde
 from agentctl.redrecord import lease_is_live, red_lease, red_what
 from agentctl.red import RED_CLAIM_MAX, RED_CLAIM_TTL
@@ -22,8 +21,9 @@ def claim_one(store: Any, it: dict[str, Any], holder: str, wt: str, who: str, no
     """(rc, line) of claiming (or renewing) one red's lease."""
     name = red_lease(it["data"]["key"])
     row = store.get(name)
-    if lease_is_live(row, store.clock()) and row["holder"] == holder:
-        store.renew(name, row["epoch"], row["secret"], f"beat {epoch_now()}", RED_CLAIM_TTL, note=note or None)
+    now = store.clock()
+    if lease_is_live(row, now) and row["holder"] == holder:
+        store.renew(name, row["epoch"], row["secret"], f"beat {now}", RED_CLAIM_TTL, note=note or None)
         return 0, f"renewed {red_what(it['data'])} ({name})"
     r = store.acquire(name, holder, RED_CLAIM_TTL, RED_CLAIM_MAX, progress=red_wt_mark(wt), item=f"red:{it['id']}",
                       meta=claim_meta(it, wt, who, note, own))

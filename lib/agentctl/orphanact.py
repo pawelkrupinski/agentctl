@@ -17,7 +17,7 @@ class OrphanAct:
         self.inbox = inbox
         self.store, self.repo, self.ledger, self.lands, self.follow_up = store, repo, ledger, lands, follow_up
 
-    def act(self, o: Orphan) -> bool:
+    def act(self, o: Orphan, now: float) -> bool:
         """Its one action this pass; False when the pass's submits are spent (its record left as it was)."""
         cover = orphan_covered_by(o.wt, o.items)
         if cover:  # (a) already in the queue under another change: its verdict is that change's (the probe clears too)
@@ -33,7 +33,7 @@ class OrphanAct:
         if not o.rec["actions"]:
             return self.first_action(o)
         if not o.rec.get("escalated"):
-            self.follow_up.after_action(o)
+            self.follow_up.after_action(o, now)
         return True
 
     def first_action(self, o: Orphan) -> bool:

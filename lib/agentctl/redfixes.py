@@ -1,7 +1,6 @@
 # agentctl, part `redfixes`: a red's candidate fixes: queued and landed Fixes-Red changes, refuted and set-aside ones, a fix on main.
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
-from agentctl.clock import epoch_now
 from contextlib import suppress
 from typing import Any
 from agentctl.timefmt import parse_time, ts
@@ -39,9 +38,9 @@ def entry_fixes(repo: str, e: QueueEntry, store: ItemStore, *, runs: RunsReader,
     return out
 
 
-def _recent_entry(e: Any) -> Any:
+def _recent_entry(e: Any, now: float) -> Any:
     """Queue entry e is open, or landed in the last 7 days (an unreadable stamp: not recent)."""
-    return attempt(lambda: e.get("status") in FIX_OPEN or (e.get("status") == "landed" and epoch_now() - parse_time(
+    return attempt(lambda: e.get("status") in FIX_OPEN or (e.get("status") == "landed" and now - parse_time(
         e.get("landed_at") or e.get("updated") or e.get("created") or ts()).timestamp() < 7 * 86400), False,
         catch=(ValueError, TypeError))
 
@@ -51,14 +50,14 @@ def _open_untrailered(e: Any, fx: Any) -> Any:
     return not fx and e.get("status") in FIX_OPEN
 
 
-def _queue_facts(repo: Any, store: Any, *, runs: RunsReader, trailer_fixes: dict[Any, Any], inbox: InboxSink) -> Any:
+def _queue_facts(repo: Any, store: Any, now: float, *, runs: RunsReader, trailer_fixes: dict[Any, Any], inbox: InboxSink) -> Any:
     """(the queue's changes that name fixes, those that name none but are open, why the queue could not be read)."""
     entries: list[Any] = []
     untrailered: list[Any] = []
     try:
         d, _c, _w = waiting_state(repo)
         for e in ChangeRecords(store, d).every():
-            fx = entry_fixes(repo, e, store, runs=runs, trailer_fixes=trailer_fixes, inbox=inbox) if _recent_entry(e) or e.get("fixes") else None
+            fx = entry_fixes(repo, e, store, runs=runs, trailer_fixes=trailer_fixes, inbox=inbox) if _recent_entry(e, now) or e.get("fixes") else None
             if fx and not red_unrelated(repo, e):
                 entries.append({**e, "fixes": fx})
             elif _open_untrailered(e, fx):
@@ -114,11 +113,11 @@ def _landed_times(repo: Any, entries: Any) -> Any:
     return landed_at
 
 
-def red_fix_facts(repo: str, store: ItemStore, *, runs: RunsReader, trailer_fixes: dict[Any, Any], inbox: InboxSink) -> dict[str, Any]:
+def red_fix_facts(repo: str, store: ItemStore, now: float, *, runs: RunsReader, trailer_fixes: dict[Any, Any], inbox: InboxSink) -> dict[str, Any]:
     """What links a red to its fix: the queue's Fixes-Red changes, the Fixes-Red commits on main, and every run any
     spell of each red key was seen in (key_runs: a red whose own item lost a run -- a duplicate spell, an import --
     still meets the change that names that run)."""
-    entries, untrailered, queue_unread = _queue_facts(repo, store, runs=runs, trailer_fixes=trailer_fixes, inbox=inbox)
+    entries, untrailered, queue_unread = _queue_facts(repo, store, now, runs=runs, trailer_fixes=trailer_fixes, inbox=inbox)
     landed = attempt(lambda: landed_fix_commits(store, repo, runs=runs, inbox=inbox), [], catch=(Exception, SystemExit))
     keyed = KeyedReds()
     _each_red(store, keyed.add)

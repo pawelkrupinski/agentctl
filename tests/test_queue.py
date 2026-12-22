@@ -303,7 +303,7 @@ class QueueTest(WaitingTest):
             ids.append(eid)
         rows = A.change_rows(A.CurrentStore(A.process_store))
         self.assertEqual([(r["id"], r["state"]) for r in rows], [(i, "waiting") for i in ids], "one item per change")
-        A.write_snapshot(d, A.CurrentStore(A.process_store), {})
+        A.write_snapshot(d, (store := A.CurrentStore(A.process_store)), {}, store.clock())
         line = status_line()
         self.assertIn("checked, holding for green: 3 — ", line)  # holdforgreen.py: `waiting` read as unchecked
         for wt in wts:

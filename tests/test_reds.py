@@ -453,7 +453,7 @@ class FixTest(ReOfferBase):
         self.tick(advance=3 * A.RED_FIX_GIVEUP)  # hours in the queue behind the red gate: still its holder
         self.assertEqual(self.only()["state"], "fix-pending")
         self.assertEqual(self.unheld(), [])
-        self.assertEqual(A.red_enforce(self.st, A.red_fix_facts(self.r.path, self.st, runs=case_context().runs, trailer_fixes=case_context().caches.trailer_fixes, inbox=case_context().inbox), self.t[0], link_reads=case_context().caches.link_reads, runs=case_context().runs, inbox=case_context().inbox, sleeps=case_context().sleeps, looks=case_context().caches.main_looks), [])
+        self.assertEqual(A.red_enforce(self.st, A.red_fix_facts(self.r.path, self.st, self.t[0], runs=case_context().runs, trailer_fixes=case_context().caches.trailer_fixes, inbox=case_context().inbox), self.t[0], link_reads=case_context().caches.link_reads, runs=case_context().runs, inbox=case_context().inbox, sleeps=case_context().sleeps, looks=case_context().caches.main_looks), [])
         e = A.ChangeRecords(self.st, d).get(e["id"])
         self.r.push(at=wt, ref=f"{sha}:main")  # landed: on main (a landed sha main lacks is no fix)
         e.update(status="landed", landed_sha=sha, landed_at=A.iso_at(self.t[0]))
@@ -537,7 +537,7 @@ class FixTest(ReOfferBase):
         self.st.transition("change", e["id"], "checking", it["version"], event={"cause": "check-running"})
         self.st.merge_item("change", e["id"], {"record": None})
         self.t[0] += 3 * A.RED_FIX_GIVEUP
-        facts = A.red_fix_facts(self.r.path, self.st, runs=case_context().runs, trailer_fixes=case_context().caches.trailer_fixes, inbox=case_context().inbox)
+        facts = A.red_fix_facts(self.r.path, self.st, self.t[0], runs=case_context().runs, trailer_fixes=case_context().caches.trailer_fixes, inbox=case_context().inbox)
         self.assertEqual(facts["entries"], [])
         it = self.only()
         self.assertEqual(A.red_fix_held(it, self.t[0], facts, self.st, runs=case_context().runs, link_reads=case_context().caches.link_reads, looks=case_context().caches.main_looks), f"fix {e['id']} checking")
@@ -552,7 +552,7 @@ class FixTest(ReOfferBase):
             raise OSError("[Errno 5] Input/output error: entries")
         A.waiting_state = unreadable
         try:
-            facts = A.red_fix_facts(self.r.path, self.st, runs=case_context().runs, trailer_fixes=case_context().caches.trailer_fixes, inbox=case_context().inbox)
+            facts = A.red_fix_facts(self.r.path, self.st, self.t[0], runs=case_context().runs, trailer_fixes=case_context().caches.trailer_fixes, inbox=case_context().inbox)
         finally:
             A.waiting_state = real
         self.assertIn("Input/output error", facts["queue_unread"])
@@ -571,7 +571,7 @@ class FixTest(ReOfferBase):
         self.tick(advance=60)
         self.assertEqual(self.only()["state"], "fix-pending")  # within the grace: its worktree may queue it again
         self.t[0] += A.RED_FIX_REQUEUE_GRACE  # the invariant meets it first (the red's own step raced the fixer's move)
-        acts = A.red_enforce(self.st, A.red_fix_facts(self.r.path, self.st, runs=case_context().runs, trailer_fixes=case_context().caches.trailer_fixes, inbox=case_context().inbox), self.t[0], link_reads=case_context().caches.link_reads, runs=case_context().runs, inbox=case_context().inbox, sleeps=case_context().sleeps, looks=case_context().caches.main_looks)
+        acts = A.red_enforce(self.st, A.red_fix_facts(self.r.path, self.st, self.t[0], runs=case_context().runs, trailer_fixes=case_context().caches.trailer_fixes, inbox=case_context().inbox), self.t[0], link_reads=case_context().caches.link_reads, runs=case_context().runs, inbox=case_context().inbox, sleeps=case_context().sleeps, looks=case_context().caches.main_looks)
         self.assertEqual(len(acts), 1, acts)
         it = self.only()
         self.assertEqual(it["state"], "offered")

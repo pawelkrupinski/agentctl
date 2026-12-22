@@ -22,9 +22,9 @@ class ProcessorLoop:
 
     def __init__(self, repo: str, d: str, clock: TimeSource, store: Any, own: Any, drop: Any, steps: Sequence[Any],
                  role: str, once: bool, argv: list[str], threads: dict[str, Any], errors: dict[str, Any],
-                 restarts: dict[str, Any], snapshot: Callable[[str, Any, Any], None], *, inbox: InboxSink) -> None:
+                 restarts: dict[str, Any], snapshot: Callable[[str, Any, Any, float], None], *, inbox: InboxSink) -> None:
         self.inbox = inbox
-        self.snapshot = snapshot  # tickstate.write_snapshot: the round's state file
+        self.snapshot = snapshot  # tickstate.write_snapshot: the round's state file, stamped with the instant it is handed
         self.repo, self.d, self.clock, self.store, self.own, self.drop = repo, d, clock, store, own, drop
         self.steps, self.role, self.once, self.argv = steps, role, once, argv
         self.threads, self.step_errors = threads, errors  # the process's bounded threads and steps' errors (Caches)
@@ -68,7 +68,7 @@ class ProcessorLoop:
             write_json(os.path.join(self.d, "round-ok.json"), {"at": self.clock.time()})
         if self.role != "sync":  # the sync's state.json is ci-runner's, mirrored
             try:
-                self.snapshot(self.d, self.store, self.restarts)
+                self.snapshot(self.d, self.store, self.restarts, self.clock.time())
             except Exception as e:
                 print_error(f"the snapshot could not be written: {e}")
         sd_notify("WATCHDOG=1")

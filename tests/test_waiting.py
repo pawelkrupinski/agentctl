@@ -429,7 +429,7 @@ class WaitingTest(Base):
         self.assertEqual(h["data"]["why"], "infra deploy")
         self.assertAlmostEqual(h["deadline"] - self.clock.time(), 30 * 60, delta=60)  # land's clock
         self.assertEqual(self.drive(), ["held"])
-        A.write_snapshot(d, A.CurrentStore(A.process_store), {})
+        A.write_snapshot(d, (store := A.CurrentStore(A.process_store)), {}, store.clock())
         line = status_line()
         self.assertIn("LAND HELD until", line)
         self.assertIn("infra deploy", line)
@@ -443,7 +443,7 @@ class WaitingTest(Base):
         self.assertEqual(A.process_store().items("hold", ["held"]), [])
         self.assertTrue([e for e in A.process_store().events() if e["kind"] == "hold.expired"])
         self.assertNotEqual(self.drive(), ["held"])
-        A.write_snapshot(d, A.CurrentStore(A.process_store), {})
+        A.write_snapshot(d, (store := A.CurrentStore(A.process_store)), {}, store.clock())
         self.assertNotIn("HELD", status_line())
 
     def test_an_unread_gate_holds_the_batch_and_says_so_once(self):

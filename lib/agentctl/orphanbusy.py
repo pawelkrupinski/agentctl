@@ -5,7 +5,6 @@ import os
 from contextlib import suppress
 from typing import Any
 import json
-from agentctl.clock import epoch_now
 from agentctl.core import attempt
 from agentctl.procs import process_cwds
 from agentctl.waitingdir import ChangeRecords, waiting_state
@@ -18,7 +17,7 @@ from agentctl.park import parked_mark
 
 def live_lease_worktrees(store: Any) -> set[str]:
     """The worktrees a live lease names (a fixer's, an interactive claim's): somebody works there."""
-    out, t = set(), epoch_now()
+    out, t = set(), store.clock()
     for r in store.list():
         if r["holder"] and r["expires_at"] > t:
             wt = (json.loads(r["meta"] or "{}") or {}).get("worktree")

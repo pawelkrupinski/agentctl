@@ -53,7 +53,7 @@ class NextSeqTest(unittest.TestCase):
         a = A.new_batch(self.st, d, "assembling")
         b = A.new_batch(self.st, d, "assembling")
         self.assertEqual(int(b["id"].split("#")[1]), int(a["id"].split("#")[1]) + 1)
-        h = A.land_hold_set(self.st, 3600, "why", "me", A.epoch_now())
+        h = A.land_hold_set(self.st, 3600, "why", "me", self.st.clock())
         self.assertEqual(h["id"], "land#1")
         self.assertEqual(self.st.next_seq("hold_seq"), 2)
 
@@ -75,7 +75,7 @@ class LandHoldRaceTest(unittest.TestCase):
             return got
         A.land_hold = read_then_wait
         self.addCleanup(setattr, A, "land_hold", real)
-        ts = [threading.Thread(target=A.land_hold_set, args=(self.st, 3600, f"why {i}", f"h{i}", A.epoch_now())) for i in range(2)]
+        ts = [threading.Thread(target=A.land_hold_set, args=(self.st, 3600, f"why {i}", f"h{i}", self.st.clock())) for i in range(2)]
         [t.start() for t in ts]
         [t.join() for t in ts]
         held = A.land_holds(self.st)
@@ -95,10 +95,10 @@ class LandHoldRaceTest(unittest.TestCase):
             got = real(*a, **k)
             if got[1]:  # this holder made it: the other extends before its expiry is written
                 self.st.open_singleton = real
-                A.land_hold_set(self.st, 3600, "other", "h1", A.epoch_now())
+                A.land_hold_set(self.st, 3600, "other", "h1", self.st.clock())
             return got
         self.st.open_singleton = made_then_the_other_extends
-        mine = A.land_hold_set(self.st, 1800, "mine", "h0", A.epoch_now())
+        mine = A.land_hold_set(self.st, 1800, "mine", "h0", self.st.clock())
         held = A.land_holds(self.st)
         self.assertEqual([h["id"] for h in held], [mine["id"]])
         moves = [e["kind"] for e in self.st.item_events("hold", mine["id"]) if e["from_state"] is not None]
@@ -107,7 +107,7 @@ class LandHoldRaceTest(unittest.TestCase):
     def test_a_holder_whose_read_went_stale_extends_the_hold_in_force(self):
         """The other holder's own move (the hold's expiry) lands between this holder's read and its write: the version
         it read is stale, so it reads again and extends -- it did not die on StaleVersion."""
-        first = A.land_hold_set(self.st, 3600, "first", "h0", A.epoch_now())
+        first = A.land_hold_set(self.st, 3600, "first", "h0", self.st.clock())
         real = self.st.open_singleton
 
         def read_then_the_other_moves(*a, **k):
@@ -116,7 +116,7 @@ class LandHoldRaceTest(unittest.TestCase):
             self.st.update_item("hold", cur["id"], cur["version"], {})
             return got
         self.st.open_singleton = read_then_the_other_moves
-        again = A.land_hold_set(self.st, 7200, "second", "h1", A.epoch_now())
+        again = A.land_hold_set(self.st, 7200, "second", "h1", self.st.clock())
         self.assertEqual(again["id"], first["id"])
         self.assertEqual(again["data"]["by"], "h1")
 
@@ -124,7 +124,7 @@ class LandHoldRaceTest(unittest.TestCase):
         """Review 2026-11-26 (A B4): the extender found the hold in force, then the other holder's tick expired it (its
         deadline passed) before the extension was written: move_held read it again and its transition out of the
         terminal `expired` raised TerminalState -- `land hold` died and no hold was in force. It now makes the hold."""
-        first = A.land_hold_set(self.st, 60, "first", "h0", A.epoch_now())
+        first = A.land_hold_set(self.st, 60, "first", "h0", self.st.clock())
         real = self.st.open_singleton
 
         def found_then_it_expires(*a, **k):
@@ -133,26 +133,26 @@ class LandHoldRaceTest(unittest.TestCase):
                 self.st.open_singleton = real
                 with self.st.db() as c:
                     c.execute("UPDATE items SET deadline=0 WHERE id=?", (got[0]["id"],))
-                A.land_hold(self.st, A.epoch_now())  # the other holder's tick: expired
+                A.land_hold(self.st, self.st.clock())  # the other holder's tick: expired
             return got
         self.st.open_singleton = found_then_it_expires
-        again = A.land_hold_set(self.st, 7200, "second", "h1", A.epoch_now())
+        again = A.land_hold_set(self.st, 7200, "second", "h1", self.st.clock())
         self.assertEqual(self.st.item("hold", first["id"])["state"], "expired")
         self.assertNotEqual(again["id"], first["id"])
         self.assertEqual([h["id"] for h in A.land_holds(self.st)], [again["id"]])
-        self.assertGreater(again["deadline"] - A.epoch_now(), 7000)
+        self.assertGreater(again["deadline"] - self.st.clock(), 7000)
 
     def test_a_release_whose_read_went_stale_releases_the_hold_in_force(self):
         """A hold extended (or given its expiry by its maker) between `land release`'s read and its write: the release's
         version is stale. It read again and released -- not swallowed StaleVersion, left the hold in force and said "no
         hold was in force" (review 2026-11-30)."""
-        it = A.land_hold_set(self.st, 3600, "first", "h0", A.epoch_now())
+        it = A.land_hold_set(self.st, 3600, "first", "h0", self.st.clock())
         real = A.land_holds
 
         def read_then_the_other_extends(st):
             got = real(st)
             A.land_holds = real
-            A.land_hold_set(self.st, 7200, "extended", "h1", A.epoch_now())
+            A.land_hold_set(self.st, 7200, "extended", "h1", self.st.clock())
             return got
         A.land_holds = read_then_the_other_extends
         self.addCleanup(setattr, A, "land_holds", real)
@@ -162,11 +162,11 @@ class LandHoldRaceTest(unittest.TestCase):
         self.assertEqual(self.st.item("hold", it["id"])["state"], "released")
 
     def test_an_expired_hold_is_no_hold_in_force(self):
-        it = A.land_hold_set(self.st, 60, "short", "me", A.epoch_now())
+        it = A.land_hold_set(self.st, 60, "short", "me", self.st.clock())
         self.st.update_item("hold", it["id"], it["version"], {})
         with self.st.db() as c:
             c.execute("UPDATE items SET deadline=0 WHERE id=?", (it["id"],))
-        again = A.land_hold_set(self.st, 3600, "again", "me", A.epoch_now())
+        again = A.land_hold_set(self.st, 3600, "again", "me", self.st.clock())
         self.assertNotEqual(again["id"], it["id"])
         self.assertEqual(self.st.item("hold", it["id"])["state"], "expired")
 

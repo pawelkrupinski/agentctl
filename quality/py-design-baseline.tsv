@@ -598,10 +598,6 @@ mixed	lib/agentctl/onmain.py:MainContainment.carrying	3
 mixed	lib/agentctl/onmain.py:MainContainment.contains	4
 mixed	lib/agentctl/onmain.py:contains	5
 mixed	lib/agentctl/onmain.py:last_fetch	3
-mixed	lib/agentctl/orphanbusy.py:live_lease_worktrees	4
-mixed	lib/agentctl/orphanbusy.py:worktrees_in_use	4
-mixed	lib/agentctl/orphanfollow.py:OrphanFollowUp._infra_retry	4
-mixed	lib/agentctl/orphanfollow.py:OrphanFollowUp.after_action	3
 mixed	lib/agentctl/orphanreleased.py:probe_orphan_landed	3
 mixed	lib/agentctl/orphans.py:orphan_candidates	5
 mixed	lib/agentctl/orphanspent.py:bg_live_turns	5
@@ -660,9 +656,7 @@ mixed	lib/agentctl/red.py:red_stop_holder	5
 mixed	lib/agentctl/red.py:write_red_stop	4
 mixed	lib/agentctl/redauthors.py:_by_worktree	6
 mixed	lib/agentctl/redauthors.py:red_authors	3
-mixed	lib/agentctl/redblockopen.py:open_block	3
 mixed	lib/agentctl/redclaim.py:red_claim	8
-mixed	lib/agentctl/redclaimone.py:claim_one	3
 mixed	lib/agentctl/redcli.py:red_cmd_auto	6
 mixed	lib/agentctl/redcrash.py:_crash_evidence	5
 mixed	lib/agentctl/redcrash.py:red_crash_cmd	3
@@ -674,9 +668,6 @@ mixed	lib/agentctl/redfixcheck.py:FixValues.record	4
 mixed	lib/agentctl/redfixcheck.py:fix_cache_put	3
 mixed	lib/agentctl/redfixcheck.py:fix_not_counted_tell	4
 mixed	lib/agentctl/redfixcheck.py:fix_reaches_red	4
-mixed	lib/agentctl/redfixes.py:_queue_facts	7
-mixed	lib/agentctl/redfixes.py:_recent_entry	3
-mixed	lib/agentctl/redfixes.py:red_fix_facts	7
 mixed	lib/agentctl/redfixread.py:JobReads.read_next	5
 mixed	lib/agentctl/redfixread.py:JobReads.walk	6
 mixed	lib/agentctl/redfixread.py:_job_steps_text	3
@@ -690,10 +681,6 @@ mixed	lib/agentctl/redprobe.py:cmd_red_probe	6
 mixed	lib/agentctl/redprobe.py:drift_overlay	6
 mixed	lib/agentctl/redprobe.py:probe_drift	3
 mixed	lib/agentctl/redrepos.py:red_family	7
-mixed	lib/agentctl/redretired.py:RetiredRun.why	5
-mixed	lib/agentctl/redretired.py:_retire_get	3
-mixed	lib/agentctl/redretired.py:red_run_retired	4
-mixed	lib/agentctl/redretired.py:retire_flows.read	4
 mixed	lib/agentctl/redrevert.py:red_revert	6
 mixed	lib/agentctl/redrootcheckout.py:unfileable_worktree	6
 mixed	lib/agentctl/redunkicked.py:convergence_relevant	5

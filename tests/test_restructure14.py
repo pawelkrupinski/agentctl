@@ -304,9 +304,8 @@ class RecoveryTickTest(unittest.TestCase):
     def build(self, case):
         r = case.rng
         case.fake("host_role", lambda rng: r.choice(["server", "sync"]))
-        case.put("epoch_now", lambda: NOW)
         case.put("print_error", lambda line: None)
-        case.fake("migrate_condition_files", lambda rng, st: raising(rng, 0.2, ["migrated x"], SystemExit))
+        case.fake("migrate_condition_files", lambda rng, st, now: raising(rng, 0.2, ["migrated x"], SystemExit))
         items = [an_open_condition(r, i) for i in range(r.randint(0, 4))]
         case.fake("run_probe", lambda rng, kind, args: StableResult(kind, rng.choice([A.Answer.YES, A.Answer.NO, A.Answer.UNKNOWN]), "d"))
         closed = case.recorded("close_condition", lambda rng, c, res, store=None: rng.choice([None, "RECOVERED " + c["key"]]))

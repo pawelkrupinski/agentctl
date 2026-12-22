@@ -3,7 +3,6 @@
 
 import os
 from typing import Any, Optional
-from agentctl.clock import epoch_now
 from agentctl.timefmt import parse_time, ts
 from agentctl.fixerknobs import knob_orphan_fixers, knob_orphan_idle
 from agentctl.orphanlands import orphan_land_entry
@@ -28,13 +27,13 @@ class OrphanFollowUp:
         o.rec["actions"].append({"at": ts(), "what": what})
         self.ledger.did += orphan_escalate(self.store, self.repo, o.wt, o.name, o.commits, o.key, o.rec, verdict, inbox=self.inbox)
 
-    def after_action(self, o: Orphan) -> None:
+    def after_action(self, o: Orphan, now: float) -> None:
         """Its action had its verdict: infra (submitted again), else, its time up, one fixer, then a person."""
         last_at = parse_time(o.rec["actions"][-1]["at"]).timestamp()
         after = self._verdict_since(o, last_at)
         if after is not None and orphan_infra(after):  # (3) infra, not the change: submitted again, never escalated
-            self._infra_retry(o, after, last_at)
-        elif epoch_now() - last_at >= knob_orphan_idle():  # its action had its time
+            self._infra_retry(o, after, last_at, now)
+        elif now - last_at >= knob_orphan_idle():  # its action had its time
             self._fixer_or_person(o, after if after is not None else o.verdict)
 
     def _verdict_since(self, o: Orphan, last_at: float) -> Optional[str]:
@@ -44,9 +43,9 @@ class OrphanFollowUp:
         msg = str(o.rec["actions"][-1].get("msg") or "")
         return msg if msg.startswith("not landed again:") else after
 
-    def _infra_retry(self, o: Orphan, after: str, last_at: float) -> None:
+    def _infra_retry(self, o: Orphan, after: str, last_at: float, now: float) -> None:
         n = int(o.rec.get("infra_retries") or 0)
-        if epoch_now() - last_at < ORPHAN_INFRA_BACKOFF[min(n, len(ORPHAN_INFRA_BACKOFF) - 1)]:
+        if now - last_at < ORPHAN_INFRA_BACKOFF[min(n, len(ORPHAN_INFRA_BACKOFF) - 1)]:
             return
         if not store_answers(self.store):
             if o.rec.get("infra_said") != after[:120]:
