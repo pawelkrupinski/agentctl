@@ -70,6 +70,7 @@ movies model (movies "Code quality ratchets" and "Coupling"), on the SHARED RATC
   (`lib/agentctl/ports.py`) from the composition root; `quality/design.py inbox_locators` refuses any module that imports
   the removed locator's names (`inbox_write`, `write_inbox_entry`, `wire_inbox_writer`, `_process_inbox`) or holds or
   imports a module-level InboxWriter cell -- ceiling 0, outside every baseline, no trailer or exemption admits one.
+- INTRODUCTIONS (v0.37.3): `quality/design-introductions.tsv` (`design-introductions` in `ratchets.tsv`) holds dated `scope <prefix>` rows: the push adding one freezes the findings the measure finds under the prefix at that commit, once (2026-12-22: python mixed following imports, `lib/agentctl/` and `devtools/`); the commit carries `Design:`.
 - A function is keyed `<file>:<function>` (the library's key), so moving it to another part starts a new row; a new part split off a big
   one starts its own `file-lines` / `fanout` / `cycle` rows. The quality and design rows are held for `lib/agentctl`, `quality/` and `devtools/` (the library's measures replace complexipy and radon, which `quality/tools.lock` still pins: unused, a follow-up to drop).
 - The tools are pinned with hashes in `quality/tools.lock` and installed by `quality/tools.py` into
