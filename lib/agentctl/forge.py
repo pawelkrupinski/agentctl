@@ -7,7 +7,7 @@ import os
 import re
 import urllib.parse
 import datetime
-from typing import Any, Callable, Sequence, cast
+from typing import Any, Callable, Mapping, Sequence, cast
 from agentctl.ports import Run
 from agentctl.statefile import read_record
 from agentctl.clock import wall_epoch
@@ -101,15 +101,16 @@ def _run_list_options(args: Any) -> Any:
 WORKFLOW_NAMES_TTL = 600
 
 
-def _workflow_name_index(flows: Any) -> Any:
+def _workflow_name_index(answer: Mapping[str, Any] | None) -> dict[int | str, str]:
+    """{workflow id: name, workflow path: name} of a workflows page's answer (None or without `workflows`: none)."""
+    flows = (answer or {}).get("workflows") or []
     return {k: w["name"] for w in flows if w.get("name") for k in (w.get("id"), w.get("path")) if k}
 
 
 def read_workflow_names(o_r: str, kept: dict[int | str, str]) -> dict[int | str, str]:
     """o_r's workflows page as {workflow id: name, workflow path: name}; `kept` when it cannot be read (said)."""
     try:
-        flows = (api(o_r, "GET", "actions/workflows", {"per_page": 100}) or {}).get("workflows") or []
-        return _workflow_name_index(flows)
+        return _workflow_name_index(api(o_r, "GET", "actions/workflows", {"per_page": 100}))
     except (Exception, SystemExit) as e:
         print_error(f"forge: could not read {o_r}'s workflows ({str(e)[:120]}): runs keep their run-names")
         return kept
@@ -142,32 +143,41 @@ class WorkflowNames:
 def _run_list_page(o_r: Any, path: str, opts: Any, params: dict[str, Any]) -> list[Any]:
     """One page of runs; a REST failure as gh's own words (a workflow file not on the default branch: its 404)."""
     try:
-        answer = api(o_r, "GET", path, params) or {}
+        answer = api(o_r, "GET", path, params)
     except ForgeHTTPError as e:
-        if "workflow" in opts and re.search(r"HTTP 404|Not Found", str(e)):
-            raise RuntimeError(f"gh run list: HTTP 404: workflow {opts['workflow']} not found on the default "
-                               f"branch (https://api.github.com/repos/{o_r}/{path})") from None
-        raise RuntimeError(f"gh run list: {e}") from None
-    batch: list[Any] = answer.get("workflow_runs") or []
-    return batch
+        raise _run_list_failure(e, o_r, path, opts) from None
+    return workflow_runs_of(answer)
 
 
-def _run_list_pages(o_r: Any, opts: Any) -> tuple[list[Any], bool]:
-    """(the runs of the pages read until opts' limit, whether they are everything that matched)."""
+def _run_list_failure(e: ForgeHTTPError, o_r: str, path: str, opts: dict[str, Any]) -> RuntimeError:
+    """A REST failure of a run list page as gh's own words (a workflow file not on the default branch: its 404)."""
+    if "workflow" in opts and re.search(r"HTTP 404|Not Found", str(e)):
+        return RuntimeError(f"gh run list: HTTP 404: workflow {opts['workflow']} not found on the default "
+                            f"branch (https://api.github.com/repos/{o_r}/{path})")
+    return RuntimeError(f"gh run list: {e}")
+
+
+def _run_list_request(opts: dict[str, Any]) -> tuple[str, dict[str, Any]]:
+    """(the REST path, the filters) of a `run list`'s pages."""
     path = (f"actions/workflows/{urllib.parse.quote(opts['workflow'], safe='')}/runs" if "workflow" in opts
             else "actions/runs")
     params = {"exclude_pull_requests": "true"}
     params.update({k: opts[k] for k in ("branch", "status") if k in opts})
+    return path, params
+
+
+def _run_list_pages(o_r: Any, opts: Any) -> tuple[list[Any], bool]:
+    """(the runs of the pages read until opts' limit, whether they are everything that matched)."""
+    path, params = _run_list_request(opts)
+    per = min(100, opts["limit"])
     runs: list[Any] = []
-    page = 1
-    while len(runs) < opts["limit"]:
-        per = min(100, opts["limit"])
+    page, last = 1, False
+    while not last and len(runs) < opts["limit"]:
         batch = _run_list_page(o_r, path, opts, dict(params, per_page=per, page=page))
         runs += batch
-        if len(batch) < per:
-            return runs, len(runs) <= opts["limit"]
+        last = len(batch) < per  # a short page is the last one
         page += 1
-    return runs, False
+    return runs, last and len(runs) <= opts["limit"]
 
 
 def _run_list_shaped(r: Any, fields: list[str], names: Any) -> Any:
@@ -229,10 +239,14 @@ def forge_status_index_caught_up(o_r: str, created_at: Any) -> bool:
     if created is None:
         return True
     try:
-        runs = (api(o_r, "GET", "actions/runs", {"status": "completed", "per_page": STATUS_INDEX_PROBE}) or {}) \
-            .get("workflow_runs") or []
+        runs = workflow_runs_of(api(o_r, "GET", "actions/runs", {"status": "completed", "per_page": STATUS_INDEX_PROBE}))
     except (Exception, SystemExit):
         return False
+    return index_past(created, runs)
+
+
+def index_past(created: float, runs: Sequence[Run]) -> bool:
+    """Some listed run was updated at or after `created`."""
     return any((iso_epoch(r.get("updated_at")) or 0) >= created for r in runs)
 
 
@@ -254,23 +268,43 @@ def forge_actions_runs(o_r: str, workflow: str | None = None, run_number: int | 
     when GitHub's page held every match."""
     path = f"actions/workflows/{urllib.parse.quote(workflow, safe='')}/runs" if workflow else "actions/runs"
     per = 100 if run_number is not None else min(int(limit), 100)
-    raw = (api(o_r, "GET", path, {"per_page": per}) or {}).get("workflow_runs") or []
+    raw = workflow_runs_of(api(o_r, "GET", path, {"per_page": per}))
+    return _runs_listed(raw, per, run_number, int(limit))
+
+
+def _runs_listed(raw: list[Run], per: int, run_number: int | str | None, limit: int) -> RunList:
+    """The newest `limit` of a page's runs (run_record), those of one run number when asked (GitHub filters runs by no
+    number: the newest 100, matched here); complete when the page was short and held no more than `limit` matches."""
     runs = [run_record(r) for r in raw]
-    if run_number is not None:  # GitHub filters runs by no number: the newest 100, matched here
+    if run_number is not None:
         runs = [r for r in runs if str(r["run_number"]) == str(run_number)]
-    out = RunList(runs[:int(limit)])
-    out.complete = len(raw) < per and len(runs) <= int(limit)
+    out = RunList(runs[:limit])
+    out.complete = len(raw) < per and len(runs) <= limit
     return out
+
+
+def workflow_runs_of(answer: Mapping[str, Any] | None) -> list[Run]:
+    """The runs of a REST runs page's answer (None, or one without `workflow_runs`: none)."""
+    runs: list[Run] = (answer or {}).get("workflow_runs") or []
+    return runs
+
+
+def runs_at_tip(runs: Sequence[Run], branch: str, head_sha: str) -> list[Run]:
+    """The runs on `branch` (as a name or a ref) at `head_sha`, in the order given."""
+    return [r for r in runs if r.get("head_sha") == head_sha and r.get("head_branch") in (branch, f"refs/heads/{branch}")]
 
 
 def forge_find_run(o_r: str, workflow: str, branch: str, head_sha: str) -> Run | None:
     """The newest run of workflow file `workflow` on `branch` at `head_sha` (run_record), found by GitHub's own filters
     -- never a scan of the newest N, which a busy repo pushes it out of -- or None when GitHub has none."""
     path = f"actions/workflows/{urllib.parse.quote(workflow, safe='')}/runs"
-    raw = (api(o_r, "GET", path, {"branch": branch, "head_sha": head_sha, "per_page": 10}) or {}).get("workflow_runs") or []
-    hits = [run_record(r) for r in raw if r.get("head_sha") == head_sha
-            and r.get("head_branch") in (branch, f"refs/heads/{branch}")]
-    return max(hits, key=lambda r: int(r.get("id") or 0)) if hits else None
+    answer = api(o_r, "GET", path, {"branch": branch, "head_sha": head_sha, "per_page": 10})
+    return newest_run([run_record(r) for r in runs_at_tip(workflow_runs_of(answer), branch, head_sha)])
+
+
+def newest_run(runs: Sequence[Run]) -> Run | None:
+    """The run with the highest id, None for none."""
+    return max(runs, key=lambda r: int(r.get("id") or 0)) if runs else None
 
 
 def forge_actions_run(o_r: str, rid: int | str) -> Run:
@@ -341,10 +375,22 @@ RUNNERS_PAGE_MAX_AGE = 5 * 60  # ci-runners-page reads GitHub's runners and jobs
 def runner_queue(now_: float | None = None) -> dict[str, Any] | None:
     """ci-runners-page's last good read of ci-runner (`running` tasks per runner, `waiting_jobs` per label, each runner's
     `limits`), or None when it is missing or older than RUNNERS_PAGE_MAX_AGE."""
-    path = knob_runners_page_cache() or f"{HOME}/.cache/ci-runners-page/last-good.json"
-    q = read_record(path)
-    try:  # the runners page's stamp is another process's wall time: now_, else the wall
-        fresh = (now_ if now_ is not None else wall_epoch()) - float(q["ok"]) <= RUNNERS_PAGE_MAX_AGE
+    # the runners page's stamp is another process's wall time: now_, else the wall
+    return fresh_runner_queue(read_record(runners_page_path(knob_runners_page_cache())), wall_epoch() if now_ is None else now_)
+
+
+def runners_page_path(configured: str | None) -> str:
+    """Where the runners page keeps its last good read: the configured file, else the page's own cache."""
+    return configured or f"{HOME}/.cache/ci-runners-page/last-good.json"
+
+
+def fresh_runner_queue(q: dict[str, Any] | None, now: float) -> dict[str, Any] | None:
+    """The page's record `q` when its `ok` stamp is at most RUNNERS_PAGE_MAX_AGE before `now`; None when older, unstamped
+    or unreadable."""
+    if q is None:
+        return None
+    try:
+        fresh = now - float(q["ok"]) <= RUNNERS_PAGE_MAX_AGE
     except (OSError, ValueError, KeyError, TypeError):
         return None
     return q if fresh else None
@@ -385,6 +431,11 @@ def run_id_of_number(o_r: str, n: int | str) -> int | None:
         runs = forge_actions_runs(o_r, run_number=n, limit=5)
     except (Exception, SystemExit):
         return None
+    return run_id_numbered(runs, n)
+
+
+def run_id_numbered(runs: Sequence[Run], n: int | str) -> int | None:
+    """The id of the first run whose run number is n, or None."""
     hit = next((x for x in runs if str(x.get("run_number")) == str(n)), None)
     return cast("int | None", hit and hit.get("id"))
 

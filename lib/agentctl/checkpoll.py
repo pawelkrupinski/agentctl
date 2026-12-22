@@ -1,13 +1,13 @@
 # agentctl, part `checkpoll`: the remote check's poll of the forge: the run found, its jobs and progress, a ghost run, the verdict by jobs or by conclusion (remote_poll, remote_check_polled)
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
-from typing import Any
+from typing import Any, Collection, Mapping, Sequence
 from agentctl.storeknobs import knob_remote_ghost
 from agentctl.core import print_error
 from agentctl.classify import GHOST_RUN_MARK
 from agentctl.procs import Terminated
 from agentctl.forgeapi import api
-from agentctl.forge import forge_actions_run, forge_actions_runs, forge_find_run, forge_status_index_caught_up
+from agentctl.forge import forge_actions_run, forge_actions_runs, forge_find_run, forge_status_index_caught_up, runs_at_tip, workflow_runs_of
 from agentctl.joblog import fetch_failed_log, job_log_lines, relevant_lines, runner_lost_notes
 from agentctl.checkrunjobs import JOB_FAILED, REMOTE_WORKFLOW, jobs_verdict, remote_progress, remote_read_bounds, verdict_jobs
 from agentctl.checksummary import save_remote
@@ -21,9 +21,8 @@ def _status_lists(o_r: Any, status: Any, rid: Any) -> Any:
     """True: GitHub's listing of runs in this status names rid; False: it does not (paged to its end); None: more pages
     than REMOTE_LISTED_PAGES, so absent from what was read proves nothing (never a ghost)."""
     for page in range(1, REMOTE_LISTED_PAGES + 1):
-        runs = (api(o_r, "GET", "actions/runs", {"status": status, "per_page": 100, "page": page}) or {}) \
-            .get("workflow_runs") or []
-        if any(str(r.get("id")) == str(rid) for r in runs):
+        runs = workflow_runs_of(api(o_r, "GET", "actions/runs", {"status": status, "per_page": 100, "page": page}))
+        if names_run(runs, rid):
             return True
         if len(runs) < 100:
             return False
@@ -40,7 +39,16 @@ def _newest_page_open(o_r: Any, rid: Any) -> bool:
     index lags (2026-12-02: over an hour, the completed and queued listings each on their own lag); the runner scheduler
     reads it too (movies ded52bacc4)."""
     # listing: the newest 100 only; a run absent from it falls to the status listings above, never a ghost by itself
-    runs = (api(o_r, "GET", "actions/runs", {"per_page": 100}) or {}).get("workflow_runs") or []
+    return names_open_run(workflow_runs_of(api(o_r, "GET", "actions/runs", {"per_page": 100})), rid)
+
+
+def names_run(runs: Sequence[dict[str, Any]], rid: object) -> bool:
+    """Some run of the page is run rid."""
+    return any(str(r.get("id")) == str(rid) for r in runs)
+
+
+def names_open_run(runs: Sequence[dict[str, Any]], rid: object) -> bool:
+    """Some run of the page is run rid and not completed."""
     return any(str(r.get("id")) == str(rid) and r.get("status") != "completed" for r in runs)
 
 
@@ -116,16 +124,22 @@ def remote_poll(o_r: str, rem: dict[str, Any], now: float) -> dict[str, Any]:
 def remote_run_jobs(o_r: str, run: Any) -> list[dict[str, Any]]:
     """The run's jobs; none when the forge cannot list them (the verdict stands without its rows)."""
     try:
-        return (api(o_r, "GET", f"actions/runs/{run}/jobs", {"per_page": 100}) or {}).get("jobs") or []
+        return jobs_of(api(o_r, "GET", f"actions/runs/{run}/jobs", {"per_page": 100}))
     except Exception:
         return []
+
+
+def jobs_of(answer: Mapping[str, Any] | None) -> list[dict[str, Any]]:
+    """The jobs of a run's jobs page (None, or an answer without `jobs`: none)."""
+    jobs: list[dict[str, Any]] = (answer or {}).get("jobs") or []
+    return jobs
 
 
 def remote_progressed(o_r: str, rem: Any, status: Any, run: Any, now: float) -> tuple[dict[str, Any], list[dict[str, Any]]]:
     """(the record with the progress of a run still going, its jobs): the jobs are the progress mark and the verdict."""
     jobs = []
     if status in ("queued", "running", "waiting", "in_progress"):
-        jobs = (api(o_r, "GET", f"actions/runs/{rem['run']}/jobs", {"per_page": 100}) or {}).get("jobs") or []
+        jobs = jobs_of(api(o_r, "GET", f"actions/runs/{rem['run']}/jobs", {"per_page": 100}))
         if rem.get("job_bounds") is None:
             rem["job_bounds"] = remote_read_bounds(o_r, rem["tip"])
         rem = remote_progress(rem, run, jobs, now, rem["job_bounds"])
@@ -142,53 +156,97 @@ def remote_run_found(o_r: str, rem: Any) -> Any:
         return hit
     # a forge whose runs API ignores the filters: the newest 50, as before, as a floor
     # listing: the floor only; not found in it is "not started yet", bounded by REMOTE_START, never "none"
-    return next((x for x in forge_actions_runs(o_r, workflow=REMOTE_WORKFLOW, limit=50)
-                 if x.get("head_sha") == rem["tip"]
-                 and x.get("head_branch") in (rem["branch"], f"refs/heads/{rem['branch']}")), None)
+    at_tip = runs_at_tip(forge_actions_runs(o_r, workflow=REMOTE_WORKFLOW, limit=50), rem["branch"], rem["tip"])
+    return at_tip[0] if at_tip else None
 
 
 def remote_decided_by_jobs(o_r: str, rem: Any, run: Any, name: str, jobs: Any, now: float) -> Any:
     """The record with the verdict its verdict jobs give while the run still runs (and what it did not wait for), or as
     it was when they have not decided."""
-    if rem.get("verdict_jobs") is None or rem.get("verdict_expect") is None:
-        rem["verdict_jobs"], rem["verdict_expect"] = verdict_jobs(o_r, rem["tip"])
-    if not rem["verdict_jobs"]:
+    if verdict_jobs_unread(rem):
+        read_verdict_jobs(o_r, rem)
+    decision = jobs_decision(rem, jobs)
+    if not decision:
         return rem
-    verdict, failed, going = jobs_verdict(jobs, rem["verdict_jobs"], rem["verdict_expect"])
-    if verdict is None:
-        return rem
+    verdict, failed, going = decision
     rem["status"], rem["decided_at"] = verdict, now
-    rest = f"; not waited for: {', '.join(j.get('name', '?') for j in going)}" if going else ""
-    if verdict == "success":
-        rem["out"] = f"{name}: success (its verdict jobs: {', '.join(rem['verdict_jobs'])}{rest})"
-    else:
-        out = [f"{name} failed: {run.get('html_url')}"]
-        for j in failed:
-            logged = job_log_lines(o_r, rem["run"], {**j, "databaseId": j.get("id")}, 25)
-            out += [f"-- {j.get('name', '?')}"] + (logged or runner_lost_notes(o_r, [j]))
-        rem["out"] = "\n".join(out)
+    logs = [failed_job_lines(o_r, rem["run"], j) for j in failed]
+    rem["out"] = jobs_out(name, verdict, run.get("html_url"), rem["verdict_jobs"], going, logs)
     return rem
+
+
+def verdict_jobs_unread(rem: dict[str, Any]) -> bool:
+    """The record has not read the workflow's verdict jobs (or what they expect) yet."""
+    return rem.get("verdict_jobs") is None or rem.get("verdict_expect") is None
+
+
+def read_verdict_jobs(o_r: str, rem: dict[str, Any]) -> None:
+    """Keep on the record the workflow's verdict jobs and what it expects of them."""
+    rem["verdict_jobs"], rem["verdict_expect"] = verdict_jobs(o_r, rem["tip"])
+
+
+def jobs_decision(rem: dict[str, Any], jobs: list[dict[str, Any]]) -> tuple[str, list[dict[str, Any]], list[dict[str, Any]]] | None:
+    """(verdict, failed jobs, jobs not waited for) once the record's verdict jobs decide the run, else None (no verdict
+    jobs, or undecided)."""
+    if not rem["verdict_jobs"]:
+        return None
+    verdict, failed, going = jobs_verdict(jobs, rem["verdict_jobs"], rem["verdict_expect"])
+    return None if verdict is None else (verdict, failed, going)
+
+
+def failed_job_lines(o_r: str, run: int | str, job: dict[str, Any]) -> list[str]:
+    """A failed job's heading and its log's relevant lines, else (a runner lost, no log stored) GitHub's annotation."""
+    logged = job_log_lines(o_r, run, {**job, "databaseId": job.get("id")}, 25)
+    return [f"-- {job.get('name', '?')}"] + (logged or runner_lost_notes(o_r, [job]))
+
+
+def jobs_out(name: str, verdict: str, html_url: object, verdict_jobs_: Sequence[str], going: list[dict[str, Any]], logs: list[list[str]]) -> str:
+    """The text of a verdict the verdict jobs gave: success naming the jobs (and those not waited for), or the failure
+    with the failed jobs' lines."""
+    if verdict == "success":
+        rest = f"; not waited for: {', '.join(j.get('name', '?') for j in going)}" if going else ""
+        return f"{name}: success (its verdict jobs: {', '.join(verdict_jobs_)}{rest})"
+    return "\n".join([f"{name} failed: {html_url}"] + [line for job in logs for line in job])
 
 
 def remote_decided_by_run(o_r: str, rem: Any, run: Any, name: str, status: Any, now: float, jobs: Any = ()) -> None:
     """Record the verdict of a finished run (its conclusion) on rem, with a failed run's relevant log lines -- and, for a
     failed job that stored no log (its runner was lost), GitHub's annotation saying so."""
     rem["status"], rem["decided_at"] = status, now
-    if status == "success":
-        rem["out"] = f"{name}: success"
-    elif status == "failure":
-        out = [f"{name} failed: {run.get('html_url')}"]
-        logged: set[str] = set()
-        try:
-            for job, ls in relevant_lines(fetch_failed_log(o_r, rem["run"]), 25).items():
-                out += [f"-- {job}"] + ls
-                logged.add(job)
-        except Exception as ex:
-            out.append(f"(its failed log could not be read: {str(ex)[:120]})")
-        out += runner_lost_notes(o_r, [j for j in jobs if j.get("conclusion") in JOB_FAILED and j.get("name") not in logged])
-        rem["out"] = "\n".join(out)
+    if status == "failure":
+        lines, unreadable = failed_log_lines(o_r, rem["run"])
+        lost = runner_lost_notes(o_r, unlogged_failed_jobs(jobs, lines))
+        rem["out"] = failed_run_out(name, run.get("html_url"), lines, unreadable, lost)
     else:
-        rem["out"] = f"{REMOTE_WORKFLOW} run {rem['run']} {status}"
+        rem["out"] = finished_run_out(name, rem["run"], status)
+
+
+def failed_log_lines(o_r: str, run: int | str) -> tuple[dict[str, list[str]], str]:
+    """(the failed log's relevant lines by job, ""), else ({}, a note saying the log could not be read)."""
+    try:
+        return relevant_lines(fetch_failed_log(o_r, run), 25), ""
+    except Exception as ex:
+        return {}, f"(its failed log could not be read: {str(ex)[:120]})"
+
+
+def unlogged_failed_jobs(jobs: Sequence[dict[str, Any]], logged: Collection[str]) -> list[dict[str, Any]]:
+    """The failed jobs whose name no log lines came back for."""
+    return [j for j in jobs if j.get("conclusion") in JOB_FAILED and j.get("name") not in logged]
+
+
+def failed_run_out(name: str, html_url: object, lines: dict[str, list[str]], unreadable: str, lost: list[str]) -> str:
+    """A failed run's text: its link, each job's relevant lines (or the note that the log was unreadable), the lost runners' notes."""
+    out = [f"{name} failed: {html_url}"]
+    for job, ls in lines.items():
+        out += [f"-- {job}"] + ls
+    if unreadable:
+        out.append(unreadable)
+    return "\n".join(out + lost)
+
+
+def finished_run_out(name: str, run: object, status: str) -> str:
+    """The text of a run that ended other than failed: its success, or its status."""
+    return f"{name}: success" if status == "success" else f"{REMOTE_WORKFLOW} run {run} {status}"
 
 
 def remote_check_polled(o_r: str, e: Any, rem: Any, clock: Any, st: Any, d: str | None, notice: Any = None) -> Any:

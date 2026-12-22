@@ -131,21 +131,42 @@ def vault_token(o_r: Any, why: Any) -> Any:
     foreground run (it would prompt), no `secrets` command, a keychain prompt nobody answered, a locked vault. A token
     read re-seeds the processor (it held none: asked just before)."""
     sec = secrets_bin()
-    if not interactive_foreground():
-        return "", why + "; not an interactive foreground run, so `secrets` is not tried (it would prompt)"
-    if not sec:
-        return "", why + "; no `secrets` command found"
+    interactive = interactive_foreground()
+    refusal = vault_refusal(interactive, sec, why)
+    if refusal:
+        return "", refusal
+    namespace, key = token_vault_key(o_r)
     try:
-        r = run_cmd([sec, "get", *token_vault_key(o_r)], timeout=120)  # a keychain prompt loop: bounded
-        tok = r.stdout.strip() if r.returncode == 0 else ""
-        if r.returncode == 124:
-            why += "; `secrets get` did not answer in 120 s (a keychain prompt nobody answered?)"
+        r = run_cmd([str(sec), "get", namespace, key], timeout=120)  # a keychain prompt loop: bounded
+        tok, why = vault_answer(r.returncode, r.stdout, why, namespace)
     except OSError as e:
-        tok, why = "", why + f"; secrets: {e.strerror}"
-    if not tok:
-        return tok, why + "; the vault is locked for this process (its session ended, or `! secrets unlock " + token_vault_key(o_r)[0] + "`)"
-    seed_processor(tok)
+        tok, why = "", vault_locked(why + f"; secrets: {e.strerror}", namespace)
+    if tok:
+        seed_processor(tok)
     return tok, why
+
+
+def vault_refusal(interactive: bool, sec: str | None, why: str) -> str | None:
+    """`why` with the reason `secrets` is not tried: not an interactive foreground run, or no `secrets` command; None when it may run."""
+    if not interactive:
+        return why + "; not an interactive foreground run, so `secrets` is not tried (it would prompt)"
+    if not sec:
+        return why + "; no `secrets` command found"
+    return None
+
+
+def vault_answer(returncode: int, stdout: str, why: str, namespace: str) -> tuple[str, str]:
+    """(the token `secrets get` printed, `why` extended by what it answered): its stdout on exit 0 else "" (and, on a
+    timeout's 124, the unanswered prompt; with no token, the locked vault)."""
+    tok = stdout.strip() if returncode == 0 else ""
+    if returncode == 124:
+        why += "; `secrets get` did not answer in 120 s (a keychain prompt nobody answered?)"
+    return tok, why if tok else vault_locked(why, namespace)
+
+
+def vault_locked(why: str, namespace: str) -> str:
+    """`why` and the vault's being locked for this process."""
+    return why + "; the vault is locked for this process (its session ended, or `! secrets unlock " + namespace + "`)"
 
 
 def fetch_token(o_r: Any, ns: Any) -> Any:
@@ -250,7 +271,18 @@ def vault_vl_token() -> str | None:
     """The vault's movies AGENTCTL_VL_TOKEN, only where `secrets` may run (an interactive or agent-session command: it can
     prompt) and never through argv; None otherwise."""
     binary = secrets_bin()
-    if not binary or not interactive_foreground():
+    interactive = interactive_foreground()
+    if not secrets_runnable(interactive, binary):
         return None
-    r = run_cmd([binary, "get", "movies", "AGENTCTL_VL_TOKEN"], timeout=20)
-    return str(r.stdout) if r.returncode == 0 else None
+    r = run_cmd([str(binary), "get", "movies", "AGENTCTL_VL_TOKEN"], timeout=20)
+    return vault_vl_answer(r.returncode, r.stdout)
+
+
+def secrets_runnable(interactive: bool, binary: str | None) -> bool:
+    """`secrets` may run: an interactive foreground run that found the command."""
+    return bool(interactive and binary)
+
+
+def vault_vl_answer(returncode: int, stdout: str) -> str | None:
+    """The token `secrets get` printed (None when it failed)."""
+    return str(stdout) if returncode == 0 else None

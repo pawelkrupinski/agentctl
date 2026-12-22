@@ -33,10 +33,14 @@ CI_FIELDS = ("kind, repo, workflow, run_id, run_number, run_attempt, sha, event,
 
 def stats_url():
     """Where the records go: $AGENTCTL_STATS_URL ('off' disables), else victoria-logs-ci on ci-runner; None elsewhere."""
-    u = knob_stats_url()
-    if u:
-        return None if u == "off" else u.rstrip("/")
-    return STATS_URL_SERVER if host_role() == "server" else None
+    return stats_destination(knob_stats_url(), host_role())
+
+
+def stats_destination(configured: str | None, role: str) -> str | None:
+    """The configured url ('off': none), else victoria-logs-ci for the server role, none elsewhere."""
+    if configured:
+        return None if configured == "off" else configured.rstrip("/")
+    return STATS_URL_SERVER if role == "server" else None
 
 
 def stats_post(url: str, records: Iterable[dict[str, Any]]):
@@ -52,15 +56,26 @@ def stats_post(url: str, records: Iterable[dict[str, Any]]):
 
 def stats_query(url: str, query: str, start: float | None = None, end: float | None = None, limit: int = 5000) -> list[dict[str, Any]]:
     """A LogsQL query's rows (dicts); raises on a failure."""
-    import urllib.parse, urllib.request
+    import urllib.request
+    req = urllib.request.Request(f"{url}/select/logsql/query", data=logsql_form(query, start, end, limit), method="POST")
+    with urllib.request.urlopen(req, timeout=30) as r:
+        return logsql_rows(r.read().decode())
+
+
+def logsql_form(query: str, start: float | None, end: float | None, limit: int) -> bytes:
+    """The POST body of a LogsQL query: its text, row limit and, when given, its time window."""
+    import urllib.parse
     form = {"query": query, "limit": str(limit)}
     if start is not None:
         form["start"] = iso_at(start)
     if end is not None:
         form["end"] = iso_at(end)
-    req = urllib.request.Request(f"{url}/select/logsql/query", data=urllib.parse.urlencode(form).encode(), method="POST")
-    with urllib.request.urlopen(req, timeout=30) as r:
-        return [json.loads(line) for line in r.read().decode().splitlines() if line.strip()]
+    return urllib.parse.urlencode(form).encode()
+
+
+def logsql_rows(text: str) -> list[dict[str, Any]]:
+    """The rows (dicts) of a LogsQL answer: one JSON object per non-blank line."""
+    return [json.loads(line) for line in text.splitlines() if line.strip()]
 
 
 # ---------------------------------------------------------------- the pass (the reconciler's `stats` step)
@@ -80,11 +95,24 @@ def _change_range(entry: Any, d: Any) -> Any:
 
 def change_paths(repo: Any, entry: Any, d: Any) -> Any:
     """The change's files, from the clone (its base..tip); None when its commits are not here."""
-    base, tip = _change_range(entry, d)
-    if not (repo and base and tip and os.path.isdir(repo)):
+    span = diffable_range(repo, entry, d)
+    if not span:
         return None
-    r = git(repo, "diff", "--name-only", base, tip, check=False)
-    return [p for p in r.stdout.splitlines() if p] if getattr(r, "returncode", 1) == 0 else None
+    if not os.path.isdir(repo):
+        return None
+    r = git(repo, "diff", "--name-only", *span, check=False)
+    return diff_names(getattr(r, "returncode", 1), r.stdout)
+
+
+def diffable_range(repo: str | None, entry: dict[str, Any], d: dict[str, Any]) -> tuple[str, str] | None:
+    """(base, tip) of the change when a clone and both commits are named, else None."""
+    base, tip = _change_range(entry, d)
+    return (base, tip) if repo and base and tip else None
+
+
+def diff_names(returncode: int, stdout: str) -> list[str] | None:
+    """The file names `git diff --name-only` printed; None when git failed."""
+    return [p for p in stdout.splitlines() if p] if returncode == 0 else None
 
 
 def check_runs_of(url: str, change_id: str, around: tuple[float, float]) -> list[dict[str, Any]]:
@@ -93,7 +121,12 @@ def check_runs_of(url: str, change_id: str, around: tuple[float, float]) -> list
         return []
     rows = stats_query(url, f'source:ci workflow_file:="precommit-check.yml" (kind:run OR kind:job) '
                             f'branch:~"{change_id}$" | fields {CI_FIELDS}', start=around[0] - 3600, end=around[1] + 3 * 3600)
-    runs = {}
+    return check_runs_from(rows)
+
+
+def check_runs_from(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """The precommit-check runs of the collector's rows: each run row's stamps and its job rows, by run id."""
+    runs: dict[str, dict[str, Any]] = {}
     for r in rows:
         x = runs.setdefault(str(r.get("run_id")), {"run_id": r.get("run_id"), "jobs": []})
         if r.get("kind") == "run":
@@ -256,17 +289,14 @@ class _GatePass:
         except Exception as ex:
             print_error(f"stats: the gate runs could not be read ({str(ex)[:160]})")
             return None
-        rows = [{**r, "run_name": r.get("workflow"), "workflow": gate_files[r["workflow_file"]]} for r in rows
-                if r.get("repo") == STATS_GATE_REPO and r.get("workflow_file") in gate_files]
-        return sorted(rows, key=lambda r: stat_number(r.get("end")) or 0)
+        return gate_rows(rows, gate_files)
 
     def record(self, run: Any, rid: str) -> bool:
         """Posts and notes the record of one run; False (said on stderr) when its jobs or the post failed."""
         try:
             jobs = stats_query(self.url, f'source:ci kind:job run_id:"{run.get("run_id")}" | fields {CI_FIELDS}',
                                start=self.lo - 86400, end=self.hi + 86400)
-            jobs = [j for j in jobs if str(j.get("run_attempt") or 1) == str(run.get("run_attempt") or 1)]
-            rec = gate_run_record(run, jobs, self.t, self.since)
+            rec = gate_run_record(run, jobs_of_attempt(jobs, run), self.t, self.since)
             stats_post(self.url, [rec])
         except Exception as ex:
             print_error(f"stats: gate run {rid} not recorded ({str(ex)[:160]}): the next pass tries again")
@@ -274,6 +304,18 @@ class _GatePass:
         self.st.meta_set(f"stats:gate_run:{rid}", self.t)
         stats_echo([rec], self.out)
         return True
+
+
+def jobs_of_attempt(jobs: list[dict[str, Any]], run: dict[str, Any]) -> list[dict[str, Any]]:
+    """The jobs of the same attempt as `run` (a row without an attempt is the first)."""
+    return [j for j in jobs if str(j.get("run_attempt") or 1) == str(run.get("run_attempt") or 1)]
+
+
+def gate_rows(rows: list[dict[str, Any]], gate_files: dict[str, str]) -> list[dict[str, Any]]:
+    """The collector's gate-workflow rows, each named by its gate workflow (its own name kept as run_name), oldest first."""
+    named = [{**r, "run_name": r.get("workflow"), "workflow": gate_files[r["workflow_file"]]} for r in rows
+             if r.get("repo") == STATS_GATE_REPO and r.get("workflow_file") in gate_files]
+    return sorted(named, key=lambda r: stat_number(r.get("end")) or 0)
 
 
 def gate_runs_pass(st: StatsStore, url: str, t: float, since: float, cap: int, out: TextIO | None = None):
