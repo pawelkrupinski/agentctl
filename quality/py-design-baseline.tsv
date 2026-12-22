@@ -292,7 +292,6 @@ effect	lib/agentctl/worktrees.py:files	8
 effect	quality/tools.py	1
 effect	quality/tools.py:files	6
 effect	quality/tools.py:network	1
-state	lib/agentctl/allowedpaths.py	1
 state	lib/agentctl/clock.py	1
 state	lib/agentctl/core.py	1
 state	lib/agentctl/forge.py	1
