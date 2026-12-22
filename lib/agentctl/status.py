@@ -5,7 +5,6 @@ from typing import Any, Callable, Collection, Sequence
 import threading
 import time
 from agentctl.caches import StatusMemos
-from agentctl.clock import epoch_now
 from agentctl.watchknobs import knob_status_bound
 from agentctl.core import HOME, SHORT
 from agentctl.cistate import state_read
@@ -14,13 +13,14 @@ from agentctl.statussections import status_section_sources
 from agentctl.remotestore import RemoteStore
 from agentctl.statusmachine import status_dispatcher
 from agentctl.statusstore import StatusStore, open_status_store, status_error, status_store_failed
+from agentctl.ports import TimeSource
 
 
 STATUS_CACHE = 5                # s an assembled status is served again
 
 
 def status_sources(sources: Sequence[tuple[str, Callable[[], object], float]], bound: float, memos: StatusMemos,
-                   keep: bool = False):
+                   clock: TimeSource, keep: bool = False):
     """({name: what fn returned, or {"error": ...}}, {"stale": {name: why}, "took": {name: s}}): every (name, fn, factor)
     in a daemon thread of its own, joined against one deadline (bound * factor s each). keep (the server's): a source
     still reading then shows its LAST finished read, `stale` saying since when, and its read goes on in the background
@@ -31,7 +31,7 @@ def status_sources(sources: Sequence[tuple[str, Callable[[], object], float]], b
     for name, fn, factor in sources:
         th = memos.reading.get(name) if keep else None
         if not (th and th.is_alive()):
-            th = threading.Thread(target=status_read, args=(name, fn, out, keep, memos.last), daemon=True,
+            th = threading.Thread(target=status_read, args=(name, fn, out, keep, memos.last, clock), daemon=True,
                                   name=f"status:{name}")
             th.start()
             if keep:
@@ -42,14 +42,14 @@ def status_sources(sources: Sequence[tuple[str, Callable[[], object], float]], b
     return status_answers(threads, out, keep, memos.last)
 
 
-def status_read(name: Any, fn: Any, out: Any, keep: Any, last: dict[str, Any]) -> Any:
+def status_read(name: Any, fn: Any, out: Any, keep: Any, last: dict[str, Any], clock: TimeSource) -> Any:
     """One source read in its thread: its answer (or its error) and how long it took, into out (and, keep, the last)."""
     t0 = time.monotonic()  # wall: how long the read really took
     try:
         v = fn()
     except (Exception, SystemExit) as e:
         v = status_error(e)
-    out[name] = (epoch_now(), v, round(time.monotonic() - t0, 2))  # wall: as above
+    out[name] = (clock.time(), v, round(time.monotonic() - t0, 2))  # wall: as above
     if keep:
         last[name] = out[name]
 
@@ -84,22 +84,22 @@ def status_store_probe(st: StatusStore, t: float) -> dict[str, Any]:
 
 
 def status_data(store: StatusStore | None, now_: float, bound: float | None = None, keep: bool = False,
-                only: Collection[str] | None = None, *, machine: MachineProbe, memos: StatusMemos) -> dict[str, Any]:
+                only: Collection[str] | None = None, *, machine: MachineProbe, memos: StatusMemos, clock: TimeSource) -> dict[str, Any]:
     """THE STATUS MODEL (/api/status): every section from its own bounded source; a failing one is {"error": ...} in
     its place. only: just these sections (a renderer's). memos: the status reads' memory (StatusMemos)."""
     t = now_
     b = bound if bound is not None else knob_status_bound()
     d = state_read()
     repo = (d.get("ci") or {}).get("repo") or SHORT["movies"]
-    st, st_err = open_status_store(store, only)
+    st, st_err = open_status_store(store, only, clock)
 
     def need():
         if st is None:
             raise RuntimeError((st_err or {}).get("error"))
         return st
-    sources = status_section_sources(t, repo, need, memos, store_probe=status_store_probe,
+    sources = status_section_sources(t, repo, need, memos, clock.time, store_probe=status_store_probe,
                                        dispatcher=lambda st, now: status_dispatcher(st, now, machine, memos.blocker))
-    res, meta = status_sources(tuple(x for x in sources if not only or x[0] in only), b, memos, keep=keep)
+    res, meta = status_sources(tuple(x for x in sources if not only or x[0] in only), b, memos, clock, keep=keep)
     res["store"] = status_store_failed(res.get("store", {}))
     return {"at": t, "repo": repo, "home": HOME, **res, **meta}
 
@@ -107,13 +107,14 @@ def status_data(store: StatusStore | None, now_: float, bound: float | None = No
 _status_cache_lock = threading.Lock()
 
 
-def status_cached(machine: MachineProbe, memos: StatusMemos) -> dict[str, Any]:
+def status_cached(machine: MachineProbe, memos: StatusMemos, clock: TimeSource) -> dict[str, Any]:
     """The status model, assembled again past STATUS_CACHE (memos.assembled: the last one)."""
     model = memos.assembled
     with _status_cache_lock:  # one assembly at a time: refreshing tabs share it
-        if model.get("data") is None or epoch_now() - model.get("at", 0.0) >= STATUS_CACHE:
-            model["data"] = status_data(None, epoch_now(), keep=True, machine=machine, memos=memos)
-            model["at"] = epoch_now()
+        now = clock.time()
+        if model.get("data") is None or now - model.get("at", 0.0) >= STATUS_CACHE:
+            model["data"] = status_data(None, now, keep=True, machine=machine, memos=memos, clock=clock)
+            model["at"] = now
         return model["data"]
 
 

@@ -523,7 +523,7 @@ class EscalationsTest(unittest.TestCase):
             replay = {(k, label.get(b)) for _t, k, b, _f in sim.holds.get(
                 next(c for c in sim.changes if c.label == "replay").eid, []) if k == "overlap"}
             self.assertEqual(replay, {("overlap", "fix")}, f"seed {seed}: fix-replay waits for the fix it overlaps")
-            st = queue_sim.A.process_store()
+            st = queue_sim.A.process_store(queue_sim.A.epoch_now)
             self.assertEqual([i for i in st.items("issue") if "[change-unheld" in i["data"]["text"]], [],
                              f"seed {seed}: no change was past its deadline unheld")
 

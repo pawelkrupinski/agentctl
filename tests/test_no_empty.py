@@ -117,7 +117,7 @@ class NoEmptyQueueTest(QueueTest):
         old = self.entries()[self.key(e1)]
         dup = dict(old, id=old["id"][:-1] + "9", seq=9)  # queued before re-queueing replaced: both still queued
         dup.pop("branch")
-        put_change(A.CurrentStore(A.process_store), d, dup)
+        put_change(A.CurrentStore(A.process_store, A.epoch_now), d, dup)
         os.environ["AGENTCTL_CHECK_TREES"] = "0"  # no tree free: nothing is started, the dedupe is all that runs
         self.addCleanup(os.environ.pop, "AGENTCTL_CHECK_TREES", None)
         case_tick(self.r.path, d, *on_clock(A.Clock()))

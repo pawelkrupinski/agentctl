@@ -32,7 +32,7 @@ class FixReplayTest(unittest.TestCase):
         self.r.commit("the registry")
         self.r.push()
         self.base = A.git(self.r.path, "rev-parse", "HEAD").strip()
-        self.st = A.Store(path=os.path.join(t, "store.db"))
+        self.st = A.Store(path=os.path.join(t, "store.db"), clock=A.epoch_now)
         self.st.put_item("red", "5254bffda9d2", "offered", {
             "key": "5254bffda9d2", "workflow": "Alert backtest", "jobs": ["backtest"], "runs": ["5", "44459271435"],
             "last_run": {"number": 5, "databaseId": 44459271435}, "red_kind": "outside"})
@@ -335,7 +335,7 @@ class ServerRefusesUnreplayedFixTest(test_backlog_batch.BacklogBatchTest):
         self.r.write("infra/test/alert-backtest-allowlist.yml", "a guess\n", at=wt)
         self.r.commit("backtest: a guess\n\nFixes-Red: 5", at=wt)
         eid = self.queued(wt)[0]  # no red known when it queued: the laptop could not tell
-        A.process_store().put_item("red", "5254bffda9d2", "offered", {
+        A.process_store(A.epoch_now).put_item("red", "5254bffda9d2", "offered", {
             "key": "5254bffda9d2", "workflow": "Alert backtest", "jobs": ["backtest"], "runs": ["5", "44459271435"],
             "last_run": {"number": 5, "databaseId": 44459271435}, "red_kind": "outside"})
         with approved("fix-replay-outside"):  # outside the gate it only warns, unless approved (test_policy.py)
@@ -351,7 +351,7 @@ class ServerRefusesUnreplayedGateFixTest(test_backlog_batch.BacklogBatchTest):
         self.r.write("web/src/main/Fix.scala", "a fix\n", at=wt)
         self.r.commit("web: a fix\n\nFixes-Red: 2600", at=wt)
         eid = self.queued(wt)[0]
-        A.process_store().put_item("red", "9d1e2a7c4b10", "offered", {
+        A.process_store(A.epoch_now).put_item("red", "9d1e2a7c4b10", "offered", {
             "key": "9d1e2a7c4b10", "workflow": "Main", "jobs": ["unit (web)"], "runs": ["2600"],
             "last_run": {"number": 2600}, "red_kind": "gate", "gate": True})
         case_check_entry(self.r.path, eid, *on_clock(self.clock))

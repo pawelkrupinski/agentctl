@@ -27,7 +27,7 @@ class AlreadyFixedGuardTest(ReOfferBase):
         for status in ("waiting", "checking"):
             d = A.waiting_state(self.r.path)[0]
             e["status"] = status
-            put_change(A.CurrentStore(A.process_store), d, e)
+            put_change(A.CurrentStore(A.process_store, A.epoch_now), d, e)
             self.tick(advance=120)
             it = self.only()
             self.assertEqual((it["state"], (it["data"].get("fix") or {}).get("entry")), ("fix-pending", e["id"]), status)

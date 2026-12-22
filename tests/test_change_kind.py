@@ -13,7 +13,7 @@ from harness import case_context  # noqa: E402
 class ChangeKindTest(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
-        self.st = A.Store(path=os.path.join(self.tmp.name, "store.db"))
+        self.st = A.Store(path=os.path.join(self.tmp.name, "store.db"), clock=A.epoch_now)
 
     def tearDown(self):
         self.tmp.cleanup()
@@ -162,7 +162,7 @@ class FactsPerTickTest(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
-        self.st = A.Store(path=os.path.join(self.tmp.name, "store.db"))
+        self.st = A.Store(path=os.path.join(self.tmp.name, "store.db"), clock=A.epoch_now)
         self.st.put_item("red", "k7", "leased", {"key": "k7", "workflow": "Main", "gate": True, "runs": ["7", "8"]})
         self.reads = 0
         real = self.st.items
@@ -207,7 +207,7 @@ class FactsPerTickTest(unittest.TestCase):
 class WatchdogKindTest(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
-        self.st = A.Store(path=os.path.join(self.tmp.name, "store.db"))
+        self.st = A.Store(path=os.path.join(self.tmp.name, "store.db"), clock=A.epoch_now)
 
     def tearDown(self):
         self.tmp.cleanup()

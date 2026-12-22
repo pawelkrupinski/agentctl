@@ -63,7 +63,7 @@ class FixCheckBase(unittest.TestCase):
         self.r.write("android/app.kt", "x\n")
         self.r.commit("tree")
         self.r.push()
-        self.st = A.Store(path=os.path.join(t, "store.db"))
+        self.st = A.Store(path=os.path.join(t, "store.db"), clock=A.epoch_now)
         self.st.put_item("red", "drift", "offered", {"key": "drift", "workflow": "Identity model convergence",
                                                      "job": "takes-drift-1 (pl)", "jobs": ["takes-drift-1 (pl)"],
                                                      "kind": "test", "line": "drift: 3 flips", "runs": ["2375", "9375"],

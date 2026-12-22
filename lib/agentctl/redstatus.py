@@ -116,7 +116,7 @@ def red_status_text(store: Any, verbose: bool = False, *, clock: TimeSource, run
     stalled = red_fix_liveness_line(store, t, clock=clock, runs=runs, tick_facts=tick_facts, production=production,
                                     identity_known=identity_known, inbox=inbox)
     return (f"{stalled}\n" if stalled else "") + render_red_status(status_data(store=store, now_=t, only=("reds", "families", "owners", "dispatcher",
-                                                                    "untracked", "reverts"), machine=machine, memos=status_memos), verbose)
+                                                                    "untracked", "reverts"), machine=machine, memos=status_memos, clock=clock), verbose)
 
 
 def write_red_status_snapshot(store: Any, *, now: Callable[[], float], text_of: Callable[[Any], str]) -> None:

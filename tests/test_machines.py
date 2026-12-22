@@ -66,7 +66,7 @@ class MachinesTest(unittest.TestCase):
             st.update_item("change", "e3", 1, {})
 
     def test_a_self_transition_of_an_escalating_state_escalates_and_raises_its_level(self):
-        st = A.Store(path=os.path.join(tempfile.mkdtemp(), "store.db"))
+        st = A.Store(path=os.path.join(tempfile.mkdtemp(), "store.db"), clock=A.epoch_now)
         st.put_item("change", "e2", "queued")
         st.transition("change", "e2", "queued", 1, event={"cause": "agent"})
         it = st.item("change", "e2")
@@ -159,7 +159,7 @@ class RetiredStatusTest(unittest.TestCase):
         a stranded supersede) and then rejected by its checker read `rejected` on its entry and `cancelled` on its
         item -- two answers to one question. The first decision stands on both: the entry takes the item's state."""
         root = tempfile.mkdtemp()
-        st = A.Store(path=os.path.join(root, "store.db"))
+        st = A.Store(path=os.path.join(root, "store.db"), clock=A.epoch_now)
         d = os.path.join(root, "w")
         os.makedirs(os.path.join(d, "entries"))
         e = {"id": "e1", "seq": 1, "status": "checking", "worktree": "/wt/a", "head": "h"}

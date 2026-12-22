@@ -284,7 +284,7 @@ class RetiredTickTest(RedReposBase):
                                           "conclusion": "failure", "workflowName": "Playwright Tests (deployed)"})
         self.put("run-41241638844.log", "playwright (dev, job 1)\tRun playwright\t2026-10-31T21:02:00Z Error: POST 400\n")
         case_context().runs.clear()
-        red, text = A.ci_why(CORE, repo=self.r.path, store=A.process_store(), runs=case_context().runs, clock=case_context().clock, retired=case_context().caches.retired, missing_row_said=case_context().caches.missing_row_said, never_green_at=case_context().caches.never_green_at)
+        red, text = A.ci_why(CORE, repo=self.r.path, store=A.process_store(A.epoch_now), runs=case_context().runs, clock=case_context().clock, retired=case_context().caches.retired, missing_row_said=case_context().caches.missing_row_said, never_green_at=case_context().caches.never_green_at)
         self.assertFalse(red, text)
         self.assertIn("Playwright Tests (deployed): RETIRED (run 41241638844 #1081", text)
         self.assertIn("main is green for the gate", text)

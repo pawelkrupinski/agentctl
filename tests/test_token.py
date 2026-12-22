@@ -146,7 +146,7 @@ class TokenResolutionTest(Base):
         for _ in range(2):
             with self.assertRaises(A.NoToken) as cm:
                 A.token(MOVIES)
-        A.note_missing_tokens(A.CurrentStore(A.process_store), inbox=case_context().inbox)  # the tick's recovery step, the end of the command
+        A.note_missing_tokens(A.CurrentStore(A.process_store, A.epoch_now), inbox=case_context().inbox)  # the tick's recovery step, the end of the command
         msg = str(cm.exception)
         self.assertIn("no `secrets` command found", msg)
         self.assertIn("processor holds none", msg)
@@ -243,7 +243,7 @@ class TokenNoteRecursionTest(unittest.TestCase):
         A.open_condition = needs_token
         try:
             A.token_missing("movies", "none", now_=0)
-            A.note_missing_tokens(A.CurrentStore(A.process_store), inbox=case_context().inbox)
+            A.note_missing_tokens(A.CurrentStore(A.process_store, A.epoch_now), inbox=case_context().inbox)
         finally:
             A.open_condition = saved
             A._token_missing.clear()

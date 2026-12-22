@@ -285,12 +285,12 @@ class UnboundTest(unittest.TestCase):
 
     def test_the_ticks_push_never_waits_for_a_busy_landing_lease(self):
         with tempfile.TemporaryDirectory() as d:
-            st = A.process_store()
+            st = A.process_store(A.epoch_now)
             subprocess.run(["git", "init", "-q", d], check=True)
             name = A.land_lease_name(d)
             st.acquire(name, "other:land:1", 600, 3600)
             t0 = time.monotonic()
-            with A.land_lock_if_free(d, A.CurrentStore(A.process_store), leases=case_context().leases) as held:
+            with A.land_lock_if_free(d, A.CurrentStore(A.process_store, A.epoch_now), leases=case_context().leases) as held:
                 self.assertFalse(held)
             self.assertLess(time.monotonic() - t0, 5)
 
@@ -326,7 +326,7 @@ class BatchRetryTest(unittest.TestCase):
         saved = A.batch_check
         A.batch_check = lambda *a, **k: next(results)
         try:
-            culprit, _out = A.bisect(d, d, batch, "base", d, FakeClock(), A.CurrentStore(A.process_store),
+            culprit, _out = A.bisect(d, d, batch, "base", d, FakeClock(), A.CurrentStore(A.process_store, A.epoch_now),
                                     machine=A.FixedMachine(), inbox=case_context().inbox, leases=case_context().leases)
         finally:
             A.batch_check = saved

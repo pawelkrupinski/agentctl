@@ -41,7 +41,7 @@ class AtomicCloneTest(unittest.TestCase):
         os.environ.update(self.saved_env)
 
     def test_a_clone_lands_verified_and_leaves_no_temp_directory(self):
-        self.assertEqual(A.ensure_server_clone(self.repo, A.CurrentStore(A.process_store), registry(A), {}, inbox=case_context().inbox), self.repo)
+        self.assertEqual(A.ensure_server_clone(self.repo, A.CurrentStore(A.process_store, A.epoch_now), registry(A), {}, inbox=case_context().inbox), self.repo)
         self.assertTrue(A.clone_verify(self.repo)[0])
         self.assertEqual(A.clone_temp_dirs(self.repo), [])
 
@@ -55,12 +55,12 @@ class AtomicCloneTest(unittest.TestCase):
         A.run_clone = cut_off
         try:
             with self.assertRaises(SystemExit):
-                A.ensure_server_clone(self.repo, A.CurrentStore(A.process_store), registry(A), {}, inbox=case_context().inbox)
+                A.ensure_server_clone(self.repo, A.CurrentStore(A.process_store, A.epoch_now), registry(A), {}, inbox=case_context().inbox)
         finally:
             A.run_clone = real_run
         self.assertFalse(os.path.exists(self.repo))
         self.assertEqual(A.clone_temp_dirs(self.repo), [])
-        A.ensure_server_clone(self.repo, A.CurrentStore(A.process_store), registry(A), {}, inbox=case_context().inbox)  # the next start clones afresh
+        A.ensure_server_clone(self.repo, A.CurrentStore(A.process_store, A.epoch_now), registry(A), {}, inbox=case_context().inbox)  # the next start clones afresh
         self.assertTrue(A.clone_verify(self.repo)[0])
 
     def test_a_clone_that_does_not_verify_is_never_renamed_into_place(self):
@@ -72,7 +72,7 @@ class AtomicCloneTest(unittest.TestCase):
         A.run_clone = no_refs
         try:
             with self.assertRaises(SystemExit) as cm:
-                A.ensure_server_clone(self.repo, A.CurrentStore(A.process_store), registry(A), {}, inbox=case_context().inbox)
+                A.ensure_server_clone(self.repo, A.CurrentStore(A.process_store, A.epoch_now), registry(A), {}, inbox=case_context().inbox)
         finally:
             A.run_clone = real_run
         self.assertIn("does not verify", str(cm.exception))
@@ -84,12 +84,12 @@ class AtomicCloneTest(unittest.TestCase):
         os.rmdir(self.repo)
         stale = os.path.join(os.path.dirname(self.repo), f".movies{A.CLONE_TMP}999999999-1")
         os.makedirs(os.path.join(stale, ".git"))
-        A.ensure_server_clone(self.repo, A.CurrentStore(A.process_store), registry(A), {}, inbox=case_context().inbox)
+        A.ensure_server_clone(self.repo, A.CurrentStore(A.process_store, A.epoch_now), registry(A), {}, inbox=case_context().inbox)
         self.assertFalse(os.path.exists(stale))
         self.assertTrue(A.clone_verify(self.repo)[0])
 
     def test_a_missing_blob_of_mains_tree_fails_the_verification(self):
-        A.ensure_server_clone(self.repo, A.CurrentStore(A.process_store), registry(A), {}, inbox=case_context().inbox)
+        A.ensure_server_clone(self.repo, A.CurrentStore(A.process_store, A.epoch_now), registry(A), {}, inbox=case_context().inbox)
         blob = A.git(self.repo, "rev-parse", f"{A.remote()}/main:d/f2").strip()
         os.unlink(os.path.join(self.repo, ".git", "objects", blob[:2], blob[2:]))
         ok, detail = A.clone_verify(self.repo)
@@ -120,7 +120,7 @@ class HealTest(unittest.TestCase):
         self.saved_env = dict(os.environ)
         os.environ.update(AGENTCTL_MOVIES_REMOTE=self.src, AGENTCTL_MOVIES_REPO=self.repo)
         self.ran_at: dict[str, float] = {}  # the clone repair's throttle (Caches.ran_at)
-        self.store = A.Store(path=os.path.join(self.root, "store.db"))
+        self.store = A.Store(path=os.path.join(self.root, "store.db"), clock=A.epoch_now)
         A.ensure_server_clone(self.repo, self.store, registry(A), self.ran_at, inbox=case_context().inbox)
 
     def tearDown(self):
@@ -260,7 +260,7 @@ class RequeueLoopTest(unittest.TestCase):
     def setUp(self):
         self.d = tempfile.mkdtemp()
         os.makedirs(os.path.join(self.d, "entries"))
-        self.st = A.Store(path=os.path.join(self.d, "store.db"))
+        self.st = A.Store(path=os.path.join(self.d, "store.db"), clock=A.epoch_now)
         self.opened = []
         self.saved = A.wlog, A.open_condition
         A.wlog = lambda d_, m: None

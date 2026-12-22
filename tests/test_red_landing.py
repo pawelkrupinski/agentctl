@@ -39,7 +39,7 @@ class Unreadable:
 
 
 def world(test, store_kind):
-    st = A.Store(path=os.path.join(test.tmp.name, f"{store_kind}.db"))
+    st = A.Store(path=os.path.join(test.tmp.name, f"{store_kind}.db"), clock=A.epoch_now)
     if store_kind in ("gate-item", "both"):
         st.put_item("red", "k7", "leased", {"key": "k7", "workflow": "Main", "gate": True, "runs": ["7", "8"]})
     if store_kind in ("outside-item", "both"):
@@ -338,7 +338,7 @@ class UnfetchedCommitTest(unittest.TestCase):
         self.sha = run("git", "rev-parse", "HEAD", cwd=f"{t}/work")
         run("git", "push", "-q", "origin", "HEAD:refs/heads/land/c-1", cwd=f"{t}/work")
         self.server = f"{t}/server"
-        self.st = A.Store(path=os.path.join(t, "store.db"))
+        self.st = A.Store(path=os.path.join(t, "store.db"), clock=A.epoch_now)
 
     def test_a_commit_the_clone_lacks_is_fetched_from_its_land_ref(self):
         entry = {"id": "c-1", "head": self.sha, "commits": [self.sha]}

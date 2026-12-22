@@ -10,7 +10,7 @@ from harness import case_context  # noqa: E402
 
 class NextSeqTest(unittest.TestCase):
     def setUp(self):
-        self.st = A.Store(path=os.path.join(tempfile.mkdtemp(), "store.db"))
+        self.st = A.Store(path=os.path.join(tempfile.mkdtemp(), "store.db"), clock=A.epoch_now)
 
     def test_concurrent_writers_never_mint_the_same_number(self):
         got, lock = [], threading.Lock()
@@ -30,7 +30,7 @@ class NextSeqTest(unittest.TestCase):
         by 4 threads) -- the writer died and its numbers went missing (store.py wal_mode)."""
         errors = []
         for _ in range(30):
-            st = A.Store(path=os.path.join(tempfile.mkdtemp(), "store.db"))
+            st = A.Store(path=os.path.join(tempfile.mkdtemp(), "store.db"), clock=A.epoch_now)
 
             def mint(st=st):
                 try:
@@ -63,7 +63,7 @@ class LandHoldRaceTest(unittest.TestCase):
     force" each made one -- two holds. "Make it unless one is in force" is now one store transaction (open_singleton)."""
 
     def setUp(self):
-        self.st = A.Store(path=os.path.join(tempfile.mkdtemp(), "store.db"))
+        self.st = A.Store(path=os.path.join(tempfile.mkdtemp(), "store.db"), clock=A.epoch_now)
 
     def test_two_holders_reading_no_hold_at_once_make_one_hold(self):
         both_read = threading.Barrier(2, timeout=10)
@@ -173,7 +173,7 @@ class LandHoldRaceTest(unittest.TestCase):
 
 class BatchRetryLineTest(unittest.TestCase):
     def test_the_retry_line_names_the_limit_in_force(self):
-        st = A.Store(path=os.path.join(tempfile.mkdtemp(), "store.db"))
+        st = A.Store(path=os.path.join(tempfile.mkdtemp(), "store.db"), clock=A.epoch_now)
         d = tempfile.mkdtemp()
         it = A.new_batch(st, d, "assembling")
         old = os.environ.get("AGENTCTL_BATCH_RETRY_MAX")
@@ -187,7 +187,7 @@ class BatchRetryLineTest(unittest.TestCase):
 
     def test_the_retried_batch_event_says_why_it_did_not_land(self):
         """2026-12-02: batch #174's verified tip went `pushing -> assembling` with no reason in `agentctl history`."""
-        st = A.Store(path=os.path.join(tempfile.mkdtemp(), "store.db"))
+        st = A.Store(path=os.path.join(tempfile.mkdtemp(), "store.db"), clock=A.epoch_now)
         it = A.new_batch(st, tempfile.mkdtemp(), "assembling")
         A.batch_fail(st, tempfile.mkdtemp(), it, "the hook's plan for its push could not be read", inbox=case_context().inbox)
         texts = [e["text"] for e in st.item_events("batch", it["id"])]
@@ -209,7 +209,7 @@ class WaitingEntriesTest(unittest.TestCase):
         self.assertEqual([e["id"] for e in A.waiting_entries(self.d)], ["a", "b", "x"])
 
     def test_a_batch_member_that_is_gone_is_logged_not_dropped_silently(self):
-        st = A.Store(path=os.path.join(self.d, "store.db"))
+        st = A.Store(path=os.path.join(self.d, "store.db"), clock=A.epoch_now)
         A.ChangeRecords(st, self.d).save({"id": "a", "status": "waiting", "seq": 1})
         got = A.batch_members(st, self.d, {"id": "k#1", "data": {"members": ["a", "ghost"]}})
         self.assertEqual([e["id"] for e in got], ["a"])

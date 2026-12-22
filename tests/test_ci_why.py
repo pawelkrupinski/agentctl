@@ -215,7 +215,7 @@ class CiWhyTest(FakeForge):
         r = Repo(self.tmp.name)
         def no_store(clock=None):
             raise RuntimeError("no store in this test")
-        store = A.CurrentStore(no_store)
+        store = A.CurrentStore(no_store, A.epoch_now)
 
         def fix(run_no):
             r.write("web/src/main/scala/A.scala", f"fix {run_no}\n")
@@ -630,7 +630,7 @@ class CachedGateTest(CiWhyTest):
         subprocess.run(["git", "-C", clone, "remote", "add", "origin", "git@github.com:pawelkrupinski/movies.git"], check=True)
         self.scenario([])
         A.last_gate_publish[0] = 0
-        A.maybe_publish_gate(clone, A.CurrentStore(A.process_store), registry(A), blocker=case_context().caches.status.blocker, bounded=case_context().caches.bounded,
+        A.maybe_publish_gate(clone, A.CurrentStore(A.process_store, A.epoch_now), registry(A), blocker=case_context().caches.status.blocker, bounded=case_context().caches.bounded,
                 clock=case_context().clock, flow_bounds=case_context().caches.flow_bounds, inbox=case_context().inbox,
                 lander_landed_at=case_context().caches.lander_landed_at, link_reads=case_context().caches.link_reads,
                 machine=case_context().machine, main_fetched=case_context().caches.main_fetched,

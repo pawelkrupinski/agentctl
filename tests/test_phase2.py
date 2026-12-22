@@ -28,14 +28,14 @@ class Phase2Base(unittest.TestCase):
             os.environ.pop(k, None)
         # This process is ci-runner (the store's thread, the tick); a test playing the laptop's sync says so (sync())
         os.environ["AGENTCTL_ROLE"] = "server"
-        self.st = A.Store(path=os.path.join(self.tmp, "state", "store.db"))
+        self.st = A.Store(path=os.path.join(self.tmp, "state", "store.db"), clock=A.epoch_now)
         self.repo = os.path.join(self.tmp, "movies")
         subprocess.run(["git", "init", "-q", self.repo], check=True)
         self.api = A.StoreAPI(self.st, ["pawel"], ["ci-metrics"], user_of=USERS.get, repo=self.repo, runs=case_context().runs, link_reads=case_context().caches.link_reads, looks=case_context().caches.main_looks)
         self.srv = A.store_server(self.api, "127.0.0.1", 0)
         threading.Thread(target=self.srv.serve_forever, daemon=True).start()
         self.url = f"http://127.0.0.1:{self.srv.server_port}"
-        self.remote = A.RemoteStore(self.url, "tok-pawel")
+        self.remote = A.RemoteStore(self.url, "tok-pawel", clock=A.epoch_now)
 
     def tearDown(self):
         self.srv.shutdown()
@@ -148,10 +148,10 @@ class RemoteStoreTest(Phase2Base):
 
     def test_process_store_returns_a_remote_store_when_the_url_is_set_and_every_method_goes_through_the_rpc(self):
         self.sync()
-        s = A.process_store()  # the composition root's opener (cli wires process_store)
+        s = A.process_store(A.epoch_now)  # the composition root's opener (cli wires process_store)
         self.assertIsInstance(s, A.RemoteStore)
-        self.assertNotIsInstance(A.Store(), A.RemoteStore)  # the class is the file store, never another one
-        self.assertIsInstance(A.Store(path=os.path.join(self.tmp, "x.db")), A.Store)
+        self.assertNotIsInstance(A.Store(clock=A.epoch_now), A.RemoteStore)  # the class is the file store, never another one
+        self.assertIsInstance(A.Store(path=os.path.join(self.tmp, "x.db"), clock=A.epoch_now), A.Store)
         took = s.acquire("land/movies", "h", 60, 120)  # every Store method through POST /v1/store/<method>
         self.assertEqual(s.renew("land/movies", took["epoch"], took["secret"], "a", 60), "ok")
         self.assertEqual([x["name"] for x in s.list("land/")], ["land/movies"])
@@ -163,13 +163,13 @@ class RemoteStoreTest(Phase2Base):
         os.environ.pop("AGENTCTL_ROLE")
         os.environ["AGENTCTL_STORE_TOKEN"] = "tok-pawel"
         self.assertEqual(A.host_role(), "sync")  # the laptop: always the sync, never a store of its own
-        self.assertEqual(A.process_store().url, "http://127.0.0.1:9")  # the default (ci-runner's; the tests' closed port)
+        self.assertEqual(A.process_store(A.epoch_now).url, "http://127.0.0.1:9")  # the default (ci-runner's; the tests' closed port)
         self.assertEqual(A.main(["store", "use", self.url]), 0)
-        self.assertIsInstance(A.process_store(), A.RemoteStore)
-        self.assertEqual(A.process_store().url, self.url)
+        self.assertIsInstance(A.process_store(A.epoch_now), A.RemoteStore)
+        self.assertEqual(A.process_store(A.epoch_now).url, self.url)
         with self.assertRaises(A.StoreUnavailable):  # a store that does not answer is never switched to
             A.main(["store", "use", "http://127.0.0.1:9"])
-        self.assertEqual(A.process_store().url, self.url)
+        self.assertEqual(A.process_store(A.epoch_now).url, self.url)
         with self.assertRaises(SystemExit):
             A.main(["store", "use", "--local"])  # gone with the laptop's store
         with self.assertRaises(SystemExit):
@@ -191,17 +191,17 @@ class SubmitTest(Phase2Base):
                                 "branch": "x", "head": head, "commits": [head], "fixes": [], "base": "b" * 40})
         self.assertEqual((r["id"], r["seq"], r["ahead"]), ("20261029-0100-movies-wt-x-ab12cd", 1, 0))
         d = A.waiting_state(self.repo)[0]
-        [e] = [e for e in A.ChangeRecords(A.process_store(), d).every() if e.get("status") in A.QUEUED]
+        [e] = [e for e in A.ChangeRecords(A.process_store(A.epoch_now), d).every() if e.get("status") in A.QUEUED]
         self.assertEqual((e["status"], e["worktree"], e["head"]), ("queued", "/Users/p/projects/movies-wt-x", head))
         again = self.remote.submit({"id": r["id"], "worktree": e["worktree"], "head": head, "commits": [head]})
         self.assertEqual(again["seq"], 1)  # a resubmission (the outbox retried) is the same change
         r2 = self.remote.submit({"worktree": "/Users/p/projects/movies-wt-x", "branch": "x", "head": "c" * 40,
                                  "commits": ["c" * 40]})
-        self.assertEqual([x["id"] for x in [e for e in A.ChangeRecords(A.process_store(), d).every() if e.get("status") in A.QUEUED]], [r2["id"]])  # re-queueing replaces
+        self.assertEqual([x["id"] for x in [e for e in A.ChangeRecords(A.process_store(A.epoch_now), d).every() if e.get("status") in A.QUEUED]], [r2["id"]])  # re-queueing replaces
         with self.assertRaises(A.StoreUnavailable):
             self.remote.submit({"worktree": "w", "head": "not-a-sha", "commits": ["x"]})
         self.remote.cancel_change(r2["id"])
-        self.assertEqual([e for e in A.ChangeRecords(A.process_store(), d).every() if e.get("status") in A.QUEUED], [])
+        self.assertEqual([e for e in A.ChangeRecords(A.process_store(A.epoch_now), d).every() if e.get("status") in A.QUEUED], [])
 
     def test_a_cancel_through_the_store_api_records_why_and_says_it(self):
         """Issue 20261122T230741-8d6f8c: the outside-gate owner's queued lands were 'cancelled through the store API'
@@ -213,10 +213,10 @@ class SubmitTest(Phase2Base):
                                 "commits": [head], "base": "b" * 40})
         why = "the fast precheck refused it: PRECHECK FAIL: lints (60 s)"
         self.remote.cancel_change(r["id"], why=why)
-        it = A.process_store().item("change", r["id"])
+        it = A.process_store(A.epoch_now).item("change", r["id"])
         self.assertEqual(it["state"], "cancelled")
         self.assertIn(why, it["data"]["why"])
-        texts = [str(e.get("text")) for e in A.process_store().item_events("change", r["id"])]
+        texts = [str(e.get("text")) for e in A.process_store(A.epoch_now).item_events("change", r["id"])]
         self.assertTrue(any(why in t for t in texts), texts)
 
     def test_a_failed_precheck_inbox_write_is_noted_on_the_item_over_the_remote_store(self):
@@ -234,12 +234,12 @@ class SubmitTest(Phase2Base):
         self.assertEqual(pre, {"outcome": "refused", "duration_s": 3.0, "inbox_error": "disk full"})
 
     def test_land_keeps_a_change_in_the_outbox_while_the_store_is_down_and_the_sync_sends_it(self):
-        down = A.RemoteStore("http://127.0.0.1:9", "tok-pawel", timeout=2)
+        down = A.RemoteStore("http://127.0.0.1:9", "tok-pawel", timeout=2, clock=A.epoch_now)
         e = {"id": "20261029-0101-wt-y-0000aa", "worktree": "/w/y", "head": "d" * 40, "commits": ["d" * 40]}
         self.assertTrue(A.submit_remote(down, e).get("outbox"))
         self.assertEqual(A.flush_outbox(down, inbox=case_context().inbox), 0)
         self.assertEqual(A.flush_outbox(self.remote, inbox=case_context().inbox), 1)
-        self.assertEqual([x["id"] for x in [e for e in A.ChangeRecords(A.process_store(), A.waiting_state(self.repo)[0]).every() if e.get("status") in A.QUEUED]], [e["id"]])
+        self.assertEqual([x["id"] for x in [e for e in A.ChangeRecords(A.process_store(A.epoch_now), A.waiting_state(self.repo)[0]).every() if e.get("status") in A.QUEUED]], [e["id"]])
         self.assertEqual(os.listdir(A.sync_outbox_dir()), [])
 
 
@@ -318,20 +318,20 @@ class RetryTest(Phase2Base):
     def test_a_transient_reset_is_retried_and_a_persistent_outage_is_no_verdict(self):
         took = self.st.acquire("red/r", "laptop:fixer:r", 600, 3600)
         url, seen = self.flaky_proxy(2)
-        r = A.RemoteStore(url, "tok-pawel")
+        r = A.RemoteStore(url, "tok-pawel", clock=A.epoch_now)
         self.assertEqual(r.get("red/r")["holder"], "laptop:fixer:r")  # two resets, then an answer
         self.assertEqual(len(seen), 3)
         url, seen = self.flaky_proxy(1)
-        self.assertEqual(A.RemoteStore(url, "tok-pawel").renew("red/r", took["epoch"], took["secret"], "p1", 600), "ok")
+        self.assertEqual(A.RemoteStore(url, "tok-pawel", clock=A.epoch_now).renew("red/r", took["epoch"], took["secret"], "p1", 600), "ok")
         # a mutation that may have reached the server is not sent twice
         url, seen = self.flaky_proxy(1)
         with self.assertRaises(A.StoreUnavailable):
-            A.RemoteStore(url, "tok-pawel").acquire("red/s", "h", 600, 3600)
+            A.RemoteStore(url, "tok-pawel", clock=A.epoch_now).acquire("red/s", "h", 600, 3600)
         self.assertEqual(len(seen), 1)
         # refused (never reached the server): sent again, and a store that stays down raises after the bounded retries
         t0 = time.time()
         with self.assertRaises(A.StoreUnavailable):
-            A.RemoteStore("http://127.0.0.1:9", "tok-pawel").acquire("red/s", "h", 600, 3600)
+            A.RemoteStore("http://127.0.0.1:9", "tok-pawel", clock=A.epoch_now).acquire("red/s", "h", 600, 3600)
         self.assertLess(time.time() - t0, 5)
 
 
@@ -1040,7 +1040,7 @@ class LandHoldTest(Phase2Base):
         os.environ["AGENTCTL_ROLE"] = "server"  # ci-runner's reconciler
         os.environ.pop("AGENTCTL_STORE_URL")
         d, _c, _w = A.waiting_state(self.repo)
-        self.assertIsNotNone(A.land_hold(A.process_store(), A.epoch_now()))
+        self.assertIsNotNone(A.land_hold(A.process_store(A.epoch_now), A.epoch_now()))
         saved = A.ChangeRecords, A.current_batch
         A.ChangeRecords = lambda st_, d_: type("R", (), {"waiting": lambda self: [{"id": "e1"}],
                                                          "every": lambda self: [{"id": "e1"}]})()  # a change waits: only the hold stops the batch
@@ -1048,11 +1048,11 @@ class LandHoldTest(Phase2Base):
             self.assertEqual(case_tick_batch(self.repo, d, *on_clock(A.Clock())), ["held"])
         finally:
             A.ChangeRecords, A.current_batch = saved
-        A.write_snapshot(d, (store := A.CurrentStore(A.process_store)), {}, store.clock())
+        A.write_snapshot(d, (store := A.CurrentStore(A.process_store, A.epoch_now)), {}, store.clock())
         self.sync()
         st = A.state_read()
         self.assertEqual(st["hold"]["why"], "infra deploy")
-        line = A.status_header(A.epoch_now(), d=st, probes=False)["line"]
+        line = A.status_header(A.epoch_now(), case_context().clock, d=st, probes=False)["line"]
         self.assertIn("LAND HELD until", line)
         rc, out = self.land("status")
         self.assertIn("HELD until", out)
@@ -1096,7 +1096,7 @@ class CurrentStoreTest(Phase2Base):
     def test_a_long_running_holder_follows_store_use(self):
         os.environ.pop("AGENTCTL_ROLE")
         os.environ["AGENTCTL_STORE_TOKEN"] = "tok-pawel"
-        cs = A.CurrentStore(A.process_store)
+        cs = A.CurrentStore(A.process_store, A.epoch_now)
         with self.assertRaises(A.StoreUnavailable):
             cs.acquire("red/w", "laptop:fixer:w", 600, 3600)  # the default store does not answer here
         self.assertEqual(A.main(["store", "use", self.url]), 0)
@@ -1124,23 +1124,23 @@ class CloseAfterWatchTest(Phase2Base):
 
 class W7Test(Phase2Base):
     def test_w7_flags_a_sync_behind_the_event_feed_and_clears_once_it_projects(self):
-        self.assertEqual(A.inv_w7(A.Clock(), A.CurrentStore(A.process_store))[0], True)  # the server: no sync here to lag
+        self.assertEqual(A.inv_w7(A.Clock(), A.CurrentStore(A.process_store, A.epoch_now))[0], True)  # the server: no sync here to lag
         self.sync()
-        self.assertEqual(A.inv_w7(A.Clock(), A.CurrentStore(A.process_store))[0], True)  # no events
+        self.assertEqual(A.inv_w7(A.Clock(), A.CurrentStore(A.process_store, A.epoch_now))[0], True)  # no events
         it = self.st.put_item("condition", "w7", "open", {})
         self.st.transition("condition", "w7", "closed", it["version"], event={"cause": "agent", "text": "x"})
         seq = max(e["seq"] for e in self.st.events())
         c = self.st.db()
         c.execute("UPDATE events SET at=? WHERE item_id='w7'", (A.epoch_now() - 3600,))  # its opening and its close
         c.close()
-        ok, why = A.inv_w7(A.Clock(), A.CurrentStore(A.process_store))
+        ok, why = A.inv_w7(A.Clock(), A.CurrentStore(A.process_store, A.epoch_now))
         self.assertEqual(ok, False)
         self.assertIn("behind ci-runner's events", why)
         self.st.meta_set("projector_seq", seq)  # the sync projected it
-        self.assertEqual(A.inv_w7(A.Clock(), A.CurrentStore(A.process_store))[0], True)
+        self.assertEqual(A.inv_w7(A.Clock(), A.CurrentStore(A.process_store, A.epoch_now))[0], True)
         os.environ["AGENTCTL_STORE_URL"] = "http://127.0.0.1:9"
         with self.assertRaises(A.CannotTell):  # the store down: no verdict
-            A.inv_w7(A.Clock(), A.CurrentStore(A.process_store))
+            A.inv_w7(A.Clock(), A.CurrentStore(A.process_store, A.epoch_now))
         self.assertIn("W7", A.INVARIANTS)
 
 
@@ -1293,7 +1293,7 @@ class StoreTokensTest(Phase2Base):
             self.assertEqual(A.token(A.SHORT["movies"]), pawel)
             self.assertEqual(A.token_env_name(A.SHORT["movies"]), "AGENTCTL_STORE_TOKEN")
             self.assertEqual(A.token_vault_key(A.SHORT["movies"]), ("bitcashier", "AGENTCTL_STORE_TOKEN"))
-            self.assertEqual(A.RemoteStore(self.url)._token(), pawel)
+            self.assertEqual(A.RemoteStore(self.url, clock=A.epoch_now)._token(), pawel)
         finally:
             for k, v in saved.items():
                 if v is None:

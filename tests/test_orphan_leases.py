@@ -209,7 +209,7 @@ class StoreAuthTest(OwnerBase):
     def test_a_403_is_store_auth_failed_not_a_store_that_did_not_answer(self):
         err = urllib.error.HTTPError("http://x/v1/store/renew", 403, "Forbidden", {}, None)
         err.read = lambda: b'{"error": "Forbidden", "message": "this token may not call /v1/store/renew"}'
-        rs = A.RemoteStore("http://x", tok="old")
+        rs = A.RemoteStore("http://x", tok="old", clock=A.epoch_now)
         with mock.patch.object(A.urllib.request, "urlopen", side_effect=err):
             with self.assertRaises(A.StoreAuthFailed) as cm:
                 rs.renew("red/k", 1, "s", "m", 60)

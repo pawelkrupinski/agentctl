@@ -418,7 +418,7 @@ class CallOnceTest(unittest.TestCase):
             payload = {"ok": b'{"result": [1]}', "empty": b"", "badjson": b"{{"}[kind]
             return Reader(payload)
         raw(case, urllib.request, "urlopen", urlopen)
-        store = A.RemoteStore("http://s/", tok="tok")
+        store = A.RemoteStore("http://s/", tok="tok", clock=A.epoch_now)
         return (store, r.choice(["GET", "POST"]), r.choice(["/v1/state", "/v1/x:y"]), r.choice([None, {"a": [1]}]), r.choice([None, 5]))
 
     def test_call_once(self):
@@ -530,7 +530,7 @@ class StatusPageStartTest(unittest.TestCase):
     def test_status_page_start(self):
         def run(A):
             def go(page):
-                got = A.status_page_start(A.machine_probe(A.knob_machine()), page, case_context().caches.status)
+                got = A.status_page_start(A.machine_probe(A.knob_machine()), page, case_context().caches.status, case_context().clock)
                 return got, page.get("url"), sorted(page)
             return go
         check(self, "status_page_start", self.build, run, 3000)

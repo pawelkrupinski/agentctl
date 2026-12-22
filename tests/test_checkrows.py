@@ -16,7 +16,7 @@ JOBS = [{"name": "plan", "status": "completed", "conclusion": "success", "create
 
 class CheckRowsTest(unittest.TestCase):
     def setUp(self):
-        self.st = A.Store(path=os.path.join(tempfile.mkdtemp(), "store.db"))
+        self.st = A.Store(path=os.path.join(tempfile.mkdtemp(), "store.db"), clock=A.epoch_now)
 
     def test_a_decided_check_leaves_its_rows_on_the_change(self):
         self.st.put_item("change", "c1", "checking", {"head": "a" * 40})

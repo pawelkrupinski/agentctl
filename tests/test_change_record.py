@@ -12,7 +12,7 @@ from test_agentctl import A, Base  # noqa: E402
 class StoreMergeTest(Base):
     def setUp(self):
         super().setUp()
-        self.st = A.Store(path=os.path.join(self.tmp.name, "store.db"))
+        self.st = A.Store(path=os.path.join(self.tmp.name, "store.db"), clock=A.epoch_now)
 
     def test_a_merge_keeps_the_version_state_and_events(self):
         it = self.st.put_item("change", "c1", "queued", {"head": "h"})
@@ -37,7 +37,7 @@ class StoreMergeTest(Base):
 class ChangeRecordsTest(Base):
     def setUp(self):
         super().setUp()
-        self.st = A.Store(path=os.path.join(self.tmp.name, "store.db"))
+        self.st = A.Store(path=os.path.join(self.tmp.name, "store.db"), clock=A.epoch_now)
         self.d = os.path.join(self.tmp.name, "w")
         os.makedirs(os.path.join(self.d, "entries"))
 
@@ -112,7 +112,7 @@ class ItemFirstTest(Base):
 
     def setUp(self):
         super().setUp()
-        self.st = A.Store(path=os.path.join(self.tmp.name, "store.db"))
+        self.st = A.Store(path=os.path.join(self.tmp.name, "store.db"), clock=A.epoch_now)
         self.d = os.path.join(self.tmp.name, "w")
         os.makedirs(os.path.join(self.d, "entries"))
 
@@ -173,7 +173,7 @@ class ItemReadersTest(Base):
 
     def setUp(self):
         super().setUp()
-        self.st = A.Store(path=os.path.join(self.tmp.name, "store.db"))
+        self.st = A.Store(path=os.path.join(self.tmp.name, "store.db"), clock=A.epoch_now)
         self.d = os.path.join(self.tmp.name, "w")
         os.makedirs(os.path.join(self.d, "entries"))
 

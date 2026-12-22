@@ -148,7 +148,7 @@ class LeaseHistoryTest(unittest.TestCase):
     def test_lease_list_shows_the_live_and_the_lately_freed_unless_all(self):
         import contextlib, io, types
         now = A.epoch_now()
-        st = A.process_store()
+        st = A.process_store(A.epoch_now)
         a = st.acquire("t/live", "me", 600, 900)
         b = st.acquire("t/recent", "me", 600, 900)
         st.release("t/recent", b["epoch"], b["secret"])
@@ -160,7 +160,7 @@ class LeaseHistoryTest(unittest.TestCase):
         for all_, want in ((False, ["t/live", "t/recent"]), (True, ["t/live", "t/old", "t/recent"])):
             out = io.StringIO()
             with contextlib.redirect_stdout(out):
-                A.cmd_lease(types.SimpleNamespace(prefix="t/", all=all_), A.CurrentStore(A.process_store))
+                A.cmd_lease(types.SimpleNamespace(prefix="t/", all=all_), A.CurrentStore(A.process_store, A.epoch_now))
             self.assertEqual(sorted(l.split()[0] for l in out.getvalue().splitlines() if l.startswith("t/")), want)
             self.assertEqual("not shown: --all" in out.getvalue(), not all_)
         self.assertTrue(a)
@@ -170,7 +170,7 @@ class CheckLeaseTest(unittest.TestCase):
     """Check slots and a change's check are leases (phase 1 step 4): a checker that stops progressing frees both."""
     def test_slots_are_leases_and_a_live_checker_blocks_a_second(self):
         d = tempfile.mkdtemp()
-        st, leases = A.CurrentStore(A.process_store), A.HeldLeases()  # the store and the leases this process holds
+        st, leases = A.CurrentStore(A.process_store, A.epoch_now), A.HeldLeases()  # the store and the leases this process holds
         os.environ["AGENTCTL_CHECK_TREES"] = "2"
         try:
             a, b = A.check_tree_slot(st, "/r", d, leases=leases), A.check_tree_slot(st, "/r", d, leases=leases)

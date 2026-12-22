@@ -27,7 +27,7 @@ def sync_processor(repo: str, clock: TimeSource, store: Any, registry: Condition
             return 0
         if service:
             keep_awake()  # a plugged-in laptop never sleeps under the service (no-op off macOS)
-            status_page_start(machine, status_page, status)  # a daemon thread (see "the status page"); never fatal
+            status_page_start(machine, status_page, status, clock)  # a daemon thread (see "the status page"); never fatal
         steps = sync_steps(repo, session.d, session.o_r, clock, store, registry, bounded=bounded, detached=detached,
                            identity_known=identity_known, landed_looked=landed_looked, governor=governor, machine=machine, production=production,
                            ran_at=ran_at, regen_answered=regen_answered, route_seen=route_seen, runs=runs, live=live, status=status,

@@ -11,7 +11,7 @@ from agentctl.statefile import json_object
 from agentctl.statemachines import (
     ARCHIVE, IllegalTransition, MACHINES, StaleVersion, StateSpec, TerminalState, change_exit_event, check_move,
     level_after, machine_state)
-from agentctl.clock import epoch_now, stopwatch
+from agentctl.clock import stopwatch
 from agentctl.leasetable import LeaseLost
 from agentctl.offers import OfferTable
 from agentctl.core import print_error
@@ -70,9 +70,9 @@ class Store(OfferTable):
               "CREATE INDEX IF NOT EXISTS events_type_at ON events (item_type, at)",
               "CREATE INDEX IF NOT EXISTS events_kind ON events (kind, at)")
 
-    def __init__(self, path: str | None = None, clock: Callable[[], float] | None = None) -> None:
+    def __init__(self, path: str | None = None, *, clock: Callable[[], float]) -> None:
         self.path = path or state_root("store.db")
-        self.clock = clock or epoch_now
+        self.clock = clock
 
     def db(self) -> sqlite3.Connection:
         os.makedirs(os.path.dirname(self.path), exist_ok=True)
@@ -354,9 +354,9 @@ class CurrentStore:
     """THE STORE IS PASSED IN (CLAUDE.md, "Design"): cli, the composition root, hands it to each command, tick and
     checker. Each call goes to the store opener(clock) gives then (cli: process_store, the remote store when a store URL
     is set, else the file store): a long-running process follows `store use URL` (2026-10-29: a fixer renewed its leases
-    on the old store for hours). clock: the store's time, None for the wall's."""
+    on the old store for hours). clock: the store's time."""
 
-    def __init__(self, opener: Callable[..., Any], clock: Callable[[], float] | None = None,
+    def __init__(self, opener: Callable[..., Any], clock: Callable[[], float],
                  actor: str | None = None) -> None:
         self._opener, self._clock, self._actor = opener, clock, actor
 

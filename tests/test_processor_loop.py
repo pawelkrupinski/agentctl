@@ -42,7 +42,7 @@ def run(script):
         def fake(*a, **k):
             k.pop("ctx", None)  # the Context is no call data (tests/golden_cases.py), nor the machine a call reads
             k.pop("inbox", None)  # nor the inbox writer a call takes (it was process-wide when these were recorded)
-            a = tuple(x for x in a if not issubclass(type(x), (A.MachineProbe, WiredMachine)))
+            a = tuple(x for x in a if not issubclass(type(x), (A.MachineProbe, WiredMachine, Clock)))
             log.append(f"{name} {a} {sorted(k.items())}")
             if isinstance(ret, BaseException):
                 raise ret

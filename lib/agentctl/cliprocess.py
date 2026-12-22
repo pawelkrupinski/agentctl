@@ -42,7 +42,7 @@ def wire_collaborators(clock: Clock, store: Any) -> InboxWriter:
     return process_inbox(clock, store)
 
 
-wire_collaborators(Clock(), CurrentStore(process_store))
+wire_collaborators(Clock(), CurrentStore(process_store, Clock().time))
 
 
 def run_command(a: argparse.Namespace, handler: Handler, store: Any, *, inbox: InboxWriter) -> Any:

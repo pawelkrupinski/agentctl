@@ -5,12 +5,13 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from test_agentctl import A  # noqa: E402
+from harness import case_context  # noqa: E402
 
 
 def status_line(now_=None):
     """The header's line, as `status --line` prints it (no git, no GitHub, state.json and at most one GET /v1/state)."""
     t = now_ if now_ is not None else A.epoch_now()
-    return A.status_header(t, probes=False)["line"]
+    return A.status_header(t, case_context().clock, probes=False)["line"]
 
 
 def deadline_walk(typ, state):

@@ -17,6 +17,7 @@ from agentctl.livestream import (
 from agentctl.status import status_cached
 from agentctl.statuslogs import STATUS_LOG_MAX, STATUS_LOG_SUFFIXES, status_log_body
 import http.server
+from agentctl.ports import TimeSource
 
 
 # ---------------------------------------------------------------- the status page (2026-10-29)
@@ -82,6 +83,11 @@ class StatusPageEndpoint(http.server.BaseHTTPRequestHandler):
         return cast("StatusServer", self.server).memos
 
     @property
+    def clock(self) -> TimeSource:
+        """The clock of the server this request came to."""
+        return cast("StatusServer", self.server).clock
+
+    @property
     def machine(self) -> MachineProbe:
         """The machine probe of the server this request came to."""
         return cast("StatusServer", self.server).machine
@@ -137,7 +143,7 @@ class StatusPageEndpoint(http.server.BaseHTTPRequestHandler):
         self.send(200, STATUS_PAGE_HTML, "text/html; charset=utf-8")
 
     def api(self, _u: Any) -> None:
-        self.send(200, json.dumps(status_cached(self.machine, self.memos), default=str), "application/json")
+        self.send(200, json.dumps(status_cached(self.machine, self.memos, self.clock), default=str), "application/json")
 
     def agent_page(self, u: Any) -> None:
         if not live_lookup(urllib.parse.unquote(u.path[len("/agent/"):]), self.memos):
@@ -190,7 +196,7 @@ class StatusPageEndpoint(http.server.BaseHTTPRequestHandler):
         def write(b: bytes) -> None:
             self.wfile.write(b)
             self.wfile.flush()
-        live_stream(e, int(start), write, self.memos, closed=lambda: live_peer_closed(self.connection))
+        live_stream(e, int(start), write, self.memos, self.clock, closed=lambda: live_peer_closed(self.connection))
 
 
 class StatusServer(http.server.ThreadingHTTPServer):
@@ -199,11 +205,11 @@ class StatusServer(http.server.ThreadingHTTPServer):
     daemon_threads = True
     allow_reuse_address = True
 
-    def __init__(self, address: tuple[str, int], machine: MachineProbe, memos: StatusMemos) -> None:
+    def __init__(self, address: tuple[str, int], machine: MachineProbe, memos: StatusMemos, clock: TimeSource) -> None:
         super().__init__(address, StatusPageEndpoint)
-        self.machine, self.memos = machine, memos
+        self.machine, self.memos, self.clock = machine, memos, clock
 
 
-def status_page_server(host: str, port: int, machine: MachineProbe, memos: StatusMemos) -> StatusServer:
+def status_page_server(host: str, port: int, machine: MachineProbe, memos: StatusMemos, clock: TimeSource) -> StatusServer:
     """The page's HTTP server (not started)."""
-    return StatusServer((host, port), machine, memos)
+    return StatusServer((host, port), machine, memos, clock)

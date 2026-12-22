@@ -12,7 +12,6 @@ import urllib.request
 from typing import Any, Callable
 from agentctl.statefile import read_json_file, read_text_or, write_json_file
 from agentctl.storecalls import STORE_CALLS, StoreCall
-from agentctl.clock import epoch_now
 from agentctl.storeknobs import knob_store_retries, knob_store_retry_base, knob_store_url
 from agentctl.core import SHORT, attempt, host_role
 from agentctl.paths import state_root
@@ -131,11 +130,11 @@ class RemoteStore(RemoteCalls):  # type: ignore[misc,valid-type]
 
     needs_token = True  # a call goes out with the caller's token (the file store reads a local database: Store.needs_token)
 
-    def __init__(self, url: str, tok: str | None = None, clock: Callable[[], float] | None = None, timeout: int = 60,
+    def __init__(self, url: str, tok: str | None = None, *, clock: Callable[[], float], timeout: int = 60,
                  retries: int | None = None,
                  machine: str | None = None) -> None:
         """machine: the machine the calls speak for (X-Agentctl-Machine), None for this host's (contact_machine)."""
-        self.url, self._tok, self.clock, self.timeout = url.rstrip("/"), tok, clock or epoch_now, timeout
+        self.url, self._tok, self.clock, self.timeout = url.rstrip("/"), tok, clock, timeout
         self.retries, self.machine = retries, machine
         self.path = self.url
 

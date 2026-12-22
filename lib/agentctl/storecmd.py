@@ -4,7 +4,7 @@
 import os
 import threading
 import time
-from typing import Any
+from typing import Any, Callable
 from agentctl.clock import epoch_now
 from agentctl.storeauth import (
     store_secret, store_secret_path, store_token_issue, store_token_revoke, store_tokens_load)
@@ -18,14 +18,14 @@ from agentctl.storeapi import StoreAPI, store_server
 from agentctl.caches import MainLooks
 
 
-def cmd_store(a: Any, *, runs: CiRuns, link_reads: dict[Any, Any], looks: MainLooks) -> Any:
+def cmd_store(a: Any, *, clock: Callable[[], float], runs: CiRuns, link_reads: dict[Any, Any], looks: MainLooks) -> Any:
     """`agentctl store serve --listen ADDR:PORT --allow-user U... --metrics-user U...` (ci-runner);
     `agentctl store use URL` (the laptop: which store its sync and agents use)."""
     if a.scmd == "token":
         return store_token_command(a)
     if a.scmd == "use":
-        return store_use_command(a)
-    return store_serve_command(a, runs=runs, link_reads=link_reads, looks=looks)
+        return store_use_command(a, clock)
+    return store_serve_command(a, clock=clock, runs=runs, link_reads=link_reads, looks=looks)
 
 
 def store_token_command(a: Any) -> int:
@@ -44,9 +44,9 @@ def store_token_command(a: Any) -> int:
     return 0
 
 
-def store_use_command(a: Any) -> int:
+def store_use_command(a: Any, clock: Callable[[], float]) -> int:
     """`agentctl store use URL`: this machine's store from now on, once it answers with this token."""
-    RemoteStore(a.url).state()  # it answers, with this token, before anything relies on it
+    RemoteStore(a.url, clock=clock).state()  # it answers, with this token, before anything relies on it
     os.makedirs(state_root(), exist_ok=True)
     with open(state_root("store.url"), "w") as f:
         f.write(a.url + "\n")
@@ -54,10 +54,10 @@ def store_use_command(a: Any) -> int:
     return 0
 
 
-def store_serve_command(a: Any, *, runs: CiRuns, link_reads: dict[Any, Any], looks: MainLooks) -> int:
+def store_serve_command(a: Any, *, clock: Callable[[], float], runs: CiRuns, link_reads: dict[Any, Any], looks: MainLooks) -> int:
     """`agentctl store serve`: the file store behind its API, its leases extended by the downtime, until stopped."""
     host, _, port = a.listen.rpartition(":")
-    st = Store(path=state_root("store.db"))
+    st = Store(path=state_root("store.db"), clock=clock)
     gap = store_grace(st)
     if gap:
         print_error(f"store: down {int(gap)} s; every live lease extended by that")

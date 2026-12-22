@@ -47,7 +47,7 @@ class CacheExpiryTest(unittest.TestCase):
         store's, or the file's own final status) goes once untouched past the window; an open change's, a new one, an
         unreadable one and a decided one with no store to ask stay."""
         d = "waiting/r/entries/"
-        store = A.Store(os.path.join(self.root, "s.db"))
+        store = A.Store(os.path.join(self.root, "s.db"), clock=A.epoch_now)
         for iid in ("c-decided", "c-open"):
             store.put_item("change", iid, "queued")
         store.transition("change", "c-decided", "cancelled", 1, event={"cause": "agent", "text": "test"})
@@ -62,7 +62,7 @@ class CacheExpiryTest(unittest.TestCase):
     def test_the_server_tick_expires_decided_entry_files_where_they_are_once_an_hour(self):
         """`maintain` runs on the laptop, whose store is remote and which holds none of ci-runner's files: the reconciler's
         own tick deletes them, throttled by a store meta row."""
-        store = A.Store(os.path.join(self.root, "s.db"))
+        store = A.Store(os.path.join(self.root, "s.db"), clock=A.epoch_now)
         old = self.put("waiting/r/entries/a.json", 9, json.dumps({"id": "a", "status": "landed"}))
         keep = self.put("waiting/r/entries/b.json", 9, json.dumps({"id": "b", "status": "waiting"}))
         waiting = os.path.join(self.root, "waiting")
@@ -128,7 +128,7 @@ class CacheExpiryTest(unittest.TestCase):
         try:
             out = io.StringIO()
             with contextlib.redirect_stdout(out), contextlib.redirect_stderr(io.StringIO()):
-                A.cmd_maintain(argparse.Namespace(dry_run=False, sweep=False), A.CurrentStore(A.process_store), A.FixedMachine(), inbox=case_context().inbox, looks=case_context().caches.main_looks, runs=case_context().runs)
+                A.cmd_maintain(argparse.Namespace(dry_run=False, sweep=False), A.CurrentStore(A.process_store, A.epoch_now), A.FixedMachine(), inbox=case_context().inbox, looks=case_context().caches.main_looks, runs=case_context().runs)
         finally:
             for k, v in saved.items():
                 setattr(A, k, v)

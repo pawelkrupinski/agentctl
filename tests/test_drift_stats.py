@@ -30,7 +30,7 @@ class IdentityBatchTest(unittest.TestCase):
         self.base = sh(self.r.path, "git", "rev-parse", "HEAD")
         self.d = os.path.join(t, "wstate")
         os.makedirs(os.path.join(self.d, "entries"))
-        self.st = A.Store(path=os.path.join(t, "store.db"))
+        self.st = A.Store(path=os.path.join(t, "store.db"), clock=A.epoch_now)
 
     def tearDown(self):
         for k, v in self.saved.items():
@@ -104,7 +104,7 @@ class DriftRedStatsTest(unittest.TestCase):
         return out.getvalue().splitlines()
 
     def test_analyze_type_drift_prints_the_counts_and_each_red(self):
-        st = A.Store(path=os.path.join(tempfile.mkdtemp(), "store.db"))
+        st = A.Store(path=os.path.join(tempfile.mkdtemp(), "store.db"), clock=A.epoch_now)
         st.put_item("red", "r1", "verified", red("abcdef0123456789", 10 * HOUR)["data"])
         lines = self.run_analyze(st)
         self.assertTrue(lines[0].startswith("main's drift reds: 1 on 1 landed change(s)"), lines[0])
@@ -112,7 +112,7 @@ class DriftRedStatsTest(unittest.TestCase):
         self.assertEqual(len(lines), 2)
 
     def test_the_weekly_summary_names_the_drift_reds_once_a_week(self):
-        st = A.Store(path=os.path.join(tempfile.mkdtemp(), "store.db"))
+        st = A.Store(path=os.path.join(tempfile.mkdtemp(), "store.db"), clock=A.epoch_now)
         st.put_item("red", "r1", "verified", red("abc", 10.0 ** 6 - HOUR)["data"])
         said = []
         write = lambda line, lines: said.append(line)  # noqa: E731

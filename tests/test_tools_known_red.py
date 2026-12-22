@@ -24,11 +24,11 @@ class ToolsKnownRedTest(test_queue.QueueTest):
         wt, _ = self.agent("c", path, "a\n", msg="a change")
         eid, _ = self.queued(wt)
         case_check_entry(self.r.path, eid, *on_clock(self.clock))
-        e = A.ChangeRecords(A.process_store(), d).get(eid)
+        e = A.ChangeRecords(A.process_store(A.epoch_now), d).get(eid)
         e["known_red"] = dict(known, base=e.get("checked_base"))
-        put_change(A.CurrentStore(A.process_store), d, e)
+        put_change(A.CurrentStore(A.process_store, A.epoch_now), d, e)
         case_push_change(self.r.path, d, e, *on_clock(A.Clock()))
-        return A.ChangeRecords(A.process_store(), d).get(eid), d
+        return A.ChangeRecords(A.process_store(A.epoch_now), d).get(eid), d
 
     def test_a_tools_only_change_failing_only_as_main_s_gate_fails_lands(self):
         e, _d = self.known_red_change("scripts/tool.sh", KNOWN)
@@ -36,7 +36,7 @@ class ToolsKnownRedTest(test_queue.QueueTest):
 
     def test_the_move_names_its_cause(self):
         e, _d = self.known_red_change("scripts/tool.sh", KNOWN)
-        causes = [ev["cause"] for ev in A.process_store().item_events("change", e["id"])]
+        causes = [ev["cause"] for ev in A.process_store(A.epoch_now).item_events("change", e["id"])]
         self.assertIn("tools-only-known-red", causes)
 
     def test_a_tools_only_change_with_a_failure_main_s_gate_does_not_show_waits(self):

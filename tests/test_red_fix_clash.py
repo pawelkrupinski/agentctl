@@ -20,7 +20,7 @@ class FixClashTest(unittest.TestCase):
         self.root = tempfile.mkdtemp()
         self.saved = os.environ.get("AGENTCTL_INBOX_DIR")
         os.environ["AGENTCTL_INBOX_DIR"] = os.path.join(self.root, "inbox")
-        self.st = A.Store(path=os.path.join(self.root, "store.db"))
+        self.st = A.Store(path=os.path.join(self.root, "store.db"), clock=A.epoch_now)
 
     def tearDown(self):
         if self.saved is None:

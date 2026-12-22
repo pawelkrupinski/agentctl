@@ -72,12 +72,12 @@ class StoreCauseTest(unittest.TestCase):
         self.assertEqual((ev["text"], ev["actor"], ev["cause"], ev["detail"]), ("checking", None, None, None))
 
     def test_the_process_actor_is_stamped_on_moves_naming_none(self):
-        st = A.CurrentStore(lambda clock=None: self.st, actor="session:s1")
+        st = A.CurrentStore(lambda clock: self.st, A.epoch_now, actor="session:s1")
         st.transition("change", "c1", "checking", self.it["version"], event={"cause": "check-running"})
         self.assertEqual(self.rows()[-1]["actor"], "session:s1")
 
     def test_the_process_actor_is_the_actor_of_the_items_opening_event(self):
-        st = A.CurrentStore(lambda clock=None: self.st, actor="session:s1")
+        st = A.CurrentStore(lambda clock: self.st, A.epoch_now, actor="session:s1")
         st.put_item("change", "c2", "queued", {})
         st.open_singleton("hold", "held", {}, "hold-seq", "h")
         opening = lambda typ, iid: self.st.item_events(typ, iid)[0]

@@ -85,7 +85,7 @@ class OwnedCachesTest(unittest.TestCase):
 
     def test_a_status_read_is_kept_by_its_own_contexts_memos(self):
         first, second = case_context().caches.status, harness.context_with(case_context().runs).caches.status
-        A.status_sources((("x", lambda: "first", 1),), 5, first, keep=True)
+        A.status_sources((("x", lambda: "first", 1),), 5, first, case_context().clock, keep=True)
         self.assertEqual(first.last["x"][1], "first")
         self.assertEqual(second.last, {}, "another context's status reads keep nothing of it")
         first.clear()

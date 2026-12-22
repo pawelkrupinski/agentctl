@@ -21,7 +21,7 @@ class EventsTest(unittest.TestCase):
             f.write(f'#!/bin/sh\necho "$1|$2" >> {self.notes}\n')
         os.chmod(hook, os.stat(hook).st_mode | stat.S_IEXEC)
         os.environ["AGENTCTL_NOTIFY"] = hook
-        self.st = A.Store(path=os.path.join(self.root, "store.db"))
+        self.st = A.Store(path=os.path.join(self.root, "store.db"), clock=A.epoch_now)
 
     def tearDown(self):
         for k, v in self.saved.items():
@@ -118,7 +118,7 @@ class EventsTest(unittest.TestCase):
                                kinds=None, since_ack=False, timeout=0)
         buf = io.StringIO()
         with contextlib.redirect_stdout(buf):
-            A.cmd_inbox(a, A.CurrentStore(A.process_store))
+            A.cmd_inbox(a, A.CurrentStore(A.process_store, A.epoch_now))
         return buf.getvalue()
 
     def test_w8_names_a_change_that_left_the_queue_silently(self):

@@ -150,9 +150,9 @@ class ReOfferBase(RedsBase):
         self.r.write(path, "queued\n", at=wt)
         sha = self.r.commit(fixes_msg, at=wt)
         d = A.waiting_state(self.r.path)[0]
-        e, _ = A.queue_change(A.CurrentStore(A.process_store), d, {"worktree": wt, "branch": "repo-wt-queued", "head": sha, "commits": [sha]})
+        e, _ = A.queue_change(A.CurrentStore(A.process_store, A.epoch_now), d, {"worktree": wt, "branch": "repo-wt-queued", "head": sha, "commits": [sha]})
         e["status"] = status
-        put_change(A.CurrentStore(A.process_store), d, e)
+        put_change(A.CurrentStore(A.process_store, A.epoch_now), d, e)
         return e
 
 
@@ -421,9 +421,9 @@ class FixTest(ReOfferBase):
         copy = subprocess.run(["git", "-C", cw, "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
         self.assertNotEqual(copy, sha)
         d = A.waiting_state(self.r.path)[0]
-        e, _ = A.queue_change(A.CurrentStore(A.process_store), d, {"worktree": cw, "branch": "copy", "head": copy, "commits": [copy]})
+        e, _ = A.queue_change(A.CurrentStore(A.process_store, A.epoch_now), d, {"worktree": cw, "branch": "copy", "head": copy, "commits": [copy]})
         e["status"] = "waiting"
-        put_change(A.CurrentStore(A.process_store), d, e)
+        put_change(A.CurrentStore(A.process_store, A.epoch_now), d, e)
         ch = self.st.put_item("change", e["id"], "queued", {"worktree": cw, "head": copy, "submitted_at": self.t[0]})
         self.st.transition("change", e["id"], "landed", ch["version"], data={"tip": copy}, event={"cause": "agent"})
         self.tick(advance=60)
@@ -441,9 +441,9 @@ class FixTest(ReOfferBase):
         self.r.write("fix.txt", "queued\n", at=wt)
         sha = self.r.commit("fix FooSpec\n\nFixes-Red: 19", at=wt)
         d = A.waiting_state(self.r.path)[0]
-        e, _ = A.queue_change(A.CurrentStore(A.process_store), d, {"worktree": wt, "branch": "repo-wt-queued", "head": sha, "commits": [sha]})  # no `fixes`
+        e, _ = A.queue_change(A.CurrentStore(A.process_store, A.epoch_now), d, {"worktree": wt, "branch": "repo-wt-queued", "head": sha, "commits": [sha]})  # no `fixes`
         e["status"] = "waiting"
-        put_change(A.CurrentStore(A.process_store), d, e)
+        put_change(A.CurrentStore(A.process_store, A.epoch_now), d, e)
         self.tick()
         it = self.only()
         self.assertEqual((it["state"], it["data"]["fix"]["entry"]), ("fix-pending", e["id"]))
@@ -457,7 +457,7 @@ class FixTest(ReOfferBase):
         e = A.ChangeRecords(self.st, d).get(e["id"])
         self.r.push(at=wt, ref=f"{sha}:main")  # landed: on main (a landed sha main lacks is no fix)
         e.update(status="landed", landed_sha=sha, landed_at=A.iso_at(self.t[0]))
-        put_change(A.CurrentStore(A.process_store), d, e)
+        put_change(A.CurrentStore(A.process_store, A.epoch_now), d, e)
         self.tick(advance=60)
         it = self.only()
         self.assertEqual((it["state"], (it["data"]["fix"] or {}).get("status")), ("fix-pending", "landed"))  # verifying from now
@@ -475,9 +475,9 @@ class FixTest(ReOfferBase):
         self.r.write("fix.txt", "flakes\n", at=wt)
         sha = self.r.commit("fix FooSpec\n\nFixes-Red: 20", at=wt)
         d = A.waiting_state(self.r.path)[0]
-        e, _ = A.queue_change(A.CurrentStore(A.process_store), d, {"worktree": wt, "branch": "repo-wt-flakes", "head": sha, "commits": [sha]})
+        e, _ = A.queue_change(A.CurrentStore(A.process_store, A.epoch_now), d, {"worktree": wt, "branch": "repo-wt-flakes", "head": sha, "commits": [sha]})
         e["status"] = "waiting"
-        put_change(A.CurrentStore(A.process_store), d, e)
+        put_change(A.CurrentStore(A.process_store, A.epoch_now), d, e)
         self.tick()
         self.assertEqual(self.only()["data"]["fix"]["entry"], e["id"])
         ch = self.st.put_item("change", e["id"], "queued", {"worktree": wt, "head": sha, "submitted_at": self.t[0]})
@@ -507,9 +507,9 @@ class FixTest(ReOfferBase):
         self.r.write("fix.txt", "gone\n", at=wt)
         sha = self.r.commit("fix FooSpec\n\nFixes-Red: 20", at=wt)
         d = A.waiting_state(self.r.path)[0]
-        e, _ = A.queue_change(A.CurrentStore(A.process_store), d, {"worktree": wt, "branch": "repo-wt-gone", "head": sha, "commits": [sha]})
+        e, _ = A.queue_change(A.CurrentStore(A.process_store, A.epoch_now), d, {"worktree": wt, "branch": "repo-wt-gone", "head": sha, "commits": [sha]})
         e["status"] = "waiting"
-        put_change(A.CurrentStore(A.process_store), d, e)
+        put_change(A.CurrentStore(A.process_store, A.epoch_now), d, e)
         self.tick()
         ch = self.st.put_item("change", e["id"], "queued", {"worktree": wt, "head": sha, "submitted_at": self.t[0]})
         self.st.transition("change", e["id"], "cancelled", ch["version"], event={"cause": "agent"})
@@ -523,8 +523,8 @@ class FixTest(ReOfferBase):
         self.r.write("fix.txt", f"{name}\n", at=wt)
         sha = self.r.commit("fix FooSpec\n\nFixes-Red: 20", at=wt)
         d = A.waiting_state(self.r.path)[0]
-        e, _ = A.queue_change(A.CurrentStore(A.process_store), d, {"worktree": wt, "branch": f"repo-wt-{name}", "head": sha, "commits": [sha]})
-        put_change(A.CurrentStore(A.process_store), d, e)
+        e, _ = A.queue_change(A.CurrentStore(A.process_store, A.epoch_now), d, {"worktree": wt, "branch": f"repo-wt-{name}", "head": sha, "commits": [sha]})
+        put_change(A.CurrentStore(A.process_store, A.epoch_now), d, e)
         self.tick()
         self.assertEqual((self.only()["state"], self.only()["data"]["fix"]["entry"]), ("fix-pending", e["id"]))
         return e, wt, sha
@@ -567,7 +567,7 @@ class FixTest(ReOfferBase):
         ch = self.st.put_item("change", e["id"], "checking", {"worktree": wt, "head": sha, "submitted_at": self.t[0]})
         self.st.transition("change", e["id"], "rejected", ch["version"],
                            data={"why": "NOT LANDED: the pre-push checks failed: deploy.LauncherJvmFlagsSpec"}, event={"cause": "agent"})
-        put_change(A.CurrentStore(A.process_store), A.waiting_state(self.r.path)[0], {**e, "status": "rejected"})
+        put_change(A.CurrentStore(A.process_store, A.epoch_now), A.waiting_state(self.r.path)[0], {**e, "status": "rejected"})
         self.tick(advance=60)
         self.assertEqual(self.only()["state"], "fix-pending")  # within the grace: its worktree may queue it again
         self.t[0] += A.RED_FIX_REQUEUE_GRACE  # the invariant meets it first (the red's own step raced the fixer's move)
@@ -644,9 +644,9 @@ class FixTest(ReOfferBase):
         self.r.write("fix.txt", "stale\n", at=wt)
         sha = self.r.commit("fix FooSpec\n\nFixes-Red: 20", at=wt)
         d = A.waiting_state(self.r.path)[0]
-        e, _ = A.queue_change(A.CurrentStore(A.process_store), d, {"worktree": wt, "branch": "repo-wt-stale", "head": sha, "commits": [sha]})
+        e, _ = A.queue_change(A.CurrentStore(A.process_store, A.epoch_now), d, {"worktree": wt, "branch": "repo-wt-stale", "head": sha, "commits": [sha]})
         e["status"] = "waiting"
-        put_change(A.CurrentStore(A.process_store), d, e)
+        put_change(A.CurrentStore(A.process_store, A.epoch_now), d, e)
         ch = self.st.put_item("change", e["id"], "queued", {"worktree": wt, "head": sha, "submitted_at": self.t[0]})
         self.r.push(at=wt, ref=f"{sha}:main")
         self.st.transition("change", e["id"], "landed", ch["version"], data={"tip": sha}, event={"cause": "agent"})
@@ -687,7 +687,7 @@ class FixTest(ReOfferBase):
         """A queue entry naming run 20 whose FILE still reads open, its store change LANDED with `tip` -- the tip of the
         change's own check tree, which the landing may have re-cut (Order independence #78, 2026-11-16)."""
         d = A.waiting_state(self.r.path)[0]
-        e, _ = A.queue_change(A.CurrentStore(A.process_store), d, {"worktree": name, "branch": name, "head": head or tip, "commits": [head or tip],
+        e, _ = A.queue_change(A.CurrentStore(A.process_store, A.epoch_now), d, {"worktree": name, "branch": name, "head": head or tip, "commits": [head or tip],
                                   "fixes": ["20"]})
         ch = self.st.put_item("change", e["id"], "queued", {"worktree": name, "head": head or tip,
                                                             "submitted_at": self.t[0]})
@@ -1627,9 +1627,9 @@ class OldRedTest(RedsBase):
         self.made_callable_only([(True, "success")])
         snap = self.snap()
         self.assertEqual([o["name"] for o in snap["outside"]], ["Report run timings"])  # still observed, never re-opened
-        summary = A.ci_why(MOVIES, summary=True, snap=snap, repo=self.r.path, store=A.process_store(), runs=case_context().runs, clock=case_context().clock, retired=case_context().caches.retired, missing_row_said=case_context().caches.missing_row_said, never_green_at=case_context().caches.never_green_at)[1]
+        summary = A.ci_why(MOVIES, summary=True, snap=snap, repo=self.r.path, store=A.process_store(A.epoch_now), runs=case_context().runs, clock=case_context().clock, retired=case_context().caches.retired, missing_row_said=case_context().caches.missing_row_said, never_green_at=case_context().caches.never_green_at)[1]
         self.assertNotIn("Report run timings", summary)
-        full = A.ci_why(MOVIES, snap=snap, repo=self.r.path, store=A.process_store(), runs=case_context().runs, clock=case_context().clock, retired=case_context().caches.retired, missing_row_said=case_context().caches.missing_row_said, never_green_at=case_context().caches.never_green_at)[1]
+        full = A.ci_why(MOVIES, snap=snap, repo=self.r.path, store=A.process_store(A.epoch_now), runs=case_context().runs, clock=case_context().clock, retired=case_context().caches.retired, missing_row_said=case_context().caches.missing_row_said, never_green_at=case_context().caches.never_green_at)[1]
         self.assertNotIn("offered at the next tick", full)
         self.assertIn("fixing: verified: Report run timings runs only when called", full)
 
@@ -2458,14 +2458,14 @@ class SilencedGateLineTest(ReOfferBase):
     (silence.py) is not in its `reds:` text and is counted ("N silenced"); the gate text is the same either way."""
 
     def line(self, silenced=()):
-        return A.ci_why(MOVIES, summary=True, snap=A.ci_state_load(MOVIES, A.epoch_now()), repo=self.r.path, store=A.process_store(), runs=case_context().runs,
+        return A.ci_why(MOVIES, summary=True, snap=A.ci_state_load(MOVIES, A.epoch_now()), repo=self.r.path, store=A.process_store(A.epoch_now), runs=case_context().runs,
                         clock=case_context().clock, retired=case_context().caches.retired, missing_row_said=case_context().caches.missing_row_said,
                         never_green_at=case_context().caches.never_green_at, silenced=silenced)[1]
 
     def published(self):
         """The line as the tick publishes it: gateline reads the silences itself, from the store, at the snapshot's time."""
         snap = A.ci_state_load(MOVIES, A.epoch_now())
-        A.publish_gate_line(MOVIES, snap, self.r.path, A.process_store(), clock=case_context().clock, retired=case_context().caches.retired,
+        A.publish_gate_line(MOVIES, snap, self.r.path, A.process_store(A.epoch_now), clock=case_context().clock, retired=case_context().caches.retired,
                             missing_row_said=case_context().caches.missing_row_said, never_green_at=case_context().caches.never_green_at,
                             runs=case_context().runs)
         return A.state_read()["summary"]["line"]
@@ -2491,7 +2491,7 @@ class SilencedGateLineTest(ReOfferBase):
         plain = self.line()
         self.silence(key)
         self.assertEqual(self.published().split(" · ")[0], plain.split(" · ")[0])
-        full = A.ci_why(MOVIES, snap=A.ci_state_load(MOVIES, A.epoch_now()), repo=self.r.path, store=A.process_store(), runs=case_context().runs,
+        full = A.ci_why(MOVIES, snap=A.ci_state_load(MOVIES, A.epoch_now()), repo=self.r.path, store=A.process_store(A.epoch_now), runs=case_context().runs,
                         clock=case_context().clock, retired=case_context().caches.retired, missing_row_said=case_context().caches.missing_row_said,
                         never_green_at=case_context().caches.never_green_at)[1]
         self.assertIn("Identity capture: RED", full, "the full report still lists it")

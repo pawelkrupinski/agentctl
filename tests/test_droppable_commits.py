@@ -67,7 +67,7 @@ class DroppableCommitsTest(unittest.TestCase):
         sh_ = lambda *args: A.subprocess.run(args, cwd=self.r.path, capture_output=True, text=True)  # noqa: E731
         out = io.StringIO()
         with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
-            rc, head = A.sync(self.r.path, "origin/main", sh_, FakeClock(), A.CurrentStore(A.process_store), None, {})
+            rc, head = A.sync(self.r.path, "origin/main", sh_, FakeClock(), A.CurrentStore(A.process_store, A.epoch_now), None, {})
         return rc, head, out.getvalue()
 
     def pick(self, commits, onto):
@@ -252,9 +252,9 @@ class DroppableCommitsTest(unittest.TestCase):
     def landed_why(self, **entry):
         d = A.waiting_state(self.r.path)[0]
         e = {"id": "e-landed", "seq": 1, "status": "waiting", "worktree": self.r.path, **entry}
-        st = A.process_store()
+        st = A.process_store(A.epoch_now)
         st.put_item("change", "e-landed", "waiting", A.change_item_fields(e))
-        A.queue_verdict(A.CurrentStore(A.process_store), d, dict(e), "landed", "LANDED abc123 (queued e-landed, checked on main)",
+        A.queue_verdict(A.CurrentStore(A.process_store, A.epoch_now), d, dict(e), "landed", "LANDED abc123 (queued e-landed, checked on main)",
                         code=0, landed_sha="abc123", pushed_at=1.0)
         return st.item("change", "e-landed")["data"]["why"]
 

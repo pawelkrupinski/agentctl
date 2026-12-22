@@ -95,7 +95,7 @@ class ConflictHoldTest(test_derived.DerivedTest):
         es = self.lane_of("scalafix", "s", row=8)
         e = self.entry(es)
         e["batch_alone"] = "regen"
-        put_change(A.CurrentStore(A.process_store), self.d, e)
+        put_change(A.CurrentStore(A.process_store, A.epoch_now), self.d, e)
         case_tick(self.r.path, self.d, *on_clock(A.Clock()))
         self.assertIn(es, self.started, f"checked now, beside the older: {self.hold_of(es)}")
         self.check_and_push(ei, es)
@@ -110,7 +110,7 @@ class ConflictHoldTest(test_derived.DerivedTest):
         ey = self.lane_of("younger", "y", line=(4, "younger's line 5"))
         e = self.entry(ey)
         e["batch_alone"] = "regen"
-        put_change(A.CurrentStore(A.process_store), self.d, e)
+        put_change(A.CurrentStore(A.process_store, A.epoch_now), self.d, e)
         case_tick(self.r.path, self.d, *on_clock(A.Clock()))
         self.assertNotIn(ey, self.started, "never checked on a tree it cannot land on")
         self.assertEqual((self.hold_of(ey).get("blocker"), self.hold_of(ey).get("files")), (ei, [SOURCE]))
@@ -135,7 +135,7 @@ class ConflictHoldTest(test_derived.DerivedTest):
         ey = self.lane_of("reusegit", "g", line=(4, "reusegit's line 5"))
         case_tick(self.r.path, self.d, *on_clock(A.Clock()))
         self.assertEqual(self.hold_of(ey).get("blocker"), ei, "held while the older's check is in flight")
-        st = A.CurrentStore(A.process_store)
+        st = A.CurrentStore(A.process_store, A.epoch_now)
         for state in ("checked", "waiting"):  # its checks failed only as main fails: parked until green
             A.set_change(st, self.d, self.entry(ei), state, cause="gate-red" if state == "waiting" else "check-passed")
         case_tick(self.r.path, self.d, *on_clock(A.Clock()))
@@ -161,7 +161,7 @@ class ConflictHoldTest(test_derived.DerivedTest):
     def test_a_quietly_held_changes_laps_thin_out_with_its_age(self):
         """A LIVE HOLD'S LAPS THIN OUT (changelap.py; the analysis' item 10: 1,074 quiet `held:` laps, one every
         15 min): a quiet lap's next deadline is the change's age in its state, capped at 2 h."""
-        st = A.CurrentStore(A.process_store)
+        st = A.CurrentStore(A.process_store, A.epoch_now)
         st.put_item("change", "c-held", "queued", {"worktree": "/w", "hold": {"kind": "trees", "since": A.epoch_now(),
                                                                              "why": "every check tree is busy"}})
         t = A.epoch_now() + 3600  # an hour in `queued`, past its 15-min deadline

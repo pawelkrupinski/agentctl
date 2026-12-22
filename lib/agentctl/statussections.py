@@ -14,11 +14,11 @@ from agentctl.statusreds import status_reds
 from agentctl.revertnotes import REVERT_OPEN, revert_brief
 
 
-def status_section_sources(t: float, repo: str, need: Any, memos: StatusMemos, *, store_probe: Callable[[Any, float], Any],
+def status_section_sources(t: float, repo: str, need: Any, memos: StatusMemos, clock: Callable[[], float], *, store_probe: Callable[[Any, float], Any],
                            dispatcher: Callable[[Any, float], Any]) -> tuple[Any, ...]:
     """The status model's sections: (name, producer, weight) each, every producer reading the store through `need`; the
     store's probe and the dispatcher's reading are the status module's own (a lower module: passed in)."""
-    return (("header", lambda: status_header(t), 1),
+    return (("header", lambda: status_header(t, clock), 1),
                ("store", lambda: store_probe(need(), t), 1),
                ("dispatcher", lambda: dispatcher(need(), t), 1),
                ("reds", lambda: status_reds(need(), t, repo), 1),

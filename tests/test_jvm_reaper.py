@@ -141,7 +141,7 @@ class MaintainTest(unittest.TestCase):
         try:
             with contextlib.redirect_stdout(io.StringIO()):
                 for _ in range(3):
-                    A.cmd_maintain(argparse.Namespace(dry_run=False, sweep=False), A.CurrentStore(A.process_store), A.FixedMachine(), inbox=case_context().inbox, looks=case_context().caches.main_looks, runs=case_context().runs)
+                    A.cmd_maintain(argparse.Namespace(dry_run=False, sweep=False), A.CurrentStore(A.process_store, A.epoch_now), A.FixedMachine(), inbox=case_context().inbox, looks=case_context().caches.main_looks, runs=case_context().runs)
         finally:
             A.cmd_orphans, A.cmd_sweep, A.HOME = saved
             os.environ.pop("AGENTCTL_SWEEP_HOUR")

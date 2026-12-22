@@ -26,7 +26,7 @@ class StatusModelTest(unittest.TestCase):
     def test_the_line_the_page_and_ci_why_say_the_same_gate(self):
         A.state_update(tick_at=self.t - 3, waiting=["/x/movies-wt-a"], queued=[],
                        summary={"at": int(self.t - 10), "repo": A.SHORT["movies"], "line": "gate RED (main #9 -> NOBODY)"})
-        h = A.status_data(memos=case_context().caches.status, machine=A.machine_probe(A.knob_machine()), only=("header",), store=None, now_=self.t)["header"]
+        h = A.status_data(memos=case_context().caches.status, machine=A.machine_probe(A.knob_machine()), only=("header",), store=None, now_=self.t, clock=case_context().clock)["header"]
         self.assertEqual(h["gate_text"], "gate RED (main #9 -> NOBODY)")
         self.assertEqual(status_line(self.t), h["line"])
         self.assertEqual(self.out(["status", "--line"])[1], status_line())
@@ -38,7 +38,7 @@ class StatusModelTest(unittest.TestCase):
         """The status model reads the DISPATCH_OFF file and passes it on: the section is the file's presence."""
         def off_flag():
             sections = A.status_data(memos=case_context().caches.status, machine=A.machine_probe(A.knob_machine()),
-                                     store=A.Store(), now_=self.t, only=("dispatcher",))
+                                     store=A.Store(clock=A.epoch_now), now_=self.t, only=("dispatcher",), clock=case_context().clock)
             return sections["dispatcher"]["off_flag"]
         flag = A.reds_dir("DISPATCH_OFF")
         if os.path.exists(flag):
@@ -101,7 +101,7 @@ class StatusModelTest(unittest.TestCase):
     def test_a_stale_or_missing_gate_reads_unread_everywhere(self):
         self.assertEqual(A.status_gate_text({}, self.t), "gate UNREAD (as of never: no fresh published gate)")
         A.state_update(tick_at=self.t, summary={"at": int(self.t - 3600), "repo": A.SHORT["movies"], "line": "gate green"})
-        h = A.status_header(self.t, probes=False)
+        h = A.status_header(self.t, case_context().clock, probes=False)
         self.assertTrue(h["gate_text"].startswith("gate UNREAD (as of "), h["gate_text"])
         self.assertIn(h["gate_text"], h["line"])
         rc, text = self.out(["ci-why", "--summary", "--cached", "--repo", "movies"])
@@ -109,7 +109,7 @@ class StatusModelTest(unittest.TestCase):
         self.assertTrue(text.startswith("gate UNREAD (as of "), text)
 
     def test_red_status_is_the_models_reds_families_and_dispatcher(self):
-        st = A.process_store()
+        st = A.process_store(A.epoch_now)
         st.put_item("red", "k1", "offered", {"key": "k1", "workflow": "Main", "last_run": {"number": 20}, "jobs": ["test"],
                                              "gate": True})
         saved = A.cached_dispatch_blocker
@@ -118,7 +118,7 @@ class StatusModelTest(unittest.TestCase):
             buf = io.StringIO()
             with contextlib.redirect_stdout(buf):
                 A.red_status(st, now=case_context().clock.time, text_of=lambda store, verbose=False: A.red_status_text(store, verbose, clock=case_context().clock, runs=case_context().runs, tick_facts=case_context().caches.tick_facts, production=case_context().caches.production, identity_known=case_context().caches.identity_known, machine=case_context().machine, status_memos=case_context().caches.status, inbox=case_context().inbox))
-            m = A.status_data(memos=case_context().caches.status, machine=A.machine_probe(A.knob_machine()), store=st, now_=st.clock(), only=("reds", "families", "owners", "dispatcher"))
+            m = A.status_data(memos=case_context().caches.status, machine=A.machine_probe(A.knob_machine()), store=st, now_=st.clock(), only=("reds", "families", "owners", "dispatcher"), clock=case_context().clock)
         finally:
             A.cached_dispatch_blocker = saved
         self.assertEqual(buf.getvalue().strip(), A.render_red_status(m))

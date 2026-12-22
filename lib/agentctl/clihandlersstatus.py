@@ -20,6 +20,6 @@ def status_handlers(clock: Clock, store: Any, *, identity_known: dict[Any, Any],
     """The commands that read the store and CI runs for the owner, by name, with the clock and store and what each reads."""
     return {"status": with_store(partial(cmd_status, clock=clock, runs=runs, tick_facts=tick_facts, production=production,
                                          identity_known=identity_known, inbox=inbox, ship_lag=FileShipLag()), store),
-            "store": lambda a: cmd_store(a, runs=runs, link_reads=link_reads, looks=looks),
+            "store": lambda a: cmd_store(a, clock=clock.time, runs=runs, link_reads=link_reads, looks=looks),
             "decide": with_store(partial(cmd_decide, runs=runs), store),
             "vault-retry": with_store(cmd_vault_retry, store)}

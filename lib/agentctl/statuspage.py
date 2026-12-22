@@ -20,7 +20,7 @@ def cmd_status(a: Any, store: Any, *, clock: TimeSource, runs: RunsReader, tick_
     if getattr(a, "open", False):
         return status_page_open()
     t = clock.time()
-    h = status_header(t, probes=False)
+    h = status_header(t, clock.time, probes=False)
     if a.line:  # THE STATUS LINE IS THE SNAPSHOT ALONE: no store RPC, no network (2026-11-22: 2-4.6 s, "gate ?")
         print(h["line"])
         return 0

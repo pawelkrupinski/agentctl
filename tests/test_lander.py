@@ -139,7 +139,7 @@ class CommitKeysTest(Base):
         wt, sha = self.change("b", {"b.txt": "b\n"})
         os.environ["CLAUDE_CODE_SESSION_ID"] = "sess-b"
         try:
-            fields = A.change_fields(wt, "refs/remotes/origin/main", sha, type("a", (), {})(), A.CurrentStore(A.process_store), fix_replay_proofs=case_context().caches.fix_replay_proofs, runs=case_context().runs, inbox=case_context().inbox)
+            fields = A.change_fields(wt, "refs/remotes/origin/main", sha, type("a", (), {})(), A.CurrentStore(A.process_store, A.epoch_now), fix_replay_proofs=case_context().caches.fix_replay_proofs, runs=case_context().runs, inbox=case_context().inbox)
         finally:
             os.environ.pop("CLAUDE_CODE_SESSION_ID")
         self.assertEqual(fields["lander"]["session"], "sess-b")
@@ -147,7 +147,7 @@ class CommitKeysTest(Base):
         self.assertEqual([k["sha"] for k in fields["commit_keys"]], [sha])
         self.assertIn("lander", A.SUBMIT_FIELDS)
         self.assertIn("commit_keys", A.SUBMIT_FIELDS)
-        st = A.process_store()
+        st = A.process_store(A.epoch_now)
         e = {**fields, "id": "e-b", "status": "queued"}
         d = os.path.join(self.tmp.name, "wd")
         os.makedirs(os.path.join(d, "entries"))
@@ -167,8 +167,8 @@ class CommitKeysTest(Base):
     def test_a_direct_land_writes_a_lander_item(self):
         wt, sha = self.change("c", {"c.txt": "c\n"})
         keys = A.commit_keys(wt, "origin/main", sha)
-        cid = A.lander_note_direct(A.process_store(), wt, sha, keys)
-        it = A.process_store().item("lander", cid)
+        cid = A.lander_note_direct(A.process_store(A.epoch_now), wt, sha, keys)
+        it = A.process_store(A.epoch_now).item("lander", cid)
         self.assertEqual(it["state"], "recorded")
         self.assertEqual(it["data"]["landed_commits"], {sha: keys[0]["patch_id"]})
         self.assertEqual(it["data"]["lander"]["worktree"], wt)

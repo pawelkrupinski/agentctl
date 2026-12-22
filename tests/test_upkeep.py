@@ -52,7 +52,7 @@ class UpkeepTest(unittest.TestCase):
         rotations, saved_rotate = [], A.rotate_logs
         A.rotate_logs = lambda: rotations.append(1) or []
         try:
-            lines = A.run_upkeep(A.CurrentStore(A.process_store), docker=lambda runner: FakeDockerRunner(DockerReply(0, '', '')))
+            lines = A.run_upkeep(A.CurrentStore(A.process_store, A.epoch_now), docker=lambda runner: FakeDockerRunner(DockerReply(0, '', '')))
         finally:
             A.rotate_logs = saved_rotate
         self.assertEqual(rotations, [], "maintain rotates the logs (review 2026-11-26: both did)")
@@ -91,9 +91,9 @@ class UpkeepTest(unittest.TestCase):
         ran: dict[str, float] = {}
         threads: dict = {}  # the process's Caches.bounded
         try:
-            self.assertTrue(A.maybe_upkeep(A.CurrentStore(A.process_store), now_=10_000.0, machine=fixed_machine(), ran_at=ran, threads=threads, inbox=case_context().inbox))
+            self.assertTrue(A.maybe_upkeep(A.CurrentStore(A.process_store, A.epoch_now), now_=10_000.0, machine=fixed_machine(), ran_at=ran, threads=threads, inbox=case_context().inbox))
             threads["upkeep"].join(5)
-            self.assertEqual(A.maybe_upkeep(A.CurrentStore(A.process_store), now_=10_000.0 + 60, machine=fixed_machine(), ran_at=ran, threads=threads, inbox=case_context().inbox), [])
+            self.assertEqual(A.maybe_upkeep(A.CurrentStore(A.process_store, A.epoch_now), now_=10_000.0 + 60, machine=fixed_machine(), ran_at=ran, threads=threads, inbox=case_context().inbox), [])
             self.assertEqual(runs, [1])
         finally:
             A.run_upkeep = saved
@@ -107,14 +107,14 @@ class DiskTest(unittest.TestCase):
         ran, threads = {"upkeep": 10_000.0}, {}  # an upkeep ran a minute ago: not hourly yet
         try:
             # low, an upkeep just ran (the 10-min floor) and it is done: WD opens
-            self.assertTrue(A.maybe_upkeep(A.CurrentStore(A.process_store), now_=10_060.0, machine=fixed_machine(), ran_at=ran, threads=threads, inbox=case_context().inbox)[0].startswith("WD: "))
-            self.assertEqual([c for c in A.open_conditions(A.CurrentStore(A.process_store)) if c["key"] == "disk-free"][0]["kind"], "INVARIANT")
+            self.assertTrue(A.maybe_upkeep(A.CurrentStore(A.process_store, A.epoch_now), now_=10_060.0, machine=fixed_machine(), ran_at=ran, threads=threads, inbox=case_context().inbox)[0].startswith("WD: "))
+            self.assertEqual([c for c in A.open_conditions(A.CurrentStore(A.process_store, A.epoch_now)) if c["key"] == "disk-free"][0]["kind"], "INVARIANT")
             ran["upkeep"] = 0.0
-            out = A.maybe_upkeep(A.CurrentStore(A.process_store), now_=20_000.0, machine=fixed_machine(), ran_at=ran, threads=threads, inbox=case_context().inbox)  # low: the upkeep runs at once
+            out = A.maybe_upkeep(A.CurrentStore(A.process_store, A.epoch_now), now_=20_000.0, machine=fixed_machine(), ran_at=ran, threads=threads, inbox=case_context().inbox)  # low: the upkeep runs at once
             threads["upkeep"].join(5)
             self.assertIn("the disk is low", out[0])
             self.assertEqual(runs, [1])
-            [c] = [c for c in A.open_conditions(A.CurrentStore(A.process_store)) if c["key"] == "disk-free"]
+            [c] = [c for c in A.open_conditions(A.CurrentStore(A.process_store, A.epoch_now)) if c["key"] == "disk-free"]
             self.assertEqual(c["probe"]["kind"], "disk_free")
             os.environ["AGENTCTL_DISK_MIN_GB"] = "0"
             self.assertIs(A.run_probe(partial(A.probe_disk_free, machine=fixed_machine()), {"min_gb": 0}).ok, A.Answer.YES)  # the same check passes: the condition closes
@@ -140,7 +140,7 @@ class RunQueueTest(unittest.TestCase):
         self.assertIs(A.run_probe(self.probe, {"factor": 3.0}).ok, A.Answer.YES)
 
     def test_wl_opens_only_after_ten_minutes_and_is_an_invariant(self):
-        store = A.CurrentStore(A.process_store)
+        store = A.CurrentStore(A.process_store, A.epoch_now)
         self.assertEqual(A.RUN_QUEUE_ESCALATE_AFTER, 600)
         self.assertEqual(A.run_queue_invariant(store, self.m, inbox=case_context().inbox), [], "the first sighting: pending, a burst opens nothing")
         saved, A.RUN_QUEUE_ESCALATE_AFTER = A.RUN_QUEUE_ESCALATE_AFTER, 0

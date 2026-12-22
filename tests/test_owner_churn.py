@@ -222,7 +222,7 @@ class LeaseClockPauseTest(unittest.TestCase):
 
 class ContactOverTheApiTest(Phase2Base):
     def test_the_laptops_store_calls_say_which_machine_they_are(self):
-        A.RemoteStore(self.url, "tok-pawel", machine="laptop").get("owner/convergence")
+        A.RemoteStore(self.url, "tok-pawel", machine="laptop", clock=A.epoch_now).get("owner/convergence")
         self.assertIsNotNone(self.st.meta_get("contact:laptop"))
 
     def test_the_tests_fixed_machine_is_never_a_machine_the_calls_speak_for(self):

@@ -79,15 +79,15 @@ class QueueTest(WaitingTest):
         (step 6: they are two steps now), round after round while main moves. 1 when it ends rejected."""
         d, _c, _w = A.waiting_state(self.r.path)
         for _ in range(rounds):
-            e = A.ChangeRecords(A.process_store(), d).get(eid)
+            e = A.ChangeRecords(A.process_store(A.epoch_now), d).get(eid)
             if e["status"] in ("queued", "checking") and not e.get("retry_after", 0) > self.clock.time():
                 case_check_entry(self.r.path, eid, *on_clock(self.clock))
             elif e["status"] == "checked":
                 case_push_change(self.r.path, d, e, *on_clock(self.clock))
             else:
                 break
-        A.project_events(A.CurrentStore(A.process_store))  # the processor's projector: the events become the inbox entries
-        e = A.ChangeRecords(A.process_store(), d).get(eid)
+        A.project_events(A.CurrentStore(A.process_store, A.epoch_now))  # the processor's projector: the events become the inbox entries
+        e = A.ChangeRecords(A.process_store(A.epoch_now), d).get(eid)
         return 1 if e["status"] == "rejected" else 0
 
     def pushed(self):
@@ -137,7 +137,7 @@ class QueueTest(WaitingTest):
         return d, eid
 
     def entry_of(self, d, eid):
-        return A.ChangeRecords(A.process_store(), d).get(eid)
+        return A.ChangeRecords(A.process_store(A.epoch_now), d).get(eid)
 
     def push_fails(self, words):
         """The push's own pre-push hook prints words and refuses."""
@@ -147,7 +147,7 @@ class QueueTest(WaitingTest):
     def test_a_failed_push_waits_longer_each_attempt_and_its_last_escalates(self):
         d, eid = self.checked_change()
         self.push_fails("fatal: unable to access the remote")
-        st = A.CurrentStore(A.process_store)
+        st = A.CurrentStore(A.process_store, A.epoch_now)
         for n in range(1, A.PUSH_ATTEMPTS_MAX + 1):
             self.assertEqual(case_push_change(self.r.path, d, self.entry_of(d, eid), *on_clock(self.clock)), "checked")
             e = self.entry_of(d, eid)
@@ -170,7 +170,7 @@ class QueueTest(WaitingTest):
     def test_a_change_cancelled_since_its_checks_is_not_pushed(self):
         d, eid = self.checked_change()
         e = self.entry_of(d, eid)
-        put_change(A.CurrentStore(A.process_store), d, dict(e, status="cancelled"))
+        put_change(A.CurrentStore(A.process_store, A.epoch_now), d, dict(e, status="cancelled"))
         self.assertEqual(case_push_change(self.r.path, d, e, *on_clock(self.clock)), "cancelled")
         self.assertNotEqual(self.remote_log()[0], "a: one")
 
@@ -179,7 +179,7 @@ class QueueTest(WaitingTest):
         again; then the change tick took its freed check tree for another change: the batch never landed. While the
         batch is open, a checked change does not push, and no change takes a tree the batch needs."""
         def entry(eid):
-            return A.ChangeRecords(A.process_store(), d).get(eid)
+            return A.ChangeRecords(A.process_store(A.epoch_now), d).get(eid)
 
         def tick():
             started = []
@@ -209,7 +209,7 @@ class QueueTest(WaitingTest):
         self.assertIn(f"{eb}: its push waits for batch", " ".join(did))
         self.assertEqual(entry(eb)["status"], "checked", "no solo push under the checking batch")
         self.assertEqual(self.remote_log()[0], "the hook's plans")
-        st = A.process_store()
+        st = A.process_store(A.epoch_now)
         bt = self.batch()
         st.transition("batch", bt["id"], "pushing", bt["version"], event={"cause": "agent"})  # passed: its tree is about to be pushed from
         wc, _ = self.agent("c", "worker/src/main/C.scala", "c\n", msg="c: queued")
@@ -234,7 +234,7 @@ class QueueTest(WaitingTest):
         older change verifies its combined tree, a younger checked change waits, so the verification lands; its own
         verification comes after."""
         def entry(eid):
-            return A.ChangeRecords(A.process_store(), d).get(eid)
+            return A.ChangeRecords(A.process_store(A.epoch_now), d).get(eid)
 
         def tick():
             started = []
@@ -301,9 +301,9 @@ class QueueTest(WaitingTest):
             self.assertEqual(self.check(eid), 0)
             wts.append(wt)
             ids.append(eid)
-        rows = A.change_rows(A.CurrentStore(A.process_store))
+        rows = A.change_rows(A.CurrentStore(A.process_store, A.epoch_now))
         self.assertEqual([(r["id"], r["state"]) for r in rows], [(i, "waiting") for i in ids], "one item per change")
-        A.write_snapshot(d, (store := A.CurrentStore(A.process_store)), {}, store.clock())
+        A.write_snapshot(d, (store := A.CurrentStore(A.process_store, A.epoch_now)), {}, store.clock())
         line = status_line()
         self.assertIn("checked, holding for green: 3 — ", line)  # holdforgreen.py: `waiting` read as unchecked
         for wt in wts:
@@ -320,7 +320,7 @@ class QueueTest(WaitingTest):
         self.assertEqual([self.entries()[i.rsplit("-", 1)[-1]]["status"] for i in ids], ["landed"] * 3)
         self.assertEqual(len(self.pushed()), 1, "one push")
         self.assertEqual(self.remote_log()[:3], ["c: held", "b: held", "a: held"])
-        self.assertEqual(A.change_rows(A.CurrentStore(A.process_store)), [])
+        self.assertEqual(A.change_rows(A.CurrentStore(A.process_store, A.epoch_now)), [])
 
     def test_failing_checks_are_not_landed_in_the_inbox(self):
         wt, _ = self.agent("a", "BROKEN", "x\n")
@@ -433,7 +433,7 @@ class QueueTest(WaitingTest):
         wt, _ = self.agent("a", "web/src/main/NetFlake.scala", "a\n", msg="a: one")
         eid, _ = self.queued(wt)
         case_check_entry(self.r.path, eid, *on_clock(self.clock))
-        A.project_events(A.CurrentStore(A.process_store))
+        A.project_events(A.CurrentStore(A.process_store, A.epoch_now))
         self.assertTrue(os.path.exists(flag), "its check ran, and failed on the network")
         e = self.entries()[eid.rsplit("-", 1)[-1]]
         self.assertEqual((e["status"], e.get("infra_reason")), ("queued", A.NETWORK_REASON))
@@ -511,8 +511,8 @@ class QueueTest(WaitingTest):
         d, _c, _w = A.waiting_state(self.r.path)
         self.moves_once(("worker/src/main/W.scala", "w\n"))
         case_check_entry(self.r.path, eid, *on_clock(self.clock))  # the full check, main moving under it
-        case_push_change(self.r.path, d, A.ChangeRecords(A.process_store(), d).get(eid), *on_clock(self.clock))
-        e = A.ChangeRecords(A.process_store(), d).get(eid)
+        case_push_change(self.r.path, d, A.ChangeRecords(A.process_store(A.epoch_now), d).get(eid), *on_clock(self.clock))
+        e = A.ChangeRecords(A.process_store(A.epoch_now), d).get(eid)
         self.assertEqual((e["status"], e.get("verify")), ("queued", True), "no overlap yet: queued to be verified")
         other, _ = self.agent("t", "docs/notes.md", "".join(f"line {i}\n" for i in range(11)) + "theirs\n")
         sh(other, "git", "push", "-q", "origin", "HEAD:main")
@@ -524,7 +524,7 @@ class QueueTest(WaitingTest):
         head = sh(self.r.path, "git", "rev-parse", "HEAD").strip()
         full = "f" * 40
         calls = self.fake_github("success", head, ref=f"check/verify-{full}-x")
-        ok, out = A.remote_check(self.r.path, {"id": "x", "full_base": full}, "base", head, "--verify-only", self.clock, A.CurrentStore(A.process_store), leases=case_context().leases)
+        ok, out = A.remote_check(self.r.path, {"id": "x", "full_base": full}, "base", head, "--verify-only", self.clock, A.CurrentStore(A.process_store, A.epoch_now), leases=case_context().leases)
         self.assertTrue(ok, out)
         self.assertIn(("DELETE", f"git/refs/heads/check/verify-{full}-x"), calls)
 
@@ -534,12 +534,12 @@ class QueueTest(WaitingTest):
         is check/red-<...>, which precommit-check.yml runs on movies-check-red-fix, the lane ci-runner serves first."""
         head = sh(self.r.path, "git", "rev-parse", "HEAD").strip()
         calls = self.fake_github("success", head, ref="check/red-x")
-        ok, out = A.remote_check(self.r.path, {"id": "x"}, "base", head, "--checks-only", self.clock, A.CurrentStore(A.process_store), red=True, leases=case_context().leases)
+        ok, out = A.remote_check(self.r.path, {"id": "x"}, "base", head, "--checks-only", self.clock, A.CurrentStore(A.process_store, A.epoch_now), red=True, leases=case_context().leases)
         self.assertTrue(ok, out)
         self.assertIn(("DELETE", "git/refs/heads/check/red-x"), calls)
         full = "f" * 40
         calls = self.fake_github("success", head, ref=f"check/red-verify-{full}-x")
-        ok, out = A.remote_check(self.r.path, {"id": "x", "full_base": full}, "base", head, "--verify-only", self.clock, A.CurrentStore(A.process_store), red=True, leases=case_context().leases)
+        ok, out = A.remote_check(self.r.path, {"id": "x", "full_base": full}, "base", head, "--verify-only", self.clock, A.CurrentStore(A.process_store, A.epoch_now), red=True, leases=case_context().leases)
         self.assertTrue(ok, out)
         self.assertIn(("DELETE", f"git/refs/heads/check/red-verify-{full}-x"), calls)
 
@@ -817,7 +817,7 @@ class QueueTest(WaitingTest):
         full = "f" * 40
         calls = self.fake_github("success", head, ref=f"check/verifyareas-{full}-x")
         ok, out = A.remote_check(self.r.path, {"id": "x", "full_base": full, "verify_areas": ["worker"]}, "base", head,
-                                 "--verify-only", self.clock, A.CurrentStore(A.process_store), leases=case_context().leases)
+                                 "--verify-only", self.clock, A.CurrentStore(A.process_store, A.epoch_now), leases=case_context().leases)
         self.assertTrue(ok, out)
         self.assertIn(("DELETE", f"git/refs/heads/check/verifyareas-{full}-x"), calls)
 
@@ -925,7 +925,7 @@ class QueueTest(WaitingTest):
         self.assertEqual(self.calls_of("--range"), [], "nothing checked in a ci-runner tree")
         self.assertEqual(self.pushed(), [])
         d, _c, _w = A.waiting_state(self.r.path)
-        e = A.ChangeRecords(A.process_store(), d).get(eid)
+        e = A.ChangeRecords(A.process_store(A.epoch_now), d).get(eid)
         # what stalled it is kept (2026-11-17: two 13-s "stalls" whose cause no record named)
         self.assertEqual(e["why"], "infra: its checks stalled (on ci-runner (no verdict): push of check/x failed: "
                                    "remote: boom)")
@@ -935,7 +935,7 @@ class QueueTest(WaitingTest):
         self.assertLessEqual(e.get("retry_after", 0), self.clock.time())
         for _ in range(A.STALL_KEEP_PLACE):  # stalling on and on: backed off like any infra cause
             self.check(eid, rounds=1)
-        e = A.ChangeRecords(A.process_store(), d).get(eid)
+        e = A.ChangeRecords(A.process_store(A.epoch_now), d).get(eid)
         self.assertGreater(e["retry_after"], self.clock.time() + 60)
 
     def fake_github(self, status, head, ref="check/e1"):
@@ -977,7 +977,7 @@ class QueueTest(WaitingTest):
         A.api, A.gh_json = api, gh_json
         self.addCleanup(lambda: setattr(A, "api", saved[0]) or setattr(A, "gh_json", saved[1]))
         A.fetch_failed_log = lambda o_r, rid: (_ for _ in ()).throw(RuntimeError("log not found"))
-        ok, out = A.remote_check(self.r.path, {"id": "e1"}, "base", head, "--checks-only", self.clock, A.CurrentStore(A.process_store), leases=case_context().leases)
+        ok, out = A.remote_check(self.r.path, {"id": "e1"}, "base", head, "--checks-only", self.clock, A.CurrentStore(A.process_store, A.epoch_now), leases=case_context().leases)
         self.assertFalse(ok)
         self.assertIn("RUNNER LOST: The self-hosted runner lost communication", out)
         self.r.write(".github/workflows/precommit-check.yml", "name: Pre-commit check\n")
@@ -990,7 +990,7 @@ class QueueTest(WaitingTest):
         self.addCleanup(setattr, A, "remote_check", saved_check)
         self.check(eid, rounds=1)
         d, _c, _w = A.waiting_state(self.r.path)
-        e = A.ChangeRecords(A.process_store(), d).get(eid)
+        e = A.ChangeRecords(A.process_store(A.epoch_now), d).get(eid)
         self.assertEqual((e["status"], e.get("infra_reason")), ("queued", A.RUNNER_LOST_REASON))
         self.assertIn("ci-runner-check-2", e["why"])
         self.assertEqual([x for x in self.inbox() if x["kind"] == "NOT_LANDED"], [], "a lost runner is no verdict")
@@ -1002,13 +1002,13 @@ class QueueTest(WaitingTest):
     def test_remote_check_pushes_a_check_branch_reads_the_verdict_and_deletes_the_branch(self):
         head = sh(self.r.path, "git", "rev-parse", "HEAD").strip()
         calls = self.fake_github("success", head)
-        ok, out = A.remote_check(self.r.path, {"id": "e1"}, "base", head, "--checks-only", self.clock, A.CurrentStore(A.process_store), leases=case_context().leases)
+        ok, out = A.remote_check(self.r.path, {"id": "e1"}, "base", head, "--checks-only", self.clock, A.CurrentStore(A.process_store, A.epoch_now), leases=case_context().leases)
         self.assertTrue(ok, out)
         self.assertIn("check/e1", sh(self.r.root, "git", "--git-dir", self.r.bare, "branch", "--list", "check/*"),
                       "pushed for the run (deleted through the API, faked here)")
         self.assertIn(("DELETE", "git/refs/heads/check/e1"), calls)
         calls = self.fake_github("failure", head)
-        ok, out = A.remote_check(self.r.path, {"id": "e1"}, "base", head, "--checks-only", self.clock, A.CurrentStore(A.process_store), leases=case_context().leases)
+        ok, out = A.remote_check(self.r.path, {"id": "e1"}, "base", head, "--checks-only", self.clock, A.CurrentStore(A.process_store, A.epoch_now), leases=case_context().leases)
         self.assertFalse(ok)
         self.assertIn("[error] BROKEN is in the tree", out)
         self.assertIn(("DELETE", "git/refs/heads/check/e1"), calls)
@@ -1020,7 +1020,7 @@ class QueueTest(WaitingTest):
         on red waited behind it ("its push waits for batch #5 (assembling)"). A batch with nothing that may land on red
         is blocked-red (it holds no solo change), and stays so until the gate or its changes let it build."""
         def entry(eid):
-            return A.ChangeRecords(A.process_store(), d).get(eid)
+            return A.ChangeRecords(A.process_store(A.epoch_now), d).get(eid)
         d, _c, _w = A.waiting_state(self.r.path)
         self.reds = {"7"}
         wa, _ = self.agent("a", "web/src/main/A.scala", "a\n", msg="a: the fix\n\nFixes-Red: 7")
@@ -1032,7 +1032,7 @@ class QueueTest(WaitingTest):
         for _ in range(2):  # the second tick: it stays blocked, never flips back to assembling
             self.drive()  # (THE BATCH IS THE MECHANISM: its red pre-check runs, then it is blocked again)
             self.assertEqual(self.batch()["state"], "blocked-red", "nothing in it may land on red")
-        self.assertIsNone(A.batch_goes_first(A.process_store(), d))
+        self.assertIsNone(A.batch_goes_first(A.process_store(A.epoch_now), d))
         wb, _ = self.agent("b", "scripts/b.sh", "echo b\n", msg="b: tools only")
         eb, _ = self.queued(wb)
         self.assertEqual(self.check(eb), 0)
@@ -1050,7 +1050,7 @@ class QueueTest(WaitingTest):
         could bring. A fix of an open gate red names it by any of the red's names; the batch splits and the fix lands
         alone, the non-fix change staying behind."""
         def entry(eid):
-            return A.ChangeRecords(A.process_store(), d).get(eid)
+            return A.ChangeRecords(A.process_store(A.epoch_now), d).get(eid)
         d, _c, _w = A.waiting_state(self.r.path)
         self.reds = {"8", "98000"}  # the gate reads Main #8; the red item below also names the older run 7
         wb, _ = self.agent("b", "web/src/main/B.scala", "b\n", msg="b: a production change naming no red")
@@ -1060,10 +1060,10 @@ class QueueTest(WaitingTest):
         ea, _ = self.queued(wa)
         self.check(ea)
         self.assertEqual(entry(ea)["status"], "waiting", "before the red is open in the store, nothing says it fixes one")
-        A.process_store().put_item("red", "k7", "leased", {"key": "k7", "workflow": "Main", "gate": True,
+        A.process_store(A.epoch_now).put_item("red", "k7", "leased", {"key": "k7", "workflow": "Main", "gate": True,
                                                            "runs": ["7", "8"], "last_run": {"number": 8}})
-        self.assertFalse(A.must_wait(self.r.path, entry(ea)["commits"], self.reds, A.process_store(), tick_facts=case_context().caches.tick_facts, runs=case_context().runs, production=case_context().caches.production, inbox=case_context().inbox))
-        self.assertTrue(A.must_wait(self.r.path, entry(eb)["commits"], self.reds, A.process_store(), tick_facts=case_context().caches.tick_facts, runs=case_context().runs, production=case_context().caches.production, inbox=case_context().inbox))
+        self.assertFalse(A.must_wait(self.r.path, entry(ea)["commits"], self.reds, A.process_store(A.epoch_now), tick_facts=case_context().caches.tick_facts, runs=case_context().runs, production=case_context().caches.production, inbox=case_context().inbox))
+        self.assertTrue(A.must_wait(self.r.path, entry(eb)["commits"], self.reds, A.process_store(A.epoch_now), tick_facts=case_context().caches.tick_facts, runs=case_context().runs, production=case_context().caches.production, inbox=case_context().inbox))
         did = self.drive()
         self.check(ea)  # the heal sent it back to the queue (release_red_fixes): its own check and push, first and alone
         self.assertEqual(entry(ea)["status"], "landed", f"the fix goes ahead alone: {did} {self.batch()} {entry(ea).get('why')}")
@@ -1076,7 +1076,7 @@ class QueueTest(WaitingTest):
         episode): the tick sends that fix back to the queue while the gate is still red, first and alone. The other
         names a red OUTSIDE the gate -- the rule still holds it, and says which rule on its item."""
         def entry(eid):
-            return A.ChangeRecords(A.process_store(), d).get(eid)
+            return A.ChangeRecords(A.process_store(A.epoch_now), d).get(eid)
         d, _c, _w = A.waiting_state(self.r.path)
         self.reds = {"8", "98000"}
         fixes = {}
@@ -1085,7 +1085,7 @@ class QueueTest(WaitingTest):
             fixes[name], _ = self.queued(wt)
             self.check(fixes[name])
             self.assertEqual(entry(fixes[name])["status"], "waiting", "no red item names it yet")
-        st = A.process_store()
+        st = A.process_store(A.epoch_now)
         st.put_item("red", "k7", "leased", {"key": "k7", "workflow": "Main", "gate": True, "runs": ["7", "8"],
                                             "last_run": {"number": 8}})
         st.put_item("red", "k6", "leased", {"key": "k6", "workflow": "Alert", "gate": False, "red_kind": "outside",
@@ -1103,7 +1103,7 @@ class QueueTest(WaitingTest):
     def test_the_batchs_check_on_ci_runner_is_the_fast_only_set_on_a_check_fast_branch(self):
         head = sh(self.r.path, "git", "rev-parse", "HEAD").strip()
         calls = self.fake_github("success", head, ref="check/fast-batch-x")
-        ok, out = A.remote_check(self.r.path, {"id": "batch-x"}, "base", head, "--fast-only", self.clock, A.CurrentStore(A.process_store), leases=case_context().leases)
+        ok, out = A.remote_check(self.r.path, {"id": "batch-x"}, "base", head, "--fast-only", self.clock, A.CurrentStore(A.process_store, A.epoch_now), leases=case_context().leases)
         self.assertTrue(ok, out)
         self.assertIn(("DELETE", "git/refs/heads/check/fast-batch-x"), calls)  # the branch names the mode for the workflow
         seen, saved = [], (A.remote_check, A.remote_checks_supported, A.precheck_hook, A.batch_mode)
@@ -1112,7 +1112,7 @@ class QueueTest(WaitingTest):
         A.precheck_hook = lambda tree: "/hook"
         A.batch_mode = lambda hook: "--fast-only"
         try:  # the server role (the harness's): its batch check goes to the CI tier
-            self.assertEqual(A.batch_check(self.r.path, self.r.path, self.r.path, "b" * 40, "c" * 40, self.clock, A.CurrentStore(A.process_store), machine=A.FixedMachine(), inbox=case_context().inbox, leases=case_context().leases), (True, "ok", False))
+            self.assertEqual(A.batch_check(self.r.path, self.r.path, self.r.path, "b" * 40, "c" * 40, self.clock, A.CurrentStore(A.process_store, A.epoch_now), machine=A.FixedMachine(), inbox=case_context().inbox, leases=case_context().leases), (True, "ok", False))
         finally:
             A.remote_check, A.remote_checks_supported, A.precheck_hook, A.batch_mode = saved
         self.assertEqual(seen, [("batch-cccccccccc", "--fast-only")])
@@ -1128,16 +1128,16 @@ class QueueTest(WaitingTest):
         A.remote_checks_supported = lambda tree: True
         A.precheck_hook = lambda tree: "/hook"
         A.batch_mode = lambda hook: "--fast-only"
-        A.batch_check(self.r.path, self.r.path, self.r.path, "b" * 40, "c" * 40, self.clock, A.CurrentStore(A.process_store), cls="red",
+        A.batch_check(self.r.path, self.r.path, self.r.path, "b" * 40, "c" * 40, self.clock, A.CurrentStore(A.process_store, A.epoch_now), cls="red",
                       machine=A.FixedMachine(), inbox=case_context().inbox, leases=case_context().leases)
-        A.batch_check(self.r.path, self.r.path, self.r.path, "b" * 40, "d" * 40, self.clock, A.CurrentStore(A.process_store),
+        A.batch_check(self.r.path, self.r.path, self.r.path, "b" * 40, "d" * 40, self.clock, A.CurrentStore(A.process_store, A.epoch_now),
                       machine=A.FixedMachine(), inbox=case_context().inbox, leases=case_context().leases)
         self.assertEqual(seen, [("batch-cccccccccc", True), ("batch-dddddddddd", False)])
         lanes, real = [], A.batch_check
         self.addCleanup(setattr, A, "batch_check", real)
         A.batch_check = lambda *a, cls="check", **k: lanes.append(cls) or (False, "boom", False)
         A.bisect(self.r.path, self.r.path, [{"id": "a", "tip": "a" * 40}, {"id": "b", "tip": "b" * 40}], "c" * 40,
-                 self.r.path, self.clock, A.CurrentStore(A.process_store), cls="red", machine=A.FixedMachine(), inbox=case_context().inbox, leases=case_context().leases)
+                 self.r.path, self.clock, A.CurrentStore(A.process_store, A.epoch_now), cls="red", machine=A.FixedMachine(), inbox=case_context().inbox, leases=case_context().leases)
         self.assertEqual(set(lanes), {"red"}, "and so is each check of its bisect")
 
     def test_a_check_the_laptop_failed_is_queued_again_not_rejected(self):
@@ -1213,14 +1213,14 @@ class QueueTest(WaitingTest):
         eid, _ = self.queued(wt)
         d, _c, _w = A.waiting_state(self.r.path)
         e = self.entry_by_id(eid)
-        A.set_change(A.process_store(), d, e, "checking", cause="check-running")
-        A.set_change(A.process_store(), d, e, "checked", cause="check-passed")
-        lease = A.checker_lease(A.process_store(), eid, leases=case_context().leases)
+        A.set_change(A.process_store(A.epoch_now), d, e, "checking", cause="check-running")
+        A.set_change(A.process_store(A.epoch_now), d, e, "checked", cause="check-passed")
+        lease = A.checker_lease(A.process_store(A.epoch_now), eid, leases=case_context().leases)
         self.assertTrue(lease.acquire())
         rc, out = self.run_tool("land", "cancel", eid, cwd=wt)
         self.assertEqual(rc, 0, out)
         self.assertEqual(self.entry_by_id(eid)["status"], "cancelled")
-        self.assertIsNone(A.checker_alive(A.process_store(), eid), "its lease is released with it")
+        self.assertIsNone(A.checker_alive(A.process_store(A.epoch_now), eid), "its lease is released with it")
         told = [x for x in self.inbox() if x["kind"] == "CHANGE_CANCELLED"]
         self.assertEqual(len(told), 1, [x["kind"] for x in self.inbox()])
         self.assertRegex(told[0]["verdict"], rf"^CANCELLED {eid} by its own worktree")
@@ -1243,9 +1243,9 @@ class QueueTest(WaitingTest):
         eid, _ = self.queued(wt)
         d, _c, _w = A.waiting_state(self.r.path)
         e = self.entry_by_id(eid)
-        A.set_change(A.process_store(), d, e, "checking", cause="check-running")
-        A.set_change(A.process_store(), d, e, "checked", cause="check-passed")
-        A.set_change(A.process_store(), d, e, "pushing", cause="pushing")
+        A.set_change(A.process_store(A.epoch_now), d, e, "checking", cause="check-running")
+        A.set_change(A.process_store(A.epoch_now), d, e, "checked", cause="check-passed")
+        A.set_change(A.process_store(A.epoch_now), d, e, "pushing", cause="pushing")
         rc, out = self.run_tool("land", "cancel", eid, "--owner", cwd=wt)
         self.assertEqual(rc, 1, out)
         self.assertIn("mid-push", out)
@@ -1265,9 +1265,9 @@ class QueueTest(WaitingTest):
         self.assertEqual(self.remote_refs(), [f"refs/heads/land/{eid}"])
         self.assertEqual(self.entries()[eid.rsplit("-", 1)[-1]]["ref"], f"refs/heads/land/{eid}")
         d, _c, _w = A.waiting_state(self.r.path)
-        self.assertEqual(A.sweep_land_refs(self.r.path, d, A.CurrentStore(A.process_store), {}, A.epoch_now()), [], "queued: its ref stays")
+        self.assertEqual(A.sweep_land_refs(self.r.path, d, A.CurrentStore(A.process_store, A.epoch_now), {}, A.epoch_now()), [], "queued: its ref stays")
         self.assertEqual(self.check(eid), 0)  # landed
-        self.assertEqual(A.sweep_land_refs(self.r.path, d, A.CurrentStore(A.process_store), {}, A.epoch_now()), [f"refs/heads/land/{eid}: deleted"])
+        self.assertEqual(A.sweep_land_refs(self.r.path, d, A.CurrentStore(A.process_store, A.epoch_now), {}, A.epoch_now()), [f"refs/heads/land/{eid}: deleted"])
         self.assertEqual(self.remote_refs(), [])
 
     def test_sweep_keeps_the_ref_of_a_change_only_the_store_holds_open(self):
@@ -1278,8 +1278,8 @@ class QueueTest(WaitingTest):
         wt, sha = self.agent("a", "web/src/main/A.scala", "a\n")
         eid, _out = self.queued(wt)
         d, _c, _w = A.waiting_state(self.r.path)
-        A.process_store().merge_item("change", eid, {"record": None})  # held by the store alone: no queue record
-        self.assertEqual(A.sweep_land_refs(self.r.path, d, A.CurrentStore(A.process_store), {}, A.epoch_now()), [], "open in the store: its ref stays")
+        A.process_store(A.epoch_now).merge_item("change", eid, {"record": None})  # held by the store alone: no queue record
+        self.assertEqual(A.sweep_land_refs(self.r.path, d, A.CurrentStore(A.process_store, A.epoch_now), {}, A.epoch_now()), [], "open in the store: its ref stays")
         self.assertEqual(self.remote_refs(), [f"refs/heads/land/{eid}"])
         # unknown to both: kept while young, deleted (and logged) past 24 h. ONE frozen clock for the sweep and the
         # expected age (2026-11-26, Red #273: the expectation read the wall, the sweep a clock 400 s behind it: an hour apart at a boundary)
@@ -1288,7 +1288,7 @@ class QueueTest(WaitingTest):
         clock_module.wire_clock(FakeClock(time.time()))
         sh(self.r.path, "git", "push", "--quiet", "origin", f"{sha}:refs/heads/land/20200101-000000-x-aaaaaa",
            f"{sha}:refs/heads/land/{time.strftime('%Y%m%d-%H%M%S')}-y-bbbbbb")
-        self.assertEqual(A.sweep_land_refs(self.r.path, d, A.CurrentStore(A.process_store), {}, A.epoch_now()),
+        self.assertEqual(A.sweep_land_refs(self.r.path, d, A.CurrentStore(A.process_store, A.epoch_now), {}, A.epoch_now()),
                          ["refs/heads/land/20200101-000000-x-aaaaaa: unknown to entries and store, %d h old" % (
                              A.entry_id_age("20200101-000000", A.epoch_now()) // 3600),
                           "refs/heads/land/20200101-000000-x-aaaaaa: deleted"])
@@ -1305,7 +1305,7 @@ class QueueTest(WaitingTest):
         sh(self.r.path, "git", "push", "--quiet", "origin", f"{sha}:refs/heads/land/20200101-000000-x-aaaaaa")
         stamp = A.entry_stamp_epoch("20200101-000000")  # an entry id's stamp is UTC (ids.stamp)
         clock_module.wire_clock(FakeClock(stamp + 30 * 3600 + 600))
-        self.assertEqual(A.sweep_land_refs(self.r.path, d, A.CurrentStore(A.process_store), {}, A.epoch_now()),
+        self.assertEqual(A.sweep_land_refs(self.r.path, d, A.CurrentStore(A.process_store, A.epoch_now), {}, A.epoch_now()),
                          ["refs/heads/land/20200101-000000-x-aaaaaa: unknown to entries and store, 30 h old",
                           "refs/heads/land/20200101-000000-x-aaaaaa: deleted"])
 
@@ -1381,7 +1381,7 @@ class FastPrecheckTest(QueueTest):
             self.assertIn("precheck lints FAIL (3 s)", f.read())
         [v] = [e["verdict"] for e in A.inbox_entries() if "fast precheck" in (e.get("verdict") or "")]
         self.assertIn(f"(log: {log})", v)
-        self.assertEqual(A.process_store().item("change", eid)["data"]["precheck"]["log"], log)
+        self.assertEqual(A.process_store(A.epoch_now).item("change", eid)["data"]["precheck"]["log"], log)
 
     def test_the_precheck_logs_keep_only_the_newest(self):
         logs = A.state_root("land-precheck")
@@ -1416,7 +1416,7 @@ class FastPrecheckTest(QueueTest):
         self.assertEqual(rc, 1, out)
         self.assertGreater(len(calls), 1, "retried")
         self.assertIn("the inbox write failed", out)
-        item = A.process_store().item("change", eid)
+        item = A.process_store(A.epoch_now).item("change", eid)
         self.assertEqual(item["state"], "cancelled")
         self.assertIn("disk full", item["data"]["precheck"]["inbox_error"])
         self.assertIn("NOT LANDED", out)
@@ -1696,7 +1696,7 @@ class RemotePickupTest(QueueTest):
         if since_min:
             stamp = A.dt.datetime.fromtimestamp(time.time() - since_min * 60, A.dt.timezone.utc)
             e["round_since"] = stamp.strftime("%Y-%m-%dT%H:%M:%SZ")
-            put_change(A.CurrentStore(A.process_store), d, e)
+            put_change(A.CurrentStore(A.process_store, A.epoch_now), d, e)
         return d, e
 
     def tick(self, d):
@@ -1712,7 +1712,7 @@ class RemotePickupTest(QueueTest):
         """Step 6 (reconcile_checking deleted): a wedged checker stops renewing check/<entry>; once the lease lapses
         the tick starts a replacement, which adopts the decided run."""
         d, e = self.checking_entry()
-        st = A.process_store()
+        st = A.process_store(A.epoch_now)
         got = st.acquire(f"check/{e['id']}", "a wedged checker", 600, 3600)
         self.assertEqual(self.tick(d)[1], [], "a live checker: nothing started")
         st.release(f"check/{e['id']}", got["epoch"], got["secret"])  # its lease lapsed (here at once)
@@ -1723,7 +1723,7 @@ class RemotePickupTest(QueueTest):
 
     def test_checking_past_its_deadline_with_no_checker_is_queued_again_as_infra(self):
         d, e = self.checking_entry()
-        st = A.process_store()
+        st = A.process_store(A.epoch_now)
         st.put_item("change", e["id"], "checking")
         self.tick(d)  # in time: unchanged
         self.assertEqual(self.entry(e["id"])["status"], "checking")
@@ -1738,7 +1738,7 @@ class RemotePickupTest(QueueTest):
 
     def test_superseding_an_entry_cancels_its_run(self):
         d, e = self.checking_entry()
-        A.supersede(A.CurrentStore(A.process_store), d, e, "newer", "queued again")
+        A.supersede(A.CurrentStore(A.process_store, A.epoch_now), d, e, "newer", "queued again")
         self.assertEqual(self.state["cancelled"], [99])
 
     def test_a_replacement_after_main_moved_adopts_the_run_on_its_own_base(self):
@@ -1768,7 +1768,7 @@ class RemotePickupTest(QueueTest):
     def test_a_replacement_never_adopts_a_run_whose_base_main_no_longer_holds(self):
         d, e = self.checking_entry()
         e["remote"]["base"] = "0" * 40  # not main's ancestor (nor any commit here): no evidence about this main
-        put_change(A.CurrentStore(A.process_store), d, e)
+        put_change(A.CurrentStore(A.process_store, A.epoch_now), d, e)
         self.state["status"] = "success"
         case_check_entry(self.r.path, e["id"], *on_clock(self.clock))
         self.assertEqual(self.state["cancelled"], [99], "the stray run is cancelled")
@@ -1777,7 +1777,7 @@ class RemotePickupTest(QueueTest):
     def test_a_new_round_clears_the_old_runs_record(self):
         d, e = self.checking_entry()
         e["remote"].update(status="success", collected_at=time.time())  # the last round's run: collected, over
-        put_change(A.CurrentStore(A.process_store), d, e)
+        put_change(A.CurrentStore(A.process_store, A.epoch_now), d, e)
         other, _ = self.agent("b", "worker/src/main/B.scala", "b\n", msg="b: two")
         sh(other, "git", "push", "-q", "origin", "HEAD:main")
         saved_rc = A.remote_check
@@ -1787,7 +1787,7 @@ class RemotePickupTest(QueueTest):
         real = A.run_entry_checks
 
         def spy(repo, d_, e_, *a, **k):
-            seen.append(A.ChangeRecords(A.process_store(), d_).get(e_['id']))
+            seen.append(A.ChangeRecords(A.process_store(A.epoch_now), d_).get(e_['id']))
             return real(repo, d_, e_, *a, **k)
         A.run_entry_checks = spy
         self.addCleanup(setattr, A, "run_entry_checks", real)
@@ -1908,7 +1908,7 @@ class RemoteRunProgressTest(unittest.TestCase):
         A.cancel_run = lambda o_r, run, why: cancelled.append(why)
         A.delete_check_branch = lambda o_r, b: None
         try:
-            return A.remote_check(tmp, e, "b", "t", "--checks-only", FakeClock(t0), A.CurrentStore(A.process_store), leases=case_context().leases), cancelled
+            return A.remote_check(tmp, e, "b", "t", "--checks-only", FakeClock(t0), A.CurrentStore(A.process_store, A.epoch_now), leases=case_context().leases), cancelled
         finally:
             (A.remote_poll, A.cancel_run, A.slug, A.waiting_state, A.delete_check_branch) = saved
 
@@ -2033,7 +2033,7 @@ class MinimalRecheckTest(QueueTest):
     def status_of(self, eid):
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
-            A.land_status_entry(A.process_store(), eid, time.time())
+            A.land_status_entry(A.process_store(A.epoch_now), eid, time.time())
         return out.getvalue()
 
     def test_a_main_move_outside_what_its_checks_read_keeps_the_verdict(self):
@@ -2266,7 +2266,7 @@ entry's own id, in its author's worktree."""
     def test_by_content_a_store_item_no_queue_carries(self):
         """The laptop's look: a change item the store holds, closed by content (close_item_landed)."""
         wt, head = self.agent("a", "web/src/main/A.scala", "a\n", msg="a: by hand")
-        st = A.process_store()
+        st = A.process_store(A.epoch_now)
         st.put_item("change", "x-95", "waiting", {"worktree": wt, "head": head})
         sh(wt, "git", "push", "-q", "origin", "HEAD:main")
         case_context().caches.landed_looked.clear()

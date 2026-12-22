@@ -293,8 +293,8 @@ class StreamServerTest(LiveBase):
         super().setUp()
         os.environ["AGENTCTL_LIVE_POLL"] = "0.05"
         self.saved_cached = A.status_cached
-        A.status_cached = lambda machine: {"at": 0, "agents": []}
-        self.srv = A.status_page_server("127.0.0.1", 0, A.machine_probe(A.knob_machine()), case_context().caches.status)
+        A.status_cached = lambda machine, memos, clock: {"at": 0, "agents": []}
+        self.srv = A.status_page_server("127.0.0.1", 0, A.machine_probe(A.knob_machine()), case_context().caches.status, case_context().clock)
         self.port = self.srv.server_address[1]
         import threading
         threading.Thread(target=self.srv.serve_forever, daemon=True).start()
@@ -384,7 +384,7 @@ class StreamServerTest(LiveBase):
                 with open(self.p, "a") as f:
                     f.write(entry("user", message={"content": "fresh"}))
             return calls[0] > 5
-        A.live_stream(A.live_lookup("fixer-31-1", case_context().caches.status), 0, writes.append, case_context().caches.status, closed=closed, poll=0, max_secs=60)
+        A.live_stream(A.live_lookup("fixer-31-1", case_context().caches.status), 0, writes.append, case_context().caches.status, case_context().clock, closed=closed, poll=0, max_secs=60)
         steps = [sse_events(w.decode()) for w in writes if b"event: reset" in w or b"event: entry" in w][1:]  # after the history
         self.assertEqual([[e["event"] for e in evs] for evs in steps][0][0], "reset")
         self.assertNotIn("entry", [e["event"] for e in steps[0]])
@@ -468,7 +468,7 @@ class StreamServerTest(LiveBase):
                 raise TimeoutError("timed out")  # what a full socket buffer past LIVE_SEND_TIMEOUT raises
         e = A.live_lookup("fixer-31-1", case_context().caches.status)
         with self.assertRaises(OSError):
-            A.live_stream(e, 0, write, case_context().caches.status, poll=0.01, max_secs=5)
+            A.live_stream(e, 0, write, case_context().caches.status, case_context().clock, poll=0.01, max_secs=5)
         self.assertEqual(len(writes), 2)
 
 

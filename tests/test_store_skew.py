@@ -47,7 +47,7 @@ class OpenReadsTest(Phase2Base):
 
     def test_the_queue_reads_ask_the_store_for_open_changes_only(self):
         self.seed()
-        rec = RecordingStore(A.CurrentStore(lambda clock=None: self.remote))
+        rec = RecordingStore(A.CurrentStore(lambda clock: self.remote, A.epoch_now))
         self.assertEqual([r["id"] for r in A.change_rows(rec)], ["c-open"])
         self.assert_open_only(rec, "change")
         rec.calls.clear()
@@ -59,7 +59,7 @@ class OpenReadsTest(Phase2Base):
 
     def test_the_red_reads_ask_the_store_for_open_reds_only(self):
         self.seed()
-        rec = RecordingStore(A.CurrentStore(lambda clock=None: self.remote))
+        rec = RecordingStore(A.CurrentStore(lambda clock: self.remote, A.epoch_now))
         self.assertEqual(sorted(A.red_active(rec)), ["k-open"])
         self.assert_open_only(rec, "red")
 
@@ -87,7 +87,7 @@ class LacksCallTest(Phase2Base):
         self.assertIn(self.url, str(cm.exception))
         self.assertIsInstance(cm.exception, A.StoreUnavailable, "every caller of an unavailable store handles it")
         with self.assertRaises(A.StoreLacksCall):
-            A.RemoteStore(self.url, "tok-pawel").record_events([])  # another client of the same process: remembered
+            A.RemoteStore(self.url, "tok-pawel", clock=A.epoch_now).record_events([])  # another client of the same process: remembered
         self.assertEqual(seen.count("/v1/store/record_events"), 1, "the refused page is not re-sent every tick")
         self.assertEqual(self.remote.get("role/laptop"), None, "the store's other calls go on")
 

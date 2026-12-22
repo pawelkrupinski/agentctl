@@ -101,7 +101,7 @@ class IosSimulatorSweepTest(unittest.TestCase):
         try:
             out = io.StringIO()
             with contextlib.redirect_stdout(out), contextlib.redirect_stderr(io.StringIO()):
-                A.cmd_maintain(argparse.Namespace(dry_run=False, sweep=False), A.CurrentStore(A.process_store), A.FixedMachine(), recording_inbox(), looks=case_context().caches.main_looks, runs=case_context().runs)
+                A.cmd_maintain(argparse.Namespace(dry_run=False, sweep=False), A.CurrentStore(A.process_store, A.epoch_now), A.FixedMachine(), recording_inbox(), looks=case_context().caches.main_looks, runs=case_context().runs)
         finally:
             for k, v in saved.items():
                 setattr(A, k, v)

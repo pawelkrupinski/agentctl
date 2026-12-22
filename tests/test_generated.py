@@ -200,13 +200,13 @@ class GeneratedQueueHelpers:
         return self.queued(wt)[0]
 
     def hold_of(self, eid):
-        return (A.process_store().item("change", eid)["data"] or {}).get("hold") or {}
+        return (A.process_store(A.epoch_now).item("change", eid)["data"] or {}).get("hold") or {}
 
     def in_flight(self, eid):
         """The change's check under way (its executor taken: checking)."""
         case_tick(self.r.path, self.d, *on_clock(A.Clock()))
         self.assertEqual(self.started, [eid])
-        A.set_change(A.CurrentStore(A.process_store), self.d, self.entry(eid), "checking", cause="agent")
+        A.set_change(A.CurrentStore(A.process_store, A.epoch_now), self.d, self.entry(eid), "checking", cause="agent")
 
     def land_in_sequence(self, older, younger):
         """Both checked on the main the older has not reached yet, the older pushed, the younger's push finding main
@@ -264,7 +264,7 @@ class GeneratedQueueTest(GeneratedQueueHelpers, test_backlog_batch.BacklogBatchT
         did = case_tick(self.r.path, self.d, *on_clock(A.Clock()))
         self.assertEqual(self.started, [], f"both wait for the backlog batch, none for the other: {did}")
         self.assertEqual([x for x in self.inbox() if "CONFLICTS" in json.dumps(x)], [], "no conflict to tell")
-        hold = (A.process_store().item("change", ey)["data"] or {}).get("hold") or {}
+        hold = (A.process_store(A.epoch_now).item("change", ey)["data"] or {}).get("hold") or {}
         self.assertEqual(hold.get("kind"), "backlog-batch", "not held behind the older (`land status` says so)")
 
     def test_a_change_sharing_only_the_baseline_with_a_check_truly_in_flight_is_checked_now(self):
@@ -318,7 +318,7 @@ class GeneratedQueueTest(GeneratedQueueHelpers, test_backlog_batch.BacklogBatchT
                                                        "worker/src/fixtures/scala/tools/TestWiring.scala": "y\n"})
         case_tick(self.r.path, self.d, *on_clock(A.Clock()))
         self.assertEqual(self.started, [eo], "the younger waits for the older")
-        hold = A.process_store().item("change", ey)["data"]["hold"]
+        hold = A.process_store(A.epoch_now).item("change", ey)["data"]["hold"]
         self.assertEqual((hold["kind"], hold["blocker"], hold["files"]),
                          ("overlap", eo, ["worker/src/fixtures/scala/tools/TestWiring.scala"]),
                          "held for the source alone, never the baseline")
@@ -332,7 +332,7 @@ class GeneratedQueueTest(GeneratedQueueHelpers, test_backlog_batch.BacklogBatchT
         ey = self.change("younger", {"ce\ttools": 1}, {wiring: "y\n"})
         case_tick(self.r.path, self.d, *on_clock(A.Clock()))
         self.assertEqual((self.hold_of(ey).get("kind"), self.hold_of(ey).get("blocker")), ("overlap", eo))
-        st = A.CurrentStore(A.process_store)
+        st = A.CurrentStore(A.process_store, A.epoch_now)
         A.set_change(st, self.d, self.entry(eo), "landed", cause="landed")
         hold = self.hold_of(ey)
         self.assertEqual((hold.get("kind"), hold.get("blocker")), ("released", None), "released by the landing itself")
@@ -378,7 +378,7 @@ class GeneratedQueueTest(GeneratedQueueHelpers, test_backlog_batch.BacklogBatchT
         self.assertEqual(self.entry(ea)["status"], "queued", "the batch is gone: a is checked alone")
         case_tick(self.r.path, self.d, *on_clock(A.Clock()))
         self.assertEqual(self.started, [ea], "b waits behind a, as before")
-        self.assertEqual(A.process_store().item("change", eb)["data"]["hold"]["files"], [BASELINE])
+        self.assertEqual(A.process_store(A.epoch_now).item("change", eb)["data"]["hold"]["files"], [BASELINE])
 
     def test_the_server_role_runs_no_regen_command_and_keeps_mains_row_for_the_checks_to_judge(self):
         """ci-runner's reconciler has no JVM: a same-row conflict there takes the side already in the tree, never
@@ -466,7 +466,7 @@ class GeneratedQueueTest(GeneratedQueueHelpers, test_backlog_batch.BacklogBatchT
         self.assertIn("runs `scripts/regen` on this machine", e["why"])
         case_tick(self.r.path, self.d, *on_clock(A.Clock()))  # held: not checked again, not rejected
         self.assertEqual(self.entry(eid)["status"], "queued")
-        hold = A.process_store().item("change", eid)["data"]["hold"]  # 2026-11-20, phase8-units: it read "an infra failure"
+        hold = A.process_store(A.epoch_now).item("change", eid)["data"]["hold"]  # 2026-11-20, phase8-units: it read "an infra failure"
         self.assertEqual(hold["kind"], "regen", hold)
         self.assertIn(f"its agent's regeneration of {BASELINE}: `cd {wt} && ~/bin/agentctl land`", hold["why"])
         self.assertNotIn("infra", hold["why"])
@@ -474,9 +474,9 @@ class GeneratedQueueTest(GeneratedQueueHelpers, test_backlog_batch.BacklogBatchT
         saved = A.spawn_detached
         A.spawn_detached = lambda argv, **kw: started.append((argv[-1], kw.get("cwd")))
         try:
-            self.assertEqual(len(A.answer_regen_holds(self.d, A.CurrentStore(A.process_store), self.answered)), 1)
+            self.assertEqual(len(A.answer_regen_holds(self.d, A.CurrentStore(A.process_store, A.epoch_now), self.answered)), 1)
             self.assertEqual(started, [("land", wt)])
-            self.assertEqual(A.answer_regen_holds(self.d, A.CurrentStore(A.process_store), self.answered), [], "once per change and head")
+            self.assertEqual(A.answer_regen_holds(self.d, A.CurrentStore(A.process_store, A.epoch_now), self.answered), [], "once per change and head")
         finally:
             A.spawn_detached = saved
         later = self.change("later", files={"web/src/main/L.scala": "l\n"})
@@ -511,27 +511,27 @@ class GeneratedQueueTest(GeneratedQueueHelpers, test_backlog_batch.BacklogBatchT
         A.spawn_detached = lambda argv, **kw: started.append((argv[-1], kw.get("cwd")))
         self.addCleanup(setattr, A, "spawn_detached", saved)
         case_tick(self.r.path, self.d, *on_clock(A.Clock()))
-        A.answer_regen_holds(self.d, A.CurrentStore(A.process_store), self.answered)
+        A.answer_regen_holds(self.d, A.CurrentStore(A.process_store, A.epoch_now), self.answered)
         self.assertEqual(started, [("land", wt)], "the laptop answers it once")
         t0 = time.time() + A.CONFLICT_PLACE_KEPT + 60
         for t in (t0, t0 + 60):  # overdue: recovered, once, never rejected
             case_tick(self.r.path, self.d, *on_clock(FakeClock(t)))
             self.assertEqual(self.entry(eid)["status"], "queued", self.entry(eid).get("why"))
-        evs = A.process_store().item_events("change", eid)
+        evs = A.process_store(A.epoch_now).item_events("change", eid)
         self.assertEqual(len([ev for ev in evs if ev["kind"] == "regen.recover"]), 1, [ev["kind"] for ev in evs])
         self.assertFalse(any("NOT LANDED" in (ev.get("text") or "") for ev in evs))
-        self.assertEqual(A.process_store().item("change", eid)["data"]["regen_round"], 1)
-        A.answer_regen_holds(self.d, A.CurrentStore(A.process_store), self.answered)
+        self.assertEqual(A.process_store(A.epoch_now).item("change", eid)["data"]["regen_round"], 1)
+        A.answer_regen_holds(self.d, A.CurrentStore(A.process_store, A.epoch_now), self.answered)
         self.assertEqual(started, [("land", wt), ("land", wt)], "the regeneration is run again")
-        self.assertEqual(A.process_store().item("change", eid)["data"]["regen_answered"], 1, "the laptop says it answered")
+        self.assertEqual(A.process_store(A.epoch_now).item("change", eid)["data"]["regen_answered"], 1, "the laptop says it answered")
         later = t0 + A.REGEN_RECOVERY_WAIT + 60
         for t in (later, later + 60, later + A.CONFLICT_PLACE_KEPT):  # still held: the owner is told once
             case_tick(self.r.path, self.d, *on_clock(FakeClock(t)))
             self.assertEqual(self.entry(eid)["status"], "queued")
-        told = [ev for ev in A.process_store().item_events("change", eid) if ev["kind"] == "regen.escalate"]
+        told = [ev for ev in A.process_store(A.epoch_now).item_events("change", eid) if ev["kind"] == "regen.escalate"]
         self.assertEqual(len(told), 1, "escalated once")
         self.assertEqual(told[0]["severity"], "escalate")
-        self.assertEqual(A.event_audience(A.process_store(), told[0], A.process_store().item("change", eid), A.epoch_now()), "owner")
+        self.assertEqual(A.event_audience(A.process_store(A.epoch_now), told[0], A.process_store(A.epoch_now).item("change", eid), A.epoch_now()), "owner")
         self.assertIn(f"REGEN HELD {eid}", told[0]["text"])
         self.assertIn(BASELINE, told[0]["text"])
         self.assertIn(f"`cd {wt} && ~/bin/agentctl land`", told[0]["text"])
@@ -564,11 +564,11 @@ class GeneratedQueueTest(GeneratedQueueHelpers, test_backlog_batch.BacklogBatchT
         d = os.path.join(self.tmp.name, "ids")
         os.makedirs(os.path.join(d, "entries"))
         now = A.ts()
-        put_change(A.CurrentStore(A.process_store), d, {"id": "a-1", "seq": 1, "worktree": "/w", "branch": "b", "status": "rejected",
+        put_change(A.CurrentStore(A.process_store, A.epoch_now), d, {"id": "a-1", "seq": 1, "worktree": "/w", "branch": "b", "status": "rejected",
                          "conflict_files": ["x"], "decided": now, "created": now})
-        put_change(A.CurrentStore(A.process_store), d, {"id": "o-2", "seq": 2, "worktree": "/o", "branch": "o", "status": "queued", "created": now})
-        first, _ = A.queue_change(A.CurrentStore(A.process_store), d, {"worktree": "/w", "branch": "b", "head": "1" * 40})
-        second, _ = A.queue_change(A.CurrentStore(A.process_store), d, {"worktree": "/x", "branch": "x", "head": "2" * 40})
+        put_change(A.CurrentStore(A.process_store, A.epoch_now), d, {"id": "o-2", "seq": 2, "worktree": "/o", "branch": "o", "status": "queued", "created": now})
+        first, _ = A.queue_change(A.CurrentStore(A.process_store, A.epoch_now), d, {"worktree": "/w", "branch": "b", "head": "1" * 40})
+        second, _ = A.queue_change(A.CurrentStore(A.process_store, A.epoch_now), d, {"worktree": "/x", "branch": "x", "head": "2" * 40})
         self.assertEqual((first["seq"], first["drawn"]), (1, 3), "its old place, a new number")
         self.assertEqual(second["drawn"], 4)
         self.assertNotEqual(first["id"].rsplit("-", 1)[1], second["id"].rsplit("-", 1)[1])
@@ -759,7 +759,7 @@ class MixedBaselineQueueTest(GeneratedQueueHelpers, test_backlog_batch.BacklogBa
         self.assertTrue(A.pair_conflict(self.r.path, self.entry(eo), self.entry(ey)), "a real conflict, the source's")
         case_tick(self.r.path, self.d, *on_clock(A.Clock()))
         self.assertEqual(self.started, [eo])
-        hold = A.process_store().item("change", ey)["data"]["hold"]
+        hold = A.process_store(A.epoch_now).item("change", ey)["data"]["hold"]
         self.assertEqual((hold["kind"], hold["files"]), ("overlap", [wiring]), "the source alone, never the baseline")
 
 

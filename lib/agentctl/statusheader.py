@@ -1,7 +1,7 @@
 # agentctl, part `statusheader`: the status model's header section: the gate, the tick and the store's state
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
-from typing import Any
+from typing import Any, Callable
 from agentctl.statefile import read_json_file
 from agentctl.core import SHORT
 from agentctl.forge import RED_CONCLUSIONS, forge_run_url
@@ -50,13 +50,13 @@ def status_state_fields(d: Any) -> Any:
             "reverts": d.get("reverts") or []}
 
 
-def status_header(t: Any, d: Any = None, probes: bool = True) -> Any:
+def status_header(t: Any, clock: Callable[[], float], d: Any = None, probes: bool = True) -> Any:
     """The cheap section every renderer starts from: state.json (on the sync refreshed from ci-runner's /v1/state when
     its mirror is old, at most one GET), the gate text, the reconciler's tick, the store's reachability, the waiting and
     checking changes, the open items, the pins. probes: also the tunnel's state and the store port it forwards (the page's)."""
     url = store_url()
     if d is None:
-        d = remote_status_state(url, t) if url else state_read()
+        d = remote_status_state(url, t, clock) if url else state_read()
     ci = d.get("ci") or {}
     gate = status_gate_rows(ci)
     store = status_tick_and_store(d, url, t)

@@ -13,7 +13,7 @@ ROW = "Proof Kino\tProof Flip\tde\t8\t2026-11-04\tde:proof\t2\n"
 class ExplorerTest(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.mkdtemp(prefix="agentctl-expl-")
-        self.st = A.Store(path=os.path.join(self.tmp, "store.db"))
+        self.st = A.Store(path=os.path.join(self.tmp, "store.db"), clock=A.epoch_now)
         self.repo = os.path.join(self.tmp, "movies")
         subprocess.run(["git", "init", "-q", self.repo], check=True)
         self.backlog = ""

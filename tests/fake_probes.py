@@ -15,7 +15,7 @@ def registry(A, clock=None, store=None, **extra):
     extra (kind=check) added."""
     from harness import case_context, case_inputs  # the test's Context and watchdog inputs (tests/harness.py)
     clock = clock or A.Clock()
-    store = store if store is not None else A.CurrentStore(A.process_store)
+    store = store if store is not None else A.CurrentStore(A.process_store, A.epoch_now)
     reg = A.condition_registry(clock, store, case_context().machine, case_context().runs, case_inputs(clock, store),
                                  case_context().sleeps)
     for kind, fn in extra.items():

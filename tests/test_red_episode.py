@@ -163,7 +163,7 @@ class RedEpisodeMatrixTest(unittest.TestCase):
         ep = A.RedEpisode("o/r", "Main", w.runs, [0]).of_run(w.runs[0])
         self.assertEqual(numbers(ep.names), (8,))
         self.assertIn("could not be read", ep.unread)
-        st = A.Store(path=os.path.join(self.tmp.name, "store.db"))
+        st = A.Store(path=os.path.join(self.tmp.name, "store.db"), clock=A.epoch_now)
         facts = A.queue_facts({"8"}, st)
         self.assertIn("Main", facts["episode_unread"])
         v = A.may_land_on_red(facts, {"fixes": ["7"]}, runs=case_context().runs, production=case_context().caches.production, inbox=case_context().inbox)

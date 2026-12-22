@@ -798,7 +798,7 @@ class Sim:
 
     def spawn_executor(self, repo, d, eid):
         e = self.entry_by_id(eid) or {}
-        k = (A.process_store().item("change", eid) or {}).get("data", {}).get("change_kind") or {}
+        k = (A.process_store(A.epoch_now).item("change", eid) or {}).get("data", {}).get("change_kind") or {}
         self.spawned.append((self.tick, eid, k.get("rank")))
         me = next((c for c in self.changes if c.eid == eid), None)
         if me:  # who was `waiting` for green when its check began (A WAITING CHANGE HOLDS NOTHING, invariant 9)
@@ -1113,7 +1113,7 @@ class Sim:
             if spec.get("kind") == "cancel":  # the labelled change cancelled through the store API (a wrapper's restart)
                 ch = next(c for c in self.changes if c.label == spec["label"])
                 ch.outcome, ch.cancelled = None, True
-                A.cancel_submitted(A.CurrentStore(A.process_store), ch.eid, repo=self.repo)
+                A.cancel_submitted(A.CurrentStore(A.process_store, A.epoch_now), ch.eid, repo=self.repo)
                 continue
             if spec.get("kind") in ("redfix-older", "redfix-other") and not self.reds:
                 self.open_red(item=True)
@@ -1180,7 +1180,7 @@ class Sim:
         if item:
             self.red_item = f"sim-gate-red-{self.red_run}"
             self.red_item_runs = set(self.reds) | ({self.red_older} if older_known else set())
-            A.process_store().put_item("red", self.red_item, "leased", {
+            A.process_store(A.epoch_now).put_item("red", self.red_item, "leased", {
                 "key": self.red_item, "workflow": "Main", "gate": True, "red_kind": "test",
                 "runs": sorted(self.red_item_runs), "last_run": {"number": self.red_run}})
 
@@ -1246,7 +1246,7 @@ class Sim:
         """The open red's EPISODE holds its older run only through the CI snapshot: the gate's streak lists it, and its
         cached signature -- written by an older classifier -- names the red's job and line (redepisode.py's fallback
         order counts a stale record). The red's item names its newest runs only."""
-        st = A.process_store()
+        st = A.process_store(A.epoch_now)
         it = st.item("red", self.red_item)
         st.update_item("red", self.red_item, it["version"], {"job": "Unit tests", "line": "Failed: sim"})
         runs = [{"number": int(n), "databaseId": 50000 + int(n), "status": "completed", "conclusion": "failure",
@@ -1280,7 +1280,7 @@ class Sim:
 
     def die_at_launch(self, key, causes):
         """A red put in the store and its fixers' deaths at launch, one per cause, read by the real red_lease_ended."""
-        st = A.process_store()
+        st = A.process_store(A.epoch_now)
         it = st.put_item("red", key, "leased", {"key": key, "workflow": "Sim workflow", "job": "j", "kind": "test", "line": "x",
                                                 "gate": False, "red_kind": "outside", "runs": ["1"], "attempts": 0,
                                                 "history": [], "tier": "fresh", "last_run": {"number": 1, "databaseId": 1}})
@@ -1297,7 +1297,7 @@ class Sim:
     def check_launch_deaths(self):
         """L. IL: the launches of a red all died at launch of one cause: the red waits blocked (on the vault's lease for an
         owner-only cause, else on the harness), never offered or leased to another fixer."""
-        st = A.process_store()
+        st = A.process_store(A.epoch_now)
         for key, x in self.launch_deaths.items():
             it = st.item("red", key)
             if x["same"] and not x["said"] and it["state"] != "blocked-external":
@@ -1317,13 +1317,13 @@ class Sim:
 
     def crash_loop_check(self):
         """The registry's probe_fixer_crash_loop, its store and code bound (the simulation's code never changes)."""
-        return functools.partial(A.probe_fixer_crash_loop, store=A.process_store(), code=lambda: "sim-code", sleeps=case_context().sleeps)
+        return functools.partial(A.probe_fixer_crash_loop, store=A.process_store(A.epoch_now), code=lambda: "sim-code", sleeps=case_context().sleeps)
 
     def crash_loop_tick(self):
         """The server tick's crash-loop step, each crash-looping red's block lifted on its schedule, the red dispatcher's
         real offer check (offerdispatch.offer_waits_why) asked for each of its offers -- a launch it lets through dies --,
         the open CRASH_LOOP conditions re-probed; then IN and IQ."""
-        st, check = A.process_store(), self.crash_loop_check()
+        st, check = A.process_store(A.epoch_now), self.crash_loop_check()
         A.crash_loop_step(st, check, inbox=case_context().inbox, sleeps=case_context().sleeps)
         for key, x in self.crash_loops.items():
             it = st.item("red", key)
@@ -1413,13 +1413,13 @@ class Sim:
 
     def name_older_run(self):
         """The red's item names its older run now (a tick attached it)."""
-        st = A.process_store()
+        st = A.process_store(A.epoch_now)
         self.red_item_runs.add(self.red_older)
         st.update_item("red", self.red_item, st.item("red", self.red_item)["version"], {"runs": sorted(self.red_item_runs)})
 
     def close_red_item(self):
         if self.red_item:
-            st = A.process_store()
+            st = A.process_store(A.epoch_now)
             it = st.item("red", self.red_item)
             if it and it["state"] not in ("verified", "cleared"):
                 st.transition("red", it["id"], "verified", it["version"], event={"cause": "ci-verdict", "text": "sim: the gate went green"})
@@ -1430,7 +1430,7 @@ class Sim:
         self.outside_run += 1
         name = str(self.outside_run)
         rid = f"sim-outside-{name}"
-        A.process_store().put_item("red", rid, "offered", {"key": rid, "workflow": "Alert backtest", "gate": False,
+        A.process_store(A.epoch_now).put_item("red", rid, "offered", {"key": rid, "workflow": "Alert backtest", "gate": False,
                                                    "red_kind": "outside", "runs": [name]})
         self.outside[name] = rid
         return name
@@ -1438,7 +1438,7 @@ class Sim:
     def close_outside_reds(self):
         for name, at in list(self.outside_clears.items()):
             if self.tick >= at:
-                st = A.process_store()
+                st = A.process_store(A.epoch_now)
                 it = st.item("red", self.outside[name])
                 st.transition("red", it["id"], "verified", it["version"], event={"cause": "ci-verdict", "text": "sim: fix verified"})
                 del self.outside[name], self.outside_clears[name]
@@ -1523,7 +1523,7 @@ class Sim:
             A.wlog(self.d, f"tick {self.tick}: {x}")
         if self.tick % 10 == 0:
             A.stats_pass(self.sim_clock, self.store, self.repo, self.d)
-        for it in A.process_store().items("change"):  # what held each change, tick by tick (the overlap tests read it)
+        for it in A.process_store(A.epoch_now).items("change"):  # what held each change, tick by tick (the overlap tests read it)
             hold = (it.get("data") or {}).get("hold")
             if hold and it["state"] in ("queued", "checked"):
                 self.holds.setdefault(it["id"], []).append((self.tick, hold.get("kind"), hold.get("blocker"),
@@ -1586,7 +1586,7 @@ class Sim:
     def crash_loops_pending(self):
         """A crash-looping red still to have its block lifted, or offered within CRASH_LOOP_WATCH ticks of its lift: its
         launch backoffs run out in that window, so a relaunch the hold should stop would be seen (IN)."""
-        st = A.process_store()
+        st = A.process_store(A.epoch_now)
         offered = {o["item"] for o in st.offers("fixer")}
         return any((x["lifts"] and st.item("red", key)["state"] == "blocked-external")
                    or (f"red:{key}" in offered and self.tick - x["since"] < CRASH_LOOP_WATCH)
@@ -1594,7 +1594,7 @@ class Sim:
 
     # ---------------------------------------------------------------- the invariants
     def check_invariants(self, before, reds):
-        st = A.process_store()
+        st = A.process_store(A.epoch_now)
         items = st.items("change")
         open_ = [it for it in items if not A.machine_state("change", it["state"]).terminal]
         # 1. ONE OPEN ITEM PER CHANGE (worktree + head): the head as the change (its last patch), whichever sha a
@@ -1788,7 +1788,7 @@ class Sim:
                          f"after {culprit.eid}, which it was told it conflicts with")
 
     def final_checks(self):
-        st = A.process_store()
+        st = A.process_store(A.epoch_now)
         for ch in self.changes:
             e = self.entry(ch)
             if e is None:

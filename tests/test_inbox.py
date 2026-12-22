@@ -137,7 +137,7 @@ class InboxTest(unittest.TestCase):
         seen, saved_write = [], A.alert_write
         A.alert_write = lambda rec, st: seen.append((rec["verdict"], st))
         try:
-            A.process_inbox(A.Clock(), A.CurrentStore(A.process_store)).route({"verdict": "routed"})
+            A.process_inbox(A.Clock(), A.CurrentStore(A.process_store, A.epoch_now)).route({"verdict": "routed"})
         finally:
             A.alert_write = saved_write
         self.assertEqual([v for v, _st in seen], ["routed"], "the root's writer is the alert model's")
@@ -149,7 +149,7 @@ class InboxTest(unittest.TestCase):
     def test_an_entry_is_stamped_by_the_clock_the_composition_root_gave_its_writer(self):
         from fake_clock import FakeClock
         clock = FakeClock(t=1_700_000_000.0)
-        inbox = A.process_inbox(clock, A.CurrentStore(A.process_store))
+        inbox = A.process_inbox(clock, A.CurrentStore(A.process_store, A.epoch_now))
         inbox.write("wait", "run o/r#1: success", [], [], 0)
         self.assertNotEqual(inbox.write("wait", "run o/r#2: success", [], [], 0),
                             inbox.write("wait", "run o/r#3: success", [], [], 0), "a standing clock: one id each")
@@ -230,7 +230,7 @@ class InboxTest(unittest.TestCase):
             rec = {"id": "20261127T100000000000-ev1-issue-open", "time": "t", "at": A.epoch_now(), "command": "issue",
                    "final": True, "exit": 1, "verdict": "AGENTCTL ISSUE x open", "kind": "OTHER", "verdicts": [],
                    "tail": [], "item_type": "issue", "item_id": "x", "audience": "owner", "owner": "session-mine"}
-            A.alert_write(rec, A.CurrentStore(A.process_store))
+            A.alert_write(rec, A.CurrentStore(A.process_store, A.epoch_now))
             _, out = self.run_main(["inbox", "--unread", "--ack", "--all"])
             self.assertIn("acknowledged 0 entries", out)
             self.assertFalse(self.entries()[0]["read"])
@@ -363,7 +363,7 @@ class InboxTest(unittest.TestCase):
                "final": True, "exit": 1, "verdict": "AGENTCTL ISSUE 20261104T044122-55799d open 15 d (filed by x): y",
                "kind": "OTHER", "verdicts": [], "tail": [], "item_type": "issue", "item_id": "20261104T044122-55799d",
                "audience": "owner"}
-        A.alert_write(rec, A.CurrentStore(A.process_store))
+        A.alert_write(rec, A.CurrentStore(A.process_store, A.epoch_now))
         os.environ["AGENTCTL_INBOX_POLL"] = "0.02"
         try:
             code, out = self.run_main(["inbox", "wait", "--since-ack", "--timeout", "5"])

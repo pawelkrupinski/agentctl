@@ -2,7 +2,8 @@
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
 from agentctl.caches import StatusMemos
-from agentctl.clock import epoch_now, wall_epoch
+from agentctl.clock import wall_epoch
+from agentctl.ports import TimeSource
 from typing import IO, Any
 import json
 import os
@@ -240,12 +241,12 @@ def _blank_info() -> Any:
     return {"stop": None, "last_ts": None, "api_error": False}
 
 
-def live_stream(e: Any, start: Any, write: Any, memos: StatusMemos, closed: Any = lambda: False, poll: Any = None,
+def live_stream(e: Any, start: Any, write: Any, memos: StatusMemos, clock: TimeSource, closed: Any = lambda: False, poll: Any = None,
                 ping: Any = LIVE_PING, max_secs: Any = LIVE_STREAM_MAX) -> Any:
     """Write the transcript of entry e from `start` as SSE frames through write() until closed(), max_secs, or a write
     raises (a gone or slow client). memos: the status reads' memory (the registry, the transcripts' tails)."""
     poll = poll if poll is not None else knob_live_poll()
-    stream = LiveStream(e, start, write, ping, memos)
+    stream = LiveStream(e, start, write, ping, memos, clock)
     t0 = wall_epoch()
     try:
         while not closed() and wall_epoch() - t0 < max_secs:
@@ -258,34 +259,35 @@ def live_stream(e: Any, start: Any, write: Any, memos: StatusMemos, closed: Any 
 class LiveStream:
     """One stream of an agent's transcript: its tail, what is known of the agent (info), the frames of each step."""
 
-    def __init__(self, e: Any, start: Any, write: Any, ping: Any, memos: StatusMemos) -> None:
+    def __init__(self, e: Any, start: Any, write: Any, ping: Any, memos: StatusMemos, clock: TimeSource) -> None:
         self.e: dict[str, Any] = e
-        self.write, self.ping, self.memos = write, ping, memos
+        self.write, self.ping, self.memos, self.clock = write, ping, memos, clock
         self.tail = LiveTail(e["transcript"], start)
         self.info = _blank_info()
         if start:
             self.info.update({k: v for k, v in live_tail_info(e["transcript"], memos.tails).items() if k in ("stop", "last_ts", "api_error")})
         write(b"retry: 3000\n\n" + sse_frame("meta", {"id": e["id"], "kind": e.get("kind"), "label": e.get("label"),
                                                       "transcript": e["transcript"], "from": start}))
-        self.last_out = self.refreshed = epoch_now()
+        self.last_out = self.refreshed = clock.time()
         self.synced, self.said = False, None
 
     def step(self) -> Any:
         """One look at the transcript: its new lines as frames, `synced` once the history is sent, the state when it
         changed, a ping when nothing was sent for `ping` seconds. True when a full chunk was read (look again at once)."""
+        now = self.clock.time()
         lines, reset, more = self.tail.poll()
         frames = self._entries(lines, reset)
         if not more and not self.synced:
             self.synced = True
             frames.append(sse_frame("synced", {"offset": self.tail.offset}, self.tail.offset))
-        if self.synced and (frames or epoch_now() - self.refreshed >= 5 or self.said is None):
-            frames += self._state()
+        if self.synced and (frames or now - self.refreshed >= 5 or self.said is None):
+            frames += self._state(now)
         if frames:
             self.write(b"".join(frames))
-            self.last_out = epoch_now()
-        elif epoch_now() - self.last_out >= self.ping:
+            self.last_out = now
+        elif now - self.last_out >= self.ping:
             self.write(b": ping\n\n")
-            self.last_out = epoch_now()
+            self.last_out = now
         return more
 
     def _entries(self, lines: Any, reset: Any) -> Any:
@@ -305,14 +307,14 @@ class LiveStream:
             frames.append(sse_frame("entry", ent, off))
         return frames
 
-    def _state(self) -> Any:
+    def _state(self, now: float) -> Any:
         """The `state` frame when the agent's state changed since it was last said (the registry entry re-read every 5 s)."""
-        if epoch_now() - self.refreshed >= 5:
+        if now - self.refreshed >= 5:
             with suppress(Exception, SystemExit):
                 self.e = live_registry(self.memos).get(self.e["id"], self.e)
-        self.refreshed = epoch_now()
+        self.refreshed = now
         self.info["mtime"] = mtime(self.e["transcript"]) or wall_epoch()
-        st = live_state(self.e, self.info, epoch_now())
+        st = live_state(self.e, self.info, now)
         if st == self.said:
             return []
         self.said = st

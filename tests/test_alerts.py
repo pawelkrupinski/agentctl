@@ -28,7 +28,7 @@ class AlertBase(unittest.TestCase):
         with open(fams, "w") as f:
             json.dump({"families": [{"name": "conv", "owner": True, "workflows": ["Conv"]}]}, f)
         os.environ["AGENTCTL_RED_FAMILIES"] = fams
-        self.st = A.Store(path=os.path.join(self.root, "store.db"))
+        self.st = A.Store(path=os.path.join(self.root, "store.db"), clock=A.epoch_now)
         self.wt = os.path.join(self.root, "movies-wt-a")
         os.makedirs(self.wt)
 
@@ -291,7 +291,7 @@ class ClearedOwnerAlertTest(AlertBase):
                "time": "t", "at": at, "command": command, "cwd": cwd or self.wt, "final": True, "exit": 1,
                "verdict": verdict, "kind": A.inbox_kind(verdict), "verdicts": [verdict], "tail": [],
                "audience": "owner", "item": item}
-        return A.alert_write(rec, A.CurrentStore(A.process_store))
+        return A.alert_write(rec, A.CurrentStore(A.process_store, A.epoch_now))
 
     def closed_why(self, eid):
         return (A.read_record(os.path.join(self.inbox, eid + ".json")).get("closed") or {}).get("why")

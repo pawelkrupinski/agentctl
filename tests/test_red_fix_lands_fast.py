@@ -49,11 +49,11 @@ class RedFixLandsFastTest(test_queue.QueueTest):
 
     def entry(self, eid):
         d, _c, _w = A.waiting_state(self.r.path)
-        return A.ChangeRecords(A.process_store(), d).get(eid)
+        return A.ChangeRecords(A.process_store(A.epoch_now), d).get(eid)
 
     def only_entry_id(self):
         d, _c, _w = A.waiting_state(self.r.path)
-        es = A.ChangeRecords(A.process_store(), d).every()
+        es = A.ChangeRecords(A.process_store(A.epoch_now), d).every()
         self.assertEqual(len(es), 1, es)
         return es[0]["id"]
 
@@ -61,7 +61,7 @@ class RedFixLandsFastTest(test_queue.QueueTest):
         """The processor, run whenever the fixer's await sleeps: the queued change's checks, then its push."""
         def sleep(_s):
             d, _c, _w = A.waiting_state(self.r.path)
-            for e in A.ChangeRecords(A.process_store(), d).every():
+            for e in A.ChangeRecords(A.process_store(A.epoch_now), d).every():
                 if e["status"] in ("queued", "checking"):
                     case_check_entry(self.r.path, e["id"], *on_clock(self.clock))
                 elif e["status"] == "checked":
@@ -136,7 +136,7 @@ class RedFixLandsFastTest(test_queue.QueueTest):
         d, _c, _w = A.waiting_state(self.r.path)
         held = []
         for i in range(1, A.QUEUE_POOL + 1):
-            h = A.tree_slot(A.CurrentStore(A.process_store), d, i, leases=case_context().leases)
+            h = A.tree_slot(A.CurrentStore(A.process_store, A.epoch_now), d, i, leases=case_context().leases)
             self.assertTrue(h.acquire())
             held.append(h)
         return d, held
@@ -176,7 +176,7 @@ class RedFixLandsFastTest(test_queue.QueueTest):
         wa, _ = self.agent("a", "web/src/main/C.scala", "c\n", msg="a: waits for green")
         ea, _ = self.queued(wa)
         self.check(ea)  # red: it joins `waiting`
-        st = A.process_store()
+        st = A.process_store(A.epoch_now)
         A.new_batch(st, d, "checking")
         wf, _ = self.agent("fix", "web/src/main/A.scala", "a\n", msg="the fix\n\nFixes-Red: 7")
         ef, _ = self.queued(wf)
@@ -194,7 +194,7 @@ class RedFixLandsFastTest(test_queue.QueueTest):
         case_check_entry(self.r.path, ef, *on_clock(self.clock))
         e = self.entry(ef)
         e["known_red"] = {"keys": ["Local checks"], "where": ["plain main"], "base": e.get("checked_base")}
-        put_change(A.CurrentStore(A.process_store), d, e)
+        put_change(A.CurrentStore(A.process_store, A.epoch_now), d, e)
         case_push_change(self.r.path, d, e, *on_clock(A.Clock()))
         self.assertEqual(self.entry(ef)["status"], "landed", "a red fix is never parked on `waiting` for green")
 
@@ -206,13 +206,13 @@ class RedFixLandsFastTest(test_queue.QueueTest):
         case_check_entry(self.r.path, eo, *on_clock(self.clock))
         e = self.entry(eo)
         e["known_red"] = {"keys": ["Local checks"], "where": ["plain main"], "base": e.get("checked_base")}
-        put_change(A.CurrentStore(A.process_store), d, e)
+        put_change(A.CurrentStore(A.process_store, A.epoch_now), d, e)
         case_push_change(self.r.path, d, e, *on_clock(A.Clock()))
         self.assertEqual(self.entry(eo)["status"], "waiting")
 
     # -- the invariant ------------------------------------------------------------------------------------------------
     def test_watchdog_wr_escalates_a_red_fix_waiting_on_green_or_queued_too_long(self):
-        st = A.process_store()
+        st = A.process_store(A.epoch_now)
         st.put_item("change", "c-fix", "waiting", {"fixes": ["7"], "submitted_at": A.epoch_now()})
         ok, why = A.inv_wr(A.Clock(), st=st, reds={"7"}, runs=case_context().runs, tick_facts=case_context().caches.tick_facts, production=case_context().caches.production, identity_known=case_context().caches.identity_known, inbox=case_context().inbox)
         self.assertFalse(ok, why)
@@ -220,7 +220,7 @@ class RedFixLandsFastTest(test_queue.QueueTest):
         self.assertIn("waiting for main to turn green", why)
         os.environ["AGENTCTL_UNHELD_GRACE"] = "0"  # c-slow's lack of a hold is stuck at once (UNHELD_GRACE passed)
         self.addCleanup(os.environ.pop, "AGENTCTL_UNHELD_GRACE", None)
-        st2 = A.Store(path=os.path.join(self.tmp.name, "store2.db"))
+        st2 = A.Store(path=os.path.join(self.tmp.name, "store2.db"), clock=A.epoch_now)
         st2.put_item("change", "c-slow", "queued", {"fixes": ["7"], "submitted_at": A.epoch_now() - 3600})
         st2.put_item("change", "c-plain", "waiting", {"submitted_at": A.epoch_now() - 3600})
         ok, why = A.inv_wr(A.Clock(), st=st2, reds={"7"}, runs=case_context().runs, tick_facts=case_context().caches.tick_facts, production=case_context().caches.production, identity_known=case_context().caches.identity_known, inbox=case_context().inbox)

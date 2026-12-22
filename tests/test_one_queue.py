@@ -24,7 +24,7 @@ class OneQueueBase(Base):
         A.WAITING_DIR = os.path.join(self.tmp.name, "waiting-state")
         case_context().caches.landed_looked.clear()
         self.d = A.waiting_state(self.r.path)[0]
-        self.st = A.process_store()
+        self.st = A.process_store(A.epoch_now)
 
     def tearDown(self):
         A.WAITING_DIR = self.saved_dir
@@ -51,7 +51,7 @@ class OneQueueBase(Base):
     def entry(self, eid, wt, head, status="waiting", seq=1):
         e = {"id": eid, "seq": seq, "status": status, "worktree": wt, "head": head, "commits": [head],
              "created": A.ts()}
-        A.save_entry(self.d, e) if self.OUTBOX else put_change(A.CurrentStore(A.process_store), self.d, e)
+        A.save_entry(self.d, e) if self.OUTBOX else put_change(A.CurrentStore(A.process_store, A.epoch_now), self.d, e)
         return e
 
 
@@ -183,7 +183,7 @@ class StrandedTest(OneQueueBase):
         self.assertEqual(A.stranded_changes(self.r.path, self.d, self.st, inbox=case_context().inbox), ["x-101"])
         [c] = [c for c in A.open_conditions(self.st) if c["key"].startswith("change-stranded")]
         self.assertIn("STRANDED CHANGE x-101", c["text"])
-        A.cancel_submitted(A.CurrentStore(A.process_store), "x-101", repo=self.r.path)  # `land cancel` reaches an item no entry carries
+        A.cancel_submitted(A.CurrentStore(A.process_store, A.epoch_now), "x-101", repo=self.r.path)  # `land cancel` reaches an item no entry carries
         self.assertEqual(self.st.item("change", "x-101")["state"], "cancelled")
         A.recovery_tick(t=A.epoch_now() + 3600, force=True, store=self.st, registry=registry(A), inbox=case_context().inbox)
         self.assertEqual([c for c in A.open_conditions(self.st) if c["key"].startswith("change-stranded")], [])
@@ -194,7 +194,7 @@ class SupersedeTest(OneQueueBase):
         wt, head = self.change("proxy-park", "a\n")
         self.st.put_item("change", "x-95", "waiting", {"worktree": wt, "head": "4" * 40})
         self.st.put_item("change", "y-1", "waiting", {"worktree": "/elsewhere", "head": "5" * 40})
-        r = A.submit_change(A.CurrentStore(A.process_store), {"id": "new-1", "worktree": wt, "head": head, "commits": [head]}, repo=self.r.path)
+        r = A.submit_change(A.CurrentStore(A.process_store, A.epoch_now), {"id": "new-1", "worktree": wt, "head": head, "commits": [head]}, repo=self.r.path)
         self.assertEqual(r["id"], "new-1")
         self.assertEqual(self.st.item("change", "x-95")["state"], "superseded")
         self.assertEqual(self.st.item("change", "x-95")["data"]["superseded_by"], "new-1")
@@ -210,12 +210,12 @@ class OneViewTest(OneQueueBase):
         saved = os.environ.get("AGENTCTL_MOVIES_REPO")
         os.environ["AGENTCTL_MOVIES_REPO"] = self.r.path
         try:
-            ok, detail = A.inv_w1(FakeClock(), A.CurrentStore(A.process_store), case_context().caches.landed_looked)
+            ok, detail = A.inv_w1(FakeClock(), A.CurrentStore(A.process_store, A.epoch_now), case_context().caches.landed_looked)
             self.assertFalse(ok)
             self.assertIn("x-92 (waiting: waiting for green, the gate unread (no CI snapshot)) is 11 h old", detail)
             self.land_rebased(head)
             case_context().caches.landed_looked.clear()
-            ok, detail = A.inv_w1(FakeClock(), A.CurrentStore(A.process_store), case_context().caches.landed_looked)  # its own landed look closes x-92 before it counts
+            ok, detail = A.inv_w1(FakeClock(), A.CurrentStore(A.process_store, A.epoch_now), case_context().caches.landed_looked)  # its own landed look closes x-92 before it counts
         finally:
             os.environ["AGENTCTL_MOVIES_REPO"] = saved
         self.assertTrue(ok, detail)

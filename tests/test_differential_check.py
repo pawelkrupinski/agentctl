@@ -161,10 +161,10 @@ class DifferentialCheckTest(test_queue.QueueTest):
         d, _c, _w = A.waiting_state(self.r.path)
         for n in (1, 2):
             case_check_entry(self.r.path, eid, *on_clock(self.clock))
-            e = A.ChangeRecords(A.process_store(), d).get(eid)
+            e = A.ChangeRecords(A.process_store(A.epoch_now), d).get(eid)
             self.assertEqual(e["status"], "queued", f"time cap {n}: infra, re-queued")
             e["retry_after"] = 0
-            put_change(A.CurrentStore(A.process_store), d, e)
+            put_change(A.CurrentStore(A.process_store, A.epoch_now), d, e)
         self.assertEqual(self.verdicts("NOT_LANDED"), [])
         self.assertEqual(self.check(eid, rounds=1), 1, "the third time it is the change's")
         self.assertIn("time cap", self.verdicts("NOT_LANDED")[0])

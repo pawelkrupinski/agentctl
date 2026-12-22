@@ -124,7 +124,7 @@ class UpkeepWiringTest(unittest.TestCase):
         saved = A.fixer_records, A.red_active
         A.fixer_records, A.red_active = (lambda: []), (lambda st: {})
         try:
-            lines = A.run_upkeep(A.CurrentStore(A.process_store), sbt_cache=lambda: files)
+            lines = A.run_upkeep(A.CurrentStore(A.process_store, A.epoch_now), sbt_cache=lambda: files)
         finally:
             A.fixer_records, A.red_active = saved
         self.assertIn("sbt cache: pruned 1 file(s), 0.00 GB freed (bounds 14 days, 60 GB)", lines)

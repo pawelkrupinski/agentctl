@@ -19,7 +19,7 @@ class ClonePlacesTest(unittest.TestCase):
         self.saved_env = dict(os.environ)
         os.environ["AGENTCTL_MOVIES_REMOTE"] = self.src
         self.ran_at: dict[str, float] = {}
-        self.store = A.Store(path=os.path.join(self.root, "store.db"))
+        self.store = A.Store(path=os.path.join(self.root, "store.db"), clock=A.epoch_now)
 
     def tearDown(self):
         os.environ.clear()

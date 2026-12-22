@@ -18,7 +18,7 @@ class DownStore:
 class FileLogTest(unittest.TestCase):
     def setUp(self):
         os.environ["AGENTCTL_STATE_ROOT"] = self.root = tempfile.mkdtemp()
-        self.st = A.Store(path=os.path.join(self.root, "store.db"))
+        self.st = A.Store(path=os.path.join(self.root, "store.db"), clock=A.epoch_now)
 
     def tearDown(self):
         os.environ.pop("AGENTCTL_STATE_ROOT", None)

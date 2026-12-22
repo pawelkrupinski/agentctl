@@ -82,7 +82,7 @@ class IndexedQueryTest(TempStore):
                   "item_type TEXT, item_id TEXT, from_state TEXT, to_state TEXT, severity TEXT NOT NULL DEFAULT 'info', "
                   "audience TEXT, text TEXT, refs TEXT, dedupe TEXT UNIQUE, notified_at REAL)")
         c.close()
-        old = A.Store(path=path)
+        old = A.Store(path=path, clock=A.epoch_now)
         old.trace_events(A.EventQuery("change", since=1.0).wire())
         c = old.db()
         names = {r[0] for r in c.execute("SELECT name FROM sqlite_master WHERE type='index'")}
@@ -165,7 +165,7 @@ class SkewTest(Phase2Base):
         item = A.read_events(self.remote, A.EventQuery("change", "c-new"))
         runs = A.old_check_runs(self.remote)
         self.api.calls = A.served_calls(1)  # a store pinned before the event model's calls
-        self.assertEqual(self.report(A.RemoteStore(self.url, "tok-pawel")), here, "read the old way, the same report")
+        self.assertEqual(self.report(A.RemoteStore(self.url, "tok-pawel", clock=A.epoch_now)), here, "read the old way, the same report")
         self.assertEqual(A.read_events(self.remote, A.EventQuery("change", "c-new")), item)
         self.assertEqual(A.old_check_runs(self.remote), runs)
 
@@ -177,7 +177,7 @@ class SkewTest(Phase2Base):
         self.assertEqual(len(here), 1)
         self.assertEqual(A.check_runs_since(self.remote, SINCE), here)
         self.api.calls = A.served_calls(2)  # a store pinned before the call: its items, filtered here
-        self.assertEqual(CheckRunsTest.report(A.check_runs_since(A.RemoteStore(self.url, "tok-pawel"), SINCE), SINCE),
+        self.assertEqual(CheckRunsTest.report(A.check_runs_since(A.RemoteStore(self.url, "tok-pawel", clock=A.epoch_now), SINCE), SINCE),
                          CheckRunsTest.report(here, SINCE))
 
     def test_an_old_clients_reads_of_a_new_store_are_unchanged(self):

@@ -257,7 +257,7 @@ def case_inbox():
 def process_inbox():
     mods = sys.modules
     return mods["agentctl.cliprocess"].process_inbox(WiredClock(), mods["agentctl.store"].CurrentStore(
-        mods["agentctl.processstore"].process_store))
+        mods["agentctl.processstore"].process_store, mods["agentctl.clock"].epoch_now))
 
 
 def recording_inbox(route=None):
@@ -369,7 +369,7 @@ def _reset_process_state():
         # since e4d02a4): a test's standing clock stamped the next test's inbox entries 400 s behind the wall, and
         # test_orphans' infra retry read its verdict as older than its submit -- in CI's worker order only.
         if mod.__name__ == "agentctl.cliprocess":
-            mod.wire_collaborators(mod.Clock(), mod.CurrentStore(mod.process_store))
+            mod.wire_collaborators(mod.Clock(), mod.CurrentStore(mod.process_store, sys.modules["agentctl.clock"].epoch_now))
 
 
 _LRU_CACHE = type(functools.lru_cache(maxsize=1)(len))  # functools._lru_cache_wrapper

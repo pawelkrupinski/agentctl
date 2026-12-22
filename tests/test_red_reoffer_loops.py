@@ -102,7 +102,7 @@ class ReOfferLoopTest(ReOfferBase):
         sha = self.r.commit("job telemetry in every job, no trailer", at=cwt)
         d = A.waiting_state(self.r.path)[0]
         e.update(head=sha, commits=[e["commits"][0], sha])
-        put_change(A.CurrentStore(A.process_store), d, e)
+        put_change(A.CurrentStore(A.process_store, A.epoch_now), d, e)
         for _ in range(2):
             self.tick(advance=120)
         it = self.only()
@@ -123,7 +123,7 @@ class ReOfferLoopTest(ReOfferBase):
                      at=cwt)
         sha = self.r.commit("backtest: judge young alerts, no trailer", at=cwt)
         e.update(head=sha, commits=[sha])
-        put_change(A.CurrentStore(A.process_store), d, e)
+        put_change(A.CurrentStore(A.process_store, A.epoch_now), d, e)
         self.tick(advance=120)
         it = self.only()
         self.assertEqual(it["state"], "leased", it["data"].get("history", [])[-1:])
@@ -226,12 +226,12 @@ class ReOfferLoopTest(ReOfferBase):
                      self.CAPTURE_WF.replace("        run:", "        timeout-minutes: 90\n        run:"), at=e["worktree"])
         sha = self.r.commit("shard the capture workflow, no trailer", at=e["worktree"])
         e.update(head=sha, commits=e["commits"] + [sha])
-        put_change(A.CurrentStore(A.process_store), A.waiting_state(self.r.path)[0], e)
+        put_change(A.CurrentStore(A.process_store, A.epoch_now), A.waiting_state(self.r.path)[0], e)
         self.assertFalse(e.get("fixes"))
         for status in ("waiting", "checking"):
             d = A.waiting_state(self.r.path)[0]
             e["status"] = status
-            put_change(A.CurrentStore(A.process_store), d, e)
+            put_change(A.CurrentStore(A.process_store, A.epoch_now), d, e)
             self.tick(advance=120)
             it = self.only()
             self.assertEqual(it["state"], "fix-pending",
