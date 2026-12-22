@@ -2,6 +2,7 @@
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
 import enum
+from contextlib import AbstractContextManager
 from typing import Any, Callable, Collection, Protocol
 
 Run = dict[str, Any]  # a workflow run as gh lists it (RUN_FIELDS)
@@ -114,6 +115,8 @@ class InboxSink(Protocol):
               cwd: str | None = None, reply: bool = False, item: Any = None) -> Any: ...
 
     def ack(self, ids: Any) -> None: ...
+
+    def opening(self) -> AbstractContextManager[None]: ...
 
 
 class CheckoutRepo(Protocol):

@@ -29,7 +29,7 @@ No test depends on the machine it runs on (docs/simplification-2026-10.md, Agent
 - NO THREAD OUTLIVES ITS TEST: a test that leaves a thread it started running (past THREAD_GRACE s after it ends)
   fails, naming it. 2026-11-26 (tests #289 / #285): status reads left sleeping by test_real_elapsed called epoch_now()
   seconds later inside the next test in the worker, a golden faking it, and its digest moved."""
-import json, os, shutil, signal, subprocess, sys, tempfile, threading, time, types, unittest
+import functools, json, os, shutil, signal, subprocess, sys, tempfile, threading, time, types, unittest
 
 REAL_HOME = os.path.expanduser("~")
 # python3 is the interpreter running the tests (agentctl's `#!/usr/bin/env python3` children run on it too); node: the
@@ -355,6 +355,9 @@ def _reset_process_state():
         # met test_caches' deliberate `_main_runs["leak"] = 1` when both ran in one worker (agentctl CI #44108162628)
         for cache in mod.__dict__.get("PROCESS_CACHES") or []:
             cache.clear()
+        for memo in mod.__dict__.values():  # a pure memo's functools.lru_cache: per process, so per test, as the registered ones
+            if isinstance(memo, _LRU_CACHE):
+                memo.cache_clear()
         # the process runner (procrunner.wire_runner): the real one, whatever FakeRunner a test wired
         runner, real = mod.__dict__.get("_runner"), mod.__dict__.get("ProcessRunner")
         if isinstance(runner, list) and real is not None and mod.__name__ == "agentctl.procrunner":
@@ -365,6 +368,9 @@ def _reset_process_state():
         # test_orphans' infra retry read its verdict as older than its submit -- in CI's worker order only.
         if mod.__name__ == "agentctl.cliprocess":
             mod.wire_collaborators(mod.Clock(), mod.CurrentStore(mod.process_store))
+
+
+_LRU_CACHE = type(functools.lru_cache(maxsize=1)(len))  # functools._lru_cache_wrapper
 
 
 # --- the per-test timeout -------------------------------------------------------------------------------------------

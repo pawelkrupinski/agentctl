@@ -81,6 +81,9 @@ class CaseInbox:
     def __init__(self, write, real):
         self.write, self.real = write, real
 
+    def opening(self):
+        return self.real.opening()
+
     def ack(self, ids):
         return self.real.ack(ids)  # the entries a closed condition wrote: acked in the case's inbox directory
 

@@ -297,21 +297,14 @@ effect	quality/tools.py:files	6
 effect	quality/tools.py:network	1
 state	lib/agentctl/allowedpaths.py	1
 state	lib/agentctl/clock.py	1
-state	lib/agentctl/conditions.py	1
-state	lib/agentctl/configfile.py	2
 state	lib/agentctl/core.py	1
 state	lib/agentctl/forge.py	1
 state	lib/agentctl/gating.py	3
-state	lib/agentctl/generated.py	1
-state	lib/agentctl/govwaiters.py	1
 state	lib/agentctl/hostsleep.py	1
-state	lib/agentctl/laptoproleholder.py	1
 state	lib/agentctl/leases.py	1
-state	lib/agentctl/onmain.py	3
+state	lib/agentctl/onmain.py	2
 state	lib/agentctl/procrunner.py	1
 state	lib/agentctl/redepisode.py	1
-state	lib/agentctl/redrepos.py	1
-state	lib/agentctl/repos.py	1
 state	lib/agentctl/storetoken.py	2
 mixed	devtools/baselinemerge.py:drive	4
 mixed	devtools/baselinemerge.py:install	5
@@ -642,7 +635,6 @@ mixed	lib/agentctl/landsync.py:rebase_in_progress	4
 mixed	lib/agentctl/landwatch.py:start_watch	5
 mixed	lib/agentctl/landwatch.py:watch_clone	5
 mixed	lib/agentctl/laptoproleholder.py:laptop_role_standby	3
-mixed	lib/agentctl/laptoproleholder.py:machine_id	6
 mixed	lib/agentctl/laptoproleholder.py:standby_of	6
 mixed	lib/agentctl/leases.py:cmd_lease	8
 mixed	lib/agentctl/livestream.py:LiveStream.__init__	4
@@ -682,7 +674,7 @@ mixed	lib/agentctl/notifier.py:notify	8
 mixed	lib/agentctl/notifyurl.py:notification_url	7
 mixed	lib/agentctl/onmain.py:MainContainment._api_contains	6
 mixed	lib/agentctl/onmain.py:MainContainment._git_contains	3
-mixed	lib/agentctl/onmain.py:MainContainment.carrying	5
+mixed	lib/agentctl/onmain.py:MainContainment.carrying	4
 mixed	lib/agentctl/onmain.py:MainContainment.contains	4
 mixed	lib/agentctl/onmain.py:MainContainment.landed	6
 mixed	lib/agentctl/onmain.py:contains	5
@@ -796,7 +788,7 @@ mixed	lib/agentctl/redoffer.py:red_family_tell	4
 mixed	lib/agentctl/redprobe.py:cmd_red_probe	7
 mixed	lib/agentctl/redprobe.py:drift_overlay	8
 mixed	lib/agentctl/redprobe.py:probe_drift	7
-mixed	lib/agentctl/redrepos.py:red_families	5
+mixed	lib/agentctl/redrepos.py:red_families	3
 mixed	lib/agentctl/redrepos.py:red_family	10
 mixed	lib/agentctl/redretired.py:RetiredRun.jobs_gone	7
 mixed	lib/agentctl/redretired.py:RetiredRun.why	9
@@ -824,7 +816,6 @@ mixed	lib/agentctl/repos.py:escalation_repo_path	3
 mixed	lib/agentctl/repos.py:red_repo	3
 mixed	lib/agentctl/repos.py:red_repo_clone	6
 mixed	lib/agentctl/repos.py:red_repo_conf	3
-mixed	lib/agentctl/repos.py:red_repos	6
 mixed	lib/agentctl/repos.py:repo_path_for	6
 mixed	lib/agentctl/repos.py:slug	4
 mixed	lib/agentctl/revertnotes.py:cmd_revert	6

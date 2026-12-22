@@ -2,6 +2,7 @@
 rounds and 53 verify rounds of passed changes into re-checks, silently): queuerebase.ChangeRebase holds the change `checked`
 (returns busy, no round, no state move), reads again after PLAN_FAULT_DELAY, and writes ONE inbox notice at the second
 failure; a plan the hook answered garbage to is still the old full round."""
+import contextlib
 import os
 import sys
 import unittest
@@ -34,6 +35,9 @@ class Inbox:
 
     def ack(self, ids):
         pass
+
+    def opening(self):
+        return contextlib.nullcontext()
 
 
 def rebase(entry, clock, inbox):

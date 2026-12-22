@@ -2,9 +2,10 @@
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
 import glob
+import itertools
 import os
 from typing import Any
-from agentctl.core import pid_alive, process_cache
+from agentctl.core import pid_alive
 from agentctl.clock import wall_epoch
 from agentctl.statefile import read_record, write_json, unlink_file, mtime
 from agentctl.procs import process_alive, process_start
@@ -14,7 +15,6 @@ from agentctl.govclass import GOV_CLASSES
 
 GOV_UNREADABLE_MAX = 300.0  # s an unreadable waiter file is given (another process may be rewriting it) before it goes
 GOV_ALIVE_TTL = 60.0    # s a waiter's start time, once read, vouches for its pid
-_gov_alive = process_cache({})
 
 
 def waiter_process_alive(pid: int, start: Any) -> bool:
@@ -36,27 +36,28 @@ def gov_waiter_present(path: str, cls: str, mem: float, cores: float, job: Any, 
     return False
 
 
-def gov_waiter_alive(rec):
+def gov_waiter_alive(rec: dict[str, Any], alive_at: dict[tuple[int, str], float]) -> bool:
+    """The waiter's process is alive (alive_at: (pid, start) -> when it was last seen so, the caller's memo for GOV_ALIVE_TTL)."""
     pid, start = int(rec.get("pid", 0) or 0), rec.get("start")
     if not pid or not pid_alive(pid):
         return False
     k = (pid, str(start))
-    at = _gov_alive.get(k)
+    at = alive_at.get(k)
     if at is not None and wall_epoch() - at < GOV_ALIVE_TTL:
         return True
     ok = waiter_process_alive(pid, start)
     if ok:
-        _gov_alive[k] = wall_epoch()
+        alive_at[k] = wall_epoch()
     return ok
 
 
-def live_waiter(path: str) -> Any:
+def live_waiter(path: str, alive_at: dict[tuple[int, str], float]) -> Any:
     """The waiter's record when it is alive; None for one to skip (unreadable for now: never deleted on a blip) or
     that went (a dead or reused pid, an old unreadable file: its file is unlinked)."""
     rec = read_record(path)
     if not rec and unreadable_for_now(path):
         return None
-    if rec and gov_waiter_alive(rec):
+    if rec and gov_waiter_alive(rec, alive_at):
         rec["path"] = path
         return rec
     if unlink_file(path):
@@ -64,9 +65,9 @@ def live_waiter(path: str) -> Any:
     return None
 
 
-def gov_waiters() -> list[Any]:
-    """The live waiters, in admission order: (class priority, arrival)."""
-    out = [rec for rec in map(live_waiter, glob.glob(os.path.join(gov_dir(), "w-*.json"))) if rec]
+def gov_waiters(alive_at: dict[tuple[int, str], float]) -> list[Any]:
+    """The live waiters, in admission order: (class priority, arrival); alive_at: the caller's liveness memo (gov_waiter_alive)."""
+    out = [rec for rec in map(live_waiter, glob.glob(os.path.join(gov_dir(), "w-*.json")), itertools.repeat(alive_at)) if rec]
     return sorted(out, key=lambda r: (GOV_CLASSES.get(r.get("class"), 9), r.get("at", 0)))
 
 

@@ -264,11 +264,8 @@ class NoBypassTest(RegistryBase):
         with self.assertRaises(A.ConditionBypass):
             write(entry)
         self.assertEqual(seen, [])
-        A._OPENING[0] += 1
-        try:
+        with write.opening():
             self.assertEqual(write(entry), "e1")
-        finally:
-            A._OPENING[0] -= 1
         self.assertEqual(write({**entry, "reply": True}), "e1")
         self.assertEqual(write({**entry, "kind": "LANDED"}), "e1")
         self.assertEqual(seen, ["STALLED: x"] * 3)

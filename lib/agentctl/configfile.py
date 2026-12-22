@@ -3,6 +3,7 @@
 
 import os
 from collections.abc import Iterator
+from dataclasses import dataclass
 from typing import Any
 
 
@@ -16,10 +17,15 @@ from typing import Any
 CONFIG_FILES = ("/etc/agentctl/agentctl.toml", os.path.join(os.path.expanduser("~"), ".config", "agentctl", "agentctl.toml"))
 
 
-CONFIG_SOURCE = {}   # AGENTCTL_<KEY> -> the file that set it
+@dataclass(frozen=True)
+class ConfigRead:
+    """What the config files said: each knob's (value, file), later files winning, and the files that did not read."""
+    values: dict[str, tuple[Any, str]]
+    errors: list[str]
 
-
-CONFIG_ERRORS = []
+    def files(self) -> dict[str, str]:
+        """Each knob's file."""
+        return {name: path for name, (_value, path) in self.values.items()}
 
 
 def config_files():
@@ -40,16 +46,30 @@ def config_flatten(d: dict[str, Any], prefix: str = "") -> Iterator[tuple[str, o
 
 def config_load():
     """Put the config files' knobs into the environment where it does not set them (env overrides config)."""
-    vals = {}
-    for path in config_files():  # later files win over earlier ones
-        data = config_read(path)
+    config_apply(config_read_all().values)
+
+
+def config_read_all() -> ConfigRead:
+    """Every config file read (later files win over earlier ones); the environment is not touched."""
+    vals: dict[str, tuple[Any, str]] = {}
+    errors: list[str] = []
+    for path in config_files():
+        data = config_read(path, errors)
         for k, v in config_flatten(data):
             vals[k] = (v, path)
-    config_apply(vals)
+    return ConfigRead(vals, errors)
 
 
-def config_read(path: Any) -> Any:
-    """The config file's tables ({} for a missing one, or one that does not read: noted in CONFIG_ERRORS)."""
+def config_applied() -> ConfigRead:
+    """The knobs the config files set in this process's environment (config_load's: AGENTCTL_CONFIG_SET names them), each
+    with the file that set it, and the files that did not read: what `agentctl config` shows."""
+    read = config_read_all()
+    applied = {k for k in os.environ.get("AGENTCTL_CONFIG_SET", "").split(",") if k}
+    return ConfigRead({k: v for k, v in read.values.items() if k in applied}, read.errors)
+
+
+def config_read(path: Any, errors: list[str]) -> Any:
+    """The config file's tables ({} for a missing one, or one that does not read: noted in errors)."""
     import tomllib
     try:
         with open(path, "rb") as f:
@@ -57,7 +77,7 @@ def config_read(path: Any) -> Any:
     except FileNotFoundError:
         return {}
     except (OSError, ValueError) as e:
-        CONFIG_ERRORS.append(f"{path}: {e}")
+        errors.append(f"{path}: {e}")
         return {}
 
 
@@ -76,12 +96,13 @@ def config_apply(vals: Any) -> Any:
     for k in inherited:
         if k not in vals:
             os.environ.pop(k, None)
-    for k, (v, path) in vals.items():
+    applied: set[str] = set()
+    for k, (v, _path) in vals.items():
         if k in os.environ and k not in inherited:
             continue  # the environment says otherwise: it wins
         os.environ[k] = config_text(v)
-        CONFIG_SOURCE[k] = path
-    if CONFIG_SOURCE or inherited:
-        os.environ["AGENTCTL_CONFIG_SET"] = ",".join(sorted(CONFIG_SOURCE))
+        applied.add(k)
+    if applied or inherited:
+        os.environ["AGENTCTL_CONFIG_SET"] = ",".join(sorted(applied))
 
 

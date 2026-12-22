@@ -2,6 +2,7 @@
 # owner-only pushes, run directories and keys; its red families (one fixer per family); its per-workflow policy on main
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
+import functools
 import re
 from typing import Any, Callable
 from typing import Optional
@@ -9,7 +10,7 @@ import os
 from agentctl.statefile import load_record
 from agentctl.selfcode import TOOL_PATH
 from agentctl.redknobs import knob_red_families
-from agentctl.core import git, git_ok, print_error, process_cache, remote, run_cmd
+from agentctl.core import git, git_ok, print_error, remote, run_cmd
 from agentctl.workflows import LOCAL_FLOW
 from agentctl.classify import norm_line
 from agentctl.repos import RED_PRIMARY, gated_repo, red_repo_conf, red_repo_of, red_repo_short
@@ -133,7 +134,6 @@ def verify_dispatchable(repo: Optional[str], workflow: Any) -> bool:
 # family goes on in its worktree (previous_fixer_tree). The families are config: red-families.json beside agentctl
 # ($AGENTCTL_RED_FAMILIES names another file). `"outside_gate": true` matches every red of a workflow the gate does
 # not read (red_outside_gate; the owner, 2026-11-07: every non-gating red to ONE agent).
-_families_cache = process_cache({})
 
 
 def red_families():
@@ -142,10 +142,13 @@ def red_families():
         m = os.path.getmtime(path)
     except OSError:
         return []
-    hit = _families_cache.get(path)
-    if not hit or hit[0] != m:
-        hit = _families_cache[path] = (m, load_families(path))
-    return hit[1]
+    return _families_at(path, m)
+
+
+@functools.lru_cache(maxsize=8)
+def _families_at(path: str, mtime: float) -> list[dict[str, Any]]:
+    """The families of the file at path as it stood at `mtime`: a pure function of the file's content, kept until it changes."""
+    return load_families(path)
 
 
 def load_families(path: str) -> list[dict[str, Any]]:

@@ -1,6 +1,7 @@
 # agentctl, part `laptoproleholder`: the laptop role's holder and standby
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
+import functools
 import os
 import subprocess
 from typing import Any
@@ -9,7 +10,6 @@ from agentctl.escalationtable import re
 from agentctl.statefile import note_failure
 from agentctl.timefmt import day_hhmmz
 from agentctl.storeknobs import knob_hostname
-from agentctl.core import process_cache
 from agentctl.procs import socket_host
 from agentctl.leases import lease_meta
 
@@ -29,24 +29,34 @@ from agentctl.leases import lease_meta
 LAPTOP_ROLE_LEASE = "role/laptop"
 
 
-_laptop_role_seen = process_cache({})
+def platform_uuid(ioreg_text: str) -> str | None:
+    """The IOPlatformUUID in `ioreg -rd1 -c IOPlatformExpertDevice`'s text, None when it names none."""
+    m = re.search(r'"IOPlatformUUID"\s*=\s*"([^"]+)"', ioreg_text)
+    return m.group(1) if m else None
+
+
+def _ioreg_text() -> str:
+    """`ioreg`'s platform expert device, "" when it cannot be read."""
+    try:
+        return str(process_runner().run(["ioreg", "-rd1", "-c", "IOPlatformExpertDevice"], capture_output=True, text=True,
+                                        timeout=10).stdout)
+    except (OSError, subprocess.SubprocessError) as e:
+        note_failure("ioreg platform uuid unreadable", e)
+        return ""
+
+
+@functools.lru_cache(maxsize=1)
+def _platform_id() -> str:
+    """macOS's IOPlatformUUID, else this host's name: a machine's own, so read once per process (its answer, a failed read
+    included, never changes under it)."""
+    return platform_uuid(_ioreg_text()) or socket_host()
 
 
 def machine_id():
     """This machine's stable id: $AGENTCTL_MACHINE_ID, else macOS's IOPlatformUUID, else its hostname."""
     if os.environ.get("AGENTCTL_MACHINE_ID"):
         return os.environ["AGENTCTL_MACHINE_ID"]
-    if "id" not in _laptop_role_seen:
-        uid = None
-        try:
-            out = process_runner().run(["ioreg", "-rd1", "-c", "IOPlatformExpertDevice"], capture_output=True, text=True,
-                                 timeout=10).stdout
-            m = re.search(r'"IOPlatformUUID"\s*=\s*"([^"]+)"', out)
-            uid = m.group(1) if m else None
-        except (OSError, subprocess.SubprocessError) as e:
-            note_failure("ioreg platform uuid unreadable", e)
-        _laptop_role_seen["id"] = uid or socket_host()
-    return _laptop_role_seen["id"]
+    return _platform_id()
 
 
 def role_host():

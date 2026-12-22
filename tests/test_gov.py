@@ -301,11 +301,11 @@ class GovernorTest(unittest.TestCase):
         p = os.path.join(A.gov_dir(), "w-2.000000-2.json")
         with open(p, "w") as f:
             f.write("{")  # torn
-        self.assertEqual(A.gov_waiters(), [])
+        self.assertEqual(A.gov_waiters({}), [])
         self.assertTrue(os.path.exists(p), "a fresh unreadable record was deleted")
         old = time.time() - 3600
         os.utime(p, (old, old))
-        self.assertEqual(A.gov_waiters(), [])
+        self.assertEqual(A.gov_waiters({}), [])
         self.assertFalse(os.path.exists(p), "an unreadable record an hour old stays forever")
 
     def test_a_live_waiter_whose_start_time_cannot_be_read_stays(self):
@@ -322,7 +322,7 @@ class GovernorTest(unittest.TestCase):
 
         A.run_cmd = lambda args, *a, **kw: Blank() if "lstart=" in " ".join(args) else saved(args, *a, **kw)
         try:
-            self.assertEqual(len(A.gov_waiters()), 1)
+            self.assertEqual(len(A.gov_waiters({})), 1)
         finally:
             A.run_cmd = saved
         self.assertTrue(os.path.exists(rec))

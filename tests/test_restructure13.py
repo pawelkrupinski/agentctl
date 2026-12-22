@@ -7,6 +7,7 @@ from unittest import mock
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from test_agentctl import A  # noqa: E402
+from agentctl.configfile import ConfigRead  # noqa: E402
 from harness import case_context, context_with  # noqa: E402
 from golden_cases import Probe, check as _check  # noqa: E402
 from test_restructure12 import NOW, maybe, printing  # noqa: E402
@@ -309,8 +310,9 @@ class CmdConfigTest(unittest.TestCase):
         case.fake("config_files", lambda rng: [r.choice(["/c/a.toml", "/c/b.toml"]) for _ in range(r.randint(0, 2))])
         case.fake("config_knobs", lambda rng: knobs)
         case.patch(os.path, "exists", lambda rng, p: rng.random() < 0.5)
-        case.put("CONFIG_ERRORS", [f"err{i}" for i in range(r.randint(0, 2))])
-        case.put("CONFIG_SOURCE", {k["name"]: "file" for k in knobs if r.random() < 0.4})
+        errors = [f"err{i}" for i in range(r.randint(0, 2))]
+        source = {k["name"]: ("v", "file") for k in knobs if r.random() < 0.4}
+        case.put("config_applied", lambda: ConfigRead(source, errors))
         env = {k["name"]: "7" for k in knobs if r.random() < 0.4}
         a = type("Args", (), {"ccmd": r.choice(["defaults", "doc", "show", None]), "write": r.random() < 0.5, "all": r.random() < 0.5})()
         return (holder, a, env)

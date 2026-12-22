@@ -57,7 +57,7 @@ def run_gov(module, script):
             "gov_capacity": lambda *a: {"state": "busy", "busy": 6.25, "cores": 8, "charged": 5, "measured": 6.0,
                                         "load1": 2.5},
             "gov_tickets": lambda: [1, 2, 3],
-            "gov_waiters": lambda: [1],
+            "gov_waiters": lambda alive_at: [1],
             "gov_status": lambda machine: print("STATUS") or 0,
             "cmd_checks": lambda ns, machine: print(f"checks {ns.ccmd} {ns.days}") or script.get("checks_rc", 0),
             "gov_usage": lambda days: usage,

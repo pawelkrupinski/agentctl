@@ -39,7 +39,7 @@ class RedReposBase(RedsBase):
                  "family": "core-repo", "push": "land"}]}, f)
         self.saved_repos = os.environ.get("AGENTCTL_RED_REPOS")
         os.environ["AGENTCTL_RED_REPOS"] = self.repos_file
-        A._red_repos_cache.clear()
+        A._red_repos_at.cache_clear()
         self.infra_red(9001, 3455)
 
     def tearDown(self):
@@ -47,7 +47,7 @@ class RedReposBase(RedsBase):
             os.environ.pop("AGENTCTL_RED_REPOS", None)
         else:
             os.environ["AGENTCTL_RED_REPOS"] = self.saved_repos
-        A._red_repos_cache.clear()
+        A._red_repos_at.cache_clear()
         super().tearDown()
 
     def infra_red(self, rid, num, line=NIXBLD):
@@ -103,7 +103,7 @@ class ConfigTest(RedReposBase):
                 A.red_repos_parse(bad)
         with open(self.repos_file, "w") as f:
             f.write("{not json")
-        A._red_repos_cache.clear()
+        A._red_repos_at.cache_clear()
         self.assertEqual([c["repo"] for c in A.red_repos()], [MOVIES])
 
     def test_the_primary_is_always_watched_first(self):
@@ -339,7 +339,7 @@ class BriefTest(RedReposBase):
             tracked = json.load(f)
         with open(self.repos_file, "w") as f:
             json.dump({"repos": [r for r in tracked["repos"] if r["repo"] in (MOVIES, AGENTCTL)]}, f)
-        A._red_repos_cache.clear()
+        A._red_repos_at.cache_clear()
         log = ("suite\tstep\tFAIL: test_reds.BackgroundSessionTest.test_x\nsuite\tstep\tseed: 4242\n"
                "suite\tstep\tREPLAY: python3 tests/run.py --seed 4242 test_reds.BackgroundSessionTest\n")
         asked = []
@@ -362,7 +362,7 @@ class BriefTest(RedReposBase):
             tracked = json.load(f)
         with open(self.repos_file, "w") as f:
             json.dump({"repos": [r for r in tracked["repos"] if r["repo"] in (MOVIES, AGENTCTL)]}, f)
-        A._red_repos_cache.clear()
+        A._red_repos_at.cache_clear()
         log = "suite\tstep\tFAIL: test_exit_paths.ExitGuardSignalTest.test_x\nsuite\tstep\tseed: 974263767\n"
         note = A.red_repo_note(AGENTCTL, {"databaseId": 77}, lambda o_r, rid: log)
         d = os.path.realpath(self.tmp.name)

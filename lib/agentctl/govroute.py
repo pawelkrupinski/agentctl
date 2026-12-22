@@ -67,7 +67,7 @@ def gov_route(job, cls="agent", mem=None, kind="job", q=None, *, machine):
         return "local", "a red fix is never held"
     cores = gov_job_cores(job, cls, kind, machine_cores=machine.cores())
     mem = GOV_MEM_GB.get(cls, 5.0) if mem is None else float(mem)
-    ahead = [w for w in gov_waiters() if GOV_CLASSES.get(w.get("class"), 9) <= GOV_CLASSES.get(cls, 9)]
+    ahead = [w for w in gov_waiters({}) if GOV_CLASSES.get(w.get("class"), 9) <= GOV_CLASSES.get(cls, 9)]
     if ahead:
         held = f"{len(ahead)} waiter(s) ahead of it"
     else:

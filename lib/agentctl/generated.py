@@ -2,16 +2,24 @@
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
 import fnmatch
+import functools
 import os
 import re
 import subprocess
 from typing import Any, Dict, List, Optional, Tuple
 from agentctl.procrunner import process_runner
-from agentctl.core import git, host_role, process_cache
+from agentctl.core import git, host_role
 from agentctl.repos import red_repo_conf, slug
 
 
-_generated_slugs = process_cache({})  # repo path -> its GitHub slug (None: unknown)
+@functools.lru_cache(maxsize=None)
+def _slug_of(real: str, repo: Optional[str]) -> Optional[str]:
+    """The GitHub slug of `repo` (real: its realpath, the memo's key beside it as given; None: unknown -- no remote, a path that is gone). A repo's remote does not change
+    under a process, so the answer, an unknown one included, is kept for its life."""
+    try:
+        return slug(repo) if repo else None
+    except (SystemExit, Exception):  # no remote, a path that is gone: nothing registered
+        return None
 
 
 def unmerged(wt):
@@ -34,13 +42,8 @@ def conflict_stages(wt, files):
 
 def generated_registry(repo: Optional[str]) -> List[Dict[str, Any]]:
     """The repo's registered generated files (red-repos.json `generated`, by the repo's GitHub slug): [] when none."""
-    key = os.path.realpath(repo or ".")
-    if key not in _generated_slugs:
-        try:
-            _generated_slugs[key] = slug(repo) if repo else None
-        except (SystemExit, Exception):  # no remote, a path that is gone: nothing registered
-            _generated_slugs[key] = None
-    conf = red_repo_conf(_generated_slugs[key]) if _generated_slugs[key] else None
+    repo_slug = _slug_of(os.path.realpath(repo or "."), repo)
+    conf = red_repo_conf(repo_slug) if repo_slug else None
     return (conf or {}).get("generated") or []
 
 
@@ -69,10 +72,8 @@ def without_generated(repo: Optional[str], paths: List[str]) -> List[str]:
 # earlier batch members'), never the change's own commits. Tests: tests/test_droppable_commits.py.
 def droppable_registry(repo: Optional[str]) -> List[Dict[str, Any]]:
     """The repo's registered droppable commits (red-repos.json `droppable_commits`): [] when none."""
-    key = os.path.realpath(repo or ".")
-    if key not in _generated_slugs:
-        generated_registry(repo)
-    conf = red_repo_conf(_generated_slugs[key]) if _generated_slugs.get(key) else None
+    repo_slug = _slug_of(os.path.realpath(repo or "."), repo)
+    conf = red_repo_conf(repo_slug) if repo_slug else None
     return (conf or {}).get("droppable_commits") or []
 
 

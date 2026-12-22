@@ -129,7 +129,6 @@ class KnobTest(unittest.TestCase):
                     self.assertEqual(acc(), 9.0, name)
                 finally:
                     os.environ.pop(name, None)
-                    A.CONFIG_SOURCE.pop(name, None)
             with env(**{name: "5"}):
                 A.config_apply({name: (9, "agentctl.toml")})
                 self.assertEqual(acc(), 5.0, name + ": the environment wins over the file")
@@ -154,7 +153,6 @@ class KnobTest(unittest.TestCase):
                     self.assertEqual(acc(), "from-file", name)
                 finally:
                     os.environ.pop(name, None)
-                    A.CONFIG_SOURCE.pop(name, None)
 
     def test_the_raw_and_structured_accessors(self):
         with env(AGENTCTL_CAFFEINATE=None):

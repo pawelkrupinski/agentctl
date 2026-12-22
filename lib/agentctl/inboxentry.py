@@ -2,6 +2,7 @@
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
 import datetime as dt
+from contextlib import AbstractContextManager, nullcontext
 import itertools
 import os
 import re
@@ -99,6 +100,12 @@ class InboxWriter:
         note_event("inbox", str(got or rec["id"]), None, "unread", "notified", at=rec.get("at"), detail=rec.get("kind"),
                    text=str(rec.get("verdict") or "")[:160], key="opened")
         return got
+
+    def opening(self) -> AbstractContextManager[None]:
+        """Where a condition-kind entry may be written (open_condition's): the route's guard says so; a route with none
+        (an unguarded one) allows them anywhere."""
+        opening = getattr(self.route, "opening", None)
+        return opening() if opening else nullcontext()
 
     def ack(self, ids: Any) -> None:
         """Entries `ids` read (ack_inbox_entries): a condition that closed acks the entries it wrote."""

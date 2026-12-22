@@ -1,6 +1,7 @@
 # agentctl, part `repos`: the repositories agentctl serves: red-repos.json (each repository's clone, short name, gate workflows and push policy) and the movies and server clones' paths.
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
+import functools
 import os
 import re
 import shlex
@@ -9,7 +10,7 @@ from agentctl.statefile import load_record
 from agentctl.selfcode import TOOL_PATH
 from agentctl.storeknobs import knob_bin_repo, knob_movies_repo
 from agentctl.redknobs import knob_red_repo, knob_red_repos
-from agentctl.core import HOME, REPOS, SHORT, print_error, git, git_ok, host_role, process_cache, remote
+from agentctl.core import HOME, REPOS, SHORT, print_error, git, git_ok, host_role, remote
 
 
 # THE agentctl REPOSITORY (~/bin): a fixer never edits it (`agentctl issue`); watchdog WB checks its checkout stays clean.
@@ -55,9 +56,6 @@ RED_REPOS_DEFAULT = [{"repo": RED_PRIMARY, "push": "land", "red_workflows": True
 
 
 RED_PUSH_POLICIES = ("land", "owner-only", "selfpush")  # selfpush: agentctl's own, pushed by devtools/selfpush.py
-
-
-_red_repos_cache = process_cache({})
 
 
 def red_repos_path():
@@ -229,16 +227,19 @@ def red_repos():
         m = os.path.getmtime(path)
     except OSError:
         m = None
-    hit = _red_repos_cache.get(path)
-    if hit and hit[0] == m:
-        return hit[1]
+    return _red_repos_at(path, m)
+
+
+@functools.lru_cache(maxsize=8)
+def _red_repos_at(path: str, mtime: float | None) -> list[dict[str, Any]]:
+    """The watched repos of the file at path as it stood at `mtime` (None: no file): a pure function of the file's content, so
+    the one read is kept until the file changes; an unreadable file's answer (said once) is kept too."""
     repos = red_repos_parse({"repos": RED_REPOS_DEFAULT})
-    if m is not None:
+    if mtime is not None:
         try:
             repos = red_repos_parse(load_record(path))
         except (OSError, ValueError) as e:
             print_error(f"red repos: {path} unreadable ({str(e)[:200]}): only {RED_PRIMARY} is watched")
-    _red_repos_cache[path] = (m, repos)
     return repos
 
 

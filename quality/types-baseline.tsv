@@ -38,7 +38,6 @@ pyright-errors	govroute	12
 pyright-errors	govticket	6
 pyright-errors	govusage	29
 pyright-errors	govwait	4
-pyright-errors	govwaiters	2
 pyright-errors	hostsleep	6
 pyright-errors	identitychange	16
 pyright-errors	inbox	14
@@ -78,7 +77,7 @@ pyright-errors	landwatch	64
 pyright-errors	landwatchlook	41
 pyright-errors	landworktree	31
 pyright-errors	laptoprole	58
-pyright-errors	laptoproleholder	5
+pyright-errors	laptoproleholder	4
 pyright-errors	leases	4
 pyright-errors	live	11
 pyright-errors	livestream	27
@@ -190,7 +189,7 @@ pyright-errors	redworkflowname	7
 pyright-errors	relandtree	10
 pyright-errors	remotestore	33
 pyright-errors	repodispatchoff	8
-pyright-errors	repos	15
+pyright-errors	repos	14
 pyright-errors	revertnotes	32
 pyright-errors	reverts	62
 pyright-errors	runowners	35

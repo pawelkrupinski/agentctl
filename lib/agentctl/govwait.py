@@ -32,6 +32,7 @@ class GovWait:
         self.me, self.report, self.force, self.wait, self.max_wait = me, report, force, wait, max_wait
         self.t0 = wall_epoch()
         self.said, self.report_due, self.waited_on = False, stopwatch(0), None
+        self.alive_at: dict[tuple[int, str], float] = {}  # (pid, start) -> when a waiter was last seen alive
         self.idle = knob_gov_poll()  # a waiter behind the head backs off to GOV_IDLE_MAX
 
     def verdict(self, tickets: Any, waiters: Any, head: Any) -> Any:
@@ -93,7 +94,7 @@ class GovWait:
             tickets = gov_tickets()
             if self.wait:
                 self.keep_registered()
-            waiters = gov_waiters()
+            waiters = gov_waiters(self.alive_at)
             head = not waiters or os.path.abspath(waiters[0]["path"]) == os.path.abspath(self.me)
             ok, why, on_mem = self.verdict(tickets, waiters, head)
             if ok:

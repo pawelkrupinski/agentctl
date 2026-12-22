@@ -34,7 +34,7 @@ def gov_status(machine: MachineProbe) -> int:
     outside = capacity["measured"] - capacity["charged"]
     if outside >= 1:  # what no ticket accounts for: a runner outside the governed fan-out, or a ticket undercharged
         print(f"  outside any ticket: {outside:.1f} of {capacity['measured']:.1f} busy cores")
-    for w in gov_waiters():
+    for w in gov_waiters({}):
         print(f"  WAITING {w.get('class'):<7} {w.get('mem'):>4} GB {float(w.get('cores') or 0):>4g} cores  "
               f"{w.get('label')}  pid {w.get('pid')}")
     idle = idle_servers()
@@ -54,5 +54,5 @@ def gov_capacity_cmd(a: Any, machine: MachineProbe) -> int:
     cap = gov_capacity(tickets, gov_machine(machine))
     print(f"{cap['state']}: {cap['busy']:.1f} of {cap['cores']} cores busy ({cap['charged']:g} charged, "
           f"{cap['measured']:.1f} measured, load {cap['load1']:.1f}); {len(tickets)} admitted, "
-          f"{len(gov_waiters())} waiting")
+          f"{len(gov_waiters({}))} waiting")
     return 0

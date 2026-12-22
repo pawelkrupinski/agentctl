@@ -414,10 +414,12 @@ class OpenConditionTest(unittest.TestCase):
     def test_open_condition(self):
         def run(A):
             def go(kind, text, probe, recover, kwargs, st):
+                inbox = case_context().inbox
+                guard = getattr(inbox, "real", inbox).route  # the inbox's ConditionGuard: its depth is back to 0 either way
                 try:
-                    out = ["ok", A.open_condition(kind, text, probe, recover, store=st, inbox=case_context().inbox, **kwargs), A._OPENING[0]]
+                    out = ["ok", A.open_condition(kind, text, probe, recover, store=st, inbox=inbox, **kwargs), guard.depth]
                 except BaseException as e:  # noqa: BLE001
-                    out = ["raised", type(e).__name__, A._OPENING[0]]
+                    out = ["raised", type(e).__name__, guard.depth]
                 return out
             return go
         check(self, "open_condition", self.build, run, 6000)

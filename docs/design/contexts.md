@@ -101,6 +101,14 @@ form.
 page's own memos hold it already), handed as ONE parameter down the dispatcher's chain (`red_dispatcher(..., blocker_memo)`,
 `_SyncDuties`, `SessionLauncher`, `status_dispatcher`).
 
+Moved since (2026-12-22, `state` rows 18 -> 11 modules): `conditions._OPENING` is the guarded inbox writer's own depth
+(`ConditionGuard.opening()`, reached as `inbox.opening()`; family 5), `configfile`'s source and error cells are a
+`ConfigRead` the files make when asked (`config_applied()`: `agentctl config` re-reads them; the environment's
+`AGENTCTL_CONFIG_SET` names what a process took from them), `govwaiters`' liveness memo is the caller's (`GovWait` keeps its
+own, the one-shot `gov` commands pass a fresh one), and the pure memos are `lru_cache`s keyed by their input
+(`laptoproleholder._platform_id`, `onmain._carrier`, `generated._slug_of`, `repos._red_repos_at` and `redrepos._families_at`,
+both keyed by the file's mtime). The test harness clears every module's `lru_cache` between tests, as it does the registered caches.
+
 Left, with the decision each takes when its callers are visited:
 
 | memo | decision |

@@ -184,18 +184,15 @@ def condition_pending(st: Any, key: Any, grace: Any, t: Any) -> Any:
 
 def _opened_text(text: Any, effect: Any, cur: Any, write_entry: bool, command: str, exit_code: int, cwd: Any, tail: Any,
                  key: str, inbox: InboxSink) -> Any:
-    """The condition's effect run and its text made (_OPENING held, so the inbox writes of an opening are allowed), and its one
+    """The condition's effect run and its text made (inbox.opening() held, so the inbox writes of an opening are allowed), and its one
     inbox entry per spell written. (the effect's dict, the text, the inbox entry ids)"""
-    _OPENING[0] += 1
-    try:
+    with inbox.opening():
         extra = (effect() if effect else None) or {}
         text = text(extra) if callable(text) else text
         ids = []
         if write_entry and not cur:
             eid = inbox.write(command, text, [text], list(tail), exit_code, cwd=cwd, item=f"condition:{key}")
             ids = [eid] if eid else []
-    finally:
-        _OPENING[0] -= 1
     return extra, text, ids
 
 
@@ -356,15 +353,39 @@ def recovery_recheck(kind: str, store: Any, registry: ConditionRegistry, inbox: 
 CONDITION_KINDS = ("INVARIANT", "UNLANDED_ORPHAN", "STALLED", "UNKNOWN", "NETWORK")
 
 
-_OPENING = [0]  # > 0 inside open_condition: the one place a condition-kind inbox entry or a block may be written
-
-
-def condition_guarded(writer: Callable[[dict[str, Any]], Any]) -> Callable[[dict[str, Any]], Any]:
+class ConditionGuard:
     """The inbox writer with the condition rule in front of it: a final, standing entry of a CONDITION_KINDS kind is
-    written only inside open_condition (ConditionBypass otherwise: it would have no probe to clear it). A reply, a
-    command's own verdict to its caller, is no standing condition."""
-    def guarded(rec: dict[str, Any]) -> Any:
-        if rec.get("final") and not rec.get("reply") and not _OPENING[0] and rec.get("kind") in CONDITION_KINDS:
+    written only inside `opening()` (open_condition's; ConditionBypass otherwise: it would have no probe to clear it). A
+    reply, a command's own verdict to its caller, is no standing condition. The depth of the openings under way is the
+    guard's own, so it is the writer's it guards and no other's."""
+
+    def __init__(self, writer: Callable[[dict[str, Any]], Any]) -> None:
+        self.writer = writer
+        self.depth = 0  # > 0 inside open_condition: the one place a condition-kind inbox entry or a block may be written
+
+    def __call__(self, rec: dict[str, Any]) -> Any:
+        if rec.get("final") and not rec.get("reply") and not self.depth and rec.get("kind") in CONDITION_KINDS:
             raise ConditionBypass(f"a {rec['kind']} inbox entry outside open_condition: {str(rec.get('verdict'))[:160]}")
-        return writer(rec)
-    return guarded
+        return self.writer(rec)
+
+    def opening(self) -> "Opening":
+        """Inside open_condition: its condition-kind entries are allowed (`with guard.opening():`)."""
+        return Opening(self)
+
+
+class Opening:
+    """One `with guard.opening():` block: the guard's depth is up inside it, back down however it ends."""
+
+    def __init__(self, guard: ConditionGuard) -> None:
+        self.guard = guard
+
+    def __enter__(self) -> None:
+        self.guard.depth += 1
+
+    def __exit__(self, *exc: object) -> None:
+        self.guard.depth -= 1
+
+
+def condition_guarded(writer: Callable[[dict[str, Any]], Any]) -> ConditionGuard:
+    """The inbox writer with the condition rule in front of it (ConditionGuard)."""
+    return ConditionGuard(writer)

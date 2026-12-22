@@ -4,6 +4,7 @@
 # The ancestry test itself is gitrepo.is_ancestor / gitrepo.commit_known, the leaf over git (GitRepo its interface).
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
+import functools
 import os
 from dataclasses import dataclass
 from enum import Enum
@@ -191,9 +192,6 @@ _fetched: dict[tuple[str, str], float] = process_cache({})  # (clone, sha) -> wh
 _api_seen: dict[tuple[str, str], tuple[bool, float]] = process_cache({})  # (o/r, sha) -> (on main, when asked)
 
 
-_carried: dict[tuple[str, str, str], str | None] = process_cache({})  # (clone, sha, main) -> the main commit carrying it
-
-
 def main_ref() -> str:
     return f"refs/remotes/{remote()}/main"
 
@@ -260,15 +258,16 @@ class MainContainment:
             return sha  # contained, or unsure (counts as contained)
         if not commit_known(self.repo, sha):
             return None
-        key = (self.repo, sha, git(self.repo, "rev-parse", main_ref(), check=False).stdout.strip())
-        if key not in _carried:
-            _carried[key] = self._carrier(self.repo, sha)
-        return _carried[key]
+        return _carrier(self.repo, sha, git(self.repo, "rev-parse", main_ref(), check=False).stdout.strip())
 
-    def _carrier(self, repo: str, sha: str) -> str | None:
-        state = landed_state(repo, main_ref(), sha, after=f"{sha}~1")
-        if state.unknown:
-            return sha  # git cannot tell (a root commit): unsure counts
-        if not state.landed:
-            return None
-        return attempt(lambda: equivalent_on(repo, sha, main_ref()) or sha, sha, catch=(Exception, SystemExit))
+
+@functools.lru_cache(maxsize=4000)
+def _carrier(repo: str, sha: str, main: str) -> str | None:
+    """The main commit (`main`: its sha) carrying sha's patch, kept per (clone, sha, main): the commits are content-addressed, so
+    the answer, a swallowed failure's `sha` included, does not change."""
+    state = landed_state(repo, main_ref(), sha, after=f"{sha}~1")
+    if state.unknown:
+        return sha  # git cannot tell (a root commit): unsure counts
+    if not state.landed:
+        return None
+    return attempt(lambda: equivalent_on(repo, sha, main_ref()) or sha, sha, catch=(Exception, SystemExit))

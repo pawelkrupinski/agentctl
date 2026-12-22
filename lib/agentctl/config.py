@@ -10,7 +10,7 @@ from argparse import Namespace
 from typing import Any, Callable
 from agentctl.statefile import note_failure
 from agentctl.selfcode import TOOL_PATH, code_files
-from agentctl.configfile import CONFIG_ERRORS, CONFIG_SOURCE, config_files
+from agentctl.configfile import config_applied, config_files
 from agentctl.core import HOME
 from agentctl.paths import tilde
 
@@ -249,22 +249,23 @@ def _config_files_line() -> str:
     return "files: " + (", ".join(f"{p}{'' if os.path.exists(p) else ' (none)'}" for p in config_files()) or "none")
 
 
-def _knob_line(k: dict[str, Any], every: bool) -> str | None:
+def _knob_line(k: dict[str, Any], every: bool, source: dict[str, str]) -> str | None:
     """A knob's line (its value and where that comes from) when it is set in the environment (every: or not)."""
     v = os.environ.get(k["name"])
     if not (every or v is not None):
         return None
-    src = CONFIG_SOURCE.get(k["name"]) or ("environment" if v is not None else "default")
+    src = source.get(k["name"]) or ("environment" if v is not None else "default")
     return f"  {k['key']:<28} = {v if v is not None else k['default']}  ({src})"
 
 
 def _config_show(a: Any) -> int:
     """The files read, their unreadable ones, and each knob set (every knob with --all) with where its value comes from."""
     print(_config_files_line())
-    for e in CONFIG_ERRORS:
+    read = config_applied()
+    for e in read.errors:
         print(f"  UNREADABLE {e}")
     for k in config_knobs():
-        line = _knob_line(k, a.all)
+        line = _knob_line(k, a.all, read.files())
         if line is not None:
             print(line)
     return 0
