@@ -5,7 +5,7 @@ object per held file, the facts the general rule core reads (model.Module):
   path, names [{kind, name, publicDefs, line}], effects {kind: count}, importIo, state [..], statefulTypes [..],
   abstractTypes, optionalBooleans, imports [path..], references [[module, name]..], globals [..], globalCallsAtLoad {name: count},
   functions [{name, line, effects, calls, cyclomatic, dispatch [{call, branches, arms, before}], localCalls, globalCalls,
-  importCalls}]
+  importCalls, choices [{kind, branches, candidates}]}]
 
 A command that exits non-zero, or prints no array, is an error (exit 2): never an empty measurement."""
 from __future__ import annotations
@@ -17,7 +17,7 @@ from typing import Any, Dict, FrozenSet, List, Set, Tuple
 
 from ratchets import tool_git
 from ratchets import tool_process
-from ratchets.model import DispatchHead, Function, Module, Name
+from ratchets.model import CHOICE_KINDS, Choice, DispatchHead, Function, Module, Name
 
 Modules = Dict[str, Module]
 
@@ -37,7 +37,16 @@ def function_of(f: Dict[str, Any]) -> Function:
                                   strings(h, "before")) for h in f.get("dispatch") or ())
     return Function(str(f["name"]), int(f["line"]), counts(f, "effects"), frozenset(strings(f, "calls")), int(f["cyclomatic"]),
                     dispatch, frozenset(strings(f, "localCalls")), frozenset(strings(f, "globalCalls")),
-                    frozenset(strings(f, "importCalls")))
+                    frozenset(strings(f, "importCalls")), tuple(choice_of(c) for c in f.get("choices") or ()))
+
+
+def choice_of(c: Dict[str, Any]) -> Choice:
+    """One `choices` entry (an extractor that writes none leaves the function's decisions as they were); ValueError for a kind
+    the model does not know."""
+    kind = str(c["kind"])
+    if kind not in CHOICE_KINDS:
+        raise ValueError(f"a choice of kind {kind!r}: not one of {', '.join(CHOICE_KINDS)}")
+    return Choice(kind, int(c["branches"]), strings(c, "candidates"))
 
 
 def module_of(row: Dict[str, Any], known: FrozenSet[str], added: Set[str]) -> Module:

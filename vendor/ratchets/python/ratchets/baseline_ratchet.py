@@ -73,6 +73,7 @@ class Spec:
     exception_owns: Callable[[str], bool] = lambda key: True  # whether a table row's key is this spec's language's
     trailer_prefix: Tuple[Tuple[str, str], ...] = ()  # (trailer, prefix): only a value starting so counts (`Coupling`, `split of`)
     held_everywhere: Tuple[str, ...] = ()     # kinds held wherever their key lies, `held` aside (a family's rows, tests included)
+    order: Tuple[str, ...] = ()               # the kinds in the order `update` writes them, whatever the trailers admit (default: `kinds`)
 
     def read(self, text: str) -> "Rows":
         """The rows of a baseline's (or a measure's) text, each value read by the spec's `number`."""
@@ -80,8 +81,8 @@ class Spec:
 
     @property
     def kinds(self) -> Tuple[str, ...]:
-        """Every kind the baseline holds: the unadmitted ones, then the trailers' (each once)."""
-        return tuple(dict.fromkeys(self.unadmitted + tuple(kind for kinds in self.trailers.values() for kind in kinds)))
+        """Every kind the baseline holds: those `order` names first, then the unadmitted ones, then the trailers' (each once)."""
+        return tuple(dict.fromkeys(self.order + self.unadmitted + tuple(kind for kinds in self.trailers.values() for kind in kinds)))
 
     @property
     def admitted(self) -> Dict[str, Tuple[str, ...]]:

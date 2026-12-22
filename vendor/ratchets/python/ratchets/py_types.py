@@ -75,7 +75,10 @@ def spec_for(registry: config.Config) -> baseline_ratchet.Spec:
     return baseline_ratchet.Spec(
         title="TYPES", tool="py types", baseline=registry.setting("pyright-baseline"), header=HEADER.replace("@ADMISSION@", admission).replace("@DEBT@", debt.ljust(13)),
         hint=HINT, update_command="python3 -m ratchets.py_types update", held_rows="files with annotation debt",
-        trailers={trailer: (debt,)} if trailer else {}, held=lambda _: True, unadmitted=(OTHER,) if trailer else (debt, OTHER))
+        trailers={trailer: (debt,)} if trailer else {}, held=lambda _: True, unadmitted=(OTHER,) if trailer else (debt, OTHER),
+        # the header's order, with or without a trailer: a registry with one wrote `pyright-other` first, so its baseline's two
+        # `limit` rows swapped against one written by another writer on every run
+        order=(debt, OTHER))
 
 
 def roots_of(registry: config.Config) -> List[str]:

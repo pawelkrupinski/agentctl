@@ -8,7 +8,9 @@ stateful singletons; a tool's `main()` / a page's `init()` is its composition ro
              its value how many direct uses -- so a module migrated as it is visited falls use by use, and a new use
              of one outside its adapter fails
   state      a module whose functions write its module-level names (a stateful singleton): hold the state in an object
-             the root creates and passes on (web JS: the one page-state object `init()` makes)
+             the root creates and passes on (web JS: the one page-state object `init()` makes). A module-level
+             `functools.lru_cache` / `cache` on a function reaching an effect counts too (it keeps what the IO answered for
+             every later caller); one on a pure function is free (the owner, 2026-12-22)
   import-io  effects run when the module is LOADED, outside any function and the main guard: module-level code does no
              IO, the root does
 
@@ -26,7 +28,13 @@ stateful singletons; a tool's `main()` / a page's `init()` is its composition ro
              down. A bare call to a function a `js` adapter defines as a page global (a classic script the pages load:
              network.js, clock.js, ...) is a call into that adapter, in `mixed`, its dispatch heads and `import-io` alike,
              unless a parameter or a local declaration of the name shadows it. A row `mixed <file>:<function>`, its value the decisions it counts
-             (the owner, 2026-11-27: "move side effects to leaves, with fake implementations for testing")
+             (the owner, 2026-11-27: "move side effects to leaves, with fake implementations for testing").
+             Its CHOICES move the count (model.Choice; the owner, 2026-12-22): a value choice (`a if c else b`, `c ? a : b`,
+             `and` / `or` / `??`) none of whose operands reaches an effect is no decision; a `for` whose body is ONE call on
+             the loop variable, over a value reaching no effect, is none (Python and JS; Scala's `for ... do` still counts:
+             the owner's 2026-12-17 rule); and `map` / `filter` / `any` / `all` (JS `.map` / `.filter` / `.find` / `.some` /
+             `.every` / `.forEach`; Swift and Kotlin closures alike) handed a function reaching an effect count the loop and
+             condition they stand for -- a decision on IO inside a higher-order call is a decision
 
 Each is a row per module (its count) or function, frozen in design-baseline.tsv: what is there today
 may only fall."""
@@ -35,7 +43,7 @@ from __future__ import annotations
 import dataclasses
 from typing import Dict, FrozenSet, Iterable, List, Mapping, Optional, Sequence, Set, Tuple
 
-from ratchets.model import INJECTED, INJECTED_BY_KIND, INJECTED_BY_USE, DispatchHead, Function, Module
+from ratchets.model import HIGHER_ORDER, INJECTED, INJECTED_BY_KIND, INJECTED_BY_USE, LOOP, VALUE, DispatchHead, Function, Module
 from ratchets.rules_table import Rules
 
 Row = Tuple[str, str, float]
@@ -50,8 +58,9 @@ def rows(modules: Iterable[Module], rules: Rules) -> List[Row]:
     reaching_globals = frozenset(name for m in found for name in m.globals if (m.path, name) in reach)
     for m in found:
         out += effect_rows(m, rules)
-        if m.state:
-            out.append(("state", m.path, len(m.state)))
+        state = len(m.state) + len(cached_io(m, reach))
+        if state:
+            out.append(("state", m.path, state))
         loaded = m.import_io + sum(n for name, n in m.global_calls_at_load.items() if name in shared)
         if loaded:
             out.append(("import-io", m.path, loaded))
@@ -79,7 +88,23 @@ def through_globals(f: Function, shared: Mapping[str, str], reaching_globals: Fr
         return resolved.replace("global:", "local:", 1) if resolved.startswith("global:") else resolved
     heads = tuple(DispatchHead(head_call(h.call), h.branches, tuple(effects(arm) for arm in h.arms), effects(h.before))
                   for h in f.dispatch)
-    return dataclasses.replace(f, calls=f.calls | frozenset(shared[n] for n in f.global_calls if n in shared), dispatch=heads)
+    choices = tuple(dataclasses.replace(c, candidates=effects(c.candidates)) for c in f.choices)
+    return dataclasses.replace(f, calls=f.calls | frozenset(shared[n] for n in f.global_calls if n in shared), dispatch=heads,
+                               choices=choices)
+
+
+def through_imports(f: Function, reach: Reach) -> Function:
+    """`f` with each `call:<module>#<name>` of its choices read: `reach:` when that measured module's function reaches an effect,
+    dropped when it does not."""
+    def resolved(candidate: str) -> Tuple[str, ...]:
+        if not candidate.startswith("call:"):
+            return (candidate,)
+        module, _, name = candidate[len("call:"):].rpartition("#")
+        return (f"reach:{module}#{name}",) if (module, name) in reach else ()
+    if not any(c.startswith("call:") for choice in f.choices for c in choice.candidates):
+        return f
+    return dataclasses.replace(f, choices=tuple(dataclasses.replace(c, candidates=tuple(r for x in c.candidates for r in resolved(x)))
+                                                for c in f.choices))
 
 
 def resolved_global(candidate: str, shared: Mapping[str, str], reaching_globals: FrozenSet[str]) -> str:
@@ -169,11 +194,19 @@ def closure(found: Set[Tuple[str, str]], callers: Mapping[Tuple[str, str], List[
     return frozenset(found)
 
 
+def cached_io(m: Module, reach: Reach) -> Tuple[str, ...]:
+    """Its functions under a module-level `functools` cache that reach an effect: the cache holds what the IO answered once, for
+    every later caller -- module state like a written global (the owner, 2026-12-22). A cache on a pure function is free."""
+    return tuple(name for name in m.cached if (m.path, name) in reach)
+
+
 def counted(f: Function, adapters: FrozenSet[str], effectful_locals: FrozenSet[str]) -> int:
     """Its decisions that count: its cyclomatic complexity less the branches of each head that only DISPATCHES on a pure
     decision's result (the owner, 2026-12-04) -- its decided call no effect (an injected one, an adapter's, or a function of
     its own module reaching one: `effectful_locals`), at most one effect in each arm, and no effect since an earlier head
-    (IO interleaved between decisions). Inline deciding, guards and fat arms are no head at all."""
+    (IO interleaved between decisions). Inline deciding, guards and fat arms are no head at all. Its CHOICES (model.Choice,
+    the owner, 2026-12-22) move it too: a value choice or a single-call loop none of whose operands reaches an effect is no
+    decision; a higher-order call whose function reaches one counts the loop and condition it stands for."""
     def is_effect(candidate: str) -> bool:
         if candidate.startswith("local:"):
             return candidate[len("local:"):] in effectful_locals
@@ -182,7 +215,10 @@ def counted(f: Function, adapters: FrozenSet[str], effectful_locals: FrozenSet[s
     def dispatches(index: int, head: DispatchHead) -> bool:
         return (not is_effect(head.call) and all(sum(map(is_effect, arm)) <= 1 for arm in head.arms)
                 and not (index and any(map(is_effect, head.before))))
-    return f.cyclomatic - sum(h.branches for i, h in enumerate(f.dispatch) if dispatches(i, h))
+    reaching = [any(map(is_effect, c.candidates)) for c in f.choices]
+    free = sum(c.branches for c, reaches in zip(f.choices, reaching) if c.kind in (VALUE, LOOP) and not reaches)
+    hidden = sum(c.branches for c, reaches in zip(f.choices, reaching) if c.kind == HIGHER_ORDER and reaches)
+    return f.cyclomatic - sum(h.branches for i, h in enumerate(f.dispatch) if dispatches(i, h)) - free + hidden
 
 
 def adapter_names(rules: Rules, language: str) -> FrozenSet[str]:
@@ -198,6 +234,12 @@ def own_reach(m: Module, rules: Rules, shared: Optional[Mapping[str, str]], reac
     return frozenset(name for path, name in (reaching([m], rules, shared) if reach is None else reach) if path == m.path)
 
 
+def judged(m: Module, shared: Mapping[str, str], reaching_globals: FrozenSet[str], reach: Optional[Reach]) -> List[Function]:
+    """`m`'s functions as the `mixed` rule reads them: their calls of adapters' globals and measured modules' functions resolved
+    (none of the latter reaches an effect when `reach`, over every module measured, is not given)."""
+    return [through_imports(through_globals(f, shared, reaching_globals), reach or frozenset()) for f in m.functions]
+
+
 def mixed_rows(m: Module, rules: Rules, shared: Optional[Mapping[str, str]] = None, reach: Optional[Reach] = None,
                reaching_globals: FrozenSet[str] = frozenset()) -> List[Row]:
     """The functions of `m` mixing an effect with decisions (`mixed`, above); none in an adapter module. `reach` is the
@@ -210,7 +252,7 @@ def mixed_rows(m: Module, rules: Rules, shared: Optional[Mapping[str, str]] = No
     found: Dict[str, int] = {}
     own = own_reach(m, rules, shared, reach)
     effectful_locals = frozenset(name.split("(")[0].rsplit(".", 1)[-1] for name in own)  # an overload's `(labels)` dropped: a call reaches the union
-    for f in (through_globals(f, shared or {}, reaching_globals) for f in m.functions):
+    for f in judged(m, shared or {}, reaching_globals, reach):
         decisions = counted(f, adapters, effectful_locals)
         if f.name not in COMPOSITION_ROOTS and decisions >= limit and f.name in own:
             key = f"{m.path}:{f.name}"

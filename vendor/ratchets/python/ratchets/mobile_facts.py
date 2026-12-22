@@ -36,6 +36,7 @@ from typing import Callable, Dict, FrozenSet, List, Optional, Sequence, Tuple
 
 from ratchets import optional_booleans
 from ratchets import mobile_overloads
+from ratchets import mobile_choices
 from ratchets.model import INJECTED, DispatchHead, Function, Module, Name
 
 NOT_CODE = re.compile(r'"""[\s\S]*?"""|"(?:\\.|[^"\\\n])*"|//[^\n]*|/\*[\s\S]*?\*/')
@@ -310,7 +311,8 @@ def functions_of(language: str, source: Source, defines: Dict[str, str], path: s
             return effects + through + tuple(f"local:{c}" for c in CALL.findall(text) if c in by_short) + tuple(
                 defines[t] for t in named_types(text, False) if defines.get(t, path) != path)
         out.append(Function(key, f.line, effects_of(language, body, scope, reach), calls,
-                            1 + len(DECISIONS[language].findall(body)), dispatch_heads(language, body, candidates), local))
+                            1 + len(DECISIONS[language].findall(body)), dispatch_heads(language, body, candidates), local,
+                            choices=mobile_choices.choices_of(language, body, candidates, closing)))
     return tuple(out)
 
 

@@ -48,6 +48,25 @@ class DispatchHead:
     before: Tuple[str, ...] = ()
 
 
+# What a `Choice` is (the `mixed` rule's reading of it, the owner, 2026-12-22):
+VALUE = "value"                  # a value choice (`a if c else b`, `c ? a : b`, `and` / `or`): no decision when no operand reaches an effect
+LOOP = "loop"                    # a `for` over a value whose body is one call on the loop variable: no decision when the value reaches no effect
+HIGHER_ORDER = "higher-order"    # `map` / `filter` / `any` / `.some(...)`...: the loop and condition it stands for, when its function reaches an effect
+CHOICE_KINDS = (VALUE, LOOP, HIGHER_ORDER)
+
+
+@dataclasses.dataclass(frozen=True)
+class Choice:
+    """A decision the `mixed` rule reads by its operands' effects: a VALUE choice or a single-call LOOP leaves its `branches`
+    uncounted when none of `candidates` is an effect, a HIGHER_ORDER call adds its `branches` (what the loop and condition it
+    replaces would count) when one is. `candidates` as a DispatchHead's arms: `effect:<kind>`, a call through an import (the
+    lint tells an adapter's), `local:<name>` (a function of its own module: the lint asks whether it reaches an effect),
+    `global:<name>` (JS: a free bare call) or `call:<module>#<name>` (JS: a measured module's function)."""
+    kind: str
+    branches: int
+    candidates: Tuple[str, ...] = ()
+
+
 @dataclasses.dataclass(frozen=True)
 class Function:
     """One function or method (nested ones apart, lambdas and anonymous callbacks folded into the function holding
@@ -66,6 +85,8 @@ class Function:
     global_calls: FrozenSet[str] = frozenset()  # JS: the free names it calls bare (a classic-script adapter's global may be one)
     # JS: `<module>#<name>` of each measured module's function it calls through an import (the `mixed` rule follows them)
     import_calls: FrozenSet[str] = frozenset()
+    # its value choices, single-call loops and higher-order calls (`Choice`): the `mixed` rule reads each by its operands' effects
+    choices: Tuple[Choice, ...] = ()
 
 
 @dataclasses.dataclass(frozen=True)
@@ -90,3 +111,5 @@ class Module:
     references: FrozenSet[Tuple[str, str]] = frozenset()
     globals: Tuple[str, ...] = ()    # JS classic script: the top-level functions every page script calls by their bare names
     global_calls_at_load: Dict[str, int] = dataclasses.field(default_factory=lambda: {})  # JS: free names called as it loads
+    # Python: its top-level functions under a `functools.lru_cache` / `cache` decorator (module state when one reaches an effect)
+    cached: Tuple[str, ...] = ()
