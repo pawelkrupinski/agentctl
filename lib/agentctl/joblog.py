@@ -242,10 +242,9 @@ def log_last_ts(log):
     return next((m.group(1) for m in (STEP_TS.match(l) for l in reversed((log or "").splitlines())) if m), None)
 
 
-def job_failed_slice(o_r, job):
-    """(lines as --log-failed prints them for `job`, note) from its whole REST log: its failed steps' windows, or the
-    whole log when the steps carry no times. note: why the read falls short (truncated, unread), else None."""
-    log = fetch_job_log_api(o_r, job["databaseId"])
+def failed_slice_of(log: str, job: dict[str, Any]) -> tuple[list[str], str | None]:
+    """(lines as --log-failed prints them for `job`, note) from its whole REST `log`: its failed steps' windows, or the
+    whole log when the steps carry no times. note: why the read falls short (truncated), else None."""
     steps = failed_steps(job)
     picked = step_window_lines(log, steps) or [(steps[0]["name"] if steps else "-", l) for l in log.splitlines()]
     note = None
@@ -254,6 +253,12 @@ def job_failed_slice(o_r, job):
     if end_at is not None and done_at is not None and done_at - end_at > 120:  # the log stops minutes before its failed step ended
         note = f"LOG TRUNCATED: {job['name']}'s log ends {ends}Z, its failed step ended {done}Z"
     return [f"{job['name']}\t{st}\t{l}" for st, l in picked], note
+
+
+def job_failed_slice(o_r: str, job: dict[str, Any]) -> tuple[list[str], str | None]:
+    """(lines as --log-failed prints them for `job`, note) from its whole REST log (failed_slice_of); note also says
+    when the read is unread."""
+    return failed_slice_of(fetch_job_log_api(o_r, job["databaseId"]), job)
 
 
 def _failed_log_by_job(o_r: Any, run_id: Any, attempt: Any) -> tuple[dict[str, list[str]], Exception | None]:

@@ -584,7 +584,6 @@ mixed	lib/agentctl/joblog.py:failed_jobs_log	6
 mixed	lib/agentctl/joblog.py:failure_detail	9
 mixed	lib/agentctl/joblog.py:fetch_job_log_api	8
 mixed	lib/agentctl/joblog.py:hook_lines	10
-mixed	lib/agentctl/joblog.py:job_failed_slice	10
 mixed	lib/agentctl/joblog.py:job_log_lines	9
 mixed	lib/agentctl/joblog.py:read_log	4
 mixed	lib/agentctl/jvmreap.py:_busy_duplicate	4
