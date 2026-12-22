@@ -81,7 +81,7 @@ class BlameLedger:
             self.live["worktrees"].add(os.path.realpath(rv["worktree"]))
 
 
-def blame_records(store):
+def blame_records(store: Any):
     """(dead, live) from every red's blame. dead: {change: [{run, why, verdict, worktree, sha}]} -- the reverts blame
     withdrew or saw refuted ("not the culprit"), or whose red ended without them ("obsolete"); live: {"runs": {change: {run}}, "worktrees": {path}} -- the confirmed blames whose
     revert stands (a change blamed AGAIN for a newer red is reverted for that red: never refused)."""
@@ -95,7 +95,7 @@ def blame_records(store):
     return ledger.dead, ledger.live
 
 
-def blame_records_quiet(st):
+def blame_records_quiet(st: Any) -> tuple[Any, Any]:
     """blame_records for `agentctl land` on the laptop: a land never needs a token (it never runs `secrets`), so a
     remote store is read only with a token already in hand; else nothing here -- ci-runner's submission and its checker
     refuse the revert with their own store (submit_change, _check_entry)."""
@@ -129,7 +129,7 @@ def _worktree_refusal(worktree: str, dead: dict[str, Any], live: dict[str, Any])
     return None
 
 
-def blame_land_refusal(repo, commits, store, worktree=None, records=None):
+def blame_land_refusal(repo: str, commits: Any, store: Any, worktree: Any = None, records: Any = None):
     """Why these commits (from `worktree`) must never land, or None: a commit carrying `Reverts-Change: <change>` for a
     change blame withdrew or saw refuted (not the culprit) -- unless a confirmed blame of a newer red reverts that change
     again, under its own Fixes-Red -- or the worktree blame made for such a revert."""

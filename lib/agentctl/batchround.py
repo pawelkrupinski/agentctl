@@ -9,7 +9,7 @@ from agentctl.ports import RunsReader, TimeSource
 from agentctl.batchrecord import Attempts, record_attempts
 
 
-def red_prechecked(d, st, it, members, tip, base, how, failed=None):
+def red_prechecked(d: str, st: Any, it: Any, members: Any, tip: Any, base: str, how: Any, failed: Any = None):
     """A red pre-check passed for members (the whole batch, or the prefix before a culprit; none: nothing passed): the
     verdict kept on the batch and on each member, the batch blocked by the red again. failed: the main and members it
     failed for as they are (not pre-checked again until either changes)."""

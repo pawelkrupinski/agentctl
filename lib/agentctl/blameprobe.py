@@ -1,6 +1,7 @@
 # agentctl, part `blameprobe`: a culprit search's CI probe, started: its boundary, its tokens and the process that runs it
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
+from typing import Any
 import os
 import subprocess
 import sys
@@ -13,12 +14,12 @@ from agentctl.redrepos import red_repo_tag
 from agentctl.blameopen import PATHISH, TEST_TOKEN
 
 
-def blame_boundary(b, i):
+def blame_boundary(b: Any, i: Any) -> Any:
     return b["base"] if i == 0 else b["groups"][i - 1]["end"]
 
 
 # -- the probes: a detached `agentctl red probe` per boundary, its verdict in a JSON file
-def blame_probe_start(repo, o_r, d, b, i):
+def blame_probe_start(repo: str, o_r: Any, d: Any, b: Any, i: Any):
     num = (b.get("run") or {}).get("number")
     out = reds_dir(red_repo_tag(o_r, num), f"blame-{i}-{os.urandom(2).hex()}.json")
     os.makedirs(os.path.dirname(out), exist_ok=True)
@@ -30,6 +31,6 @@ def blame_probe_start(repo, o_r, d, b, i):
             "at": epoch_now(), "kind": b["kind"]}
 
 
-def blame_tokens(d):
+def blame_tokens(d: Any):
     line = " ".join([str(d.get("line") or "")])
     return sorted(set(TEST_TOKEN.findall(line)) | {os.path.basename(p) for p in PATHISH.findall(line)})

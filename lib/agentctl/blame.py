@@ -14,7 +14,7 @@ from agentctl.blameverdict import blame_probe_result, blame_probe_stop
 from agentctl.ports import InboxSink
 
 
-def blame_next(b):
+def blame_next(b: Any):
     """The boundary to judge next, or None when lo and hi are adjacent (decided)."""
     lo, hi = b.get("lo"), b["hi"]
     if lo is None:
@@ -29,7 +29,7 @@ def blame_next(b):
     return (lo + hi) // 2
 
 
-def blame_waiting(b):
+def blame_waiting(b: Any):
     """Why a `blame` offer is not taken yet: what the search is judging."""
     b = b or {}
     p = b.get("probe") or {}
@@ -49,7 +49,7 @@ def blame_waiting(b):
 # is now judged by a CI probe (blame_probe_start); a red no probe repeats is undetermined: the normal fixer, no revert.
 
 
-def blame_apply(b, i, v):
+def blame_apply(b: Any, i: Any, v: Any):
     """A boundary's verdict into the search: (b, None) to go on, or (b, why) when the search ends undetermined."""
     b = dict(b, probes=(b.get("probes") or []) + [{"boundary": i, "commit": blame_boundary(b, i), **v}], probe=None)
     if v["verdict"] == "none":
@@ -81,7 +81,7 @@ def _blame_confirmed(store: Any, it: Any, b: Any, k: Any, t: Any, *, inbox: Inbo
     return [line]
 
 
-def blame_finish(store, it, b, why, t, *, inbox: InboxSink):
+def blame_finish(store: Any, it: Any, b: Any, why: Any, t: Any, *, inbox: InboxSink):
     """The search decided: confirmed (lo and hi adjacent), or undetermined with why. The red is offered again with the
     tier the decision gives (red_offer). Returns the act lines."""
     d = it["data"]
@@ -122,7 +122,7 @@ def _parent_unproven(b: Any) -> Any:
     return None
 
 
-def blame_unproven(d, b):
+def blame_unproven(d: Any, b: Any):
     """Why the search's passing parent (boundary lo) is no proof for this red, or None. A convergence red's parent
     passes ONLY on a drift probe that replayed the red's own seeds, each row's verdict line naming the seed it pinned
     (probe_drift: `seeds: True`); anything else -- a green run on rotating seeds, an unknown kind -- leaves the culprit

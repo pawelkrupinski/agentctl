@@ -52,7 +52,7 @@ def batch_round_depth(tree: str, kept: list[dict[str, Any]], base: str, depth: s
     return depth, "a backlog: the full landing check"
 
 
-def union_base(tree, members, base):
+def union_base(tree: Any, members: Any, base: str):
     """The push batch's verify range base: the oldest of its members' full-check bases (base when none is read)."""
     bases = sorted({e.get("full_base") or e.get("checked_base") or base for e in members})
     if len(bases) == 1:
@@ -66,7 +66,7 @@ def _is_precheck_of(pre: Any, kept: Any) -> Any:
     return bool(pre) and pre.get("members") == [e["id"] for e in kept] and bool(pre.get("base"))
 
 
-def green_batch_depth(tree, it, kept, base, tip):
+def green_batch_depth(tree: Any, it: Any, kept: Any, base: str, tip: Any):
     """(depth, why) of the waiting batch at green (THE BATCH IS THE MECHANISM): `kept` when its members are exactly its
     red pre-check's and no check of theirs reads what main changed since, else `fast` (the combined tree's fast check,
     as before)."""

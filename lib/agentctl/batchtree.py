@@ -1,6 +1,7 @@
 # agentctl, part `batchtree`: a batch's tip assembled in a check tree: each entry's commits applied in order, a conflicting one rejected or checked alone, one already on main landed, a duplicate superseded
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
+from typing import Any
 from agentctl.core import git, remote
 from agentctl.gitrepo import is_ancestor
 from agentctl.waitingdir import ChangeRecords, wlog
@@ -11,7 +12,7 @@ from agentctl.waitingcancel import supersede
 from agentctl.waitingmerge import apply_entry
 
 
-def assemble(st, repo, d, wt, entries, base, alone: bool = False, autoresolve: bool = False):
+def assemble(st: Any, repo: str, d: str, wt: str, entries: Any, base: str, alone: bool = False, autoresolve: bool = False) -> list[Any]:
     """The batch's tip in check tree wt = base + each entry's commits, in order; a conflicting entry is rejected alone
     (alone: a backlog batch's queued change, left out and checked alone -- its own check says whether it applies),
     one already on main LANDED, a duplicate superseded. autoresolve (a backlog batch: its check is the full landing
@@ -36,7 +37,7 @@ def assemble(st, repo, d, wt, entries, base, alone: bool = False, autoresolve: b
     return kept
 
 
-def _drop_conflicting(st, d, wt, e, base, files, alone, autoresolve) -> None:
+def _drop_conflicting(st: Any, d: str, wt: str, e: Any, base: str, files: Any, alone: Any, autoresolve: Any) -> None:
     """Entry e does not apply: alone, left out and checked alone (one whose generated files could not be resolved: held
     as before, strict); else rejected."""
     if alone:
@@ -52,7 +53,7 @@ def _drop_conflicting(st, d, wt, e, base, files, alone, autoresolve) -> None:
                   conflict_files=conflict_paths(files))
 
 
-def _supersede_duplicate(st, d, wt, e, twin_tip, kept) -> None:
+def _supersede_duplicate(st: Any, d: str, wt: str, e: Any, twin_tip: Any, kept: Any) -> None:
     """Entry e carries the very same change as an earlier kept entry (the one whose tip is twin_tip's descendant)."""
     owner = next((k for k in kept if twin_tip and is_ancestor(wt, twin_tip, k["tip"])), None)
     supersede(st, d, e, owner["id"] if owner else "an earlier entry",

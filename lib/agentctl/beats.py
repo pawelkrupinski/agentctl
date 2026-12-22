@@ -7,7 +7,7 @@ from agentctl.clock import epoch_now
 from agentctl.paths import state_root
 
 
-def beat_path(name):
+def beat_path(name: str):
     return state_root(f"{name}.beat")
 
 

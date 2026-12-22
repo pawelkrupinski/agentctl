@@ -1,6 +1,7 @@
 # agentctl, part `blamerecords`: blame's records: the reverts withdrawn or refuted, the land refusal they answer, a withdrawn revert's worktree and changes
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
+from typing import Any
 from agentctl.repos import movies_repo_path
 from agentctl.lander import blame_change_key, blame_change_name
 from agentctl.redrecord import red_what
@@ -12,7 +13,7 @@ from agentctl.blamewithdrawn import landed_revert, record_withdrawal, withdrawn_
 from agentctl.ports import InboxSink
 
 
-def blame_withdraw(store, it, why, repo=None, *, inbox: InboxSink):
+def blame_withdraw(store: Any, it: Any, why: Any, repo: Any = None, *, inbox: InboxSink):
     """WITHDRAW a red's blame: its culprit was wrongly decided and its revert has not landed. The blame becomes
     undetermined (the normal fixer flow) with the dead revert recorded under `withdrawn` (blame_records reads it: that
     revert never lands again), the revived lander's lease is stopped, and the worktree blame made for the revert is

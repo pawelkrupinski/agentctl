@@ -14,7 +14,7 @@ from agentctl.lander import commit_keys
 from agentctl.landerindex import lander_index, lander_of_commit, lander_records
 
 
-def culprit_of(repo, u):
+def culprit_of(repo: str, u: Any) -> Any:
     """The commit that turned this red, when one alone can have: the only commit between the last green run's head and
     the first red run's head of the streak. None when unknown, and when that commit carries `Fixes-Red:`: A RED'S FIX
     IS NO CULPRIT (2026-12-05: Tool self-tests #876 failed on a flake right after blame's revert 88e17b2fe7 landed, and
@@ -90,11 +90,11 @@ def blame_hint(repo: Any, groups: Any, d: Any) -> Any:
     return hit[0] if len(hit) == 1 else None
 
 
-def is_drift_job(name):
+def is_drift_job(name: Any):
     return bool(DRIFT_JOB.match(job_inner(name)))
 
 
-def blame_kind(o_r, d):
+def blame_kind(o_r: Any, d: Any):
     """How a boundary is judged on CI: `drift` (the convergence drift rows, re-run with the red run's own seeds),
     `checks` (movies: the boundary's tree through precommit-check.yml), `run` (another repo: no CI probe, so its
     culprit is undetermined -- a decided run before the red judged older inputs, blame.py), or None (no CI check
@@ -212,7 +212,7 @@ def blame_group(repo: Any, rec: Any, k: Any) -> Any:
 def blame_groups(store: Any, repo: Any, o_r: Any, keys: Any) -> Any:
     """The range's commits grouped by the change that landed them (consecutive commits of one change are one group)."""
     idx = lander_index(lander_records(store, o_r))
-    groups: list = []
+    groups: list[Any] = []
     for k in keys:
         rec = lander_of_commit(idx, k)
         cid = rec["change"] if rec else None
@@ -224,7 +224,7 @@ def blame_groups(store: Any, repo: Any, o_r: Any, keys: Any) -> Any:
     return groups
 
 
-def blame_open(store, repo, o_r, ob, t):
+def blame_open(store: Any, repo: str, o_r: Any, ob: Any, t: Any) -> dict[str, Any]:
     """The red's culprit search, opened with the red (`blame` in its data): {state: none|probing, ...}."""
     try:
         blame_eligible(repo, ob)
