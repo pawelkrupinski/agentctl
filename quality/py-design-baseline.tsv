@@ -67,7 +67,6 @@ effect	lib/agentctl/cistate.py:files	1
 effect	lib/agentctl/claudefiles.py:files	1
 effect	lib/agentctl/cleanup.py:files	1
 effect	lib/agentctl/cleanuppass.py:files	1
-effect	lib/agentctl/cloneheal.py:files	23
 effect	lib/agentctl/clones.py	1
 effect	lib/agentctl/clones.py:files	6
 effect	lib/agentctl/coderestart.py	1
@@ -385,7 +384,6 @@ mixed	lib/agentctl/cleanup.py:RepoSweep.idle_worktree	9
 mixed	lib/agentctl/cleanuppass.py:CleanupPass.__init__	3
 mixed	lib/agentctl/cleanuppass.py:CleanupPass._repo	6
 mixed	lib/agentctl/cleanuppass.py:CleanupPass.run	7
-mixed	lib/agentctl/cloneheal.py:_clone_server_repo	4
 mixed	lib/agentctl/cloneheal.py:_relink_worktree	6
 mixed	lib/agentctl/cloneheal.py:_verify_server_clone	3
 mixed	lib/agentctl/cloneheal.py:clone_heal_tick	5
@@ -393,7 +391,7 @@ mixed	lib/agentctl/cloneheal.py:clone_health_lines	3
 mixed	lib/agentctl/cloneheal.py:ensure_server_clone	3
 mixed	lib/agentctl/cloneheal.py:probe_clone_health	8
 mixed	lib/agentctl/cloneheal.py:prune_broken	3
-mixed	lib/agentctl/cloneheal.py:relink_worktrees	7
+mixed	lib/agentctl/cloneheal.py:relink_worktrees	6
 mixed	lib/agentctl/cloneheal.py:repair_clone	8
 mixed	lib/agentctl/clones.py:_clone_of_existing	4
 mixed	lib/agentctl/clones.py:clone_exclusive	5
