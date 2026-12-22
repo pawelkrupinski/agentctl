@@ -10,7 +10,7 @@ from agentctl.localrecord import apply_local_recheck
 from agentctl.locallock import recheck_lock
 from agentctl.localrun import recheck_base, recheck_in_tree
 from agentctl.localtree import add_recheck_tree
-from agentctl.ports import InboxSink, LeaseSet, SampledMachine
+from agentctl.ports import InboxSink, LeaseSet, GovernedMachine
 
 
 # A STALE LOCAL RED (2026-10-27: `Local checks: RED on plain origin/main ac65cbbd7e` outlived the commit that fixed it).
@@ -19,7 +19,7 @@ from agentctl.ports import InboxSink, LeaseSet, SampledMachine
 # processor's patrol (the governor's check class), synchronously by `red patrol`, or by the next land's dry run. A pass
 # clears the red, releases its claims, stops its dispatched fixer (process groups) and puts FIX OK in the inbox; the
 # fixer's worktrees whose commits are patch-equivalent on main are removed, any other is listed in the inbox.
-def recheck_local(repo: str, wait: bool = True, *, machine: SampledMachine, threads: dict[str, Any], inbox: InboxSink, leases: LeaseSet) -> list[str]:
+def recheck_local(repo: str, wait: bool = True, *, machine: GovernedMachine, threads: dict[str, Any], inbox: InboxSink, leases: LeaseSet) -> list[str]:
     """Recompute a stale local red on the current origin/main. Returns action lines (when it ran synchronously).
     threads: the process's bounded threads (Caches.bounded), where a background recheck still at work is found."""
     main = local_stale(repo)
@@ -37,7 +37,7 @@ def recheck_local(repo: str, wait: bool = True, *, machine: SampledMachine, thre
     return _recheck_guarded(repo, main, machine, inbox=inbox, leases=leases)
 
 
-def _recheck_guarded(repo: str, main: str, machine: SampledMachine, *, inbox: InboxSink, leases: LeaseSet) -> list[str]:
+def _recheck_guarded(repo: str, main: str, machine: GovernedMachine, *, inbox: InboxSink, leases: LeaseSet) -> list[str]:
     """One recheck at a time across processes (the processor's and a `red patrol`): the second one leaves it."""
     try:
         lock = recheck_lock()
@@ -52,7 +52,7 @@ def _recheck_guarded(repo: str, main: str, machine: SampledMachine, *, inbox: In
         return []
 
 
-def run_local_recheck(repo: str, main: str, machine: SampledMachine, *, inbox: InboxSink, leases: LeaseSet) -> list[str]:
+def run_local_recheck(repo: str, main: str, machine: GovernedMachine, *, inbox: InboxSink, leases: LeaseSet) -> list[str]:
     """Run the recorded failing checks on main's tree (the hook over <recorded main>..main, every other check skipped)."""
     failing = sorted(local_red().get("checks") or {})
     hook = precheck_hook(repo)

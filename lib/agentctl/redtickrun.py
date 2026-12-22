@@ -8,14 +8,14 @@ from agentctl.core import print_error, run_bounded
 from agentctl.repos import slug
 from agentctl.redblock import gate_unread_spell
 from agentctl.redtickothers import red_tick_others
-from agentctl.ports import CheckRegistry, InboxSink, LeaseSet, RedStore, RunsReader, SampledMachine, SleepSource, Snapshot, TimeSource
+from agentctl.ports import CheckRegistry, InboxSink, LeaseSet, RedStore, RunsReader, SleepSource, Snapshot, TimeSource, GovernedMachine
 from agentctl.redtickrepo import red_tick_repo
 from agentctl.caches import MainLooks
 
 
 def maybe_red_tick(repo: str, store: RedStore, registry: CheckRegistry, *,
                   blocker: dict[str, Any], bounded: dict[str, Any], clock: TimeSource, inbox: InboxSink,
-                  lander_landed_at: dict[Any, Any], link_reads: dict[Any, Any], sleeps: SleepSource, machine: SampledMachine,
+                  lander_landed_at: dict[Any, Any], link_reads: dict[Any, Any], sleeps: SleepSource, machine: GovernedMachine,
                   main_fetched: dict[Any, Any], missing_row_said: set[str], never_green_at: dict[Any, Any],
                   ran_at: dict[str, float], retired: dict[Any, Any], runs: RunsReader, trailer_fixes: dict[Any, Any], others_said: dict[str, tuple[str, float]],
                   looks: MainLooks, leases: LeaseSet) -> None:
@@ -46,7 +46,7 @@ def maybe_red_tick(repo: str, store: RedStore, registry: CheckRegistry, *,
 
 def red_tick_bounded(repo: str, store: RedStore, registry: CheckRegistry, snap: Snapshot, *,
                   blocker: dict[str, Any], bounded: dict[str, Any], clock: TimeSource, inbox: InboxSink,
-                  lander_landed_at: dict[Any, Any], link_reads: dict[Any, Any], sleeps: SleepSource, machine: SampledMachine,
+                  lander_landed_at: dict[Any, Any], link_reads: dict[Any, Any], sleeps: SleepSource, machine: GovernedMachine,
                   main_fetched: dict[Any, Any], missing_row_said: set[str], never_green_at: dict[Any, Any],
                   ran_at: dict[str, float], retired: dict[Any, Any], runs: RunsReader, trailer_fixes: dict[Any, Any], looks: MainLooks, leases: LeaseSet) -> None:
     """The red tick on a gate snapshot the publish cycle read, bounded (a dispatch's worktree checkout finishes on the tick's own thread)."""

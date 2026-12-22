@@ -7,6 +7,7 @@ from typing import Any, Protocol
 from agentctl.clock import stopwatch, wall_epoch
 from agentctl.govtickets import gov_change_mark, gov_tickets, gov_wait_change
 from agentctl.leasetable import LeaseLost
+from agentctl.ports import GovernedMachine
 from agentctl.govfits import gov_admitted_text, gov_capacity, gov_fits, gov_grant
 from agentctl.govknobs import knob_gov_evict_settle, knob_gov_idle_max, knob_gov_poll
 from agentctl.pressure import gov_machine
@@ -28,7 +29,7 @@ class GovWait:
     """One unit of work waiting its turn at the governor: the loop that polls until it is the head and fits."""
 
     def __init__(self, cls: str, mem: Any, cores: Any, label: Any, kind: Any, me: Any, report: Any, force: Any = False,
-                 wait: Any = True, max_wait: Any = None, floor: Any = None, *, machine, job: Any = None,
+                 wait: Any = True, max_wait: Any = None, floor: Any = None, *, machine: GovernedMachine, job: Any = None,
                  leases: LeaseBeat) -> None:
         self.machine, self.leases = machine, leases
         self.cls, self.mem, self.cores, self.label, self.kind = cls, mem, cores, label, kind

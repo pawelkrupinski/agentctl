@@ -13,7 +13,7 @@ import re
 import shutil
 import sys
 from abc import ABC, abstractmethod
-from typing import Any, Callable, Mapping, Optional, Sequence
+from typing import Any, Callable, Mapping, Optional, Protocol, Sequence
 from agentctl.statefile import read_text_or
 from agentctl.psparse import PsRow, parse_ps
 from agentctl.cpu import machine_busy_cores
@@ -125,6 +125,27 @@ class MachineProbe(ABC):
         cpu = min(100.0, 100.0 * load1 / self.cores())
         m = self.memory()
         return load1, cpu, m["pressure"], m["swap_used_mb"]
+
+
+class GovernedMachine(Protocol):
+    """What the governor and a check slot take of the machine (MachineProbe): the reads behind a pressure reading and the
+    governor's machine picture (pressure.gov_machine), and one sample of load, CPU, memory pressure and swap."""
+
+    def load_averages(self) -> Optional[tuple[float, float]]: ...
+
+    def cores(self) -> int: ...
+
+    def pressure_memory(self) -> dict[str, Any]: ...
+
+    def tick_busy_cores(self) -> Optional[float]: ...
+
+    def process_rows(self, cols: tuple[str, ...], pids: tuple[int, ...] = (), wide: bool = False) -> list[PsRow]: ...
+
+    def ram_gb(self) -> float: ...
+
+    def free_gb(self) -> Optional[float]: ...
+
+    def sample(self) -> tuple[float, float, Any, Any]: ...
 
 
 RUSAGE_INFO_V2 = 2

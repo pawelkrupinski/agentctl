@@ -4,7 +4,7 @@
 from typing import Any
 from agentctl.core import print_error
 from agentctl.repos import gated_repo, slug
-from agentctl.ports import CheckRegistry, InboxSink, LeaseSet, RedStore, RunsReader, SampledMachine, SleepSource, Snapshot, TimeSource
+from agentctl.ports import CheckRegistry, InboxSink, LeaseSet, RedStore, RunsReader, SleepSource, Snapshot, TimeSource, GovernedMachine
 from agentctl.cistate import ci_state_load
 from agentctl.localrecheck import recheck_local
 from agentctl.redtick import red_lock, red_tick
@@ -13,7 +13,7 @@ from agentctl.caches import MainLooks
 
 def red_tick_repo(repo: str, store: RedStore, registry: CheckRegistry, snap: Snapshot | None = None, dispatch: bool = False, *,
                   blocker: dict[str, Any], bounded: dict[str, Any], clock: TimeSource, inbox: InboxSink,
-                  lander_landed_at: dict[Any, Any], link_reads: dict[Any, Any], sleeps: SleepSource, machine: SampledMachine,
+                  lander_landed_at: dict[Any, Any], link_reads: dict[Any, Any], sleeps: SleepSource, machine: GovernedMachine,
                   main_fetched: dict[Any, Any], missing_row_said: set[str], never_green_at: dict[Any, Any],
                   ran_at: dict[str, float], retired: dict[Any, Any], runs: RunsReader, trailer_fixes: dict[Any, Any], looks: MainLooks, leases: LeaseSet) -> list[str]:
     o_r = slug(repo)

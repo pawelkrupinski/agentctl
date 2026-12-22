@@ -7,7 +7,7 @@ from typing import Any, Optional
 from agentctl.psparse import PsRow
 from agentctl.statefile import read_record, write_json, note_failure
 from agentctl.cpu import cpu_pressure
-from agentctl.machine import MachineProbe
+from agentctl.machine import GovernedMachine
 from agentctl.govtickets import gov_dir
 from agentctl.govknobs import knob_laptop_free_pct, knob_laptop_pressure_level, knob_laptop_swap_growth_mb, knob_laptop_swap_window
 from agentctl.govknobs import knob_laptop_pressure
@@ -16,7 +16,7 @@ from agentctl.govknobs import knob_laptop_pressure
 GOV_IDLE_CLAUDE = 10.0  # %CPU under which a Claude session is idle (not work)
 
 
-def gov_busy_cores(machine: MachineProbe) -> float:
+def gov_busy_cores(machine: GovernedMachine) -> float:
     """The cores the machine is busy on now: its own CPU ticks (cpu.py machine_busy_cores: user + sys), else ps's %CPU
     summed (ps_busy_cores)."""
     whole = machine.tick_busy_cores()
@@ -56,7 +56,7 @@ def swap_growth(mb: float | None, now_: float) -> tuple[float | None, float]:
     return mb - first[1], now_ - first[0]
 
 
-def pressure_reading(machine: MachineProbe, now_: Optional[float] = None) -> dict[str, Any]:
+def pressure_reading(machine: GovernedMachine, now_: Optional[float] = None) -> dict[str, Any]:
     """{free_pct, level, load1, cores, runq, runq5, swap_mb, swap_growth_mb, swap_span}: this machine now, None where
     unreadable."""
     now_ = epoch_now() if now_ is None else now_
@@ -113,7 +113,7 @@ def pressure_summary(r: dict[str, Any]) -> str:
     return f"memory {q(r.get('free_pct'))}% free, level {lvl}, busy {q(r.get('load1'), '{:.1f}')}/{r['cores']} cores{queue}, {swap}"
 
 
-def pressure_report(machine: MachineProbe):
+def pressure_report(machine: GovernedMachine):
     """(why or None, summary) of this machine now: the tests' $AGENTCTL_LAPTOP_PRESSURE stands for both."""
     if knob_laptop_pressure() is not None:
         why = laptop_pressure(None)
@@ -122,7 +122,7 @@ def pressure_report(machine: MachineProbe):
     return laptop_pressure(r), pressure_summary(r)
 
 
-def gov_machine(machine: MachineProbe) -> dict[str, Any]:
+def gov_machine(machine: GovernedMachine) -> dict[str, Any]:
     """{free, pressure, load1, cores, queues (1- and 5-min load), busy (gov_busy_cores), ram_gb, laptop}: live memory
     and CPU, and why the laptop is under pressure (laptop_pressure without the load: each class has its own)."""
     load1, _cpu, pressure, _swap = machine.sample()

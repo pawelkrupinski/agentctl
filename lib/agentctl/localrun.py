@@ -10,7 +10,7 @@ from agentctl.paths import reds_dir
 from agentctl.redunits import local_red
 from agentctl.landrun import run_watched, tool_env
 from agentctl.checkslot import check_slot
-from agentctl.ports import InboxSink, LeaseSet, SampledMachine
+from agentctl.ports import InboxSink, LeaseSet, GovernedMachine
 
 
 def recheck_base(repo: str) -> str:
@@ -26,7 +26,7 @@ def recheck_base(repo: str) -> str:
 
 
 def recheck_in_tree(repo: str, main: str, hook: str, tree: str, base: str, synth: str, failing: Collection[str],
-                    machine: SampledMachine, *, inbox: InboxSink, leases: LeaseSet) -> tuple[int | None, str]:
+                    machine: GovernedMachine, *, inbox: InboxSink, leases: LeaseSet) -> tuple[int | None, str]:
     """The hook of the recheck tree over base..synth with every check but the failing ones skipped: (rc, output)."""
     log_path = reds_dir("local", "recheck.log")
     os.makedirs(os.path.dirname(log_path), exist_ok=True)

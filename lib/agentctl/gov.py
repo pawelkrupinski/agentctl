@@ -2,7 +2,7 @@
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
 import os
-from typing import Callable, Protocol
+from typing import Callable
 from agentctl.clock import wall_epoch
 from agentctl.core import print_error
 from agentctl.govtickets import gov_dir
@@ -11,13 +11,7 @@ from agentctl.govusage import gov_job_cores
 from agentctl.govclass import GOV_CLASSES
 from agentctl.govwaiters import gov_waiter_done, write_waiter
 from agentctl.govticket import GovTicket, gov_admit_write, gov_take_ticket, ticket_record
-from agentctl.govwait import GovWait, LeaseBeat
-
-
-class MachineCores(Protocol):
-    """What the governor's admission takes of the machine (machine.MachineProbe): its core count."""
-
-    def cores(self) -> int: ...
+from agentctl.govwait import GovWait, LeaseBeat, GovernedMachine
 
 
 # ---------------------------------------------------------------- the governor: ONE admission control for memory and CPU
@@ -57,7 +51,7 @@ class MachineCores(Protocol):
 def gov_admit(cls: str, mem: float | None = None, label: str = "", kind: str = "job", fd: int | None = None,
               ticket: str | None = None, wait: bool = True, force: bool = False, pid: int | None = None, cwd: str | None = None,
               report: Callable[[str], None] | None = None, max_wait: float | None = None, cores: float | None = None,
-              job: str | None = None, min_cores: float | None = None, *, machine: MachineCores,
+              job: str | None = None, min_cores: float | None = None, *, machine: GovernedMachine,
               leases: LeaseBeat) -> GovTicket | None:
     """Admit one unit of work: a GovTicket once it may start (None for a --try that may not). With `fd`, the lock is
     taken on that inherited descriptor (a shell's, which then holds the ticket); else on a file this process keeps open.
@@ -89,7 +83,7 @@ def gov_admit(cls: str, mem: float | None = None, label: str = "", kind: str = "
 
 
 def gov_admit_waiting(cls: str, mem: float | None = None, label: str = "", kind: str = "job", *, max_wait: float | None = None,
-                      machine: MachineCores, leases: LeaseBeat) -> GovTicket:
+                      machine: GovernedMachine, leases: LeaseBeat) -> GovTicket:
     """gov_admit for a caller that waits: only a `--try` admission is ever refused, so the ticket is never None."""
     ticket = gov_admit(cls, mem, label, kind=kind, max_wait=max_wait, machine=machine, leases=leases)
     if ticket is None:

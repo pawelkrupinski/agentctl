@@ -5,6 +5,7 @@ import enum
 from contextlib import AbstractContextManager
 import subprocess
 from typing import Any, Callable, Collection, Protocol, Sequence
+from agentctl.machine import GovernedMachine as GovernedMachine  # re-exported: the machine port, read here with the others (defined beside MachineProbe: pressure comes before ports)
 
 Run = dict[str, Any]  # a workflow run as gh lists it (RUN_FIELDS)
 Job = dict[str, Any]  # a run's job as `gh run view --json jobs` prints it
@@ -212,17 +213,6 @@ class SlotTicket(Protocol):
     def rec(self) -> dict[str, Any]: ...
 
     def release(self) -> None: ...
-
-
-class SampledMachine(Protocol):
-    """What a check slot takes of the machine (machine.MachineProbe): its RAM, its cores and one sample of its load, CPU, memory
-    pressure and swap."""
-
-    def ram_gb(self) -> float: ...
-
-    def cores(self) -> int: ...
-
-    def sample(self) -> tuple[float, float, Any, Any]: ...
 
 
 class MeteredMachine(Protocol):
