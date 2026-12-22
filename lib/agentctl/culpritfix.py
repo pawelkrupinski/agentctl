@@ -10,6 +10,7 @@ from agentctl.landerrevival import lander_revive
 from agentctl.landerfallback import note_lander_tried, lander_fallback
 from agentctl.culpritrevert import blame_reland
 from agentctl.ports import InboxSink
+from agentctl.statemachines import StaleVersion
 
 
 def _revert_line(pic: Any, g: Any, who: Any, rv: Any, u: Any) -> Any:
@@ -49,6 +50,25 @@ def lander_spawn(store, o_r, repo, off, took, u, *, inbox: InboxSink):
     return lander_fallback(store, o_r, repo, off, took, u, b, f"revert failed ({rv['msg'][:120]})", inbox=inbox)
 
 
+RELAND_CLAIMED = {"ok": False, "msg": "reland claimed, not finished"}  # truthy: a claimed reland is never made twice
+
+
+def _claim_reland(store: Any, it_: dict[str, Any], b: dict[str, Any]) -> bool:
+    """CLAIM before relanding: the claim is a compare-and-set, so a writer that moved the red first (or a second dispatcher)
+    makes this one stand down (the next tick reads the red again) and a conflict never leaves an unrecorded reland to be made again."""
+    try:
+        store.update_item("red", it_["id"], it_["version"], {"blame": dict(b, reland=RELAND_CLAIMED)})
+    except StaleVersion:
+        return False
+    return True
+
+
+def _record_reland(store: Any, it_: dict[str, Any], b: dict[str, Any], rl: dict[str, Any]) -> None:
+    """The reland's result, merged onto the red as it is now (no version to conflict on)."""
+    now = store.item("red", it_["id"]) or it_
+    store.merge_item("red", it_["id"], {"blame": dict(now["data"].get("blame") or b, reland=rl)})
+
+
 def reland_disproven(store: Any, o_r: str, repo: str, off: dict[str, Any], *, inbox: InboxSink) -> dict[str, Any]:
     """The offered red's blame; when it is DISPROVEN (its revert refuted) and not relanded yet, the change relanded first
     -- whoever takes the red next, a fixer or its family's owner (2026-12-21: Main #3949's refuted revert was never
@@ -59,9 +79,11 @@ def reland_disproven(store: Any, o_r: str, repo: str, off: dict[str, Any], *, in
     b = (it_["data"] if it_ else pic).get("blame") or {}  # the red's own, not the offer's picture: a waiting offer is
     if not (b.get("reland_due") and not b.get("reland")):  # passed every tick, and a reland is made once
         return b
+    if it_ and not _claim_reland(store, it_, b):
+        return b
     rl = blame_reland(o_r, repo, pic, b)
     if it_:
-        store.update_item("red", it_["id"], it_["version"], {"blame": dict(b, reland=rl)})
+        _record_reland(store, it_, b, rl)
     line = f"RED RELAND: {red_what(pic)}: blame DISPROVEN: {rl['msg']}"
     inbox.write("red", line, [line], [], 0 if rl.get("ok") else 1)
     red_dispatch_log(pic, line)

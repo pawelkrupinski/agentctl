@@ -607,6 +607,30 @@ class DisprovenTest(LandsBase):
         self.assertEqual(last["why"], "tier fresh")
         self.assertIn("relanding change ch-a", last["blame_note"])
 
+    def test_a_reland_whose_record_update_conflicts_is_still_made_once(self):
+        """The record's update is compare-and-set: a concurrent writer bumping the red's version made it raise AFTER the
+        reland was spawned, nothing recorded it, and the next tick relanded the same revert again."""
+        _rv, off = self.refuted_offer()
+        real = self.st.update_item
+        bumped = []
+
+        def racing(typ, iid, version, data):  # another writer lands between the read and the first write
+            if not bumped:
+                bumped.append(real(typ, iid, version, {"raced": True}))
+            return real(typ, iid, version, data)
+
+        self.st.update_item = racing
+        try:
+            for _ in range(3):
+                try:
+                    self.dispatch(self.st.offer_of(off["item"]) or off)
+                except A.StaleVersion:
+                    pass
+        finally:
+            self.st.update_item = real
+        self.assertEqual(len(self.lands), 1, "one reland, whatever the record's update did")
+        self.assertTrue(self.only()["data"]["blame"]["reland"]["ok"])
+
     def test_a_reland_that_does_not_apply_leaves_the_red_to_its_fixer(self):
         _rv, off = self.refuted_offer()
         sh(self.r.path, "git", "pull", "-q", "--rebase", "origin", "main")
