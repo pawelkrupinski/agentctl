@@ -22,6 +22,16 @@ from agentctl.generatedregen import regenerate
 UNION_SAFE = ("docs/*", "*.md")
 
 
+Files = list[str]  # the conflicting files of a pick: regenerated ones, provisional ones
+Dropped = list[tuple[str, str | None]]  # (a commit left out as already there, the commit of HEAD carrying it or None)
+Skipped = list[tuple[str, str]]  # (a droppable step commit left out, why)
+Resolved = list[dict[str, Any]]  # the source conflicts resolved: {file, hunks} (and the commit once picked)
+MaybeFiles = Files | None  # each of the four is None when the caller keeps no such record
+MaybeDropped = Dropped | None
+MaybeSkipped = Skipped | None
+MaybeResolved = Resolved | None
+
+
 def union_safe(path: str) -> bool:
     return any(fnmatch.fnmatch(path, g) for g in UNION_SAFE)
 
@@ -236,8 +246,8 @@ def _kept_both_sides(wt: Any, source: list[str], prose: list[str], resolved: Any
 
 
 def conflict_resolve(wt: str, regen: bool = True, notes: list[tuple[list[str], str]] | None = None,
-                     regenerated: list[str] | None = None, provisional: list[str] | None = None,
-                     resolved: list[dict[str, Any]] | None = None) -> list[str] | None:
+                     regenerated: MaybeFiles = None, provisional: MaybeFiles = None,
+                     resolved: MaybeResolved = None) -> list[str] | None:
     """Resolve wt's conflicted files when each is UNION_SAFE prose (both sides kept), a registered generated file
     (regenerate; only with regen) or -- with `resolved` a list, a backlog batch's assembly -- a source file whose
     conflicting hunks are additions on both sides (source_resolve): the files resolved (staged), or None (nothing it
@@ -253,9 +263,9 @@ def conflict_resolve(wt: str, regen: bool = True, notes: list[tuple[list[str], s
     return files if not gen or _regenerated(wt, gen, regenerated, provisional, notes) else None
 
 
-def pick(wt: str, commits: list[str], dropped: list[tuple[str, str | None]] | None = None, regen: bool = True,
-         regenerated: list[str] | None = None, provisional: list[str] | None = None,
-         resolved: list[dict[str, Any]] | None = None, skipped: list[tuple[str, str]] | None = None):
+def pick(wt: str, commits: list[str], dropped: MaybeDropped = None, regen: bool = True,
+         regenerated: MaybeFiles = None, provisional: MaybeFiles = None,
+         resolved: MaybeResolved = None, skipped: MaybeSkipped = None):
     """pick_commits under WorktreeGuard (EVERY EXIT PUTS THE WORKTREE BACK, slots.py): no cherry-pick is left in
     progress in the tree, whatever ends it."""
     with WorktreeGuard(wt):
@@ -381,9 +391,9 @@ class Pick:
                 if files else [r.stderr.strip()[:200]])
 
 
-def pick_commits(wt: str, commits: list[str], dropped: list[tuple[str, str | None]] | None = None, regen: bool = True,
-                 regenerated: list[str] | None = None, provisional: list[str] | None = None,
-                 resolved: list[dict[str, Any]] | None = None, skipped: list[tuple[str, str]] | None = None):
+def pick_commits(wt: str, commits: list[str], dropped: MaybeDropped = None, regen: bool = True,
+                 regenerated: MaybeFiles = None, provisional: MaybeFiles = None,
+                 resolved: MaybeResolved = None, skipped: MaybeSkipped = None):
     """Cherry-pick commits onto wt's HEAD, one at a time: None, or the conflicting files (the pick aborted, HEAD back
     where it was). A commit already in HEAD's history (patch-equivalent), or empty once picked, is DROPPED, never kept
     as an empty commit: appended to `dropped` as (commit, the commit of HEAD carrying it, or None). A deliberate empty
