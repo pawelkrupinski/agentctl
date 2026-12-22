@@ -9,8 +9,8 @@ import time
 from typing import Any, Callable, Collection, Mapping, cast
 from agentctl.statefile import json_object
 from agentctl.statemachines import (
-    ARCHIVE, IllegalTransition, MACHINES, StaleVersion, StateSpec, TerminalState, change_exit_event, check_move,
-    level_after, machine_state)
+    ARCHIVE, CHANGE_EXIT_VERDICT, IllegalTransition, MACHINES, StaleVersion, StateSpec, TerminalState, change_exit_event,
+    check_move, level_after, machine_state)
 from agentctl.clock import stopwatch
 from agentctl.leasetable import LeaseLost
 from agentctl.offers import OfferTable
@@ -39,6 +39,22 @@ def wal_mode(c: sqlite3.Connection, bound: float = 30) -> None:
             if "locked" not in str(e) or sw.expired():
                 raise
             time.sleep(0.01)  # wall: another opener holds the switch for a moment
+
+
+def event_row(r: sqlite3.Row) -> dict[str, Any]:
+    """An events row as a dict, its audience and refs read from JSON."""
+    d = dict(r)
+    for k in ("audience", "refs"):
+        d[k] = json_object(d[k])
+    return d
+
+
+def exits_with_events(items: list[sqlite3.Row], events: list[sqlite3.Row]) -> list[list[Any]]:
+    """[id, state, [its events, as dicts]] of each (id, state) item row, its event rows grouped by item_id."""
+    evs: dict[str, list[dict[str, Any]]] = {}
+    for r in events:
+        evs.setdefault(r["item_id"], []).append(event_row(r))
+    return [[i["id"], i["state"], evs.get(i["id"], [])] for i in items]
 
 
 class Store(OfferTable):
@@ -265,17 +281,25 @@ class Store(OfferTable):
 
     def _event_rows(self, sql: str, params: tuple[Any, ...]) -> list[dict[str, Any]]:
         """The events a query selects, their audience and refs read from JSON."""
-        c = self.db()
-        try:
-            out = []
-            for r in c.execute(sql, params):
-                d = dict(r)
-                for k in ("audience", "refs"):
-                    d[k] = json_object(d[k])
-                out.append(d)
-            return out
-        finally:
-            c.close()
+        with closing(self.db()) as c:
+            return [event_row(r) for r in c.execute(sql, params)]
+
+    def change_exits(self, since: float) -> list[list[Any]]:
+        """[id, state, [its terminal-transition events]] of each change item that left the queue at or after `since`:
+        W8's window, read in ONE snapshot inside the database. 2026-12-22: W8 read every change item (3834, 19.5 MB)
+        and the whole event feed (after=0, ~200k events) through the laptop's tunnel each watchdog minute; ~111 MB a
+        pass on a ~1 MB/s link held every other store call behind it, and the store looked unreachable."""
+        exits = sorted(CHANGE_EXIT_VERDICT)
+        marks = ",".join("?" * len(exits))
+        with closing(self.db()) as c:
+            c.execute("BEGIN")  # the items and their events from one snapshot: an exit's event is in its transaction
+            items = c.execute(f"SELECT id, state FROM items WHERE type='change' AND state IN ({marks}) AND entered_at>=? "
+                              "ORDER BY id", (*exits, since)).fetchall()
+            events = c.execute(f"SELECT e.* FROM items i JOIN events e ON e.item_type='change' AND e.item_id=i.id "
+                               f"WHERE i.type='change' AND i.state IN ({marks}) AND i.entered_at>=? AND e.to_state IN ({marks}) "
+                               "ORDER BY e.seq", (*exits, since, *exits)).fetchall()
+            c.execute("COMMIT")
+        return exits_with_events(items, events)
 
     def events(self, after: int = 0, limit: int = 500):  # the feed after cursor `after`
         return self._event_rows("SELECT * FROM events WHERE seq>? ORDER BY seq LIMIT ?", (after, limit))

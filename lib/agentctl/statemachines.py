@@ -220,15 +220,6 @@ def change_exit_event(iid: Any, to: Any, data: Any, ev: Any) -> Any:
     return ev
 
 
-def _exit_events(store: Any) -> Any:
-    """{change id: its terminal-transition events}, every one the store holds."""
-    evs = {}
-    for ev in store.events(after=0, limit=10 ** 9):
-        if ev.get("item_type") == "change" and ev.get("to_state") in CHANGE_EXIT_VERDICT:
-            evs.setdefault(ev["item_id"], []).append(ev)
-    return evs
-
-
 def _reaches_inbox(ev: dict[str, Any], state: str) -> bool:
     """Whether event ev is a transition to `state` that reaches an inbox (an audience worktree or a non-info severity)."""
     return ev.get("to_state") == state and bool((ev.get("audience") or {}).get("worktree") or ev["severity"] != "info")
@@ -236,15 +227,12 @@ def _reaches_inbox(ev: dict[str, Any], state: str) -> bool:
 
 def change_exits_unannounced(store: Any, since: float = 0) -> list[str]:
     """THE INVARIANT's check: the terminal change items (entered their state at or after `since`) whose terminal
-    transition has no event that reaches an inbox (an audience or a non-info severity). Empty is healthy.
-    THE ITEMS ARE READ FIRST (2026-11-17 10:14 `…-ref-scrapers-2a9c4e`, 2026-11-16 11:32 `…-keeperflake-054603`: the
-    events were read first, ~11k over the tunnel in 3 s, and a change that exited meanwhile was named -- its event,
-    committed with its transition, came after that read): a terminal item's event is in the same transaction, so a
-    later events read always holds it."""
-    exits = [it for it in store.items("change") if it["state"] in CHANGE_EXIT_VERDICT and it["entered_at"] >= since]
-    evs = _exit_events(store) if exits else {}
-    return [it["id"] for it in exits
-            if not any(_reaches_inbox(e, it["state"]) for e in evs.get(it["id"], []))]
+    transition has no event that reaches an inbox (an audience or a non-info severity). Empty is healthy. The store
+    reads the window itself, the items and their events in one snapshot (Store.change_exits; 2026-11-17: read apart,
+    a change that exited between the two reads was named), never every change item and the whole feed (2026-12-22:
+    ~111 MB a watchdog pass through the laptop's tunnel). An older store lacking the call: StoreLacksCall, raised."""
+    return [iid for iid, state, evs in store.change_exits(since)
+            if not any(_reaches_inbox(e, state) for e in evs)]
 
 
 def change_event(e: dict[str, Any], verdict: str, tail: Any = (), code: int | None = 1, final: bool = True,

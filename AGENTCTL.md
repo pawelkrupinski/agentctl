@@ -3944,10 +3944,12 @@ store token, the role (`ROLE`, `HOST`), and the tests' hooks.
   until a clean sample.
 - **`STORE UNREACHABLE` from `status` / `land status`, or WU.** Both commands bound each store call (15 s, never
   retried) and name the store and the tunnel instead of hanging. WHY A TUNNEL LISTENS AND NOTHING ANSWERS (2026-12-22,
-  measured on ci-runner): the tunnel is ONE ssh connection carrying every call, and whole-table reads
-  (`items("change")`: 3834 items, 19.5 MB of JSON) queue on it; sshd's sockets to the store held up to 945 KB of unread
-  answer, one 63 MB for a single request, so every small call behind them timed out, was asked again, and the answers
-  of the abandoned ones still had to cross the link. A kick drops the connection and all it carries. The store gzips an
+  measured): the tunnel is ONE ssh connection carrying every call at what the laptop's link carries (~1 MB/s), and
+  the watchdog's W8 read every change item (3834, 19.5 MB of JSON) and the WHOLE event feed (`events(after=0)`, ~200k
+  events) each minute -- 111 MB in one watchdog's life (nettop), 63 MB unread on one of sshd's sockets to the store --
+  so every small call queued behind it timed out at 5 s while the store answered in under 1 ms. A kick only dropped
+  the download until the next pass. W8 now asks the store for its window (`change_exits`, API 4: the changes that
+  left the queue in the last hour with their exit events, one snapshot, a few KB). The store gzips an
   answer of 16 KB or more for a client asking (`STORE_GZIP_MIN`; 19.5 MB -> 3.1 MB), listens with a queue of 128 (not
   ci-runner's Python 3.13 default 5) and lets a silent connection go after 120 s. WU now says only that the self-heal
   is not acting (no kick for 5 min while the store is silent): the processor's tunnel probe is not running. The

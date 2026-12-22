@@ -34,7 +34,8 @@ class StoreCall(NamedTuple):
 
 
 # version 1: every call up to this table (2026-11-26); 2: the event model's indexed reads (eventtrace.py); 3: the
-# change items' check runs of a window, not the items (change_check_runs: analyze's check rows)
+# change items' check runs of a window, not the items (change_check_runs: analyze's check rows); 4: the change items
+# that left the queue in a window, with their exit events (change_exits: W8, not every change and the whole feed)
 STORE_CALLS = (
     StoreCall("acquire", "name holder ttl max_hold progress item meta", WRITE, 1),
     StoreCall("renew", "name epoch secret progress ttl note", IDEMPOTENT, 1),
@@ -68,6 +69,7 @@ STORE_CALLS = (
     StoreCall("trace_events", "query", READ, 2),
     StoreCall("derived_check_runs", "", READ, 2),
     StoreCall("change_check_runs", "since", READ, 3),
+    StoreCall("change_exits", "since", READ, 4),
 )
 
 # Store's public methods no client calls: the server's own (its tick, its API's contact clock, the connection, the

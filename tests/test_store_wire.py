@@ -53,6 +53,31 @@ class StoreWireTest(Phase2Base):
         self.assertEqual(req.get_header("Accept-encoding"), "gzip", "the client asks for gzip")
         self.assertEqual(len(json.loads(body)["result"]), 300, "and hands its caller the plain answer")
 
+    def test_a_w8_pass_reads_its_window_not_every_change_and_the_whole_feed(self):
+        """2026-12-22, the outages' cause: W8 read every change item and the event feed from 0 each watchdog minute,
+        ~111 MB a pass through a ~1 MB/s tunnel. A pass now reads the window's exits alone, a bounded answer."""
+        self.big_store()  # 300 changes that left the queue long ago, each with its exit event
+        c = self.st.db()
+        c.execute("UPDATE items SET entered_at=entered_at-86400 WHERE type='change'")
+        c.close()
+        self.st.put_item("change", "fresh", "queued", {"worktree": "/w/a"})
+        self.st.transition("change", "fresh", "cancelled", 1, event={"cause": "agent"})
+        got = []
+        real = A.open_within
+
+        def counting(req, timeout):
+            body = real(req, timeout)
+            got.append((req.full_url.rsplit("/", 1)[-1], len(body)))
+            return body
+        A.open_within = counting
+        try:
+            ok, why = A.inv_w8(A.Clock(), self.remote)
+        finally:
+            A.open_within = real
+        self.assertTrue(ok, why)
+        self.assertEqual([name for name, _ in got], ["change_exits"])
+        self.assertLess(sum(n for _, n in got), 4096, got)
+
     def test_a_small_answer_stays_plain(self):
         enc, body = self.post_items({"Accept-Encoding": "gzip"})
         self.assertIsNone(enc)

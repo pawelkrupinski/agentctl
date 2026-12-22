@@ -1606,7 +1606,6 @@ mixed	lib/agentctl/statusrender.py:render_status	3
 mixed	lib/agentctl/statusserve.py:_bind_status_page	4
 mixed	lib/agentctl/statusserve.py:status_page_start	7
 mixed	lib/agentctl/statusstore.py:open_status_store	4
-mixed	lib/agentctl/store.py:Store._event_rows	3
 mixed	lib/agentctl/store.py:Store.items	4
 mixed	lib/agentctl/store.py:Store.transition	3
 mixed	lib/agentctl/store.py:wal_mode	4

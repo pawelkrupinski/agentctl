@@ -135,23 +135,6 @@ class EventsTest(unittest.TestCase):
         self.addCleanup(os.environ.pop, "AGENTCTL_W8_WINDOW", None)
         self.assertTrue(A.inv_w8(A.Clock(), self.st)[0])
 
-    def test_w8_does_not_name_a_change_that_left_the_queue_while_it_read(self):
-        """2026-11-17 10:14:46 `…-ref-scrapers-2a9c4e` (and 2026-11-16 11:32 `…-keeperflake-054603`): W8 read every
-        event (~11k, 3 s over the tunnel) and THEN the items; the change was rejected in between, its event (with its
-        author's audience) committed after the events read, so the item looked terminal with no event. The next pass
-        was ok. The items are read first: an exit the items show has its event committed with it, in the later read."""
-        self.st.put_item("change", "r1", "checking", {"worktree": "/w/a"})
-        real_events = self.st.events
-
-        def events_then_reject(*a, **k):
-            evs = real_events(*a, **k)
-            if self.st.item("change", "r1")["state"] == "checking":  # the processor rejects it mid-read
-                self.st.transition("change", "r1", "rejected", 1, event={"cause": "agent", "text": "NOT LANDED: the checks failed"})
-            return evs
-
-        self.st.events = events_then_reject
-        self.assertEqual(A.change_exits_unannounced(self.st), [])
-
     def test_a_not_landed_merged_into_the_worktrees_live_alert_is_found_by_its_own_id(self):
         """2026-11-17 `…-ref-scrapers-2a9c4e`: its NOT LANDED merged into its worktree's live land alert, an earlier
         change's (`…-c77e00`) entry, which kept naming that one: `agentctl inbox <its id>` said "no entries"."""
