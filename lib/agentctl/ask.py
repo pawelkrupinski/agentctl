@@ -1,7 +1,9 @@
 # agentctl, part `ask`: what a red waiting on the owner asks, how the owner is reminded, and the owner's answer.
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
+import argparse
 from typing import Any
+from collections.abc import Collection
 from contextlib import suppress
 from agentctl.statemachines import StaleVersion
 from agentctl.timefmt import hhmmz
@@ -11,11 +13,14 @@ from agentctl.leases import red_block_of
 from agentctl.redask import ask_held_until, ask_interval, red_ask, red_decision
 from agentctl.red import red_move, red_refs
 from agentctl.askreddecide import red_decide
-from agentctl.ports import RunsReader
+from agentctl.ports import Item, ItemStore, RunsReader
 from agentctl.silenceread import silenced_keys
 
+OwnerAsk = dict[str, Any]  # a red's question to the owner (redask.red_ask): q, how, category, until
+Members = list[tuple[Item, OwnerAsk]]  # an owner block's reds, each with its ask, by item id
 
-def clean_cut(text: Any, n: int = 60):
+
+def clean_cut(text: object, n: int = 60) -> str:
     """text at most n characters, cut at a word boundary with an ellipsis, never mid-word."""
     text = " ".join(str(text or "").split())
     if len(text) <= n:
@@ -24,7 +29,7 @@ def clean_cut(text: Any, n: int = 60):
     return (cut or text[:n]) + "…"
 
 
-def red_decided_view(d: Any, text: Any, short: Any):
+def red_decided_view(d: dict[str, Any], text: str, short: str) -> tuple[str, str]:
     """(text, short) of a red whose owner's decision is being acted on: ITS STATE FIRST, the decision after it as a
     clean summary (2026-11-22, Order independence #105: "IN PROGRESS (decided: the owner is at the machine (`decide
     vault-movies`: here). No other session's un" led its status hours after that vault block had cleared, cut
@@ -39,17 +44,17 @@ def red_decided_view(d: Any, text: Any, short: Any):
     return f"{text} ({tail})", f"{short} ({tail})"
 
 
-def red_ask_line(d: Any, ask: Any, n: int = 0):
+def red_ask_line(d: dict[str, Any], ask: OwnerAsk, n: int = 0) -> str:
     what = red_what(d)
     head = f"REMINDER {n}: " if n else ""
     return (f"RED BLOCKED ON OWNER [{ask.get('category')}]: {head}WAITING ON YOU: {what}: {ask['q']} -- {ask['how']}"
             + (f" -- auto-clears when {ask['until']}" if ask.get("until") else ""))
 
 
-def ask_groups(store: Any, silenced: Any) -> dict[str, list[Any]]:
+def ask_groups(store: ItemStore, silenced: Collection[str]) -> dict[str, Members]:
     """{block name: [(red item, its ask)] by item id} of the owner blocks holding a red with an owner-only question,
     but for the reds `silenced` (a silence.silenced_keys read) names: a silenced red is not put to the owner."""
-    groups = {}
+    groups: dict[str, Members] = {}
     for it in store.items("red", ["blocked-external"]):
         if it["data"].get("key") in silenced:
             continue
@@ -62,7 +67,7 @@ def ask_groups(store: Any, silenced: Any) -> dict[str, list[Any]]:
     return groups
 
 
-def block_ask_line(d: Any, ask: Any, members: Any, n: int) -> str:
+def block_ask_line(d: dict[str, Any], ask: OwnerAsk, members: Members, n: int) -> str:
     """red_ask_line of a block's telling, naming every red of the block when it holds several."""
     line = red_ask_line(d, ask, n)
     if len(members) > 1:
@@ -71,14 +76,14 @@ def block_ask_line(d: Any, ask: Any, members: Any, n: int) -> str:
     return line
 
 
-def record_held_ask(store: Any, it: Any, ask: Any, spell: Any, t: float) -> None:
+def record_held_ask(store: ItemStore, it: Item, ask: OwnerAsk, spell: float, t: float) -> None:
     """Records a held question on the red (the owner is told when the hold ends); a moved red is the next tick's."""
     with suppress(StaleVersion):
         store.update_item("red", it["id"], it["version"], {"ask": {"q": ask["q"], "since": spell,
                                                                    "held_at": t, "last_at": t, "n": 0}})
 
 
-def send_ask(store: Any, it: Any, line: str, new: Any, fresh: bool) -> bool:
+def send_ask(store: ItemStore, it: Item, line: str, new: dict[str, Any], fresh: bool) -> bool:
     """Moves the red with its telling (one escalate event; a reminder is a notification alone): False when it moved
     meanwhile (the next tick)."""
     d = it["data"]
@@ -92,12 +97,12 @@ def send_ask(store: Any, it: Any, line: str, new: Any, fresh: bool) -> bool:
     return True
 
 
-def ask_moved(a: Any, ask: Any, spell: Any) -> bool:
+def ask_moved(a: dict[str, Any], ask: OwnerAsk, spell: float) -> bool:
     """True when the block's recorded ask is of another spell or another question."""
     return a.get("since") != spell or a.get("q") != ask["q"]
 
 
-def tell_block(store: Any, members: Any, it: Any, ask: Any, spell: Any, n: int, t: float) -> str | None:
+def tell_block(store: ItemStore, members: Members, it: Item, ask: OwnerAsk, spell: float, n: int, t: float) -> str | None:
     """Tells (n == 1) or reminds the owner of a block, through its speaking red: the line told, or None when the red
     moved meanwhile."""
     fresh, a, d = n == 1, it["data"].get("ask") or {}, it["data"]
@@ -109,7 +114,7 @@ def tell_block(store: Any, members: Any, it: Any, ask: Any, spell: Any, n: int, 
     return ("told the owner: " if fresh else f"reminded the owner ({n - 1}): ") + red_what(d)
 
 
-def telling_due(store: Any, members: Any, it: Any, ask: Any, spell: Any, t: float) -> int | None:
+def telling_due(store: ItemStore, members: Members, it: Item, ask: OwnerAsk, spell: float, t: float) -> int | None:
     """The number of the telling due now -- 1 the owner is told, n > 1 reminded -- or None: a held question is recorded
     (the owner told when the hold ends), a reminder waits for its interval."""
     a = it["data"].get("ask") or {}
@@ -124,7 +129,7 @@ def telling_due(store: Any, members: Any, it: Any, ask: Any, spell: Any, t: floa
     return None
 
 
-def remind_block(store: Any, members: Any, t: float) -> str | None:
+def remind_block(store: ItemStore, members: Members, t: float) -> str | None:
     """What one owner block's tick tells the owner (told, or reminded), or None when nothing is due."""
     # THE MEMBER THAT CARRIES THE TELLING speaks for the block: a red joining it later (sorting first) is no second
     # telling (2026-11-16: ONE owner item for N reds waiting on the locked vault)
@@ -134,7 +139,7 @@ def remind_block(store: Any, members: Any, t: float) -> str | None:
     return tell_block(store, members, it, ask, spell, n, t) if n else None
 
 
-def red_owner_reminders(store: Any, t: Any):
+def red_owner_reminders(store: ItemStore, t: float) -> list[str]:
     """Each owner block's question: told once when its spell (or its question) starts -- one escalate event, which the
     laptop's projector makes ONE inbox entry and its notifier one notification -- then reminded at ask_interval by a
     notification alone, until it lapses (its probe, the owner's answer, the red verified or cleared). ONE per block: a
@@ -143,7 +148,7 @@ def red_owner_reminders(store: Any, t: Any):
     return [line for line in told if line]
 
 
-def owner_asks(store: Any, now: float) -> list[dict[str, Any]]:
+def owner_asks(store: ItemStore, now: float) -> list[dict[str, Any]]:
     """THE OWNER'S PENDING DECISIONS, structured (state.json `asks`, written by every tick's snapshot): one row per
     owner block whose question has been TOLD (n >= 1; a held question is not the owner's yet) -- {block, keys, reds,
     category, q, how, until, since}. Read from the reds and their block leases, never from text: an inbox entry or an
@@ -162,7 +167,7 @@ def owner_asks(store: Any, now: float) -> list[dict[str, Any]]:
     return out
 
 
-def cmd_decide(a: Any, store: Any, *, runs: RunsReader):
+def cmd_decide(a: argparse.Namespace, store: ItemStore, *, runs: RunsReader) -> int:
     o_r = slug(a.repo) if getattr(a, "repo", None) else default_repo()
     rc, lines = red_decide(store, o_r, a.red, a.answer, runs=runs)
     print("\n".join(lines))

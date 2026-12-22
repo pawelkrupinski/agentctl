@@ -1,7 +1,7 @@
 # agentctl, part `alertclear`: whether an open alert still stands: its red, condition or gate probed, cleared when what it said is over
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
-from typing import Any, Callable
+from typing import Any, Callable, TypeVar
 import os
 import re
 from agentctl.core import remote
@@ -12,7 +12,7 @@ from agentctl.cistate import state_path
 from agentctl.statemachines import MACHINES
 from agentctl.redrecord import red_what
 from agentctl.conditions import open_conditions
-from agentctl.alertroute import ALERT_RED_KINDS, alert_kind_of
+from agentctl.alertroute import ALERT_RED_KINDS, RoutingStore, alert_kind_of
 from agentctl.watchknobs import knob_alert_network_grace, knob_alert_orphan_probe
 
 
@@ -21,23 +21,26 @@ ALERT_RED_PROBED = {"BLOCKED", "RED_BUDGET", "DIAGNOSED", "FIXER_FAILED", "FIX_F
                     "RED_BLAME", "RED_RELAND"} | ALERT_RED_KINDS
 
 
-def alert_context_get(pass_memo: Any, name: Any, load: Any) -> Any:
+T = TypeVar("T")
+
+
+def alert_context_get(pass_memo: dict[str, Any], name: str, load: Callable[[], T]) -> T:
     """One read per reconcile pass of what several alerts' probes ask (the open reds, conditions, batches, the gate)."""
     if name not in pass_memo:
         pass_memo[name] = load()
     return pass_memo[name]
 
 
-def alert_open_reds(st: Any) -> Any:
+def alert_open_reds(st: RoutingStore) -> list[dict[str, Any]]:
     return st.items("red", [s for s, spec in MACHINES["red"].items() if not spec.terminal])
 
 
-def red_run_numbers(d: Any) -> set[str]:
+def red_run_numbers(d: dict[str, Any]) -> set[str]:
     """The run numbers (as text) red data d carries: its last run's and every run it spans."""
     return {str((d.get("last_run") or {}).get("number") or "")} | {str(r) for r in d.get("runs") or []}
 
 
-def alert_red_named(d: Any, verdict: Any):
+def alert_red_named(d: dict[str, Any], verdict: str) -> bool:
     """Does verdict name red d: its `decide <key>`, or `<workflow> #<run>` for ANY run the red carries -- one red item
     spans every run failing its way (red_attach_obs moves last_run on), and an alert names the run it was written
     against (review 2026-11-07: a FIX FAILED for #2128 closed as 'its red is closed' once the open red was at #2140)."""
@@ -52,11 +55,11 @@ def alert_gate() -> list[Any]:
     return ((read_record(state_path()) or {}).get("ci") or {}).get("gate") or []
 
 
-def alert_gate_decided_after(gate: Any, at: Any):
+def alert_gate_decided_after(gate: list[dict[str, Any]], at: float) -> bool:
     """True when every gate workflow has a run decided that was created after `at` (main is linear: it covers every
-    commit landed before); None when the gate snapshot (alert_gate) cannot be read."""
+    commit landed before); False when the gate snapshot (alert_gate) cannot be read."""
     if not gate:
-        return None
+        return False
     for g in gate:
         created = ((g.get("decided") or {}).get("createdAt")) or ""
         c = iso_epoch(created)
@@ -71,7 +74,7 @@ class AlertClearing:
     """The condition an alert names, probed from its kind and verdict: one `applies_*` / probe pair per condition (a red,
     an orphan's worktree, a watch's gate, the network, a held batch), the first that applies deciding."""
 
-    def __init__(self, st: Any, item: str, e: dict[str, Any], t: float, pass_memo: dict[str, Any]) -> None:
+    def __init__(self, st: RoutingStore, item: str, e: dict[str, Any], t: float, pass_memo: dict[str, Any]) -> None:
         self.st, self.item, self.t, self.pass_memo = st, item, t, pass_memo
         self.kind, self.verdict = alert_kind_of(e), str(e.get("verdict") or "")
         self.at = float(e.get("first_at") or e.get("at") or t)
@@ -148,6 +151,6 @@ class AlertClearing:
         return next((probe() for applies, probe in cases if applies()), None)
 
 
-def alert_probe_cleared(st: Any, item: str, e: dict[str, Any], t: float, pass_memo: dict[str, Any]) -> str | None:
+def alert_probe_cleared(st: RoutingStore, item: str, e: dict[str, Any], t: float, pass_memo: dict[str, Any]) -> str | None:
     """Why the alert's condition has cleared, or None (still live, or nothing to tell by)."""
     return AlertClearing(st, item, e, t, pass_memo).cleared()
