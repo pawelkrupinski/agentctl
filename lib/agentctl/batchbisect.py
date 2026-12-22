@@ -9,10 +9,10 @@ from agentctl.batchitem import batch_fail, batch_move
 from agentctl.queueslots import queue_verdict
 from agentctl.waiting import tail_of
 from agentctl.batchinfra import culprit_own_failure
-from agentctl.batchround import BatchRound
+from agentctl.batchround import BatchRound, MachineProbe  # the executor's machine, as its round holds it
 from agentctl.queuebatchfirst import DEEP_BATCHES
 from agentctl.batchrun import batch_check
-from agentctl.ports import InboxSink
+from agentctl.ports import InboxSink, ItemStore, TimeSource
 from agentctl.batchrecord import attempt_round, with_culprit, attempt_ended
 
 
@@ -78,7 +78,7 @@ class BatchBisect:
         return self.r.depth in DEEP_BATCHES and (bool(bad.get("regenerated")) or bool(bad.get("autoresolved"))
                                                or not self.own_failure(bad, cout))
 
-    def check_alone(self, bad: dict[str, Any], regenerated: Any, resolved: Any) -> None:
+    def check_alone(self, bad: dict[str, Any], regenerated: list[str] | None, resolved: list[dict[str, Any]] | None) -> None:
         """A culprit not shown to be at fault: held to its own check, the batch's auto-resolution named when it is the suspect."""
         bad["batch_alone"] = "resolve" if resolved else "regen" if regenerated else self.r.bid
         bad.pop("autoresolved", None)
@@ -116,7 +116,7 @@ class BatchBisect:
         return result
 
 
-def _recorded(check: Callable[[str], tuple[Any, str, Any]], batch: list[dict[str, Any]], clock: Any,
+def _recorded(check: Callable[[str], tuple[Any, str, Any]], batch: list[dict[str, Any]], clock: TimeSource,
               on_round: Callable[[int, bool, bool, float, float], None] | None) -> Callable[[str], tuple[Any, str, Any]]:
     """`check` that tells on_round each round: the prefix's size (members through the tip), verdict, start and end."""
     if on_round is None:
@@ -130,7 +130,7 @@ def _recorded(check: Callable[[str], tuple[Any, str, Any]], batch: list[dict[str
     return timed
 
 
-def _first_failing_prefix(check: Any, batch: Any, out_hi: Any) -> Any:
+def _first_failing_prefix(check: Callable[[str], tuple[Any, str, Any]], batch: list[dict[str, Any]], out_hi: str) -> tuple[int | None, str]:
     """(index of the first entry whose prefix fails, that prefix's output) by binary search, the whole batch (output
     out_hi) known to fail; (None, output) when a check stalled."""
     lo, hi = 0, len(batch) - 1
@@ -146,8 +146,8 @@ def _first_failing_prefix(check: Any, batch: Any, out_hi: Any) -> Any:
     return lo, out_hi
 
 
-def bisect(repo: str, d: str, batch: Any, base: str, bwt: Any, clock: Any, st: Any, depth: str = "fast", runs: Any = None, failed_out: Any = None, range_base: Any = None, cls: str = "check",
-           *, machine: Any, inbox: InboxSink, on_round: Callable[[int, bool, bool, float, float], None] | None = None):
+def bisect(repo: str, d: str, batch: list[dict[str, Any]], base: str, bwt: str, clock: TimeSource, st: ItemStore, depth: str = "fast", runs: dict[str, str] | None = None, failed_out: str | None = None, range_base: str | None = None, cls: str = "check",
+           *, machine: MachineProbe, inbox: InboxSink, on_round: Callable[[int, bool, bool, float, float], None] | None = None) -> tuple[int | None, str]:
     """The batch failed: the first entry whose prefix fails (binary search over the prefixes' tips, in the batch's tree
     bwt). (index, output) of the culprit; (None, output) when the whole batch passes on its own again (flaky or infra).
     A backlog or push batch (failed_out: its check's output) is not checked whole again first: each check is a landing

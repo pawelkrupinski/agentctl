@@ -9,7 +9,7 @@ from agentctl.waiting import batch_order, must_wait
 from agentctl.batch import waiting_batch_max
 from agentctl.batchexecutor import spawn_batch_executor
 from agentctl.batchtree import assemble
-from agentctl.ports import InboxSink
+from agentctl.ports import InboxSink, Item, ItemStore, RunsReader
 from agentctl.holdforgreen import gate_fix_in_flight, gate_fix_landed_since
 
 
@@ -29,7 +29,7 @@ from agentctl.holdforgreen import gate_fix_in_flight, gate_fix_landed_since
 # change's check, cut check time 8% but put the p90 wait at 274 ticks against 158 (the red's idle trees went unused);
 # checked alone first, then pre-checked as one: p90 100. A red fix keeps its lane (2026-11-17..20: a red fix landed
 # in a median 14 min, a batch member in 56).
-def precheck_stands(it: Any, order: Any) -> Any:
+def precheck_stands(it: Item, order: list[dict[str, Any]]) -> bool:
     """AGAIN ONLY WHEN ITS MEMBERS CHANGE: main moving while red (a tools-only change) is judged once, at green, by
     MINIMAL RECHECKS -- pre-checking again on every move cost the simulated 2026-11-18..20 ~20% more check time; the
     gate's fix landing is the exception (precheck_base, holdforgreen.py). A pre-check that failed as it is stands too:
@@ -39,12 +39,12 @@ def precheck_stands(it: Any, order: Any) -> Any:
         or (it["data"].get("precheck_failed") or [None])[1:] == ids
 
 
-def precheck_base(it: Any) -> Any:
+def precheck_base(it: Item) -> str | None:
     """The main the batch's last pre-check (passed or failed) ran on, else None."""
     return (it["data"].get("prechecked") or {}).get("base") or (it["data"].get("precheck_failed") or [None])[0]
 
 
-def red_precheck(repo: str, d: str, st: Any, it: Any, waiting: Any, reds: Any, *, production: Any, runs: Any, tick_facts: Any, inbox: InboxSink) -> list[str]:
+def red_precheck(repo: str, d: str, st: ItemStore, it: Item, waiting: list[dict[str, Any]], reds: set[str], *, production: dict[str, bool], runs: RunsReader, tick_facts: dict[str, Any], inbox: InboxSink) -> list[str]:
     """The blocked-red waiting batch's step: pre-check every waiting change as one tree when its membership changed
     since the last pre-check, or the gate's fix landed under it, and a check tree is free (THE BATCH IS THE MECHANISM,
     above) -- never while the gate's fix is in flight: the changes are checked on what they will be pushed onto

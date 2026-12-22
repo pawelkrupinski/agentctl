@@ -10,22 +10,24 @@ from agentctl.repos import repo_of_waiting
 from agentctl.waitingdir import ChangeRecords, entry_final, wlog
 from agentctl.conditions import open_condition, run_probe
 from agentctl.conditions import probe_git_fetch
-from agentctl.ports import InboxSink
+from agentctl.ports import InboxSink, Item, ItemStore
 from agentctl.batchrecord import attempt_ended, record_attempts
 
 
-def status_batch(st: Any, d: str) -> Any:
+def status_batch(st: ItemStore, d: str) -> Item | None:
     """The batch `land status` shows: this host's, else (the laptop) the one ci-runner's reconciler runs."""
     return current_batch(st, d) or current_batch(st, d, any_key=True)
 
 
-def new_batch(st: Any, d: str, state: Any, depth: Any = None) -> Any:
+def new_batch(st: ItemStore, d: str, state: str, depth: str | None = None) -> Item:
     key = batch_key(d)
     n = st.next_seq(f"batch_seq:{key}")
-    return st.put_item("batch", f"{key}#{n}", state, {"retries": 0, **({"depth": depth} if depth else {})})
+    item = st.put_item("batch", f"{key}#{n}", state, {"retries": 0, **({"depth": depth} if depth else {})})
+    assert item is not None, f"the batch {key}#{n} was just created"  # the store answers the row it wrote
+    return item
 
 
-def batch_fail(st: Any, d: str, it: Any, why: str, n_changes: int = 0, *, inbox: InboxSink) -> Any:
+def batch_fail(st: ItemStore, d: str, it: Item, why: str, n_changes: int = 0, *, inbox: InboxSink) -> Item:
     """A batch that did not land: assembled again, or after BATCH_RETRY_MAX tries held (with a condition on the git
     route, cleared by git answering)."""
     n = int(it["data"].get("retries") or 0) + 1
@@ -45,7 +47,7 @@ def batch_fail(st: Any, d: str, it: Any, why: str, n_changes: int = 0, *, inbox:
     return it
 
 
-def batch_members(st: Any, d: str, it: Any):
+def batch_members(st: ItemStore, d: str, it: Item) -> list[dict[str, Any]]:
     """The batch's open member entries, in batch order: waiting entries (a red batch's) or a backlog batch's queued ones."""
     ids = it["data"].get("members") or []
     every = {e["id"]: e for e in ChangeRecords(st, d).every()}
@@ -56,11 +58,11 @@ def batch_members(st: Any, d: str, it: Any):
     return [es[i] for i in ids if i in es]
 
 
-def batch_key(d: str) -> Any:
+def batch_key(d: str) -> str:
     return os.path.basename(d.rstrip("/"))
 
 
-def current_batch(st: Any, d: str, any_key: bool = False):
+def current_batch(st: ItemStore, d: str, any_key: bool = False) -> Item | None:
     """The repository's open batch item, or None. any_key: whichever host's key it carries -- the laptop's `land
     status` reads ci-runner's store, whose batch is keyed by ci-runner's waiting dir (var_lib_agentctl_movies_.git),
     never the laptop's (2026-10-30: batch #4 checked for an hour while `land status` showed no batch at all)."""
@@ -70,10 +72,17 @@ def current_batch(st: Any, d: str, any_key: bool = False):
     return max(open_, key=lambda it: int(it["id"].rsplit("#", 1)[1])) if open_ else None
 
 
-def batch_move(st: Any, it: Any, to: Any, data: Any = None, text: Any = None, severity: Any = None, cause: str = "batch") -> Any:
+def batch_move(st: ItemStore, it: Item, to: str, data: dict[str, Any] | None = None, text: str | None = None, severity: str | None = None, cause: str = "batch") -> Item:
     """Batch item `it` moved to `to`; cause: why (the batch's own step unless said: a red gate, a deadline)."""
     ev = {"text": text or f"batch {it['id']}: {it['state']} -> {to}", "cause": cause}
     if severity:
         ev["severity"] = severity
     st.transition("batch", it["id"], to, it["version"], data=data, event=ev)
-    return st.item("batch", it["id"])
+    return batch_row(st, it["id"])
+
+
+def batch_row(st: ItemStore, bid: str) -> Item:
+    """The batch item `bid` as the store holds it now (a batch item is never deleted, so a missing row is a bug)."""
+    row = st.item("batch", bid)
+    assert row is not None, f"the batch {bid} has no row"
+    return row

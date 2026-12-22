@@ -4,17 +4,17 @@
 from typing import Any
 from agentctl.waitingdir import waiting_state, wlog
 from agentctl.gating import mark_gate_dirty
-from agentctl.batchitem import batch_fail, batch_members, batch_move
+from agentctl.batchitem import batch_fail, batch_members, batch_move, batch_row
 from agentctl.land import land_lock_if_free
 from agentctl.queueslots import tree_slot
 from agentctl.batchpushready import batch_stale, prepare_push
 from agentctl.batchpushrun import land_members, push_tip
 from agentctl.batchplanfault import hold_for_environment
-from agentctl.ports import InboxSink
+from agentctl.ports import InboxSink, Item, ItemStore
 from agentctl.batchrecord import attempt_ended, record_attempts
 
 
-def push_batch_item(repo: str, d: str, st: Any, it: Any, *, inbox: InboxSink):
+def push_batch_item(repo: str, d: str, st: ItemStore, it: Item, *, inbox: InboxSink) -> str:
     """The tick's push of a passing batch, under the landing lease: main moved -> assembled again; else the tip pushed
     (the batch's fast pass stands for the push: PREPUSH_REUSE_FAST) and verified on main -> every change LANDED."""
     members = batch_members(st, d, it)
@@ -35,15 +35,15 @@ class BatchPush:
     """One push of a passing batch, under the landing lease: the checks that the batch is still pushable (main did not move,
     no member was decided, its tree is there), the push in the environment its depth earns, and each member's verdict."""
 
-    def __init__(self, repo: str, d: str, st: Any, it: dict[str, Any], members: list[dict[str, Any]], tip: str, base: str,
-                 i: Any, *, inbox: InboxSink) -> None:
+    def __init__(self, repo: str, d: str, st: ItemStore, it: Item, members: list[dict[str, Any]], tip: str, base: str,
+                 i: str, *, inbox: InboxSink) -> None:
         self.inbox = inbox
         self.repo, self.d, self.st, self.it, self.members, self.tip, self.base = repo, d, st, it, members, tip, base
         _d, clone, _w = waiting_state(repo)
         self.tree = f"{clone}-wt-check-{i}"
         self.bid = it["id"]
 
-    def fail(self, why: str, n: int) -> Any:
+    def fail(self, why: str, n: int) -> Item:
         """The batch did not land (batchitem.batch_fail: assembled again, or held with its condition)."""
         return batch_fail(self.st, self.d, self.it, why, n, inbox=self.inbox)
 
@@ -51,7 +51,7 @@ class BatchPush:
         """The batch held while the hook's plan cannot be read for the environment (batchplanfault)."""
         return hold_for_environment(self.it, fault, now, self.say, self.inbox)
 
-    def say(self, to: str, text: str, **data: Any) -> None:
+    def say(self, to: str, text: str, **data: object) -> None:
         said = f"batch {self.bid}: {text}"
         if data:
             batch_move(self.st, self.it, to, data, text=said)
@@ -76,6 +76,6 @@ class BatchPush:
         land_members(self.st, self.repo, self.d, self.it, self.members, self.tip, pushed_at)
         n = len(self.members)
         record_attempts(self.st, self.bid, lambda a: attempt_ended(a, "pushed", self.st.clock(), pushed_sha=self.tip, landed=[e["id"] for e in self.members]))
-        batch_move(self.st, self.st.item("batch", self.bid), "landed", text=f"LANDED {self.tip} ({n} change(s) in one push)")
+        batch_move(self.st, batch_row(self.st, self.bid), "landed", text=f"LANDED {self.tip} ({n} change(s) in one push)")
         wlog(self.d, f"LANDED {self.tip} ({n} change(s) in one push)")
         return f"batch {self.bid}: landed {self.tip[:10]}"

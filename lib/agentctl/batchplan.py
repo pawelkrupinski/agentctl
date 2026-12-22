@@ -4,7 +4,7 @@
 from typing import Any, NamedTuple
 from agentctl.clock import epoch_now
 from agentctl.waitingdir import ChangeRecords, wlog
-from agentctl.ports import InboxSink, RunsReader, TimeSource
+from agentctl.ports import InboxSink, Item, ItemStore, RunsReader, TimeSource
 from agentctl.conditions import condition_item_of, open_condition, probe_gate_read, run_probe
 from agentctl.batchitem import current_batch, new_batch
 from agentctl.waiting import GATE_UNREAD, unread_why
@@ -17,7 +17,7 @@ class BatchTick(NamedTuple):
     """What one pass of batch_step read and decided before it acts on the open batch `it`'s state."""
     repo: str
     d: str
-    st: Any
+    st: ItemStore
     t: float
     it: dict[str, Any]
     waiting: list[dict[str, Any]]
@@ -27,7 +27,7 @@ class BatchTick(NamedTuple):
     fix_waits: bool
 
 
-def batch_plan(repo: str, d: str, st: Any, t: float, it: Any, reds: Any, waiting: list[dict[str, Any]], *,
+def batch_plan(repo: str, d: str, st: ItemStore, t: float, it: Item | None, reds: set[str], waiting: list[dict[str, Any]], *,
                production: dict[str, bool], runs: RunsReader, tick_facts: dict[str, Any], clock: TimeSource,
                identity_known: dict[Any, Any], kept_known: dict[Any, Any], overlap_known: dict[Any, Any], inbox: InboxSink) -> tuple[BatchTick | None, list[str]]:
     """(the tick, []) once the batch to act on is chosen -- the open one, or a new one made for what may go now; (None,
@@ -49,7 +49,7 @@ def batch_plan(repo: str, d: str, st: Any, t: float, it: Any, reds: Any, waiting
     return BatchTick(repo, d, st, t, it, waiting, reds, ready, depth, fix_waits), []
 
 
-def batch_work(st: Any, d: str) -> tuple[Any, bool]:
+def batch_work(st: ItemStore, d: str) -> tuple[Item | None, bool]:
     """(the open batch, whether there is anything for the tick to do): a change waiting, a batch open, or enough queued
     or checked ones for a backlog batch."""
     waiting = ChangeRecords(st, d).waiting()
@@ -59,7 +59,7 @@ def batch_work(st: Any, d: str) -> tuple[Any, bool]:
     return it, bool(waiting or it or backlog)
 
 
-def unread_note(d: str, reds: Any, entries: Any, st: Any, *, inbox: InboxSink) -> None:
+def unread_note(d: str, reds: set[str], entries: list[dict[str, Any]], st: ItemStore, *, inbox: InboxSink) -> None:
     """The gate unread while changes wait: once per unread spell, an UNKNOWN inbox entry (they would wait unseen)."""
     if GATE_UNREAD not in reds or condition_item_of(st, "gate-unread-waiting"):
         return

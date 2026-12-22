@@ -4,7 +4,7 @@
 from typing import Any, Callable
 from agentctl.timefmt import ts
 from agentctl.waitingdir import ChangeRecords
-from agentctl.batchitem import batch_move
+from agentctl.batchitem import batch_move, batch_row
 from agentctl.leases import lease_live
 from agentctl.queueslots import set_change
 from agentctl.queuerecheck import recheck_logged
@@ -39,7 +39,7 @@ def batch_kept_on_precheck(tick: BatchTick, asm: Any, why: str) -> list[str]:
     for e in kept:
         e["batch_ids"] = batch_ids_with(e, it["id"])
         ChangeRecords(st, tick.d).save(e)
-    batch_move(st, st.item("batch", it["id"]), "pushing", {"kept": why},
+    batch_move(st, batch_row(st, it["id"]), "pushing", {"kept": why},
                text=f"batch {it['id']}: {asm.tip[:10]} pushed on its red pre-check, no check again")
     return [f"batch {it['id']}: assembled {len(kept)} change(s), {why}"]
 

@@ -7,6 +7,7 @@ from agentctl.repos import precheck_hook
 from agentctl.generated import without_generated
 from agentctl.queue import VERIFY_MODE, forces_full_recheck, range_paths, verify_supported
 from agentctl.queuerecheck import read_overlap, recheck_reason
+from agentctl.ports import Item
 
 
 # ONE ROUND, THE DEEPEST A MEMBER OWES (2026-11-23, batch #109: five of its seven changes were left out for a FULL
@@ -52,7 +53,7 @@ def batch_round_depth(tree: str, kept: list[dict[str, Any]], base: str, depth: s
     return depth, "a backlog: the full landing check"
 
 
-def union_base(tree: Any, members: Any, base: str):
+def union_base(tree: str, members: list[dict[str, Any]], base: str) -> str:
     """The push batch's verify range base: the oldest of its members' full-check bases (base when none is read)."""
     bases = sorted({e.get("full_base") or e.get("checked_base") or base for e in members})
     if len(bases) == 1:
@@ -61,12 +62,12 @@ def union_base(tree: Any, members: Any, base: str):
     return r.stdout.strip() if r.returncode == 0 and r.stdout.strip() else base
 
 
-def _is_precheck_of(pre: Any, kept: Any) -> Any:
+def _is_precheck_of(pre: dict[str, Any], kept: list[dict[str, Any]]) -> bool:
     """The recorded red pre-check (with its base) was of exactly these members."""
     return bool(pre) and pre.get("members") == [e["id"] for e in kept] and bool(pre.get("base"))
 
 
-def green_batch_depth(tree: Any, it: Any, kept: Any, base: str, tip: Any):
+def green_batch_depth(tree: str, it: Item, kept: list[dict[str, Any]], base: str, tip: str) -> tuple[str, str]:
     """(depth, why) of the waiting batch at green (THE BATCH IS THE MECHANISM): `kept` when its members are exactly its
     red pre-check's and no check of theirs reads what main changed since, else `fast` (the combined tree's fast check,
     as before)."""

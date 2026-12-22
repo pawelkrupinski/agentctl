@@ -2,6 +2,7 @@
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
 from typing import Any
+from agentctl.ports import ItemStore, RunsReader
 from agentctl.classify import INFRA_LOG, names_failing_test
 from agentctl.queuefailure import CHECK_TIMEOUT, judge_failure
 from agentctl.identitychange import change_paths_of
@@ -29,7 +30,7 @@ def batch_infra_failure(out: str):
     return hit.strip()[:160] if hit and not names_failing_test(lines) else None
 
 
-def culprit_own_failure(st: Any, repo: str, d: str, e: Any, base: str, out: str, now: float, *, runs: Any):
+def culprit_own_failure(st: ItemStore, repo: str, d: str, e: dict[str, Any], base: str, out: str, now: float, *, runs: RunsReader) -> bool:
     """Whether a backlog batch's confirmed culprit failed by its own fault, as a change's own check judges it
     (judge_failure): no infra failure, no time cap, a failing test that main's red runs and the queue's record do not
     share."""

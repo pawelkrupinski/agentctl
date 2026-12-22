@@ -5,6 +5,7 @@ from typing import Any
 from agentctl.waitingdir import ChangeRecords, entry_final
 from agentctl.queueslots import set_change
 from agentctl.queue import VERIFY_MODE
+from agentctl.ports import Item, ItemStore
 
 
 # EVERY CHANGE IS A MEMBER (2026-11-20, the owner: "batching waiting changes ... structurally"): an identity change joins
@@ -14,12 +15,12 @@ from agentctl.queue import VERIFY_MODE
 BACKLOG_LIVE = ("checking", "bisecting", "pushing")  # a backlog (or push) batch's states that hold its members
 
 
-def batch_kind(it: Any):
+def batch_kind(it: Item | None) -> str:
     """`backlog batch` or `push batch`: how the member events name a batch item (by its depth)."""
     return "push batch" if ((it or {}).get("data") or {}).get("depth") == "verify" else "backlog batch"
 
 
-def backlog_reconcile(d: str, st: Any) -> list[str]:
+def backlog_reconcile(d: str, st: ItemStore) -> list[str]:
     """A backlog or push batch's members follow it: once it passed (pushing), each still `checking` is checked (a push
     batch's: verified, its own full check standing); a member it no longer carries (a prefix landing without it, the
     batch assembled again, held or gone) is queued again for the next batch (a push batch's: for its verify round, its
@@ -30,19 +31,19 @@ def backlog_reconcile(d: str, st: Any) -> list[str]:
         if not bid or entry_final(e.get("status")):
             continue
         it = st.item("batch", bid)
-        if batch_carries(it, e):
+        if it is not None and batch_carries(it, e):
             member_passes_with_batch(st, d, e, it)
         else:
             did.append(member_queued_again(st, d, e, it, bid))
     return did
 
 
-def batch_carries(it: Any, e: Any) -> bool:
+def batch_carries(it: Item | None, e: dict[str, Any]) -> bool:
     """Whether the live batch item `it` (None: gone) still carries entry e among its members."""
     return bool(it) and it["state"] in BACKLOG_LIVE and e["id"] in ((it.get("data") or {}).get("members") or [])
 
 
-def member_queued_again(st: Any, d: str, e: Any, it: Any, bid: str) -> str:
+def member_queued_again(st: ItemStore, d: str, e: dict[str, Any], it: Item | None, bid: str) -> str:
     """Entry e's batch no longer carries it: queued again for the next batch (a push that did not land is checked first);
     what it did, in words."""
     kind = batch_kind(it) if it else "batch"
@@ -54,7 +55,7 @@ def member_queued_again(st: Any, d: str, e: Any, it: Any, bid: str) -> str:
     return f"{e['id']}: queued again ({kind} {bid})"
 
 
-def member_passes_with_batch(st: Any, d: str, e: Any, it: Any) -> None:
+def member_passes_with_batch(st: ItemStore, d: str, e: dict[str, Any], it: Item) -> None:
     """Member e of the live batch item `it`, once the batch is pushing: checked (a push batch's: verified on the batch's
     base with its own full check standing; a backlog batch's: its range check was the batch's)."""
     dd, bid = it.get("data") or {}, it["id"]
