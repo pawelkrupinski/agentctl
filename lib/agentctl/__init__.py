@@ -41,7 +41,7 @@ MODULES = ("answer", "exceptionescapes", "sbtcacheprune", "dockerprune", "caches
            "cleanuppass", "checksummary", "prepushcheck", "blameverdict", "landpatterns", "landspawn", "landbeat",
            "landrun", "generatedregen", "conflicts", "queue", "queuerecheck", "syncsteps", "regenholds", "checkmode",
            "batchrounds", "syncworktrees", "binfollow", "binfollowstep", "fixreplay", "waitingmerge",
-           "landertranscript", "statuslogs", "statusfixers", "statusagents", "dispatchrecords", "runowners",
+           "landertranscript", "statuslogs", "statusfixers", "worktreeread", "statusagents", "dispatchrecords", "runowners",
            "dispatchrun", "dispatchcmd", "orphantree", "checkpoll", "checkbranch", "orphansweep", "branchsettle",
            "cleanup", "uplink", "fixerbrief", "dispatchinputs", "workflowdispatch", "redmainfetch", "redfixfollow",
            "inboxdir", "inboxentry", "escalations", "inbox", "owned", "context", "redfixcheck", "redfixes",
