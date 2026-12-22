@@ -1214,13 +1214,10 @@ mixed	lib/agentctl/queuerebase.py:ChangeRebase._rebased	3
 mixed	lib/agentctl/queuerebase.py:ChangeRebase._recheck	4
 mixed	lib/agentctl/queuerebase.py:ChangeRebase._recheck_reason	4
 mixed	lib/agentctl/queuerecheck.py:OverlapRead.check_overlap	5
-mixed	lib/agentctl/queuerecheck.py:OverlapRead.read_plans	3
 mixed	lib/agentctl/queuerecheck.py:_build_file_reason	5
-mixed	lib/agentctl/queuerecheck.py:_build_files	5
 mixed	lib/agentctl/queuerecheck.py:_build_view_moves	5
 mixed	lib/agentctl/queuerecheck.py:_deleted_read	3
 mixed	lib/agentctl/queuerecheck.py:own_diff_changed.pid	3
-mixed	lib/agentctl/queuerecheck.py:queue_mode	3
 mixed	lib/agentctl/queuerecheck.py:read_overlap	6
 mixed	lib/agentctl/queuerecheck.py:recheck_reason	9
 mixed	lib/agentctl/queuerecheck.py:verdict_kept	7

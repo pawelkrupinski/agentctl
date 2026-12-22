@@ -37,9 +37,13 @@ def _in_build(p: Any, dirs: Any) -> Any:
 
 def _build_files(tree: Any, tip: Any) -> Any:
     """The files at tip the sbt build reads: project/ (but target directories) and the root .sbt files."""
-    return [f for f in git(tree, "ls-tree", "-r", "--name-only", tip, "--", "project", check=False).stdout.split()
-            if "/target/" not in f"/{f}"] + [f for f in git(tree, "ls-tree", "--name-only", tip, check=False).stdout.split()
-                                             if f.endswith(".sbt")]
+    return build_file_names(git(tree, "ls-tree", "-r", "--name-only", tip, "--", "project", check=False).stdout,
+                            git(tree, "ls-tree", "--name-only", tip, check=False).stdout)
+
+
+def build_file_names(project_listing: str, root_listing: str) -> list[str]:
+    """The sbt build's files of two `git ls-tree --name-only` listings: project/'s (no target directory's) and the root's .sbt."""
+    return [f for f in project_listing.split() if "/target/" not in f"/{f}"] + [f for f in root_listing.split() if f.endswith(".sbt")]
 
 
 def out_of_build_reach(tree: str, tip: str, paths: list[str]):
@@ -275,15 +279,20 @@ class OverlapRead:
     def read_plans(self) -> str | None:
         """The standing lint rows, the checks that judge each file alone, and whether the hook names per-file lints; why
         the lint plan cannot be read, or None."""
-        modes = self.modes
-        if "--lint-plan" in modes:
-            standing = hook_query(self.hook, self.tree, "--lint-plan", [])
-            if standing is None:
-                return "its lint plan cannot be read"
-            self.standing = set(standing)
-        self.per_file = per_file_checks(modes)
+        standing = self.standing_rows()
+        if standing is None:
+            return "its lint plan cannot be read"
+        self.standing = standing
+        self.per_file = per_file_checks(self.modes)
         self.per_file_mode = PER_FILE_MODE in hook_text_modes(self.hook)
         return None
+
+    def standing_rows(self) -> set[str] | None:
+        """The hook's standing lint rows (none when it has no lint plan); None when its lint plan cannot be read."""
+        if "--lint-plan" not in self.modes:
+            return set()
+        standing = hook_query(self.hook, self.tree, "--lint-plan", [])
+        return None if standing is None else set(standing)
 
     def overlap(self, mode: str) -> str | None:
         """Why the change's checks of this mode must run again, or None."""
@@ -391,6 +400,9 @@ def same_change_source(e: QueueEntry, worktree: str | None, branch: str | None):
 def queue_mode(repo: str, a: argparse.Namespace):
     """Whether land queues: a repo whose hook can check a change apart (movies), unless --follow / --no-watch
     (scripts) or AGENTCTL_QUEUE=0. A dispatched red fixer queues too (RED FIX LANDS THROUGH THE QUEUE, below)."""
-    if getattr(a, "follow", False) or getattr(a, "no_watch", False):
-        return False
-    return knob_queue() != "0" and batching(repo)
+    return queueing_allowed(a, knob_queue()) and batching(repo)
+
+
+def queueing_allowed(a: argparse.Namespace, queue_knob: str) -> bool:
+    """Neither --follow nor --no-watch was given, and AGENTCTL_QUEUE is not 0."""
+    return not (getattr(a, "follow", False) or getattr(a, "no_watch", False)) and queue_knob != "0"

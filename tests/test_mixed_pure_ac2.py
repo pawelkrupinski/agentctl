@@ -151,6 +151,21 @@ class QueueRecheckPureTest(unittest.TestCase):
         self.assertEqual(A.per_file_checks(["--coupling-plan"]), base)  # one whole-tree mode is not enough
         self.assertEqual(A.per_file_checks(["--script-test-plan"]), base | {"scripttests"})
 
+    def test_build_file_names_are_project_files_but_target_and_the_root_sbt_files(self):
+        project = "project/plugins.sbt\nproject/target/x.class\nproject/Dependencies.scala\n"
+        root = "build.sbt\nREADME.md\nsettings.sbt\n"
+        self.assertEqual(A.build_file_names(project, root),
+                         ["project/plugins.sbt", "project/Dependencies.scala", "build.sbt", "settings.sbt"])
+        self.assertEqual(A.build_file_names("", ""), [])
+
+    def test_queueing_is_allowed_unless_follow_no_watch_or_the_knob_is_zero(self):
+        ns = lambda **kw: types.SimpleNamespace(**kw)
+        self.assertTrue(A.queueing_allowed(ns(), "1"))
+        self.assertTrue(A.queueing_allowed(ns(follow=False, no_watch=False), ""))
+        self.assertFalse(A.queueing_allowed(ns(follow=True), "1"))
+        self.assertFalse(A.queueing_allowed(ns(no_watch=True), "1"))
+        self.assertFalse(A.queueing_allowed(ns(), "0"))
+
     def test_patch_id_word_is_the_first_word_when_git_succeeded(self):
         self.assertEqual(A.patch_id_word(0, "abc123 def456\n"), "abc123")
         self.assertEqual(A.patch_id_word(0, ""), "")  # an empty diff has no id: the same on both sides
