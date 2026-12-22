@@ -2,22 +2,21 @@
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
 from typing import Any
-from agentctl.conditionregistry import ConditionRegistry
 from agentctl.redknobs import knob_red_others_every, knob_red_skip_say
 from agentctl.core import print_error
 from agentctl.tokenerrors import NoReadAccess
 from agentctl.repos import RED_PRIMARY, red_repo_clone, red_repo_short, red_repos
 from agentctl.storetoken import red_read_token
-from agentctl.ports import InboxSink, RunsReader, TimeSource
+from agentctl.ports import CheckRegistry, InboxSink, RedStore, RunsReader, TimeSource
 from agentctl.redgate import red_gate_snap
 from agentctl.redtick import red_lock, red_tick
 from agentctl.tokenrecovery import red_no_read_access
 
 
-def tick_other_repo(store: Any, o_r: str, now_: Any, dispatch: bool, registry: ConditionRegistry, *, blocker: dict[Any, Any],
+def tick_other_repo(store: RedStore, o_r: str, now_: float | None, dispatch: bool, registry: CheckRegistry, *, blocker: dict[str, Any],
                     clock: TimeSource, inbox: InboxSink, lander_landed_at: dict[Any, Any], link_reads: dict[Any, Any],
                     main_fetched: dict[Any, Any], missing_row_said: set[str], never_green_at: dict[Any, Any],
-                    others_said: dict[Any, Any], retired: dict[Any, Any], runs: RunsReader,
+                    others_said: dict[str, tuple[str, float]], retired: dict[Any, Any], runs: RunsReader,
                     trailer_fixes: dict[Any, Any]) -> list[str]:
     """One other watched repo's red tick: its lines, prefixed with the repo; none (its skip said) when it fails."""
     try:
@@ -37,24 +36,27 @@ def tick_other_repo(store: Any, o_r: str, now_: Any, dispatch: bool, registry: C
         return []
 
 
-def note_no_read_access(unread: list[str], store: Any, *, inbox: InboxSink) -> None:
+def note_no_read_access(unread: list[str], store: RedStore, *, inbox: InboxSink) -> None:
     try:
         red_no_read_access(unread, store, inbox=inbox)
     except (Exception, SystemExit) as e:
         print_error(f"red tick: could not note the missing read access ({str(e)[:120]})")
 
 
-def red_tick_others(store, registry, now_=None, dispatch=False, force=True, *, blocker, clock, inbox, lander_landed_at, link_reads,
-                     main_fetched, missing_row_said, never_green_at, others_said, ran_at, retired, runs, trailer_fixes):
+def red_tick_others(store: RedStore, registry: CheckRegistry, now_: float | None = None, dispatch: bool = False, force: bool = True, *,
+                    blocker: dict[str, Any], clock: TimeSource, inbox: InboxSink, lander_landed_at: dict[Any, Any],
+                    link_reads: dict[Any, Any], main_fetched: dict[Any, Any], missing_row_said: set[str],
+                    never_green_at: dict[Any, Any], others_said: dict[str, tuple[str, float]], ran_at: dict[str, float],
+                    retired: dict[Any, Any], runs: RunsReader, trailer_fixes: dict[Any, Any]) -> list[str]:
     """The red tick of every watched repo but the primary (red-repos.json): its gate read, its reds observed and
     stepped, each repo inside its own try (one unreadable repo never stops the others or the primary). Its clone is
     this machine's when there is one (Fixes-Red trailers, authors); without one (ci-runner) its reds open and clear
     by its gate runs alone."""
-    acts = []
+    acts: list[str] = []
     if not force and clock.time() - ran_at.get("red others", 0.0) < knob_red_others_every():
         return acts
     ran_at["red others"] = clock.time()
-    unread = []
+    unread: list[str] = []
     for c in red_repos():
         o_r = c["repo"]
         if o_r == RED_PRIMARY:

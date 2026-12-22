@@ -1,7 +1,9 @@
 # agentctl, part `workflowcron`: a workflow's cron schedule: its slots, the next one after a time
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
+import datetime as _dt
 import re
+from typing import Sequence
 
 
 CRON_HORIZON_DAYS = 32
@@ -10,12 +12,12 @@ CRON_HORIZON_DAYS = 32
 CRON_RANGES = ((0, 59), (0, 23), (1, 31), (1, 12), (0, 7))
 
 
-def cron_fields(cron):
+def cron_fields(cron: object) -> list[set[int] | None] | None:
     """A cron's five fields as sets of values (None for `*`), or None when it cannot be read."""
     parts = str(cron or "").split()
     if len(parts) != 5:
         return None
-    out = []
+    out: list[set[int] | None] = []
     try:
         for text, (low, high) in zip(parts, CRON_RANGES):
             out.append(None if text == "*" else cron_values(text, low, high))
@@ -26,8 +28,8 @@ def cron_fields(cron):
     return out
 
 
-def cron_values(text, low, high):
-    vals = set()
+def cron_values(text: str, low: int, high: int) -> set[int]:
+    vals: set[int] = set()
     for item in text.split(","):
         rng, _, step = item.partition("/")
         if rng == "*":
@@ -41,11 +43,11 @@ def cron_values(text, low, high):
     return vals
 
 
-def cron_hit(vals, v):
+def cron_hit(vals: set[int] | None, v: int) -> bool:
     return vals is None or v in vals
 
 
-def cron_matches(fields, at):
+def cron_matches(fields: Sequence[set[int] | None], at: _dt.datetime) -> bool:
     minutes, hours, days, months, weekdays = fields
     weekday = (at.weekday() + 1) % 7  # Python's Monday=0 -> cron's Sunday=0
     if days is not None and weekdays is not None:  # cron ORs a restricted day of month and day of week
@@ -55,10 +57,9 @@ def cron_matches(fields, at):
     return cron_hit(minutes, at.minute) and cron_hit(hours, at.hour) and cron_hit(months, at.month) and day
 
 
-def cron_next(crons, after):
+def cron_next(crons: Sequence[str], after: float) -> float | None:
     """The first whole minute (epoch, UTC) after `after` that any of the crons fires at; None when none does within
     CRON_HORIZON_DAYS or none can be read."""
-    import datetime as _dt
     fields = [f for f in (cron_fields(c) for c in crons) if f]
     if not fields:
         return None
@@ -74,7 +75,7 @@ def cron_next(crons, after):
     return None
 
 
-def workflow_crons(text):
+def workflow_crons(text: str | None) -> list[str]:
     """The `on.schedule` crons of a workflow file's text."""
     return [m.group(2) for m in re.finditer(r"^\s*-\s*cron:\s*(['\"])(.+?)\1", text or "", re.M)]
 

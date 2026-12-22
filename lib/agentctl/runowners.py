@@ -10,6 +10,7 @@ from agentctl.waitingdir import waiting_dir
 from agentctl.onmain import Landed, MainContainment
 from agentctl.worktrees import CACHE_TREES, internal_trees_dir, worktrees
 from agentctl.paths import tilde
+from agentctl.ports import ItemStore, Run
 from agentctl.dispatchrecords import (
     dispatch_by_key, dispatch_for, dispatch_key, dispatch_stamp, replace_dispatch, save_dispatch, unmatched_lately)
 
@@ -23,7 +24,7 @@ OWNER_REMATCH = 3600  # an unmatched branch is matched again after this long
 INTERNAL_TREE = re.compile(r"-wt-(check-\d+|waiting|batch)$")  # legacy fallback: trees made before they were tagged
 
 
-def internal_tree(path):
+def internal_tree(path: str | None) -> bool:
     """agentctl's own trees -- tagged at creation (mark_internal): the queue's check trees, the baseline / recheck /
     `waiting` / batch trees, a finished red fixer's tree, the queue's work clone, tool caches -- never an owner, author
     or fixer (2026-10-27: the status line said `main #2146 → check-1 committed` for a fix that had landed; ci-why
@@ -35,7 +36,7 @@ def internal_tree(path):
         or p.startswith(os.path.realpath(waiting_dir()).rstrip("/") + "/")
 
 
-def agent_worktrees(repo: Any) -> list[Any] | None:
+def agent_worktrees(repo: str) -> list[dict[str, Any]] | None:
     """repo's existing worktrees but agentctl's internal ones; None when git cannot list them."""
     try:
         return [w for w in worktrees(repo) if isinstance(w.get("worktree"), str) and os.path.isdir(w["worktree"])
@@ -44,7 +45,7 @@ def agent_worktrees(repo: Any) -> list[Any] | None:
         return None
 
 
-def worktree_holding(repo, sha):
+def worktree_holding(repo: str, sha: str) -> str | None:
     """The worktree whose HEAD is sha, else the one whose HEAD reflog holds it (the agent's own commit, since rebased).
     Never one of agentctl's internal trees."""
     trees = agent_worktrees(repo)
@@ -61,7 +62,7 @@ def worktree_holding(repo, sha):
     return None
 
 
-def queue_entry_worktree(store: Any, entry_id: str) -> str | None:
+def queue_entry_worktree(store: ItemStore | None, entry_id: str) -> str | None:
     """The worktree change entry_id was submitted from (its change item's), or None (no such change; no store: a
     snapshot read without one)."""
     it = store.item("change", entry_id) if store is not None and entry_id else None
@@ -69,14 +70,14 @@ def queue_entry_worktree(store: Any, entry_id: str) -> str | None:
     return worktree
 
 
-def branch_base(branch, run):
+def branch_base(branch: str | None, run: Run) -> str | None:
     """The commit a branch run was built on: a measure/<user>/<sha>-<x> branch names it (identity-ci-run pushes main's CI
     laid over it), else the run's head commit."""
     m = MEASURE_BRANCH.match(branch or "")
     return m.group(1) if m else run.get("headSha")
 
 
-def rematch_gone_owner(repo: Any, branch: Any, run: Any, rec: Any) -> Any:
+def rematch_gone_owner(repo: str | None, branch: str, run: Run, rec: dict[str, Any]) -> dict[str, Any] | None:
     """The record of a worktree that took over a branch run whose owner `rec` is gone (its worktree removed / pid dead):
     a live worktree holding its commit, recorded in place of the dead one; None when nobody holds it."""
     rid = run.get("databaseId")
@@ -91,7 +92,7 @@ def rematch_gone_owner(repo: Any, branch: Any, run: Any, rec: Any) -> Any:
     return new
 
 
-def holder_of_branch(repo: Any, store: Any, branch: Any, base: Any) -> Any:
+def holder_of_branch(repo: str | None, store: ItemStore | None, branch: str, base: str | None) -> tuple[str | None, str | None]:
     """(worktree, how) that holds a branch run nobody recorded: a check/ branch's queue entry, else the worktree holding
     its commit; (None, None) when nobody does."""
     wt, how = None, None
@@ -105,7 +106,7 @@ def holder_of_branch(repo: Any, store: Any, branch: Any, base: Any) -> Any:
     return wt, how
 
 
-def match_unrecorded(repo: Any, store: Any, branch: Any, run: Any) -> Any:
+def match_unrecorded(repo: str | None, store: ItemStore | None, branch: str, run: Run) -> dict[str, Any] | None:
     """The owner record of a branch run nobody recorded: matched after the fact and recorded, else an `unmatched` mark
     (None; not tried again for OWNER_REMATCH)."""
     rid = run.get("databaseId")
@@ -124,7 +125,7 @@ def match_unrecorded(repo: Any, store: Any, branch: Any, run: Any) -> Any:
                           **dispatch_stamp()}, key)
 
 
-def owner_of(repo, store, branch, run):
+def owner_of(repo: str | None, store: ItemStore | None, branch: str, run: Run) -> dict[str, Any] | None:
     """The owner record of a branch run, matched after the fact (and recorded) when nobody recorded one."""
     rec = dispatch_for(branch, run.get("databaseId"))
     if rec and owner_gone(rec):  # its worktree removed / pid dead: a live worktree holding its commit takes it over
@@ -132,7 +133,7 @@ def owner_of(repo, store, branch, run):
     return rec or match_unrecorded(repo, store, branch, run)
 
 
-def owner_gone(rec):
+def owner_gone(rec: dict[str, Any] | None):
     """True when the owner is gone: its worktree removed, or its recorded pid dead. None: no owner known."""
     if not rec or not (rec.get("worktree") or rec.get("pid")):
         return None
@@ -149,12 +150,13 @@ def commit_on_main(repo: str | None, base: str | None) -> Landed:
     return MainContainment(repo).landed(base) if repo and base else Landed.UNKNOWN
 
 
-def owner_gone_why(rec: Any) -> str:
+def owner_gone_why(rec: dict[str, Any] | None) -> str:
     return ("its worktree removed" if rec and rec.get("worktree") and not os.path.isdir(rec["worktree"])
             else "its process ended")
 
 
-def orphan_why(repo, rec, base, main_runs_it=True, main_since=None):
+def orphan_why(repo: str | None, rec: dict[str, Any] | None, base: str | None, main_runs_it: bool = True,
+               main_since: int | str | None = None) -> str | None:
     """Why a branch red is an ORPHAN, else None: no LIVE owner (no record, or its worktree removed / pid dead -- 2026-11-02:
     eight reds sat on the status line naming worktrees removed days before) and no worktree holding its commit, AND nothing on main
     to compare it with -- its commit is not on main, or it is but main runs no such workflow (it can never PREDICT MAIN
@@ -171,7 +173,7 @@ def orphan_why(repo, rec, base, main_runs_it=True, main_since=None):
     return _orphan_reason(who, on, main_runs_it, main_since)
 
 
-def _orphan_reason(who: str, on: Landed, main_runs_it: bool, main_since: Any) -> str | None:
+def _orphan_reason(who: str, on: Landed, main_runs_it: bool, main_since: int | str | None) -> str | None:
     """The words saying why a red with no live owner is an orphan, given where its commit stands; None: it is not one."""
     if on is Landed.NOT_LANDED:
         return f"{who}, and it is not on main"
@@ -182,7 +184,7 @@ def _orphan_reason(who: str, on: Landed, main_runs_it: bool, main_since: Any) ->
     return None
 
 
-def owner_text(rec, short=False):
+def owner_text(rec: dict[str, Any] | None, short: bool = False) -> str:
     if not rec:
         return "NOBODY (no owner record, no worktree holds its commit)"
     wt = rec.get("worktree") or ""

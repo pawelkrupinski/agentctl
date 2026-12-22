@@ -51,7 +51,7 @@ def _admit_waits(days: int) -> None:
 def _measured_cores(days: int, machine_cores: int) -> None:
     """A line per job with usage records: its runs and the cores it is charged."""
     usage = gov_usage(days)
-    for job in sorted({r.get("job") for r in usage if r.get("job")}):
+    for job in sorted({r["job"] for r in usage if r.get("job")}):
         m_ = gov_measured_cores(job, usage, machine_cores=machine_cores)
         print(f"cores {job}: {sum(1 for r in usage if r.get('job') == job)} runs, charged "
               f"{gov_job_cores(job, machine_cores=machine_cores):g} ({'measured p75' if m_ is not None else 'default'})")

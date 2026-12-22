@@ -1,9 +1,10 @@
 # agentctl, part `revertnotes`: a revert notice answered and told: the ack, the lines of the status, the notes in a lander worktree
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
+import argparse
 import os
 from contextlib import suppress
-from typing import Any
+from typing import Any, Sequence
 from agentctl.statemachines import StaleVersion
 from agentctl.clock import epoch_now
 from agentctl.timefmt import ts
@@ -13,12 +14,13 @@ from agentctl.paths import tilde
 from agentctl.store import StoreUnavailable
 from agentctl.worktrees import claimant, worktree_exclude
 from agentctl.lander import lander_name
+from agentctl.ports import Item, ItemStore
 
 
 REVERT_OPEN = ("open", "escalated")
 
 
-def revert_closed_text(d):
+def revert_closed_text(d: dict[str, Any]) -> str:
     """How a closed notice was closed: who acknowledged it, when, how and with what note -- or what re-landed it."""
     if d.get("reworked_by"):
         return f"re-landed by {str(d['reworked_by'])[:10]} at {d.get('closed_at')} ({d.get('how')})"
@@ -28,7 +30,7 @@ def revert_closed_text(d):
     return "never acknowledged"
 
 
-def note_closed_reply(st: Any, it: Any, reply: dict[str, Any]) -> tuple[Any, str]:
+def note_closed_reply(st: ItemStore, it: Item, reply: dict[str, Any]) -> tuple[Item | None, str]:
     """(the item, message) of a reply to a notice closed already: the reply recorded beside the closing."""
     d = it["data"] or {}
     with suppress(StaleVersion):
@@ -37,7 +39,7 @@ def note_closed_reply(st: Any, it: Any, reply: dict[str, Any]) -> tuple[Any, str
                                          f"your reply ({reply['how']}) is noted beside it")
 
 
-def revert_ack(st, ref, how, note, by):
+def revert_ack(st: ItemStore, ref: str, how: str, note: str | None, by: str) -> tuple[Item | None, str]:
     """Acknowledge the notice whose id starts with ref. (item or None, message). A notice closed already (acked by
     its orchestrator, re-landed) says by whom, when and how, and keeps this reply's note beside its own."""
     every = [i for i in st.items("revert") if i["id"].startswith(ref)]
@@ -54,11 +56,11 @@ def revert_ack(st, ref, how, note, by):
     return st.item("revert", it["id"]), f"revert {it['id']}: acknowledged ({how})"
 
 
-def revert_reply_line(x: Any) -> str:
+def revert_reply_line(x: dict[str, Any]) -> str:
     return f"      reply by {x.get('by')} at {x.get('at')} ({x.get('how')})" + (f": {x['note']}" if x.get("note") else "")
 
 
-def revert_line(r, t):
+def revert_line(r: Item, t: float) -> str:
     """One notice, for `status`, `red status` and `revert`: an open one's age, a closed one's ack (or re-land) and
     every later reply."""
     d = r.get("data") or r
@@ -72,22 +74,22 @@ def revert_line(r, t):
                      + [revert_reply_line(x) for x in d.get("replies") or []])
 
 
-def revert_brief(i):
+def revert_brief(i: Item) -> dict[str, Any]:
     d = i["data"] or {}
     return {"id": i["id"], "state": i["state"], "deadline": i["deadline"], "level": i["level"],
             **{k: d.get(k) for k in ("revert_sha", "reverted", "fixes", "lander", "opened_at", "acked_by", "how", "note",
                                      "closed_at", "reworked_by", "replies")}}
 
 
-def revert_note_text(iid, d):
+def revert_note_text(iid: str, d: dict[str, Any]) -> str:
     lv, _ov, tail = revert_texts(iid, d)
     return f"# {ts()} {lv}\n\n" + "\n".join(f"    {x}" for x in tail) + "\n\n"
 
 
-def revert_notes(st: Any) -> list[str]:
+def revert_notes(st: ItemStore) -> list[str]:
     """The laptop's step: REVERTED.md in each told lander's worktree that is on this machine (once per notice), kept
     out of commits by the clone's info/exclude. Its lines."""
-    out = []
+    out: list[str] = []
     for it in st.items("revert", REVERT_OPEN):
         d = it["data"] or {}
         wt = d.get("worktree")
@@ -104,7 +106,7 @@ def revert_notes(st: Any) -> list[str]:
     return out
 
 
-def print_reverts(items: Any, t: Any, show_all: Any) -> None:
+def print_reverts(items: Sequence[Item], t: float, show_all: bool) -> None:
     """One line a revert, newest id last; or that none are recorded (--all) / open."""
     for i in sorted(items, key=lambda i: i["id"]):
         print(revert_line(i, t))
@@ -112,7 +114,7 @@ def print_reverts(items: Any, t: Any, show_all: Any) -> None:
         print("reverts: none recorded" if show_all else "reverts: none open")
 
 
-def cmd_revert(a, st):
+def cmd_revert(a: argparse.Namespace, st: ItemStore) -> int:
     """agentctl revert [list] [--all] | ack ID --rework|--drop [--note N]"""
     t = epoch_now()
     try:
@@ -131,7 +133,7 @@ def cmd_revert(a, st):
 REVERT_NOTE = "REVERTED.md"   # the note in the lander's worktree
 
 
-def revert_texts(iid, d):
+def revert_texts(iid: str, d: dict[str, Any]) -> tuple[str, str, list[str]]:
     """(the lander's verdict, the orchestrator's verdict, the tail both carry)."""
     what = ", ".join(f"{x['sha'][:10]} \"{x['subject'][:80]}\"" for x in d["reverted"])
     red = f" (Fixes-Red: {', '.join(d['fixes'])})" if d.get("fixes") else ""

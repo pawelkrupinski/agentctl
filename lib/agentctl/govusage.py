@@ -5,8 +5,9 @@ from agentctl.statefile import note_failure
 from agentctl.clock import epoch_now
 from agentctl.govtickets import gov_dir
 from agentctl.percentile import pct
-from typing import Any
+from agentctl.ports import MeteredMachine
 import json
+from typing import Any
 import os
 
 
@@ -32,10 +33,10 @@ GOV_USAGE_MIN_WALL = 20  # seconds: a shorter call says nothing about a job's co
 GOV_USAGE_METER = "tree"
 
 
-def gov_usage(days=GOV_USAGE_DAYS, now=None):
+def gov_usage(days: float = GOV_USAGE_DAYS, now: float | None = None) -> list[dict[str, Any]]:
     """usage.jsonl's records of the last `days`: {at, job, wall, cpu, cores, load1, machine_cores}."""
     cutoff = (now or epoch_now()) - days * 86400
-    out = []
+    out: list[dict[str, Any]] = []
     try:
         with open(os.path.join(gov_dir(), "usage.jsonl")) as f:
             for line in f:
@@ -52,14 +53,14 @@ def gov_usage(days=GOV_USAGE_DAYS, now=None):
     return out
 
 
-def uncontended_run(r: Any, job: Any, machine_cores: int) -> bool:
+def uncontended_run(r: dict[str, Any], job: str, machine_cores: int) -> bool:
     """Whether usage record r is a metered (GOV_USAGE_METER) run of `job` that measured cores, long enough, with the load
     at its end within the cores."""
     return bool(r.get("job") == job and r.get("meter") == GOV_USAGE_METER and r.get("cores") is not None and float(r.get("wall") or 0) >= GOV_USAGE_MIN_WALL
                 and r.get("load1") is not None and float(r["load1"]) <= float(r.get("machine_cores") or machine_cores))
 
 
-def gov_measured_cores(job, usage=None, *, machine_cores):
+def gov_measured_cores(job: str, usage: list[dict[str, Any]] | None = None, *, machine_cores: int) -> float | None:
     """The job's p75 cores over its uncontended metered runs (uncontended_run: a starved run uses fewer cores than it
     wants), to the half core; None under GOV_USAGE_MIN such runs."""
     runs = [float(r["cores"]) for r in (gov_usage() if usage is None else usage) if uncontended_run(r, job, machine_cores)]
@@ -68,7 +69,7 @@ def gov_measured_cores(job, usage=None, *, machine_cores):
     return min(float(machine_cores), max(0.5, round(2 * pct(runs, .75)) / 2))
 
 
-def gov_job_cores(job=None, cls="agent", kind="job", *, machine_cores):
+def gov_job_cores(job: str | None = None, cls: str = "agent", kind: str = "job", *, machine_cores: int) -> float:
     """The cores a ticket is charged: its job's measured cores, else its default; with no job named, a check's (agentctl's
     own pre-commit check: the hook's sbt) or the suite's, else none (a caller from before cores were charged: memory
     only, as it was)."""
@@ -82,7 +83,8 @@ def gov_job_cores(job=None, cls="agent", kind="job", *, machine_cores):
     return measured if measured is not None else GOV_JOB_CORES.get(job, GOV_JOB_CORES["job"])
 
 
-def gov_record_usage(job, wall, cpu, load1=None, label="", meter="", *, machine):
+def gov_record_usage(job: str, wall: float, cpu: float, load1: float | None = None, label: str = "", meter: str = "", *,
+                     machine: MeteredMachine) -> dict[str, Any] | None:
     """One run's cores (CPU seconds over wall seconds) for the job's measured history, with how it was measured
     (`meter`: only GOV_USAGE_METER's are counted); a run under GOV_USAGE_MIN_WALL is not recorded."""
     if wall < GOV_USAGE_MIN_WALL:

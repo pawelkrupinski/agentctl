@@ -1,7 +1,7 @@
 # agentctl, part `reddispatch`: the dispatcher's capacity: the fixers alive, the family holder, the lease meta and the backoff a red waits out
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
-from typing import Any
+from typing import Any, Sequence
 from agentctl.statemachines import StaleVersion, open_items
 from agentctl.redknobs import knob_red_fixers, knob_red_starve
 from agentctl.procs import socket_host
@@ -12,12 +12,13 @@ from agentctl.leases import LeaseKinds
 from agentctl.redqueuefamily import red_queue_family
 from agentctl.verdict import not_started_words
 from agentctl.timefmt import local_hhmm
+from agentctl.ports import Item, RedStore
 
 
 # -- the dispatcher (the phase-2 shape: offers and leases only)
-def red_fixers_alive(store, t):
+def red_fixers_alive(store: RedStore, t: float) -> list[dict[str, Any]]:
     """One row per live FIXER (a fixer holding several reds' leases counts once)."""
-    out = {}
+    out: dict[str, dict[str, Any]] = {}
     for r in store.list("red/"):
         if lease_is_live(r, t) and LeaseKinds.is_session(r):
             out.setdefault(r["holder"], r)
@@ -27,12 +28,12 @@ def red_fixers_alive(store, t):
 RED_MODEL = 2  # the store's red data model (meta red_model): 2 = the queue (item 5); red_migrate brings older data up
 
 
-def red_migrate(store):
+def red_migrate(store: RedStore) -> int:
     """IN-PLACE MIGRATION to RED_MODEL, once per store (meta red_model), run by the tick: every open red gets its
     identity fields (signature, family). The capacity classes' lease meta (`slot`) needs nothing: it is no longer read,
     and a fixer's lease ends with it. Idempotent; a red another writer moved meanwhile is done at the next tick.
     Returns how many reds it updated."""
-    if int(store.meta_get("red_model", 1) or 1) >= RED_MODEL:
+    if int(store.meta_get("red_model", "1") or 1) >= RED_MODEL:
         return 0
     n, left = 0, 0
     for it in open_items(store, "red"):
@@ -49,11 +50,12 @@ def red_migrate(store):
     return n
 
 
-def red_cap():
+def red_cap() -> int:
     return int(knob_red_fixers())
 
 
-def red_capacity(store, waited, t, alive=None):
+def red_capacity(store: RedStore, waited: float, t: float,
+                 alive: Sequence[dict[str, Any]] | None = None) -> tuple[bool, str | None]:
     """(True, None) when a fixer may start now (fewer than RED_FIXERS alive), else (False, why): what it waits for and
     WHEN, `STARVED: ...` past RED_STARVE."""
     alive = red_fixers_alive(store, t) if alive is None else alive
@@ -61,7 +63,7 @@ def red_capacity(store, waited, t, alive=None):
     if n < cap:
         return True, None
     first = min(alive, key=lambda r: float(r.get("max_until") or r.get("expires_at") or 0)) if alive else None
-    eta = f"; next slot when {first['holder']} ends by {local_hhmm(float(first.get('max_until') or first.get('expires_at')))}" \
+    eta = f"; next slot when {first['holder']} ends by {local_hhmm(float(first.get('max_until') or first.get('expires_at') or 0))}" \
         if first else ""
     starve = knob_red_starve()
     head = f"capacity {n}/{cap}, waiting {fmt_age(waited)}"
@@ -70,7 +72,7 @@ def red_capacity(store, waited, t, alive=None):
     return False, head + eta
 
 
-def red_family_holder(store, fam, t, active=None):
+def red_family_holder(store: RedStore, fam: str | None, t: float, active: dict[str, Item] | None = None) -> dict[str, Any] | None:
     """The live primary lease on a red of queue family fam, or None: a fixer's own (not a sibling), or a CLAIM made
     inside a dispatched fixer (`red claim <M>` there: its record on the lease, 2026-11-07 -- the dispatcher started a
     second owner session beside the consolidated non-gate fixer). An interactive session's claim takes ONLY its red,
@@ -97,7 +99,7 @@ def red_backoff_why(d: dict[str, Any], after: float) -> str:
         f"; launch error: {last[:240]}" if last else "")
 
 
-def red_dispatch_meta(pic, fam, owned, off, num):
+def red_dispatch_meta(pic: dict[str, Any], fam: str | None, owned: bool, off: dict[str, Any], num: int | str | None) -> dict[str, Any]:
     """The lease meta the dispatcher takes a red's offer with; `host`: the machine its wrapper runs on, the only one
     that may judge its pid (holder_work)."""
     return {"kind": "owned" if owned else "fixer", "gate": bool(pic.get("gate")), "family": fam,

@@ -14,27 +14,27 @@ from agentctl.core import attempt, git
 from agentctl.landedchange import change_state
 from agentctl.superseded import change_chain_end
 from agentctl.paths import recovery_dir, tilde
-from agentctl.ports import InboxSink
+from agentctl.ports import InboxSink, Item, ItemStore
 
 
 PARK_DIGEST_EVERY = 7 * 86400
 
 
-def parked_path():
+def parked_path() -> str:
     return recovery_dir("parked.json")
 
 
-def parked_marks():
+def parked_marks() -> dict[str, dict[str, Any]]:
     """{realpath of the parked worktree: its mark} (state: parked | released | unparked)."""
     return read_record(parked_path()) or {}
 
 
-def parked_mark(wt):
+def parked_mark(wt: str) -> dict[str, Any] | None:
     m = parked_marks().get(os.path.realpath(wt))
     return m if m and m.get("state") == "parked" else None
 
 
-def park_until_text(m):
+def park_until_text(m: dict[str, Any]) -> str:
     u = m.get("until") or {}
     if u.get("kind") == "landed":
         return f"until {u.get('change') or ''}{' / ' if u.get('change') and u.get('commit') else ''}{(u.get('commit') or '')[:11]} lands"
@@ -43,13 +43,13 @@ def park_until_text(m):
     return "until the owner decides"
 
 
-def landed_change_why(store: Any, change: Any) -> Any:
+def landed_change_why(store: ItemStore, change: str) -> str | None:
     """Why the change a parked mark waits on is met: it (or its re-submission) landed, else None."""
     end = attempt(lambda: change_chain_end(store, change), None, catch=(Exception, SystemExit))
     return f"its blocker {end['id']} landed" if end and end["state"] == "landed" else None
 
 
-def landed_commit_why(repo: Any, commit: Any) -> Any:
+def landed_commit_why(repo: str, commit: str) -> str | None:
     """Why the commit a parked mark waits on is met: it is on main (by content), else None."""
     state = change_state(repo, commit)
     if not state.landed:  # not landed, or unknown (this clone cannot tell): the mark stands
@@ -58,12 +58,12 @@ def landed_commit_why(repo: Any, commit: Any) -> Any:
     return f"its blocker {commit[:11]} is on main" + (f" ({via[:10]})" if via and via != commit else "")
 
 
-def landed_release_why(u: Any, repo: Any, store: Any) -> Any:
+def landed_release_why(u: dict[str, Any], repo: str, store: ItemStore) -> str | None:
     """Why an `until landed` condition u is met now (its change landed, or its commit is on main), else None."""
     return (u.get("change") and landed_change_why(store, u["change"])) or (u.get("commit") and landed_commit_why(repo, u["commit"])) or None
 
 
-def park_release_why(m, repo, store, t: float):
+def park_release_why(m: dict[str, Any], repo: str, store: ItemStore, t: float) -> str | None:
     """Why mark m's condition is met now, else None (unread: None -- the mark stands)."""
     u = m.get("until") or {}
     if u.get("kind") == "date":
@@ -71,7 +71,7 @@ def park_release_why(m, repo, store, t: float):
     return landed_release_why(u, repo, store) if u.get("kind") == "landed" else None
 
 
-def drop_orphan_records(wt):
+def drop_orphan_records(wt: str) -> None:
     """Forget worktree wt's orphan records: the orphan rules start afresh for it (its one submit)."""
     path = recovery_dir("orphans.json")
     st = read_record(path) or {}
@@ -81,7 +81,8 @@ def drop_orphan_records(wt):
         write_json(path, keep)
 
 
-def release_parked(wt: Any, m: Any, repo: Any, store: Any, t: Any, dry_run: Any, *, inbox: InboxSink) -> Any:
+def release_parked(wt: str, m: dict[str, Any], repo: str, store: ItemStore, t: float, dry_run: bool, *,
+                   inbox: InboxSink) -> str | None:
     """The line saying parked mark m is released -- its worktree gone, or its condition met -- else None. Unless dry_run
     the mark is released, its orphan records dropped and the inbox told."""
     name = os.path.basename(wt)
@@ -100,7 +101,7 @@ def release_parked(wt: Any, m: Any, repo: Any, store: Any, t: Any, dry_run: Any,
     return f"parked {name}: released ({why}); the orphan rules apply again"
 
 
-def park_digest(old: Any, t: Any, dry_run: Any, *, inbox: InboxSink) -> Any:
+def park_digest(old: list[tuple[str, dict[str, Any]]], t: float, dry_run: bool, *, inbox: InboxSink) -> str | None:
     """The weekly digest line of the old parks (once PARK_DIGEST_EVERY has passed since the last), else None. Unless
     dry_run it is told in the inbox and stamped on the marks."""
     last = max([float(m.get("digest_at") or 0) for _w, m in old] or [0])
@@ -115,15 +116,16 @@ def park_digest(old: Any, t: Any, dry_run: Any, *, inbox: InboxSink) -> Any:
     return line
 
 
-def parked_long(m: Any, t: Any) -> bool:
+def parked_long(m: dict[str, Any], t: float) -> bool:
     """Whether mark m has stood PARK_DIGEST_DAYS (the weekly digest names it)."""
     return bool(t - float(m.get("at") or t) >= knob_park_digest_days() * 86400)
 
 
-def park_duty(repo, store, dry_run, t: float, *, inbox: InboxSink):
+def park_duty(repo: str, store: ItemStore, dry_run: bool, t: float, *, inbox: InboxSink) -> list[str]:
     """One maintain pass over the parks: a met condition releases its mark; the weekly digest of the old ones."""
     marks = parked_marks()
-    did, old = [], []
+    did: list[str] = []
+    old: list[tuple[str, dict[str, Any]]] = []
     for wt, m in sorted(marks.items()):
         if m.get("state") != "parked":
             continue
@@ -140,25 +142,27 @@ def park_duty(repo, store, dry_run, t: float, *, inbox: InboxSink):
     return did
 
 
-def parked_lines():
+def parked_lines() -> list[str]:
     """`agentctl status`'s parked section: `parked: N` and one line per parked worktree with its reason."""
     live = sorted((w, m) for w, m in parked_marks().items() if m.get("state") == "parked")
     return [f"parked: {len(live)}"] + [f"  {os.path.basename(w)}  {park_until_text(m)}: {m['reason']}" for w, m in live]
 
 
-def matching_changes(x: str, store: Any) -> list[Any]:
+def matching_changes(x: str, store: ItemStore) -> list[Item]:
     """The change items whose id is x, else those whose id contains it."""
-    items: list[Any] = attempt(lambda: store.items("change"), [], catch=(Exception, SystemExit))
+    items: list[Item] = attempt(lambda: store.items("change"), [], catch=(Exception, SystemExit))
     return [i for i in items if i["id"] == x] or [i for i in items if x in i["id"]]
 
 
-def commit_named(repo: Any, x: str) -> str | None:
-    """The sha of the commit of repo that x names, or None."""
+def commit_named(repo: str | None, x: str) -> str | None:
+    """The sha of the commit of repo that x names, or None (no repo: none)."""
+    if not repo:
+        return None
     r = git(repo, "rev-parse", "--verify", "-q", f"{x}^{{commit}}", check=False)
     return r.stdout.strip() if r.returncode == 0 else None
 
 
-def resolve_blocker(x, repo, store):
+def resolve_blocker(x: str, repo: str | None, store: ItemStore) -> dict[str, str | None]:
     """{change, commit} of `--until-landed x`: a change id (whole or a unique part; its head the commit), else a commit
     of repo. Raises ValueError."""
     its = matching_changes(x, store)
@@ -174,7 +178,7 @@ def resolve_blocker(x, repo, store):
     raise ValueError(f"--until-landed {x}: no change id and no commit of that name")
 
 
-def park_target(path):
+def park_target(path: str) -> tuple[str | None, str | None]:
     wt = os.path.realpath(os.path.expanduser(path))
     top = git(wt, "rev-parse", "--show-toplevel", check=False).stdout.strip() if os.path.isdir(wt) else ""
     if not top:
@@ -183,7 +187,7 @@ def park_target(path):
     return os.path.realpath(top), (os.path.dirname(common) if common.endswith("/.git") else common)
 
 
-def _park_until(a: Any, repo: Any, store: Any) -> Any:
+def _park_until(a: argparse.Namespace, repo: str | None, store: ItemStore) -> dict[str, Any] | None:
     """The mark's `until` for the park command's one condition; None (said) when it does not resolve or parse."""
     if a.until_landed:
         try:
@@ -201,7 +205,7 @@ def _park_until(a: Any, repo: Any, store: Any) -> Any:
     return {"kind": "owner"}
 
 
-def cmd_park(a: argparse.Namespace, store: Any) -> int:
+def cmd_park(a: argparse.Namespace, store: ItemStore) -> int:
     marks = parked_marks()
     if not a.worktree:
         for line in parked_lines():
@@ -225,7 +229,7 @@ def cmd_park(a: argparse.Namespace, store: Any) -> int:
     return 0
 
 
-def cmd_unpark(a):
+def cmd_unpark(a: argparse.Namespace) -> int:
     marks = parked_marks()
     wt, _repo = park_target(a.worktree)
     wt = wt or os.path.realpath(os.path.expanduser(a.worktree))

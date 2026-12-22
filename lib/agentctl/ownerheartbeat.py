@@ -12,6 +12,7 @@ from agentctl.procs import record_alive, socket_host
 from agentctl.leases import lease_meta
 from agentctl.owners import owner_record_path
 from agentctl.ownerleases import owner_holder
+from agentctl.ports import LeaseRows
 
 
 # ONE START PER FAMILY (2026-11-21 22:12:33Z and 22:12:36Z): the convergence owner, ended ORPHANED, was started twice
@@ -23,7 +24,7 @@ from agentctl.ownerleases import owner_holder
 OWNER_HEARTBEAT_ENV = "AGENTCTL_OWNER_HEARTBEAT"
 
 
-def owner_take_heartbeat(st, fam, holder, meta):
+def owner_take_heartbeat(st: LeaseRows, fam: str, holder: str, meta: dict[str, Any]) -> dict[str, Any]:
     """The wrapper's heartbeat lease: the one its dispatcher took for it ($AGENTCTL_OWNER_HEARTBEAT, ONE START PER
     FAMILY), still held, its meta made the wrapper's -- else {'lost': why}; with none handed over (`red owner` run by
     hand), taken now -- {'held': ...} when another owner holds it."""
@@ -40,11 +41,11 @@ def owner_take_heartbeat(st, fam, holder, meta):
     return {"epoch": hl.epoch, "secret": hl.secret}
 
 
-def owner_meta(fam, wt, pid, notebook):
+def owner_meta(fam: str, wt: str | None, pid: int | None, notebook: str | None) -> dict[str, Any]:
     return {"kind": "owner", "family": fam, "worktree": wt, "pid": pid, "notebook": notebook, "host": socket_host()}
 
 
-def owner_still_ending(store, fam, t):
+def owner_still_ending(store: LeaseRows, fam: str, t: float) -> str | None:
     """Why the family's next owner waits, or None: its last wrapper lost its heartbeat less than OWNER_TTL ago and its
     process still runs (it exits at its next beat; a new one now would race it for the record and the leases)."""
     rec = read_record(owner_record_path(fam)) or {}
@@ -56,7 +57,7 @@ def owner_still_ending(store, fam, t):
     return f"its owner's last wrapper (pid {rec['pid']}) lost its heartbeat and is ending: the next owner starts after it"
 
 
-def owner_start_beat(store: Any, fam: Any, wt: Any, nb: Any) -> Any:
+def owner_start_beat(store: LeaseRows, fam: str, wt: str, nb: str | None) -> dict[str, Any]:
     """The heartbeat lease of the family's starting owner, taken for its wrapper (ONE START PER FAMILY): its lease, or
     {'held': ...} when another pass started one a moment ago."""
     return store.acquire(owner_lease(fam), owner_holder(fam), OWNER_TTL, OWNER_MAX, progress=f"beat {int(epoch_now())}",

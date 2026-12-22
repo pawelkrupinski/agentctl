@@ -2,6 +2,7 @@
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
 import re
+from typing import Any
 from agentctl.redknobs import knob_red_crash_block_max
 from agentctl.redrecord import red_what
 from agentctl.red import red_move
@@ -9,9 +10,11 @@ from agentctl.issues import issue_open
 from agentctl.rednewerprobe import red_newer_probe
 from agentctl.redblocklease import acquire_block
 from agentctl.verdict import VerdictKind, verdict_kind
+from agentctl.ports import Item, RedStore
 
 
-def red_harness_block(store, it, upd, issue, cause, cmd, until, text, t, tail=None):
+def red_harness_block(store: RedStore, it: Item, upd: dict[str, Any], issue: str, cause: str, cmd: str, until: str, text: str, t: float,
+                      tail: list[str] | None = None) -> None:
     """Red `it` waits on agentctl's own issue `issue` (a harness fault, never the owner's): a block lease the issue's
     close, a newer run's verdict or its max hold lifts (block_invalid, red_renew_blocks), the red blocked-external."""
     d = {**it["data"], **upd}
@@ -37,7 +40,7 @@ RED_ISSUE_ID = re.compile(r"\b(\d{8}T\d{6}-[0-9a-f]{6})\b")
 RED_ISSUE_BLAME = re.compile(r"\bagentctl\b.*\b(defect|bug|issue)\b|\b(defect|bug|issue)\b.*\bagentctl\b", re.I | re.S)
 
 
-def red_blamed_issue(store, out):
+def red_blamed_issue(store: RedStore, out: str) -> str | None:
     """The open agentctl issue a fixer's verdict blames its red on, or None."""
     blaming = (VerdictKind.GAVE_UP, VerdictKind.DIAGNOSED, VerdictKind.BLOCKED_ON_OWNER)
     if not RED_ISSUE_BLAME.search(out) or verdict_kind(out) not in blaming:
@@ -55,7 +58,7 @@ def red_blamed_issue(store, out):
 # (its maintainer's queue: the status page, `agentctl issue --list`, its weekly escalation), and the red waits on a
 # harness block, never an owner ask (red_ask: no owner-only category) -- lifted by a newer run's verdict, the issue
 # closed (red_renew_blocks), or its max hold.
-def red_harness_issue(store, d, said, cmd):
+def red_harness_issue(store: RedStore, d: dict[str, Any], said: str, cmd: str) -> str:
     """The id of the open agentctl issue for this red's harness fault, filed once (an open one is reused); `said`: what
     the red's fixers did."""
     tag = f"[harness-fault {d.get('key')}]"

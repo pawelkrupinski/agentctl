@@ -13,6 +13,7 @@ from agentctl.agewords import fmt_age
 from agentctl.gitrepo import commit_known, commit_time
 from agentctl.redrecord import red_key
 from agentctl.redunits import red_obs_of_units
+from agentctl.ports import RedUnit, Run, Snapshot
 
 
 # (suite, its paths, their matcher, who dispatches it): Main kicks the convergence when the paths change, and the
@@ -24,7 +25,7 @@ UNKICKED = {"pawelkrupinski/movies": [("Identity model convergence", *CONVERGENC
                                       ("Identity takes", *CONVERGENCE_PATHS, "convergence's preflight")]}
 
 
-def convergence_relevant(repo, base, head, paths_file, matcher):
+def convergence_relevant(repo: str, base: str, head: str, paths_file: str, matcher: str):
     """True / False: does base..head touch a path that can change the suite's verdict (main's own list and matcher)?
     None when it cannot be told here."""
     import tempfile
@@ -32,7 +33,7 @@ def convergence_relevant(repo, base, head, paths_file, matcher):
     if d.returncode != 0:
         return None
     with tempfile.TemporaryDirectory() as tmp:
-        files = {}
+        files: dict[str, str] = {}
         for name, path in (("paths", paths_file), ("matcher", matcher)):
             r = git(repo, "show", f"{head}:{path}", check=False)
             if r.returncode != 0:
@@ -49,12 +50,12 @@ def convergence_relevant(repo, base, head, paths_file, matcher):
     return True if out == "true" else False if out == "false" else None
 
 
-def unkicked_obs(o_r, repo, snap, now_=None):
+def unkicked_obs(o_r: str, repo: str, snap: Snapshot, now_: float | None = None) -> dict[str, Any]:
     """THE MISSING RUN IS A RED (2026-10-28: main had no convergence run for six hours while its kick diffed against a
     measurement's run): origin/main's head, when it touches the suite's paths since the suite's newest MAIN run and is
     older than UNKICKED_AFTER, with no main run of the suite started since it, is an infra red until one runs. Each
     suite of UNKICKED is judged alone."""
-    units = []
+    units: list[RedUnit] = []
     for spec in UNKICKED.get(o_r) or []:
         u = unkicked_unit(repo, snap, now_, *spec)
         if u:
@@ -62,14 +63,14 @@ def unkicked_obs(o_r, repo, snap, now_=None):
     return red_obs_of_units(units) if units else {}
 
 
-def unkicked_push(repo: Any) -> tuple[str, float] | None:
+def unkicked_push(repo: str) -> tuple[str, float] | None:
     """(origin/main's head, its commit time) in this clone, or None when either cannot be read."""
     head = git(repo, "rev-parse", f"refs/remotes/{remote()}/main", check=False).stdout.strip()
     ct = commit_time(repo, head) if head else None
     return (head, ct) if head and ct is not None else None
 
 
-def touches_suite_paths(repo: Any, base: Any, head: str, paths_file: str, matcher: str) -> bool:
+def touches_suite_paths(repo: str, base: str | None, head: str, paths_file: str, matcher: str) -> bool:
     """Is `base` (the suite's newest main run's commit, known in this clone) .. head a change to the suite's paths?"""
     return bool(base) and commit_known(repo, base) \
         and convergence_relevant(repo, base, head, paths_file, matcher) is True
@@ -87,12 +88,13 @@ def kick_overdue(newest: dict[str, Any], ct: float, t: float) -> bool:
                        catch=(ValueError, TypeError, AttributeError))
 
 
-def suite_runs(snap: dict[str, Any], name: str) -> list[Any]:
+def suite_runs(snap: Snapshot, name: str) -> list[Run]:
     """The snapshot's runs on main of gate workflow `name`, newest first."""
     return next((g.get("runs") or [] for g in snap.get("gate") or [] if g["name"] == name), [])
 
 
-def unkicked_unit(repo, snap, now_, name, paths_file, matcher, kicker):
+def unkicked_unit(repo: str, snap: Snapshot, now_: float | None, name: str, paths_file: str, matcher: str,
+                  kicker: str) -> RedUnit | None:
     """unkicked_obs's red unit for one suite, or None."""
     runs = suite_runs(snap, name) if repo and snap else []
     pushed = unkicked_push(repo) if runs else None

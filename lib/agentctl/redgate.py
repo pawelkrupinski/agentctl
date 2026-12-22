@@ -5,9 +5,10 @@ from agentctl.statemachines import is_terminal, open_items
 from agentctl.redrepos import red_gate_flows
 from agentctl.ciwhy import gate_from_snap, gate_runs, gate_snap_rows
 from agentctl.redunits import gate_red_units, red_obs_of_units, stuck_obs
+from agentctl.ports import ItemStore, Observation, RunsReader, Run, Snapshot, TimeSource
 
 
-def red_open_flows(o_r, store):
+def red_open_flows(o_r: str, store: ItemStore) -> list[str]:
     """The workflows of o_r's open reds that are not its gate's: their newest decided run on main must be read too, or
     such a red can never clear (core Dependabot Updates #154, 2026-11-02: green #155/#156 came, nothing read them)."""
     try:
@@ -19,7 +20,7 @@ def red_open_flows(o_r, store):
                    and it["data"].get("repo") == o_r and it["data"].get("workflow")} - gate)
 
 
-def newest_decided_main(o_r, workflow, runs):
+def newest_decided_main(o_r: str, workflow: str, runs: RunsReader) -> Run | None:
     """The newest decided (success / failure / timed_out) run of a workflow on main, or None."""
     # listing: None here means none decided among the newest 10 -- the callers treat it as unread, not green
     listed = runs.main_runs(o_r, workflow, 10)
@@ -27,7 +28,7 @@ def newest_decided_main(o_r, workflow, runs):
                  and r.get("conclusion") in ("success", "failure", "timed_out")), None)
 
 
-def red_gate_snap(o_r, store, *, clock, runs):
+def red_gate_snap(o_r: str, store: ItemStore, *, clock: TimeSource, runs: RunsReader) -> Snapshot:
     """Another watched repo's snapshot: its gate workflows only (red-repos.json), read once, into its own MainRuns
     (workflow names repeat across repos: movies has a `Stage NixOS closures` too)."""
     gate = gate_runs(o_r, red_gate_flows(o_r), runs=runs)
@@ -45,7 +46,7 @@ def red_gate_snap(o_r, store, *, clock, runs):
             "latest": latest}
 
 
-def red_observe_gate(o_r, snap, *, runs):
+def red_observe_gate(o_r: str, snap: Snapshot, *, runs: RunsReader) -> dict[str, Observation]:
     """{key: observation} of another watched repo: its gate workflows' red runs (no outside workflows, local checks,
     branch predictions or convergence kicks -- those are the primary's), and its stuck gate runs."""
     gate = gate_from_snap(snap, runs=runs)

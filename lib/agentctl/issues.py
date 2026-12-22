@@ -11,23 +11,27 @@ from agentctl.store import StoreUnavailable
 from agentctl.worktrees import claimant
 from agentctl.agewords import fmt_age
 from agentctl.paths import claude_session_id
+import argparse
 import datetime as dt
 from typing import Any, Optional
+from agentctl.ports import Item, ItemStore, MetaItemStore
 
 
 ISSUE_TEXT_MAX = 4000
 
 
-def issue_open(st: Any, text: Any, by: str, cwd: Optional[str] = None, now_: Optional[float] = None) -> Any:
+def issue_open(st: ItemStore, text: object, by: str, cwd: Optional[str] = None, now_: Optional[float] = None) -> Item:
     """A new open issue; returns the item."""
     t = now_ if now_ is not None else epoch_now()
     text = str(text or "").strip()[:ISSUE_TEXT_MAX]
     iid = f"{dt.datetime.fromtimestamp(t, dt.timezone.utc):%Y%m%dT%H%M%S}-{hashlib_sha1(f'{by}|{text}|{t}')[:6]}"
-    return st.put_item("issue", iid, "open", {"text": text, "by": by, "at": ts(), "cwd": cwd,
-                                              "session": claude_session_id()})
+    opened = st.put_item("issue", iid, "open", {"text": text, "by": by, "at": ts(), "cwd": cwd,
+                                                "session": claude_session_id()})
+    assert opened is not None, "put_item answers the item it wrote"
+    return opened
 
 
-def issue_close(st: Any, iid: str, note: str, by: str) -> Any:
+def issue_close(st: ItemStore, iid: str, note: str, by: str) -> Item | None:
     it = st.item("issue", iid)
     if not it:
         return None
@@ -47,17 +51,17 @@ MACHINES["issue"] = {
 }
 
 
-def issue_escalation_text(it, t):
+def issue_escalation_text(it: Item, t: float) -> str:
     d = it.get("data") or {}
     return (f"AGENTCTL ISSUE {it['id']} open {fmt_age(t - float(it.get('entered_at') or t))} "
             f"(filed by {d.get('by') or '?'}): {d.get('text', '')}")[:400]
 
 
-def tick_issues(st, now_ = None):
+def tick_issues(st: MetaItemStore, now_: float | None = None) -> list[str]:
     """The reconciler's step: the most overdue open issue escalated, at most one per ISSUE_ESCALATE_GAP. Returns what
     it did."""
     t = now_ if now_ is not None else st.clock()
-    if t - float(st.meta_get("issue_escalated_at", 0) or 0) < knob_issue_escalate_gap():
+    if t - float(st.meta_get("issue_escalated_at", "0") or 0) < knob_issue_escalate_gap():
         return []
     due = sorted((i for i in st.items("issue", ("open",)) if i["deadline"] <= t), key=lambda i: i["deadline"])
     for it in due:
@@ -71,14 +75,14 @@ def tick_issues(st, now_ = None):
     return []
 
 
-def status_issues(st: Any, t: float) -> list[dict[str, Any]]:
+def status_issues(st: ItemStore, t: float) -> list[dict[str, Any]]:
     return [{"id": i["id"], "text": i["data"].get("text", "")[:1000], "by": i["data"].get("by"),
              "at": i["data"].get("at"), "opened": i.get("entered_at"), "level": i.get("level"),
              "cwd": i["data"].get("cwd")}
             for i in sorted(st.items("issue", ("open",)), key=lambda i: i.get("entered_at") or 0, reverse=True)]
 
 
-def _close_issue(a, st, by):
+def _close_issue(a: argparse.Namespace, st: ItemStore, by: str) -> int:
     it = issue_close(st, a.close, a.note or "fixed", by)
     if not it:
         print(f"issue {a.close}: no such issue")
@@ -87,7 +91,7 @@ def _close_issue(a, st, by):
     return 0
 
 
-def _list_issues(a, st):
+def _list_issues(a: argparse.Namespace, st: ItemStore) -> int:
     items = st.items("issue", None if a.all else ("open",))
     for i in sorted(items, key=lambda i: i["id"]):
         print(f"{i['id']}  {i['state']:6}  {i['data'].get('by') or '?'}: {i['data'].get('text', '')[:300]}")
@@ -96,7 +100,7 @@ def _list_issues(a, st):
     return 0
 
 
-def _not_filed(e):
+def _not_filed(e: BaseException) -> str:
     """The line for an issue the store refused."""
     why = str(e).replace("agentctl: ", "")[:200]
     if "machine 'issue'" in why:  # the server runs a pinned revision from before `issue`
@@ -104,7 +108,7 @@ def _not_filed(e):
     return f"agentctl issue: NOT FILED: the store refused it ({why})"
 
 
-def cmd_issue(a, st):
+def cmd_issue(a: argparse.Namespace, st: ItemStore) -> int:
     """agentctl issue "<text>" | --list | --close ID [--note N]"""
     by = claimant()
     try:

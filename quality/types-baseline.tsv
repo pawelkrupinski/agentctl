@@ -6,7 +6,6 @@
 # A row may only fall (update records it, no trailer); `Typing:` admits a `pyright-errors` row added or raised, never a `pyright-other` one; no exceptions row admits either kind.
 limit	pyright-errors	0
 limit	pyright-other	0
-pyright-errors	govusage	29
 pyright-errors	govwait	4
 pyright-errors	hostsleep	6
 pyright-errors	identitychange	16
@@ -17,7 +16,6 @@ pyright-errors	inboxwait	7
 pyright-errors	invariantmachine	3
 pyright-errors	invariantw1	5
 pyright-errors	invariantw2	1
-pyright-errors	issues	25
 pyright-errors	jvmreap	4
 pyright-errors	landbaseline	18
 pyright-errors	landbeat	6
@@ -56,16 +54,13 @@ pyright-errors	maint	15
 pyright-errors	maintainsimulators	3
 pyright-errors	netwatch	12
 pyright-errors	orphanspent	18
-pyright-errors	orphansweep	24
 pyright-errors	orphanwork	12
 pyright-errors	outsideflows	16
 pyright-errors	owned	20
 pyright-errors	owner	14
-pyright-errors	ownerheartbeat	24
 pyright-errors	owners	4
 pyright-errors	ownerturnprompt	16
 pyright-errors	ownerworktree	13
-pyright-errors	park	32
 pyright-errors	policy	23
 pyright-errors	pressure	7
 pyright-errors	processorloop	4
@@ -87,7 +82,6 @@ pyright-errors	redclaimprogress	8
 pyright-errors	redcli	8
 pyright-errors	redcrash	22
 pyright-errors	reddecision	7
-pyright-errors	reddispatch	35
 pyright-errors	redenforce	16
 pyright-errors	redfixbetween	13
 pyright-errors	redfixcandidates	35
@@ -98,11 +92,9 @@ pyright-errors	redfixheld	12
 pyright-errors	redfixinvariant	17
 pyright-errors	redfixread	25
 pyright-errors	redfixstall	6
-pyright-errors	redgate	27
 pyright-errors	redgatelabels	2
 pyright-errors	redgatereds	8
 pyright-errors	redgone	14
-pyright-errors	redharness	33
 pyright-errors	redheldidle	6
 pyright-errors	redhistory	4
 pyright-errors	redhold	24
@@ -125,9 +117,7 @@ pyright-errors	redseen	15
 pyright-errors	redspawn	14
 pyright-errors	redstep	26
 pyright-errors	redtick	40
-pyright-errors	redtickothers	35
 pyright-errors	redunblock	9
-pyright-errors	redunkicked	32
 pyright-errors	redvault	16
 pyright-errors	redvaultask	2
 pyright-errors	redview	9
@@ -137,8 +127,6 @@ pyright-errors	relandtree	10
 pyright-errors	remotestore	33
 pyright-errors	repodispatchoff	8
 pyright-errors	repos	14
-pyright-errors	revertnotes	32
-pyright-errors	runowners	35
 pyright-errors	runresolve	22
 pyright-errors	runsigs	16
 pyright-errors	sbtorphans	3
@@ -177,10 +165,8 @@ pyright-errors	upkeeppass	3
 pyright-errors	waitingcancel	20
 pyright-errors	waitingmerge	26
 pyright-errors	waitloop	7
-pyright-errors	watchclaim	31
 pyright-errors	watchdogunheld	6
 pyright-errors	watchfinish	13
 pyright-errors	watchtick	16
-pyright-errors	workflowcron	24
 pyright-errors	workflowdispatch	12
 pyright-errors	worktreelife	6
