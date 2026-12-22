@@ -184,5 +184,33 @@ class MainLooksTest(unittest.TestCase):
             self.assertEqual(len(asks), 2, "a commit on main stays on main: asked once")
 
 
+class WorkflowNamesTest(unittest.TestCase):
+    """forge.WorkflowNames: the workflows' names a run listing names its runs by are the process's CiRuns' own, not forge's
+    module global: the workflows page is read once per repository per WORKFLOW_NAMES_TTL by every listing of that reader,
+    another reader's are its own, and a listing asking workflowName with none is refused."""
+    PAGE = {"workflows": [{"id": 7, "path": ".github/workflows/main.yml", "name": "Main"}]}
+
+    def test_the_page_is_read_once_per_repository_until_the_ttl_passes(self):
+        reads, now = [], [1000.0]
+        with mock.patch.object(A.forge, "api", lambda o_r, *a: reads.append((o_r, now[0])) or self.PAGE), \
+                mock.patch.object(A.forge, "epoch_now", lambda: now[0]):
+            names = A.WorkflowNames()
+            self.assertEqual(names.of("o/r"), {7: "Main", ".github/workflows/main.yml": "Main"})
+            now[0] += A.WORKFLOW_NAMES_TTL - 1
+            names.of("o/r")
+            self.assertEqual(reads, [("o/r", 1000.0)], "a second listing within the TTL takes the first read")
+            names.of("o/x")
+            A.WorkflowNames().of("o/r")
+            self.assertEqual(len(reads), 3, "another repository's, and another reader's, are their own")
+            now[0] += 1
+            names.of("o/r")
+            self.assertEqual(reads[-1], ("o/r", 1000.0 + A.WORKFLOW_NAMES_TTL), "the kept names go stale after the TTL")
+
+    def test_a_listing_asking_workflow_names_without_them_is_refused_before_any_read(self):
+        with mock.patch.object(A.forge, "api", lambda *a: self.fail("read")):
+            with self.assertRaises(TypeError):
+                A.forge_run_list("o/r", ["run", "list", "--json", "databaseId,workflowName"], None)
+
+
 if __name__ == "__main__":
     unittest.main()

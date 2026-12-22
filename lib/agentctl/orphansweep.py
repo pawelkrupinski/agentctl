@@ -3,11 +3,11 @@
 
 from typing import Callable
 from agentctl.core import git, remote
-from agentctl.forge import RUN_FIELDS, gh_json
+from agentctl.forge import RUN_FIELDS
 from agentctl.deletions import SWEEP_KEEP_REMOTE, delete_remote_branch, log_deletion
 from agentctl.runowners import owner_gone, owner_of, owner_text
 from agentctl.dispatchrecords import dispatch_for, dispatch_records, tracked_branch
-from agentctl.ports import ItemStore, Run
+from agentctl.ports import ItemStore, Run, RunsReader
 from agentctl.caches import MainLooks
 
 
@@ -72,12 +72,12 @@ def sweep_gone_branch(repo: str, o_r: str, b: str, sha: str, what: str, dry: boo
 
 
 def orphan_branches(repo: str, o_r: str, dry: bool, out: list[str], store: ItemStore | None,
-                    runs_for: Callable[[str], list[Run]] | None = None, *, looks: MainLooks) -> list[str]:
+                    runs_for: Callable[[str], list[Run]] | None = None, *, looks: MainLooks, ci_runs: RunsReader) -> list[str]:
     """The sweep's part: remote tracked branches whose owner is gone (worktree removed or pid dead), or whose branch red
     closed as an orphan (no owner at all), and whose runs all finished. measure/* ones are deleted (the standing OK: a
     finished measure/* branch); the rest are listed."""
     # listing: one branch's runs; a branch is swept only when every run listed finished (an unlisted older one is done)
-    runs_for = runs_for or (lambda b: gh_json(o_r, "run", "list", "--branch", b, "--limit", "20", "--json", RUN_FIELDS))
+    runs_for = runs_for or (lambda b: ci_runs.listed(o_r, "--branch", b, limit=20, fields=RUN_FIELDS))
     recorded = {r.get("branch") for r in dispatch_records() if r.get("branch")}
     found: list[str] = []
     for line in git(repo, "ls-remote", "--heads", remote(), check=False).stdout.splitlines():

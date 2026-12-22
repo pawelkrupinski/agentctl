@@ -156,7 +156,7 @@ class CleanupTest(unittest.TestCase):
         def call(A):
             def run(*args):
                 out = args[3]
-                A.sweep_repo(*args, looks=case_context().caches.main_looks)
+                A.sweep_repo(*args, looks=case_context().caches.main_looks, runs=case_context().runs)
                 return out
             return run
         check(self, "sweep_repo", build, call, 4000)

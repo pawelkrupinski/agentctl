@@ -26,7 +26,7 @@ class GithubForgeTest(unittest.TestCase):
         self.saved_env = {k: os.environ.get(k) for k in self.env}
         os.environ.update(self.env)
         self.saved_gh, A.GH_CLI = A.GH_CLI, FAKE_GH
-        A._workflow_names.clear()  # the workflows' names another test's runs listed
+        self.names = A.WorkflowNames()  # the workflows' names this test's runs list: its own, as each CiRuns has
 
     def tearDown(self):
         A.GH_CLI = self.saved_gh
@@ -65,7 +65,7 @@ class GithubForgeTest(unittest.TestCase):
                                {"databaseId": 8, "number": 2, "status": "completed", "conclusion": "success",
                                 "headBranch": "land/x", "workflowName": "Main", "workflowFile": "main.yml"}])
         runs = A.gh_json(O_R, "run", "list", "--workflow", "main.yml", "--branch", "main", "--limit", "5",
-                         "--json", A.RUN_FIELDS)
+                         "--json", A.RUN_FIELDS, workflow_names=self.names)
         self.assertEqual([(r["databaseId"], r["number"], r["status"], r["conclusion"], r["workflowName"])
                           for r in runs], [(9, 3, "in_progress", "", "Main")])
         self.assertEqual(sorted(runs[0]), sorted(A.RUN_FIELDS.split(",")))
@@ -75,7 +75,7 @@ class GithubForgeTest(unittest.TestCase):
         # and the workflows' names: once per WORKFLOW_NAMES_TTL, conditional (a free 304 while they stand)
         self.assertEqual(len(calls), 2)
         self.assertTrue(calls[1].endswith(f"repos/{O_R}/actions/workflows?per_page=100"), calls[1])
-        A.gh_json(O_R, "run", "list", "--workflow", "main.yml", "--branch", "main", "--limit", "5", "--json", A.RUN_FIELDS)
+        A.gh_json(O_R, "run", "list", "--workflow", "main.yml", "--branch", "main", "--limit", "5", "--json", A.RUN_FIELDS, workflow_names=self.names)
         self.assertEqual(len(self.calls()), 3, "a second list reads only the runs")
 
     def test_a_run_with_a_run_name_is_listed_under_its_workflows_name(self):
@@ -87,10 +87,10 @@ class GithubForgeTest(unittest.TestCase):
                                 "runName": "Identity takes (convergence run 43111958761)"},
                                {"databaseId": 8, "number": 7, "status": "completed", "conclusion": "success",
                                 "headBranch": "main", "workflowName": "Main", "workflowFile": "main.yml"}])
-        runs = A.gh_json(O_R, "run", "list", "--branch", "main", "--limit", "5", "--json", A.RUN_FIELDS)
+        runs = A.gh_json(O_R, "run", "list", "--branch", "main", "--limit", "5", "--json", A.RUN_FIELDS, workflow_names=self.names)
         self.assertEqual([(r["workflowName"], r["displayTitle"]) for r in runs],
                          [("Identity takes", "Identity takes (convergence run 43111958761)"), ("Main", None)])
-        A.gh_json(O_R, "run", "list", "--branch", "main", "--limit", "5", "--json", A.RUN_FIELDS)
+        A.gh_json(O_R, "run", "list", "--branch", "main", "--limit", "5", "--json", A.RUN_FIELDS, workflow_names=self.names)
         self.assertEqual(sum("actions/workflows?" in c for c in self.calls()), 1, "the workflows' names are read once")
 
     def test_run_list_pages_past_a_hundred(self):
@@ -546,8 +546,8 @@ class ConditionalGetTest(GithubForgeTest):
         self.put("runs.json", [{"databaseId": 9, "status": "completed", "conclusion": "failure", "headBranch": "main",
                                 "workflowName": "Main", "workflowFile": "main.yml"}])
         args = ("run", "list", "--workflow", "main.yml", "--branch", "main", "--limit", "30", "--json", A.RUN_FIELDS)
-        first = A.gh_json(O_R, *args)
-        self.assertEqual(A.gh_json(O_R, *args), first)
+        first = A.gh_json(O_R, *args, workflow_names=self.names)
+        self.assertEqual(A.gh_json(O_R, *args, workflow_names=self.names), first)
         self.assertIn("If-None-Match: W/", self.calls()[-1], "the second list is conditional")
 
     def test_every_gh_process_is_tallied_by_its_caller_and_the_tally_printed_on_schedule(self):

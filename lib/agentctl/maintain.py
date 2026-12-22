@@ -6,7 +6,7 @@ from agentctl.notifier import notify
 from agentctl.launchd import launch_agents_dir
 from agentctl.beats import beat_age, write_beat
 from agentctl.machine import MachineProbe
-from agentctl.ports import InboxSink
+from agentctl.ports import InboxSink, RunsReader
 from agentctl.agewords import fmt_age
 from functools import partial
 from typing import Any, Callable
@@ -28,14 +28,15 @@ def _watchdog_watch(a: Any) -> None:
         print(f"== the watchdog last ran {fmt_age(wd) + ' ago' if wd else 'never'}: notified")
 
 
-def maintain_sections(inbox: InboxSink, looks: MainLooks) -> tuple[Callable[[Any, Any, MachineProbe], None], ...]:
-    """The pass's sections, in its order, the inbox writer bound in where a section tells the inbox."""
+def maintain_sections(inbox: InboxSink, looks: MainLooks, runs: RunsReader) -> tuple[Callable[[Any, Any, MachineProbe], None], ...]:
+    """The pass's sections, in its order, the inbox writer bound in where a section tells the inbox (the sweep's
+    throttles and CI reader in the sweep's)."""
     return (reap_section, logs_section, spotlight_section, partial(ios_section, inbox=inbox),
-            partial(sweep_section, looks=looks),
+            partial(sweep_section, looks=looks, runs=runs),
             partial(orphans_section, inbox=inbox), cache_section)
 
 
-def cmd_maintain(a: Any, store: Any, machine: MachineProbe, inbox: InboxSink, *, looks: MainLooks) -> int:
+def cmd_maintain(a: Any, store: Any, machine: MachineProbe, inbox: InboxSink, *, looks: MainLooks, runs: RunsReader) -> int:
     """THE reaper (the owner, 2026-10-27: one service, not three): launchd net.bitcashier.agentctl-maintain runs it every
     15 min. Each pass: the reap (`orphans --kill --safe`: dead owners, stray wait loops, stuck sbt servers, stale JVMs);
     once a day, at the first pass from 09:00 local, the sweep. --dry-run lists and kills nothing."""
@@ -44,7 +45,7 @@ def cmd_maintain(a: Any, store: Any, machine: MachineProbe, inbox: InboxSink, *,
     print(f"== agentctl maintain {ts()}{' (DRY RUN)' if a.dry_run else ''}")
     if not a.dry_run:
         _watchdog_watch(a)
-    for section in maintain_sections(inbox, looks=looks):
+    for section in maintain_sections(inbox, looks=looks, runs=runs):
         section(a, store, machine)
     return 0
 

@@ -598,7 +598,7 @@ class CleanupTest(Base):
         self.addCleanup(lambda: [setattr(A, n, f) for n, f in saved.items()])
         A.slug = lambda repo: f"org/{os.path.basename(repo)}"
         A.forge_branches = lambda o_r, prefix="": branches
-        A.gh_json = lambda o_r, *args: runs[args[args.index("--branch") + 1]]
+        A.gh_json = lambda o_r, *args, workflow_names=None: runs[args[args.index("--branch") + 1]]
         A.forge_branch_sha = lambda o_r, name: dict((n, s) for n, s, _ in branches)[name]
         A.forge_delete_branch = lambda o_r, name: deleted.append((o_r, name))
         rc, out = self.run_tool("cleanup", "--execute", "--repo", self.r.path, "--repo", other)

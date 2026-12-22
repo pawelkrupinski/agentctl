@@ -190,8 +190,9 @@ class ForgeRunListTest(unittest.TestCase):
                      "conclusion": rng.choice([None, "success"]), "status": "completed", "head_sha": "s"} for _ in range(n)]
             return rng.choice([{"workflow_runs": runs}, {"workflow_runs": runs}, None, {}])
         case.fake("api", api)
-        case.fake("forge_workflow_names", lambda rng, o_r: {1: "One", "p": "Pee"})
-        return ("o/r", args)
+        # the workflows' names: the process's WorkflowNames since, recorded under the module function's name they had
+        names = NS(of=case.recorded("forge_workflow_names", lambda rng, o_r: {1: "One", "p": "Pee"}))
+        return ("o/r", args, names)
 
     def test_forge_run_list(self):
         def run(A):

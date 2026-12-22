@@ -54,6 +54,12 @@ because the red tick asks the same unlanded shas every pass. Every `MainContainm
 down beside `link_reads` from the red tick, the gate cycle's branch reds, the store API's metrics, the W2 invariant (its
 InvariantInputs) and the sweep's orphan pass.
 
+`runs`' workflow names (2026-12-22, `forge.WorkflowNames`): the workflows page a run listing names its runs by (REST's
+`name` is a run's run-name), read at most every WORKFLOW_NAMES_TTL (600 s), was forge's module global `_workflow_names`. It
+is the process's CiRuns' own now: every listing asking `workflowName` goes through it (`CiRuns.main_runs`, `recent_main`,
+and `listed`, which the branch reds and the sweep's orphan pass list a branch's runs by, `runs` passed down from the
+handlers); `gh_json` refuses such a listing without one. The dispatch finder asks only the two fields it reads.
+
 `caches: Caches` (2026-11-28, lib/agentctl/caches.py) is where the process's memos are OWNED: one dict per concept, built
 by cli with the context and by a test with its own, so no module keeps a mutable `process_cache` of its own and no test
 sees another's memo. A function holding `ctx` unpacks `ctx.caches.<memo>` and hands the one dict on as a parameter to the
@@ -91,7 +97,7 @@ fall into six families, each with ONE way out, not a thread per global:
 Done by 2026-11-28 evening: families 1-4 for 37 names (67 -> 30 in the baseline's count). Left, each with why:
 the locators (6); the leaves reached from paths with no context, where a thread would cross 50-400 functions and the
 memo's owner is a design of its own -- the content-addressed git memos (`landedtwin`, `onmain`, `gating`,
-`generated`, `forge._workflow_names`: a commit-graph reader object, as `gitrepo.GitRepo`), the config files' mtime
+`generated`: a commit-graph reader object, as `gitrepo.GitRepo`), the config files' mtime
 memos (`repos`, `redrepos`, `configfile`: a config reader cli builds; dropping them repeats their "unreadable" line on
 every call), `allowedpaths`' said-once and `laptoprole.machine_id` (the machine probe's); the guard flags (5:
 `conditions._OPENING`, `storetoken._NO_VAULT`) and the token notes (`storetoken._token_missing`, read by the recovery
@@ -127,7 +133,7 @@ Left, with the decision each takes when its callers are visited:
 | memo | decision |
 |---|---|
 | `onmain._carried`, `gating._gating_rows` (the `(repo, sha)` rows), `gating._flow_files` / `flow_meta` | content-addressed: a pure memo (as above) once the function is split so the memo holds only the sha-keyed read; their other entries (`("api", o_r)`, `("names", o_r)`: a TTL; the single-slot `.clear()`) are not pure and stay with the commit-graph reader below |
-| `generated._generated_slugs`, `forge._workflow_names`, `repos._red_repos_cache`, `redrepos._families_cache`, `configfile` memos | config the process reads once (a repo's slug, the repos file, the config files, keyed by mtime): the honest home is a `Config` / repo-table reader object built once at cli; callers take it when visited. Not a pure memo: the file changes under the process (mtime key) and dropping the memo repeats the "unreadable" line on every call |
+| `generated._generated_slugs`, `repos._red_repos_cache`, `redrepos._families_cache`, `configfile` memos | config the process reads once (a repo's slug, the repos file, the config files, keyed by mtime): the honest home is a `Config` / repo-table reader object built once at cli; callers take it when visited. Not a pure memo: the file changes under the process (mtime key) and dropping the memo repeats the "unreadable" line on every call |
 | `allowedpaths._skipped_paths`, `laptoprole._laptop_role_seen`, `redepisode.episode_unread` | a "said once" / a result read back: `Caches` fields, once the call tree (`gate_red_units`, `queue_facts`: 18 test call sites, 40+ callers) takes the parameter |
 | `gov._gov_alive` | a clock-bound probe of the machine (a pid's start time): `MachineProbe`'s (`hostsleep._SLEEP_CACHE` went to the Context's `sleeps` instead, 2026-12-22: `machine` does not reach the red tick's lease ladder either) |
 | `clones._clone_lock_depth`, `leases._held_leases` | a guard (a thread's re-entrancy depth) and a registry of the leases a process holds: `lock_beat`'s three callers (the land watcher, the governor's wait, the remote check's beat) hold no list; the lease's creator passes it when they take it |

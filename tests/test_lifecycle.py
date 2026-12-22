@@ -36,7 +36,7 @@ class CloseAfterWatchTest(Base):
         A.process_cwds = lambda: {}
         self.main, self.conv = [], []
 
-        def gh_json(o_r, *args):
+        def gh_json(o_r, *args, workflow_names=None):  # the names reader (forge.WorkflowNames) is the real list's, unread here
             if args[:2] == ("run", "list"):
                 return list(self.main if args[args.index("--workflow") + 1] == "main.yml" else self.conv)
             if args[:2] == ("run", "view"):

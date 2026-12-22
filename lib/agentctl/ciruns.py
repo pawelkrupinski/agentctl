@@ -6,7 +6,7 @@ import re
 from typing import Any, Callable
 from agentctl.clock import epoch_now
 from agentctl.core import print_error
-from agentctl.forge import RUN_FIELDS, gh_json
+from agentctl.forge import RUN_FIELDS, WorkflowNames, gh_json
 from agentctl.ports import Job, Run
 
 
@@ -51,7 +51,8 @@ class CiRuns:
     - a run's jobs once every job completed (a decided run's jobs never change) -- one memo for what were
       _run_jobs_mem, notifyurl's _run_jobs and redretired's job reads (and what _no_verdict_mem and _report_only_mem
       kept of the same jobs);
-    - each repository's MainRuns.
+    - each repository's MainRuns;
+    - the repositories' workflows' names its listings name runs by (forge.WorkflowNames: read at most every 10 min).
     An unread answer raises (gh's error, NoToken): the caller decides what unread means for it. clear() forgets it all
     (the tests between cases: it is one of the process's caches)."""
 
@@ -61,6 +62,7 @@ class CiRuns:
         self._jobs: dict[tuple[str, str], list[Job]] = {}
         self._main: dict[str, MainRuns] = {}
         self._not_on_main_said: set[tuple[str, str]] = set()
+        self._names = WorkflowNames()
 
     def _now(self) -> float:
         return self._clock() if self._clock else epoch_now()
@@ -74,6 +76,7 @@ class CiRuns:
         self._jobs.clear()
         self._main.clear()
         self._not_on_main_said.clear()
+        self._names.clear()
 
     def main_runs(self, o_r: str, wfile: str, limit: int = 30, status: str | None = None,
                   fresh_for: float = 0) -> list[Run]:
@@ -88,7 +91,7 @@ class CiRuns:
         try:
             # listing: the newest `limit` of one workflow on main; each caller says how it reads a run left out
             runs = gh_json(o_r, "run", "list", "--workflow", wfile, "--branch", "main", *filters, "--limit", str(limit),
-                           "--json", RUN_FIELDS) or []
+                           "--json", RUN_FIELDS, workflow_names=self._names) or []
         except RuntimeError as e:
             if not WORKFLOW_NOT_ON_MAIN.search(str(e)):
                 raise
@@ -113,7 +116,14 @@ class CiRuns:
     def recent_main(self, o_r: str, limit: int) -> list[Run]:
         """Main's newest `limit` runs across every workflow, newest first."""
         # listing: the newest `limit` across workflows; each caller says how it reads a run left out
-        return gh_json(o_r, "run", "list", "--branch", "main", "--limit", str(limit), "--json", RUN_FIELDS) or []
+        return gh_json(o_r, "run", "list", "--branch", "main", "--limit", str(limit), "--json", RUN_FIELDS,
+                       workflow_names=self._names) or []
+
+    def listed(self, o_r: str, *filters: str, limit: int, fields: str = RUN_FIELDS) -> list[Run]:
+        """`gh run list <filters> --limit <limit> --json <fields>` as gh prints it (a branch's runs, a workflow's on a
+        ref), newest first: nothing of it is kept."""
+        # listing: the newest `limit` matching the filters; each caller says how it reads a run left out
+        return gh_json(o_r, "run", "list", *filters, "--limit", str(limit), "--json", fields, workflow_names=self._names)
 
     def run_jobs(self, o_r: str, rid: Any) -> list[Job]:
         """Run rid's jobs (its latest attempt's), kept once every job completed."""

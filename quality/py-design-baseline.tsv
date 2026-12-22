@@ -450,9 +450,6 @@ mixed	lib/agentctl/fixersessionrun.py:FixerSessionRun.watch	4
 mixed	lib/agentctl/fixertrust.py:trust_asks	6
 mixed	lib/agentctl/fixerworktree.py:dispatch_worktree	6
 mixed	lib/agentctl/fixreplay.py:run_fix_replays	4
-mixed	lib/agentctl/forge.py:forge_run_list	4
-mixed	lib/agentctl/forge.py:forge_workflow_names	4
-mixed	lib/agentctl/forge.py:gh_json	6
 mixed	lib/agentctl/forge.py:runner_queue	3
 mixed	lib/agentctl/forgeapi.py:forge_env	3
 mixed	lib/agentctl/forgeapi.py:gh_api_once	3
@@ -857,7 +854,6 @@ mixed	quality/tools.py:ensure	4
 mixed	quality/tools.py:relock	6
 state	lib/agentctl/clock.py	1
 state	lib/agentctl/core.py	1
-state	lib/agentctl/forge.py	1
 state	lib/agentctl/gating.py	3
 state	lib/agentctl/leases.py	1
 state	lib/agentctl/procrunner.py	1

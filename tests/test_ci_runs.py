@@ -29,7 +29,7 @@ class FakeGh:
     def __init__(self, runs=None, jobs=None):
         self.runs, self.jobs, self.calls = runs or {}, jobs or {}, []
 
-    def __call__(self, o_r, *args):
+    def __call__(self, o_r, *args, workflow_names=None):  # the names reader (forge.WorkflowNames) is the real list's, unread here
         self.calls.append((o_r,) + args)
         if args[:2] == ("run", "list"):
             wf = args[args.index("--workflow") + 1] if "--workflow" in args else None

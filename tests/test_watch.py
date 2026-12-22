@@ -28,7 +28,7 @@ class WatchTest(Base):
         self.main, self.conv, self.takes, self.jobs = [], [], None, {}
         self.listed = []
 
-        def gh_json(o_r, *args):
+        def gh_json(o_r, *args, workflow_names=None):  # the names reader (forge.WorkflowNames) is the real list's, unread here
             if args[:2] == ("run", "list"):
                 wfile = args[args.index("--workflow") + 1]
                 self.listed.append(wfile)
@@ -163,7 +163,7 @@ class WatchTest(Base):
         self.assertIn("WATCH STALLED: no change in Main run 70 in_progress", out)
 
     def test_api_failures_back_off_and_end_unknown_only_at_the_bound(self):
-        def broken(o_r, *args):
+        def broken(o_r, *args, workflow_names=None):
             raise RuntimeError("connection refused")
         A.gh_json = broken
         # ON A CLOCK THE SLEEPS MOVE (2026-11-19: with a 0.3 s real-time bound and no-op sleeps, how many reads fit
@@ -185,7 +185,7 @@ class WatchTest(Base):
         self.conv = [run(21, self.sha)]
         good = A.gh_json
 
-        def flaky(o_r, *args):
+        def flaky(o_r, *args, workflow_names=None):
             calls.append(args)
             if len(calls) <= 25:
                 raise RuntimeError("tunnel down")
@@ -197,7 +197,7 @@ class WatchTest(Base):
         self.assertIn("GitHub answers again", out)
 
     def test_no_token_ends_at_once_with_the_cause(self):
-        def no_token(o_r, *args):
+        def no_token(o_r, *args, workflow_names=None):
             raise A.NoToken("agentctl: could not read the movies AGENTCTL_STORE_TOKEN from the vault (locked)")
         A.gh_json = no_token
         rc, out = self.watch()

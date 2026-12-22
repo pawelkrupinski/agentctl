@@ -14,12 +14,14 @@ from agentctl.suitecmd import cmd_suite
 from agentctl.cleanuppass import cmd_cleanup
 from agentctl.sweepcmd import cmd_sweep
 from agentctl.caches import MainLooks
+from agentctl.ports import RunsReader
 
 
-def machine_handlers(store: Any, machine: MachineProbe, clock: Any, runner: ProcessRunner, looks: MainLooks) -> dict[str, Handler]:
-    """The commands of the machine family, by name, the store and machine probe bound in where a command reads them
-    (`maintain`, which tells the inbox too, is plain_handlers')."""
+def machine_handlers(store: Any, machine: MachineProbe, clock: Any, runner: ProcessRunner, looks: MainLooks,
+                     runs: RunsReader) -> dict[str, Handler]:
+    """The commands of the machine family, by name, the store, machine probe and CI reader bound in where a command
+    reads them (`maintain`, which tells the inbox too, is plain_handlers'; `sweep` lists branches' runs)."""
     return {"reap": lambda a: cmd_orphans(argparse.Namespace(kill=not a.dry_run, safe=True), machine),
             "orphans": lambda a: cmd_orphans(a, machine), "dispatch": partial(cmd_dispatch, clock=clock),
             **gov_handlers(machine), "suite": lambda a: cmd_suite(a, runner),
-            "cleanup": cmd_cleanup, "sweep": with_store(partial(cmd_sweep, machine=machine, looks=looks), store)}
+            "cleanup": cmd_cleanup, "sweep": with_store(partial(cmd_sweep, machine=machine, looks=looks, runs=runs), store)}

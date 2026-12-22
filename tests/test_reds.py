@@ -2080,10 +2080,10 @@ class AuditTest(RedsBase):
         saved = A.main_workflow_files, A.gh_json
         real = A.gh_json
 
-        def gh(o_r, *args):
+        def gh(o_r, *args, workflow_names=None):
             if "--workflow" in args and "nightly.yml" in args:
                 return [run(70, 5, "Nightly", "nightly.yml", self.sha, conclusion="failure")]
-            return real(o_r, *args)
+            return real(o_r, *args, workflow_names=workflow_names)
         A.main_workflow_files = lambda o_r: {"Nightly": "nightly.yml"}
         A.gh_json = gh
         case_context().runs.clear()

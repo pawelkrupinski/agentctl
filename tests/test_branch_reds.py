@@ -356,7 +356,7 @@ class OrphanBranchRedTest(BranchBase):
         ids = {self.b65: 3548, self.b70: 3553}
         out = []
         A.orphan_branches(self.r.path, MOVIES, False, out, self.store,
-                          lambda b: [dict(brun(ids.get(b, 1), 1, self.sha, b, wf=IDRUN, wfile=IDRUN_FILE))], looks=case_context().caches.main_looks)
+                          lambda b: [dict(brun(ids.get(b, 1), 1, self.sha, b, wf=IDRUN, wfile=IDRUN_FILE))], looks=case_context().caches.main_looks, ci_runs=case_context().runs)
         self.assertEqual(deleted, [self.b65], out)
         self.assertTrue(any("its red closed as an orphan" in l for l in out), out)
 
@@ -380,12 +380,12 @@ class SweepOrphansTest(BranchBase):
             st = "in_progress" if b.endswith("-3") else "completed"
             return [dict(brun(90, 1, self.sha, b), status=st)]
         out = []
-        found = A.orphan_branches(self.r.path, MOVIES, False, out, A.CurrentStore(A.process_store), runs_for, looks=case_context().caches.main_looks)
+        found = A.orphan_branches(self.r.path, MOVIES, False, out, A.CurrentStore(A.process_store), runs_for, looks=case_context().caches.main_looks, ci_runs=case_context().runs)
         self.assertEqual(deleted, ["measure/pawel/aaaaaaaaa-1"])
         self.assertEqual(sorted(found), ["check/20261027-1-movies-wt-gone-1", "measure/pawel/aaaaaaaaa-1"])
         self.assertTrue(any("check/20261027-1-movies-wt-gone-1" in l and "listed, kept" in l for l in out), out)
         out2, deleted[:] = [], []
-        A.orphan_branches(self.r.path, MOVIES, True, out2, A.CurrentStore(A.process_store), runs_for, looks=case_context().caches.main_looks)
+        A.orphan_branches(self.r.path, MOVIES, True, out2, A.CurrentStore(A.process_store), runs_for, looks=case_context().caches.main_looks, ci_runs=case_context().runs)
         self.assertEqual(deleted, [])
         self.assertTrue(any(l.startswith("  would delete OWNER GONE branch measure/pawel/aaaaaaaaa-1") for l in out2), out2)
 

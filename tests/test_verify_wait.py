@@ -59,7 +59,7 @@ class VerifyWaitBase(unittest.TestCase):
         case_context().runs.clear()
         self.addCleanup(case_context().runs.clear)
 
-    def fake_gh(self, o_r, *args):  # GitHub's run list (the seam): the runs this test put there
+    def fake_gh(self, o_r, *args, workflow_names=None):  # GitHub's run list (the seam): the runs this test put there
         assert args[:2] == ("run", "list"), args
         return list(self.runs)
 

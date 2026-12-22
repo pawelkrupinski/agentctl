@@ -114,6 +114,7 @@ class Case:
             if k.get("runs") is case_context().runs:  # the CI reader a function takes as `runs` once took as `ctx`
                 del k["runs"]
             k.pop("ci_runs", None)  # the same reader, where `runs` is a listing (landwatchlook.pick_convergence_run)
+            k.pop("workflow_names", None)  # the workflows' names a run listing names runs by: forge's module global when recorded, CiRuns' own since
             for reader in NEW_READER_KWARGS.get(name, ()):
                 k.pop(reader, None)
             if name in NEW_CLOCK_KWARG:  # the clock these took from `ctx` and now take by name

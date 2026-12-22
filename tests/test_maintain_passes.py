@@ -36,6 +36,7 @@ def run(module, script):
         def fake(*a, **k):
             k.pop("inbox", None)  # the inbox writer a call takes is no call data (it was process-wide when recorded)
             k.pop("looks", None)  # nor the on-main check's throttles (onmain's module globals when recorded)
+            k.pop("runs", None)  # nor the process's CI reader (the sweep read runs through gh_json when recorded)
             a = tuple("M" if isinstance(getattr(x, "__self__", x), A.MachineProbe) else x for x in a)  # the machine, or its method
             log.append(f"{name} {a} {sorted(k.items())}")
             if isinstance(ret, BaseException):
@@ -64,7 +65,7 @@ def run(module, script):
                     stack.enter_context(mock.patch.object(home, name, fake))
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
-            rc = module.cmd_maintain(argparse.Namespace(dry_run=script.get("dry", False), sweep=script.get("force", False)), "ST", A.FixedMachine(), inbox=case_context().inbox, looks=case_context().caches.main_looks)
+            rc = module.cmd_maintain(argparse.Namespace(dry_run=script.get("dry", False), sweep=script.get("force", False)), "ST", A.FixedMachine(), inbox=case_context().inbox, looks=case_context().caches.main_looks, runs=case_context().runs)
         return rc, out.getvalue(), log
 
 

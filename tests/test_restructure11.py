@@ -365,7 +365,7 @@ class OrphanBranchesTest(unittest.TestCase):
     def test_orphan_branches(self):
         def run(A):
             def go(repo, o_r, dry, out, store, rf):
-                return A.orphan_branches(repo, o_r, dry, out, store, rf, looks=case_context().caches.main_looks), out
+                return A.orphan_branches(repo, o_r, dry, out, store, rf, looks=case_context().caches.main_looks, ci_runs=case_context().runs), out
             return go
         check(self, "orphan_branches", self.build, run, 5000)
 

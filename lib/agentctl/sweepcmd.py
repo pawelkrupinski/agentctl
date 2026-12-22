@@ -14,6 +14,7 @@ import io
 from agentctl.maint import cmd_orphans
 from agentctl.cleanup import sweep_repo
 from agentctl.caches import MainLooks
+from agentctl.ports import RunsReader
 
 
 # ---------------------------------------------------------------- the lifecycle closes itself
@@ -33,14 +34,14 @@ def sweep_dir():
 SWEEP_REPOS = [os.path.join(HOME, "projects", "movies")]
 
 
-def cmd_sweep(a, store, machine, *, looks: MainLooks):
+def cmd_sweep(a, store, machine, *, looks: MainLooks, runs: RunsReader):
     repos = [os.path.abspath(os.path.expanduser(r)) for r in (a.repo or SWEEP_REPOS)]
     out = [f"agentctl sweep {ts()}{' (DRY RUN)' if a.dry_run else ''}: unmerged and idle > {a.idle_days} d is listed, "
            "never deleted; remote branches proven merged into main are deleted (standing OK)"]
     rc = 0
     for repo in repos:
         try:
-            sweep_repo(repo, a.idle_days, a.dry_run, out, store, looks=looks)
+            sweep_repo(repo, a.idle_days, a.dry_run, out, store, looks=looks, runs=runs)
         except RuntimeError as e:
             out.append(f"== {os.path.basename(repo)}: {e}")
             rc = 1

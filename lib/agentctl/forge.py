@@ -13,7 +13,7 @@ from agentctl.statefile import read_record
 from agentctl.clock import epoch_now
 from agentctl.timefmt import iso_epoch, parse_time
 from agentctl.storeknobs import knob_runners_page_cache
-from agentctl.core import HOME, print_error, process_cache
+from agentctl.core import HOME, print_error
 from agentctl.ghtally import gh_tally_shape
 from agentctl.netretry import net_run
 from agentctl.forgeapi import ForgeHTTPError, GH_CLI, forge_commit_time, gh_api_once, api, forge_env
@@ -99,26 +99,43 @@ def _run_list_options(args: Any) -> Any:
 # name with no history (issues 20261111T121954, 20261111T182427, 20261112T011344). gh names a run by its workflow; so
 # does this, from the repo's workflows page (a conditional GET, read again at most every WORKFLOW_NAMES_TTL s).
 WORKFLOW_NAMES_TTL = 600
-_workflow_names = process_cache({})
 
 
 def _workflow_name_index(flows: Any) -> Any:
     return {k: w["name"] for w in flows if w.get("name") for k in (w.get("id"), w.get("path")) if k}
 
 
-def forge_workflow_names(o_r: str) -> dict[int | str, str]:
-    """{workflow id: name, workflow path: name} of o_r's workflows; {} when the page cannot be read (a run then keeps
-    REST's own `name`)."""
-    at, names = _workflow_names.get(o_r, (0.0, None))
-    if names is None or epoch_now() - at >= WORKFLOW_NAMES_TTL:
-        try:
-            flows = (api(o_r, "GET", "actions/workflows", {"per_page": 100}) or {}).get("workflows") or []
-            names = _workflow_name_index(flows)
-        except (Exception, SystemExit) as e:
-            print_error(f"forge: could not read {o_r}'s workflows ({str(e)[:120]}): runs keep their run-names")
-            names = names or {}
-        _workflow_names[o_r] = (epoch_now(), names)
-    return names
+def read_workflow_names(o_r: str, kept: dict[int | str, str]) -> dict[int | str, str]:
+    """o_r's workflows page as {workflow id: name, workflow path: name}; `kept` when it cannot be read (said)."""
+    try:
+        flows = (api(o_r, "GET", "actions/workflows", {"per_page": 100}) or {}).get("workflows") or []
+        return _workflow_name_index(flows)
+    except (Exception, SystemExit) as e:
+        print_error(f"forge: could not read {o_r}'s workflows ({str(e)[:120]}): runs keep their run-names")
+        return kept
+
+
+class WorkflowNames:
+    """The repositories' workflows' names a run listing names its runs by, each read again at most every
+    WORKFLOW_NAMES_TTL s: OWNED by the process's one reader of CI runs (ciruns.CiRuns, which cli builds), never a module
+    global -- the gate lists runs every 45 s, and the workflows page is one more request each time."""
+
+    def __init__(self) -> None:
+        self._read: dict[str, tuple[float, dict[int | str, str]]] = {}  # o/r -> (when read, {workflow id or path: name})
+
+    def of(self, o_r: str) -> dict[int | str, str]:
+        """{workflow id: name, workflow path: name} of o_r's workflows: read again once WORKFLOW_NAMES_TTL s passed since
+        the last read; the names last read when the page cannot be read ({} before any: a run then keeps REST's own
+        `name`)."""
+        now = epoch_now()
+        at, names = self._read.get(o_r, (0.0, None))
+        if names is not None and now - at < WORKFLOW_NAMES_TTL:
+            return names
+        self._read[o_r] = (now, read_workflow_names(o_r, names or {}))
+        return self._read[o_r][1]
+
+    def clear(self) -> None:
+        self._read.clear()
 
 
 def _run_list_page(o_r: Any, path: str, opts: Any, params: dict[str, Any]) -> list[Any]:
@@ -162,15 +179,19 @@ def _run_list_shaped(r: Any, fields: list[str], names: Any) -> Any:
     return out
 
 
-def forge_run_list(o_r: str, args: Sequence[str]) -> "RunList | None":
+def forge_run_list(o_r: str, args: Sequence[str], workflow_names: WorkflowNames | None) -> "RunList | None":
     """`gh run list ...` (args from `run`), as gh prints it with --json, read through api(): None when it is not one
-    this answers (gh is asked instead). A workflow file not on the default branch raises gh's own words for it."""
+    this answers (gh is asked instead). A workflow file not on the default branch raises gh's own words for it. A
+    listing asking workflowName names its runs by workflow_names (the process's, CiRuns'): one asked without them is a
+    caller's mistake, refused."""
     opts = _run_list_options(args)
     if opts is None:
         return None
-    runs, complete = _run_list_pages(o_r, opts)
     fields = opts["json"].split(",")
-    names = forge_workflow_names(o_r) if "workflowName" in fields else {}
+    if "workflowName" in fields and workflow_names is None:
+        raise TypeError("a run list asking workflowName names its runs by the process's WorkflowNames (CiRuns.listed)")
+    runs, complete = _run_list_pages(o_r, opts)
+    names = workflow_names.of(o_r) if workflow_names is not None and "workflowName" in fields else {}
     out = RunList(_run_list_shaped(r, fields, names) for r in runs[:opts["limit"]])
     out.complete = complete
     return out
@@ -285,10 +306,11 @@ def forge_delete_branch(o_r: str, name: str) -> None:
     api(o_r, "DELETE", f"git/refs/heads/{urllib.parse.quote(name, safe='/')}")
 
 
-def gh_json(o_r: str, *args: str) -> Any:
+def gh_json(o_r: str, *args: str, workflow_names: WorkflowNames | None = None) -> Any:
     """A JSON read through gh (lib/agentctl/forge.py). A `run list` is answered from the REST API with conditional
-    GETs instead (forge_run_list), when it can be, and so is a bare `api repos/<o_r>/...` read."""
-    listed = forge_run_list(o_r, args) if args[:2] == ("run", "list") else None
+    GETs instead (forge_run_list, its runs named by workflow_names), when it can be, and so is a bare
+    `api repos/<o_r>/...` read."""
+    listed = forge_run_list(o_r, args, workflow_names) if args[:2] == ("run", "list") else None
     if listed is not None:
         return listed
     # A bare `gh api repos/<o_r>/...` read is a GET: through api()'s conditional GET, free (304) when unchanged

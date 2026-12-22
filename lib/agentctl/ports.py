@@ -151,7 +151,7 @@ class RedStore(ItemStore, MetaOffers, LeaseListing, LeaseRows, Protocol):
 
 class RunsReader(Protocol):
     """What a reader of CI runs takes of the one reader (ciruns.CiRuns): a workflow's runs on main, what was last
-    listed, main's newest runs, a run's jobs and a repository's listed runs."""
+    listed, main's newest runs, a filtered listing, a run's jobs and a repository's listed runs."""
 
     def main_runs(self, o_r: str, wfile: str, limit: int = 30, status: str | None = None,
                   fresh_for: float = 0) -> list[Run]: ...
@@ -159,6 +159,8 @@ class RunsReader(Protocol):
     def last_listed(self, o_r: str, wfile: str, limit: int = 30, status: str | None = None) -> list[Run] | None: ...
 
     def recent_main(self, o_r: str, limit: int) -> list[Run]: ...
+
+    def listed(self, o_r: str, *filters: str, limit: int, fields: str = ...) -> list[Run]: ...
 
     def run_jobs(self, o_r: str, rid: Any) -> list[Job]: ...
 

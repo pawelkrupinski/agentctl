@@ -12,7 +12,7 @@ from agentctl.tickknobs import knob_dispatch_find, knob_dispatch_find_poll
 from agentctl.core import print_error
 from agentctl.paths import dispatches_dir
 from agentctl.forgeapi import forge_env
-from agentctl.forge import RUN_FIELDS, forge_argv, gh_json
+from agentctl.forge import forge_argv, gh_json
 from agentctl.dispatchrecords import dispatch_key, record_dispatch, save_dispatch
 from agentctl.runowners import owner_text
 
@@ -43,8 +43,10 @@ def dispatched_run_id(o_r: str, a: Any, t0: Any) -> Any:
     """The newest run of a.workflow on a.ref created since t0, or None once DISPATCH_FIND polls found none yet."""
     for _ in range(int(knob_dispatch_find())):
         try:
-            # listing: the run just dispatched, created since t0; not listed yet is retried (DISPATCH_FIND), never 'none'
-            runs = gh_json(o_r, "run", "list", "--workflow", a.workflow, "--branch", a.ref, "--limit", "5", "--json", RUN_FIELDS)
+            # listing: the run just dispatched, created since t0; not listed yet is retried (DISPATCH_FIND), never 'none'.
+            # The two fields it reads: no workflowName, so no workflows page read to name the runs
+            runs = gh_json(o_r, "run", "list", "--workflow", a.workflow, "--branch", a.ref, "--limit", "5", "--json",
+                           "databaseId,createdAt")
             fresh = [x for x in runs if str(x.get("createdAt", "")) >= t0.strftime("%Y-%m-%dT%H:%M:%SZ")]
             if fresh:
                 return max(x["databaseId"] for x in fresh)
