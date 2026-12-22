@@ -511,7 +511,6 @@ mixed	lib/agentctl/govusage.py:gov_usage	7
 mixed	lib/agentctl/govwait.py:GovWait.check_timeout	3
 mixed	lib/agentctl/govwait.py:GovWait.run	6
 mixed	lib/agentctl/govwaiters.py:gov_waiter_alive	5
-mixed	lib/agentctl/govwaiters.py:gov_waiters	3
 mixed	lib/agentctl/govwaiters.py:live_waiter	5
 mixed	lib/agentctl/hostsleep.py:_sleep_log_text	3
 mixed	lib/agentctl/hostsleep.py:keep_awake	3
@@ -646,7 +645,6 @@ mixed	lib/agentctl/procs.py:process_alive	4
 mixed	lib/agentctl/procs.py:safe_cwd	3
 mixed	lib/agentctl/procwatch.py:_process_finding	4
 mixed	lib/agentctl/procwatch.py:inv_wp	4
-mixed	lib/agentctl/procwatch.py:inv_wt	8
 mixed	lib/agentctl/procwatch.py:process_watch	5
 mixed	lib/agentctl/procwatch.py:vm_memory_kb	5
 mixed	lib/agentctl/queue.py:hook_mode_selections	5
