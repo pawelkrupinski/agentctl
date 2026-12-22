@@ -1,9 +1,11 @@
 # agentctl, part `landloop`: `agentctl land`'s rounds and their loop
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
+import argparse
 from typing import Any, Callable
 from agentctl.core import print_error, remote
-from agentctl.ports import InboxSink
+from agentctl.machine import MachineProbe
+from agentctl.ports import InboxSink, ItemStore, LandShell, RunsReader, TimeSource
 from agentctl.land import land_lock
 from agentctl.landverdict import PUSH_AGAIN
 from agentctl.landpushstep import land_push
@@ -13,7 +15,7 @@ from agentctl.landdryprecheck import precheck
 from agentctl.landpatterns import LAND_PRECHECK_ROUNDS, LAND_RETRIES
 
 
-def land_rounds(repo: str, a: Any, clock: Any, store: Any, landing_step: Callable[[Callable[..., Any]], Any]) -> Any:
+def land_rounds(repo: str, a: argparse.Namespace, clock: TimeSource, store: ItemStore, landing_step: Callable[[Callable[..., int | str | None]], int | str | None]) -> int | str | None:
     """The direct land's rounds: the long checks outside the landing lock (precheck), then the push under it
     (land_loop); checked again when main moved in between. `landing_step(step)` runs one of them over this land's
     arguments (landworktree.land_in_worktree). Returns land's exit code (1, with NOT LANDED printed, when the lock timed
@@ -39,7 +41,8 @@ def land_rounds(repo: str, a: Any, clock: Any, store: Any, landing_step: Callabl
     return rc
 
 
-def land_loop(repo, main_ref, sh, log_path, a, clock, store, *, fix_replay_proofs, machine, missing_row_said, never_green_at, production, retired, runs, tick_facts, inbox: InboxSink):
+def land_loop(repo: str, main_ref: str, sh: LandShell, log_path: str, a: argparse.Namespace, clock: TimeSource, store: ItemStore, *,
+              fix_replay_proofs: dict[Any, Any], machine: MachineProbe, missing_row_said: set[str], never_green_at: dict[Any, Any], production: dict[str, bool], retired: dict[Any, Any], runs: RunsReader, tick_facts: dict[str, Any], inbox: InboxSink) -> int | str | None:
     for attempt in range(LAND_RETRIES + 1):
         rc, head, reds = land_synced(repo, main_ref, sh, a, clock, store, log_path, fix_replay_proofs=fix_replay_proofs, missing_row_said=missing_row_said, production=production, runs=runs, tick_facts=tick_facts, inbox=inbox)
         if rc is not None:

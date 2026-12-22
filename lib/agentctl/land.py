@@ -6,7 +6,7 @@ import re
 import contextlib
 import json
 from typing import Any, Generator
-from agentctl.clock import Clock
+from agentctl.ports import TimeSource
 from agentctl.queueknobs import (
     knob_land_lease_max, knob_land_lease_ttl, knob_land_lock_timeout, knob_land_wait_report_min)
 from agentctl.core import git, print_error
@@ -32,7 +32,7 @@ def land_lease_hold(repo: str, store: Any) -> LeaseHold:
 
 
 @contextlib.contextmanager
-def land_lock(repo: str, clock: Clock, store: Any) -> Generator[bool, None, None]:
+def land_lock(repo: str, clock: TimeSource, store: Any) -> Generator[bool, None, None]:
     """Hold the repository's landing lease, waiting for it (LAND_LOCK_TIMEOUT s at most) with a line saying who holds
     it and doing what, repeated every LAND_WAIT_REPORT_MIN minutes. Yields True when held, False when the wait timed
     out."""
@@ -56,7 +56,7 @@ def land_lock_if_free(repo: str, store: Any) -> Generator[bool, None, None]:
         yield True
 
 
-def waited_for_lease(h: LeaseHold, clock: Clock) -> bool:
+def waited_for_lease(h: LeaseHold, clock: TimeSource) -> bool:
     """Wait for the held lease h, saying who holds it; True once acquired, False after LAND_LOCK_TIMEOUT s."""
     def said(r: dict[str, Any]) -> str:
         meta = json.loads(r.get("meta") or "{}")

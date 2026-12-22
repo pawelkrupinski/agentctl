@@ -5,16 +5,14 @@ import argparse
 import glob
 import os
 from typing import Any, Callable
-from agentctl.clock import Clock
 from agentctl.statemachines import StaleVersion, update_fresh
 from agentctl.core import git, print_error
 from agentctl.paths import scratch, state_root
 from agentctl.hookoutput import precheck_reason
-from agentctl.ciruns import CiRuns
 from agentctl.landrun import run_watched
 from agentctl.queuefollow import FAST_PRECHECK, FAST_PRECHECK_BOUND, note_precheck
 from agentctl.queuecommand import queue_command
-from agentctl.ports import InboxSink
+from agentctl.ports import InboxSink, ItemStore, RunsReader, TimeSource
 
 
 LOG_KEEP = 50  # the newest precheck logs kept under <state root>/land-precheck
@@ -47,7 +45,7 @@ def keep_log(eid: str, out: str) -> str | None:
     return path
 
 
-def _kept(a: Any, out: str | None, clock: Clock, record: Callable[[str, str, float, str], Any] | None) -> str | None:
+def _kept(a: argparse.Namespace, out: str | None, clock: TimeSource, record: Callable[[str, str, float, str], Any] | None) -> str | None:
     """The precheck's output kept durably (keep_log), and its steps recorded as check statistics (`record`: entry, output,
     end, head -- checkcmd.precheck_recorder) when one is wired: the record outlives the log's prune."""
     if record is not None:
@@ -55,7 +53,7 @@ def _kept(a: Any, out: str | None, clock: Clock, record: Callable[[str, str, flo
     return keep_log(a.entry, out or "")
 
 
-def _inbox_failure_noted(a: Any, store: Any, why: str) -> None:
+def _inbox_failure_noted(a: argparse.Namespace, store: ItemStore, why: str) -> None:
     """The failed inbox write on the change's item (`precheck.inbox_error`); never fatal. A compare-and-set over the
     client's own calls (the laptop's store is RemoteStore: merge_item is the server's alone), read again when the item
     moved meanwhile."""
@@ -68,7 +66,7 @@ def _inbox_failure_noted(a: Any, store: Any, why: str) -> None:
         print_error(f"the inbox failure of {a.entry} could not be noted on its item ({e})")
 
 
-def _refusal_told(a: Any, verdict: Any, lines: Any, store: Any, clock: Clock, *, inbox: InboxSink) -> Any:
+def _refusal_told(a: argparse.Namespace, verdict: str, lines: list[str], store: ItemStore, clock: TimeSource, *, inbox: InboxSink) -> int:
     """Tell the change's author the precheck's verdict (inbox and stdout); exit code 1. A failing inbox write is retried,
     then said on stderr and on the change's item: the verdict is on stdout and recorded either way."""
     why = ""
@@ -88,7 +86,7 @@ def _refusal_told(a: Any, verdict: Any, lines: Any, store: Any, clock: Clock, *,
     return 1
 
 
-def _cancel_refused(a: Any, store: Any, lines: Any, last: Any, log: str | None, *, clock: Clock, missing_row_said: set[str], runs: CiRuns, inbox: InboxSink) -> Any:
+def _cancel_refused(a: argparse.Namespace, store: ItemStore, lines: list[str], last: str, log: str | None, *, clock: TimeSource, missing_row_said: set[str], runs: RunsReader, inbox: InboxSink) -> int:
     """The precheck refused change a.entry (`last`: its closing line): cancel it and tell its author. Exit code 1 when
     the verdict is NOT LANDED or the cancel failed, 0 when the change was decided already."""
     where = f" (log: {log})" if log else ""
@@ -112,7 +110,8 @@ def _cancel_refused(a: Any, store: Any, lines: Any, last: Any, log: str | None, 
     return _refusal_told(a, verdict, lines, store, clock, inbox=inbox)
 
 
-def cmd_land_precheck(a, store, *, clock, missing_row_said, runs, inbox: InboxSink, record: Callable[[str, str, float, str], Any] | None = None):
+def cmd_land_precheck(a: argparse.Namespace, store: ItemStore, *, clock: TimeSource, missing_row_said: set[str], runs: RunsReader, inbox: InboxSink,
+                      record: Callable[[str, str, float, str], Any] | None = None) -> int:
     """The detached half of start_fast_precheck: run the repo's precheck, and on a refusal cancel the queued change."""
     # Its own process group, ended WHOLE at the bound (review 2026-11-07: subprocess.run killed only the script, so what
     # it started -- sbt, a test JVM -- lived on, and kept the output pipe, and so this wait, open): run_watched.
@@ -136,7 +135,7 @@ def cmd_land_precheck(a, store, *, clock, missing_row_said, runs, inbox: InboxSi
     return _cancel_refused(a, store, lines, last, log, clock=clock, missing_row_said=missing_row_said, runs=runs, inbox=inbox)
 
 
-def foreground_precheck(repo, main_ref, head, eid, a, store, *, clock, missing_row_said, runs, inbox: InboxSink):
+def foreground_precheck(repo: str, main_ref: str, head: str, eid: str, a: argparse.Namespace, store: ItemStore, *, clock: TimeSource, missing_row_said: set[str], runs: RunsReader, inbox: InboxSink) -> int:
     """The fast precheck of queued change eid in THIS process (a land that waits for its verdict): 1 when it refused
     (its NOT LANDED or PRECHECK REFUSED line the last printed), else 0."""
     if not getattr(a, "no_fast_precheck", False) and os.access(os.path.join(repo, FAST_PRECHECK), os.X_OK):

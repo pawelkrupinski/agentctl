@@ -8,11 +8,10 @@ from agentctl.redgate import red_observe_gate
 from agentctl.redseen import red_observe
 from agentctl.redtickstage import tick_stage
 from agentctl.redearlyread import early_observed
-from agentctl.clock import Clock
-from agentctl.ciruns import CiRuns
+from agentctl.ports import RunsReader, TimeSource
 
 
-def tick_observation(store: Any, o_r: Any, repo: Any, snap: Any, t: Any, primary: Any, early: Any, *, clock: Clock, missing_row_said: set[str], never_green_at: dict[Any, Any], runs: CiRuns) -> Any:
+def tick_observation(store: Any, o_r: Any, repo: Any, snap: Any, t: Any, primary: Any, early: Any, *, clock: TimeSource, missing_row_said: set[str], never_green_at: dict[Any, Any], runs: RunsReader) -> Any:
     """(observed reds or None for an unread gate, the untracked ones): the gate observed, early reds added
     (redearly.py), and A CHECK NEVER GREEN ON MAIN set apart as untracked (reduntracked.py: listed for red status -v)."""
     obs = None

@@ -3,6 +3,7 @@
 
 import enum
 from contextlib import AbstractContextManager
+import subprocess
 from typing import Any, Callable, Collection, Protocol, Sequence
 
 Run = dict[str, Any]  # a workflow run as gh lists it (RUN_FIELDS)
@@ -25,6 +26,12 @@ class TimeSource(Protocol):
     def monotonic(self) -> float: ...
 
     def sleep(self, secs: float) -> None: ...
+
+
+class LandShell(Protocol):
+    """The land's command runner over its worktree (landworktree's `sh`): one command's arguments, its finished process."""
+
+    def __call__(self, *args: str) -> "subprocess.CompletedProcess[str]": ...
 
 
 class ListedRuns(Protocol):

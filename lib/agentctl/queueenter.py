@@ -8,10 +8,13 @@ from agentctl.landsync import sync
 from agentctl.landsubmit import submit_or_queue
 from agentctl.queuefollow import await_queued, start_fast_precheck
 from agentctl.landprecheck import foreground_precheck
-from agentctl.ports import InboxSink
+import argparse
+from typing import Any
+from agentctl.ports import InboxSink, ItemStore, LandShell, RunsReader, TimeSource
 
 
-def enqueue(repo, main_ref, sh, a, clock, store, *, fix_replay_proofs, missing_row_said, runs, inbox: InboxSink):
+def enqueue(repo: str, main_ref: str, sh: LandShell, a: argparse.Namespace, clock: TimeSource, store: ItemStore, *, fix_replay_proofs: dict[Any, Any],
+            missing_row_said: set[str], runs: RunsReader, inbox: InboxSink) -> int:
     """Rebase, squash guard, then the change becomes a queued entry: prints QUEUED and starts the processor. A red
     fixer's land then waits for the verdict (fixer_land)."""
     rc, head = sync(repo, main_ref, sh, clock, store, a, fix_replay_proofs)
@@ -23,7 +26,7 @@ def enqueue(repo, main_ref, sh, a, clock, store, *, fix_replay_proofs, missing_r
     waits = fixer or bool(getattr(a, "until_done", False))  # this land waits for the verdict itself
     a.queued_id = None
 
-    def after_queued(eid):
+    def after_queued(eid: str) -> None:
         a.queued_id = eid
         if not waits:  # one that waits runs it in the foreground (fixer_land, land_until_done)
             start_fast_precheck(repo, main_ref, head, eid, a)
@@ -36,7 +39,8 @@ def enqueue(repo, main_ref, sh, a, clock, store, *, fix_replay_proofs, missing_r
     return fixer_land(repo, main_ref, head, a.queued_id, a, clock, store, missing_row_said=missing_row_said, runs=runs, inbox=inbox)
 
 
-def fixer_land(repo, main_ref, head, eid, a, clock, store, *, missing_row_said, runs, inbox: InboxSink):
+def fixer_land(repo: str, main_ref: str, head: str, eid: str, a: argparse.Namespace, clock: TimeSource, store: ItemStore, *, missing_row_said: set[str],
+               runs: RunsReader, inbox: InboxSink) -> int:
     if foreground_precheck(repo, main_ref, head, eid, a, store, clock=clock, missing_row_said=missing_row_said, runs=runs, inbox=inbox) == 1:
         return 1
     return await_queued(eid, clock, store)

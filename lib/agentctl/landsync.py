@@ -2,6 +2,7 @@
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
 import os
+from argparse import Namespace
 from typing import Any
 from agentctl.queueknobs import knob_max_foreign
 from agentctl.core import NO_SIGN, git, print_error, remote
@@ -12,9 +13,10 @@ from agentctl.generated import droppable_rule
 from agentctl.landsteps import LAND_BEFORE_QUEUE, fix_replay_blocks, land_before_queue
 from agentctl.landrefusal import landing_refusal
 from agentctl.prepushcheck import check_range
+from agentctl.ports import ItemStore, LandShell, TimeSource
 
 
-def rebase_in_progress(repo):
+def rebase_in_progress(repo: str) -> str | None:
     """The worktree's rebase-merge / rebase-apply directory when a rebase is in progress there, else None."""
     for name in ("rebase-merge", "rebase-apply"):
         p = git(repo, "rev-parse", "--path-format=absolute", "--git-path", name, check=False).stdout.strip()
@@ -28,7 +30,7 @@ def rebase_in_progress(repo):
 # the next land's `rebase --abort` reset the branch to the pre-rebase commit, dropping them). A land that finds a rebase
 # already in progress refuses -- it is the agent's to finish or abort, never land's to discard -- and a rebase land
 # started is aborted on whatever path land leaves it unfinished.
-def sync(repo, main_ref, sh, clock, store, a, proofs):
+def sync(repo: str, main_ref: str, sh: LandShell, clock: TimeSource, store: ItemStore, a: Namespace, proofs: dict[Any, Any]) -> tuple[int | None, str | None]:
     """sync_onto_main (land's --release-hold is a's), never leaving a rebase it started in progress; refused when one is in
     progress already."""
     pending = rebase_in_progress(repo)
@@ -41,7 +43,7 @@ def sync(repo, main_ref, sh, clock, store, a, proofs):
         return sync_onto_main(repo, main_ref, sh, clock, store, proofs, getattr(a, "release_hold", False))
 
 
-def fetch_for_land(sh: Any, clock: Any) -> Any:
+def fetch_for_land(sh: LandShell, clock: TimeSource) -> str | None:
     """Fetch origin/main: None, or the NOT LANDED line of a fetch that failed twice (a tunnel restart is seconds long:
     one more try after 15 s)."""
     r = sh("git", "fetch", "--quiet", remote(), "main")
@@ -54,7 +56,7 @@ def fetch_for_land(sh: Any, clock: Any) -> Any:
     return None
 
 
-def rebase_command(repo: Any) -> list[str]:
+def rebase_command(repo: str) -> list[str]:
     """The rebase onto origin/main, leaving out the commits the repo's own step wrote (generated.py THE STEP'S OWN COMMIT
     IS NEVER THE CHANGE'S): its land-before-queue step writes them again on the new base, so a stale or conflicting one
     of an earlier land never refuses this one. A todo list edit by sed: no editor is opened."""
@@ -69,7 +71,7 @@ def rebase_command(repo: Any) -> list[str]:
     return ["-c", f"sequence.editor={drop}", "-c", "core.abbrev=40", *NO_SIGN, "rebase", "-i", "--quiet", main]
 
 
-def rebase_onto_main(repo: Any, sh: Any) -> Any:
+def rebase_onto_main(repo: str, sh: LandShell) -> str | None:
     """Rebase onto origin/main: None, or the NOT LANDED line of one that failed (aborted: none is left in progress).
     agentctl's own rewrites never sign (issue 20261115T112749-d27361): main's commits are unsigned, and a global
     commit.gpgsign=true with an empty ssh-agent (an unattended fixer) failed every rebase behind main."""
@@ -89,7 +91,7 @@ def rebase_onto_main(repo: Any, sh: Any) -> Any:
     return f"NOT LANDED: rebase onto {remote()}/main failed (no conflict): {r.stderr.strip()[:300]}"
 
 
-def sync_onto_main(repo, main_ref, sh, clock, store, proofs, release_hold=False):
+def sync_onto_main(repo: str, main_ref: str, sh: LandShell, clock: TimeSource, store: ItemStore, proofs: dict[Any, Any], release_hold: bool = False) -> tuple[int | None, str | None]:
     """Fetch, rebase onto origin/main, the squash guard: (rc, None) when land is decided here, else (None, head).
     A commit with a `Hold: <why>` trailer is refused unless release_hold (`land --release-hold`: the owner's go).
     proofs: the process's memo of the fix replays (caches.Caches.fix_replay_proofs)."""

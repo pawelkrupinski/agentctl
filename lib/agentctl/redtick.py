@@ -12,15 +12,18 @@ from agentctl.redtickopen import tick_open_reds
 from agentctl.redtickstep import renew_and_reap, step_red
 from agentctl.redenforce import red_enforce
 from agentctl.redrekey import red_merge_rekeyed
+from agentctl.ports import CheckRegistry, InboxSink, RedStore, RunsReader, Snapshot, TimeSource
 
 
 # -- the tick's red step (the processor; ci-why never acts)
 red_lock = threading.Lock()
 
 
-def red_tick(store, o_r, repo, snap, now_=None, dispatch=False, facts=None, sync=False, early=None, *, registry, blocker, clock, inbox,
-             lander_landed_at, link_reads, main_fetched, missing_row_said, never_green_at, retired, runs, trailer_fixes,
-             rerunner: Any = None):
+def red_tick(store: RedStore, o_r: str, repo: str | None, snap: Snapshot | None, now_: float | None = None, dispatch: bool = False,
+             facts: dict[str, Any] | None = None, sync: bool = False, early: dict[str, Any] | None = None, *, registry: CheckRegistry,
+             blocker: dict[str, Any], clock: TimeSource, inbox: InboxSink, lander_landed_at: dict[Any, Any], link_reads: dict[Any, Any],
+             main_fetched: dict[Any, Any], missing_row_said: set[str], never_green_at: dict[Any, Any], retired: dict[Any, Any],
+             runs: RunsReader, trailer_fixes: dict[Any, Any], rerunner: Any = None) -> list[str]:
     """One level-triggered pass: observe (unless the gate is unread: nothing opens or clears on an unknown; early reds
     too, redearly.py), each red one step (per item, inside try: one bad item never stops the tick), the claims renewed, the dispatcher. Returns what it
     did. registry: the process's ConditionRegistry (a block's probe re-run by its kind)."""

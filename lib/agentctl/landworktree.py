@@ -1,7 +1,9 @@
 # agentctl, part `landworktree`: `agentctl land`'s work in the worktree
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
+import argparse
 import os
+import subprocess
 from typing import Any, Callable
 from agentctl.core import git, print_error, remote
 from agentctl.paths import scratch
@@ -10,16 +12,20 @@ from agentctl.landrun import tool_env
 from agentctl.landloop import land_rounds
 from agentctl.landfollow import land_followed
 from agentctl.landqueued import land_on_branch, land_queued
-from agentctl.ports import InboxSink
+from agentctl.machine import MachineProbe
+from agentctl.ports import InboxSink, ItemStore, RunsReader, TimeSource
+from agentctl.procrunner import ProcessRunner
 
 
-def land_in_worktree(repo, a, clock, store, *, code_restart, fix_replay_proofs, machine, missing_row_said, never_green_at, production, retired, runner, runs, tick_facts, inbox: InboxSink):
+def land_in_worktree(repo: str, a: argparse.Namespace, clock: TimeSource, store: ItemStore, *, code_restart: dict[str, Any], fix_replay_proofs: dict[Any, Any],
+                     machine: MachineProbe, missing_row_said: set[str], never_green_at: dict[Any, Any], production: dict[str, bool],
+                     retired: dict[Any, Any], runner: ProcessRunner, runs: RunsReader, tick_facts: dict[str, Any], inbox: InboxSink) -> int:
     """cmd_land's work in the worktree (stash, rebase, checks, push, watch), under its exit guards."""
     main_ref = f"refs/remotes/{remote()}/main"
     env = tool_env()
     log_path = os.path.join(scratch(), f"agentctl-land-{os.path.basename(repo)}-{os.getpid()}.log")
 
-    def sh(*args):
+    def sh(*args: str) -> subprocess.CompletedProcess[str]:
         return runner.run(args, cwd=repo, capture_output=True, text=True, env=env)
 
     def landing_step(step: Callable[..., Any]) -> Any:  # one of land_rounds' steps (precheck, land_loop) over this land's arguments

@@ -5,7 +5,7 @@ from typing import Any
 from agentctl.core import print_error, remote
 from agentctl.networksignatures import TRANSIENT_PUSH, is_transient_network
 from agentctl.netretry import net_run
-from agentctl.ciruns import CiRuns
+from agentctl.ports import RunsReader
 from agentctl.onmain import landed_state
 from agentctl.lander import lander_note_direct
 from agentctl.landpatterns import LAND_RETRIES, RACE, REDGATE
@@ -40,7 +40,7 @@ def proven_push(repo, head, main_ref, log_path, a, store):
 PUSH_AGAIN = "push again"  # push_verdict: the push lost a race or failed remote-side; land_loop syncs and pushes again
 
 
-def push_verdict(repo: str, head: str, main_ref: Any, log_path: Any, a: Any, clock: Any, store: Any, attempt: Any, rc: Any, out: Any, *, missing_row_said: set[str], never_green_at: dict[Any, Any], retired: dict[Any, Any], runs: CiRuns) -> Any:
+def push_verdict(repo: str, head: str, main_ref: Any, log_path: Any, a: Any, clock: Any, store: Any, attempt: Any, rc: Any, out: Any, *, missing_row_said: set[str], never_green_at: dict[Any, Any], retired: dict[Any, Any], runs: RunsReader) -> Any:
     """land's exit code for the push that ended rc with `out` -- or PUSH_AGAIN (after a pause) when a race or the
     remote's own fault leaves attempts."""
     if rc is None:
@@ -50,7 +50,7 @@ def push_verdict(repo: str, head: str, main_ref: Any, log_path: Any, a: Any, clo
     return push_refused_verdict(repo, log_path, clock, store, attempt, out, missing_row_said=missing_row_said, never_green_at=never_green_at, retired=retired, runs=runs)
 
 
-def push_refused_verdict(repo: str, log_path: Any, clock: Any, store: Any, attempt: Any, out: Any, *, missing_row_said: set[str], never_green_at: dict[Any, Any], retired: dict[Any, Any], runs: CiRuns) -> Any:
+def push_refused_verdict(repo: str, log_path: Any, clock: Any, store: Any, attempt: Any, out: Any, *, missing_row_said: set[str], never_green_at: dict[Any, Any], retired: dict[Any, Any], runs: RunsReader) -> Any:
     """land's exit code for a push that failed with `out` -- PUSH_AGAIN (after a pause) when a race or the remote's own
     fault leaves attempts, else refused."""
     race = RACE.search(out)

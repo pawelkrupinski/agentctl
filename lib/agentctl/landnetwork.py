@@ -1,6 +1,8 @@
 # agentctl, part `landnetwork`: a dry run that failed on the network, requeued as infra
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
+import argparse
+from typing import Any
 from agentctl.timefmt import ts
 from agentctl.core import remote
 from agentctl.networksignatures import network_failure
@@ -9,10 +11,12 @@ from agentctl.checkoutcome import NETWORK_REASON
 from agentctl.changefields import change_fields
 from agentctl.landnotlanded import refused
 from agentctl.landinfra import requeue_as_infra
-from agentctl.ports import InboxSink
+from agentctl.ports import InboxSink, ItemStore, RunsReader, TimeSource
 
 
-def network_requeue(repo, head, out, log_path, clock, store, a=None, *, fix_replay_proofs, missing_row_said, never_green_at, retired, runs, inbox: InboxSink):
+def network_requeue(repo: str, head: str, out: str, log_path: str, clock: TimeSource, store: ItemStore, a: argparse.Namespace | None = None, *,
+                    fix_replay_proofs: dict[Any, Any], missing_row_said: set[str], never_green_at: dict[Any, Any], retired: dict[Any, Any],
+                    runs: RunsReader, inbox: InboxSink) -> int:
     """A dry run that failed on the network, on the change and on plain main: the change goes to the land queue as an
     infra re-queue (bounded by requeue_infra's STALLED condition). A repo without a queue: NOT LANDED, nothing recorded."""
     sig = network_failure(out)

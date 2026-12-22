@@ -6,9 +6,7 @@ from agentctl.core import print_error
 from agentctl.redblock import red_renew_blocks
 from agentctl.offerdispatch import red_dispatcher
 from agentctl.redquotawaits import red_quota_waits
-from agentctl.ports import InboxSink
-from agentctl.clock import Clock
-from agentctl.ciruns import CiRuns
+from agentctl.ports import InboxSink, RunsReader, TimeSource
 from agentctl.scheduledhealth import scheduled_health_tick
 
 
@@ -21,8 +19,8 @@ def tick_stage(what: Any, stage: Any, default: Any = None, after: Any = "") -> A
         return default
 
 
-def tick_standing(store: Any, o_r: str, repo: str, t: float, registry: Any, primary: bool, snap: Any, *, clock: Clock,
-                  inbox: InboxSink, never_green_at: dict[Any, Any], runs: CiRuns) -> list[str]:
+def tick_standing(store: Any, o_r: str, repo: str | None, t: float, registry: Any, primary: bool, snap: Any, *, clock: TimeSource,
+                  inbox: InboxSink, never_green_at: dict[Any, Any], runs: RunsReader) -> list[str]:
     """The passes every tick makes: the blocks renewed and the scheduled workflows looked at (the primary's only), and the quota waits."""
     acts: list[str] = []
     if primary:
@@ -33,7 +31,7 @@ def tick_standing(store: Any, o_r: str, repo: str, t: float, registry: Any, prim
     return acts
 
 
-def tick_dispatch(store: Any, o_r: str, repo: str, t: float, blocker_memo: dict[Any, Any], *, inbox: InboxSink) -> list[str]:
+def tick_dispatch(store: Any, o_r: str, repo: str | None, t: float, blocker_memo: dict[Any, Any], *, inbox: InboxSink) -> list[str]:
     """The dispatcher run on the same store (fixers run on the laptop: its sync dispatches; the tests' one process does both)."""
     result: list[str] = tick_stage("the dispatcher failed", lambda: red_dispatcher(store, o_r, repo, t, blocker_memo, inbox=inbox), [])
     return result

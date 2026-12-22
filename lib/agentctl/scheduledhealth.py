@@ -6,12 +6,10 @@ from typing import Any, Callable, Mapping
 from agentctl.answer import Answer
 from agentctl.statemachines import ARCHIVE, MACHINES, StaleVersion, StateSpec, TerminalState
 from agentctl.ciwhy import decided_runs
-from agentctl.clock import Clock
-from agentctl.ciruns import CiRuns
 from agentctl.forge import RED_CONCLUSIONS
 from agentctl.outsideflows import main_scheduled_flows
 from agentctl.reduntracked import workflow_ever_green
-from agentctl.ports import InboxSink
+from agentctl.ports import InboxSink, RunsReader, TimeSource
 from agentctl.runexplain import explain_run
 from agentctl.timefmt import iso_epoch
 
@@ -167,7 +165,7 @@ def _cleared(store: Any, findings: Mapping[str, Finding], unread: set[str], now:
     return acts
 
 
-def scheduled_health_tick(store: Any, o_r: str, snap: Mapping[str, Any] | None, now: float, *, runs: CiRuns, clock: Clock,
+def scheduled_health_tick(store: Any, o_r: str, snap: Mapping[str, Any] | None, now: float, *, runs: RunsReader, clock: TimeSource,
                           never_green_at: dict[Any, Any], inbox: InboxSink) -> list[str]:
     """The red tick's pass over the gate snapshot `snap` it already holds (no new listing of runs): the scheduled
     workflows of main, whether each was ever green (the red tracker's own record and GitHub's success filter), and the

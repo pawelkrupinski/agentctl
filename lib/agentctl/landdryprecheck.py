@@ -1,16 +1,20 @@
 # agentctl, part `landdryprecheck`: before the landing lock, sync and the hook's dry run
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
+import argparse
+from typing import Any
 from agentctl.core import git, remote
 from agentctl.repos import precheck_hook, waiting_supported
 from agentctl.waiting import must_wait, waiting_commits
 from agentctl.landsync import sync
 from agentctl.landchecks import classed_dry_run
 from agentctl.redgatereds import gate_reds
-from agentctl.ports import InboxSink
+from agentctl.machine import MachineProbe
+from agentctl.ports import InboxSink, ItemStore, LandShell, RunsReader, TimeSource
 
 
-def precheck(repo, main_ref, sh, log_path, a, clock, store, *, fix_replay_proofs, machine, missing_row_said, never_green_at, production, retired, runs, tick_facts, inbox: InboxSink):
+def precheck(repo: str, main_ref: str, sh: LandShell, log_path: str, a: argparse.Namespace, clock: TimeSource, store: ItemStore, *,
+             fix_replay_proofs: dict[Any, Any], machine: MachineProbe, missing_row_said: set[str], never_green_at: dict[Any, Any], production: dict[str, bool], retired: dict[Any, Any], runs: RunsReader, tick_facts: dict[str, Any], inbox: InboxSink) -> int | None:
     """Before the lock: sync and the hook's dry run (the long part). None when land goes on to the lock (with
     a.prechecked = (head, base) when the dry run passed there), else land's rc."""
     rc, head = sync(repo, main_ref, sh, clock, store, a, fix_replay_proofs)
