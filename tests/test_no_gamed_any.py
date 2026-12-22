@@ -12,6 +12,7 @@ sys.path.insert(0, HERE)
 from test_agentctl import A  # noqa: E402,F401  (the harness: HOME, PATH, git config)
 
 LIB = os.path.join(os.path.dirname(HERE), "lib", "agentctl")
+CEILING = os.path.join(HERE, "bare-any-ceiling.tsv")  # devtools/bareany.py at 5942b337^
 
 # the bare-`Any` parameters and returns of each module round 16 touched, as they were before it
 BEFORE_ROUND_16 = {
@@ -41,6 +42,15 @@ class NoGamedAnyTest(unittest.TestCase):
         rose = {m: (bare_any(os.path.join(LIB, m + ".py")), was) for m, was in before.items()
                 if bare_any(os.path.join(LIB, m + ".py")) > was}
         self.assertEqual({}, rose, "a bare `Any` annotation added to lower the type-error count: give the real type, or none")
+
+    def test_every_module_stays_within_its_pre_ac_types_ceiling(self):
+        """ac-types-1 (5942b337..c0f51090) added ~230 bare `Any`; every module is held to its count at 5942b337^, a new module to 0."""
+        ceiling = {m: int(n) for m, n in (line.split("\t") for line in open(CEILING).read().splitlines())}
+        modules = {f[:-3]: os.path.join(LIB, f) for f in os.listdir(LIB) if f.endswith(".py")}
+        self.assertGreater(len(modules), 100, "scanned implausibly few modules")
+        self.assertEqual([], sorted(set(ceiling) - set(modules)), "ceiling rows for modules that are gone: delete the rows")
+        rose = {m: (bare_any(path), ceiling.get(m, 0)) for m, path in modules.items() if bare_any(path) > ceiling.get(m, 0)}
+        self.assertEqual({}, rose, "a bare `Any` annotation above the module's ceiling (found, ceiling): give the real type, or none")
 
 
 if __name__ == "__main__":
