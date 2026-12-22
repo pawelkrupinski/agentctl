@@ -44,7 +44,7 @@ def precheck_base(it: Any) -> Any:
     return (it["data"].get("prechecked") or {}).get("base") or (it["data"].get("precheck_failed") or [None])[0]
 
 
-def red_precheck(repo, d, st, it, waiting, reds, *, production, runs, tick_facts, inbox: InboxSink):
+def red_precheck(repo: str, d: str, st: Any, it: Any, waiting: Any, reds: Any, *, production: Any, runs: Any, tick_facts: Any, inbox: InboxSink) -> list[str]:
     """The blocked-red waiting batch's step: pre-check every waiting change as one tree when its membership changed
     since the last pre-check, or the gate's fix landed under it, and a check tree is free (THE BATCH IS THE MECHANISM,
     above) -- never while the gate's fix is in flight: the changes are checked on what they will be pushed onto

@@ -59,7 +59,7 @@ def batch_work(st: Any, d: str) -> tuple[Any, bool]:
     return it, bool(waiting or it or backlog)
 
 
-def unread_note(d, reds, entries, st, *, inbox: InboxSink) -> None:
+def unread_note(d: str, reds: Any, entries: Any, st: Any, *, inbox: InboxSink) -> None:
     """The gate unread while changes wait: once per unread spell, an UNKNOWN inbox entry (they would wait unseen)."""
     if GATE_UNREAD not in reds or condition_item_of(st, "gate-unread-waiting"):
         return

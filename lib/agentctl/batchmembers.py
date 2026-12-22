@@ -14,17 +14,17 @@ from agentctl.queue import VERIFY_MODE
 BACKLOG_LIVE = ("checking", "bisecting", "pushing")  # a backlog (or push) batch's states that hold its members
 
 
-def batch_kind(it):
+def batch_kind(it: Any):
     """`backlog batch` or `push batch`: how the member events name a batch item (by its depth)."""
     return "push batch" if ((it or {}).get("data") or {}).get("depth") == "verify" else "backlog batch"
 
 
-def backlog_reconcile(d, st):
+def backlog_reconcile(d: str, st: Any) -> list[str]:
     """A backlog or push batch's members follow it: once it passed (pushing), each still `checking` is checked (a push
     batch's: verified, its own full check standing); a member it no longer carries (a prefix landing without it, the
     batch assembled again, held or gone) is queued again for the next batch (a push batch's: for its verify round, its
     full check kept). Returns what it did."""
-    did = []
+    did: list[str] = []
     for e in ChangeRecords(st, d).every():
         bid = e.get("backlog_batch")
         if not bid or entry_final(e.get("status")):

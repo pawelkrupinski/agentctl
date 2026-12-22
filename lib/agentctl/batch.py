@@ -9,7 +9,7 @@ from agentctl.waiting import batch_order, must_wait
 from agentctl.ports import InboxSink
 
 
-def say_batch(d, lines, said):
+def say_batch(d: str, lines: Any, said: Any) -> Any:
     """The batch tick's lines: every one in processor.log, and in the reconciler's journal when they change (the
     journal had no batch line at all; a repeated `waiting for a check tree` is said once; said: "lines", the lines last said,
     Caches.batch_said)."""
@@ -28,7 +28,7 @@ def say_batch(d, lines, said):
 # assembling again every 5 min -- and an assembling batch goes first, so three checked changes that could land on red
 # waited behind it for over an hour. Now red, a batch assembles only when something in it may land now (batch_ready);
 # otherwise it is blocked-red, which holds no solo change, until the gate turns or a change that may go joins.
-def batch_ready(repo, waiting, reds, st, *, production, runs, tick_facts, inbox: InboxSink) -> list[dict[str, Any]]:
+def batch_ready(repo: str, waiting: Any, reds: Any, st: Any, *, production: Any, runs: Any, tick_facts: Any, inbox: InboxSink) -> list[dict[str, Any]]:
     """The changes a batch takes now, in batch order: red, only those that may land on red."""
     order = batch_order(repo, waiting, reds, st, production=production, runs=runs, tick_facts=tick_facts, inbox=inbox)
     return [e for e in order if not reds or not must_wait(repo, e["commits"], reds, st, production=production, runs=runs, tick_facts=tick_facts, inbox=inbox)

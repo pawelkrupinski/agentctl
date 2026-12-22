@@ -146,8 +146,8 @@ def _first_failing_prefix(check: Any, batch: Any, out_hi: Any) -> Any:
     return lo, out_hi
 
 
-def bisect(repo, d, batch, base, bwt, clock, st, depth: str = "fast", runs = None, failed_out = None, range_base = None, cls="check",
-           *, machine, inbox: InboxSink, on_round: Callable[[int, bool, bool, float, float], None] | None = None):
+def bisect(repo: str, d: str, batch: Any, base: str, bwt: Any, clock: Any, st: Any, depth: str = "fast", runs: Any = None, failed_out: Any = None, range_base: Any = None, cls: str = "check",
+           *, machine: Any, inbox: InboxSink, on_round: Callable[[int, bool, bool, float, float], None] | None = None):
     """The batch failed: the first entry whose prefix fails (binary search over the prefixes' tips, in the batch's tree
     bwt). (index, output) of the culprit; (None, output) when the whole batch passes on its own again (flaky or infra).
     A backlog or push batch (failed_out: its check's output) is not checked whole again first: each check is a landing

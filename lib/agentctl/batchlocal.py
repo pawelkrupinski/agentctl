@@ -1,6 +1,7 @@
 # agentctl, part `batchlocal`: the batch check run here: the hook's dry run in the check tree on a fresh sbt server, a stall retried once
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
+from typing import Any
 import os
 import subprocess
 import re
@@ -13,7 +14,7 @@ from agentctl.checkslot import check_slot
 from agentctl.ports import InboxSink
 
 
-def sbt_stop(tree) -> None:
+def sbt_stop(tree: Any) -> None:
     """A FRESH sbt server for the batch check: stop the tree's server and keeper (scripts/sbt-warm --stop), if any."""
     script = os.path.join(tree, "scripts", "sbt-warm")
     if os.access(script, os.X_OK):
@@ -26,7 +27,7 @@ def sbt_stop(tree) -> None:
 STALL_SIGNAL = re.compile(r"(^|\s)(pre-push |sbt-warm )?STALLED:", re.M)
 
 
-def local_batch_check(repo, d, tree, base, tip, rng_base, hook, mode, cls, *, machine, inbox: InboxSink):
+def local_batch_check(repo: str, d: str, tree: Any, base: str, tip: Any, rng_base: Any, hook: Any, mode: Any, cls: Any, *, machine: Any, inbox: InboxSink):
     """The hook's dry run here, twice at most: a stall is retried once on a fresh sbt server."""
     out = ""
     for attempt in (1, 2):

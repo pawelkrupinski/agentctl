@@ -19,13 +19,13 @@ def status_batch(st: Any, d: str) -> Any:
     return current_batch(st, d) or current_batch(st, d, any_key=True)
 
 
-def new_batch(st, d, state, depth=None):
+def new_batch(st: Any, d: str, state: Any, depth: Any = None) -> Any:
     key = batch_key(d)
     n = st.next_seq(f"batch_seq:{key}")
     return st.put_item("batch", f"{key}#{n}", state, {"retries": 0, **({"depth": depth} if depth else {})})
 
 
-def batch_fail(st, d, it, why, n_changes=0, *, inbox: InboxSink):
+def batch_fail(st: Any, d: str, it: Any, why: str, n_changes: int = 0, *, inbox: InboxSink) -> Any:
     """A batch that did not land: assembled again, or after BATCH_RETRY_MAX tries held (with a condition on the git
     route, cleared by git answering)."""
     n = int(it["data"].get("retries") or 0) + 1
@@ -45,7 +45,7 @@ def batch_fail(st, d, it, why, n_changes=0, *, inbox: InboxSink):
     return it
 
 
-def batch_members(st, d, it):
+def batch_members(st: Any, d: str, it: Any):
     """The batch's open member entries, in batch order: waiting entries (a red batch's) or a backlog batch's queued ones."""
     ids = it["data"].get("members") or []
     every = {e["id"]: e for e in ChangeRecords(st, d).every()}
@@ -56,11 +56,11 @@ def batch_members(st, d, it):
     return [es[i] for i in ids if i in es]
 
 
-def batch_key(d):
+def batch_key(d: str) -> Any:
     return os.path.basename(d.rstrip("/"))
 
 
-def current_batch(st, d, any_key=False):
+def current_batch(st: Any, d: str, any_key: bool = False):
     """The repository's open batch item, or None. any_key: whichever host's key it carries -- the laptop's `land
     status` reads ci-runner's store, whose batch is keyed by ci-runner's waiting dir (var_lib_agentctl_movies_.git),
     never the laptop's (2026-10-30: batch #4 checked for an hour while `land status` showed no batch at all)."""
@@ -70,7 +70,7 @@ def current_batch(st, d, any_key=False):
     return max(open_, key=lambda it: int(it["id"].rsplit("#", 1)[1])) if open_ else None
 
 
-def batch_move(st, it, to, data=None, text=None, severity=None, cause="batch"):
+def batch_move(st: Any, it: Any, to: Any, data: Any = None, text: Any = None, severity: Any = None, cause: str = "batch") -> Any:
     """Batch item `it` moved to `to`; cause: why (the batch's own step unless said: a red gate, a deadline)."""
     ev = {"text": text or f"batch {it['id']}: {it['state']} -> {to}", "cause": cause}
     if severity:

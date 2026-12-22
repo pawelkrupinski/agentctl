@@ -11,16 +11,6 @@ pyright-errors	alertroute	49
 pyright-errors	alerts	55
 pyright-errors	ask	23
 pyright-errors	authorliveness	9
-pyright-errors	batch	21
-pyright-errors	batchbisect	23
-pyright-errors	batchexecutor	6
-pyright-errors	batchinfra	18
-pyright-errors	batchitem	48
-pyright-errors	batchlocal	22
-pyright-errors	batchmembers	7
-pyright-errors	batchplan	8
-pyright-errors	batchprecheck	19
-pyright-errors	batchpush	8
 pyright-errors	batchround	16
 pyright-errors	batchrounds	17
 pyright-errors	batchrun	45
@@ -171,7 +161,7 @@ pyright-errors	prepushcheck	85
 pyright-errors	pressure	7
 pyright-errors	processorloop	4
 pyright-errors	queue	42
-pyright-errors	queuebatchfirst	22
+pyright-errors	queuebatchfirst	21
 pyright-errors	queuechangewaits	12
 pyright-errors	queueenter	38
 pyright-errors	queuefollow	59

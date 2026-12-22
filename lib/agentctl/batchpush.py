@@ -14,7 +14,7 @@ from agentctl.ports import InboxSink
 from agentctl.batchrecord import attempt_ended, record_attempts
 
 
-def push_batch_item(repo, d, st, it, *, inbox: InboxSink):
+def push_batch_item(repo: str, d: str, st: Any, it: Any, *, inbox: InboxSink):
     """The tick's push of a passing batch, under the landing lease: main moved -> assembled again; else the tip pushed
     (the batch's fast pass stands for the push: PREPUSH_REUSE_FAST) and verified on main -> every change LANDED."""
     members = batch_members(st, d, it)

@@ -6,6 +6,6 @@ from agentctl.core import spawn_tool
 from agentctl.storetoken import detached_env
 
 
-def spawn_batch_executor(repo, d, bid):
+def spawn_batch_executor(repo: str, d: str, bid: str):
     spawn_tool(["waiting", "check-batch", bid, "--repo", repo], os.path.join(d, "processor.log"), cwd=repo,
                env=detached_env(repo))

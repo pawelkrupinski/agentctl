@@ -1,6 +1,7 @@
 # agentctl, part `batchinfra`: an infra failure of a batch check is no bisect; whether a culprit failed by its own fault
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
+from typing import Any
 from agentctl.classify import INFRA_LOG, names_failing_test
 from agentctl.queuefailure import CHECK_TIMEOUT, judge_failure
 from agentctl.identitychange import change_paths_of
@@ -17,7 +18,7 @@ from agentctl.queueinfra import INFRA_CHECK_FAILURE, RUNNER_LOST_CHECK
 BATCH_INFRA_RETRIES = 1
 
 
-def batch_infra_failure(out):
+def batch_infra_failure(out: str):
     """The infra signature of a failed batch check's output (an sbt server lost, a runner or network failure with no
     test line beside it: classify.py's INFRA_LOG), else None."""
     m = INFRA_CHECK_FAILURE.search(out or "") or RUNNER_LOST_CHECK.search(out or "")  # a lost runner judged nothing
@@ -28,7 +29,7 @@ def batch_infra_failure(out):
     return hit.strip()[:160] if hit and not names_failing_test(lines) else None
 
 
-def culprit_own_failure(st, repo, d, e, base, out, now, *, runs):
+def culprit_own_failure(st: Any, repo: str, d: str, e: Any, base: str, out: str, now: float, *, runs: Any):
     """Whether a backlog batch's confirmed culprit failed by its own fault, as a change's own check judges it
     (judge_failure): no infra failure, no time cap, a failing test that main's red runs and the queue's record do not
     share."""
