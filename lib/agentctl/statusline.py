@@ -24,7 +24,7 @@ def gate_summary_line(sm: Any, o_r: Any) -> Any:
     return epoch, line
 
 
-def status_gate_text(d, t, o_r=None, unreachable=False):
+def status_gate_text(d: dict[str, Any], t: float, o_r: str | None = None, unreachable: bool = False) -> str:
     """THE gate text, from the published summary in state.json d: the line itself while fresh; stale or missing, what
     it last said marked with its age -- `gate ?` when ci-runner's store does not answer (no verdict), `gate NETWORK`
     on a lossy uplink, else `gate UNREAD`. o_r: only that repository's line counts."""
@@ -69,7 +69,7 @@ def status_line_alarm(h: Any, t: Any) -> Any:
             + (" (ci-runner)" if h["store_url"] else ""))
 
 
-def render_status_line(h, t):
+def render_status_line(h: dict[str, Any], t: float) -> str:
     """The status line: the gate text, the waiting and checking changes; `RECONCILER STALLED since HH:MM` when the
     tick is over 2 min old, `STORE UNREACHABLE since HH:MM` when ci-runner's store has not answered for a minute."""
     short = lambda wts: ", ".join(re.sub(r"^.*-wt-", "", os.path.basename(w or "")) for w in wts)

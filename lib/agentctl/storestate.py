@@ -16,13 +16,13 @@ STATUS_LIVE_AFTER = 30   # s: a mirror of ci-runner's /v1/state older than this 
 STORE_UNREACHABLE_AFTER = 60  # s without a good read of ci-runner's /v1/state: the line says STORE UNREACHABLE
 
 
-def note_store_error(e, t: float):
+def note_store_error(e: BaseException, t: float) -> None:
     """The remote store did not answer: kept in state.json (since when, why) for the status line."""
     prev = state_read().get("store_error") or {}
     state_update(store_error={"since": prev.get("since") or t, "at": t, "why": str(e).replace("agentctl: ", "")[:200]})
 
 
-def remote_status_state(url, t):
+def remote_status_state(url: str, t: float) -> dict[str, Any]:
     """THE STATUS LINE IN REMOTE MODE (2026-10-29 cutover: the line said RECONCILER STALLED since 13:01 while ci-runner's
     reconciler ticked fine -- the laptop's state.json is only a mirror, and the mirror had stopped). state.json as the
     sync mirrored it, read live from GET /v1/state when the mirror is over STATUS_LIVE_AFTER s old (at most once per
@@ -38,7 +38,7 @@ def remote_status_state(url, t):
     return d
 
 
-def port_open(port, host="127.0.0.1", timeout=2.0):
+def port_open(port: int, host: str = "127.0.0.1", timeout: float = 2.0) -> bool:
     import socket
     try:
         with socket.create_connection((host, port), timeout=timeout):

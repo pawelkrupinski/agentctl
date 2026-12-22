@@ -2,6 +2,7 @@
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
 import os
+from argparse import Namespace
 from typing import Any, Callable
 from agentctl.filelock import fcntl
 from agentctl.ids import stamp
@@ -11,9 +12,10 @@ from agentctl.waitingdir import ChangeRecords, waiting_state
 from agentctl.waiting import note_waiting, waiting_commits
 from agentctl.processorlink import offer_token, spawn_waiting_processor
 from agentctl.waitingcancel import supersede_older_waiting
+from agentctl.ports import ItemStore
 
 
-def join(st, repo, log_path, a, head, fixes: Callable[[list[str]], Any]):
+def join(st: ItemStore, repo: str, log_path: str, a: Namespace, head: str, fixes: Callable[[list[str]], Any]) -> int:
     """The change (its own checks passed, synced onto main at head) waits for main to turn green: a `waiting` entry
     (design §14.1: no branch, no worktree -- the batch is computed at green, in a check tree). Prints `WAITING <head>
     (entry <id>, n waiting)`. fixes: the `Fixes-Red:` values its commits name (redfixes.fixes_of)."""

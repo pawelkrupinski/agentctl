@@ -1,6 +1,7 @@
 # agentctl, part `tools`: env (the exports, the vault, the java check, the rest in envcheck), the state note, the retired queue command.
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
+import argparse
 import os
 import re
 import subprocess
@@ -25,12 +26,12 @@ area tests your paths select; the page tests run after landing, on Main) and pus
 once main is green (`agentctl land status`)."""
 
 
-def cmd_queue_retired(a):
+def cmd_queue_retired(a: argparse.Namespace) -> int:
     print(QUEUE_RETIRED)
     return 2
 
 
-def vault_state(ns):
+def vault_state(ns: str) -> str:
     """'unlocked', 'locked' or 'unknown: <why>' -- `secrets status` only; never unlock, never read a value."""
     try:
         r = process_runner().run([secrets_bin() or "secrets", "status", ns], capture_output=True, text=True, timeout=10, stdin=subprocess.DEVNULL)
@@ -42,12 +43,12 @@ def vault_state(ns):
     return out if out in ("unlocked", "locked") else ("locked" if "locked" in out and "unlocked" not in out else f"unknown: {out or r.stderr.strip()[:80]}")
 
 
-def locked_line(ns):
+def locked_line(ns: str) -> str:
     return f"vault {ns} locked: ask the user to run `! secrets unlock {ns}`"
 
 
-def export_lines():
-    lines = []
+def export_lines() -> list[str]:
+    lines: list[str] = []
     bins = [b for b in SDKMAN_BINS if os.path.isdir(b)]
     if bins:
         lines.append(f'export PATH="{":".join(bins)}:$PATH"')
@@ -82,7 +83,7 @@ def env_print(ns: str) -> int:
     return 0
 
 
-def cmd_env(a):
+def cmd_env(a: argparse.Namespace) -> int:
     ns = a.ns or default_ns()
     if not a.check:
         return env_print(ns)
@@ -120,7 +121,7 @@ def set_field(text: str, field: str, value: str, append: bool) -> str:
     return text[: m.start()] + f"{field}: {new}" + text[m.end():]
 
 
-def cmd_state(a):
+def cmd_state(a: argparse.Namespace) -> int:
     path = os.path.join(scratch(), f"state-{a.topic}.md")
     if not os.path.exists(path):
         with open(path, "w") as f:

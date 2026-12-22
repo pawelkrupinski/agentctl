@@ -274,7 +274,7 @@ def live_lookup(aid: object, memos: StatusMemos) -> dict[str, Any] | None:
 LIVE_TALK = ("user", "assistant", "queue-operation")
 
 
-def live_track(info, rec):
+def live_track(info: dict[str, Any], rec: object) -> dict[str, Any]:
     """Fold one transcript entry into the tail info: the last conversational entry (an assistant's stop_reason or
     None for a user/tool result) and the last timestamp."""
     if not isinstance(rec, dict):
@@ -291,7 +291,7 @@ def live_track(info, rec):
     return info
 
 
-def live_tail_info(path, tails, max_bytes = 256 << 10):
+def live_tail_info(path: str, tails: dict[str, Any], max_bytes: int = 256 << 10) -> dict[str, Any]:
     """{stop, last_ts, api_error, size, mtime} from the transcript's last max_bytes, cached by its size and mtime (tails:
     StatusMemos.tails)."""
     try:

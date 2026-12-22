@@ -1,11 +1,12 @@
 # agentctl, part `landverdict`: `agentctl land`'s proven push and its verdicts
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
+from argparse import Namespace
 from typing import Any
 from agentctl.core import print_error, remote
 from agentctl.networksignatures import TRANSIENT_PUSH, is_transient_network
 from agentctl.netretry import net_run
-from agentctl.ports import RunsReader
+from agentctl.ports import ItemStore, RunsReader
 from agentctl.onmain import landed_state
 from agentctl.lander import lander_note_direct
 from agentctl.landpatterns import LAND_RETRIES, RACE, REDGATE
@@ -16,7 +17,7 @@ from agentctl.landnotlanded import refused, stalled
 LAND_FETCH_TIMEOUT = 120  # s: one fetch of main proving a push (net_run tries it again through a blip)
 
 
-def proven_push(repo, head, main_ref, log_path, a, store):
+def proven_push(repo: str, head: str, main_ref: str, log_path: str, a: Namespace, store: ItemStore) -> int:
     """A push that exited 0, proven on main by a fetch (net_run: through a blip): LANDED (0), NOT LANDED (1) -- or,
     the fetch still failing the network's way, UNKNOWN (2): the network's, never NOT LANDED for a change on main."""
     f = net_run("git fetch main", ["git", "fetch", "--quiet", remote(), "main"], cwd=repo, capture_output=True,

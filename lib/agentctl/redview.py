@@ -10,9 +10,10 @@ from agentctl.redfixview import FixPendingView
 from agentctl.redleasedview import LeasedView
 from agentctl.redblockedview import BlockedView
 from agentctl.timefmt import local_hhmm
+from agentctl.ports import Item, RedStore
 
 
-def red_view(store, it, t=None):
+def red_view(store: RedStore, it: Item, t: float | None = None) -> tuple[Any, Any]:
     """(text, short) of one red, its blame (a revert, its lander revived: blame.py) said with it."""
     text, short = red_decided_view(it["data"], *red_view_state(store, it, t))
     bl = blame_status(it["data"])
@@ -56,7 +57,7 @@ def red_view_state(store: Any, it: dict[str, Any], t: float | None = None) -> tu
     return RedViewer(store, it, t if t is not None else store.clock()).read()
 
 
-def red_lines(st, indent="  "):
+def red_lines(st: dict[str, Any] | None, indent: str = "  ") -> list[str]:
     return [f"{indent}fixing: {st['text']}"] if st else []
 
 

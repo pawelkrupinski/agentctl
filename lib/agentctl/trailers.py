@@ -2,6 +2,7 @@
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
 import re
+from typing import Sequence
 from agentctl.core import git
 from agentctl.gitrepo import commit_message
 
@@ -83,7 +84,7 @@ DO_NOT_LAND_SUBJECT = re.compile(r"^\s*(PROTOTYPE|WIP|DO[ _-]?NOT[ _-]?LAND)(?![
 DO_NOT_LAND_TRAILER = re.compile(r"^Do-Not-Land:", re.I | re.M)
 
 
-def do_not_land(repo, commits, branch=""):
+def do_not_land(repo: str, commits: Sequence[str] | None, branch: str = "") -> str | None:
     """Why this work must never reach main (throwaway: a measure/* or experiment/* branch, a commit whose subject starts
     PROTOTYPE / WIP / DO NOT LAND, a `Do-Not-Land:` trailer), or None. 2026-11-01: `agentctl land` from a prototype
     worktree (measure/chain-settle-proto, "PROTOTYPE: ... measure only, do not land") queued twice. Every path that queues
@@ -103,7 +104,7 @@ def do_not_land(repo, commits, branch=""):
 HOLD_TRAILER = re.compile(r"^Hold:\s*(\S.*)$", re.I)
 
 
-def held_commit(repo, commits):
+def held_commit(repo: str, commits: Sequence[str] | None) -> str | None:
     """`commit <sha> carries Hold: <why>` for the first commit with a Hold: trailer, or None."""
     for c in commits or []:
         msg = commit_message(repo, c)

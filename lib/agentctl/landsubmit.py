@@ -3,7 +3,7 @@
 
 import os
 from contextlib import nullcontext
-from typing import Any
+from typing import Any, Callable
 from agentctl.ids import stamp
 from agentctl.waitingdir import ChangeRecords
 from agentctl.processorlink import offer_token, spawn_waiting_processor
@@ -11,17 +11,18 @@ from agentctl.syncsteps import submit_remote
 from agentctl.queuesubmit import push_failure_why, queued_tail, submit_ref
 from agentctl.changefields import change_fields
 from agentctl.changequeue import queue_change
-from agentctl.ports import InboxSink, LeaseSet, RunsReader
+from agentctl.ports import InboxSink, ItemStore, LeaseSet, RunsReader
 from agentctl.storetoken import no_vault
 
 
-def submit_to_server(repo, d, fields, store, note="", after_queued=None, waits=False, *, leases: LeaseSet):
+def submit_to_server(repo: str, d: str, fields: dict[str, Any], store: ItemStore, note: str = "", after_queued: Callable[[str], object] | None = None,
+                     waits: bool = False, *, leases: LeaseSet) -> int:
     """THE LAPTOP'S ONLY WAY INTO THE QUEUE (phase 2; it holds no queue of its own): the change pushed to
     refs/heads/land/<id>, then submitted to ci-runner's queue (the store unreachable, or no token here: the outbox,
     which the sync sends). Prints QUEUED / QUEUED-LOCAL / NOT LANDED; returns land's exit code. waits: this land then
     waits for the verdict itself (a red fixer's, fixer_land)."""
     head = fields["head"]
-    e = {**fields, "id": f"{stamp('entry')}-{os.path.basename(repo)}-{os.urandom(3).hex()}",
+    e: dict[str, Any] = {**fields, "id": f"{stamp('entry')}-{os.path.basename(repo)}-{os.urandom(3).hex()}",
          "opened_by": getattr(store, "actor", None)}
     if not submit_ref(repo, d, e, leases=leases):
         print(f"NOT LANDED: could not push the change to refs/heads/land/{e['id']} (ci-runner checks it from there): "
