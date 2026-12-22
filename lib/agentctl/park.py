@@ -65,19 +65,31 @@ def landed_release_why(u: dict[str, Any], repo: str, store: ItemStore) -> str | 
 def park_release_why(m: dict[str, Any], repo: str, store: ItemStore, t: float) -> str | None:
     """Why mark m's condition is met now, else None (unread: None -- the mark stands)."""
     u = m.get("until") or {}
-    if u.get("kind") == "date":
-        return f"its date {u['at']} passed" if t >= float(u.get("epoch") or 0) else None
-    return landed_release_why(u, repo, store) if u.get("kind") == "landed" else None
+    if u.get("kind") == "landed":
+        return landed_release_why(u, repo, store)
+    return date_release_why(u, t)
+
+
+def date_release_why(u: dict[str, Any], t: float) -> str | None:
+    """Why an `until date` condition u is met at t (its date passed), else None; any other condition: None."""
+    if u.get("kind") == "date" and t >= float(u.get("epoch") or 0):
+        return f"its date {u['at']} passed"
+    return None
 
 
 def drop_orphan_records(wt: str) -> None:
     """Forget worktree wt's orphan records: the orphan rules start afresh for it (its one submit)."""
     path = recovery_dir("orphans.json")
-    st = read_record(path) or {}
-    rw = os.path.realpath(wt)
-    keep = {k: v for k, v in st.items() if os.path.realpath(str((v or {}).get("worktree") or "")) != rw}
-    if len(keep) != len(st):
+    keep, changed = orphans_without(read_record(path), os.path.realpath(wt))
+    if changed:
         write_json(path, keep)
+
+
+def orphans_without(records: dict[str, Any] | None, realpath: str) -> tuple[dict[str, Any], bool]:
+    """(the orphan records but those of the worktree at `realpath`, whether any was dropped)."""
+    st = records or {}
+    keep = {k: v for k, v in st.items() if os.path.realpath(str((v or {}).get("worktree") or "")) != realpath}
+    return keep, len(keep) != len(st)
 
 
 def release_parked(wt: str, m: dict[str, Any], repo: str, store: ItemStore, t: float, dry_run: bool, *,
@@ -103,16 +115,26 @@ def release_parked(wt: str, m: dict[str, Any], repo: str, store: ItemStore, t: f
 def park_digest(old: list[tuple[str, dict[str, Any]]], t: float, dry_run: bool, *, inbox: InboxSink) -> str | None:
     """The weekly digest line of the old parks (once PARK_DIGEST_EVERY has passed since the last), else None. Unless
     dry_run it is told in the inbox and stamped on the marks."""
+    line = digest_line(old, t)
+    if line and not dry_run:
+        inbox.write("maintain", line, [], [], 0)
+        stamp_digested(old, t)
+    return line
+
+
+def digest_line(old: list[tuple[str, dict[str, Any]]], t: float) -> str | None:
+    """The weekly digest line of the old parks when PARK_DIGEST_EVERY has passed since the last digest, else None."""
     last = max([float(m.get("digest_at") or 0) for _w, m in old] or [0])
     if not old or t - last < PARK_DIGEST_EVERY:
         return None
-    line = "PARKED DIGEST: " + "; ".join(
+    return "PARKED DIGEST: " + "; ".join(
         f"{os.path.basename(w)} ({int((t - float(m['at'])) // 86400)} d, {park_until_text(m)}: {m['reason']})" for w, m in old)
-    if not dry_run:
-        inbox.write("maintain", line, [], [], 0)
-        for _w, m in old:
-            m["digest_at"] = t
-    return line
+
+
+def stamp_digested(old: list[tuple[str, dict[str, Any]]], t: float) -> None:
+    """Mark the old parks as told in the digest at t."""
+    for _w, m in old:
+        m["digest_at"] = t
 
 
 def parked_long(m: dict[str, Any], t: float) -> bool:
@@ -143,7 +165,12 @@ def park_duty(repo: str, store: ItemStore, dry_run: bool, t: float, *, inbox: In
 
 def parked_lines() -> list[str]:
     """`agentctl status`'s parked section: `parked: N` and one line per parked worktree with its reason."""
-    live = sorted((w, m) for w, m in parked_marks().items() if m.get("state") == "parked")
+    return parked_summary(parked_marks())
+
+
+def parked_summary(marks: dict[str, dict[str, Any]]) -> list[str]:
+    """`parked: N` and one line per parked mark (state parked) with its reason."""
+    live = sorted((w, m) for w, m in marks.items() if m.get("state") == "parked")
     return [f"parked: {len(live)}"] + [f"  {os.path.basename(w)}  {park_until_text(m)}: {m['reason']}" for w, m in live]
 
 
@@ -178,12 +205,21 @@ def resolve_blocker(x: str, repo: str | None, store: ItemStore) -> dict[str, str
 
 
 def park_target(path: str) -> tuple[str | None, str | None]:
-    wt = os.path.realpath(os.path.expanduser(path))
-    top = git(wt, "rev-parse", "--show-toplevel", check=False).stdout.strip() if os.path.isdir(wt) else ""
+    top = worktree_top(os.path.realpath(os.path.expanduser(path)))
     if not top:
         return None, None
     common = git(top, "rev-parse", "--path-format=absolute", "--git-common-dir").strip()
-    return os.path.realpath(top), (os.path.dirname(common) if common.endswith("/.git") else common)
+    return os.path.realpath(top), repo_of_common_dir(common)
+
+
+def worktree_top(wt: str) -> str:
+    """The top level of the git worktree at directory wt; "" when wt is no directory or git names none."""
+    return git(wt, "rev-parse", "--show-toplevel", check=False).stdout.strip() if os.path.isdir(wt) else ""
+
+
+def repo_of_common_dir(common: str) -> str:
+    """The repository a git common dir belongs to: the directory holding a `.git`, else the (bare) dir itself."""
+    return os.path.dirname(common) if common.endswith("/.git") else common
 
 
 def _park_until(a: argparse.Namespace, repo: str | None, store: ItemStore) -> dict[str, Any] | None:

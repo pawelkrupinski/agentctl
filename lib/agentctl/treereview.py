@@ -54,7 +54,7 @@ class TreeReview:
 
     def in_use(self, path: str) -> str | None:
         """Why the tree is not touched by what uses it (a process in it, recent git activity), or None."""
-        busy = [p for p, c in self.cwds.items() if c == path or c.startswith(path + "/")]
+        busy = busy_pids(self.cwds, path)
         if busy:
             return f"in use by pid {busy[:3]}"
         act = gitdir_activity(self.repo, path)
@@ -65,13 +65,7 @@ class TreeReview:
     def unclean(self, path: str) -> str | None:
         """Why `git status` says the tree is not clean (or could not say), or None."""
         dirty = git(self.repo, "-C", path, "status", "--porcelain", "--untracked-files=all", check=False, timeout=self.item)
-        if dirty.returncode == 124:
-            return f"undecided: git status took over {self.item:g} s (looked at again next pass)"
-        if dirty.returncode != 0:
-            return "git status failed"
-        if dirty.stdout.strip():
-            return f"dirty ({len(dirty.stdout.splitlines())} changed/untracked)"
-        return None
+        return unclean_reason(dirty.returncode, dirty.stdout, self.item)
 
     def by_git(self, path: str, sha: str) -> tuple[str, str]:
         """(action, reason) from the tree's own git reads: dirty, then merged into main."""
@@ -90,6 +84,22 @@ class TreeReview:
         return "delete", why
 
 
+def busy_pids(cwds: dict[int, str], path: str) -> list[int]:
+    """The pids whose cwd is path or inside it."""
+    return [p for p, c in cwds.items() if c == path or c.startswith(path + "/")]
+
+
+def unclean_reason(returncode: int, stdout: str, item_timeout: float) -> str | None:
+    """Why a `git status --porcelain` answer says the tree is not clean (or could not say), or None when it is clean."""
+    if returncode == 124:
+        return f"undecided: git status took over {item_timeout:g} s (looked at again next pass)"
+    if returncode != 0:
+        return "git status failed"
+    if stdout.strip():
+        return f"dirty ({len(stdout.splitlines())} changed/untracked)"
+    return None
+
+
 def plan_worktrees(repo: str, main: str, min_age_h: float, cwds: dict[int, str], include_caches: bool = False,
                    until: Stopwatch | None = None) -> list[tuple[str, str, str | None, str, str]]:
     """[(action, wt, branch, sha, reason)] where action is 'delete' or 'skip' -- 'stop' for every tree not looked at
@@ -101,15 +111,25 @@ def plan_worktrees(repo: str, main: str, min_age_h: float, cwds: dict[int, str],
 
 def still_in_use(repo: str, path: str) -> str | None:
     """Why worktree `path` must be kept after all, read now (not at plan time), or None."""
-    w = next((w for w in worktrees(repo) if w["worktree"] == path), None)
-    if w is None:
+    return keep_reason(worktree_entry(worktrees(repo), path), path, process_cwds())
+
+
+def worktree_entry(entries: list[dict[str, Any]], path: str) -> dict[str, Any] | None:
+    """The entry of git's worktree list for `path`, None when it names none."""
+    return next((w for w in entries if w["worktree"] == path), None)
+
+
+def keep_reason(entry: dict[str, Any] | None, path: str, cwds: dict[int, str]) -> str | None:
+    """Why worktree `path` must be kept after all: its entry gone from git's list (None), locked, or a process in it; else
+    None (no gitdir-activity re-read: the plan's own `git status` refreshed the index's mtime)."""
+    if entry is None:
         return "gone"
-    if "locked" in w:
+    if "locked" in entry:
         return "locked"
-    busy = [p for p, c in process_cwds().items() if c == path or c.startswith(path + "/")]
+    busy = busy_pids(cwds, path)
     if busy:
         return f"in use by pid {busy[:3]}"
-    return None  # (no gitdir-activity re-read: the plan's own `git status` refreshed the index's mtime)
+    return None
 
 
 def plan_measure(o_r: str, runs_for: Callable[[str], list[dict[str, Any]]],

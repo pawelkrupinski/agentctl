@@ -68,9 +68,14 @@ def _turn_verdict(rec: Any, pid: Any, t: Any) -> Any:
     verdict = _session_verdict(rec, pid, t, idle, grace)
     if verdict:
         return verdict
-    if idle > knob_red_stall() + grace:
-        return False, f"turn {rec.get('turn')}: no progress (transcript) for {fmt_age(idle)}"
-    return True, f"turn {rec.get('turn')} at work"
+    return _progress_verdict(rec.get("turn"), idle, knob_red_stall() + grace)
+
+
+def _progress_verdict(turn: object, idle: float, limit: float) -> tuple[bool, str]:
+    """(at work?, why) of an owner's turn whose session says nothing: at work until it idled past `limit`."""
+    if idle > limit:
+        return False, f"turn {turn}: no progress (transcript) for {fmt_age(idle)}"
+    return True, f"turn {turn} at work"
 
 
 def owner_work(fam: Any, t: Any, holder_pid: Any = None) -> Any:
@@ -90,9 +95,13 @@ def owner_work(fam: Any, t: Any, holder_pid: Any = None) -> Any:
 
 def wrapper_last_words(m: dict[str, Any], n: int = 3) -> str:
     """The last lines a fixer's wrapper wrote to its stderr (its lease meta's wrapper_log), joined; "" when none."""
-    path = m.get("wrapper_log")
-    lines = [x.strip() for x in tail_lines(path, 40)] if path and os.path.isfile(path) else []
-    return " | ".join([x for x in lines if x][-n:])[:600]
+    path = m.get("wrapper_log") or ""
+    return joined_last_words(tail_lines(path, 40) if os.path.isfile(path) else [], n)
+
+
+def joined_last_words(lines: list[str], n: int) -> str:
+    """The last n non-blank lines, stripped, joined with ` | ` (at most 600 characters)."""
+    return " | ".join([x for x in (x.strip() for x in lines) if x][-n:])[:600]
 
 
 def _wrapper_gone(m: Any) -> Any:

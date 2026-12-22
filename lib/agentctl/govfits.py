@@ -3,7 +3,7 @@
 
 import os
 from contextlib import suppress
-from typing import Any
+from typing import Any, Sequence
 from agentctl.statefile import read_record, write_json
 from agentctl.clock import wall_epoch
 from agentctl.cpu import GOV_SATURATED, RUNQ_STARVED, runq_oversubscribed
@@ -33,7 +33,11 @@ def gov_charged(tickets: list[dict[str, Any]]) -> float:
 
 
 def gov_ramp(tickets: list[dict[str, Any]], now: float | None = None) -> float:
-    now = now or wall_epoch()
+    return ramping_mem(tickets, now or wall_epoch())
+
+
+def ramping_mem(tickets: list[dict[str, Any]], now: float) -> float:
+    """The GB the tickets taken within GOV_RAMP s of `now` are still growing into."""
     return sum(float(t.get("mem") or 0) for t in tickets if now - t.get("at", 0) < GOV_RAMP)
 
 
@@ -46,9 +50,14 @@ def gov_starved(busy: float, measured: float, n: int) -> bool:
 def gov_queue_starved(queues: Any, n: Any, prev: Any) -> bool:
     """The run queue (1-min, 5-min) sustained over RUNQ_STARVED x the cores, and once starved on it, until the 1-min
     falls under LAPTOP_LOAD x the cores (2026-11-27: 91/118/120 on 18 cores while 13.6 read busy, 8 tickets admitted)."""
+    return queue_starved(queues, n, prev, knob_laptop_load())
+
+
+def queue_starved(queues: Sequence[float] | None, n: float, prev: str | None, laptop_load: float) -> bool:
+    """gov_queue_starved's decision, `laptop_load` the factor of the cores the 1-min queue must fall under to resume."""
     if not queues:
         return False
-    return runq_oversubscribed(queues[0], queues[1], n) or (prev == "starved" and queues[0] > knob_laptop_load() * n)
+    return runq_oversubscribed(queues[0], queues[1], n) or (prev == "starved" and queues[0] > laptop_load * n)
 
 
 def _capacity_state(busy: Any, measured: Any, n: Any, prev: Any, queues: Any = None) -> Any:
@@ -69,7 +78,7 @@ def gov_capacity(tickets: list[dict[str, Any]], m: dict[str, Any]) -> dict[str, 
     charged, measured = gov_charged(tickets), float(m["busy"])
     busy = max(charged, measured)
     path = os.path.join(gov_dir(), "capacity.json")
-    prev = (read_record(path) or {}).get("state", "ok")
+    prev = recorded_state(read_record(path))
     queues = m.get("queues")  # the run queue the caller read (gov_machine): no ambient read here
     state = _capacity_state(busy, measured, n, prev, queues)
     if state != prev:
@@ -79,6 +88,11 @@ def gov_capacity(tickets: list[dict[str, Any]], m: dict[str, Any]) -> dict[str, 
                     "measured)")
     return {"state": state, "busy": busy, "charged": charged, "measured": measured, "cores": n,
             "queues": queues, "load1": m.get("load1")}
+
+
+def recorded_state(record: dict[str, Any] | None) -> str:
+    """The capacity state the last capacity.json held (ok when there is none)."""
+    return (record or {}).get("state", "ok")
 
 
 def _suite_refusal(cls: Any, mem: Any, tickets: Any, m: Any, kind: Any, cores: Any) -> Any:
@@ -95,8 +109,12 @@ def _check_cap_refusal(cls: Any, mem: Any, tickets: Any, m: Any, kind: Any, core
     """Checks (kind check): at most checks_cap at once."""
     if kind != "check":
         return None
+    return checks_capped(tickets, checks_cap(m["ram_gb"]))
+
+
+def checks_capped(tickets: list[dict[str, Any]], cap: int) -> tuple[bool, str, bool] | None:
+    """The refusal when `cap` checks are running already, else None."""
     checks = sum(1 for t in tickets if t.get("kind") == "check")
-    cap = checks_cap(m["ram_gb"])
     if checks >= cap:
         return False, f"{checks}/{cap} checks running (the check cap)", False
     return None

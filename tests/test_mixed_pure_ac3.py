@@ -220,5 +220,107 @@ class StoreTokenPureTest(unittest.TestCase):
         self.assertIsNone(A.vault_vl_answer(1, "t"))
 
 
+class TreeReviewPureTest(unittest.TestCase):
+    def test_busy_pids_are_the_cwds_at_or_inside_the_path(self):
+        cwds = {1: "/w/a", 2: "/w/a/sub", 3: "/w/ab", 4: "/x"}
+        self.assertEqual(A.busy_pids(cwds, "/w/a"), [1, 2])
+        self.assertEqual(A.busy_pids({}, "/w/a"), [])
+
+    def test_unclean_reason_reads_the_status_answer(self):
+        self.assertIn("took over 30 s", A.unclean_reason(124, "", 30.0))
+        self.assertEqual(A.unclean_reason(128, "", 30.0), "git status failed")
+        self.assertEqual(A.unclean_reason(0, " M a\n?? b\n", 30.0), "dirty (2 changed/untracked)")
+        self.assertIsNone(A.unclean_reason(0, " \n", 30.0))
+
+    def test_keep_reason_gone_locked_busy_else_none(self):
+        self.assertEqual(A.keep_reason(None, "/w", {}), "gone")
+        self.assertEqual(A.keep_reason({"locked": ""}, "/w", {1: "/w"}), "locked")
+        self.assertEqual(A.keep_reason({}, "/w", {9: "/w/z"}), "in use by pid [9]")
+        self.assertIsNone(A.keep_reason({}, "/w", {9: "/elsewhere"}))
+
+    def test_worktree_entry_is_the_one_naming_the_path(self):
+        entries = [{"worktree": "/a"}, {"worktree": "/b", "x": 1}]
+        self.assertEqual(A.worktree_entry(entries, "/b"), {"worktree": "/b", "x": 1})
+        self.assertIsNone(A.worktree_entry(entries, "/c"))
+
+
+class ParkPureTest(unittest.TestCase):
+    def test_date_release_why_only_for_a_date_condition_that_passed(self):
+        u = {"kind": "date", "at": "2026-12-01", "epoch": 100}
+        self.assertEqual(A.date_release_why(u, 100), "its date 2026-12-01 passed")
+        self.assertIsNone(A.date_release_why(u, 99))
+        self.assertIsNone(A.date_release_why({"kind": "owner"}, 10**9))
+        self.assertIsNone(A.date_release_why({"kind": "landed", "epoch": 0}, 10**9))
+        self.assertEqual(A.date_release_why({"kind": "date", "at": "x"}, 0), "its date x passed")  # no epoch: time 0
+
+    def test_orphans_without_drops_the_records_of_one_worktree(self):
+        recs = {"a": {"worktree": "/w/one"}, "b": {"worktree": "/w/two"}, "c": None}
+        keep, changed = A.orphans_without(recs, "/w/one")
+        self.assertEqual((sorted(keep), changed), (["b", "c"], True))
+        keep, changed = A.orphans_without(recs, "/w/none")
+        self.assertEqual((sorted(keep), changed), (["a", "b", "c"], False))
+        self.assertEqual(A.orphans_without(None, "/w/one"), ({}, False))
+
+    def test_digest_line_waits_a_week_since_the_last_and_names_each_park(self):
+        old = [("/w/a", {"at": 0, "reason": "r", "until": {}, "digest_at": 0})]
+        self.assertIsNone(A.digest_line([], 10**9))
+        self.assertIsNone(A.digest_line(old, A.PARK_DIGEST_EVERY - 1))
+        line = A.digest_line(old, A.PARK_DIGEST_EVERY + 86400)
+        self.assertEqual(line, "PARKED DIGEST: a (8 d, until the owner decides: r)")
+
+    def test_stamp_digested_marks_every_park(self):
+        old = [("a", {}), ("b", {"digest_at": 1})]
+        A.stamp_digested(old, 9.0)
+        self.assertEqual([m["digest_at"] for _w, m in old], [9.0, 9.0])
+
+    def test_parked_summary_lists_only_parked_marks_sorted(self):
+        marks = {"/w/b": {"state": "parked", "reason": "rb", "until": {}}, "/w/a": {"state": "released"},
+                 "/w/c": {"state": "parked", "reason": "rc", "until": {"kind": "date", "at": "d"}}}
+        self.assertEqual(A.parked_summary(marks), ["parked: 2", "  b  until the owner decides: rb", "  c  until d: rc"])
+        self.assertEqual(A.parked_summary({}), ["parked: 0"])
+
+    def test_repo_of_common_dir_is_the_parent_of_a_dot_git(self):
+        self.assertEqual(A.repo_of_common_dir("/r/.git"), "/r")
+        self.assertEqual(A.repo_of_common_dir("/r.git"), "/r.git")
+
+
+class OrphanWorkPureTest(unittest.TestCase):
+    def test_joined_last_words_keeps_the_last_n_nonblank_stripped_lines(self):
+        self.assertEqual(A.joined_last_words([" a ", "", "b", "c", "d"], 3), "b | c | d")
+        self.assertEqual(A.joined_last_words([], 3), "")
+        self.assertEqual(len(A.joined_last_words(["x" * 500, "y" * 500], 3)), 600)
+
+    def test_progress_verdict_at_work_until_idle_past_the_limit(self):
+        self.assertEqual(A._progress_verdict(4, 100.0, 100.0), (True, "turn 4 at work"))
+        ok, why = A._progress_verdict(4, 101.0, 100.0)
+        self.assertFalse(ok)
+        self.assertTrue(why.startswith("turn 4: no progress (transcript) for "))
+
+
+class GovFitsPureTest(unittest.TestCase):
+    def test_ramping_mem_counts_tickets_inside_the_ramp(self):
+        tickets = [{"mem": 4, "at": 1000}, {"mem": 8, "at": 1000 - A.GOV_RAMP}, {"at": 999}, {"mem": 2}]
+        self.assertEqual(A.ramping_mem(tickets, 1000), 4.0)  # a ticket with no `at` is from time 0: long grown
+        self.assertEqual(A.ramping_mem([], 1000), 0.0)
+
+    def test_queue_starved_on_the_run_queue_or_held_until_it_falls(self):
+        over = A.RUNQ_STARVED * 10 + 1
+        self.assertTrue(A.queue_starved((over, over), 10, "ok", 0.8))
+        self.assertFalse(A.queue_starved(None, 10, "starved", 0.8))
+        self.assertTrue(A.queue_starved((9, 1), 10, "starved", 0.8))  # still over LAPTOP_LOAD x cores
+        self.assertFalse(A.queue_starved((7, 1), 10, "starved", 0.8))
+        self.assertFalse(A.queue_starved((9, 1), 10, "ok", 0.8))
+
+    def test_recorded_state_defaults_to_ok(self):
+        self.assertEqual(A.recorded_state(None), "ok")
+        self.assertEqual(A.recorded_state({"state": "starved"}), "starved")
+        self.assertEqual(A.recorded_state({}), "ok")
+
+    def test_checks_capped_at_the_cap(self):
+        checks = [{"kind": "check"}, {"kind": "job"}]
+        self.assertEqual(A.checks_capped(checks, 1), (False, "1/1 checks running (the check cap)", False))
+        self.assertIsNone(A.checks_capped(checks, 2))
+
+
 if __name__ == "__main__":
     unittest.main()
