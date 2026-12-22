@@ -43,7 +43,7 @@ def git(*args: str, check: bool = False, capture: bool = False) -> subprocess.Co
 
 def rebase_in_progress() -> bool:
     """A rebase stopped on a conflict (and so can be aborted); a rebase git refused to start has nothing to abort."""
-    paths = [git("rev-parse", "--git-path", p, capture=True).stdout.strip() for p in ("rebase-merge", "rebase-apply")]
+    paths = git("rev-parse", "--git-path", "rebase-merge", "--git-path", "rebase-apply", capture=True).stdout.splitlines()
     return any(os.path.isdir(p) for p in paths)
 
 
