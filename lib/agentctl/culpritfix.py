@@ -9,7 +9,7 @@ from agentctl.culpritrevert import blame_culprit, blame_revert
 from agentctl.landerrevival import lander_revive
 from agentctl.landerfallback import note_lander_tried, lander_fallback
 from agentctl.culpritrevert import blame_reland
-from agentctl.ports import InboxSink
+from agentctl.ports import InboxSink, ItemStore
 from agentctl.statemachines import StaleVersion
 
 
@@ -53,7 +53,7 @@ def lander_spawn(store, o_r, repo, off, took, u, *, inbox: InboxSink):
 RELAND_CLAIMED = {"ok": False, "msg": "reland claimed, not finished"}  # truthy: a claimed reland is never made twice
 
 
-def _claim_reland(store: Any, it_: dict[str, Any], b: dict[str, Any]) -> bool:
+def _claim_reland(store: ItemStore, it_: dict[str, Any], b: dict[str, Any]) -> bool:
     """CLAIM before relanding: the claim is a compare-and-set, so a writer that moved the red first (or a second dispatcher)
     makes this one stand down (the next tick reads the red again) and a conflict never leaves an unrecorded reland to be made again."""
     try:
@@ -63,13 +63,13 @@ def _claim_reland(store: Any, it_: dict[str, Any], b: dict[str, Any]) -> bool:
     return True
 
 
-def _record_reland(store: Any, it_: dict[str, Any], b: dict[str, Any], rl: dict[str, Any]) -> None:
+def _record_reland(store: ItemStore, it_: dict[str, Any], b: dict[str, Any], rl: dict[str, Any]) -> None:
     """The reland's result, merged onto the red as it is now (no version to conflict on)."""
     now = store.item("red", it_["id"]) or it_
     store.merge_item("red", it_["id"], {"blame": dict(now["data"].get("blame") or b, reland=rl)})
 
 
-def reland_disproven(store: Any, o_r: str, repo: str, off: dict[str, Any], *, inbox: InboxSink) -> dict[str, Any]:
+def reland_disproven(store: ItemStore, o_r: str, repo: str, off: dict[str, Any], *, inbox: InboxSink) -> dict[str, Any]:
     """The offered red's blame; when it is DISPROVEN (its revert refuted) and not relanded yet, the change relanded first
     -- whoever takes the red next, a fixer or its family's owner (2026-12-21: Main #3949's refuted revert was never
     relanded because only a fixer of the red's own did it, and an owned family's red never starts one) -- recorded on
