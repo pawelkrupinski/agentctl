@@ -18,6 +18,14 @@ stateful singletons; a tool's `main()` / a page's `init()` is its composition ro
              adapter module (`tool_git.Git.here()`, a resolved import of one), or a call to a function of its own
              module that does either, followed transitively (the owner, 2026-12-11: IO tucked into a same-file helper
              is still reached), or a call of ANOTHER measured module's function that does (the owner, 2026-12-19: a
+             helper moved to another file no longer hides its IO; Python too, 2026-12-22): a bare call of a JS classic
+             script's global; a JS call through an import naming the function; a Python call through an import of a
+             measured file, in any of five forms -- `from a.b import f; f()`, `import a.b; a.b.f()`, `from a import b;
+             b.f()`, `from .b import f; f()`, `from . import b; b.f()` (relative imports climb one directory per extra
+             dot) -- followed transitively through measured modules only, a cycle reached once (`reaching`); a call into
+             the standard library, a third-party package or an unmeasured file stays opaque. A dispatch head on an
+             import's call is still judged by its module, an adapter's or not -- and decides: its cyclomatic
+             complexity at the `mixed-cyclomatic` limit or past it (3: a loop holding a branch, two branches), less the
              helper moved to another file no longer hides its IO): a bare call of a classic script's global, or a call
              through an import naming the function (`reaching`; a dispatch head on an import's call is still judged
              by its module, an adapter's or not) -- and decides: its cyclomatic
@@ -41,6 +49,7 @@ may only fall."""
 from __future__ import annotations
 
 import dataclasses
+import os
 from typing import Dict, FrozenSet, Iterable, List, Mapping, Optional, Sequence, Set, Tuple
 
 from ratchets.model import HIGHER_ORDER, INJECTED, INJECTED_BY_KIND, INJECTED_BY_USE, LOOP, VALUE, DispatchHead, Function, Module
@@ -54,7 +63,7 @@ def rows(modules: Iterable[Module], rules: Rules) -> List[Row]:
     out: List[Row] = []
     found = list(modules)
     shared = global_adapters(found, rules)
-    reach = reaching(found, rules, shared)
+    reach = reaching_through_imports(found, rules, shared)
     reaching_globals = frozenset(name for m in found for name in m.globals if (m.path, name) in reach)
     for m in found:
         out += effect_rows(m, rules)
@@ -107,6 +116,19 @@ def through_imports(f: Function, reach: Reach) -> Function:
                                                 for c in f.choices))
 
 
+def through_python_imports(m: Module, f: Function, reach: Reach) -> Function:
+    """`f` (of the Python module `m`) with each call of its choices through an import (a dotted name) read `reach:` when the
+    measured function it names (`imported_function`) reaches an effect; any other stays as it was, judged by its module (an
+    adapter's call is an effect)."""
+    def resolved(candidate: str) -> str:
+        found = [f"reach:{p}#{n}" for p, n in imported_function(m, candidate) if (p, n) in reach] if ":" not in candidate else []
+        return found[0] if found else candidate
+    if m.language != "py":
+        return f
+    return dataclasses.replace(f, choices=tuple(dataclasses.replace(c, candidates=tuple(map(resolved, c.candidates)))
+                                                for c in f.choices))
+
+
 def resolved_global(candidate: str, shared: Mapping[str, str], reaching_globals: FrozenSet[str]) -> str:
     """A `global:<name>` effect candidate read: the adapter defining it, `reach:<name>` for another file's global reaching an
     effect, else as it was (any other candidate too)."""
@@ -154,7 +176,20 @@ def reaching(modules: Sequence[Module], rules: Rules, shared: Optional[Mapping[s
     """The functions performing an effect themselves or through the functions they call, transitively (a cycle reached
     once): those of their own module (a decision over a same-file IO helper still reaches its IO: the owner, 2026-12-11; the
     Scala measure follows calls alike), another classic script's globals they call bare, and the functions they call
-    through an import (the owner, 2026-12-19: moved to another file, the IO is still reached)."""
+    through a JS import (the owner, 2026-12-19: moved to another file, the IO is still reached). A Python call through an
+    import is followed by `reaching_through_imports`, the reach `rows` judges by; this one is a module's own reach (`own_reach`)."""
+    return reached(modules, rules, shared, False)
+
+
+def reaching_through_imports(modules: Sequence[Module], rules: Rules, shared: Optional[Mapping[str, str]] = None) -> Reach:
+    """`reaching`, a Python call through an import of a measured file followed too (the owner, 2026-12-22: Python's `mixed` and the
+    cache's `state` reading follow it as JS's do), transitively and through measured modules only, in five forms:
+    `from a.b import f; f()`, `import a.b; a.b.f()`, `from a import b; b.f()`, `from .b import f; f()`, `from . import b; b.f()`
+    (`imported_function`). A call into the standard library, a third-party package or an unmeasured file follows nothing."""
+    return reached(modules, rules, shared, True)
+
+
+def reached(modules: Sequence[Module], rules: Rules, shared: Optional[Mapping[str, str]], follow_imports: bool) -> Reach:
     owner = global_owners(modules)
     callers: Dict[Tuple[str, str], List[Tuple[str, str]]] = {}
     found: Set[Tuple[str, str]] = set()
@@ -163,7 +198,7 @@ def reaching(modules: Sequence[Module], rules: Rules, shared: Optional[Mapping[s
         for f in m.functions:
             if effectful(through_globals(f, shared or {}), adapters):
                 found.add((m.path, f.name))
-            for callee in callees(m.path, f, owner):
+            for callee in callees(m.path, f, owner) + followed_imports(m, f, follow_imports):
                 callers.setdefault(callee, []).append((m.path, f.name))
     return closure(found, callers)
 
@@ -178,9 +213,49 @@ def global_owners(modules: Iterable[Module]) -> Dict[str, str]:
 
 
 def callees(path: str, f: Function, owner: Mapping[str, str]) -> List[Tuple[str, str]]:
-    """The functions `f` (of the module at `path`) calls: its own module's, other files' globals, those named by its imports."""
+    """The functions `f` (of the module `m`) calls: its own module's, other files' globals, those named by its imports (a JS
+    `import_calls` row)."""
     return ([(path, c) for c in f.local_calls] + [(owner[n], n) for n in f.global_calls if n in owner]
             + [(c.rsplit("#", 1)[0], c.rsplit("#", 1)[1]) for c in f.import_calls])
+
+
+def followed_imports(m: Module, f: Function, follow: bool) -> List[Tuple[str, str]]:
+    """The measured functions the Python calls of `f` go through an import to (none unless `follow`)."""
+    return [found for call in f.calls for found in imported_function(m, call)] if follow else []
+
+
+def imported_function(m: Module, call: str) -> List[Tuple[str, str]]:
+    """The measured function a Python call through an import names, among the files `m` imports: `a.b.f` is `f` of the one
+    imported file `a/b.py` (`a.b.C.m`: `C.m` of it); a relative call, every file it may name (`relative_functions`). None for a
+    call into the standard library or anything unmeasured."""
+    if m.language != "py":
+        return []
+    if call.startswith("."):
+        return relative_functions(m.path, call)
+    parts = call.split(".")
+    for cut in range(len(parts) - 1, 0, -1):
+        wanted = ".".join(parts[:cut])
+        found = [p for p in m.imports if dotted_module(p) == wanted or dotted_module(p).endswith("." + wanted)]
+        if len(found) == 1:
+            return [(found[0], ".".join(parts[cut:]))]
+    return []
+
+
+def relative_functions(importer: str, call: str) -> List[Tuple[str, str]]:
+    """Each (file, function) a relative import's call may name: its leading dots climb from the importer's directory (`.b.f`:
+    beside it, `..b.f` one up), and each split of the rest into a module and a function is a candidate (`.b.C.m`: `C.m` of
+    `b.py` or of `b/__init__.py`, `m` of `b/C.py`, ...; `.f`: `f` of the package's `__init__.py`). Only a measured file's
+    function can reach an effect, so the candidates naming no measured file follow nothing."""
+    level = len(call) - len(call.lstrip("."))
+    base = os.path.dirname(importer)
+    for _ in range(level - 1):
+        base = os.path.dirname(base)
+    parts = call[level:].split(".")
+    out: List[Tuple[str, str]] = [(os.path.join(base, "__init__.py"), ".".join(parts))]
+    for cut in range(1, len(parts)):
+        module, name = os.path.join(base, *parts[:cut]), ".".join(parts[cut:])
+        out += [(module + ".py", name), (os.path.join(module, "__init__.py"), name)]
+    return out
 
 
 def closure(found: Set[Tuple[str, str]], callers: Mapping[Tuple[str, str], List[Tuple[str, str]]]) -> Reach:
@@ -237,7 +312,8 @@ def own_reach(m: Module, rules: Rules, shared: Optional[Mapping[str, str]], reac
 def judged(m: Module, shared: Mapping[str, str], reaching_globals: FrozenSet[str], reach: Optional[Reach]) -> List[Function]:
     """`m`'s functions as the `mixed` rule reads them: their calls of adapters' globals and measured modules' functions resolved
     (none of the latter reaches an effect when `reach`, over every module measured, is not given)."""
-    return [through_imports(through_globals(f, shared, reaching_globals), reach or frozenset()) for f in m.functions]
+    return [through_python_imports(m, through_imports(through_globals(f, shared, reaching_globals), reach or frozenset()),
+                                   reach or frozenset()) for f in m.functions]
 
 
 def mixed_rows(m: Module, rules: Rules, shared: Optional[Mapping[str, str]] = None, reach: Optional[Reach] = None,

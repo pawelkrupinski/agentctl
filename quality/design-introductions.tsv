@@ -1,0 +1,2 @@
+scope	lib/agentctl/	2026-12-22	introduction: the first measure of the python mixed follows-imports rule: it now follows calls into other measured files (library v0.37.0), and the owner accepted the new rows it finds (2026-12-22, "Python mixed follows imports"); frozen once, rows only fall	1200
+scope	devtools/	2026-12-22	introduction: the first measure of the python mixed follows-imports rule over devtools (the VendorSync rows), accepted with lib/agentctl by the owner on 2026-12-22	10

@@ -7,6 +7,10 @@
   higher-order  `map` (a loop), `filter` (a loop and its condition), `any` / `all` (the condition over the loop their argument
                 already counts): counted when the function they are handed reaches an effect; `map` handed a function of ONE
                 call (a name, a member, `lambda x: f(x)`) is the single-call loop, judged by the values it runs over
+  comprehension `[f(x) for x in xs]` (also a set, a dict, a generator expression): the same single-call loop as the `for`
+                and `map` forms, so all three count alike -- ONE generator, no `if`, the element ONE call on the loop
+                variable; a comprehension with an `if`, nested generators, or handed straight to `any` / `all` / `next`
+                (an early stop) is no such loop and counts as before
 
 The extractor's own readings come in through `Reader` (python_facts.py's `candidates` and `plain_value`), so this module reads
 no import and no effect itself."""
@@ -20,6 +24,17 @@ from ratchets.model import HIGHER_ORDER, LOOP, VALUE, Choice
 
 # the builtins standing for a loop, and what each counts when its function reaches an effect
 HIGHER_ORDER_BRANCHES: Dict[str, int] = {"map": 1, "filter": 2, "any": 1, "all": 1}
+
+
+# the builtins that stop a comprehension handed to them at the first hit
+EARLY_STOPS = frozenset({"any", "all", "next"})
+
+
+def early_stopped(nodes: Sequence[ast.AST], names: Dict[str, str]) -> Set[int]:
+    """The ids of the arguments handed straight to `any` / `all` / `next` (a name no import rebinds): `any(f(x) for x in xs)` stops
+    at the first hit, so it is not the plain loop."""
+    calls = [n for n in nodes if isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id in EARLY_STOPS and n.func.id not in names]
+    return {id(a) for c in calls for a in c.args}
 
 
 def walked(trees: Sequence[ast.AST]) -> List[ast.AST]:
@@ -99,6 +114,19 @@ class Reader:
             return False
         return self.call_on(node.body[0].value, {n.id for n in ast.walk(node.target) if isinstance(n, ast.Name)})
 
+    def single_call_comprehension(self, node: ast.AST) -> bool:
+        """A list / set / dict / generator comprehension of ONE generator, no `if`, whose element is ONE call on the loop variable
+        (a dict's key or value the call, the other a plain value on it): the single-call loop in a comprehension's spelling."""
+        if not isinstance(node, (ast.ListComp, ast.SetComp, ast.DictComp, ast.GeneratorExp)):
+            return False
+        generator = node.generators[0]
+        if len(node.generators) != 1 or generator.ifs:
+            return False
+        targets = {n.id for n in ast.walk(generator.target) if isinstance(n, ast.Name)}
+        if isinstance(node, ast.DictComp):
+            return (self.call_on(node.value, targets) and self.plain_value(node.key)) or (self.call_on(node.key, targets) and self.plain_value(node.value))
+        return self.call_on(node.elt, targets)
+
     def single_call_function(self, function: ast.expr) -> bool:
         """A function `map` hands each value to and nothing else: a name or member, or a lambda of one call on its parameter."""
         if isinstance(function, (ast.Name, ast.Attribute)):
@@ -125,10 +153,13 @@ class Reader:
             return Choice(VALUE, len(node.values) - 1, self.operands(walked([node])))
         if self.single_call_loop(node):
             return Choice(LOOP, 1, self.operands(walked([getattr(node, "iter")])))
+        if self.single_call_comprehension(node):
+            return Choice(LOOP, 1, self.operands(walked([getattr(node, "generators")[0].iter])))
         return self.higher_order(node) if isinstance(node, ast.Call) else None
 
     def choices(self, nodes: List[ast.AST]) -> Tuple[Choice, ...]:
         """A function's choices (its own nodes, python_facts.own_nodes), in source order."""
         ordered = sorted(nodes, key=lambda n: (getattr(n, "lineno", 0), getattr(n, "col_offset", 0)))
-        found = (self.choice_of(n) for n in ordered)
+        stopped = early_stopped(ordered, self.names)
+        found = (None if id(n) in stopped and self.single_call_comprehension(n) else self.choice_of(n) for n in ordered)
         return tuple(c for c in found if c is not None)

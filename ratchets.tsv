@@ -41,3 +41,6 @@ table-language	quality/quality-exceptions.tsv	Python
 table-language	quality/py-design-baseline.tsv	Python
 table-language	quality/py-quality-baseline.tsv	Python
 table-language	quality/types-baseline.tsv	Python
+setting	design-introductions	quality/design-introductions.tsv
+table	quality/design-introductions.tsv	trailers=Design:scope;limited=yes
+table-language	quality/design-introductions.tsv	Python

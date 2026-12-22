@@ -56,11 +56,18 @@ def effect_of(dotted: str) -> Optional[str]:
 
 
 def alias_of(node: ast.stmt) -> Dict[str, str]:
+    """The local names one import binds -> the dotted names they stand for; a relative import's keep its leading dots
+    (`from .b import f`: `.b.f`, `from .. import c`: `..c`), which design_lint resolves against the importing file."""
     if isinstance(node, ast.Import):
         return {(a.asname or a.name).split(".")[0]: a.name if a.asname else a.name.split(".")[0] for a in node.names}
-    if isinstance(node, ast.ImportFrom) and node.module and not node.level:
-        return {a.asname or a.name: f"{node.module}.{a.name}" for a in node.names}
+    if isinstance(node, ast.ImportFrom) and (node.module or node.level):
+        return {a.asname or a.name: f"{imported_from(node)}{a.name}" for a in node.names}
     return {}
+
+
+def imported_from(node: ast.ImportFrom) -> str:
+    """The dotted prefix of the names a `from` import binds: `a.b.` for `from a.b`, `..b.` for `from ..b`, `.` for `from .`."""
+    return "." * node.level + (f"{node.module}." if node.module else "")
 
 
 def aliases(tree: ast.Module) -> Dict[str, str]:

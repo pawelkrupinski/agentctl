@@ -43,6 +43,7 @@ HEADER = """# THE @LANGUAGE@ QUALITY BASELINE (python3 -m ratchets.file_quality 
 FUNCTION_KINDS = "cognitive / cyclomatic <file>:<function>[#n]  Complexity:; method-lines <file>:<function>[#n], file-lines <file>  Length:"
 FILE_KINDS = "file-lines <file>                                                           Length:"
 HINT = "Split the function or file, extract the clone@KEPT@; @ADMISSION@."
+KEPT_MOBILE = " or keep a mobile key as a dated, specific row of the quality exceptions table"  # a mobile language's @KEPT@
 
 
 class LizardModule(Protocol):
@@ -99,7 +100,7 @@ def spec_for(registry: config.Config, row: LanguageRow) -> baseline_ratchet.Spec
     kinds = tuple(kind for group in trailers.values() for kind in group)
     unadmitted = unadmitted_of(registry, kinds)
     admission = baseline_ratchet.admission_sentence(unadmitted, kinds)
-    kept = " or keep a mobile key as a dated, specific row of the quality exceptions table" if mobile else ""
+    kept = KEPT_MOBILE if mobile else ""
     header = (HEADER.replace("@LANGUAGE@", row.name.upper()).replace("@UNIT@", "function, file and clone set" if mobile else "file and clone set")
               .replace("@KINDS@", FUNCTION_KINDS if mobile else FILE_KINDS).replace("@ADMISSION@", admission)
               .replace("@KEPT@", ": a key kept on purpose is a dated row of the quality exceptions table." if mobile

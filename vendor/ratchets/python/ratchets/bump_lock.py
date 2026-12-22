@@ -52,12 +52,28 @@ def take(host: Host, locks: str, consumer: str, tag: str, owner: str, now: int, 
             return f"locked: {path} exists with no readable holder record (a bump that has not written it yet, or one that died)"
         if held.host != hostname or host.alive(held.pid):
             return f"locked: another bump of {consumer} is running ({held.describe()})"
-        say(f"{consumer}: lock {path} was held by {held.describe()}, a dead process: taken over")
-        host.remove_tree(path)
-        if not host.claim(path):
-            return f"locked: {path} was taken by another bump while taking it over"
+        refusal = _take_over(host, path, held, consumer, say)
+        if refusal:
+            return refusal
     host.write_text(f"{path}/{HOLDER}", Holder(pid, hostname, tag, now, owner).render())
     return None
+
+
+def _take_over(host: Host, path: str, dead: Holder, consumer: str, say: Callable[[str], None]) -> Optional[str]:
+    """Removes the lock of `dead` and claims it, or says why not. Removing is not a compare-and-swap: a bump that read `dead` earlier
+    could remove the fresh lock of a bump that took over meanwhile. So a takeover is itself one claim (`<lock>.takeover`, one caller
+    wins) and, inside it, re-reads the holder: it removes the lock only while the holder is still the dead one it judged."""
+    guard = f"{path}.takeover"
+    if not host.claim(guard):
+        return f"locked: another bump of {consumer} is taking {path} over ({guard}; remove it if no bump is running)"
+    try:
+        if parse_holder(host.read_text(f"{path}/{HOLDER}")) != dead:
+            return f"locked: {path} was taken by another bump while taking it over"
+        say(f"{consumer}: lock {path} was held by {dead.describe()}, a dead process: taken over")
+        host.remove_tree(path)
+        return None if host.claim(path) else f"locked: {path} was taken by another bump while taking it over"
+    finally:
+        host.remove_tree(guard)
 
 
 def release(host: Host, locks: str, consumer: str) -> None:
