@@ -17,7 +17,7 @@ from agentctl.dispatchrecords import record_dispatch, send_once
 from agentctl.dispatchinputs import verify_inputs
 
 
-def red_verify_dispatch(o_r, repo, workflow, sha, run_id=None):
+def red_verify_dispatch(o_r: str, repo: str | None, workflow: str | None, sha: str, run_id: int | str | None = None) -> str:
     """The red's workflow dispatched on main to verify a landed fix (no wait: the next tick reads its run), with the
     failing run's own inputs (run_id's) so the verifying run repeats it. Archive recording #823 (2026-10-29): dispatched
     with no inputs, its required `runs` input made Forgejo refuse it (HTTP 400), so no run could ever verify the red."""
@@ -33,7 +33,7 @@ def red_verify_dispatch(o_r, repo, workflow, sha, run_id=None):
     if inputs is None:
         return (f"FIX UNVERIFIED: {workflow} would replay the failing run's own recording and no newer one exists: "
                 f"only a new recording or the next scheduled run can prove it")
-    refused = post_dispatch(o_r, path, workflow, inputs, sha=sha, purpose=f"verify the fix {sha[:10]}", agent="red verify")
+    refused = post_dispatch(o_r, path, str(workflow), inputs, sha=sha, purpose=f"verify the fix {sha[:10]}", agent="red verify")
     if refused:
         return f"FIX UNVERIFIED: could not dispatch {workflow} ({refused})"
     return f"dispatched {workflow} on main to verify {sha[:10]}" + (f" with {json.dumps(inputs)}" if inputs else "")
@@ -81,7 +81,7 @@ def record_sent(key: str, workflow: str, sha: str, agent: str, inputs: dict[str,
                       f"dispatch it again", file=sys.stderr)
 
 
-def http_error_text(e):
+def http_error_text(e: BaseException) -> str:
     """An exception's text, with the response body when it is an HTTP error (the forge names a refusal's cause there)."""
     text = str(e)
     if isinstance(e, urllib.error.HTTPError):

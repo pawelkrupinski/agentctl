@@ -2,13 +2,16 @@
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
 import os
+from typing import Sequence
 from agentctl.core import print_error
 from agentctl.landwatch import watch_event
 from agentctl.redopen import red_attach
 from agentctl.worktreeclose import close_worktree
+from agentctl.ports import Item, RedStore, RunsReader
 
 
-def finish_watch(st, it, state, line, red_runs, told=False, *, runs):
+def finish_watch(st: RedStore, it: Item, state: str, line: str, red_runs: Sequence[tuple[str, int | None]], told: bool = False, *,
+                 runs: RunsReader) -> None:
     """The watch item's verdict (ok / red / unknown), kept on it for a later follower (`verdict`); its event goes to
     its author's inbox unless told (a follower printed it to the author already); on ok its worktree closed, on red
     the red machine takes each red run, its author offered first. An `unknown` item a follower re-watched keeps the

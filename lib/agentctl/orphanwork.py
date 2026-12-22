@@ -88,7 +88,7 @@ def owner_work(fam: Any, t: Any, holder_pid: Any = None) -> Any:
     return _turn_verdict(rec, pid, t)
 
 
-def wrapper_last_words(m, n: int = 3):
+def wrapper_last_words(m: dict[str, Any], n: int = 3) -> str:
     """The last lines a fixer's wrapper wrote to its stderr (its lease meta's wrapper_log), joined; "" when none."""
     path = m.get("wrapper_log")
     lines = [x.strip() for x in tail_lines(path, 40)] if path and os.path.isfile(path) else []
@@ -113,7 +113,7 @@ def _session_ended(row: Any, t: Any, m: Any, bid: Any, ent: Any) -> Any:
     return None
 
 
-def fixer_work(row, t):
+def fixer_work(row: dict[str, Any], t: float):
     """(True|False|None, why): is a dispatched fixer's lease held by work? Its wrapper alive, its session not ended
     (beyond RED_ORPHAN_GRACE since the lease's last progress). A dead wrapper's why carries its last words (stderr)."""
     m = lease_meta(row)
@@ -154,7 +154,7 @@ def _cached_owner_work(row: Any, m: Any, t: Any, cache: Any) -> Any:
     return cache[k]
 
 
-def holder_work(row, t, cache = None):
+def holder_work(row: dict[str, Any], t: float, cache: dict[Any, Any] | None = None):
     """(True|False|None, why) for a live lease's holder: an owner's (its heartbeat or a red it holds) or a dispatched
     fixer's. None for what this machine cannot judge: a claim (renewed by its worktree's activity), a sibling (lives
     with its primary), a holder on another machine, or anything read on ci-runner."""

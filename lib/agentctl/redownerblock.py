@@ -1,6 +1,7 @@
 # agentctl, part `redownerblock`: a red put to the owner: its question and route, the block that waits on the answer
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
+from typing import Any
 from agentctl.redknobs import knob_red_decision_block_max
 from agentctl.agewords import fmt_age
 from agentctl.paths import tilde
@@ -13,9 +14,10 @@ from agentctl.redownerask import red_owner_block
 from agentctl.reddecisionlook import decision_look_command
 from agentctl.redblocklease import acquire_block
 from agentctl.redblockcauses import DECISION_CAUSE
+from agentctl.ports import Item, RedStore
 
 
-def red_decision_block(store, it, upd, decide, t, category=None):
+def red_decision_block(store: RedStore, it: Item, upd: dict[str, Any], decide: str, t: float, category: str | None = None) -> list[str]:
     """The red waits on the owner's decision: its block carries the diagnosis and the decision, clears itself. Only
     in an owner-only category (`[<category>] <decision>`, ask_split): any other ask is routed back (red_ask_route)."""
     cat, question = ask_split(decide)

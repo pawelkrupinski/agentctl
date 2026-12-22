@@ -86,7 +86,7 @@ def run_listed_or_viewed(o_r: str, n: str, *, runs: RunsReader) -> Run:
     return r
 
 
-def resolve_run(o_r: str, n: int | str, *, runs: RunsReader) -> tuple[str | None, Run | None]:
+def resolve_run(o_r: str, n: int | str | None, *, runs: RunsReader) -> tuple[str | None, Run | None]:
     """(workflow, run) of the run on main a number or id names, else (None, None)."""
     n = str(n).lstrip("#")
     known = run_in_lists(o_r, n, runs=runs)

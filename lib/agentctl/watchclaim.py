@@ -10,11 +10,11 @@ from agentctl.paths import claude_session_id
 from agentctl.owned import backoff
 from agentctl.landwatch import start_watch, watch_outcome
 from agentctl.watchfinish import finish_watch
-from agentctl.ports import Item, ItemStore, RunsReader, TimeSource
+from agentctl.ports import Item, ItemStore, RedStore, RunsReader, TimeSource
 
 
 class WatchClaim:
-    def __init__(self, store: ItemStore, repo: str, sha: str, pushed_at: float | None, o_r: str | None, clock: TimeSource,
+    def __init__(self, store: RedStore, repo: str, sha: str, pushed_at: float | None, o_r: str | None, clock: TimeSource,
                  close: str | None = None, *, runs: RunsReader) -> None:
         self.runs = runs
         self.store, self.repo, self.sha, self.pushed_at, self.o_r, self.close = store, repo, sha, pushed_at, o_r, close
@@ -108,7 +108,7 @@ class WatchClaim:
         except (Exception, SystemExit) as e:  # it lapses by itself
             print_error(f"watch {self.sha[:10]}: could not give its claim up ({str(e)[:120]})")
 
-    def finish(self, state: str, line: str, red_runs: Sequence[str] = ()) -> None:
+    def finish(self, state: str, line: str, red_runs: Sequence[tuple[str, int | None]] = ()) -> None:
         """ok / red: the verdict on the item (finish_watch, told: this follower printed it). Anything else (unknown,
         stalled, no token here) gives the claim up (release)."""
         if state not in ("ok", "red"):

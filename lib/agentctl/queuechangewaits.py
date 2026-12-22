@@ -3,7 +3,7 @@
 
 import os
 from typing import Any, Callable
-from agentctl.ports import InboxSink, RunsReader, TimeSource
+from agentctl.ports import InboxSink, ItemStore, RunsReader, TimeSource
 import re
 from agentctl.timefmt import day_hhmmz, hhmmz
 from agentctl.holdgraph import OPEN_PARENT_STATES
@@ -13,7 +13,7 @@ from agentctl.overlapcheck import OverlapHold, hold_for_overlap, overlap_hold
 from agentctl.backlogbatchable import batchable_reader
 
 
-def stacked_wait(st, t, e, parent, said_to):
+def stacked_wait(st: ItemStore, t: float, e: dict[str, Any], parent: dict[str, Any], said_to: dict[Any, Any]) -> list[str]:
     """Queued change e waits for its parent (holdgraph.py): its hold recorded, the line said once per parent."""
     why = (f"its check waits for {parent['id']} ({parent.get('status')}), which its branch is stacked on: it lands "
            "after it, checked once on top of it")
@@ -63,7 +63,7 @@ def live_overlap_hold(repo: str, d: str, st: Any, t: float, e: dict[str, Any], f
     return hold, did
 
 
-def retry_hold(e):
+def retry_hold(e: dict[str, Any]) -> tuple[str, str]:
     """(kind, why) of a queued change waiting for its retry_after (retry_hold_words), its worktree looked at first."""
     wt = e.get("worktree") or ""
     return retry_hold_words(e, os.path.isdir(wt) if wt else False, host_role())

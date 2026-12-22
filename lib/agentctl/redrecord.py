@@ -5,7 +5,7 @@ import re
 from typing import Any, overload
 from agentctl.statemachines import is_terminal, machine_state, open_items
 from agentctl.repos import RED_PRIMARY, red_job_names, red_repo_of, red_repo_short
-from agentctl.ports import ItemStore
+from agentctl.ports import Item, ItemStore
 from agentctl.workflows import LOCAL_FLOW
 from agentctl.classify import norm_line
 from agentctl.redrepos import red_is_other, red_repo_key
@@ -101,6 +101,13 @@ def red_active_of(store: ItemStore, o_r: str) -> dict[str, dict[str, Any]]:
     """red_active, only o_r's reds: another watched repo's own, else the primary's (a red with no `repo`)."""
     mine = o_r if red_is_other(o_r) else RED_PRIMARY
     return {k: it for k, it in red_active(store).items() if red_repo_of(it["data"]) == mine}
+
+
+def red_stored(store: ItemStore, red_id: str) -> Item:
+    """The red as the store holds it now: one this process just read or wrote is still there."""
+    stored = store.item("red", red_id)
+    assert stored is not None, f"the red {red_id} is still there"
+    return stored
 
 
 def red_obs_for(o_r: str, obs: dict[str, dict[str, Any]]) -> dict[str, dict[str, Any]]:

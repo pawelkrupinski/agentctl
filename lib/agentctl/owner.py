@@ -3,7 +3,7 @@
 
 import os
 from contextlib import suppress
-from typing import Any
+from typing import Any, Mapping, Sequence
 from agentctl.statefile import read_record, write_json
 from agentctl.timefmt import ts
 from agentctl.procs import process_start
@@ -13,10 +13,11 @@ from agentctl.ownerworktree import OWNER_NOTEBOOK, ensure_notebook, owner_worktr
 from agentctl.ownerheartbeat import owner_start_beat
 from agentctl.ownerspawn import spawn_owner_wrapper
 from agentctl.ownerspawn import owner_started_line
-from agentctl.ports import InboxSink
+from agentctl.ports import InboxSink, LeaseRows
 
 
-def owner_spawn(store, o_r, repo, fam, off, took, extra=(), *, inbox: InboxSink):
+def owner_spawn(store: LeaseRows, o_r: str, repo: str, fam: str, off: Mapping[str, Any], took: Mapping[str, Any],
+                extra: Sequence[Mapping[str, Any]] = (), *, inbox: InboxSink) -> tuple[bool, str]:
     """Start (or restart, after it died) the family's owner: its worktree and notebook kept, the taken leases handed
     to it, its heartbeat taken for it (ONE START PER FAMILY), its wrapper detached. (ok, message)."""
     rec: dict[str, Any] = read_record(owner_record_path(fam)) or {"family": fam, "restarts": -1}

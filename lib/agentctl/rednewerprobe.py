@@ -12,9 +12,9 @@ from agentctl.cistate import ci_state_load
 from agentctl.workflowdispatch import red_verify_dispatch
 from agentctl.redrecord import red_what, snap_latest
 from agentctl.red import red_move
+from agentctl.ports import Item, ItemStore
 
-
-def red_newer_probe(it, d):
+def red_newer_probe(it: Item, d: dict[str, Any]) -> dict[str, Any]:
     """The probe a harness or decision block of red `it` (data d) lifts on: a newer decided run of its workflow, read
     in the red's OWN repo's snapshot (issue 20261102T085329-930a4a: a core red's block read movies')."""
     return {"kind": "red_newer_verdict", "args": {"workflow": d.get("workflow"), "item": it["id"],
@@ -22,19 +22,20 @@ def red_newer_probe(it, d):
                                                   "run": (d.get("last_run") or {}).get("number"), "repo": d.get("repo")}}
 
 
-def _red_latest_run(a: Any) -> Any:
+def _red_latest_run(a: dict[str, Any]) -> Any:
     """The newest decided run of the red's workflow on main in the CI snapshot, or None."""
     snap = ci_state_load(a.get("repo") or SHORT["movies"])
     return snap_latest(snap, a.get("workflow"))
 
 
-def _red_still_fails(a: Any, last: Any, store: Any) -> Any:
+def _red_still_fails(a: dict[str, Any], last: dict[str, Any], store: ItemStore) -> bool:
     """The red's own last run is `last`: it still fails the way the red does."""
-    it = store.item("red", a.get("item")) if a.get("item") else None
+    item_id = a.get("item")
+    it = store.item("red", item_id) if item_id else None
     return bool(it and str((it["data"].get("last_run") or {}).get("databaseId")) == str(last.get("databaseId")))
 
 
-def probe_red_newer_verdict(a, store):
+def probe_red_newer_verdict(a: dict[str, Any], store: ItemStore) -> tuple[bool, str]:
     """A newer decided run of the red's workflow on main changed its verdict: green, or no longer attached to the red
     (a run failing the same way is attached to it by the tick's observation, before the blocks are probed)."""
     last = _red_latest_run(a)

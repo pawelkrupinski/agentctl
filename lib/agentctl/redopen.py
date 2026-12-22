@@ -6,7 +6,7 @@ from agentctl.statemachines import StaleVersion
 from agentctl.core import SHORT, attempt, print_error
 from agentctl.redrepos import red_gate_flows, red_identity, red_is_other
 from agentctl.runsigs import classifier_version, run_sigs
-from agentctl.redrecord import red_active, red_obs_for
+from agentctl.redrecord import red_active, red_obs_for, red_stored
 from agentctl.redunits import red_obs_of_units, red_units, sigs_no_verdict
 from agentctl.runresolve import resolve_run
 from agentctl.ports import Item, Job, Observation, RedStore, Run, RunsReader
@@ -67,14 +67,7 @@ def _attach_stored(store: RedStore, it: Item, upd: dict[str, Any]) -> Item:
             reread = store.item("red", it["id"])
             assert reread is not None, "the red read a moment ago is still there"
             it = reread
-    return _stored_red(store, it)
-
-
-def _stored_red(store: RedStore, it: Item) -> Item:
-    """The red `it` as the store holds it now."""
-    stored = store.item("red", it["id"])
-    assert stored is not None, "the red just written is still there"
-    return stored
+    return red_stored(store, it["id"])
 
 
 def red_attach_obs(store: RedStore, it: Item, ob: Observation) -> Item:
@@ -94,10 +87,10 @@ def stamp_author(store: RedStore, it: Item, author: dict[str, Any] | None, run: 
     if not (author and it["state"] == "red" and not it["data"].get("author")):
         return it
     store.update_item("red", it["id"], it["version"], {"author": dict(author, shas=[run.get("headSha")])})
-    return _stored_red(store, it)
+    return red_stored(store, it["id"])
 
 
-def red_attach(store: RedStore, workflow: str, run: Run | int | str, author: dict[str, Any] | None = None, o_r: str | None = None, *,
+def red_attach(store: RedStore, workflow: str, run: Run | int | str | None, author: dict[str, Any] | None = None, o_r: str | None = None, *,
                runs: RunsReader) -> list[Item]:
     """WATCH RED (the landed watch): the run's failures opened or attached, its author offered first. run: the run (a
     dict), or its number."""
