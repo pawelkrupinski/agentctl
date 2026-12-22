@@ -8,6 +8,7 @@ from agentctl.deletions import SWEEP_KEEP_REMOTE, delete_remote_branch, log_dele
 from agentctl.runowners import owner_gone, owner_of, owner_text
 from agentctl.dispatchrecords import dispatch_for, dispatch_records, tracked_branch
 from agentctl.ports import ItemStore, Run
+from agentctl.caches import MainLooks
 
 
 # -- an ORPHAN branch red closes itself (the owner, 2026-10-29: `branch reds: 3 → NOBODY` -- identity runs #2365, #2370,
@@ -42,10 +43,10 @@ def finished_runs(runs_for: Callable[[str], list[Run]], b: str, out: list[str]) 
     return None if any(r.get("status") != "completed" for r in runs) else runs
 
 
-def gone_owner_what(repo: str, o_r: str, store: ItemStore | None, b: str, sha: str, runs: list[Run]) -> str | None:
+def gone_owner_what(repo: str, o_r: str, store: ItemStore | None, b: str, sha: str, runs: list[Run], *, looks: MainLooks) -> str | None:
     """What says branch b (head sha, its finished runs) has no owner left -- the owner gone, or its red closed as an
     orphan -- else None."""
-    rec = owner_of(repo, store, b, (runs or [{}])[0] | {"headSha": sha}) if runs else dispatch_for(b)
+    rec = owner_of(repo, store, b, (runs or [{}])[0] | {"headSha": sha}, looks=looks) if runs else dispatch_for(b)
     gone = owner_gone(rec)
     orphan = None if gone or rec else orphaned_red(store, o_r, runs)
     if not gone and not orphan:
@@ -71,7 +72,7 @@ def sweep_gone_branch(repo: str, o_r: str, b: str, sha: str, what: str, dry: boo
 
 
 def orphan_branches(repo: str, o_r: str, dry: bool, out: list[str], store: ItemStore | None,
-                    runs_for: Callable[[str], list[Run]] | None = None) -> list[str]:
+                    runs_for: Callable[[str], list[Run]] | None = None, *, looks: MainLooks) -> list[str]:
     """The sweep's part: remote tracked branches whose owner is gone (worktree removed or pid dead), or whose branch red
     closed as an orphan (no owner at all), and whose runs all finished. measure/* ones are deleted (the standing OK: a
     finished measure/* branch); the rest are listed."""
@@ -85,7 +86,7 @@ def orphan_branches(repo: str, o_r: str, dry: bool, out: list[str], store: ItemS
         if not tracked_branch(b, recorded) or b in SWEEP_KEEP_REMOTE:
             continue
         runs = finished_runs(runs_for, b, out)
-        what = runs is not None and gone_owner_what(repo, o_r, store, b, sha, runs)
+        what = runs is not None and gone_owner_what(repo, o_r, store, b, sha, runs, looks=looks)
         if what:
             found.append(b)
             sweep_gone_branch(repo, o_r, b, sha, what, dry, out)

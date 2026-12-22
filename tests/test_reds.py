@@ -82,7 +82,7 @@ class RedsBase(RedBase):
 
     def snap(self):
         case_context().runs.clear()
-        return A.ci_state_refresh(MOVIES, clock=case_context().clock, flow_bounds=case_context().caches.flow_bounds, runs=case_context().runs)  # written: a workflow_green probe reads it
+        return A.ci_state_refresh(MOVIES, clock=case_context().clock, flow_bounds=case_context().caches.flow_bounds, runs=case_context().runs, looks=case_context().caches.main_looks)  # written: a workflow_green probe reads it
 
     def tool(self, *argv, cwd=None, clock=None):
         return super().tool(*argv, cwd=cwd, clock=clock or TickClock(self.t))
@@ -95,7 +95,7 @@ class RedsBase(RedBase):
                                   main_fetched=case_context().caches.main_fetched,
                                   missing_row_said=case_context().caches.missing_row_said,
                                   never_green_at=case_context().caches.never_green_at, retired=case_context().caches.retired,
-                                  runs=case_context().runs, trailer_fixes=case_context().caches.trailer_fixes, sleeps=case_context().sleeps)  # this process plays both hosts: the server's tick and the sync's claims
+                                  runs=case_context().runs, trailer_fixes=case_context().caches.trailer_fixes, sleeps=case_context().sleeps, looks=case_context().caches.main_looks)  # this process plays both hosts: the server's tick and the sync's claims
 
     def reds(self):
         return {it["data"]["key"]: it for it in self.st.items("red")}
@@ -106,7 +106,7 @@ class RedsBase(RedBase):
         return its[0]
 
     def unheld(self):
-        return A.red_unheld(self.st, self.t[0], runs=case_context().runs, link_reads=case_context().caches.link_reads)
+        return A.red_unheld(self.st, self.t[0], runs=case_context().runs, link_reads=case_context().caches.link_reads, looks=case_context().caches.main_looks)
 
     def green(self, rid, num):
         self.put("runs.json", [run(rid, num, "Main", "main.yml", self.sha)] + json.load(open(os.path.join(self.d, "runs.json"))))
@@ -453,7 +453,7 @@ class FixTest(ReOfferBase):
         self.tick(advance=3 * A.RED_FIX_GIVEUP)  # hours in the queue behind the red gate: still its holder
         self.assertEqual(self.only()["state"], "fix-pending")
         self.assertEqual(self.unheld(), [])
-        self.assertEqual(A.red_enforce(self.st, A.red_fix_facts(self.r.path, self.st, runs=case_context().runs, trailer_fixes=case_context().caches.trailer_fixes, inbox=case_context().inbox), self.t[0], link_reads=case_context().caches.link_reads, runs=case_context().runs, inbox=case_context().inbox, sleeps=case_context().sleeps), [])
+        self.assertEqual(A.red_enforce(self.st, A.red_fix_facts(self.r.path, self.st, runs=case_context().runs, trailer_fixes=case_context().caches.trailer_fixes, inbox=case_context().inbox), self.t[0], link_reads=case_context().caches.link_reads, runs=case_context().runs, inbox=case_context().inbox, sleeps=case_context().sleeps, looks=case_context().caches.main_looks), [])
         e = A.ChangeRecords(self.st, d).get(e["id"])
         self.r.push(at=wt, ref=f"{sha}:main")  # landed: on main (a landed sha main lacks is no fix)
         e.update(status="landed", landed_sha=sha, landed_at=A.iso_at(self.t[0]))
@@ -540,8 +540,8 @@ class FixTest(ReOfferBase):
         facts = A.red_fix_facts(self.r.path, self.st, runs=case_context().runs, trailer_fixes=case_context().caches.trailer_fixes, inbox=case_context().inbox)
         self.assertEqual(facts["entries"], [])
         it = self.only()
-        self.assertEqual(A.red_fix_held(it, self.t[0], facts, self.st, runs=case_context().runs, link_reads=case_context().caches.link_reads), f"fix {e['id']} checking")
-        self.assertEqual(A.red_enforce(self.st, facts, self.t[0], link_reads=case_context().caches.link_reads, runs=case_context().runs, inbox=case_context().inbox, sleeps=case_context().sleeps), [])
+        self.assertEqual(A.red_fix_held(it, self.t[0], facts, self.st, runs=case_context().runs, link_reads=case_context().caches.link_reads, looks=case_context().caches.main_looks), f"fix {e['id']} checking")
+        self.assertEqual(A.red_enforce(self.st, facts, self.t[0], link_reads=case_context().caches.link_reads, runs=case_context().runs, inbox=case_context().inbox, sleeps=case_context().sleeps, looks=case_context().caches.main_looks), [])
         self.assertEqual(self.only()["state"], "fix-pending")
 
     def test_an_unread_queue_is_never_read_as_nothing_queued(self):
@@ -557,8 +557,8 @@ class FixTest(ReOfferBase):
             A.waiting_state = real
         self.assertIn("Input/output error", facts["queue_unread"])
         self.t[0] += 3 * A.RED_FIX_GIVEUP
-        self.assertIn(f"fix {e['id']} ", A.red_fix_held(self.only(), self.t[0], facts, self.st, runs=case_context().runs, link_reads=case_context().caches.link_reads) or "")
-        self.assertEqual(A.red_enforce(self.st, facts, self.t[0], link_reads=case_context().caches.link_reads, runs=case_context().runs, inbox=case_context().inbox, sleeps=case_context().sleeps), [])
+        self.assertIn(f"fix {e['id']} ", A.red_fix_held(self.only(), self.t[0], facts, self.st, runs=case_context().runs, link_reads=case_context().caches.link_reads, looks=case_context().caches.main_looks) or "")
+        self.assertEqual(A.red_enforce(self.st, facts, self.t[0], link_reads=case_context().caches.link_reads, runs=case_context().runs, inbox=case_context().inbox, sleeps=case_context().sleeps, looks=case_context().caches.main_looks), [])
 
     def test_a_rejected_fix_past_the_requeue_grace_is_offered_again_naming_its_rejection(self):
         # 2026-11-22, Identity takes #349: its fix ...-779be4 was rejected at 04:28:56 (the landing check's itrest row);
@@ -571,7 +571,7 @@ class FixTest(ReOfferBase):
         self.tick(advance=60)
         self.assertEqual(self.only()["state"], "fix-pending")  # within the grace: its worktree may queue it again
         self.t[0] += A.RED_FIX_REQUEUE_GRACE  # the invariant meets it first (the red's own step raced the fixer's move)
-        acts = A.red_enforce(self.st, A.red_fix_facts(self.r.path, self.st, runs=case_context().runs, trailer_fixes=case_context().caches.trailer_fixes, inbox=case_context().inbox), self.t[0], link_reads=case_context().caches.link_reads, runs=case_context().runs, inbox=case_context().inbox, sleeps=case_context().sleeps)
+        acts = A.red_enforce(self.st, A.red_fix_facts(self.r.path, self.st, runs=case_context().runs, trailer_fixes=case_context().caches.trailer_fixes, inbox=case_context().inbox), self.t[0], link_reads=case_context().caches.link_reads, runs=case_context().runs, inbox=case_context().inbox, sleeps=case_context().sleeps, looks=case_context().caches.main_looks)
         self.assertEqual(len(acts), 1, acts)
         it = self.only()
         self.assertEqual(it["state"], "offered")
@@ -944,10 +944,10 @@ class FixTest(ReOfferBase):
         old = A.epoch_now() - 2 * 86400
         facts = {"repo": self.r.path, "landed": [(sha, old, {"2104"}, "fix")]}
         red = {"data": {"key": "k", "runs": ["2104"], "opened_at": A.epoch_now(), "opened_run": {"headSha": self.sha}}}
-        fix = A.red_fix_of(red, facts, runs=case_context().runs, link_reads=case_context().caches.link_reads)
+        fix = A.red_fix_of(red, facts, runs=case_context().runs, link_reads=case_context().caches.link_reads, looks=case_context().caches.main_looks)
         self.assertEqual((fix or {}).get("sha"), sha)
         red["data"]["opened_run"]["headSha"] = sha  # the run that opened it held it: no fix
-        self.assertIsNone(A.red_fix_of(red, facts, runs=case_context().runs, link_reads=case_context().caches.link_reads))
+        self.assertIsNone(A.red_fix_of(red, facts, runs=case_context().runs, link_reads=case_context().caches.link_reads, looks=case_context().caches.main_looks))
 
     def test_a_fixers_own_landed_fix_holds_its_red_in_fix_pending_until_its_workflows_next_run(self):
         # 2026-11-13, Verify scrape recording #26 (784badc4406e.4): its fixer ended `LANDED 8d06b1a5ab`, and the red was
@@ -1697,7 +1697,7 @@ class OldRedTest(RedsBase):
         it = self.stuck_verify("dispatched")
         A.red_move(self.st, it, "fix-pending", "fix None", data={"fix": None})
         self.assertEqual(len(self.unheld()), 1)
-        acts = A.red_enforce(self.st, {"entries": [], "landed": []}, self.t[0], link_reads=case_context().caches.link_reads, runs=case_context().runs, inbox=case_context().inbox, sleeps=case_context().sleeps)
+        acts = A.red_enforce(self.st, {"entries": [], "landed": []}, self.t[0], link_reads=case_context().caches.link_reads, runs=case_context().runs, inbox=case_context().inbox, sleeps=case_context().sleeps, looks=case_context().caches.main_looks)
         self.assertTrue(acts)
         self.assertEqual(self.only()["state"], "offered")
         self.assertEqual(self.unheld(), [])
@@ -2416,8 +2416,8 @@ class SetAsideByContentTest(unittest.TestCase):
 
     def test_a_rebased_copy_of_a_refuted_fix_is_no_fix(self):
         facts = {"landed": [("b" * 40, 5000.0, {"2473"}, "fix")], "patches": {"a" * 40: "p1", "b" * 40: "p1"}}
-        self.assertIsNone(A.red_fix_of(self.red(refuted=["a" * 40]), facts, runs=case_context().runs, link_reads=case_context().caches.link_reads))
-        self.assertIsNone(A.red_fix_of(self.red(unverified=["a" * 40]), facts, runs=case_context().runs, link_reads=case_context().caches.link_reads))
+        self.assertIsNone(A.red_fix_of(self.red(refuted=["a" * 40]), facts, runs=case_context().runs, link_reads=case_context().caches.link_reads, looks=case_context().caches.main_looks))
+        self.assertIsNone(A.red_fix_of(self.red(unverified=["a" * 40]), facts, runs=case_context().runs, link_reads=case_context().caches.link_reads, looks=case_context().caches.main_looks))
 
     def test_a_fix_an_earlier_spell_of_the_red_refuted_is_no_fix_of_the_next(self):
         # 2026-11-13, 784badc4406e.4 (Verify scrape recording #26): with the new code live it went fix-pending on
@@ -2429,17 +2429,17 @@ class SetAsideByContentTest(unittest.TestCase):
                               "created": "1970-01-01T00:10:00Z", "updated": "1970-01-01T02:00:00Z"}],
                  "landed": [(new, 9000.0, {"2473"}, "fix")], "key_runs": {"k1": ["999", "2473"]},
                  "key_aside": {"k1": [old]}}
-        self.assertEqual(A.red_fix_of(self.red(opened_at=10000.0), facts, runs=case_context().runs, link_reads=case_context().caches.link_reads)["sha"], new)
+        self.assertEqual(A.red_fix_of(self.red(opened_at=10000.0), facts, runs=case_context().runs, link_reads=case_context().caches.link_reads, looks=case_context().caches.main_looks)["sha"], new)
         facts["key_aside"] = {}  # unrefuted, yet landed (its commit's time) long before this spell opened
-        self.assertEqual(A.red_fix_of(self.red(opened_at=10000.0), {**facts, "landed_at": {old: 600.0}}, runs=case_context().runs, link_reads=case_context().caches.link_reads)["sha"], new)
+        self.assertEqual(A.red_fix_of(self.red(opened_at=10000.0), {**facts, "landed_at": {old: 600.0}}, runs=case_context().runs, link_reads=case_context().caches.link_reads, looks=case_context().caches.main_looks)["sha"], new)
 
     def test_another_change_naming_the_red_is_still_its_fix(self):
         facts = {"landed": [("c" * 40, 5000.0, {"2473"}, "fix")], "patches": {"a" * 40: "p1", "c" * 40: "p2"}}
-        self.assertEqual(A.red_fix_of(self.red(refuted=["a" * 40]), facts, runs=case_context().runs, link_reads=case_context().caches.link_reads)["sha"], "c" * 40)
+        self.assertEqual(A.red_fix_of(self.red(refuted=["a" * 40]), facts, runs=case_context().runs, link_reads=case_context().caches.link_reads, looks=case_context().caches.main_looks)["sha"], "c" * 40)
 
     def test_a_patch_that_cannot_be_read_falls_back_to_the_sha(self):
         facts = {"landed": [("a" * 40, 5000.0, {"2473"}, "fix")], "patches": {}}
-        self.assertIsNone(A.red_fix_of(self.red(refuted=["a" * 9]), facts, runs=case_context().runs, link_reads=case_context().caches.link_reads))
+        self.assertIsNone(A.red_fix_of(self.red(refuted=["a" * 9]), facts, runs=case_context().runs, link_reads=case_context().caches.link_reads, looks=case_context().caches.main_looks))
 
 
 class RekeyedOpeningTest(unittest.TestCase):

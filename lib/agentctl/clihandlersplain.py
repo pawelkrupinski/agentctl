@@ -13,11 +13,13 @@ from agentctl.clihandlersrecords import records_handlers
 from agentctl.maintain import cmd_maintain
 from agentctl.silence import cmd_silence, cmd_unsilence
 from agentctl.ports import InboxSink
+from agentctl.caches import MainLooks
 
 
-def plain_handlers(store: Any, clock: Clock, machine: MachineProbe, runner: ProcessRunner, *, inbox: InboxSink) -> dict[str, Handler]:
+def plain_handlers(store: Any, clock: Clock, machine: MachineProbe, runner: ProcessRunner, *, inbox: InboxSink,
+                   looks: MainLooks) -> dict[str, Handler]:
     """The commands of the tools, machine and records families, by name: the store, clock, machine probe, process runner and inbox
     writer they read."""
-    return {**tools_handlers(), **machine_handlers(store, machine, clock, runner),
-            "maintain": with_store(partial(cmd_maintain, machine=machine, inbox=inbox), store), **records_handlers(store, clock),
+    return {**tools_handlers(), **machine_handlers(store, machine, clock, runner, looks),
+            "maintain": with_store(partial(cmd_maintain, machine=machine, inbox=inbox, looks=looks), store), **records_handlers(store, clock),
             "silence": lambda a: cmd_silence(a, store, clock), "unsilence": lambda a: cmd_unsilence(a, store, clock)}

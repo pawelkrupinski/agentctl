@@ -14,6 +14,7 @@ from agentctl.stuckruns import run_jobs
 from agentctl.redquotawaits import next_quota_reset
 from agentctl.redoffer import red_offer
 from agentctl.timefmt import local_day_hhmm
+from agentctl.caches import MainLooks
 
 
 # A RED WHOSE FIX IS ANOTHER RED'S COMMIT (2026-11-16, Order independence #78, e948278d144a): its fix was the main-tests
@@ -55,9 +56,9 @@ def red_wait_cycle(store, own_key, other):
     return None
 
 
-def _waits_on_landed(store: Any, it: dict[str, Any], sha: str, other: Any, ofix: dict[str, Any], repo: Any, t: float) -> Any:
+def _waits_on_landed(store: Any, it: dict[str, Any], sha: str, other: Any, ofix: dict[str, Any], repo: Any, t: float, *, looks: MainLooks) -> Any:
     """The fix it waited on (or the other red's own landed one) is on main: verified against the next run; else None."""
-    d, main = it["data"], MainContainment(repo)
+    d, main = it["data"], MainContainment(repo, looks=looks)
     for cand in [sha] + ([ofix["sha"]] if ofix.get("status") == "landed" and ofix.get("sha") else []):
         on = main.carrying(cand)
         if on and main.contains(on) is Landed.LANDED:
@@ -103,12 +104,12 @@ def red_wait_over(store: Any, it: dict[str, Any], holder: str, why: str, t: floa
     return [f"re-offered {red_what(d)} ({why[:80]})"]
 
 
-def red_waits_on_step(store: Any, it: dict[str, Any], f: dict[str, Any], repo: Any, t: float) -> Any:
+def red_waits_on_step(store: Any, it: dict[str, Any], f: dict[str, Any], repo: Any, t: float, *, looks: MainLooks) -> Any:
     """A fix-pending red waiting on another red's commit (RED_WAITS_ON, above): resolved, or left waiting."""
     d = it["data"]
     sha, other = f.get("sha") or "", f.get("red")
     o = red_of_key(store, other or "")
-    landed = _waits_on_landed(store, it, sha, other, ((o or {}).get("data") or {}).get("fix") or {}, repo, t)
+    landed = _waits_on_landed(store, it, sha, other, ((o or {}).get("data") or {}).get("fix") or {}, repo, t, looks=looks)
     if landed:
         return landed
     why = _waits_on_ended(store, d, o, other, sha)

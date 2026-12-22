@@ -11,13 +11,14 @@ from agentctl.worktrees import CACHE_TREES, gitdir_activity, merged_reason, work
 from agentctl.sweepremote import RemoteBranchSweep
 from agentctl.boundedfetch import bounded_fetch
 from agentctl.orphansweep import orphan_branches
+from agentctl.caches import MainLooks
 
 
 class RepoSweep:
     """The sweep of one repository, a method per section of its report (lines appended to `out`)."""
 
-    def __init__(self, repo: str, idle_days: float, dry: bool, out: list[str], store: Any) -> None:
-        self.repo, self.idle_days, self.dry, self.out, self.store = repo, idle_days, dry, out, store
+    def __init__(self, repo: str, idle_days: float, dry: bool, out: list[str], store: Any, looks: MainLooks) -> None:
+        self.repo, self.idle_days, self.dry, self.out, self.store, self.looks = repo, idle_days, dry, out, store, looks
         self.name, self.now_ = os.path.basename(repo), wall_epoch()  # ages git times and mtimes: the real world's
         self.main = ""
         self.checked_out: set[str] = set()
@@ -61,14 +62,14 @@ class RepoSweep:
     def orphans(self) -> None:
         self.out.append("== branches whose owner is gone (worktree removed or pid dead) and whose runs all finished")
         try:
-            if not orphan_branches(self.repo, self.remote.o_r or slug(self.repo), self.dry, self.out, self.store):
+            if not orphan_branches(self.repo, self.remote.o_r or slug(self.repo), self.dry, self.out, self.store, looks=self.looks):
                 self.out.append("  none")
         except (Exception, SystemExit) as e:
             self.out.append(f"  could not list them ({str(e)[:160]})")
 
 
-def sweep_repo(repo: str, idle_days: float, dry: bool, out: list[str], store: Any) -> None:
-    sweep = RepoSweep(repo, idle_days, dry, out, store)
+def sweep_repo(repo: str, idle_days: float, dry: bool, out: list[str], store: Any, looks: MainLooks) -> None:
+    sweep = RepoSweep(repo, idle_days, dry, out, store, looks)
     sweep.header()
     sweep.idle_worktrees()
     sweep.lonely_branches()

@@ -12,6 +12,7 @@ from agentctl.onmain import landed_state
 from agentctl.leases import lease_meta
 from agentctl.verdict import VerdictKind, not_started_words, parse_verdict
 from agentctl.redhistory import red_history
+from agentctl.caches import MainLooks
 
 
 RED_QUICK_EXIT = 120       # a fixer ending this soon with no verdict never got going
@@ -47,8 +48,8 @@ class LeaseAttempt:
     the end changes on the red (`upd`) and when it is dispatched next. The lease-end stages read it."""
 
     def __init__(self, store: Any, it: dict[str, Any], row: Any, block: Any, t: float, repo: Any, *, link_reads: dict[Any, Any],
-                 runs: RunsReader) -> None:
-        self.link_reads, self.runs = link_reads, runs
+                 runs: RunsReader, looks: MainLooks) -> None:
+        self.link_reads, self.runs, self.looks = link_reads, runs, looks
         self.store, self.it, self.block, self.t, self.repo = store, it, block, t, repo
         self.d = it["data"]
         self.h = red_history(row, t)

@@ -16,7 +16,8 @@ from agentctl.redorphan import inv_wo
 RED_INVARIANTS: dict[str, Callable[[InvariantInputs], Any]] = {
     "W1": lambda i: inv_w1(i.clock, i.store, i.landed_looked),
     "WR": lambda i: inv_wr(i.clock, i.store, runs=i.runs, tick_facts=i.tick_facts, production=i.production,
-                                       identity_known=i.identity_known, inbox=i.inbox), "W2": lambda i: inv_w2(i.clock, i.store, runs=i.runs, link_reads=i.link_reads),
+                                       identity_known=i.identity_known, inbox=i.inbox),
+    "W2": lambda i: inv_w2(i.clock, i.store, runs=i.runs, link_reads=i.link_reads, looks=i.looks),
     # WA, agentctl's own CI: its red's fixer is its remedy (escalationtable.py RED-COVERED), said by red_cover
     "WO": lambda i: inv_wo(i.clock, i.store),
     "WA": lambda i: inv_wa(i.clock, i.store, ci_runs=i.runs, cover=partial(red_cover, i.store, SELF_REPO))}

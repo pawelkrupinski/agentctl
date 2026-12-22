@@ -12,6 +12,7 @@ from agentctl.redverifyslot import red_fix_since
 from agentctl.redwaits import RED_WAITS_ON
 from agentctl.librarypin import RED_WAITS_PIN
 from agentctl.redfixcandidates import red_fix_of
+from agentctl.caches import MainLooks
 
 
 _UNDECIDED: Any = object()  # a stage of red_fix_held with no verdict: the next one looks
@@ -51,10 +52,10 @@ def _unread_queue_holder(f: dict[str, Any], facts: Any) -> Any:
     return _UNDECIDED
 
 
-def _queue_holder(it: Any, f: dict[str, Any], facts: Any, *, runs: CiRuns, link_reads: LinkReadsCache) -> Any:
+def _queue_holder(it: Any, f: dict[str, Any], facts: Any, *, runs: CiRuns, link_reads: LinkReadsCache, looks: MainLooks) -> Any:
     """With facts the queue's own fix decides (None: nothing is on its way); without (the watchdog), the one recorded."""
     if facts is not None and not f.get("waited_on"):  # a waited-on fix that landed is no candidate of its own
-        fx = red_fix_of(it, facts, runs=runs, link_reads=link_reads)
+        fx = red_fix_of(it, facts, runs=runs, link_reads=link_reads, looks=looks)
         if fx and fx["status"] in FIX_OPEN:
             return f"fix {fx.get('entry')} {fx['status']}"
         if fx is None and f.get("status") not in ("verify", "owner"):  # owner: filed with the owner (red owner-push)
@@ -79,7 +80,7 @@ def _recorded_holder(it: Any, d: dict[str, Any], f: dict[str, Any], t: float) ->
     return f"fix {f.get('entry') or (f.get('sha') or '')[:10] or 'verify'} {f.get('status')}"
 
 
-def red_fix_held(it, t, facts = None, store = None, *, runs, link_reads):
+def red_fix_held(it, t, facts = None, store = None, *, runs, link_reads, looks: MainLooks):
     """A fix-pending red's holder, or None: its fix change open in the queue (or ended within RED_FIX_REQUEUE_GRACE:
     its worktree may queue it again, as redpending.FixPending waits), or a fix landed / a verify run dispatched (or a gate run
     due) within its give-up of entering fix-pending. With facts the queue decides; without (the watchdog), the fix the
@@ -96,5 +97,5 @@ def red_fix_held(it, t, facts = None, store = None, *, runs, link_reads):
     held = _unread_queue_holder(f, facts)
     if held is not _UNDECIDED:
         return held
-    held = _queue_holder(it, f, facts, runs=runs, link_reads=link_reads)
+    held = _queue_holder(it, f, facts, runs=runs, link_reads=link_reads, looks=looks)
     return _recorded_holder(it, d, f, t) if held is _UNDECIDED else held

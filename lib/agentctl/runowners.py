@@ -13,6 +13,7 @@ from agentctl.paths import tilde
 from agentctl.ports import ItemStore, Run
 from agentctl.dispatchrecords import (
     dispatch_by_key, dispatch_for, dispatch_key, dispatch_stamp, replace_dispatch, save_dispatch, unmatched_lately)
+from agentctl.caches import MainLooks
 
 
 MEASURE_BRANCH = re.compile(r"^measure/[^/]+/([0-9a-f]{7,40})-[0-9A-Za-z]+$")
@@ -77,12 +78,12 @@ def branch_base(branch: str | None, run: Run) -> str | None:
     return m.group(1) if m else run.get("headSha")
 
 
-def rematch_gone_owner(repo: str | None, branch: str, run: Run, rec: dict[str, Any]) -> dict[str, Any] | None:
+def rematch_gone_owner(repo: str | None, branch: str, run: Run, rec: dict[str, Any], *, looks: MainLooks) -> dict[str, Any] | None:
     """The record of a worktree that took over a branch run whose owner `rec` is gone (its worktree removed / pid dead):
     a live worktree holding its commit, recorded in place of the dead one; None when nobody holds it."""
     rid = run.get("databaseId")
     base = branch_base(branch, run)
-    wt = repo and base and commit_on_main(repo, base) is Landed.NOT_LANDED and worktree_holding(repo, base)  # main's are everywhere
+    wt = repo and base and commit_on_main(repo, base, looks=looks) is Landed.NOT_LANDED and worktree_holding(repo, base)  # main's are everywhere
     if not wt:
         return None
     # another worktree, or the same one outliving its agent's process: the worktree owns it now
@@ -125,11 +126,11 @@ def match_unrecorded(repo: str | None, store: ItemStore | None, branch: str, run
                           **dispatch_stamp()}, key)
 
 
-def owner_of(repo: str | None, store: ItemStore | None, branch: str, run: Run) -> dict[str, Any] | None:
+def owner_of(repo: str | None, store: ItemStore | None, branch: str, run: Run, *, looks: MainLooks) -> dict[str, Any] | None:
     """The owner record of a branch run, matched after the fact (and recorded) when nobody recorded one."""
     rec = dispatch_for(branch, run.get("databaseId"))
     if rec and owner_gone(rec):  # its worktree removed / pid dead: a live worktree holding its commit takes it over
-        return rematch_gone_owner(repo, branch, run, rec) or rec  # nobody holds it: orphan_why closes it, naming the gone owner
+        return rematch_gone_owner(repo, branch, run, rec, looks=looks) or rec  # nobody holds it: orphan_why closes it, naming the gone owner
     return rec or match_unrecorded(repo, store, branch, run)
 
 
@@ -144,10 +145,10 @@ def owner_gone(rec: dict[str, Any] | None):
     return False
 
 
-def commit_on_main(repo: str | None, base: str | None) -> Landed:
+def commit_on_main(repo: str | None, base: str | None, *, looks: MainLooks) -> Landed:
     """LANDED/NOT_LANDED: base's work is on main (MainContainment.landed: ancestor or patch-equivalent, main fetched when the
     clone does not hold it); UNKNOWN: unknown here (no repo or no base, no main ref, git unable to compare)."""
-    return MainContainment(repo).landed(base) if repo and base else Landed.UNKNOWN
+    return MainContainment(repo, looks=looks).landed(base) if repo and base else Landed.UNKNOWN
 
 
 def owner_gone_why(rec: dict[str, Any] | None) -> str:
@@ -156,7 +157,7 @@ def owner_gone_why(rec: dict[str, Any] | None) -> str:
 
 
 def orphan_why(repo: str | None, rec: dict[str, Any] | None, base: str | None, main_runs_it: bool = True,
-               main_since: int | str | None = None) -> str | None:
+               main_since: int | str | None = None, *, looks: MainLooks) -> str | None:
     """Why a branch red is an ORPHAN, else None: no LIVE owner (no record, or its worktree removed / pid dead -- 2026-11-02:
     eight reds sat on the status line naming worktrees removed days before) and no worktree holding its commit, AND nothing on main
     to compare it with -- its commit is not on main, or it is but main runs no such workflow (it can never PREDICT MAIN
@@ -164,7 +165,7 @@ def orphan_why(repo: str | None, rec: dict[str, Any] | None, base: str | None, m
     gone = owner_gone(rec)
     if rec and not gone:  # a live owner (or one we can't judge: no worktree or pid recorded) keeps it
         return None
-    on = commit_on_main(repo, base)
+    on = commit_on_main(repo, base, looks=looks)
     if on is Landed.UNKNOWN:
         return None
     sha = str(base)[:9]

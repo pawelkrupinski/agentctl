@@ -58,7 +58,7 @@ class BranchBase(RedBase):
 
     def snap(self):
         case_context().runs.clear()
-        return A.ci_state_refresh(MOVIES, clock=case_context().clock, flow_bounds=case_context().caches.flow_bounds, runs=case_context().runs)
+        return A.ci_state_refresh(MOVIES, clock=case_context().clock, flow_bounds=case_context().caches.flow_bounds, runs=case_context().runs, looks=case_context().caches.main_looks)
 
 
 class OwnerTest(BranchBase):
@@ -116,7 +116,7 @@ class BranchRedTest(BranchBase):
                 main_fetched=case_context().caches.main_fetched,
                 missing_row_said=case_context().caches.missing_row_said,
                 never_green_at=case_context().caches.never_green_at, retired=case_context().caches.retired,
-                runs=case_context().runs, trailer_fixes=case_context().caches.trailer_fixes, sleeps=case_context().sleeps)  # a red item before main fails: offered like a gate red
+                runs=case_context().runs, trailer_fixes=case_context().caches.trailer_fixes, sleeps=case_context().sleeps, looks=case_context().caches.main_looks)  # a red item before main fails: offered like a gate red
         its = [i for i in st.items("red") if i["data"]["red_kind"] == "predicts"]
         self.assertTrue(its and all(i["state"] == "offered" and i["data"]["predicts"] == self.branch for i in its), its)
         self.assertIn("main will fail the same way next", A.fixer_prompt(units[0], "/wt", "/brief"))
@@ -356,7 +356,7 @@ class OrphanBranchRedTest(BranchBase):
         ids = {self.b65: 3548, self.b70: 3553}
         out = []
         A.orphan_branches(self.r.path, MOVIES, False, out, self.store,
-                          lambda b: [dict(brun(ids.get(b, 1), 1, self.sha, b, wf=IDRUN, wfile=IDRUN_FILE))])
+                          lambda b: [dict(brun(ids.get(b, 1), 1, self.sha, b, wf=IDRUN, wfile=IDRUN_FILE))], looks=case_context().caches.main_looks)
         self.assertEqual(deleted, [self.b65], out)
         self.assertTrue(any("its red closed as an orphan" in l for l in out), out)
 
@@ -380,12 +380,12 @@ class SweepOrphansTest(BranchBase):
             st = "in_progress" if b.endswith("-3") else "completed"
             return [dict(brun(90, 1, self.sha, b), status=st)]
         out = []
-        found = A.orphan_branches(self.r.path, MOVIES, False, out, A.CurrentStore(A.process_store), runs_for)
+        found = A.orphan_branches(self.r.path, MOVIES, False, out, A.CurrentStore(A.process_store), runs_for, looks=case_context().caches.main_looks)
         self.assertEqual(deleted, ["measure/pawel/aaaaaaaaa-1"])
         self.assertEqual(sorted(found), ["check/20261027-1-movies-wt-gone-1", "measure/pawel/aaaaaaaaa-1"])
         self.assertTrue(any("check/20261027-1-movies-wt-gone-1" in l and "listed, kept" in l for l in out), out)
         out2, deleted[:] = [], []
-        A.orphan_branches(self.r.path, MOVIES, True, out2, A.CurrentStore(A.process_store), runs_for)
+        A.orphan_branches(self.r.path, MOVIES, True, out2, A.CurrentStore(A.process_store), runs_for, looks=case_context().caches.main_looks)
         self.assertEqual(deleted, [])
         self.assertTrue(any(l.startswith("  would delete OWNER GONE branch measure/pawel/aaaaaaaaa-1") for l in out2), out2)
 

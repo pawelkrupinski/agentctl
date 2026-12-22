@@ -219,7 +219,7 @@ class TickScenarioTest(RedsBase):
                        lander_landed_at=ctx.caches.lander_landed_at, link_reads=ctx.caches.link_reads,
                        main_fetched=ctx.caches.main_fetched, missing_row_said=ctx.caches.missing_row_said,
                        never_green_at=ctx.caches.never_green_at, retired=ctx.caches.retired, runs=ctx.runs,
-                       trailer_fixes=ctx.caches.trailer_fixes, sleeps=case_context().sleeps)
+                       trailer_fixes=ctx.caches.trailer_fixes, sleeps=case_context().sleeps, looks=case_context().caches.main_looks)
             self.assertEqual([it for it in self.st.items("red") if not A.is_terminal("red", it["state"])], [], rid)
         self.assertEqual(rerunner.started, [(A.SHORT["movies"] and O_R, 900 + n) for n in range(3)])
 

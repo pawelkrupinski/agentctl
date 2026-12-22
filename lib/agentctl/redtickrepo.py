@@ -8,13 +8,14 @@ from agentctl.ports import CheckRegistry, InboxSink, RedStore, RunsReader, Sampl
 from agentctl.cistate import ci_state_load
 from agentctl.localrecheck import recheck_local
 from agentctl.redtick import red_lock, red_tick
+from agentctl.caches import MainLooks
 
 
 def red_tick_repo(repo: str, store: RedStore, registry: CheckRegistry, snap: Snapshot | None = None, dispatch: bool = False, *,
                   blocker: dict[str, Any], bounded: dict[str, Any], clock: TimeSource, inbox: InboxSink,
                   lander_landed_at: dict[Any, Any], link_reads: dict[Any, Any], sleeps: SleepSource, machine: SampledMachine,
                   main_fetched: dict[Any, Any], missing_row_said: set[str], never_green_at: dict[Any, Any],
-                  ran_at: dict[str, float], retired: dict[Any, Any], runs: RunsReader, trailer_fixes: dict[Any, Any]) -> list[str]:
+                  ran_at: dict[str, float], retired: dict[Any, Any], runs: RunsReader, trailer_fixes: dict[Any, Any], looks: MainLooks) -> list[str]:
     o_r = slug(repo)
     if not gated_repo(o_r):
         return []
@@ -25,7 +26,7 @@ def red_tick_repo(repo: str, store: RedStore, registry: CheckRegistry, snap: Sna
         acts = red_tick(store, o_r, repo, snap or ci_state_load(o_r), dispatch=dispatch, registry=registry, blocker=blocker, clock=clock,
                        inbox=inbox, lander_landed_at=lander_landed_at, link_reads=link_reads, sleeps=sleeps, main_fetched=main_fetched,
                        missing_row_said=missing_row_said, never_green_at=never_green_at, retired=retired, runs=runs,
-                       trailer_fixes=trailer_fixes)
+                       trailer_fixes=trailer_fixes, looks=looks)
     for line in acts:
         print_error(f"red: {line}")
     return acts

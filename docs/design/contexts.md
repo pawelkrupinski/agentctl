@@ -47,6 +47,13 @@ cross-tick memo is real and is OWNED -- one SleepLog cli builds with the context
 module-level `_SLEEP_CACHE` it replaced. Its readers (the crash-loop breaker's lease lapses: redcrash, crashloop, the
 lease-end ladder) take it as `sleeps: ports.SleepSource`, passed down the red tick and the condition probe like `link_reads`.
 
+`caches.main_looks: MainLooks` (2026-12-22, lib/agentctl/caches.py) holds the on-main check's two throttles that were
+onmain's module globals `_fetched` / `_api_seen`: when main was fetched for a (clone, sha) the clone did not show (a fetch
+of movies' main ~0.5 s, measured 2026-12-22) and the forge's compare per (o/r, sha), each kept RED_MAIN_REFETCH (300 s)
+because the red tick asks the same unlanded shas every pass. Every `MainContainment` takes it (`looks=`); it is passed
+down beside `link_reads` from the red tick, the gate cycle's branch reds, the store API's metrics, the W2 invariant (its
+InvariantInputs) and the sweep's orphan pass.
+
 `caches: Caches` (2026-11-28, lib/agentctl/caches.py) is where the process's memos are OWNED: one dict per concept, built
 by cli with the context and by a test with its own, so no module keeps a mutable `process_cache` of its own and no test
 sees another's memo. A function holding `ctx` unpacks `ctx.caches.<memo>` and hands the one dict on as a parameter to the
@@ -120,7 +127,6 @@ Left, with the decision each takes when its callers are visited:
 | memo | decision |
 |---|---|
 | `onmain._carried`, `gating._gating_rows` (the `(repo, sha)` rows), `gating._flow_files` / `flow_meta` | content-addressed: a pure memo (as above) once the function is split so the memo holds only the sha-keyed read; their other entries (`("api", o_r)`, `("names", o_r)`: a TTL; the single-slot `.clear()`) are not pure and stay with the commit-graph reader below |
-| `onmain._fetched`, `_api_seen` | a clock and a fetch's "when": the commit-graph reader object (`gitrepo.GitRepo`'s sibling, built once by cli), which owns the clone's fetch throttle |
 | `generated._generated_slugs`, `forge._workflow_names`, `repos._red_repos_cache`, `redrepos._families_cache`, `configfile` memos | config the process reads once (a repo's slug, the repos file, the config files, keyed by mtime): the honest home is a `Config` / repo-table reader object built once at cli; callers take it when visited. Not a pure memo: the file changes under the process (mtime key) and dropping the memo repeats the "unreadable" line on every call |
 | `allowedpaths._skipped_paths`, `laptoprole._laptop_role_seen`, `redepisode.episode_unread` | a "said once" / a result read back: `Caches` fields, once the call tree (`gate_red_units`, `queue_facts`: 18 test call sites, 40+ callers) takes the parameter |
 | `gov._gov_alive` | a clock-bound probe of the machine (a pid's start time): `MachineProbe`'s (`hostsleep._SLEEP_CACHE` went to the Context's `sleeps` instead, 2026-12-22: `machine` does not reach the red tick's lease ladder either) |

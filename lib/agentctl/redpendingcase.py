@@ -11,6 +11,7 @@ from agentctl.redoffer import red_offer
 from agentctl.redverifyslot import red_fix_unverifiable
 from agentctl.librarypin import LibraryPins
 from agentctl.librarypingit import GitLibraryPins
+from agentctl.caches import MainLooks
 
 
 class PendingCase:
@@ -18,8 +19,8 @@ class PendingCase:
     what a stage may do with it (refresh it, offer it again, verify it, give it up)."""
 
     def __init__(self, store: Any, it: dict[str, Any], fix: Any, gone: Any, obs: Any, snap: Any, facts: Any, repo: Any,
-                 o_r: Any, t: float, *, inbox: InboxSink, runs: RunsReader, pins: LibraryPins = GitLibraryPins()) -> None:
-        self.inbox, self.runs, self.pins = inbox, runs, pins
+                 o_r: Any, t: float, *, inbox: InboxSink, runs: RunsReader, looks: MainLooks, pins: LibraryPins = GitLibraryPins()) -> None:
+        self.inbox, self.runs, self.looks, self.pins = inbox, runs, looks, pins
         self.store, self.fix, self.gone, self.obs, self.snap = store, fix, gone, obs, snap
         self.facts, self.repo, self.o_r, self.t = facts, repo, o_r, t
         self.it = it

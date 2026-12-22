@@ -12,6 +12,7 @@ from agentctl.serverreportsteps import report_steps
 from agentctl.serverchangesteps import change_steps
 from agentctl.serverbatchsteps import batch_steps
 from agentctl.serverhousesteps import event_steps, lease_steps
+from agentctl.caches import MainLooks
 
 
 def server_steps(repo: str, d: str, shared: Callable[[Callable[[], Any]], Callable[[], Any]],
@@ -22,7 +23,7 @@ def server_steps(repo: str, d: str, shared: Callable[[Callable[[], Any]], Callab
                  missing_row_said: set[str], never_green_at: dict[Any, Any], others_said: dict[Any, Any],
                  overlap_known: dict[Any, Any], policy_said: dict[Any, Any], production: dict[str, bool],
                  ran_at: dict[str, float], retired: dict[Any, Any], runs: CiRuns, tick_facts: dict[str, Any],
-                 trailer_fixes: dict[Any, Any], zombies_seen: set[int]) -> Sequence[tuple[str, Callable[[], Any]]]:
+                 trailer_fixes: dict[Any, Any], zombies_seen: set[int], looks: MainLooks) -> Sequence[tuple[str, Callable[[], Any]]]:
     """The reconciler's tick on ci-runner (the one writer): the changes, the batch, the watches, the gate, the reds,
     the recovery registry. Never the laptop's duties (events -> inbox, the notifier, the network and tunnel watches, the
     fixers, upkeep): those are sync_steps. clock, store and registry (the conditions' probes and actions): the process's
@@ -38,6 +39,6 @@ def server_steps(repo: str, d: str, shared: Callable[[Callable[[], Any]], Callab
             *gate_steps(repo, store, registry, clock, blocker=blocker, bounded=bounded, flow_bounds=flow_bounds, inbox=inbox,
                         lander_landed_at=lander_landed_at, link_reads=link_reads, sleeps=sleeps, machine=machine, main_fetched=main_fetched,
                         missing_row_said=missing_row_said, never_green_at=never_green_at, others_said=others_said, ran_at=ran_at,
-                        retired=retired, runs=runs, trailer_fixes=trailer_fixes),
+                        retired=retired, runs=runs, trailer_fixes=trailer_fixes, looks=looks),
             *event_steps(repo, d, clock, store, registry, inbox=inbox, sleeps=sleeps),
             *report_steps(repo, d, shared, clock, store, inbox=inbox))

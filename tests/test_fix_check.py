@@ -156,7 +156,7 @@ class LandingTest(FixCheckBase):
         self.assertNotIn(bad, shas)
         it = self.st.item("red", "drift")
         self.assertEqual(A.red_fix_of(it, {"entries": [], "landed": [x for x in A.landed_fix_commits(self.st, self.r.path, runs=case_context().runs, inbox=case_context().inbox)
-                                                                     if x[0] == bad]}, runs=case_context().runs, link_reads=case_context().caches.link_reads), None)
+                                                                     if x[0] == bad]}, runs=case_context().runs, link_reads=case_context().caches.link_reads, looks=case_context().caches.main_looks), None)
 
 
 ORDER = """name: Order independence
@@ -220,8 +220,8 @@ class PerRedTest(FixCheckBase):
         sha = self.ios_fix()
         self.assertEqual(A.fix_check(self.r.path, sha, {"74"}, self.st, runs=case_context().runs, inbox=case_context().inbox)[0], {"74"}, "it fixes a red of #74: it counts")
         facts = self.facts()
-        self.assertEqual((A.red_fix_of(self.st.item("red", "ios74"), facts, runs=case_context().runs, link_reads=case_context().caches.link_reads) or {}).get("sha"), sha)
-        self.assertIsNone(A.red_fix_of(self.st.item("red", "swift74"), facts, runs=case_context().runs, link_reads=case_context().caches.link_reads),
+        self.assertEqual((A.red_fix_of(self.st.item("red", "ios74"), facts, runs=case_context().runs, link_reads=case_context().caches.link_reads, looks=case_context().caches.main_looks) or {}).get("sha"), sha)
+        self.assertIsNone(A.red_fix_of(self.st.item("red", "swift74"), facts, runs=case_context().runs, link_reads=case_context().caches.link_reads, looks=case_context().caches.main_looks),
                           "the self-test step reads ios/scripts alone, never ios/KinowoUITests")
         self.assertFalse(A.fix_reaches_red(self.r.path, sha, self.st.item("red", "swift74")["data"], runs=case_context().runs))
 
@@ -229,7 +229,7 @@ class PerRedTest(FixCheckBase):
         sha = self.ios_fix()
         it = self.st.item("red", "swift74")
         self.assertEqual(A.red_fix_of(it, {"entries": [], "landed": [(sha, 1e10, {"swift74"}, "s")],
-                                           "repo": self.r.path}, runs=case_context().runs, link_reads=case_context().caches.link_reads)["sha"], sha)
+                                           "repo": self.r.path}, runs=case_context().runs, link_reads=case_context().caches.link_reads, looks=case_context().caches.main_looks)["sha"], sha)
 
     def test_a_job_failing_in_a_step_that_builds_the_app_or_unknown_steps_reads_all_of_it(self):
         sha = self.ios_fix()
@@ -245,8 +245,8 @@ class PerRedTest(FixCheckBase):
                            data={"fix": {"entry": None, "status": "landed", "sha": sha, "at": 1.0}}, event={"cause": "agent"})
         it = self.st.item("red", "swift74")
         facts = self.facts()
-        out = A.FixPending(self.st, it, A.red_fix_of(it, facts, runs=case_context().runs, link_reads=case_context().caches.link_reads), False, None, {}, facts, self.r.path,
-                                A.RED_PRIMARY, 2.0, inbox=case_context().inbox, runs=case_context().runs).run()
+        out = A.FixPending(self.st, it, A.red_fix_of(it, facts, runs=case_context().runs, link_reads=case_context().caches.link_reads, looks=case_context().caches.main_looks), False, None, {}, facts, self.r.path,
+                                A.RED_PRIMARY, 2.0, inbox=case_context().inbox, runs=case_context().runs, looks=case_context().caches.main_looks).run()
         self.assertIn("another red's", " ".join(out))
         it = self.st.item("red", "swift74")
         self.assertEqual((it["state"], it["data"].get("fix")), ("offered", None))
@@ -260,8 +260,8 @@ class PerRedTest(FixCheckBase):
             "entry": None, "status": "landed", "sha": sha, "at": 1.0, "verify_since": 1.0, "waited_on": "ios74"}}, event={"cause": "agent"})
         it = self.st.item("red", "swift74")
         facts = self.facts()
-        out = A.FixPending(self.st, it, A.red_fix_of(it, facts, runs=case_context().runs, link_reads=case_context().caches.link_reads), False, None, {}, facts, self.r.path,
-                                A.RED_PRIMARY, 2.0, inbox=case_context().inbox, runs=case_context().runs).run()
+        out = A.FixPending(self.st, it, A.red_fix_of(it, facts, runs=case_context().runs, link_reads=case_context().caches.link_reads, looks=case_context().caches.main_looks), False, None, {}, facts, self.r.path,
+                                A.RED_PRIMARY, 2.0, inbox=case_context().inbox, runs=case_context().runs, looks=case_context().caches.main_looks).run()
         self.assertNotIn("another red's", " ".join(out))
         it = self.st.item("red", "swift74")
         self.assertEqual((it["state"], (it["data"].get("fix") or {}).get("sha")), ("fix-pending", sha))
@@ -282,7 +282,7 @@ class PerRedTest(FixCheckBase):
             def items(self, *a, **k):
                 raise A.StoreUnavailable("the tunnel is down")
         with self.assertRaises(A.StoreUnavailable):
-            A.red_waits_on_step(Unanswering(), it, fix, self.r.path, 2.0)
+            A.red_waits_on_step(Unanswering(), it, fix, self.r.path, 2.0, looks=case_context().caches.main_looks)
         self.assertEqual(self.st.item("red", "swift74")["state"], "fix-pending")
 
     def test_a_per_red_verdict_holds_where_the_cache_cannot_be_written(self):

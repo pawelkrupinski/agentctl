@@ -124,11 +124,11 @@ class CacheExpiryTest(unittest.TestCase):
         A.cmd_orphans = lambda a, machine: 0
         A.orphan_duty = lambda store, dry_run=False, inbox=None: []
         A.write_beat = lambda name: None
-        A.cmd_sweep = lambda a, st, machine: 0
+        A.cmd_sweep = lambda a, st, machine, looks: 0
         try:
             out = io.StringIO()
             with contextlib.redirect_stdout(out), contextlib.redirect_stderr(io.StringIO()):
-                A.cmd_maintain(argparse.Namespace(dry_run=False, sweep=False), A.CurrentStore(A.process_store), A.FixedMachine(), inbox=case_context().inbox)
+                A.cmd_maintain(argparse.Namespace(dry_run=False, sweep=False), A.CurrentStore(A.process_store), A.FixedMachine(), inbox=case_context().inbox, looks=case_context().caches.main_looks)
         finally:
             for k, v in saved.items():
                 setattr(A, k, v)

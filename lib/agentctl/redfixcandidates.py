@@ -11,6 +11,7 @@ from agentctl.onmain import Landed, MainContainment, contains_local, patch_id
 from agentctl.redrecord import red_names
 from agentctl.redfixcheck import fix_reaches_red, red_change_link
 from agentctl.verdict import landed_sha
+from agentctl.caches import MainLooks
 
 
 def red_set_aside(d: dict[str, Any], facts: dict[str, Any]) -> tuple[set[str], set[str]]:
@@ -62,10 +63,10 @@ def fix_predates_red(repo: Any, d: dict[str, Any], sha: Any, at: Any) -> bool:
 # ended `WAITS ON 7380cf9d7 (red 2808): already on main` -- 2808 Main's run, no red key -- and, the red named unknown,
 # the verdict was read as nothing: the red went back to its owner. Nothing is left to wait for: a commit on main that
 # the run opening the red did not hold is its fix on its way, verified against the next run like a fixer's LANDED.
-def waits_on_main(repo: Any, d: dict[str, Any], sha: str) -> str | None:
+def waits_on_main(repo: Any, d: dict[str, Any], sha: str, *, looks: MainLooks) -> str | None:
     """The main commit carrying `sha` when main has it and the run that opened red d did not (fix_predates_red), else
     None."""
-    main = MainContainment(repo)
+    main = MainContainment(repo, looks=looks)
     on = main.carrying(sha)
     if not on or main.contains(on) is not Landed.LANDED or fix_predates_red(repo, d, on, None):
         return None
@@ -174,30 +175,31 @@ def red_fix_candidates(d: dict[str, Any], facts: dict[str, Any], *, runs: RunsRe
 # its patch (a re-cut on landing), and no fix at all when main carries neither; and a fix the red's failing run already
 # contained is no fix for it (fix_predates_red), however its entry reads. A red already
 # fix-pending on such a sha is corrected the same way (redpending.FixPending).
-def red_fix_on_main(fix: dict[str, Any] | None, repo: str) -> dict[str, Any] | None:
+def red_fix_on_main(fix: dict[str, Any] | None, repo: str, *, looks: MainLooks) -> dict[str, Any] | None:
     """A landed fix with its sha on main (MainContainment.carrying: `recut` names the sha it was given), None when main
     never got it; any other fix as given."""
     if not fix or fix.get("status") != "landed" or not fix.get("sha"):
         return fix
-    on = MainContainment(repo).carrying(fix["sha"])
+    on = MainContainment(repo, looks=looks).carrying(fix["sha"])
     if on is None:
         return None
     return fix if on == fix["sha"] else {**fix, "sha": on, "recut": fix["sha"]}
 
 
-def _counted_fix(fix: Any, facts: Any, d: Any, store: Any) -> Any:
+def _counted_fix(fix: Any, facts: Any, d: Any, store: Any, *, looks: MainLooks) -> Any:
     """A fix candidate as red_fix_of counts it (corrected by its store item and by main), or None when it counts no more."""
-    if fix.get("via") and MainContainment(facts.get("repo"), d.get("repo")).contains(fix["sha"]) is not Landed.LANDED:
+    if fix.get("via") and MainContainment(facts.get("repo"), d.get("repo"), looks=looks).contains(fix["sha"]) is not Landed.LANDED:
         return None  # a fixer's LANDED counts once its commit is on main (a verdict alone proves nothing)
     if store is not None:
         fix = red_fix_fresh(store, fix)
-    fix = red_fix_on_main(fix, facts.get("repo"))
+    fix = red_fix_on_main(fix, facts.get("repo"), looks=looks)
     if fix and fix.get("status") == "landed" and fix.get("sha") and fix_predates_red(facts.get("repo"), d, fix["sha"], fix.get("at")):
         return None  # the failing run already held it
     return fix
 
 
-def red_fix_of(it: Item, facts: dict[str, Any], store: ItemStore | None = None, *, runs: RunsReader, link_reads: dict[Any, Any]) -> dict[str, Any] | None:
+def red_fix_of(it: Item, facts: dict[str, Any], store: ItemStore | None = None, *, runs: RunsReader, link_reads: dict[Any, Any],
+               looks: MainLooks) -> dict[str, Any] | None:
     """The fix on its way for this red, or None: {entry, status, sha?, at?}. A refuted or unverified fix -- by sha or
     by content -- counts no more, and is never the reason a later fix is not seen. store: each candidate corrected by
     its change's store item first (red_fix_fresh). A landed fix is a commit on main (red_fix_on_main) that the red's
@@ -205,7 +207,7 @@ def red_fix_of(it: Item, facts: dict[str, Any], store: ItemStore | None = None, 
     d = it["data"]
     aside = red_set_aside(d, facts)
     for candidate in red_fix_candidates(d, facts, runs=runs, link_reads=link_reads):
-        fix = _counted_fix(candidate, facts, d, store)
+        fix = _counted_fix(candidate, facts, d, store, looks=looks)
         if fix and not (fix.get("sha") and red_fix_is_set_aside(fix["sha"], aside, facts)):
             return fix
     return None

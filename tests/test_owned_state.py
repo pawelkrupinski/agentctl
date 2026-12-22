@@ -145,5 +145,44 @@ class SleepLogTest(unittest.TestCase):
         self.assertEqual(len(reads), 2)
 
 
+
+class MainLooksTest(unittest.TestCase):
+    """caches.MainLooks: the on-main check's throttles are the caller's (the process's one, on its Caches), not onmain's
+    module globals: a fetch of main (~0.5 s) per (clone, sha) and the forge's compare per (o/r, sha), each at most once per
+    RED_MAIN_REFETCH across every MainContainment the tick builds; asked again once that passed."""
+
+    def test_main_is_fetched_once_per_clone_and_sha_until_the_refetch_passes(self):
+        fetches, now, looks = [], [1000.0], A.MainLooks()
+        with mock.patch.object(A.onmain, "git_ok", lambda *a: True), \
+                mock.patch.object(A.onmain, "is_ancestor", lambda *a: False), \
+                mock.patch.object(A.onmain, "fetch_main", lambda repo: fetches.append(now[0]) or (True, "")), \
+                mock.patch.object(A.onmain, "epoch_now", lambda: now[0]):
+            self.assertIs(A.MainContainment("/clone", looks=looks).contains("a" * 40), A.Landed.NOT_LANDED)
+            now[0] += A.RED_MAIN_REFETCH - 1
+            self.assertIs(A.MainContainment("/clone", looks=looks).contains("a" * 40), A.Landed.NOT_LANDED)
+            self.assertEqual(fetches, [1000.0], "a second reader within RED_MAIN_REFETCH takes the first fetch")
+            A.MainContainment("/clone", looks=A.MainLooks()).contains("a" * 40)
+            self.assertEqual(len(fetches), 2, "another caller's MainLooks is its own")
+            now[0] += 1
+            A.MainContainment("/clone", looks=looks).contains("a" * 40)
+            self.assertEqual(fetches[-1], 1000.0 + A.RED_MAIN_REFETCH, "the kept fetch goes stale after RED_MAIN_REFETCH")
+
+    def test_the_forges_no_is_kept_until_the_refetch_passes_its_yes_for_good(self):
+        asks, now, status, looks = [], [1000.0], ["behind"], A.MainLooks()
+        with mock.patch.object(A.onmain, "gh_json", lambda *a: asks.append(now[0]) or {"status": status[0]}), \
+                mock.patch.object(A.onmain, "epoch_now", lambda: now[0]):
+            main = A.MainContainment(o_r="o/r", looks=looks)
+            self.assertIs(main.contains("b" * 40), A.Landed.NOT_LANDED)
+            now[0] += A.RED_MAIN_REFETCH - 1
+            self.assertIs(A.MainContainment(o_r="o/r", looks=looks).contains("b" * 40), A.Landed.NOT_LANDED)
+            self.assertEqual(len(asks), 1)
+            now[0] += 1
+            status[0] = "ahead"
+            self.assertIs(main.contains("b" * 40), A.Landed.LANDED)
+            now[0] += 10 * A.RED_MAIN_REFETCH
+            self.assertIs(main.contains("b" * 40), A.Landed.LANDED)
+            self.assertEqual(len(asks), 2, "a commit on main stays on main: asked once")
+
+
 if __name__ == "__main__":
     unittest.main()

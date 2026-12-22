@@ -82,7 +82,7 @@ class UpkeepTest(unittest.TestCase):
                 production=case_context().caches.production, ran_at=case_context().caches.ran_at,
                 retired=case_context().caches.retired, runs=case_context().runs,
                 tick_facts=case_context().caches.tick_facts, trailer_fixes=case_context().caches.trailer_fixes,
-                zombies_seen=case_context().caches.zombies_seen, sleeps=case_context().sleeps)])
+                zombies_seen=case_context().caches.zombies_seen, sleeps=case_context().sleeps, looks=case_context().caches.main_looks)])
 
     def test_the_upkeep_runs_at_most_hourly_in_its_own_thread(self):
         runs = []

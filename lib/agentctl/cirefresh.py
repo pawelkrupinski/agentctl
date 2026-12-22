@@ -11,10 +11,11 @@ from agentctl.outsideflows import main_callable_flows, outside_gate
 from agentctl.stuckruns import stuck_runs
 from agentctl.branches import branch_state
 from agentctl.ciruns import CiRuns
+from agentctl.caches import MainLooks
 
 
 def ci_state_refresh(o_r: str, write: bool = True, store: Any = None, *, clock: TimeSource, flow_bounds: dict[Any, Any],
-                     runs: CiRuns) -> dict[str, Any]:
+                     runs: CiRuns, looks: MainLooks) -> dict[str, Any]:
     """Read the gate and every other workflow on main once, write the snapshot (unless write=False: ci_state_write
     later), return it. Raises when the gate cannot be read (nothing is written: the old snapshot ages out). store: the
     change items a check/ branch run's owner is read from (none: matched by the worktree holding its commit)."""
@@ -24,7 +25,7 @@ def ci_state_refresh(o_r: str, write: bool = True, store: Any = None, *, clock: 
     if gated_repo(o_r):
         snap.update(outside_snap(o_r, runs=runs))
         snap["callable_only"] = sorted(main_callable_flows(o_r))  # their reds wait for red_callable_evidence
-    snap.update(branches_snap(o_r, store, runs=runs))
+    snap.update(branches_snap(o_r, store, runs=runs, looks=looks))
     snap["latest"] = latest_decided(o_r, runs=runs)
     snap["stuck"] = stuck_runs({**runs.main_runs_of(o_r).outside, **runs.main_runs_of(o_r).gate}, clock.time(), o_r=o_r, clock=clock, flow_bounds=flow_bounds, runs=runs)  # audit #8: undecided far past their workflow's p90
     if write:
@@ -40,11 +41,11 @@ def outside_snap(o_r: str, *, runs: CiRuns) -> dict[str, Any]:
         return {"outside_error": str(e)[:200]}
 
 
-def branches_snap(o_r: str, store: Any, *, runs: CiRuns) -> dict[str, Any]:
+def branches_snap(o_r: str, store: Any, *, runs: CiRuns, looks: MainLooks) -> dict[str, Any]:
     """The branch runs: measure/*, check/*, red fixers' and every recorded dispatch's (after the main lists)."""
     try:
         prev = (state_read().get("ci") or {}).get("branches") or []
-        return {"branches": branch_state(o_r, scan_repo_for(o_r), store, prev, runs=runs)}
+        return {"branches": branch_state(o_r, scan_repo_for(o_r), store, prev, runs=runs, looks=looks)}
     except (Exception, SystemExit) as e:
         return {"branches_error": str(e)[:200]}
 

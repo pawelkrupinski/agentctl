@@ -10,6 +10,7 @@ from agentctl.redleaseattempt import LeaseAttempt
 from agentctl.redleasefixed import LeaseFixedStages
 from agentctl.redleaseowner import LeaseOwnerStages
 from agentctl.redleasedefect import LeaseDefectStages
+from agentctl.caches import MainLooks
 
 
 class LeaseEnd:
@@ -49,6 +50,6 @@ class LeaseEnd:
 
 
 def red_lease_ended(store: Any, it: dict[str, Any], row: Any, block: Any, t: float, repo: Any = None, *, link_reads: dict[Any, Any],
-                    runs: RunsReader, inbox: InboxSink, sleeps: SleepSource) -> list[str]:
+                    runs: RunsReader, inbox: InboxSink, sleeps: SleepSource, looks: MainLooks) -> list[str]:
     """Its holder's lease ended: LeaseEnd's ladder."""
-    return LeaseEnd(LeaseAttempt(store, it, row, block, t, repo, link_reads=link_reads, runs=runs), inbox=inbox, sleeps=sleeps).run()
+    return LeaseEnd(LeaseAttempt(store, it, row, block, t, repo, link_reads=link_reads, runs=runs, looks=looks), inbox=inbox, sleeps=sleeps).run()

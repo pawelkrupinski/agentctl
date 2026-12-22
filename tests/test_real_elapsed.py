@@ -50,7 +50,7 @@ class FrozenClockTest(unittest.TestCase):
                     missing_row_said=case_context().caches.missing_row_said,
                     never_green_at=case_context().caches.never_green_at, ran_at=case_context().caches.ran_at,
                     retired=case_context().caches.retired, runs=case_context().runs,
-                    trailer_fixes=case_context().caches.trailer_fixes, sleeps=case_context().sleeps)
+                    trailer_fixes=case_context().caches.trailer_fixes, sleeps=case_context().sleeps, looks=case_context().caches.main_looks)
             self.assertEqual(len(calls), 1)
             dirty = A.gate_dirty_path()
             os.makedirs(os.path.dirname(dirty), exist_ok=True)
@@ -63,7 +63,7 @@ class FrozenClockTest(unittest.TestCase):
                     missing_row_said=case_context().caches.missing_row_said,
                     never_green_at=case_context().caches.never_green_at, ran_at=case_context().caches.ran_at,
                     retired=case_context().caches.retired, runs=case_context().runs,
-                    trailer_fixes=case_context().caches.trailer_fixes, sleeps=case_context().sleeps)
+                    trailer_fixes=case_context().caches.trailer_fixes, sleeps=case_context().sleeps, looks=case_context().caches.main_looks)
             self.assertEqual(len(calls), 2)
         finally:
             A.gate_publish_cycle = real

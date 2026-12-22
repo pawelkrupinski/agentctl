@@ -19,6 +19,7 @@ from agentctl.laptoprole import laptop_role_refusal, laptop_role_speaks
 from agentctl.storemetrics import metrics_text
 from agentctl.changesubmit import submit_change
 from agentctl.waitingcancel import cancel_submitted
+from agentctl.caches import MainLooks
 
 
 # ---------------------------------------------------------------- phase 2: the store over HTTP (design §6.3, §13 phase 2)
@@ -53,8 +54,8 @@ def cancel_by(body: Any) -> str | None:
 class StoreAPI:
     """The HTTP API's logic, apart from the socket (tests call handle() directly too)."""
 
-    def __init__(self, store: Store, allow: Iterable[str] = (), metrics: Iterable[str] = (), user_of: Callable[[str], str | None] | None = None, repo: str | None = None, calls: Collection[str] | None = None, *, runs: RunsReader, link_reads: dict[Any, Any]):
-        self.runs, self.link_reads = runs, link_reads
+    def __init__(self, store: Store, allow: Iterable[str] = (), metrics: Iterable[str] = (), user_of: Callable[[str], str | None] | None = None, repo: str | None = None, calls: Collection[str] | None = None, *, runs: RunsReader, link_reads: dict[Any, Any], looks: MainLooks):
+        self.runs, self.link_reads, self.looks = runs, link_reads, looks
         self.store = store
         self.calls = served_calls() if calls is None else calls  # what it serves (storecalls.py; a test: an older store's)
         self.allow, self.metrics = set(allow), set(metrics)
@@ -143,7 +144,7 @@ class StoreAPI:
     def route(self, method: str, p: str, q: dict[str, str], b: dict[str, Any]):
         st = self.store
         if method == "GET" and p == "/metrics":
-            return 200, "text/plain; version=0.0.4", metrics_text(st, runs=self.runs, link_reads=self.link_reads).encode()
+            return 200, "text/plain; version=0.0.4", metrics_text(st, runs=self.runs, link_reads=self.link_reads, looks=self.looks).encode()
         if method == "GET" and p == "/v1/state":
             return self._json(200, state_read())
         if method == "POST":

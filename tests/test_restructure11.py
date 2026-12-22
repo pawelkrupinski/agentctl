@@ -365,7 +365,7 @@ class OrphanBranchesTest(unittest.TestCase):
     def test_orphan_branches(self):
         def run(A):
             def go(repo, o_r, dry, out, store, rf):
-                return A.orphan_branches(repo, o_r, dry, out, store, rf), out
+                return A.orphan_branches(repo, o_r, dry, out, store, rf, looks=case_context().caches.main_looks), out
             return go
         check(self, "orphan_branches", self.build, run, 5000)
 
@@ -394,7 +394,7 @@ class OwnerOfTest(unittest.TestCase):
         return (r.choice(["/repo", None, ""]), "store", branch, run)
 
     def test_owner_of(self):
-        check(self, "owner_of", self.build, lambda A: with_state(A.owner_of), 8000)
+        check(self, "owner_of", self.build, lambda A: with_state(lambda *a: A.owner_of(*a, looks=case_context().caches.main_looks)), 8000)
 
 
 # ------------------------------------------------------------------------------------------------ runsigs

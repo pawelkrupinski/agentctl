@@ -11,9 +11,10 @@ from agentctl.tickknobs import MAINTAIN_SWEEP_HOUR, knob_sweep_hour
 from agentctl.machine import MachineProbe
 from agentctl.paths import state_root
 from agentctl.sweepcmd import SWEEP_IDLE_DAYS, cmd_sweep
+from agentctl.caches import MainLooks
 
 
-def sweep_section(a: Any, store: Any, machine: MachineProbe) -> None:
+def sweep_section(a: Any, store: Any, machine: MachineProbe, *, looks: MainLooks) -> None:
     """The daily sweep: forced, or at the first pass from the sweep hour when today's has not run."""
     path = state_root("maintain.json")
     st = read_record(path) or {}
@@ -21,7 +22,7 @@ def sweep_section(a: Any, store: Any, machine: MachineProbe) -> None:
     today, hour = local.date().isoformat(), local.hour
     if a.sweep or (st.get("sweep") != today and hour >= int(knob_sweep_hour())):
         print("== sweep (daily)")
-        rc = cmd_sweep(argparse.Namespace(repo=None, idle_days=SWEEP_IDLE_DAYS, dry_run=a.dry_run, no_report=a.dry_run), store, machine)
+        rc = cmd_sweep(argparse.Namespace(repo=None, idle_days=SWEEP_IDLE_DAYS, dry_run=a.dry_run, no_report=a.dry_run), store, machine, looks=looks)
         if not a.dry_run:
             write_json(path, {**st, "sweep": today, "sweep_rc": rc, "sweep_at": ts()})
     else:

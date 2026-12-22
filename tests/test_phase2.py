@@ -31,7 +31,7 @@ class Phase2Base(unittest.TestCase):
         self.st = A.Store(path=os.path.join(self.tmp, "state", "store.db"))
         self.repo = os.path.join(self.tmp, "movies")
         subprocess.run(["git", "init", "-q", self.repo], check=True)
-        self.api = A.StoreAPI(self.st, ["pawel"], ["ci-metrics"], user_of=USERS.get, repo=self.repo, runs=case_context().runs, link_reads=case_context().caches.link_reads)
+        self.api = A.StoreAPI(self.st, ["pawel"], ["ci-metrics"], user_of=USERS.get, repo=self.repo, runs=case_context().runs, link_reads=case_context().caches.link_reads, looks=case_context().caches.main_looks)
         self.srv = A.store_server(self.api, "127.0.0.1", 0)
         threading.Thread(target=self.srv.serve_forever, daemon=True).start()
         self.url = f"http://127.0.0.1:{self.srv.server_port}"
@@ -384,7 +384,7 @@ class ServerSideTest(Phase2Base):
             A.track_red_time(st, True)
         t[0] += 300  # then green for 300 s
         A.track_red_time(st, False)
-        line = [x for x in A.metrics_text(st, runs=case_context().runs, link_reads=case_context().caches.link_reads).splitlines() if x.startswith("agentctl_oldest_change_age_seconds ")]
+        line = [x for x in A.metrics_text(st, runs=case_context().runs, link_reads=case_context().caches.link_reads, looks=case_context().caches.main_looks).splitlines() if x.startswith("agentctl_oldest_change_age_seconds ")]
         self.assertEqual(line, ["agentctl_oldest_change_age_seconds 300"])
 
     def test_roles_split_the_loop(self):
@@ -419,7 +419,7 @@ class ServerSideTest(Phase2Base):
                 production=case_context().caches.production, ran_at=case_context().caches.ran_at,
                 retired=case_context().caches.retired, runs=case_context().runs,
                 tick_facts=case_context().caches.tick_facts, trailer_fixes=case_context().caches.trailer_fixes,
-                zombies_seen=case_context().caches.zombies_seen, sleeps=case_context().sleeps)]
+                zombies_seen=case_context().caches.zombies_seen, sleeps=case_context().sleeps, looks=case_context().caches.main_looks)]
         self.assertEqual(server, ["clone health", "landed changes", "stranded changes", "change tick", "land hold", "batch tick", "watches", "land refs",
                                   "lease archive", "entry files", "children", "gate summary", "red time", "red tick", "recovery", "issues",
                                   "reverts", "queue stall", "crash loops", "file events", "timeline", "quiet deadlines",
@@ -763,7 +763,7 @@ class RedFamilyTest(Phase2Base):
         self.assertTrue(A.lease_is_live(self.st.get("red/a07"), t), "the holder keeps its own red")
         it = self.st.item("red", "v1")
         self.assertEqual(it["data"]["family_released"], ["laptop:fixer:red-a07-5"])
-        A.red_lease_ended(self.st, it, row, None, t, link_reads=case_context().caches.link_reads, runs=case_context().runs, inbox=case_context().inbox, sleeps=case_context().sleeps)  # the tick: offered again, no attempt counted
+        A.red_lease_ended(self.st, it, row, None, t, link_reads=case_context().caches.link_reads, runs=case_context().runs, inbox=case_context().inbox, sleeps=case_context().sleeps, looks=case_context().caches.main_looks)  # the tick: offered again, no attempt counted
         self.assertEqual(self.st.item("red", "v1")["data"]["attempts"], 0)
         self.spawned.clear()
         acts = A.red_dispatcher(self.st, "o/r", self.repo, t, {}, inbox=case_context().inbox)
@@ -831,7 +831,7 @@ class RedFamilyTest(Phase2Base):
         said = [e["verdict"] for e in A.inbox_entries() if str(e.get("verdict")).startswith("RED NO PROGRESS")]
         self.assertEqual(len(said), 1, said)
         self.assertIn("no DIAGNOSED line, commit naming it or note on it within 45 min", said[0])
-        A.red_lease_ended(self.st, self.st.item("red", "ab21"), row, None, t, link_reads=case_context().caches.link_reads, runs=case_context().runs, inbox=case_context().inbox, sleeps=case_context().sleeps)
+        A.red_lease_ended(self.st, self.st.item("red", "ab21"), row, None, t, link_reads=case_context().caches.link_reads, runs=case_context().runs, inbox=case_context().inbox, sleeps=case_context().sleeps, looks=case_context().caches.main_looks)
         it = self.st.item("red", "ab21")
         self.assertEqual((it["state"], it["data"]["attempts"]), ("offered", 1), "an attempt: on up the ladder")
 
@@ -928,11 +928,11 @@ class RedFamilyTest(Phase2Base):
         off = self.red("c4", "Verify scrape recording", "convergence (spain)", 2532)
         self.st.offer_reason(off, "its previous fixer pid 20496 (~/x) is still at work on it: it stays the holder")
         t = A.epoch_now() + 300
-        self.assertEqual([it["id"] for it in A.red_unheld(self.st, t, runs=case_context().runs, link_reads=case_context().caches.link_reads)], ["c4"])
-        acts = A.red_enforce(self.st, None, t, link_reads=case_context().caches.link_reads, runs=case_context().runs, inbox=case_context().inbox, sleeps=case_context().sleeps)
+        self.assertEqual([it["id"] for it in A.red_unheld(self.st, t, runs=case_context().runs, link_reads=case_context().caches.link_reads, looks=case_context().caches.main_looks)], ["c4"])
+        acts = A.red_enforce(self.st, None, t, link_reads=case_context().caches.link_reads, runs=case_context().runs, inbox=case_context().inbox, sleeps=case_context().sleeps, looks=case_context().caches.main_looks)
         self.assertTrue(any("no live lease" in a for a in acts), acts)
         self.assertIsNone(self.st.offers("fixer")[0]["reason"])
-        self.assertEqual(A.red_unheld(self.st, t, runs=case_context().runs, link_reads=case_context().caches.link_reads), [])
+        self.assertEqual(A.red_unheld(self.st, t, runs=case_context().runs, link_reads=case_context().caches.link_reads, looks=case_context().caches.main_looks), [])
 
 
 class LandAsYouGoTest(Phase2Base):
@@ -1087,7 +1087,7 @@ class LandHoldTest(Phase2Base):
                     production=case_context().caches.production, ran_at=case_context().caches.ran_at,
                     retired=case_context().caches.retired, runs=case_context().runs,
                     tick_facts=case_context().caches.tick_facts, trailer_fixes=case_context().caches.trailer_fixes,
-                    zombies_seen=case_context().caches.zombies_seen, sleeps=case_context().sleeps))["land hold"]()
+                    zombies_seen=case_context().caches.zombies_seen, sleeps=case_context().sleeps, looks=case_context().caches.main_looks))["land hold"]()
         finally:
             A.tick_land_hold = saved
         self.assertEqual(ticked, [self.st], "the reconciler's step ticks the hold on the store it was handed")
@@ -1235,7 +1235,7 @@ class StoreTokensTest(Phase2Base):
         self.saved_secret = os.environ.get("AGENTCTL_STORE_SECRET")
         os.environ["AGENTCTL_STORE_SECRET"] = os.path.join(self.tmp, "secret", "store-secret")
         self.srv.shutdown()
-        self.api = A.StoreAPI(self.st, ["pawel"], ["ci-metrics"], repo=self.repo, runs=case_context().runs, link_reads=case_context().caches.link_reads)
+        self.api = A.StoreAPI(self.st, ["pawel"], ["ci-metrics"], repo=self.repo, runs=case_context().runs, link_reads=case_context().caches.link_reads, looks=case_context().caches.main_looks)
         self.srv = A.store_server(self.api, "127.0.0.1", 0)
         threading.Thread(target=self.srv.serve_forever, daemon=True).start()
         self.url = f"http://127.0.0.1:{self.srv.server_port}"

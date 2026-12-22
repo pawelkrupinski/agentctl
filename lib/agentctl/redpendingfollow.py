@@ -25,7 +25,7 @@ class FixFollow:
     def waits_on(self) -> Any:
         case = self.case
         if case.f.get("status") == RED_WAITS_ON and not case.cleared():
-            return red_waits_on_step(case.store, case.it, case.f, case.repo, case.t)
+            return red_waits_on_step(case.store, case.it, case.f, case.repo, case.t, looks=case.looks)
         return None
 
     def waits_pin(self) -> Any:
@@ -67,7 +67,7 @@ class FixFollow:
         f = case.f
         if not (f.get("status") == "landed" and f.get("sha")):
             return None
-        on = red_fix_on_main(f, case.repo)
+        on = red_fix_on_main(f, case.repo, looks=case.looks)
         done = self.not_on_main(on) or self.predates_spell(on)
         if done:
             return done

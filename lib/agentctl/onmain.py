@@ -10,12 +10,13 @@ from dataclasses import dataclass
 from enum import Enum
 from typing import Optional
 from agentctl.clock import epoch_now
-from agentctl.core import attempt, git, git_ok, process_cache, remote, run_cmd
+from agentctl.core import attempt, git, git_ok, remote, run_cmd
 from agentctl.landedtwin import cherry_landed, content_twin
 from agentctl.trailers import commit_trailer_values
 from agentctl.gitrepo import commit_known, is_ancestor
 from agentctl.clones import RED_MAIN_REFETCH, fetch_main
 from agentctl.forge import gh_json
+from agentctl.caches import MainLooks
 
 
 class Landed(Enum):
@@ -186,10 +187,8 @@ def contains(repo: str, sha: str, head: str | None, refetch_after: float) -> boo
 #    `contains` and `landed` answer None for "cannot tell", never cached; each caller says what None means for it.
 #  - (no disagreement) a re-cut -- the patch on main under another sha -- is not CONTAINED (no ancestor) but is LANDED
 #    and CARRIED by its twin: three questions, three methods.
-_fetched: dict[tuple[str, str], float] = process_cache({})  # (clone, sha) -> when main was fetched for it
-
-
-_api_seen: dict[tuple[str, str], tuple[bool, float]] = process_cache({})  # (o/r, sha) -> (on main, when asked)
+# THE THROTTLES ARE THE CALLER'S (2026-12-22): a fetch per (clone, sha) and the forge's answer per (o/r, sha), kept
+# RED_MAIN_REFETCH, are caches.MainLooks -- the process's one, on its Caches -- not module globals.
 
 
 def main_ref() -> str:
@@ -199,8 +198,8 @@ def main_ref() -> str:
 class MainContainment:
     """Main of one repository, asked through a clone (`repo`: git) or, with none here, the forge (`o_r`: its compare)."""
 
-    def __init__(self, repo: str | None = None, o_r: str | None = None) -> None:
-        self.repo, self.o_r = repo, o_r
+    def __init__(self, repo: str | None = None, o_r: str | None = None, *, looks: MainLooks) -> None:
+        self.repo, self.o_r, self.looks = repo, o_r, looks
 
     def contains(self, sha: str | None) -> Landed:
         """Whether main's history holds sha: LANDED, NOT_LANDED, or UNKNOWN (cannot tell: no clone and no forge to ask, no main
@@ -217,15 +216,16 @@ class MainContainment:
             return Landed.UNKNOWN
         if is_ancestor(repo, sha, main_ref()):
             return Landed.LANDED
-        if epoch_now() - _fetched.get((repo, sha), 0) < RED_MAIN_REFETCH:
+        now = epoch_now()
+        if now - self.looks.fetched.get((repo, sha), 0) < RED_MAIN_REFETCH:
             return Landed.NOT_LANDED
-        _fetched[(repo, sha)] = epoch_now()
+        self.looks.fetched[(repo, sha)] = now
         if not fetch_main(repo)[0]:
             return Landed.UNKNOWN
         return Landed.of(is_ancestor(repo, sha, main_ref()))
 
     def _api_contains(self, o_r: str, sha: str) -> Landed:
-        got = _api_seen.get((o_r, sha))
+        got = self.looks.compared.get((o_r, sha))
         if got and (got[0] or epoch_now() - got[1] < RED_MAIN_REFETCH):
             return Landed.of(got[0])
         try:
@@ -233,7 +233,7 @@ class MainContainment:
         except (Exception, SystemExit):  # SystemExit: NoToken
             return Landed.UNKNOWN  # cannot tell: asked again next time, never remembered as "not on main"
         on = c.get("status") in ("ahead", "identical")
-        _api_seen[(o_r, sha)] = (on, epoch_now())
+        self.looks.compared[(o_r, sha)] = (on, epoch_now())
         return Landed.of(on)
 
     def landed(self, sha: str | None) -> Landed:

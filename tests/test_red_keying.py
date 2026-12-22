@@ -93,7 +93,7 @@ class RedKeyingTest(RedsBase):
                 main_fetched=case_context().caches.main_fetched,
                 missing_row_said=case_context().caches.missing_row_said,
                 never_green_at=case_context().caches.never_green_at, retired=case_context().caches.retired,
-                runs=case_context().runs, trailer_fixes=case_context().caches.trailer_fixes, sleeps=case_context().sleeps)
+                runs=case_context().runs, trailer_fixes=case_context().caches.trailer_fixes, sleeps=case_context().sleeps, looks=case_context().caches.main_looks)
         it = self.only()
         self.assertTrue({"2406", "3589", "2481", "3664", "2493", "3684"} <= set(it["data"]["runs"]), it["data"]["runs"])
         A.red_tick(self.st, MOVIES, self.r.path, self.snap(), now_=self.t[0], dispatch=False, facts=self.facts(), registry=registry(A), blocker=case_context().caches.status.blocker, clock=case_context().clock, inbox=case_context().inbox,
@@ -101,7 +101,7 @@ class RedKeyingTest(RedsBase):
                 main_fetched=case_context().caches.main_fetched,
                 missing_row_said=case_context().caches.missing_row_said,
                 never_green_at=case_context().caches.never_green_at, retired=case_context().caches.retired,
-                runs=case_context().runs, trailer_fixes=case_context().caches.trailer_fixes, sleeps=case_context().sleeps)
+                runs=case_context().runs, trailer_fixes=case_context().caches.trailer_fixes, sleeps=case_context().sleeps, looks=case_context().caches.main_looks)
         it = self.only()
         self.assertEqual(it["state"], "fix-pending")
         self.assertEqual(it["data"]["fix"]["entry"], FIX_ENTRY)
@@ -115,7 +115,7 @@ class RedKeyingTest(RedsBase):
                     main_fetched=case_context().caches.main_fetched,
                     missing_row_said=case_context().caches.missing_row_said,
                     never_green_at=case_context().caches.never_green_at, retired=case_context().caches.retired,
-                    runs=case_context().runs, trailer_fixes=case_context().caches.trailer_fixes, sleeps=case_context().sleeps)
+                    runs=case_context().runs, trailer_fixes=case_context().caches.trailer_fixes, sleeps=case_context().sleeps, looks=case_context().caches.main_looks)
             first = set(self.only()["data"]["runs"])
             self.assertEqual(first, {"2493", "3684", "2481", "3664"})  # the newest stale one only
             A.red_tick(self.st, MOVIES, self.r.path, self.snap(), now_=self.t[0], dispatch=False, facts={}, registry=registry(A), blocker=case_context().caches.status.blocker, clock=case_context().clock, inbox=case_context().inbox,
@@ -123,7 +123,7 @@ class RedKeyingTest(RedsBase):
                     main_fetched=case_context().caches.main_fetched,
                     missing_row_said=case_context().caches.missing_row_said,
                     never_green_at=case_context().caches.never_green_at, retired=case_context().caches.retired,
-                    runs=case_context().runs, trailer_fixes=case_context().caches.trailer_fixes, sleeps=case_context().sleeps)
+                    runs=case_context().runs, trailer_fixes=case_context().caches.trailer_fixes, sleeps=case_context().sleeps, looks=case_context().caches.main_looks)
             self.assertTrue({"2406", "3589"} <= set(self.only()["data"]["runs"]))
         finally:
             os.environ.pop("AGENTCTL_STREAK_REREADS", None)
@@ -142,7 +142,7 @@ class RedKeyingTest(RedsBase):
                 main_fetched=case_context().caches.main_fetched,
                 missing_row_said=case_context().caches.missing_row_said,
                 never_green_at=case_context().caches.never_green_at, retired=case_context().caches.retired,
-                runs=case_context().runs, trailer_fixes=case_context().caches.trailer_fixes, sleeps=case_context().sleeps)
+                runs=case_context().runs, trailer_fixes=case_context().caches.trailer_fixes, sleeps=case_context().sleeps, looks=case_context().caches.main_looks)
         reds = self.reds()
         self.assertEqual(reds[old_key]["state"], "cleared")
         new = self.only()
@@ -150,13 +150,13 @@ class RedKeyingTest(RedsBase):
         self.assertIn(old_key, new["data"]["merged_from"])
         self.assertIn("deadbeef00", new["data"]["refuted"])
         self.assertTrue({"2406", "3589", "2493"} <= set(new["data"]["runs"]))
-        self.assertEqual(A.red_fix_of(new, self.facts(), runs=case_context().runs, link_reads=case_context().caches.link_reads)["entry"], FIX_ENTRY)
+        self.assertEqual(A.red_fix_of(new, self.facts(), runs=case_context().runs, link_reads=case_context().caches.link_reads, looks=case_context().caches.main_looks)["entry"], FIX_ENTRY)
         A.red_tick(self.st, MOVIES, self.r.path, self.snap(), now_=self.t[0], dispatch=False, facts=self.facts(), registry=registry(A), blocker=case_context().caches.status.blocker, clock=case_context().clock, inbox=case_context().inbox,
                 lander_landed_at=case_context().caches.lander_landed_at, link_reads=case_context().caches.link_reads,
                 main_fetched=case_context().caches.main_fetched,
                 missing_row_said=case_context().caches.missing_row_said,
                 never_green_at=case_context().caches.never_green_at, retired=case_context().caches.retired,
-                runs=case_context().runs, trailer_fixes=case_context().caches.trailer_fixes, sleeps=case_context().sleeps)
+                runs=case_context().runs, trailer_fixes=case_context().caches.trailer_fixes, sleeps=case_context().sleeps, looks=case_context().caches.main_looks)
         self.assertEqual(self.only()["state"], "fix-pending")
 
 

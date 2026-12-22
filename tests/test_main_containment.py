@@ -11,6 +11,7 @@ import os, sys, unittest
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from test_agentctl import A, Base, sh  # noqa: E402
+from harness import case_context  # noqa: E402
 
 CLONES = ("clone", "no-repo", "no-main-ref")
 SHAS = ("ancestor", "remote-only", "recut", "unlanded", "missing")
@@ -69,6 +70,7 @@ def flag(answer):
 def clear_caches():
     for c in A.PROCESS_CACHES:
         c.clear()
+    case_context().caches.main_looks.clear()  # the on-main check's throttles (onmain's module globals when recorded)
 
 
 def git_decisions(w, clone, kind):
@@ -76,9 +78,9 @@ def git_decisions(w, clone, kind):
     asked of the clone as the World left it (main fetched before the other clone's push)."""
     repo, sha = w.repo(clone), w.shas[kind]
     out = []
-    main = A.MainContainment(repo)
+    main = A.MainContainment(repo, looks=case_context().caches.main_looks)
     for ask in (lambda: main.contains(sha), lambda: kind_of(main.carrying(sha), sha, w.twin),
-                lambda: A.commit_on_main(repo, sha)):
+                lambda: A.commit_on_main(repo, sha, looks=case_context().caches.main_looks)):
         clear_caches()
         sh(w.r.path, "git", "update-ref", "refs/remotes/origin/main", w.twin)
         out.append(flag(ask()))
@@ -94,7 +96,7 @@ def api_decision(test, compare):
         return {"status": compare}
     test.addCleanup(setattr, A, "gh_json", A.gh_json)
     A.gh_json = gh_json
-    return flag(A.MainContainment(o_r="o/r").contains("a" * 40))
+    return flag(A.MainContainment(o_r="o/r", looks=case_context().caches.main_looks).contains("a" * 40))
 
 
 # (route, clone or compare, commit kind): before the consolidation -- git: (red_sha_on_main, red_main_equivalent's
@@ -153,12 +155,12 @@ class MainContainmentMatrixTest(Base):
         "not on main" here (an orphan, its owner gone)."""
         w = World(self)
         sh(w.r.path, "git", "update-ref", "refs/remotes/origin/main", w.twin)
-        self.assertIs(A.commit_on_main(w.r.path, w.shas["remote-only"]), A.Landed.LANDED)
+        self.assertIs(A.commit_on_main(w.r.path, w.shas["remote-only"], looks=case_context().caches.main_looks), A.Landed.LANDED)
 
     def test_no_main_ref_is_unknown_never_not_on_main(self):
         w = World(self)
-        self.assertIs(A.MainContainment(w.bare_clone).contains(w.shas["ancestor"]), A.Landed.UNKNOWN)
-        self.assertIs(A.commit_on_main(w.bare_clone, w.shas["ancestor"]), A.Landed.UNKNOWN, "an unknown answer is never an orphan")
+        self.assertIs(A.MainContainment(w.bare_clone, looks=case_context().caches.main_looks).contains(w.shas["ancestor"]), A.Landed.UNKNOWN)
+        self.assertIs(A.commit_on_main(w.bare_clone, w.shas["ancestor"], looks=case_context().caches.main_looks), A.Landed.UNKNOWN, "an unknown answer is never an orphan")
 
     def test_a_failed_compare_is_unknown_and_asked_again(self):
         """Before: the forge's error was remembered as "not on main" for RED_MAIN_REFETCH."""
@@ -171,7 +173,7 @@ class MainContainmentMatrixTest(Base):
             return got
         self.addCleanup(setattr, A, "gh_json", A.gh_json)
         A.gh_json = gh_json
-        main = A.MainContainment(o_r="o/r")
+        main = A.MainContainment(o_r="o/r", looks=case_context().caches.main_looks)
         self.assertIs(main.contains("b" * 40), A.Landed.UNKNOWN)
         self.assertIs(main.contains("b" * 40), A.Landed.LANDED, "asked again at once: the error was not remembered")
 

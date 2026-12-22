@@ -7,6 +7,7 @@ from agentctl.ciruns import CiRuns
 from agentctl.clock import Clock
 from agentctl.machine import MachineProbe
 from agentctl.ports import InboxSink
+from agentctl.caches import MainLooks
 
 
 @dataclass(frozen=True)
@@ -21,6 +22,7 @@ class InvariantInputs:
     tick_facts: dict[str, Any]
     landed_looked: dict[str, float]
     link_reads: dict[Any, Any]
+    looks: MainLooks
     production: dict[str, bool]
     identity_known: dict[Any, Any]
     inbox: InboxSink

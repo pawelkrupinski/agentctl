@@ -73,7 +73,7 @@ class RedReposBase(RedsBase):
                 missing_row_said=case_context().caches.missing_row_said,
                 never_green_at=case_context().caches.never_green_at, others_said=case_context().caches.others_said,
                 ran_at=case_context().caches.ran_at, retired=case_context().caches.retired, runs=case_context().runs,
-                trailer_fixes=case_context().caches.trailer_fixes, sleeps=case_context().sleeps)
+                trailer_fixes=case_context().caches.trailer_fixes, sleeps=case_context().sleeps, looks=case_context().caches.main_looks)
 
     def by_repo(self):
         out = {}

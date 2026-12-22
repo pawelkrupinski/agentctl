@@ -87,7 +87,7 @@ class ReplayTest(VaultBase):
         facts = {"entries": [], "landed": [], "repo": None}
         return A.FixPending(self.st, it, it["data"]["fix"], gone, {} if gone else None, {}, facts, None,
                             "pawelkrupinski/movies", self.t[0], inbox=case_context().inbox, runs=case_context().runs,
-                            pins=pins).run()
+                            pins=pins, looks=case_context().caches.main_looks).run()
 
     def library(self):
         """The ratchets library's history as a real repository (v0.20.0, the fix, v0.26.4 released LATER), read through the

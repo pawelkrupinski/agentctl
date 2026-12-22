@@ -156,7 +156,7 @@ class CleanupTest(unittest.TestCase):
         def call(A):
             def run(*args):
                 out = args[3]
-                A.sweep_repo(*args)
+                A.sweep_repo(*args, looks=case_context().caches.main_looks)
                 return out
             return run
         check(self, "sweep_repo", build, call, 4000)
@@ -430,7 +430,7 @@ class RedHoldTest(unittest.TestCase):
             d = {"fix": fix} if r.random() < 0.9 else {}
             facts = r.choice([None, {}, {"queue_unread": "q" * 100}, {"queue_unread": None}])
             return ({"data": d}, 1000.0, facts, r.choice([None, "store"]))
-        check(self, "red_fix_held", build, lambda A: partial(A.red_fix_held, runs=case_context().runs, link_reads=case_context().caches.link_reads), 10000)
+        check(self, "red_fix_held", build, lambda A: partial(A.red_fix_held, runs=case_context().runs, link_reads=case_context().caches.link_reads, looks=case_context().caches.main_looks), 10000)
 
 
 class RevertsTest(unittest.TestCase):

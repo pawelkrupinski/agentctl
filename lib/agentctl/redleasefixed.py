@@ -70,7 +70,7 @@ class LeaseFixedStages:
         """ITS FIXER LANDED ITS FIX (784badc4406e.4, 2026-11-13: `LANDED 8d06b1a5ab` was offered again, then put on the
         owner): the red waits for the run that proves it."""
         e = self.ended
-        fix = red_fix_of({"data": {**e.d, **e.upd}}, {"repo": e.repo}, runs=e.runs, link_reads=e.link_reads) if landed_sha(e.out) else None
+        fix = red_fix_of({"data": {**e.d, **e.upd}}, {"repo": e.repo}, runs=e.runs, link_reads=e.link_reads, looks=e.looks) if landed_sha(e.out) else None
         if not fix:
             return None
         sha, what = fix["sha"][:10], red_what(e.d)
@@ -120,7 +120,7 @@ class LeaseFixedStages:
         e = self.ended
         verdict = parse_verdict(e.out)
         waits = verdict.waits_on if verdict is not None and verdict.kind == VerdictKind.WAITS_ON else None
-        on = waits_on_main(e.repo, e.d, waits.sha) if waits else None
+        on = waits_on_main(e.repo, e.d, waits.sha, looks=e.looks) if waits else None
         if not waits or not on:
             return None
         what = red_what(e.d)

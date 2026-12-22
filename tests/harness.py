@@ -333,7 +333,7 @@ def case_inputs(clock, store):
     """The watchdog's InvariantInputs for the running test's context, on `clock` and `store` (what cli builds)."""
     ctx, caches = case_context(), case_context().caches
     return sys.modules["agentctl.invariantinputs"].InvariantInputs(
-        clock, store, ctx.machine, ctx.runs, caches.tick_facts, caches.landed_looked, caches.link_reads, caches.production,
+        clock, store, ctx.machine, ctx.runs, caches.tick_facts, caches.landed_looked, caches.link_reads, caches.main_looks, caches.production,
         caches.identity_known, ctx.inbox)
 
 

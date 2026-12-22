@@ -28,7 +28,7 @@ def host_processor(clock: Clock, store: Any, registry: ConditionRegistry, ctx: C
                 never_green_at=caches.never_green_at, others_said=caches.others_said, overlap_known=caches.overlap_known,
                 policy_said=caches.policy_said, production=caches.production, ran_at=caches.ran_at, retired=caches.retired,
                 runs=ctx.runs, step_errors=caches.step_errors, tick_facts=caches.tick_facts, trailer_fixes=caches.trailer_fixes,
-                zombies_seen=caches.zombies_seen)
+                zombies_seen=caches.zombies_seen, looks=caches.main_looks)
         return run_server
 
     live_path = bin_repo()  # this host's agentctl checkout, the one `binfollow` keeps on green (None: no checkout, ci-runner)

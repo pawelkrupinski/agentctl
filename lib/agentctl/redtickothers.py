@@ -11,13 +11,14 @@ from agentctl.ports import CheckRegistry, InboxSink, RedStore, RunsReader, Sleep
 from agentctl.redgate import red_gate_snap
 from agentctl.redtick import red_lock, red_tick
 from agentctl.tokenrecovery import red_no_read_access
+from agentctl.caches import MainLooks
 
 
 def tick_other_repo(store: RedStore, o_r: str, now_: float | None, dispatch: bool, registry: CheckRegistry, *, blocker: dict[str, Any],
                     clock: TimeSource, inbox: InboxSink, lander_landed_at: dict[Any, Any], link_reads: dict[Any, Any], sleeps: SleepSource,
                     main_fetched: dict[Any, Any], missing_row_said: set[str], never_green_at: dict[Any, Any],
                     others_said: dict[str, tuple[str, float]], retired: dict[Any, Any], runs: RunsReader,
-                    trailer_fixes: dict[Any, Any]) -> list[str]:
+                    trailer_fixes: dict[Any, Any], looks: MainLooks) -> list[str]:
     """One other watched repo's red tick: its lines, prefixed with the repo; none (its skip said) when it fails."""
     try:
         snap = red_gate_snap(o_r, store, clock=clock, runs=runs)
@@ -28,7 +29,7 @@ def tick_other_repo(store: RedStore, o_r: str, now_: float | None, dispatch: boo
                                                                      never_green_at=never_green_at, missing_row_said=missing_row_said,
                                                                      lander_landed_at=lander_landed_at, main_fetched=main_fetched,
                                                                      trailer_fixes=trailer_fixes, link_reads=link_reads, sleeps=sleeps, inbox=inbox,
-                                                                     blocker=blocker)]
+                                                                     blocker=blocker, looks=looks)]
         others_said.pop(o_r, None)
         return acts
     except (Exception, SystemExit) as e:
@@ -47,7 +48,7 @@ def red_tick_others(store: RedStore, registry: CheckRegistry, now_: float | None
                     blocker: dict[str, Any], clock: TimeSource, inbox: InboxSink, lander_landed_at: dict[Any, Any],
                     link_reads: dict[Any, Any], sleeps: SleepSource, main_fetched: dict[Any, Any], missing_row_said: set[str],
                     never_green_at: dict[Any, Any], others_said: dict[str, tuple[str, float]], ran_at: dict[str, float],
-                    retired: dict[Any, Any], runs: RunsReader, trailer_fixes: dict[Any, Any]) -> list[str]:
+                    retired: dict[Any, Any], runs: RunsReader, trailer_fixes: dict[Any, Any], looks: MainLooks) -> list[str]:
     """The red tick of every watched repo but the primary (red-repos.json): its gate read, its reds observed and
     stepped, each repo inside its own try (one unreadable repo never stops the others or the primary). Its clone is
     this machine's when there is one (Fixes-Red trailers, authors); without one (ci-runner) its reds open and clear
@@ -69,7 +70,7 @@ def red_tick_others(store: RedStore, registry: CheckRegistry, now_: float | None
         acts += tick_other_repo(store, o_r, now_, dispatch, registry, blocker=blocker, clock=clock, inbox=inbox,
                                 lander_landed_at=lander_landed_at, link_reads=link_reads, sleeps=sleeps, main_fetched=main_fetched,
                                 missing_row_said=missing_row_said, never_green_at=never_green_at, others_said=others_said,
-                                retired=retired, runs=runs, trailer_fixes=trailer_fixes)
+                                retired=retired, runs=runs, trailer_fixes=trailer_fixes, looks=looks)
     if unread:
         note_no_read_access(unread, store, inbox=inbox)
     for line in acts:

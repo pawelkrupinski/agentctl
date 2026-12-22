@@ -209,7 +209,7 @@ class LibraryRedFlow(RedsBase):
         self.assertIn(f"movies pins 15b73e0 (v0.20.0), fix {FIX[:7]} not yet contained", it["data"]["fix"]["said"])
         self.assertEqual(it["data"]["fix"]["commit"], FIX)  # the commit, never a tag name
         self.assertIn("waiting on library pin", A.red_view_state(self.st, it)[0])
-        self.assertTrue(A.red_fix_held(it, self.t[0], store=self.st, runs=case_context().runs, link_reads=case_context().caches.link_reads))
+        self.assertTrue(A.red_fix_held(it, self.t[0], store=self.st, runs=case_context().runs, link_reads=case_context().caches.link_reads, looks=case_context().caches.main_looks))
 
     def test_a_pin_that_contains_the_fix_re_runs_the_failing_workflow_and_waits_for_its_verdict(self):
         it = self.park(A.waits_pin_fix({"commit": FIX, "library": "ratchets"}, self.t[0]))
@@ -239,7 +239,7 @@ class LibraryRedFlow(RedsBase):
         pins = A.InMemoryLibraryPins({(A.RED_PRIMARY, "ratchets"): PIN}, set(), known={FIX, PIN.commit})
         facts = {"entries": [], "landed": [], "repo": self.r.path}
         out = A.FixPending(self.st, it, it["data"]["fix"], False, None, {}, facts, self.r.path, A.RED_PRIMARY, self.t[0],
-                           inbox=case_context().inbox, runs=case_context().runs, pins=pins).run()
+                           inbox=case_context().inbox, runs=case_context().runs, pins=pins, looks=case_context().caches.main_looks).run()
         self.assertEqual((out, self.only()["state"]), ([], "fix-pending"))
         with mock.patch.object(A, "red_verify_dispatch", lambda *a, **k: "dispatched Main on main"):
             pins.pins[(A.RED_PRIMARY, "ratchets")] = A.Pin("v0.26.3", "e" * 40)
@@ -247,7 +247,7 @@ class LibraryRedFlow(RedsBase):
             pins.known.add("e" * 40)
             it = self.only()
             A.FixPending(self.st, it, it["data"]["fix"], False, None, {}, facts, self.r.path, A.RED_PRIMARY, self.t[0],
-                         inbox=case_context().inbox, runs=case_context().runs, pins=pins).run()
+                         inbox=case_context().inbox, runs=case_context().runs, pins=pins, looks=case_context().caches.main_looks).run()
         self.assertEqual(self.only()["data"]["fix"]["status"], "verify")
 
 

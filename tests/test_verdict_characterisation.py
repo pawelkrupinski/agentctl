@@ -143,7 +143,7 @@ def redheldidle_progress(t):
 def lease_attempt(t, lived):
     meta = {"outcome": t, "kind": "fixer", "released_at": 1000.0 + lived}
     row = {"holder": "laptop:fixer:x", "acquired_at": 1000.0, "epoch": 1, "meta": json.dumps(meta)}
-    return A.LeaseAttempt(None, {"data": red()}, row, None, 1000.0 + lived, None, link_reads={}, runs=None)
+    return A.LeaseAttempt(None, {"data": red()}, row, None, 1000.0 + lived, None, link_reads={}, runs=None, looks=A.MainLooks())
 
 
 def redleaseattempt(t):
@@ -185,7 +185,7 @@ def redleasefixed_waits_on(t):
 
 def fixed_stages(t):
     ended = types.SimpleNamespace(out=t, d=red(), upd={}, h={"holder": "h", "outcome": t}, repo=None, runs=None,
-                                  link_reads={}, store=None, it={"data": red()}, t=0.0)
+                                  link_reads={}, looks=A.MainLooks(), store=None, it={"data": red()}, t=0.0)
     stages = A.LeaseFixedStages(ended, inbox=recording_inbox())
     held = []
     stages.hold_fix_pending = lambda why, line, data: held.append(data["fix"])
@@ -194,7 +194,7 @@ def fixed_stages(t):
 
 def redleasefixed_waits_on_main(t):
     stages, held = fixed_stages(t)
-    with mock.patch.object(A, "waits_on_main", lambda repo, d, sha: sha):
+    with mock.patch.object(A, "waits_on_main", lambda repo, d, sha, looks: sha):
         stages.waits_on_main()
     return [[f["sha"], f["waited_on"]] for f in held]
 

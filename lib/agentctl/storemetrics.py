@@ -10,9 +10,10 @@ from agentctl.core import print_error
 from agentctl.cistate import state_read
 from agentctl.redrecord import red_lease
 from agentctl.redhold import red_unheld
+from agentctl.caches import MainLooks
 
 
-def metrics_text(st, now_=None, *, runs, link_reads):
+def metrics_text(st, now_=None, *, runs, link_reads, looks: MainLooks):
     """The Prometheus text the module's agentctl-metrics copies to node-exporter (agentctl.rules' gauges)."""
     t = now_ if now_ is not None else st.clock()
     two = 2 * knob_tick()
@@ -20,7 +21,7 @@ def metrics_text(st, now_=None, *, runs, link_reads):
             ("agentctl_oldest_change_age_seconds", "age of the oldest non-terminal change, not counting red main time",
              oldest_change_age(st, t)),
             ("agentctl_red_unleased_seconds", "longest a red on main has had no lease, fix, block or offer",
-             longest_unleased_red(st, t, runs=runs, link_reads=link_reads)),
+             longest_unleased_red(st, t, runs=runs, link_reads=link_reads, looks=looks)),
             ("agentctl_leases_expired_unreaped", "leases past their TTL by more than 2 ticks with their item unmoved",
              unreaped_leases(st, t, two)),
             ("agentctl_items_past_deadline", "items past their state's deadline by more than 2 ticks",
@@ -43,11 +44,11 @@ def oldest_change_age(st: Any, t: float) -> float:
     return max(ages) if ages else 0
 
 
-def longest_unleased_red(st: Any, t: float, *, runs: CiRuns, link_reads: LinkReadsCache) -> float:
+def longest_unleased_red(st: Any, t: float, *, runs: CiRuns, link_reads: LinkReadsCache, looks: MainLooks) -> float:
     """The longest a red on main has had no lease, fix, block or offer (0 when the store cannot say)."""
     unleased = 0.0
     try:
-        for it in red_unheld(st, runs=runs, link_reads=link_reads):
+        for it in red_unheld(st, runs=runs, link_reads=link_reads, looks=looks):
             unleased = max(unleased, t - float(it.get("entered_at") or t))
     except Exception as e:
         print_error(f"the unleased red age could not be read ({str(e)[:160]}); 0")

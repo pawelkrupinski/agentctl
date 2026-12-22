@@ -11,11 +11,12 @@ from agentctl.reduntracked import red_active_untracked, red_untrack
 from agentctl.redearly import early_unobserved
 from agentctl.redstep import red_step
 from agentctl.redheldidle import red_renew_holders
+from agentctl.caches import MainLooks
 
 
 def step_red(store: Any, o_r: Any, repo: Any, snap: Any, facts: Any, key: Any, it: Any, obs: Any, untracked: Any, t: Any, *, clock: TimeSource, inbox: InboxSink,
              link_reads: dict[Any, Any], never_green_at: dict[Any, Any], retired: dict[Any, Any], runs: RunsReader,
-             sleeps: SleepSource) -> Any:
+             sleeps: SleepSource, looks: MainLooks) -> Any:
     """One red's step (what it did): untracked, or its run ended or cleared, then its own step. A failure is told and
     stops only this red; a version another writer moved waits for the next tick."""
     try:
@@ -24,7 +25,7 @@ def step_red(store: Any, o_r: Any, repo: Any, snap: Any, facts: Any, key: Any, i
             red_untrack(store, it, why)
             return [f"untracked {red_what(it['data'])}: {why}"]
         return early_unobserved(store, it, obs, snap, repo, o_r, t, inbox=inbox) + red_step(store, it, obs, snap, facts, repo, o_r, t, clock=clock, inbox=inbox,
-                                                                            link_reads=link_reads, retired=retired, runs=runs, sleeps=sleeps)
+                                                                            link_reads=link_reads, retired=retired, runs=runs, sleeps=sleeps, looks=looks)
     except StaleVersion:
         return []  # another writer moved it: the next tick
     except (Exception, SystemExit) as e:

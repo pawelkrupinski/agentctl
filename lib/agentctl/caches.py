@@ -29,6 +29,20 @@ class StatusMemos:
 
 
 @dataclass(frozen=True)
+class MainLooks:
+    """THE ON-MAIN CHECK'S THROTTLES (onmain.MainContainment), kept across ticks: the red tick asks the same unlanded shas
+    every pass, and a fetch of main costs ~0.5 s (movies, 2026-12-22) and a compare a GitHub API call, so each is asked at
+    most once per clones.RED_MAIN_REFETCH."""
+    fetched: dict[tuple[str, str], float] = field(default_factory=dict)  # (clone, sha) -> when main was fetched for it
+    compared: dict[tuple[str, str], tuple[bool, float]] = field(default_factory=dict)  # (o/r, sha) -> (on main, when asked)
+
+    def clear(self) -> None:
+        """Both throttles emptied (a fresh process's, as every memo of Caches)."""
+        self.fetched.clear()
+        self.compared.clear()
+
+
+@dataclass(frozen=True)
 class Caches:
     """One dict per concept, empty at birth; what a field maps is said where it is read."""
     identity_known: dict[Any, Any] = field(default_factory=dict)  # (entry id, head) -> identity_change's verdict
@@ -59,5 +73,6 @@ class Caches:
     policy_said: dict[Any, Any] = field(default_factory=dict)  # (policy id, subject) -> True: its unapproved warning recorded
     landed_looked: dict[str, float] = field(default_factory=dict)  # change id -> when it was last looked for on main
     code_restart: dict[str, Any] = field(default_factory=dict)  # "checked_at", "refused", "smoked": the re-exec check's memo
+    main_looks: MainLooks = field(default_factory=MainLooks)  # the on-main check's fetch and compare throttles
 
 

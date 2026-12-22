@@ -56,7 +56,7 @@ class RedOffered:
         if row and float(lease_meta(row).get("released_at") or 0) > it["entered_at"] and \
                 float(row.get("acquired_at") or 0) >= it["entered_at"] and not red_lease_read(d, row):
             return red_lease_ended(store, it, row, i.block, i.t, i.repo, link_reads=i.link_reads, runs=i.runs, inbox=i.inbox,
-                                   sleeps=i.sleeps)
+                                   sleeps=i.sleeps, looks=i.looks)
         if i.block:
             store.close_offer(f"red:{it['id']}", "blocked")
             red_move(store, it, "blocked-external", f"{red_what(d)}: {i.block['text']}",

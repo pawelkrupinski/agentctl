@@ -860,7 +860,6 @@ state	lib/agentctl/core.py	1
 state	lib/agentctl/forge.py	1
 state	lib/agentctl/gating.py	3
 state	lib/agentctl/leases.py	1
-state	lib/agentctl/onmain.py	2
 state	lib/agentctl/procrunner.py	1
 state	lib/agentctl/redepisode.py	1
 state	lib/agentctl/storetoken.py	2

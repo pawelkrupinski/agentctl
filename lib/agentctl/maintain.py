@@ -16,6 +16,7 @@ import sys
 from agentctl.maintainmachine import ios_section, logs_section, reap_section, spotlight_section
 from agentctl.maintainsweep import sweep_section
 from agentctl.maintainstate import cache_section, orphans_section
+from agentctl.caches import MainLooks
 
 
 def _watchdog_watch(a: Any) -> None:
@@ -27,13 +28,14 @@ def _watchdog_watch(a: Any) -> None:
         print(f"== the watchdog last ran {fmt_age(wd) + ' ago' if wd else 'never'}: notified")
 
 
-def maintain_sections(inbox: InboxSink) -> tuple[Callable[[Any, Any, MachineProbe], None], ...]:
+def maintain_sections(inbox: InboxSink, looks: MainLooks) -> tuple[Callable[[Any, Any, MachineProbe], None], ...]:
     """The pass's sections, in its order, the inbox writer bound in where a section tells the inbox."""
-    return (reap_section, logs_section, spotlight_section, partial(ios_section, inbox=inbox), sweep_section,
+    return (reap_section, logs_section, spotlight_section, partial(ios_section, inbox=inbox),
+            partial(sweep_section, looks=looks),
             partial(orphans_section, inbox=inbox), cache_section)
 
 
-def cmd_maintain(a: Any, store: Any, machine: MachineProbe, inbox: InboxSink) -> int:
+def cmd_maintain(a: Any, store: Any, machine: MachineProbe, inbox: InboxSink, *, looks: MainLooks) -> int:
     """THE reaper (the owner, 2026-10-27: one service, not three): launchd net.bitcashier.agentctl-maintain runs it every
     15 min. Each pass: the reap (`orphans --kill --safe`: dead owners, stray wait loops, stuck sbt servers, stale JVMs);
     once a day, at the first pass from 09:00 local, the sweep. --dry-run lists and kills nothing."""
@@ -42,7 +44,7 @@ def cmd_maintain(a: Any, store: Any, machine: MachineProbe, inbox: InboxSink) ->
     print(f"== agentctl maintain {ts()}{' (DRY RUN)' if a.dry_run else ''}")
     if not a.dry_run:
         _watchdog_watch(a)
-    for section in maintain_sections(inbox):
+    for section in maintain_sections(inbox, looks=looks):
         section(a, store, machine)
     return 0
 

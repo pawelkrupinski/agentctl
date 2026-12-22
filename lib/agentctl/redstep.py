@@ -12,6 +12,7 @@ from agentctl.redoffered import RedOffered
 from agentctl.redleasedstep import leased_step
 from agentctl.redblockedstep import blocked_step
 from agentctl.ports import InboxSink, Item, Observation, RedStore, RunsReader, SleepSource, Snapshot, TimeSource
+from agentctl.caches import MainLooks
 
 
 class RedStep:
@@ -43,11 +44,11 @@ class RedStep:
     def pending(self) -> Any:
         """Judge a fix-pending red on this tick (FixPending's stages): the lines of what it did."""
         i = self.item
-        return FixPending(i.store, i.it, i.fix, i.gone, i.obs, i.snap, i.facts, i.repo, i.o_r, i.t, inbox=i.inbox, runs=i.runs).run()
+        return FixPending(i.store, i.it, i.fix, i.gone, i.obs, i.snap, i.facts, i.repo, i.o_r, i.t, inbox=i.inbox, runs=i.runs, looks=i.looks).run()
 
 
 def red_step(store: RedStore, it: Item, obs: dict[str, Observation] | None, snap: Snapshot | None, facts: dict[str, Any], repo: str | None, o_r: str, t: float, *,
              clock: TimeSource, inbox: InboxSink, link_reads: dict[Any, Any], retired: dict[Any, Any], runs: RunsReader,
-             sleeps: SleepSource) -> list[str]:
+             sleeps: SleepSource, looks: MainLooks) -> list[str]:
     return RedStep(RedStepItem(store, it, obs, snap, facts, repo, o_r, t, clock=clock, inbox=inbox, link_reads=link_reads,
-                               retired=retired, runs=runs, sleeps=sleeps)).run()
+                               retired=retired, runs=runs, sleeps=sleeps, looks=looks)).run()

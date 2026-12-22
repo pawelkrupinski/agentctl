@@ -1291,7 +1291,7 @@ class Sim:
             it = st.item("red", it["id"])
             if it["state"] != "leased":
                 it = A.red_move(st, it, "leased", "taken again")
-            A.red_lease_ended(st, it, st.get(A.red_lease(key)), None, self.clock[0], link_reads=case_context().caches.link_reads, runs=case_context().runs, inbox=case_context().inbox, sleeps=case_context().sleeps)
+            A.red_lease_ended(st, it, st.get(A.red_lease(key)), None, self.clock[0], link_reads=case_context().caches.link_reads, runs=case_context().runs, inbox=case_context().inbox, sleeps=case_context().sleeps, looks=case_context().caches.main_looks)
 
     def check_launch_deaths(self):
         """L. IL: the launches of a red all died at launch of one cause: the red waits blocked (on the vault's lease for an
@@ -1356,7 +1356,7 @@ class Sim:
         it = st.item("red", key)
         if it["state"] != "leased":
             it = A.red_move(st, it, "leased", "taken again")
-        A.red_lease_ended(st, it, st.get(A.red_lease(key)), None, self.clock[0], link_reads=case_context().caches.link_reads, runs=case_context().runs, inbox=case_context().inbox, sleeps=case_context().sleeps)
+        A.red_lease_ended(st, it, st.get(A.red_lease(key)), None, self.clock[0], link_reads=case_context().caches.link_reads, runs=case_context().runs, inbox=case_context().inbox, sleeps=case_context().sleeps, looks=case_context().caches.main_looks)
 
     def check_crash_loops(self, st):
         """IQ: every CRASH_LOOP condition is the owner's at once (an owner-only route: its inbox entry is his ask), or

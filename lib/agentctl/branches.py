@@ -12,6 +12,7 @@ from agentctl.runowners import branch_base, orphan_why, owner_gone, owner_of
 from agentctl.branchsettle import settle_branch_reds
 from agentctl.branchroute import route_branch_reds
 from agentctl.ports import InboxSink, ItemStore, Run, RunsReader
+from agentctl.caches import MainLooks
 
 
 BRANCH_RUNS_LIMIT = 150
@@ -27,14 +28,14 @@ def branch_exists(o_r: str, name: str) -> bool:
 
 
 def branch_state(o_r: str, repo: str | None, store: ItemStore, prev: list[dict[str, Any]] | None = None, *,
-                 runs: RunsReader) -> list[dict[str, Any]]:
+                 runs: RunsReader, looks: MainLooks) -> list[dict[str, Any]]:
     """[entry] per tracked (branch, workflow): the newest completed run, its owner, whether its branch is alive, and for
     a red one whether it PREDICTS MAIN RED (why not). A red no longer listed carries over from prev until its branch
     is gone."""
     latest, newest_main = newest_branch_runs(o_r, runs=runs)
     carry_over_reds(latest, prev)
     reds = {k: r for k, r in latest.items() if r.get("conclusion") in RED_CONCLUSIONS}
-    recs = {r["databaseId"]: owner_of(repo, store, b, r) for (b, _wf), r in reds.items()}
+    recs = {r["databaseId"]: owner_of(repo, store, b, r, looks=looks) for (b, _wf), r in reds.items()}
     mains = {wf: newest_main.get(wf) for (_b, wf) in reds}
     inputs = run_inputs(list(reds.values()) + [m for m in mains.values() if m], recs)
     out: list[dict[str, Any]] = []
@@ -43,7 +44,7 @@ def branch_state(o_r: str, repo: str | None, store: ItemStore, prev: list[dict[s
                                                                           "updatedAt", "url", "event")},
              "red": (b, wf) in reds}
         if e["red"]:
-            e.update(red_branch_facts(o_r, repo, b, r, recs.get(r["databaseId"]), mains.get(wf), inputs))
+            e.update(red_branch_facts(o_r, repo, b, r, recs.get(r["databaseId"]), mains.get(wf), inputs, looks=looks))
         out.append(e)
     return out
 
@@ -84,7 +85,7 @@ def newer_gate_mains(o_r: str, newest_main: dict[str, Run], runs: RunsReader) ->
 
 
 def red_branch_facts(o_r: str, repo: str | None, b: str, r: Run, rec: dict[str, Any] | None, m: Run | None,
-                     inputs: dict[int, dict[str, Any] | None]) -> dict[str, Any]:
+                     inputs: dict[int, dict[str, Any] | None], *, looks: MainLooks) -> dict[str, Any]:
     """What a red branch run adds to its entry: its owner, base, whether it predicts main red (and why), whether it
     is an orphan, main's run and whether the recording is newer."""
     base = branch_base(b, r)
@@ -92,7 +93,7 @@ def red_branch_facts(o_r: str, repo: str | None, b: str, r: Run, rec: dict[str, 
     pred, why = predicts_main(repo, base, m, mine, theirs)
     main_since = m.get("number") if m and m["databaseId"] > r["databaseId"] else None
     return {"owner": rec, "owner_gone": owner_gone(rec), "base": base, "alive": branch_exists(o_r, b), "predicts": pred,
-            "why": why, "orphan": orphan_why(repo, rec, base, main_runs_it=bool(m), main_since=main_since),
+            "why": why, "orphan": orphan_why(repo, rec, base, main_runs_it=bool(m), main_since=main_since, looks=looks),
             "main_run": m and {"databaseId": m["databaseId"], "number": m.get("number")},
             "newer_recording": newer_recording(mine, theirs) if mine is not None and theirs is not None else None}
 
