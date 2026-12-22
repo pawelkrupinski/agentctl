@@ -12,6 +12,7 @@ BranchEntry = dict[str, Any]  # one branch run's row of the snapshot's `branches
 QueueEntry = dict[str, Any]  # a land queue entry (ChangeRecords): id, seq, worktree, branch, head, commits, status, ...
 Item = dict[str, Any]  # a store item row: type, id, state, version, entered_at, deadline, level, data (a dict)
 FlowDecision = tuple[Run, bool] | tuple[None, None]  # a watched flow's run and whether it is green; (None, None): a convergence that never started
+RedUnit = dict[str, Any]  # one failing job of a red run (red_units): workflow, job, kind, line, run, runs, names, gate
 Observation = dict[str, Any]  # a red's observation (red_obs_of_units): key, workflow, red_kind, jobs, job, run, runs_list, ...
 
 

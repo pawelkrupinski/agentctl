@@ -7,13 +7,14 @@ import shlex
 import subprocess
 import sys
 from dataclasses import dataclass
+from typing import Iterable
 from agentctl.procrunner import process_runner
 from agentctl.core import HOME
 from agentctl.watchknobs import knob_notify_timeout
 from agentctl.watchknobs import knob_notifier, knob_notify
 
 
-def applescript_string(text):
+def applescript_string(text: object) -> str:
     return '"' + str(text).replace("\\", "\\\\").replace('"', '\\"') + '"'
 
 
@@ -24,7 +25,7 @@ def notifier_bin():
         or next((p for p in (f"{HOME}/.nix-profile/bin/terminal-notifier",) if os.path.exists(p)), None)
 
 
-def notifier_argv(tn, title, text, url=None, group=None):
+def notifier_argv(tn: str, title: str, text: str, url: str | None = None, group: str | None = None) -> list[str]:
     """terminal-notifier's argv: a click runs `open -a 'Google Chrome' URL` (Chrome forced); -group replaces the older
     notification of the same item instead of stacking."""
     argv = [tn, "-title", title, "-message", text, "-sound", "Basso"]
@@ -56,7 +57,7 @@ class Delivery:
         return self.ok
 
 
-def _delivered(ok, failures=()):
+def _delivered(ok: bool, failures: Iterable[tuple[str, str, str]] = ()) -> Delivery:
     """failures: (channel, what it said, fix) per channel that failed."""
     if ok:
         return Delivery(True)
@@ -65,23 +66,25 @@ def _delivered(ok, failures=()):
                     "; ".join(dict.fromkeys(f for _c, _w, f in failures)))
 
 
-def _process_said(r):
+def _process_said(r: subprocess.CompletedProcess[bytes]) -> str:
     """A failed channel's exit code and the last line it printed (stderr's, else stdout's): the real cause, short."""
-    def last(b):
+    def last(b: bytes | None) -> str:
         return next((x.strip() for x in reversed((b or b"").decode(errors="replace").splitlines()) if x.strip()), "")
     said = re.sub(r"\s+", " ", last(r.stderr) or last(r.stdout))[:140]
     return f"exit {r.returncode}" + (f": {said}" if said else "")
 
 
-def _run_said(e):
+def _run_said(e: BaseException) -> str:
     """A channel that never exited: "timed out after N s", or the OS's error -- never the exception's str, whose
     argv (the whole notification text) buries the cause (2026-11-22: WN's "Command '['osascript', ..." cut at 140)."""
     if isinstance(e, subprocess.TimeoutExpired):
         return f"timed out after {e.timeout:g} s"
-    return (getattr(e, "strerror", None) or type(e).__name__) + (f": {e.filename}" if getattr(e, "filename", None) else "")
+    if isinstance(e, OSError):
+        return (e.strerror or type(e).__name__) + (f": {e.filename}" if e.filename else "")
+    return type(e).__name__
 
 
-def _channel(ch, argv, fix):
+def _channel(ch: str, argv: list[str], fix: str) -> tuple[str, str, str] | None:
     """Runs one channel: None when it got through, else (channel, what it said, the owner's fix)."""
     try:
         r = process_runner().run(argv, capture_output=True, timeout=knob_notify_timeout())
@@ -92,7 +95,7 @@ def _channel(ch, argv, fix):
     return None if r.returncode == 0 else (ch, _process_said(r), fix)
 
 
-def notify(title, text, url=None, group=None):
+def notify(title: str, text: str, url: str | None = None, group: str | None = None) -> Delivery:
     """A macOS notification, clickable (opens `url` in Chrome) through terminal-notifier; on ANY failure of it (absent,
     not allowed in System Settings, a timeout) the osascript fallback (no click). $AGENTCTL_NOTIFY: a command run with
     (title, text, url) instead (the tests'). Returns a Delivery, true only when one of them got through (exit 0); else

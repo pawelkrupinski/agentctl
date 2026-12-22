@@ -55,8 +55,6 @@ pyright-errors	logrotate	8
 pyright-errors	maint	15
 pyright-errors	maintainsimulators	3
 pyright-errors	netwatch	12
-pyright-errors	notifier	38
-pyright-errors	notifyurl	39
 pyright-errors	orphanspent	18
 pyright-errors	orphansweep	24
 pyright-errors	orphanwork	12
@@ -71,7 +69,6 @@ pyright-errors	park	32
 pyright-errors	policy	23
 pyright-errors	pressure	7
 pyright-errors	processorloop	4
-pyright-errors	queue	42
 pyright-errors	queuebatchfirst	21
 pyright-errors	queuechangewaits	12
 pyright-errors	queueenter	38
@@ -82,7 +79,6 @@ pyright-errors	queueverifying	13
 pyright-errors	recovery	16
 pyright-errors	recoveryprobes	8
 pyright-errors	red	26
-pyright-errors	redask	38
 pyright-errors	redauthors	15
 pyright-errors	redblock	8
 pyright-errors	redblocktarget	16
@@ -103,7 +99,7 @@ pyright-errors	redfixheld	12
 pyright-errors	redfixinvariant	17
 pyright-errors	redfixread	25
 pyright-errors	redfixstall	6
-pyright-errors	redgate	28
+pyright-errors	redgate	27
 pyright-errors	redgatelabels	2
 pyright-errors	redgatereds	8
 pyright-errors	redgone	14
@@ -127,15 +123,14 @@ pyright-errors	redrecord	21
 pyright-errors	redrekey	12
 pyright-errors	redrepos	24
 pyright-errors	redrevert	8
-pyright-errors	redseen	16
+pyright-errors	redseen	15
 pyright-errors	redspawn	14
 pyright-errors	redstep	26
 pyright-errors	redtick	40
 pyright-errors	redtickothers	35
 pyright-errors	redtickrun	110
 pyright-errors	redunblock	9
-pyright-errors	redunits	40
-pyright-errors	redunkicked	33
+pyright-errors	redunkicked	32
 pyright-errors	redvault	16
 pyright-errors	redvaultask	2
 pyright-errors	redverifyslot	62
@@ -164,7 +159,6 @@ pyright-errors	statusline	11
 pyright-errors	statuslogs	18
 pyright-errors	statusopen	6
 pyright-errors	statusserve	8
-pyright-errors	storeapi	53
 pyright-errors	storeauth	19
 pyright-errors	storecmd	5
 pyright-errors	storemetrics	8
@@ -184,7 +178,6 @@ pyright-errors	treereview	21
 pyright-errors	upkeepfixers	3
 pyright-errors	upkeepinvariants	5
 pyright-errors	upkeeppass	3
-pyright-errors	waiting	48
 pyright-errors	waitingcancel	20
 pyright-errors	waitingmerge	26
 pyright-errors	waitloop	7

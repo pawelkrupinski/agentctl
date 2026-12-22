@@ -28,5 +28,5 @@ def red_run_units(o_r: str, n: Any, *, runs: RunsReader) -> tuple[Any, Any, list
             sigs = run_sigs(o_r, r, workflow)
         except (Exception, SystemExit):
             sigs = []
-        return name, r, red_units(o_r, name, r, listed, sigs, gate)
+        return name, r, red_units(o_r, workflow, r, listed, sigs, gate)
     return name, r, []

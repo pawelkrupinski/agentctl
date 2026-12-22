@@ -1,7 +1,8 @@
 # agentctl, part `redunits`: the failing units of a gate's runs and of main's local checks, and the observation of a red they make, keyed
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
-from typing import Any
+from typing import Any, Iterable
+from agentctl.ports import Observation, RedUnit, Run, Snapshot
 from agentctl.statefile import read_record
 from agentctl.core import git, remote
 from agentctl.workflows import LOCAL_FLOW
@@ -15,7 +16,7 @@ from agentctl.redepisode import RedEpisode, streak_budget
 
 
 # -- what is red now: one observation per key, from the CI-state snapshot
-def red_units(o_r, name, decided, runs, sigs, gate, budget=None):
+def red_units(o_r: str, name: str, decided: Run, runs: list[Run], sigs: list[dict[str, Any]], gate: bool, budget: list[int] | None = None) -> list[RedUnit]:
     """The failing jobs of one red run as units: [{workflow, job, kind, line, run, runs, names, gate}]. budget: the
     tick's re-reads of stale streak signatures (a one-element list; default knobs.STREAK_REREADS)."""
     episode = RedEpisode(o_r, name, runs, budget if budget is not None else streak_budget())
@@ -29,14 +30,14 @@ def red_units(o_r, name, decided, runs, sigs, gate, budget=None):
     return units
 
 
-def sigs_no_verdict(sigs):
+def sigs_no_verdict(sigs: list[dict[str, Any]]) -> bool:
     """A run's signatures say it decided nothing: its only failures are `verdict complete` (kind incomplete) or jobs no
     runner took (kind capacity: runnercapacity.py reruns those)."""
     kinds = {s.get("kind") for s in sigs or []}
     return bool(kinds) and kinds <= NO_RED_KINDS
 
 
-def gate_red_units(o_r, rows, others=(), rereads=None):
+def gate_red_units(o_r: str, rows: Iterable[tuple[str, Run | None, list[Run], bool]], others: Iterable[tuple[str, Run | None, list[Run], bool]] = (), rereads: int | None = None) -> list[RedUnit]:
     """The red units of ci-why's rows: [(name, decided, runs, gate)] -> units (signatures read, cached; at most
     `rereads` (knobs.STREAK_REREADS) stale streak runs read again per call -- the tick's; the status line's summary none)."""
     units = []
@@ -79,7 +80,7 @@ def new_observation(key: str, u: dict[str, Any]) -> dict[str, Any]:
             "gate": bool(u["gate"]), "red_kind": red_kind, "predicts": u.get("predicts"), "runs_list": u.get("runs") or []}
 
 
-def red_obs_of_units(units):
+def red_obs_of_units(units: list[RedUnit]) -> dict[str, Observation]:
     """{key: observation}: the units grouped by key (a matrix of jobs failing the same way is one red)."""
     obs = {}
     for u in sorted(units, key=lambda u: KIND_ORDER.get(u["kind"], 1)):
@@ -93,10 +94,11 @@ def red_obs_of_units(units):
     return obs
 
 
-def stuck_obs(snap):
+def stuck_obs(snap: Snapshot | None) -> dict[str, Observation]:
     """Audit #8: the snapshot's stuck runs (undecided past STUCK_FACTOR x their workflow's p90) as infra reds."""
     units = []
-    for s in (snap or {}).get("stuck") or []:
+    snap = snap or {}
+    for s in snap.get("stuck") or []:
         if s.get("queued") or s.get("waits_on"):
             continue  # waiting its turn behind busy runners, or on the run it dispatched: not a stuck run
         r = s["run"]
@@ -108,16 +110,16 @@ def stuck_obs(snap):
     return red_obs_of_units(units)
 
 
-def local_red():
+def local_red() -> dict[str, Any]:
     return read_record(reds_dir("local.json")) or {}
 
 
-def current_main(repo):
+def current_main(repo: str | None) -> str | None:
     r = git(repo, "rev-parse", "--verify", "-q", f"{remote()}/main", check=False) if repo else None
     return r.stdout.strip() if r is not None and r.returncode == 0 else None
 
 
-def local_stale(repo):
+def local_stale(repo: str | None) -> str | None:
     """origin/main's sha when the recorded local red was computed on an older one (the record is stale), else None."""
     rec = local_red()
     if not rec.get("checks"):
@@ -126,7 +128,7 @@ def local_stale(repo):
     return cur if cur and cur != rec.get("main") else None
 
 
-def local_units(repo=None):
+def local_units(repo: str | None = None) -> list[RedUnit]:
     """main's own local-checks red (reds/local.json) as red units: one per failing check, run `local`. A record
     computed on an older main is stale: no units (shown as `stale, rechecking`, never RED)."""
     if repo and local_stale(repo):

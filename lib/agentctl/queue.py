@@ -4,7 +4,7 @@
 import os
 import re
 import subprocess
-from typing import Any, Iterable, NamedTuple
+from typing import Any, Iterable, Literal, NamedTuple
 from agentctl.procrunner import process_runner
 from agentctl.statefile import read_text_or
 from agentctl.core import git, git_ok, print_error
@@ -87,7 +87,7 @@ VERIFY_AREAS_MODE = "verifyareas"
 VERIFY_RUNS_ADDED = frozenset({"--compile-plan", "--unit-plan", "--lint-plan"})  # the verify round runs what these add
 
 
-def range_paths(cwd, a, b, deleted=False):
+def range_paths(cwd: str, a: str, b: str, deleted: bool = False) -> list[str]:
     """The paths a..b changes (both sides of a rename); deleted: only those it deletes (a rename's old path too)."""
     flt = ["--diff-filter=D"] if deleted else []
     return [p for p in git(cwd, "diff", "--name-only", "--no-renames", *flt, a, b).splitlines() if p]
@@ -153,12 +153,12 @@ def hook_failure(flag: str, returncode: int, stderr: str | None) -> str:
     return f"hook {flag}: unreadable (exit {returncode}: {last[:160]})"
 
 
-def verify_supported(hook):
+def verify_supported(hook: str | None) -> bool:
     """Whether the hook (a path) has the combined-tree verification mode."""
     try:
-        with open(hook) as f:
+        with open(hook or "") as f:
             return VERIFY_MODE in f.read()
-    except (OSError, TypeError):
+    except OSError:
         return False
 
 
@@ -183,12 +183,12 @@ def named_reader(tree: str, tip: str, paths: Iterable[str], readers: Iterable[st
     return None
 
 
-def forces_full_recheck(path):
+def forces_full_recheck(path: str) -> bool:
     """Whether a path landing meanwhile forces a FULL re-check whatever the change touches (THE RULE's first clause)."""
     return bool(RECHECK_ALWAYS.match(path)) and not HOOK_SELF_TEST.match(path)
 
 
-def hook_selection(tree, paths):
+def hook_selection(tree: str, paths: Iterable[str]) -> dict[str, list[str]] | None:
     """What the tree's hook selects for paths (SELECTION-AWARE, above): {mode: words} for each dry-run mode the hook has,
     and local-tests.txt's lines for the areas its plan runs; None when a mode it has cannot be read."""
     out = hook_mode_selections(precheck_hook(tree), tree, paths)
@@ -238,7 +238,7 @@ def share_words(share: str, code: int, out: str) -> set[str] | None:
     return set(out.split()) if code == 0 else None
 
 
-def share_selection(tree):
+def share_selection(tree: str) -> list[str] | Literal[False] | None:
     """The union of what precommit-share.sh's shares run for the change at the tree's HEAD (sorted words); None when the
     tree has no such script, False when a share cannot be read. Read as a change's own check (GITHUB_REF_NAME check/<x>,
     --checks-only): its range is HEAD since its merge base with origin/main, which in a check tree is the change."""
@@ -266,18 +266,18 @@ def sbt_module_of(path: str) -> str | None:
     return parts[0] if len(parts) > 2 and parts[1] == "src" else None
 
 
-def module_overlap(landed_paths, change_paths):
+def module_overlap(landed_paths: Iterable[str], change_paths: Iterable[str]) -> list[str]:
     """The sbt modules both sides touch (MODULE OVERLAP), sorted."""
     landed = {m for p in landed_paths if (m := sbt_module_of(p))}
     return sorted(landed & {m for p in change_paths if (m := sbt_module_of(p))})
 
 
-def verify_areas_supported(tree):
+def verify_areas_supported(tree: str) -> bool:
     """Whether the tree's precommit-share.sh runs the area tests of a check/verifyareas- branch."""
     return f"{VERIFY_AREAS_MODE}-" in read_text_or(os.path.join(tree, SHARE_SCRIPT), "")
 
 
-def selection_at(tree, rev, tip, paths):
+def selection_at(tree: str, rev: str | None, tip: str, paths: Iterable[str]) -> dict[str, list[str]] | None:
     """hook_selection at rev, read in tree (checked out at tip, and back at tip after); None when rev is unknown."""
     if not rev or not commit_known(tree, rev):
         return None
@@ -290,7 +290,7 @@ def selection_at(tree, rev, tip, paths):
         git(tree, "checkout", "-q", "--force", "--detach", tip)
 
 
-def selection_change(tree, full_tip, tip, paths, new=None):
+def selection_change(tree: str, full_tip: str | None, tip: str, paths: Iterable[str], new: dict[str, list[str]] | None = None) -> str | None:
     """None when the hook selects nothing at tip for paths that the verify round leaves unrun and the full check at
     full_tip did not run (SELECTION-AWARE, above); else what it adds, in words. new: the selection at tip, when read."""
     old, new = selection_at(tree, full_tip, tip, paths), new or selection_at(tree, tip, tip, paths)

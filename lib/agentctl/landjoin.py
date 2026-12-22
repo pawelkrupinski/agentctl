@@ -25,7 +25,7 @@ def join(st, repo, log_path, a, head, fixes: Callable[[list[str]], Any]):
         seq = ChangeRecords(st, d).draw_seq()
         eid = f"{stamp('entry')}-{os.path.basename(repo)}-{seq}"
         supersede_older_waiting(st, d, repo, branch, eid)
-        e = {"id": eid, "seq": seq, "worktree": repo, "branch": branch, "head": head, "commits": commits,
+        e: dict[str, Any] = {"id": eid, "seq": seq, "worktree": repo, "branch": branch, "head": head, "commits": commits,
              "fixes": sorted(fixes(commits)), "status": "waiting", "created": ts(), "tip": head,
              "follow": bool(getattr(a, "follow", False))}
         ChangeRecords(st, d).save(e)

@@ -7,12 +7,13 @@ import re
 import sys
 import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from typing import Any
+from typing import Any, Callable, Collection, Iterable
 from agentctl.storecalls import served_calls
 from agentctl.storeauth import store_token_user
 from agentctl.eventrows import legacy_cause
 from agentctl.paths import state_root
-from agentctl.store import store_errors
+from agentctl.store import Store, store_errors
+from agentctl.ports import RunsReader
 from agentctl.cistate import state_read
 from agentctl.laptoprole import laptop_role_refusal, laptop_role_speaks
 from agentctl.storemetrics import metrics_text
@@ -52,7 +53,7 @@ def cancel_by(body: Any) -> str | None:
 class StoreAPI:
     """The HTTP API's logic, apart from the socket (tests call handle() directly too)."""
 
-    def __init__(self, store, allow=(), metrics=(), user_of=None, repo=None, calls=None, *, runs, link_reads):
+    def __init__(self, store: Store, allow: Iterable[str] = (), metrics: Iterable[str] = (), user_of: Callable[[str], str | None] | None = None, repo: str | None = None, calls: Collection[str] | None = None, *, runs: RunsReader, link_reads: dict[Any, Any]):
         self.runs, self.link_reads = runs, link_reads
         self.store = store
         self.calls = served_calls() if calls is None else calls  # what it serves (storecalls.py; a test: an older store's)
@@ -60,15 +61,15 @@ class StoreAPI:
         self.user_of = user_of or store_token_user
         self.repo = repo
 
-    def login(self, tok):
+    def login(self, tok: str) -> str | None:
         """The token's login (None: unknown or revoked). A local check: never cached, so a revoke counts at once."""
         return self.user_of(tok)
 
     @staticmethod
-    def _json(code, obj):
+    def _json(code: int, obj: object):
         return code, "application/json", json.dumps(obj).encode()
 
-    def handle(self, method, path, headers, body=b""):
+    def handle(self, method: str, path: str, headers: dict[str, str], body: bytes = b""):
         u = urllib.parse.urlsplit(path)
         q = {k: v[-1] for k, v in urllib.parse.parse_qs(u.query).items()}
         refused = self._unauthorized(method, u.path, headers)
@@ -130,7 +131,7 @@ class StoreAPI:
             sys.stderr.write(f"agentctl-store: {mach.strip()} back after its silence: its leases paused "
                              f"{int(gap)} s\n")
 
-    def internal_error(self, method, path, e):
+    def internal_error(self, method: str, path: str, e: Exception):
         """2026-10-29 cutover: `git` missing from the store unit's PATH raised FileNotFoundError out of POST /v1/changes,
         the handler thread died and the client saw only "Remote end closed connection without response". Now the
         traceback goes to the journal and the client gets a 500 naming the error."""
@@ -139,7 +140,7 @@ class StoreAPI:
         sys.stderr.flush()
         return self._json(500, {"error": "Internal", "message": f"{type(e).__name__}: {str(e)[:300]}"})
 
-    def route(self, method, p, q, b):
+    def route(self, method: str, p: str, q: dict[str, str], b: dict[str, Any]):
         st = self.store
         if method == "GET" and p == "/metrics":
             return 200, "text/plain; version=0.0.4", metrics_text(st, runs=self.runs, link_reads=self.link_reads).encode()
@@ -213,7 +214,7 @@ class StoreApiEndpoint(BaseHTTPRequestHandler):
             sys.stderr.write("agentctl-store: %s\n" % (format % args))
 
 
-def store_server(api, host, port):
+def store_server(api: StoreAPI, host: str, port: int):
     """A ThreadingHTTPServer serving api (returns it; serve_forever() is the caller's)."""
     srv = ThreadingHTTPServer((host, port), type("Handler", (StoreApiEndpoint,), {"api": api}))
     srv.daemon_threads = True

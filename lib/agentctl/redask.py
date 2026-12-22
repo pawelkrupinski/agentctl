@@ -2,11 +2,12 @@
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
 import re
-from typing import Any
+from typing import Any, Sequence
 from agentctl.conditionregistry import PROBE_EVERY
 from agentctl.blameknobs import knob_ask_hold, knob_ask_remind_first, knob_ask_remind_max
 from agentctl.leases import red_block_of
 from agentctl.paths import tilde
+from agentctl.ports import Item, ItemStore
 
 
 # BLOCKED ON OWNER IS FOR THE OWNER'S CAUSES ONLY (the owner, 2026-10-28: "fix this: main #2283 → BLOCKED ON OWNER ...
@@ -23,7 +24,7 @@ OWNER_CAUSES = {"external-account": "an external account only the owner holds (a
                 "dashboard": "an action in a dashboard only the owner can reach"}
 
 
-def vault_decide_cmd(ns):
+def vault_decide_cmd(ns: str) -> str:
     return decide_cmd(f"vault-{ns}", "here")
 
 
@@ -85,7 +86,7 @@ OWNER_CAUSE_CATEGORY = {"external-account": "money-credentials", "credentials": 
 POLICY_RULE = re.compile(r"\brule:\s*\S", re.I)
 
 
-def ask_refusal(category, question):
+def ask_refusal(category: str | None, question: object) -> str | None:
     """Why an ask may not reach the owner (the lint and the runtime both ask this), or None."""
     if category not in OWNER_ONLY:
         return (f"it names no owner-only category ({category or 'none'}; one of {', '.join(OWNER_ONLY)}): the fixer "
@@ -95,16 +96,16 @@ def ask_refusal(category, question):
     return None
 
 
-def ask_category(m):
+def ask_category(m: dict[str, Any]) -> str | None:
     """The owner-only category of a block's ask (its meta), or None."""
     if m.get("vault"):
         return "vault"
     if m.get("category"):
         return m["category"]
-    return OWNER_CAUSE_CATEGORY.get(m.get("owner_cause"))
+    return OWNER_CAUSE_CATEGORY.get(m.get("owner_cause", ""))
 
 
-def decide_cmd(key, answer="<your answer>"):
+def decide_cmd(key: str | None, answer: str = "<your answer>") -> str:
     return f'~/bin/agentctl decide {key} "{answer}"'
 
 
@@ -117,12 +118,12 @@ def _ask_how(m: Any, key: Any, q: Any, until: Any) -> Any:
         return q, (f"at the machine: `! {vault_decide_cmd(m['vault'])}` resumes every red on it; each fixer's first "
                    "signature then asks Touch ID for its OWN session (your `secrets unlock` never unlocks theirs): answer it")
     if str(m.get("cmd") or "").strip():
-        q = q or (f"run `! {m['cmd']}` ({OWNER_CAUSES.get(m.get('owner_cause'), 'an action only you can take')})")
+        q = q or (f"run `! {m['cmd']}` ({OWNER_CAUSES.get(m.get('owner_cause', ''), 'an action only you can take')})")
         return q, f"it clears itself when {until}; or once done: `! {decide_cmd(key, 'done')}`"
     return None
 
 
-def red_ask(it, b):
+def red_ask(it: Item, b: dict[str, Any] | None) -> dict[str, Any] | None:
     """{q, how, until} of the owner's question for red `it` held by block b (red_block_of), or None when the block
     waits on nothing the owner does (a spent quota resets on its own)."""
     if not b:
@@ -143,7 +144,7 @@ def red_ask(it, b):
             "category": category}
 
 
-def ask_interval(n):
+def ask_interval(n: int) -> float:
     """The wait before reminder n+1 (n reminders so far, the first telling included): 1 h, 2 h, 4 h, 4 h, ..."""
     first = knob_ask_remind_first()
     return min(first * 2 ** max(0, int(n) - 1), knob_ask_remind_max())
@@ -160,19 +161,19 @@ def red_decision(d: dict[str, Any]) -> dict[str, Any] | None:
 ASK_CATEGORY = re.compile(r"^\s*\[\s*([\w-]+)\s*\]\s*:?\s*", re.S)
 
 
-def ask_split(decide):
+def ask_split(decide: str | None) -> tuple[str | None, str]:
     """(category, question) of a fixer's decide text: `[<category>]: <question>` or `[<category>] <question>`."""
     m = ASK_CATEGORY.match(str(decide or ""))
     return (m.group(1).lower(), str(decide)[m.end():].strip()) if m else (None, str(decide or "").strip())
 
 
-def ask_blocks_work(b):
+def ask_blocks_work(b: dict[str, Any] | None) -> bool:
     """Block b (red_block_of) waits on the owner alone: no probe of its own can lift it (ONLY A QUESTION THE WORLD MAY
     ANSWER IS HELD, above), so its reds' work stops until he answers."""
     return not b or ((b.get("meta") or {}).get("probe") or {}).get("kind") not in PROBE_EVERY
 
 
-def ask_held_until(members, spell, t, store):
+def ask_held_until(members: Sequence[tuple[dict[str, Any], object]], spell: float, t: float, store: ItemStore) -> float | None:
     """Until when the owner's question for these reds ((item, ask) pairs) is held (THE QUESTION IS HELD, above), or
     None: tell now (no hold, a gate red, a deadline inside the hold, a block only the owner lifts, or the hold over)."""
     hold = knob_ask_hold()
@@ -186,7 +187,7 @@ def ask_held_until(members, spell, t, store):
     return until
 
 
-def red_ask_mark(store, it, t, told=True):
+def red_ask_mark(store: ItemStore, it: Item | None, t: float, told: bool = True) -> None:
     """The red just moved onto the owner. told: with an escalation of its own (its inbox entry and notification): that
     is the owner told for this spell -- the reminders count from here, never a second telling; else the question is
     held (n 0) and red_owner_reminders tells it when the hold ends."""

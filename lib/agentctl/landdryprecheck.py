@@ -16,6 +16,7 @@ def precheck(repo, main_ref, sh, log_path, a, clock, store, *, fix_replay_proofs
     rc, head = sync(repo, main_ref, sh, clock, store, a, fix_replay_proofs)
     if rc is not None:
         return rc
+    assert head is not None  # sync answers no head only with a decided rc
     hook = precheck_hook(repo)
     if not hook:
         return None

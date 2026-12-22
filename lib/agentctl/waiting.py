@@ -6,7 +6,7 @@ from agentctl.timefmt import ts
 from agentctl.core import git
 from agentctl.trailers import commit_trailer_values
 from agentctl.waitingdir import ChangeRecords
-from agentctl.ports import InboxSink, RunsReader
+from agentctl.ports import InboxSink, ItemStore, QueueEntry, RunsReader
 from agentctl.queueslots import queue_verdict
 from agentctl.redland import may_land_on_red
 from agentctl.changekind import facts_for
@@ -44,7 +44,7 @@ def unread_why(reds: set[str]) -> str:
     return reds.why if isinstance(reds, UnreadGate) else ""
 
 
-def waiting_commits(repo, base, head):
+def waiting_commits(repo: str, base: str, head: str):
     return git(repo, "rev-list", "--reverse", f"{base}..{head}").split()
 
 
@@ -61,17 +61,17 @@ def must_wait(repo: str, commits: list[str], reds: set[str], store: Any, *, tick
     return may_land_on_red(facts_for(reds, store, tick_facts), repo=repo, commits=commits, store=store, runs=runs, production=production, inbox=inbox).wait
 
 
-def already_landed(st, d, e, via) -> None:
+def already_landed(st: ItemStore, d: str, e: QueueEntry, via: str | None) -> None:
     """Every commit of the entry is on main already (an earlier entry, or someone, landed it): LANDED, nothing pushed."""
     queue_verdict(st, d, e, "landed", f"LANDED {e['head']} (already on main via {via or 'an equivalent commit'}): "
                                   "nothing left to push", code=0, landed_sha=via, already=True)
 
 
-def tail_of(out, n: int = 25):
+def tail_of(out: str, n: int = 25):
     return "\n  ".join([l for l in out.splitlines() if l.strip()][-n:])
 
 
-def diagnoses_of(repo, commits):
+def diagnoses_of(repo: str, commits: list[str]) -> set[str]:
     """The run ids/numbers the commits' `Diagnoses-Red:` trailers name (DIAGNOSTICS ARE NO FIX, redmove.py)."""
     out = set()
     for c in commits:
@@ -79,18 +79,18 @@ def diagnoses_of(repo, commits):
     return out
 
 
-def batch_order(repo, entries, reds, store, *, tick_facts, runs, production, inbox: InboxSink):
+def batch_order(repo: str, entries: list[QueueEntry], reds: set[str], store: ItemStore, *, tick_facts: dict[str, Any], runs: RunsReader, production: dict[str, bool], inbox: InboxSink) -> list[QueueEntry]:
     """The order a batch is built in: a fix for the current red first, then (main red) what may land while red -- tools
     only, or every commit carrying a Fixes-Red for a red run -- then the rest; by join order within each."""
     facts = facts_for(reds, store, tick_facts)
 
-    def rank(e):
+    def rank(e: QueueEntry) -> int:
         landing = may_land_on_red(facts, e, repo, store=store, runs=runs, production=production, inbox=inbox)  # THE RED-LANDING RULE (redland.py)
         return 2 if not reds or landing.wait else 0 if landing.gate_fix else 1
     return sorted(entries, key=lambda e: (rank(e), e["seq"]))
 
 
-def note_waiting(st, d, log_path, head, eid):
+def note_waiting(st: ItemStore, d: str, log_path: str, head: str, eid: str):
     """The change's `=== waiting` line in its log, and its verdict line `WAITING <head> (entry <id>, n waiting)` (n:
     the waiting entries, it among them, saved yet or not)."""
     n = len({x["id"] for x in ChangeRecords(st, d).waiting()} | {eid})
