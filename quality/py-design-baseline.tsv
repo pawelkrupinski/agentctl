@@ -972,4 +972,3 @@ mixed	quality/tools.py:ensure	5
 mixed	quality/tools.py:relock	6
 fanout	lib/agentctl/escalationsession.py	10
 fanout	lib/agentctl/orphanwork.py	10
-distance	lib/agentctl	0.97

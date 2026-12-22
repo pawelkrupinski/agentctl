@@ -1,2 +1,3 @@
 # agentctl design exemptions (quality/ratchets: the library's design_check): a key kept on purpose, never a baseline row.
 # kind<TAB>key<TAB>added YYYY-MM-DD<TAB>a SPECIFIC why<TAB>limit. A row added or loosened lands only with its kind's trailer (Naming:, Design:, Coupling:).
+distance	lib/agentctl	2026-12-22	flat package: one flat package of 756 modules (712 collaborators, 22 abstract, Ce 0, Ca 6 from devtools): the main-sequence distance does not describe a single flat package; splitting it is out of scope (owner 2026-12-22)	0.97
