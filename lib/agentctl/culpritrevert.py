@@ -20,7 +20,7 @@ def blame_culprit(b: dict[str, Any] | None) -> dict[str, Any] | None:
     return b["groups"][b["culprit"]] if b.get("culprit") is not None and b.get("groups") else None
 
 
-def blame_revert(o_r, repo, u, b) -> dict[str, Any]:
+def blame_revert(o_r: str, repo: str, u: dict[str, Any], b: dict[str, Any]) -> dict[str, Any]:
     """ONE `git revert` of the culprit's commits (newest first, one commit) with `Reverts-Change:` and `Fixes-Red:`,
     landed by a detached `agentctl land` (a gate fix: it lands while main is red, through the normal hook). Returns
     {ok, msg, worktree, at}; a revert that does not apply is aborted (ok False)."""
@@ -43,7 +43,8 @@ def blame_revert(o_r, repo, u, b) -> dict[str, Any]:
             "msg": f"landing a revert of {blame_change_name(g)} from {wt} (pid {pid})"}
 
 
-def blame_revert_commit(wt, u, b, g, rec, num):
+def blame_revert_commit(wt: str, u: dict[str, Any], b: dict[str, Any], g: dict[str, Any], rec: dict[str, Any],
+                        num: object) -> dict[str, Any] | None:
     """blame_revert's revert and commit in its fresh worktree wt: None when committed, else the failed record."""
     r = git(wt, *NO_SIGN, "revert", "--no-commit", *reversed(g["commits"]), check=False)
     if r.returncode != 0:

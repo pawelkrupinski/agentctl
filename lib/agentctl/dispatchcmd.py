@@ -1,7 +1,10 @@
 # agentctl, part `dispatchcmd`: `agentctl dispatch`: a run started by hand, recorded with its owner, listed
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
+from argparse import Namespace
+from collections.abc import Iterable
 from typing import Any
+from agentctl.ports import TimeSource
 from agentctl.repos import default_repo, slug
 from agentctl.paths import dispatches_dir
 from agentctl.dispatchrecords import dispatch_records, record_dispatch
@@ -23,7 +26,7 @@ Without a record, a measure/<user>/<sha>-<x> branch is matched to the worktree t
 check/<entry> branch to its queue entry's worktree."""
 
 
-def parse_fields(fields):
+def parse_fields(fields: Iterable[str] | None) -> dict[str, str]:
     out = {}
     for kv in fields or []:
         k, sep, v = kv.partition("=")
@@ -33,7 +36,7 @@ def parse_fields(fields):
     return out
 
 
-def cmd_dispatch(a, clock):
+def cmd_dispatch(a: Namespace, clock: TimeSource) -> int:
     o_r = slug(a.repo) if getattr(a, "repo", None) else default_repo()
     if a.dcmd == "list":
         return dispatch_list()

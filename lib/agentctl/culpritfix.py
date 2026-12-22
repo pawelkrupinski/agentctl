@@ -28,7 +28,8 @@ def _announce_revert(store: Any, off: Any, took: Any, u: Any, line: Any, quiet: 
     store.note(off["lease"], took["epoch"], took["secret"], line[:300])
 
 
-def lander_spawn(store, o_r, repo, off, took, u, *, inbox: InboxSink):
+def lander_spawn(store: ItemStore, o_r: str, repo: str, off: dict[str, Any], took: dict[str, Any], u: dict[str, Any], *,
+                 inbox: InboxSink) -> tuple[bool, str]:
     """Tier `lander` (the decision rule's determined culprit), under the taken lease: the culprit reverted, then its
     lander revived; an owner's change (no session): reverted and the owner told. Whatever cannot be done falls back to
     a fresh fixer under the same lease, briefed with the change (never a loop). (ok, message)."""

@@ -2,6 +2,7 @@
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
 import os
+from collections.abc import Iterator
 from typing import Any
 
 
@@ -28,7 +29,7 @@ def config_files():
     return list(CONFIG_FILES)
 
 
-def config_flatten(d, prefix=""):
+def config_flatten(d: dict[str, Any], prefix: str = "") -> Iterator[tuple[str, object]]:
     for k, v in d.items():
         key = f"{prefix}{k}".upper().replace("-", "_").replace(".", "_")
         if isinstance(v, dict):

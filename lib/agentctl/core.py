@@ -157,7 +157,7 @@ def spawn_tool(args: Sequence[str], log: str, *, cwd: str, env: Mapping[str, str
                               start_new_session=True, cwd=cwd, env=env)
 
 
-def zombie_children(pid=None):
+def zombie_children(pid: int | None = None) -> list[int]:
     """The pids of this process's children that are zombies (ps; [] when it cannot tell)."""
     me = pid or os.getpid()
     try:

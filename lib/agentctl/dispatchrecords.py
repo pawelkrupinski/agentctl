@@ -4,6 +4,7 @@
 import glob
 import os
 import re
+from collections.abc import Collection
 from typing import Any, Callable
 from agentctl.statefile import read_record, write_json
 from agentctl.clock import epoch_now
@@ -46,7 +47,7 @@ def dispatch_key(branch: str | None = None, run_id: Any = None) -> str:
     return f"branch-{re.sub(r'[^A-Za-z0-9._-]', '_', branch)}" if branch else f"run-{run_id}"
 
 
-def save_dispatch(rec, key=None):
+def save_dispatch(rec: dict[str, Any], key: str | None = None) -> dict[str, Any]:
     """Write an owner record (merged over an existing one: a later field wins, a None never erases). Returns it."""
     p = dispatches_dir(f"{key or dispatch_key(rec.get('branch'), rec.get('run_id'))}.json")
     old = read_record(p) or {}
@@ -61,8 +62,10 @@ def _claude_pid() -> Any:
     return int(cp) if cp.isdigit() else os.getppid()
 
 
-def record_dispatch(branch=None, run_id=None, workflow=None, purpose="", inputs=None, worktree=None, sha=None,
-                    agent=None, pid=None, key=None, source="registered"):
+def record_dispatch(branch: str | None = None, run_id: int | str | None = None, workflow: str | None = None, purpose: str = "",
+                    inputs: dict[str, Any] | None = None, worktree: str | None = None, sha: str | None = None,
+                    agent: str | None = None, pid: int | None = None, key: str | None = None,
+                    source: str = "registered") -> dict[str, Any]:
     """The owner record of a dispatch made from here: who (agent name, Claude session, pid) and where (worktree)."""
     if not branch and not run_id:
         raise SystemExit("agentctl: a dispatch is recorded by its branch or its run id")
@@ -92,7 +95,7 @@ def sent_since(records: list[dict[str, Any]], workflow: str, inputs: dict[str, A
                and float(r.get("epoch") or 0) >= since for r in records)
 
 
-def dispatch_records():
+def dispatch_records() -> list[dict[str, Any]]:
     out = []
     for p in sorted(glob.glob(dispatches_dir("*.json"))):
         r = read_record(p)
@@ -101,7 +104,7 @@ def dispatch_records():
     return out
 
 
-def dispatch_for(branch, run_id=None):
+def dispatch_for(branch: str | None, run_id: int | str | None = None) -> dict[str, Any] | None:
     """The owner record of a branch run: its run's, else its branch's (None when there is none)."""
     for key in ([dispatch_key(None, run_id)] if run_id else []) + ([dispatch_key(branch)] if branch else []):
         r = read_record(dispatches_dir(f"{key}.json"))
@@ -110,7 +113,7 @@ def dispatch_for(branch, run_id=None):
     return None
 
 
-def tracked_branch(name, recorded=()):
+def tracked_branch(name: str | None, recorded: Collection[str | None] = ()) -> bool:
     return bool(name) and name not in PROTECTED_BRANCHES and (name.startswith(DISPATCH_PATTERNS) or name in recorded)
 
 

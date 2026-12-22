@@ -30,7 +30,7 @@ def fresh_recording(inputs: dict[str, str], newest: list[str]) -> dict[str, str]
     return {**inputs, "recording": str(newer)} if newer > int(mine) else None
 
 
-def run_dispatch_inputs(o_r, run_id):
+def run_dispatch_inputs(o_r: str, run_id: object) -> dict[str, str]:
     """The workflow_dispatch inputs run_id was started with ({} for any other event, or when its run cannot be read).
     GitHub serves no run's inputs: they are the dispatch record's (agentctl's own, written by `dispatch run`)."""
     rec = read_record(dispatches_dir("inputs", f"{run_id}.json"))
@@ -40,7 +40,7 @@ def run_dispatch_inputs(o_r, run_id):
 RUN_TITLE_INPUT = re.compile(r"(?<!\S)([A-Za-z_][\w-]*)=(\S*)")
 
 
-def run_title_inputs(o_r, run_id, workflow_text):
+def run_title_inputs(o_r: str, run_id: object, workflow_text: str | None) -> dict[str, str]:
     """The dispatch inputs a run that agentctl did not start carries in its title: the workflow's `run-name` writes them
     as `name=value` (`Verify scrape recording recording=<id> countries=<cc,...>`), and only names the workflow declares
     as an input are taken. {} when its title names none or the run cannot be read. 2026-11-11, Verify scrape recording

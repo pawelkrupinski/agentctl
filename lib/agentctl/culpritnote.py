@@ -28,7 +28,7 @@ def _offending_note(g: Any, shas: Any, b: Any, rv: Any) -> Any:
             f"(`Fixes-Red:`).")
 
 
-def blame_note(b):
+def blame_note(b: dict[str, Any] | None) -> str:
     """What a fresh fixer is told of a red's blame (its change's diff and worktree), or ''."""
     b = b or {}
     g = blame_culprit(b)
@@ -45,7 +45,7 @@ def _lander_text(g: Any) -> Any:
     return lander_name(g.get("lander")) if (g.get("lander") or {}).get("session") else "the owner (by hand)"
 
 
-def blame_status(d):
+def blame_status(d: dict[str, Any]) -> tuple[str, str] | None:
     """The red's blame for the status line and `red status`: (text, short) or None."""
     b = d.get("blame") or {}
     g = blame_culprit(b)

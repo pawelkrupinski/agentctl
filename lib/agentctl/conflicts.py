@@ -4,6 +4,7 @@
 import fnmatch
 import os
 import subprocess
+from collections.abc import Iterable, Sequence
 from typing import Any, Optional
 from agentctl.core import NO_SIGN, git
 from agentctl.generated import conflict_stages, droppable_rule, droppable_stale, generated_entry, merge_file, snapshots_both_changed, unmerged
@@ -25,7 +26,7 @@ def union_safe(path: str) -> bool:
     return any(fnmatch.fnmatch(path, g) for g in UNION_SAFE)
 
 
-def union_resolve(wt, files=None):
+def union_resolve(wt: str, files: list[str] | None = None) -> list[str] | None:
     """Resolve wt's conflicted files (or `files` of them) by keeping both sides when every one is UNION_SAFE and has
     all three stages: the files resolved (staged), or None (nothing touched)."""
     files = unmerged(wt) if files is None else files
@@ -112,7 +113,7 @@ class DiffHunks:
         return True
 
 
-def hunks_resolve(base, ours, theirs):
+def hunks_resolve(base: str, ours: str, theirs: str) -> tuple[str, list[str]] | None:
     """(merged text, [what each hunk took]) of a source conflict whose every conflicting hunk resolves (A SOURCE
     CONFLICT IS RESOLVED ...), or None."""
     r = merge_diff3(base, ours, theirs)
@@ -177,7 +178,7 @@ def _common_edges(o: Any, t: Any) -> Any:
     return n, m
 
 
-def hunk_take(o, b, t):
+def hunk_take(o: list[str], b: list[str], t: list[str]) -> tuple[list[str], str] | None:
     """(lines, what) for one diff3 hunk (ours, base, theirs lines) when it resolves, else None."""
     n, m = _common_edges(o, t)
     if n + m < len(b):  # a base line one side changed otherwise than the other: a real conflict
@@ -193,7 +194,7 @@ def hunk_take(o, b, t):
             f"kept both sides' added lines ({len(mo)} ours, then {len(mt)} theirs{sep})")
 
 
-def source_resolve(wt, files, resolved):
+def source_resolve(wt: str, files: list[str], resolved: list[dict[str, Any]]) -> bool:
     """Resolve wt's conflicted SOURCE files hunk by hunk (A SOURCE CONFLICT IS RESOLVED ...): True when every one
     resolved (written, staged, each appended to `resolved` as {file, hunks}); False and nothing written otherwise."""
     stages = conflict_stages(wt, files)
@@ -234,7 +235,9 @@ def _kept_both_sides(wt: Any, source: list[str], prose: list[str], resolved: Any
     return (not source or bool(source_resolve(wt, source, resolved))) and (not prose or union_resolve(wt, prose) is not None)
 
 
-def conflict_resolve(wt, regen=True, notes=None, regenerated=None, provisional=None, resolved=None):
+def conflict_resolve(wt: str, regen: bool = True, notes: list[tuple[list[str], str]] | None = None,
+                     regenerated: list[str] | None = None, provisional: list[str] | None = None,
+                     resolved: list[dict[str, Any]] | None = None) -> list[str] | None:
     """Resolve wt's conflicted files when each is UNION_SAFE prose (both sides kept), a registered generated file
     (regenerate; only with regen) or -- with `resolved` a list, a backlog batch's assembly -- a source file whose
     conflicting hunks are additions on both sides (source_resolve): the files resolved (staged), or None (nothing it
@@ -250,7 +253,9 @@ def conflict_resolve(wt, regen=True, notes=None, regenerated=None, provisional=N
     return files if not gen or _regenerated(wt, gen, regenerated, provisional, notes) else None
 
 
-def pick(wt, commits, dropped=None, regen=True, regenerated=None, provisional=None, resolved=None, skipped: Any = None):
+def pick(wt: str, commits: list[str], dropped: list[tuple[str, str | None]] | None = None, regen: bool = True,
+         regenerated: list[str] | None = None, provisional: list[str] | None = None,
+         resolved: list[dict[str, Any]] | None = None, skipped: list[tuple[str, str]] | None = None):
     """pick_commits under WorktreeGuard (EVERY EXIT PUTS THE WORKTREE BACK, slots.py): no cherry-pick is left in
     progress in the tree, whatever ends it."""
     with WorktreeGuard(wt):
@@ -376,7 +381,9 @@ class Pick:
                 if files else [r.stderr.strip()[:200]])
 
 
-def pick_commits(wt, commits, dropped=None, regen=True, regenerated=None, provisional=None, resolved=None, skipped: Any = None):
+def pick_commits(wt: str, commits: list[str], dropped: list[tuple[str, str | None]] | None = None, regen: bool = True,
+                 regenerated: list[str] | None = None, provisional: list[str] | None = None,
+                 resolved: list[dict[str, Any]] | None = None, skipped: list[tuple[str, str]] | None = None):
     """Cherry-pick commits onto wt's HEAD, one at a time: None, or the conflicting files (the pick aborted, HEAD back
     where it was). A commit already in HEAD's history (patch-equivalent), or empty once picked, is DROPPED, never kept
     as an empty commit: appended to `dropped` as (commit, the commit of HEAD carrying it, or None). A deliberate empty
@@ -401,7 +408,7 @@ def pick_commits(wt, commits, dropped=None, regen=True, regenerated=None, provis
 # commit of main that last changed it since the change's base; the files are kept on the entry (`conflict_files`), so
 # the change queued again from the same source takes its old place (changesubmit.py queue_change, A RESOLVED CONFLICT
 # KEEPS ITS PLACE).
-def conflict_paths(conflicts):
+def conflict_paths(conflicts: Iterable[str] | None) -> list[str]:
     """The file paths of a pick's conflict list (a generated file's entry carries its resolution's why)."""
     return [c.split(" (generated: ", 1)[0] for c in conflicts or []]
 
@@ -414,7 +421,7 @@ def _main_change(repo: Any, since: Any, main: Any, path: Any) -> Any:
                check=False).stdout.strip()
 
 
-def conflict_cause(repo, since, main, conflicts, n=3):
+def conflict_cause(repo: str, since: str | None, main: str | None, conflicts: Sequence[str] | None, n: int = 3) -> str:
     """`; it conflicts in F (changed on main by <sha> <subject>), ...` for the conflict list, each file's newest
     commit in since..main; '' when none is known."""
     out = []
