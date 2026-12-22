@@ -366,7 +366,7 @@ class StaleVaultAskTest(OwnerOnlyBase):
         def revoke_then_tick(name, *a, **k):  # the tick's invariant, in the same second as the decide's revoke
             r = real(name, *a, **k)
             if name == "block/cause/vault-bitcashier":
-                A.red_enforce(self.st, None, self.t[0], link_reads=case_context().caches.link_reads, runs=case_context().runs, inbox=case_context().inbox)
+                A.red_enforce(self.st, None, self.t[0], link_reads=case_context().caches.link_reads, runs=case_context().runs, inbox=case_context().inbox, sleeps=case_context().sleeps)
             return r
         self.st.revoke = revoke_then_tick
         rc, out = A.red_decide(self.st, "pawelkrupinski/movies", "vault-bitcashier", "here", runs=case_context().runs)

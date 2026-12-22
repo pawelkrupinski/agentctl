@@ -116,7 +116,7 @@ class BranchRedTest(BranchBase):
                 main_fetched=case_context().caches.main_fetched,
                 missing_row_said=case_context().caches.missing_row_said,
                 never_green_at=case_context().caches.never_green_at, retired=case_context().caches.retired,
-                runs=case_context().runs, trailer_fixes=case_context().caches.trailer_fixes)  # a red item before main fails: offered like a gate red
+                runs=case_context().runs, trailer_fixes=case_context().caches.trailer_fixes, sleeps=case_context().sleeps)  # a red item before main fails: offered like a gate red
         its = [i for i in st.items("red") if i["data"]["red_kind"] == "predicts"]
         self.assertTrue(its and all(i["state"] == "offered" and i["data"]["predicts"] == self.branch for i in its), its)
         self.assertIn("main will fail the same way next", A.fixer_prompt(units[0], "/wt", "/brief"))

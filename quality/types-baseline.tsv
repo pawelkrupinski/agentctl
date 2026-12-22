@@ -7,7 +7,6 @@
 limit	pyright-errors	0
 limit	pyright-other	0
 pyright-errors	govwait	4
-pyright-errors	hostsleep	6
 pyright-errors	identitychange	16
 pyright-errors	inbox	14
 pyright-errors	inboxacknowledge	4

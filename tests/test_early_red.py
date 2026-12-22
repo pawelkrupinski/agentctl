@@ -174,7 +174,7 @@ class EarlyReadCostTest(EarlyBase):
                     main_fetched=case_context().caches.main_fetched,
                     missing_row_said=case_context().caches.missing_row_said,
                     never_green_at=case_context().caches.never_green_at, retired=case_context().caches.retired,
-                    runs=case_context().runs, trailer_fixes=case_context().caches.trailer_fixes)
+                    runs=case_context().runs, trailer_fixes=case_context().caches.trailer_fixes, sleeps=case_context().sleeps)
         tick(0)
         key = self.only()["data"]["key"]
         answers.append(A.ForgeHTTPError("gh api GET ...: HTTP 403: API rate limit exceeded for installation"))

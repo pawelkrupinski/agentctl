@@ -141,7 +141,7 @@ def run(script):
                                               flow_bounds=case_context().caches.flow_bounds, identity_known=case_context().caches.identity_known,
                                               inbox=case_context().inbox, kept_known=case_context().caches.kept_known,
                                               lander_landed_at=case_context().caches.lander_landed_at,
-                                              landed_looked=case_context().caches.landed_looked, link_reads=case_context().caches.link_reads,
+                                              landed_looked=case_context().caches.landed_looked, link_reads=case_context().caches.link_reads, sleeps=case_context().sleeps,
                                               machine=case_context().machine, main_fetched=case_context().caches.main_fetched,
                                               missing_row_said=case_context().caches.missing_row_said,
                                               never_green_at=case_context().caches.never_green_at, others_said=case_context().caches.others_said,

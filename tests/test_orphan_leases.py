@@ -59,7 +59,7 @@ class OwnerWrapperTest(OwnerBase):
         name = A.red_lease(self.only()["data"]["key"])
         self.assertTrue(self.wait(lambda: self.lease_outcome(name).startswith("STALLED")), self.lease_outcome(name))
         self.assertTrue(self.wait(lambda: all(s.get("stopped") or s["state"] != "working" for s in self.sessions())))
-        self.assertTrue(A.red_crash_streak({"history": [{"dispatched": True, "outcome": self.lease_outcome(name)}]}),
+        self.assertTrue(A.red_crash_streak({"history": [{"dispatched": True, "outcome": self.lease_outcome(name)}]}, case_context().sleeps),
                         "a stall is a launch with no result: the crash-loop breaker counts it")
 
 

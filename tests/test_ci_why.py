@@ -637,5 +637,5 @@ class CachedGateTest(CiWhyTest):
                 missing_row_said=case_context().caches.missing_row_said,
                 never_green_at=case_context().caches.never_green_at, ran_at=case_context().caches.ran_at,
                 retired=case_context().caches.retired, runs=case_context().runs,
-                trailer_fixes=case_context().caches.trailer_fixes)
+                trailer_fixes=case_context().caches.trailer_fixes, sleeps=case_context().sleeps)
         self.assertTrue(A.gate_summary_line(A.state_read().get("summary") or {}, A.slug(clone))[1] or os.path.exists(self.gs))

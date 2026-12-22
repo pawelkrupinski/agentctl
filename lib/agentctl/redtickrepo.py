@@ -4,7 +4,7 @@
 from typing import Any
 from agentctl.core import print_error
 from agentctl.repos import gated_repo, slug
-from agentctl.ports import CheckRegistry, InboxSink, RedStore, RunsReader, SampledMachine, Snapshot, TimeSource
+from agentctl.ports import CheckRegistry, InboxSink, RedStore, RunsReader, SampledMachine, SleepSource, Snapshot, TimeSource
 from agentctl.cistate import ci_state_load
 from agentctl.localrecheck import recheck_local
 from agentctl.redtick import red_lock, red_tick
@@ -12,7 +12,7 @@ from agentctl.redtick import red_lock, red_tick
 
 def red_tick_repo(repo: str, store: RedStore, registry: CheckRegistry, snap: Snapshot | None = None, dispatch: bool = False, *,
                   blocker: dict[str, Any], bounded: dict[str, Any], clock: TimeSource, inbox: InboxSink,
-                  lander_landed_at: dict[Any, Any], link_reads: dict[Any, Any], machine: SampledMachine,
+                  lander_landed_at: dict[Any, Any], link_reads: dict[Any, Any], sleeps: SleepSource, machine: SampledMachine,
                   main_fetched: dict[Any, Any], missing_row_said: set[str], never_green_at: dict[Any, Any],
                   ran_at: dict[str, float], retired: dict[Any, Any], runs: RunsReader, trailer_fixes: dict[Any, Any]) -> list[str]:
     o_r = slug(repo)
@@ -23,7 +23,7 @@ def red_tick_repo(repo: str, store: RedStore, registry: CheckRegistry, snap: Sna
         recheck_local(repo, wait=False, machine=machine, threads=bounded, inbox=inbox)
 
         acts = red_tick(store, o_r, repo, snap or ci_state_load(o_r), dispatch=dispatch, registry=registry, blocker=blocker, clock=clock,
-                       inbox=inbox, lander_landed_at=lander_landed_at, link_reads=link_reads, main_fetched=main_fetched,
+                       inbox=inbox, lander_landed_at=lander_landed_at, link_reads=link_reads, sleeps=sleeps, main_fetched=main_fetched,
                        missing_row_said=missing_row_said, never_green_at=never_green_at, retired=retired, runs=runs,
                        trailer_fixes=trailer_fixes)
     for line in acts:

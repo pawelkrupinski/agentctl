@@ -11,14 +11,15 @@ from agentctl.redvault import red_vault_block
 from agentctl.redharness import red_blamed_issue, red_harness_block
 from agentctl.redcrash import crash_cause, landed_streak, red_crash_loop, red_crash_streak, red_landed_loop
 from agentctl.redblockcauses import AGENTCTL_DEFECT_CAUSE
+from agentctl.ports import SleepSource
 
 
 class LeaseDefectStages:
     """The stages of a red's lease end that go to agentctl's own defects: an issue its fixer blamed, a crash loop. Each
     answers what the tick did, or None for the next."""
 
-    def __init__(self, ended: LeaseAttempt) -> None:
-        self.ended = ended
+    def __init__(self, ended: LeaseAttempt, *, sleeps: SleepSource) -> None:
+        self.ended, self.sleeps = ended, sleeps
 
     def blamed_issue(self) -> list[str] | None:
         e = self.ended
@@ -34,12 +35,12 @@ class LeaseDefectStages:
 
     def landed_loop(self) -> list[str] | None:
         e = self.ended
-        streak = landed_streak({**e.d, **e.upd})
+        streak = landed_streak({**e.d, **e.upd}, self.sleeps)
         return red_landed_loop(e.store, e.it, e.upd, streak, e.t) if len(streak) >= knob_red_crash_loop() else None
 
     def crash_loop(self) -> list[str] | None:
         e = self.ended
-        streak = red_crash_streak({**e.d, **e.upd})
+        streak = red_crash_streak({**e.d, **e.upd}, self.sleeps)
         if len(streak) < knob_red_crash_loop():
             return None
         cause = crash_cause(streak)

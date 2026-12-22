@@ -11,6 +11,7 @@ sys.path.insert(0, HERE)
 from test_agentctl import A  # noqa: E402
 from test_owner import FAM, OwnerBase  # noqa: E402
 from test_reds import RedsBase  # noqa: E402
+from harness import case_context  # noqa: E402
 
 
 def entry(role, content, **extra):
@@ -174,7 +175,7 @@ class OwnerTurnTest(LingerMixin, OwnerBase):
         self.assertTrue(self.wait(lambda: self.outcome(name).startswith("GAVE UP"), limit=40), self.outcome(name))
         self.assertTrue(self.wait(lambda: not any(s.get("pid") for s in self.sessions())),
                         "the turn's session (its process alive: claude's spare) is stopped with the turn")
-        self.assertEqual(A.red_crash_streak({"history": [{"dispatched": True, "outcome": self.outcome(name)}]}), [],
+        self.assertEqual(A.red_crash_streak({"history": [{"dispatched": True, "outcome": self.outcome(name)}]}, case_context().sleeps), [],
                          "a verdict is a result: never a crash")
 
     def test_an_owner_waiting_on_its_own_background_task_keeps_its_reds_and_is_not_stalled(self):

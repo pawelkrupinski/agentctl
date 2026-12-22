@@ -114,5 +114,36 @@ class MemoisedByTheirInputTest(unittest.TestCase):
             A.onmain._carrier.cache_clear()
 
 
+
+class SleepLogTest(unittest.TestCase):
+    """hostsleep.SleepLog: the host's sleeps are the process's owned memo (Caches.sleep_log), not a module global: `pmset -g
+    log` (~3.9 s, 2026-12-22) is read once per SLEEP_LOG_KEPT s by a tick's every reader, and read again once that passed."""
+    LOG = "2026-11-01 03:05:44 +0100 Sleep               Entering Sleep state\n2026-11-01 03:21:11 +0100 DarkWake            DarkWake\n"
+
+    def test_one_read_serves_every_reader_until_the_kept_minute_passes(self):
+        reads, now = [], [1000.0]
+        sleeps = A.SleepLog()
+        with mock.patch.dict(os.environ, {"AGENTCTL_SLEEP_LOG": ""}), \
+                mock.patch.object(A.hostsleep, "_sleep_log_text", lambda: reads.append(now[0]) or self.LOG), \
+                mock.patch.object(A.hostsleep, "epoch_now", lambda: now[0]):
+            end = A.sleep_intervals(self.LOG)[0][1]
+            self.assertEqual(A.host_slept(end, 3600, sleeps), 927.0)
+            now[0] += A.SLEEP_LOG_KEPT - 1
+            self.assertTrue(A.lapse_in_sleep({"outcome": "lease expired", "at": "2026-11-01T02:21:11Z"}, sleeps))
+            self.assertEqual(reads, [1000.0], "a reader within the kept minute takes what was read")
+            now[0] += 1
+            sleeps.intervals()
+            self.assertEqual(reads, [1000.0, 1000.0 + A.SLEEP_LOG_KEPT], "the kept read goes stale after SLEEP_LOG_KEPT s")
+
+    def test_a_sleep_log_file_is_read_every_time_never_kept(self):
+        reads = []
+        with mock.patch.dict(os.environ, {"AGENTCTL_SLEEP_LOG": "/a/file"}), \
+                mock.patch.object(A.hostsleep, "_sleep_log_text", lambda: reads.append(1) or self.LOG):
+            sleeps = A.SleepLog()
+            sleeps.intervals()
+            sleeps.intervals()
+        self.assertEqual(len(reads), 2)
+
+
 if __name__ == "__main__":
     unittest.main()

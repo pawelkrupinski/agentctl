@@ -13,14 +13,15 @@ from agentctl.crashloop import probe_fixer_crash_loop
 from agentctl.orphanreleased import probe_orphan_landed
 from agentctl.strandedchanges import probe_change_source
 from agentctl.exceptionitems import probe_exception_reviewed, probe_exception_reworked
+from agentctl.ports import SleepSource
 
 
-def store_probes(clock: Clock, store: Any) -> list[Any]:
-    """The probes that read the process's store, with it and the clock bound in."""
+def store_probes(clock: Clock, store: Any, sleeps: SleepSource) -> list[Any]:
+    """The probes that read the process's store, with it, the clock and the host's sleep log bound in."""
     return [partial(probe_orphan_landed, store=store), partial(probe_change_source, store=store),
             partial(probe_push_credential, st=store), partial(probe_infra_requeue, st=store), partial(probe_runner_infra, st=store, now=clock.time),
             partial(probe_red_newer_verdict, store=store),
             partial(probe_queue_moving, store=store, now=clock.time),
-            partial(probe_fixer_crash_loop, store=store, code=code_version), probe_vendor_drift,
+            partial(probe_fixer_crash_loop, store=store, code=code_version, sleeps=sleeps), probe_vendor_drift,
             partial(probe_check_runner_wait, now=clock.time),
             partial(probe_exception_reviewed, store=store), partial(probe_exception_reworked, store=store)]

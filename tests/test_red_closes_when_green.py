@@ -28,7 +28,7 @@ class ClosesWhenGreenTest(AskBase):
         """One red tick over the gate observation `{}` (nothing red) and a snapshot whose newest run of the workflow is green."""
         return A.red_step(self.st, self.st.item("red", it["id"]), {}, {"latest": {"Coupling exemptions": GREEN}}, {}, None, O_R,
                           self.t[0], clock=case_context().clock, inbox=case_context().inbox,
-                          link_reads=case_context().caches.link_reads, retired=case_context().caches.retired, runs=case_context().runs)
+                          link_reads=case_context().caches.link_reads, retired=case_context().caches.retired, runs=case_context().runs, sleeps=case_context().sleeps)
 
     def test_a_red_waiting_on_its_pin_clears_when_the_workflow_is_green_and_its_lease_is_released(self):
         it = self.waiting_red()

@@ -2,7 +2,7 @@
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
 from typing import Any
-from agentctl.ports import InboxSink, RunsReader
+from agentctl.ports import InboxSink, RunsReader, SleepSource
 from agentctl.redrecord import red_what
 from agentctl.red import red_move
 from agentctl.redoffer import red_offer
@@ -17,12 +17,12 @@ class LeaseEnd:
     it waits on another red's fix, an owner block, already fixed, the owner's ask, a defect, a crash loop -- else the
     red is offered again up the ladder."""
 
-    def __init__(self, ended: LeaseAttempt, *, inbox: InboxSink) -> None:
+    def __init__(self, ended: LeaseAttempt, *, inbox: InboxSink, sleeps: SleepSource) -> None:
         self.inbox = inbox
         self.ended = ended
         self.fixed = LeaseFixedStages(self.ended, inbox=inbox)
         self.owner = LeaseOwnerStages(self.ended)
-        self.defect = LeaseDefectStages(self.ended)
+        self.defect = LeaseDefectStages(self.ended, sleeps=sleeps)
 
     def blocked_by_owner(self) -> list[str] | None:
         e = self.ended
@@ -49,6 +49,6 @@ class LeaseEnd:
 
 
 def red_lease_ended(store: Any, it: dict[str, Any], row: Any, block: Any, t: float, repo: Any = None, *, link_reads: dict[Any, Any],
-                    runs: RunsReader, inbox: InboxSink) -> list[str]:
+                    runs: RunsReader, inbox: InboxSink, sleeps: SleepSource) -> list[str]:
     """Its holder's lease ended: LeaseEnd's ladder."""
-    return LeaseEnd(LeaseAttempt(store, it, row, block, t, repo, link_reads=link_reads, runs=runs), inbox=inbox).run()
+    return LeaseEnd(LeaseAttempt(store, it, row, block, t, repo, link_reads=link_reads, runs=runs), inbox=inbox, sleeps=sleeps).run()

@@ -78,7 +78,7 @@ class InHandBase(VerifyWaitBase):
         it = self.st.item("red", KEY)
         return A.red_step(self.st, it, obs, {"latest": latest or {}}, self.facts(), self.r.path, A.RED_PRIMARY,
                           self.t[0], clock=case_context().clock, inbox=case_context().inbox, link_reads=case_context().caches.link_reads,
-                                  retired=case_context().caches.retired, runs=case_context().runs)
+                                  retired=case_context().caches.retired, runs=case_context().runs, sleeps=case_context().sleeps)
 
     def item(self):
         return self.st.item("red", KEY)

@@ -16,7 +16,8 @@ def registry(A, clock=None, store=None, **extra):
     from harness import case_context, case_inputs  # the test's Context and watchdog inputs (tests/harness.py)
     clock = clock or A.Clock()
     store = store if store is not None else A.CurrentStore(A.process_store)
-    reg = A.condition_registry(clock, store, case_context().machine, case_context().runs, case_inputs(clock, store))
+    reg = A.condition_registry(clock, store, case_context().machine, case_context().runs, case_inputs(clock, store),
+                                 case_context().sleeps)
     for kind, fn in extra.items():
         reg.checks[kind] = probe(kind, fn)
     return reg

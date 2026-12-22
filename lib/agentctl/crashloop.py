@@ -29,7 +29,7 @@ from agentctl.redknobs import CRASH_LOOP_LAUNCHES, CRASH_LOOP_QUICK, knob_crash_
 from agentctl.conditions import open_condition, run_probe
 from agentctl.redcrashoutcome import RED_CRASH_OUTCOME
 from agentctl.redcrash import launch_cause, launch_neutral
-from agentctl.ports import InboxSink
+from agentctl.ports import InboxSink, SleepSource
 
 EVIDENCE_LINES = 40       # lines of launch evidence the condition keeps for its agent's brief
 
@@ -56,10 +56,10 @@ class Launch:
         return self.lived < within
 
 
-def red_launches(d: dict[str, Any]) -> list[Launch]:
+def red_launches(d: dict[str, Any], sleeps: SleepSource) -> list[Launch]:
     """A red's fixer launches, oldest first: its history's dispatched leases (a neutral end -- a release by hand, the
     usage limit, a lapse in sleep -- is no launch); one with a result (LANDED, GAVE UP ...) is a launch that lived."""
-    return [red_launch(h) for h in d.get("history") or [] if h.get("dispatched") and not launch_neutral(h)]
+    return [red_launch(h) for h in d.get("history") or [] if h.get("dispatched") and not launch_neutral(h, sleeps)]
 
 
 def red_launch(h: dict[str, Any]) -> Launch:
@@ -96,7 +96,7 @@ def owner_cause(cause: str) -> bool:
 
 
 # ---------------------------------------------------------------- the subjects
-def subject_launches(store: Any, subject: str) -> Optional[tuple[dict[str, Any], list[Launch]]]:
+def subject_launches(store: Any, subject: str, sleeps: SleepSource) -> Optional[tuple[dict[str, Any], list[Launch]]]:
     """(the subject's item, its launches) while it is live -- a red not decided, an escalation's condition open and not
     yet the owner's -- else None (it cleared)."""
     typ, iid = subject.split(":", 1)
@@ -104,7 +104,7 @@ def subject_launches(store: Any, subject: str) -> Optional[tuple[dict[str, Any],
         it = store.item("red", iid)
         if not it or machine_state("red", it["state"]).terminal:
             return None
-        return it, red_launches(it["data"])
+        return it, red_launches(it["data"], sleeps)
     it = store.item("condition", iid)
     if not it or it["state"] != "open" or ((it["data"].get("escalation") or {}).get("owner_told")):
         return None
@@ -147,13 +147,13 @@ def crash_loop_text(subject: str, it: dict[str, Any], cause: str, launches: list
 
 
 # ---------------------------------------------------------------- the probe and the step
-def probe_fixer_crash_loop(a: dict[str, Any], store: Any, code: Callable[[], str]) -> tuple[bool, str]:
+def probe_fixer_crash_loop(a: dict[str, Any], store: Any, code: Callable[[], str], sleeps: SleepSource) -> tuple[bool, str]:
     """The subject's fixer no longer crash-loops: it cleared, a launch lived, or it moved on since the loop opened (a
     fix deployed, its block lifted: moved_on). code: agentctl's code version (selfcode.code_version), stamped on the
     args at the look that opens the loop, so the same probe, rerun, sees a deploy."""
     subject = a["subject"]
     a.setdefault("code", code())
-    live = subject_launches(store, subject)
+    live = subject_launches(store, subject, sleeps)
     if live is None:
         return True, f"{subject} cleared (or went to the owner)"
     it, launches = live
@@ -183,13 +183,13 @@ def moved_on(a: dict[str, Any], it: dict[str, Any], code: str, red: bool) -> Opt
 MARK = "crash_loop:"
 
 
-def crash_loop_step(store: Any, check: Callable[[dict[str, Any]], tuple[bool, str]], *, inbox: InboxSink) -> list[str]:
+def crash_loop_step(store: Any, check: Callable[[dict[str, Any]], tuple[bool, str]], *, inbox: InboxSink, sleeps: SleepSource) -> list[str]:
     """The server tick's look: each subject newly crash-looping opens its CRASH_LOOP condition -- an alert routed by
     the escalation table, whose being open holds the fixer (escalationtable.py crash_loop_hold); its lines. check: the
     registry's probe_fixer_crash_loop, its store and code bound."""
     n, quick, out = knob_crash_loop_launches(), knob_crash_loop_quick(), []
     for subject in list(subjects(store)):
-        live = subject_launches(store, subject)
+        live = subject_launches(store, subject, sleeps)
         loop = crash_loop_of(live[1], n, quick) if live else None
         if loop is not None and float(store.meta_get(MARK + subject) or 0) < loop[1][-1].ended:
             line = open_loop(store, subject, loop[1], check, {"subject": subject, "n": n, "quick": quick}, inbox=inbox)

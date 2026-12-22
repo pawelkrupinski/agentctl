@@ -50,7 +50,7 @@ class CrashLoopBase(unittest.TestCase):
         it = self.st.item("red", it["id"])
         if it["state"] != "leased":
             it = A.red_move(self.st, it, "leased", "taken again")
-        acts = A.red_lease_ended(self.st, it, self.st.get(A.red_lease(key)), None, self.t[0], link_reads=case_context().caches.link_reads, runs=case_context().runs, inbox=case_context().inbox)
+        acts = A.red_lease_ended(self.st, it, self.st.get(A.red_lease(key)), None, self.t[0], link_reads=case_context().caches.link_reads, runs=case_context().runs, inbox=case_context().inbox, sleeps=case_context().sleeps)
         return self.st.item("red", it["id"]), acts
 
     def escalations(self):
@@ -63,13 +63,13 @@ class StreakTest(CrashLoopBase):
     def test_a_result_ends_the_streak_and_a_release_by_hand_is_no_launch(self):
         h = lambda o, disp=True: {"outcome": o, "dispatched": disp}
         self.assertEqual(len(A.red_crash_streak({"history": [h(CRASH), h("exit 1 with no LANDED / GAVE UP line"),
-                                                              h("RELEASED by hand", False), h("lease expired")]})), 3)
-        self.assertEqual(len(A.red_crash_streak({"history": [h(CRASH), h("GAVE UP: no repro"), h(CRASH)]})), 1)
-        self.assertEqual(len(A.red_crash_streak({"history": [h(CRASH), h("fix abc refuted by #3", False), h(CRASH)]})), 1)
-        self.assertEqual(len(A.red_crash_streak({"history": [h(CRASH)] * 3, "crash_loop": {"mark": 2}})), 1)
+                                                              h("RELEASED by hand", False), h("lease expired")]}, case_context().sleeps)), 3)
+        self.assertEqual(len(A.red_crash_streak({"history": [h(CRASH), h("GAVE UP: no repro"), h(CRASH)]}, case_context().sleeps)), 1)
+        self.assertEqual(len(A.red_crash_streak({"history": [h(CRASH), h("fix abc refuted by #3", False), h(CRASH)]}, case_context().sleeps)), 1)
+        self.assertEqual(len(A.red_crash_streak({"history": [h(CRASH)] * 3, "crash_loop": {"mark": 2}}, case_context().sleeps)), 1)
         self.assertEqual(len(A.red_crash_streak({"history": [h("TIMED OUT after 180 min"),
                                                               h("STOPPED: the red's lease was lost (expired)"),
-                                                              h("NOT STARTED: exit 1 with no verdict")]})), 3)
+                                                              h("NOT STARTED: exit 1 with no verdict")]}, case_context().sleeps)), 3)
 
 
 class BreakerTest(CrashLoopBase):
@@ -215,7 +215,7 @@ class BlockTextTest(CrashLoopBase):
         it = self.st.item("red", it["id"])
         if it["state"] != "leased":
             it = A.red_move(self.st, it, "leased", "taken again")
-        A.red_lease_ended(self.st, it, self.st.get(A.red_lease(key)), None, self.t[0], link_reads=case_context().caches.link_reads, runs=case_context().runs, inbox=case_context().inbox)
+        A.red_lease_ended(self.st, it, self.st.get(A.red_lease(key)), None, self.t[0], link_reads=case_context().caches.link_reads, runs=case_context().runs, inbox=case_context().inbox, sleeps=case_context().sleeps)
         return self.st.item("red", it["id"])
 
     def test_the_owner_block_names_the_owners_log_and_each_launchs_reason(self):
@@ -254,7 +254,7 @@ class LaunchFailedTest(CrashLoopBase):
             it = self.st.item("red", it["id"])
             if it["state"] != "leased":
                 it = A.red_move(self.st, it, "leased", "taken again")
-            A.red_lease_ended(self.st, it, self.st.get(A.red_lease(key)), None, self.t[0], link_reads=case_context().caches.link_reads, runs=case_context().runs, inbox=case_context().inbox)
+            A.red_lease_ended(self.st, it, self.st.get(A.red_lease(key)), None, self.t[0], link_reads=case_context().caches.link_reads, runs=case_context().runs, inbox=case_context().inbox, sleeps=case_context().sleeps)
             it = self.st.item("red", it["id"])
         self.assertEqual(it["state"], "blocked-external")
         text = A.red_block_of(it, self.st)["text"]
@@ -298,7 +298,7 @@ class DecisionTest(CrashLoopBase):
         self.assertIn("WAITING ON YOU: change the threshold or accept the flip", blk["text"])
         self.assertIn(f"agentctl decide {it['data']['key']} ", blk["text"])
         self.assertIsNone(A.block_invalid(self.st, it, blk["meta"], self.t[0]), "a test red may hold THIS block")
-        self.assertEqual(A.red_crash_streak(it["data"]), [], "never a crash")
+        self.assertEqual(A.red_crash_streak(it["data"], case_context().sleeps), [], "never a crash")
         self.assertNotIn("crash_loop", it["data"])
         self.assertEqual(A.red_unheld(self.st, self.t[0], runs=case_context().runs, link_reads=case_context().caches.link_reads), [])
 
@@ -418,10 +418,10 @@ class HostSleepTest(CrashLoopBase):
     def test_a_lease_that_lapsed_over_a_host_sleep_is_no_launch_a_lapse_awake_is(self):
         slept = {"dispatched": True, "outcome": "lease expired", "at": "2026-11-01T02:20:21Z"}
         awake = {"dispatched": True, "outcome": "lease expired", "at": "2026-11-01T01:23:00Z"}
-        self.assertEqual(len(A.red_crash_streak({"history": [slept, slept, slept]})), 0)
-        self.assertEqual(len(A.red_crash_streak({"history": [awake, slept, awake]})), 2)
+        self.assertEqual(len(A.red_crash_streak({"history": [slept, slept, slept]}, case_context().sleeps)), 0)
+        self.assertEqual(len(A.red_crash_streak({"history": [awake, slept, awake]}, case_context().sleeps)), 2)
         crash = {"dispatched": True, "outcome": CRASH, "at": "2026-11-01T02:20:21Z"}
-        self.assertEqual(len(A.red_crash_streak({"history": [crash]})), 1, "only a lapse is excused, never a crash")
+        self.assertEqual(len(A.red_crash_streak({"history": [crash]}, case_context().sleeps)), 1, "only a lapse is excused, never a crash")
 
     def test_the_wrappers_hold_a_no_idle_sleep_assertion_for_their_life(self):
         out = os.path.join(self.tmp.name, "caff.argv")
@@ -454,7 +454,7 @@ class OneEndOneAttemptTest(CrashLoopBase):
     def step(self, it):
         return A.red_step(self.st, self.st.item("red", it["id"]), None, None, {}, None, "pawelkrupinski/movies",
                           self.t[0], clock=case_context().clock, inbox=case_context().inbox, link_reads=case_context().caches.link_reads,
-                                  retired=case_context().caches.retired, runs=case_context().runs)
+                                  retired=case_context().caches.retired, runs=case_context().runs, sleeps=case_context().sleeps)
 
     def test_an_ended_lease_is_read_once_never_at_every_tick(self):
         it = A.red_offer(self.st, self.red(tier="infra"), "red: offered")
@@ -524,7 +524,7 @@ class UsageLimitTest(CrashLoopBase):
         self.assertEqual(it["data"]["attempts"], 0)
         self.assertEqual(it["data"]["dispatch_after"], 1_800_000_000.0 + 2 * 3600)
         self.assertTrue(it["data"]["history"][-1]["outcome"].startswith("LIMITED: "), it["data"]["history"][-1])
-        self.assertEqual(len(A.red_crash_streak(it["data"])), 0)
+        self.assertEqual(len(A.red_crash_streak(it["data"], case_context().sleeps)), 0)
 
     def test_a_fixers_verdict_naming_a_rate_limit_is_kept(self):
         """86a4eda7 read the limit in any outcome or notes: a fixer's `DIAGNOSED: TMDB rate limit exceeded ...` (an
@@ -537,8 +537,8 @@ class UsageLimitTest(CrashLoopBase):
             self.assertIsNone(A.red_end_outcome(h, {"released_at": 1_800_000_000.0}, {"acquired_at": 1_799_990_000.0},
                                                 1_800_000_000.0), h)
             self.assertEqual(h["outcome"], before)
-            self.assertFalse(A.launch_neutral(h), h)
+            self.assertFalse(A.launch_neutral(h, case_context().sleeps), h)
 
     def test_an_older_history_of_limit_launches_is_no_streak(self):
         h = {"outcome": f"NOT STARTED: {CRASH} (session e34ac4f8: blocked)", "notes": LIMIT, "dispatched": True}
-        self.assertEqual(A.red_crash_streak({"history": [h] * 3}), [])
+        self.assertEqual(A.red_crash_streak({"history": [h] * 3}, case_context().sleeps), [])

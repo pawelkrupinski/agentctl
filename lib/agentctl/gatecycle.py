@@ -9,7 +9,7 @@ from agentctl.redtickrun import red_tick_bounded
 from agentctl.ciruns import CiRuns
 from agentctl.machine import MachineProbe
 from agentctl.clock import Clock
-from agentctl.ports import InboxSink
+from agentctl.ports import InboxSink, SleepSource
 from agentctl.branches import settle_and_route_branch_reds
 from agentctl.gatesnapshot import gate_snapshot
 
@@ -17,7 +17,7 @@ from agentctl.gatesnapshot import gate_snapshot
 def gate_publish_cycle(repo: str, store: Any, registry: ConditionRegistry, *, clock: Clock, runs: CiRuns, ran_at: dict[str, float],
                        flow_bounds: dict[Any, Any], retired: dict[Any, Any], missing_row_said: set[str],
                        never_green_at: dict[Any, Any], bounded: dict[str, Any], machine: MachineProbe, inbox: InboxSink,
-                       blocker: dict[str, Any], link_reads: dict[Any, Any], lander_landed_at: dict[Any, Any],
+                       blocker: dict[str, Any], link_reads: dict[Any, Any], sleeps: SleepSource, lander_landed_at: dict[Any, Any],
                        main_fetched: dict[Any, Any], trailer_fixes: dict[Any, Any]) -> None:
     """One publish: the gate read once, the red tick on that snapshot, the summary line published, the branch reds
     settled and routed."""
@@ -28,7 +28,7 @@ def gate_publish_cycle(repo: str, store: Any, registry: ConditionRegistry, *, cl
         # (never NOBODY)
         red_tick_bounded(repo, store, registry, snap, clock=clock, runs=runs, ran_at=ran_at, retired=retired,
                          missing_row_said=missing_row_said, never_green_at=never_green_at, bounded=bounded, machine=machine,
-                         inbox=inbox, blocker=blocker, link_reads=link_reads, lander_landed_at=lander_landed_at,
+                         inbox=inbox, blocker=blocker, link_reads=link_reads, sleeps=sleeps, lander_landed_at=lander_landed_at,
                          main_fetched=main_fetched, trailer_fixes=trailer_fixes)
         publish_gate_line(o_r, snap, repo, store, clock=clock, retired=retired, missing_row_said=missing_row_said,
                           never_green_at=never_green_at, runs=runs)

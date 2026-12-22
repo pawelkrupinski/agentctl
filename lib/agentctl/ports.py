@@ -226,6 +226,12 @@ class InboxSink(Protocol):
     def opening(self) -> AbstractContextManager[None]: ...
 
 
+class SleepSource(Protocol):
+    """The host's recent sleeps (hostsleep.SleepLog, the process's one, on its Context; a test's fixed list)."""
+
+    def intervals(self) -> list[tuple[float, float]]: ...
+
+
 class CheckoutRepo(Protocol):
     """A working checkout as binfollow asks of it (gitrepo.SubprocessGitRepo / InMemoryGitRepo): the commit graph (the subset
     of GitRepo it reads), the branch it is on, whether it is safe to move, the remote's main, and the one move it ever

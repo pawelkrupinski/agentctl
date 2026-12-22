@@ -389,7 +389,7 @@ class UntilGreenTest(RedBase):
                 main_fetched=case_context().caches.main_fetched,
                 missing_row_said=case_context().caches.missing_row_said,
                 never_green_at=case_context().caches.never_green_at, retired=case_context().caches.retired,
-                runs=case_context().runs, trailer_fixes=case_context().caches.trailer_fixes)
+                runs=case_context().runs, trailer_fixes=case_context().caches.trailer_fixes, sleeps=case_context().sleeps)
 
     def test_the_block_lapses_when_the_probe_workflow_goes_green_and_the_red_is_verified(self):
         self.tick(self.snap("failure"))

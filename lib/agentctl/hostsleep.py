@@ -12,6 +12,7 @@ from agentctl.timefmt import iso_epoch
 from agentctl.govknobs import knob_awake_pid, knob_caffeinate, knob_sleep_log, knob_sleep_min
 from agentctl.core import spawn_detached
 from agentctl.owners import OWNER_TTL
+from agentctl.ports import SleepSource
 
 
 # THE HOST SLEEPING IS NO CRASH (2026-11-01, core/movies main #2046 `fixer-crash-loop`: both family owners' wrappers froze
@@ -25,7 +26,7 @@ from agentctl.owners import OWNER_TTL
 LEASE_LAPSE = re.compile(r"(lease expired|ORPHANED|STOPPED: the (red's|owner's) (heartbeat )?lease was lost)")
 
 
-_SLEEP_CACHE: list[tuple[float, list[tuple[float, float]]]] = [(0.0, [])]
+SLEEP_LOG_KEPT = 60  # s the process keeps the sleep log it read (SleepLog)
 
 
 def keep_awake(pid: int | None = None) -> "subprocess.Popen[Any] | None":
@@ -55,14 +56,8 @@ def _sleep_log_text() -> Any:
         return ""
 
 
-def sleep_intervals() -> list[tuple[float, float]]:
-    """[(start, end)] epoch seconds of the host's recent sleeps, from `pmset -g log` (or $AGENTCTL_SLEEP_LOG, a file in
-    its format). [] when unreadable. Cached for a minute."""
-    now = epoch_now()
-    cached_at, cached = _SLEEP_CACHE[0]
-    if now - cached_at < 60 and not knob_sleep_log():
-        return cached
-    text = _sleep_log_text()
+def sleep_intervals(text: str) -> list[tuple[float, float]]:
+    """[(start, end)] epoch seconds of the host's sleeps in `pmset -g log`'s text."""
     out: list[tuple[float, float]] = []
     start: float | None = None
     for m in re.finditer(r"^(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d [+-]\d{4}) (Sleep|Wake|DarkWake)\b", text, re.M):
@@ -75,18 +70,36 @@ def sleep_intervals() -> list[tuple[float, float]]:
         elif start is not None:
             out.append((start, at))
             start = None
-    if not knob_sleep_log():
-        _SLEEP_CACHE[0] = (now, out)
     return out
 
 
-def host_slept(end, window):
+class SleepLog:
+    """THE HOST'S RECENT SLEEPS, read from `pmset -g log` (or $AGENTCTL_SLEEP_LOG, a file in its format, read every time)
+    and kept SLEEP_LOG_KEPT s: the read takes ~3.9 s (16.7 MB of log, three runs on the laptop, 2026-12-22) and the
+    processor ticks every 5 s, so the process keeps ONE SleepLog -- made at the composition root (Caches.sleep_log) and
+    passed down -- not a module-level memo."""
+
+    def __init__(self) -> None:
+        self.read_at: float = 0.0
+        self.kept: list[tuple[float, float]] = []
+
+    def intervals(self) -> list[tuple[float, float]]:
+        """[(start, end)] of the host's recent sleeps; [] when unreadable."""
+        now = epoch_now()
+        if knob_sleep_log():
+            return sleep_intervals(_sleep_log_text())
+        if now - self.read_at >= SLEEP_LOG_KEPT:
+            self.read_at, self.kept = now, sleep_intervals(_sleep_log_text())
+        return self.kept
+
+
+def host_slept(end: float, window: float, sleeps: SleepSource) -> float:
     """Seconds the host slept in [end - window, end] (end: epoch seconds)."""
     lo = end - window
-    return sum(max(0.0, min(b, end) - max(a, lo)) for a, b in sleep_intervals())
+    return sum(max(0.0, min(b, end) - max(a, lo)) for a, b in sleeps.intervals())
 
 
-def lapse_in_sleep(h):
+def lapse_in_sleep(h: dict[str, Any], sleeps: SleepSource) -> bool:
     """True for a launch whose lease merely lapsed (no work seen) while the host slept: not a crash."""
     o = str(h.get("outcome") or "")
     if not LEASE_LAPSE.search(o):
@@ -94,4 +107,4 @@ def lapse_in_sleep(h):
     end = iso_epoch(h.get("at"))
     if end is None:
         return False
-    return host_slept(end, OWNER_TTL + 300) >= knob_sleep_min()
+    return host_slept(end, OWNER_TTL + 300, sleeps) >= knob_sleep_min()

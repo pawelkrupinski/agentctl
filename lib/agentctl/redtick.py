@@ -12,7 +12,7 @@ from agentctl.redtickopen import tick_open_reds
 from agentctl.redtickstep import renew_and_reap, step_red
 from agentctl.redenforce import red_enforce
 from agentctl.redrekey import red_merge_rekeyed
-from agentctl.ports import CheckRegistry, InboxSink, RedStore, RunsReader, Snapshot, TimeSource
+from agentctl.ports import CheckRegistry, InboxSink, RedStore, RunsReader, SleepSource, Snapshot, TimeSource
 
 
 # -- the tick's red step (the processor; ci-why never acts)
@@ -23,7 +23,7 @@ def red_tick(store: RedStore, o_r: str, repo: str | None, snap: Snapshot | None,
              facts: dict[str, Any] | None = None, sync: bool = False, early: dict[str, Any] | None = None, *, registry: CheckRegistry,
              blocker: dict[str, Any], clock: TimeSource, inbox: InboxSink, lander_landed_at: dict[Any, Any], link_reads: dict[Any, Any],
              main_fetched: dict[Any, Any], missing_row_said: set[str], never_green_at: dict[Any, Any], retired: dict[Any, Any],
-             runs: RunsReader, trailer_fixes: dict[Any, Any], rerunner: Any = None) -> list[str]:
+             runs: RunsReader, sleeps: SleepSource, trailer_fixes: dict[Any, Any], rerunner: Any = None) -> list[str]:
     """One level-triggered pass: observe (unless the gate is unread: nothing opens or clears on an unknown; early reds
     too, redearly.py), each red one step (per item, inside try: one bad item never stops the tick), the claims renewed, the dispatcher. Returns what it
     did. registry: the process's ConditionRegistry (a block's probe re-run by its kind)."""
@@ -40,10 +40,10 @@ def red_tick(store: RedStore, o_r: str, repo: str | None, snap: Snapshot | None,
     acts += tick_standing(store, o_r, repo, t, registry, primary, snap, clock=clock, inbox=inbox, never_green_at=never_green_at, runs=runs)
     for key, it in list(active.items()):
         acts += step_red(store, o_r, repo, snap, facts, key, it, obs, untracked, t, clock=clock, inbox=inbox, link_reads=link_reads,
-                         never_green_at=never_green_at, retired=retired, runs=runs)
+                         never_green_at=never_green_at, retired=retired, runs=runs, sleeps=sleeps)
     if primary:  # WAITING ON YOU: each red on the owner told once, then reminded (ask.py)
         acts += tick_stage("the owner's reminders failed", lambda: red_owner_reminders(store, t), [])
-        acts += tick_stage("the invariant pass failed", lambda: red_enforce(store, facts, t, link_reads=link_reads, runs=runs, inbox=inbox), [])
+        acts += tick_stage("the invariant pass failed", lambda: red_enforce(store, facts, t, link_reads=link_reads, runs=runs, inbox=inbox, sleeps=sleeps), [])
     if sync or dispatch:  # the sync's half on the same store (claims renewed; with dispatch its dispatcher): the tests'
         # one-process stand-in for the two hosts. In production the laptop's sync runs these (sync_steps)
         acts += tick_stage("renewing the claims failed", lambda: renew_and_reap(store, t, inbox=inbox), [])

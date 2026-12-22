@@ -1291,7 +1291,7 @@ class Sim:
             it = st.item("red", it["id"])
             if it["state"] != "leased":
                 it = A.red_move(st, it, "leased", "taken again")
-            A.red_lease_ended(st, it, st.get(A.red_lease(key)), None, self.clock[0], link_reads=case_context().caches.link_reads, runs=case_context().runs, inbox=case_context().inbox)
+            A.red_lease_ended(st, it, st.get(A.red_lease(key)), None, self.clock[0], link_reads=case_context().caches.link_reads, runs=case_context().runs, inbox=case_context().inbox, sleeps=case_context().sleeps)
 
     def check_launch_deaths(self):
         """L. IL: the launches of a red all died at launch of one cause: the red waits blocked (on the vault's lease for an
@@ -1316,14 +1316,14 @@ class Sim:
 
     def crash_loop_check(self):
         """The registry's probe_fixer_crash_loop, its store and code bound (the simulation's code never changes)."""
-        return functools.partial(A.probe_fixer_crash_loop, store=A.process_store(), code=lambda: "sim-code")
+        return functools.partial(A.probe_fixer_crash_loop, store=A.process_store(), code=lambda: "sim-code", sleeps=case_context().sleeps)
 
     def crash_loop_tick(self):
         """The server tick's crash-loop step, each crash-looping red's block lifted on its schedule, the red dispatcher's
         real offer check (offerdispatch.offer_waits_why) asked for each of its offers -- a launch it lets through dies --,
         the open CRASH_LOOP conditions re-probed; then IN and IQ."""
         st, check = A.process_store(), self.crash_loop_check()
-        A.crash_loop_step(st, check, inbox=case_context().inbox)
+        A.crash_loop_step(st, check, inbox=case_context().inbox, sleeps=case_context().sleeps)
         for key, x in self.crash_loops.items():
             it = st.item("red", key)
             if it["state"] == "blocked-external" and x["lifts"] and self.tick - x["since"] >= x["lift_every"]:
@@ -1356,7 +1356,7 @@ class Sim:
         it = st.item("red", key)
         if it["state"] != "leased":
             it = A.red_move(st, it, "leased", "taken again")
-        A.red_lease_ended(st, it, st.get(A.red_lease(key)), None, self.clock[0], link_reads=case_context().caches.link_reads, runs=case_context().runs, inbox=case_context().inbox)
+        A.red_lease_ended(st, it, st.get(A.red_lease(key)), None, self.clock[0], link_reads=case_context().caches.link_reads, runs=case_context().runs, inbox=case_context().inbox, sleeps=case_context().sleeps)
 
     def check_crash_loops(self, st):
         """IQ: every CRASH_LOOP condition is the owner's at once (an owner-only route: its inbox entry is his ask), or

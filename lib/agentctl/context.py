@@ -10,6 +10,7 @@ from agentctl.clock import Clock
 from agentctl.procrunner import ProcessRunner
 from agentctl.inboxentry import InboxWriter
 from agentctl.machine import MachineProbe
+from agentctl.hostsleep import SleepLog
 
 
 @dataclass(frozen=True)
@@ -18,10 +19,12 @@ class Context:
     runs and jobs (what it read is kept for the process: every reader in a tick or a command sees one listing); clock,
     the process's clock, runner, its process runner (the ones clock.wire_clock and procrunner.wire_runner wire for
     the readers no context reaches yet), and inbox, its inbox writer (no locator: every writer takes it), machine,
-    the machine it runs on, and caches, the process's memos (caches.py)."""
+    the machine it runs on, sleeps, the host's sleep log (read at most once a minute), and caches, the process's memos
+    (caches.py)."""
     runs: CiRuns
     clock: Clock
     runner: ProcessRunner
     inbox: InboxWriter
     machine: MachineProbe
+    sleeps: SleepLog
     caches: Caches

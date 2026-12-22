@@ -12,6 +12,7 @@ from agentctl.agewords import fmt_age
 from agentctl.paths import tilde
 from agentctl.redrecord import red_what
 from agentctl.hostsleep import lapse_in_sleep
+from agentctl.ports import SleepSource
 from agentctl.redoffer import red_offer
 from agentctl.redcrashoutcome import RED_CRASH_NEUTRAL, RED_CRASH_OUTCOME
 from agentctl.redharness import red_harness_block, red_harness_issue
@@ -20,7 +21,7 @@ from agentctl.verdict import landed_sha, not_started_words
 from agentctl.ports import Item, RedStore
 
 
-def red_crash_streak(d: dict[str, Any]) -> list[dict[str, Any]]:
+def red_crash_streak(d: dict[str, Any], sleeps: SleepSource) -> list[dict[str, Any]]:
     """The newest fixer launches (newest first) since the red's last crash-loop step that ended with no result -- up to
     the first launch (or fix) with one. A lease lapse while the host slept is no launch (host_slept), nor one that ended
     on the account's spent usage limit (claude_limit: an outside wait, never the harness)."""
@@ -28,7 +29,7 @@ def red_crash_streak(d: dict[str, Any]) -> list[dict[str, Any]]:
     out: list[dict[str, Any]] = []
     for h in reversed(hist[int((d.get("crash_loop") or {}).get("mark") or 0):]):
         o = str(h.get("outcome") or "")
-        if launch_neutral(h):
+        if launch_neutral(h, sleeps):
             continue
         if not h.get("dispatched") or not RED_CRASH_OUTCOME.match(o):
             break
@@ -36,11 +37,11 @@ def red_crash_streak(d: dict[str, Any]) -> list[dict[str, Any]]:
     return out
 
 
-def landed_streak(d: dict[str, Any]) -> list[dict[str, Any]]:
+def landed_streak(d: dict[str, Any], sleeps: SleepSource) -> list[dict[str, Any]]:
     """The newest fixers (newest first) since the red's last crash-loop step that all ended LANDED with ONE sha: the red is
     still here, so the next fixer would say it again. What is no fixer's end (its fix set aside, a limit) is passed over."""
     since = (d.get("history") or [])[int((d.get("crash_loop") or {}).get("mark") or 0):]
-    ends = [h for h in reversed(since) if h.get("dispatched") and not launch_neutral(h)]
+    ends = [h for h in reversed(since) if h.get("dispatched") and not launch_neutral(h, sleeps)]
     newest = _landed_short(ends[0]) if ends else ""
     return list(takewhile(lambda h: bool(newest) and _landed_short(h) == newest, ends))
 
@@ -183,9 +184,9 @@ def red_landed_loop(store: RedStore, it: dict[str, Any], upd: dict[str, Any], st
     return [f"landed loop on {what}: filed as agentctl issue {issue}"]
 
 
-def launch_neutral(h: dict[str, Any]) -> bool:
+def launch_neutral(h: dict[str, Any], sleeps: SleepSource) -> bool:
     """True for a history entry that is no launch for the crash streak: a neutral end (a release by hand, a stopped
     wrapper, LIMITED), a launch on claude's spent usage limit, or a lease lapse while the host slept."""
     o = str(h.get("outcome") or "")
     return bool(RED_CRASH_NEUTRAL.match(o) or launch_limit(o, h.get("notes"))
-                or (h.get("dispatched") and lapse_in_sleep(h)))
+                or (h.get("dispatched") and lapse_in_sleep(h, sleeps)))

@@ -25,7 +25,7 @@ def main(argv: list[str] | None = None, clock: Clock | None = None, runner: Proc
     ctx = wire_process(clock, runner or ProcessRunner(), store)
     inputs = InvariantInputs(clock, store, ctx.machine, ctx.runs, ctx.caches.tick_facts, ctx.caches.landed_looked,
                              ctx.caches.link_reads, ctx.caches.production, ctx.caches.identity_known, ctx.inbox)
-    registry = condition_registry(clock, store, ctx.machine, ctx.runs, inputs)
+    registry = condition_registry(clock, store, ctx.machine, ctx.runs, inputs, ctx.sleeps)
     if args == ["--selftest"]:
         return selftest(clock, ctx.runs, main)
     a = parser().parse_args(argv)

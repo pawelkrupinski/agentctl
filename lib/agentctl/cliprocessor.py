@@ -23,7 +23,7 @@ def host_processor(clock: Clock, store: Any, registry: ConditionRegistry, ctx: C
                 repo, clock, store, registry, once, service, batch_said=caches.batch_said, behind_said=caches.behind_said,
                 blocker=caches.status.blocker, bounded=caches.bounded, code_restart=caches.code_restart, detached=ctx.runner.detached,
                 flow_bounds=caches.flow_bounds, identity_known=caches.identity_known, inbox=ctx.inbox, kept_known=caches.kept_known,
-                lander_landed_at=caches.lander_landed_at, landed_looked=caches.landed_looked, link_reads=caches.link_reads,
+                lander_landed_at=caches.lander_landed_at, landed_looked=caches.landed_looked, link_reads=caches.link_reads, sleeps=ctx.sleeps,
                 machine=ctx.machine, main_fetched=caches.main_fetched, missing_row_said=caches.missing_row_said,
                 never_green_at=caches.never_green_at, others_said=caches.others_said, overlap_known=caches.overlap_known,
                 policy_said=caches.policy_said, production=caches.production, ran_at=caches.ran_at, retired=caches.retired,

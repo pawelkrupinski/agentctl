@@ -3,7 +3,7 @@
 
 from typing import Any
 from agentctl.statemachines import is_terminal
-from agentctl.ports import InboxSink, RunsReader, TimeSource
+from agentctl.ports import InboxSink, RunsReader, SleepSource, TimeSource
 from agentctl.redrecord import lease_is_live, red_lease, red_what
 from agentctl.leases import red_block_of
 from agentctl.redworkflowname import red_workflow_named
@@ -17,8 +17,9 @@ class RedStepItem:
     every state shares (cleared, fix-pending). The stages of redstep read it; `reread` takes the stored item again."""
 
     def __init__(self, store: Any, it: Any, obs: Any, snap: Any, facts: Any, repo: Any, o_r: Any, t: Any, *, clock: TimeSource, inbox: InboxSink,
-                 link_reads: dict[Any, Any], retired: dict[Any, Any], runs: RunsReader) -> None:
+                 link_reads: dict[Any, Any], retired: dict[Any, Any], runs: RunsReader, sleeps: SleepSource) -> None:
         self.clock, self.inbox, self.link_reads, self.retired, self.runs = clock, inbox, link_reads, retired, runs
+        self.sleeps = sleeps
         self.store, self.obs, self.snap, self.facts, self.repo, self.o_r, self.t = store, obs, snap, facts, repo, o_r, t
         it = store.item("red", it["id"])
         if not is_terminal("red", it["state"]):

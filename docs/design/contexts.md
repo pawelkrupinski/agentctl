@@ -41,6 +41,12 @@ machine)`), the condition probes (`partial(probe_disk_free, machine=)`) and the 
 unpacks `ctx.machine` where it calls a reader (the land, batch and queue checks' `check_slot`, the watchdog's
 READS_MACHINE invariants, the upkeep step, `red status`).
 
+`sleeps: SleepLog` (2026-12-22, lib/agentctl/hostsleep.py) is the host's sleep log, read from `pmset -g log` at most once
+per SLEEP_LOG_KEPT (60 s): the read takes ~3.9 s (16.7 MB, measured 2026-12-22) against the processor's 5 s tick, so the
+cross-tick memo is real and is OWNED -- one SleepLog cli builds with the context (a test's case_context its own) -- not the
+module-level `_SLEEP_CACHE` it replaced. Its readers (the crash-loop breaker's lease lapses: redcrash, crashloop, the
+lease-end ladder) take it as `sleeps: ports.SleepSource`, passed down the red tick and the condition probe like `link_reads`.
+
 `caches: Caches` (2026-11-28, lib/agentctl/caches.py) is where the process's memos are OWNED: one dict per concept, built
 by cli with the context and by a test with its own, so no module keeps a mutable `process_cache` of its own and no test
 sees another's memo. A function holding `ctx` unpacks `ctx.caches.<memo>` and hands the one dict on as a parameter to the
@@ -117,7 +123,7 @@ Left, with the decision each takes when its callers are visited:
 | `onmain._fetched`, `_api_seen` | a clock and a fetch's "when": the commit-graph reader object (`gitrepo.GitRepo`'s sibling, built once by cli), which owns the clone's fetch throttle |
 | `generated._generated_slugs`, `forge._workflow_names`, `repos._red_repos_cache`, `redrepos._families_cache`, `configfile` memos | config the process reads once (a repo's slug, the repos file, the config files, keyed by mtime): the honest home is a `Config` / repo-table reader object built once at cli; callers take it when visited. Not a pure memo: the file changes under the process (mtime key) and dropping the memo repeats the "unreadable" line on every call |
 | `allowedpaths._skipped_paths`, `laptoprole._laptop_role_seen`, `redepisode.episode_unread` | a "said once" / a result read back: `Caches` fields, once the call tree (`gate_red_units`, `queue_facts`: 18 test call sites, 40+ callers) takes the parameter |
-| `gov._gov_alive`, `hostsleep._SLEEP_CACHE` | a clock-bound probe of the machine (a pid's start time, `pmset`): `MachineProbe`'s |
+| `gov._gov_alive` | a clock-bound probe of the machine (a pid's start time): `MachineProbe`'s (`hostsleep._SLEEP_CACHE` went to the Context's `sleeps` instead, 2026-12-22: `machine` does not reach the red tick's lease ladder either) |
 | `clones._clone_lock_depth`, `leases._held_leases` | a guard (a thread's re-entrancy depth) and a registry of the leases a process holds: `lock_beat`'s three callers (the land watcher, the governor's wait, the remote check's beat) hold no list; the lease's creator passes it when they take it |
 
 The store, the condition registry and an explicit `clock` stay their own parameters where they are already passed

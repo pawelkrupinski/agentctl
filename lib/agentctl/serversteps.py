@@ -6,7 +6,7 @@ from agentctl.conditionregistry import ConditionRegistry
 from agentctl.clock import Clock
 from agentctl.ciruns import CiRuns
 from agentctl.machine import MachineProbe
-from agentctl.ports import InboxSink
+from agentctl.ports import InboxSink, SleepSource
 from agentctl.servergatesteps import gate_steps
 from agentctl.serverreportsteps import report_steps
 from agentctl.serverchangesteps import change_steps
@@ -18,7 +18,7 @@ def server_steps(repo: str, d: str, shared: Callable[[Callable[[], Any]], Callab
                  clock: Clock, store: Any, registry: ConditionRegistry, *, batch_said: dict[str, Any], behind_said: dict[Any, Any],
                  blocker: dict[str, Any], bounded: dict[str, Any], detached: list[Any], flow_bounds: dict[Any, Any],
                  identity_known: dict[Any, Any], inbox: InboxSink, kept_known: dict[Any, Any], lander_landed_at: dict[Any, Any],
-                 landed_looked: dict[str, float], link_reads: dict[Any, Any], machine: MachineProbe, main_fetched: dict[Any, Any],
+                 landed_looked: dict[str, float], link_reads: dict[Any, Any], sleeps: SleepSource, machine: MachineProbe, main_fetched: dict[Any, Any],
                  missing_row_said: set[str], never_green_at: dict[Any, Any], others_said: dict[Any, Any],
                  overlap_known: dict[Any, Any], policy_said: dict[Any, Any], production: dict[str, bool],
                  ran_at: dict[str, float], retired: dict[Any, Any], runs: CiRuns, tick_facts: dict[str, Any],
@@ -36,8 +36,8 @@ def server_steps(repo: str, d: str, shared: Callable[[Callable[[], Any]], Callab
                          runs=runs, tick_facts=tick_facts, inbox=inbox),
             *lease_steps(d, clock, store, zombies_seen, detached),
             *gate_steps(repo, store, registry, clock, blocker=blocker, bounded=bounded, flow_bounds=flow_bounds, inbox=inbox,
-                        lander_landed_at=lander_landed_at, link_reads=link_reads, machine=machine, main_fetched=main_fetched,
+                        lander_landed_at=lander_landed_at, link_reads=link_reads, sleeps=sleeps, machine=machine, main_fetched=main_fetched,
                         missing_row_said=missing_row_said, never_green_at=never_green_at, others_said=others_said, ran_at=ran_at,
                         retired=retired, runs=runs, trailer_fixes=trailer_fixes),
-            *event_steps(repo, d, clock, store, registry, inbox=inbox),
+            *event_steps(repo, d, clock, store, registry, inbox=inbox, sleeps=sleeps),
             *report_steps(repo, d, shared, clock, store, inbox=inbox))

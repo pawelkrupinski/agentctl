@@ -7,7 +7,7 @@ from agentctl.conditionregistry import ConditionRegistry
 from agentctl.clock import Clock
 from agentctl.ciruns import CiRuns
 from agentctl.machine import MachineProbe
-from agentctl.ports import InboxSink
+from agentctl.ports import InboxSink, SleepSource
 from agentctl.recovery import maybe_recovery_tick
 from agentctl.redtickrun import maybe_red_tick
 from agentctl.gatepublish import maybe_publish_gate
@@ -30,20 +30,20 @@ def track_red_time(st, red, now_=None):
 
 
 def gate_steps(repo: str, store: Any, registry: ConditionRegistry, clock: Clock, *, blocker: dict[str, Any], bounded: dict[str, Any],
-               flow_bounds: dict[Any, Any], inbox: InboxSink, lander_landed_at: dict[Any, Any], link_reads: dict[Any, Any],
+               flow_bounds: dict[Any, Any], inbox: InboxSink, lander_landed_at: dict[Any, Any], link_reads: dict[Any, Any], sleeps: SleepSource,
                machine: MachineProbe, main_fetched: dict[Any, Any], missing_row_said: set[str], never_green_at: dict[Any, Any],
                others_said: dict[Any, Any], ran_at: dict[str, float], retired: dict[Any, Any], runs: CiRuns,
                trailer_fixes: dict[Any, Any]) -> Sequence[tuple[str, Callable[[], Any]]]:
     """The tick's steps over the gate: its summary, the red-time gauge, the red tick and the recovery registry."""
     return (("gate summary", lambda: maybe_publish_gate(
-                repo, store, registry, blocker=blocker, inbox=inbox, link_reads=link_reads, lander_landed_at=lander_landed_at,
+                repo, store, registry, blocker=blocker, inbox=inbox, link_reads=link_reads, sleeps=sleeps, lander_landed_at=lander_landed_at,
                 main_fetched=main_fetched, trailer_fixes=trailer_fixes, clock=clock, runs=runs, machine=machine, bounded=bounded,
                 ran_at=ran_at, flow_bounds=flow_bounds, retired=retired, missing_row_said=missing_row_said,
                 never_green_at=never_green_at)),
             ("red time", lambda: track_red_time(store, gate_is_red_now())),
             ("red tick", lambda: maybe_red_tick(
                 repo, store, registry, blocker=blocker, bounded=bounded, clock=clock, inbox=inbox, lander_landed_at=lander_landed_at,
-                link_reads=link_reads, machine=machine, main_fetched=main_fetched, missing_row_said=missing_row_said,
+                link_reads=link_reads, sleeps=sleeps, machine=machine, main_fetched=main_fetched, missing_row_said=missing_row_said,
                 never_green_at=never_green_at, others_said=others_said, ran_at=ran_at, retired=retired, runs=runs,
                 trailer_fixes=trailer_fixes)),
             ("recovery", lambda: maybe_recovery_tick(store, registry, clock.time(), ran_at, inbox=inbox)))
