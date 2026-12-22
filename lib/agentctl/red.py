@@ -135,7 +135,7 @@ def decided_revert(d: dict[str, Any], t: float) -> str | None:
     return m.group(1) if age >= knob_red_decided_revert_max() else None
 
 
-def red_tier(d: dict[str, Any], culprit: Any, t: float) -> str:
+def red_tier(d: dict[str, Any], culprit: object, t: float) -> str:
     return red_decided_tier(d, t) or ("infra" if red_wants_infra_tier(d) else red_ladder_tier(d, culprit))
 
 
@@ -188,8 +188,8 @@ def red_refs(d: dict[str, Any]) -> dict[str, Any]:
     return {"key": d.get("key"), "run": (d.get("last_run") or {}).get("number"), "workflow": d.get("workflow")}
 
 
-def red_event(it: Item, text: str, **kw: Any) -> dict[str, Any]:
-    ev = {"text": text, "refs": red_refs(it["data"])}
+def red_event(it: Item, text: str, **kw: object) -> dict[str, Any]:
+    ev: dict[str, Any] = {"text": text, "refs": red_refs(it["data"])}
     ev.update(kw)
     return ev
 
