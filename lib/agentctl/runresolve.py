@@ -5,8 +5,7 @@ from typing import Any
 from agentctl.core import attempt, print_error
 from agentctl.forge import RED_CONCLUSIONS, RUN_FIELDS, gh_json, run_id_of_number
 from agentctl.redrepos import red_gate_flows
-from agentctl.ports import Run
-from agentctl.ciruns import CiRuns
+from agentctl.ports import Run, RunsReader
 
 
 # A RUN NUMBER IS WHAT EVERY RED PRINTS (issue 20261031T085600-c1cbf8: `ci-why 2939` for red Main #2939 explained run
@@ -16,7 +15,7 @@ from agentctl.ciruns import CiRuns
 RUN_ID_MIN = 10 ** 8
 
 
-def paged_to_number(o_r: Any, wfile: str, n: Any, *, runs: Any) -> list[Run]:
+def paged_to_number(o_r: str, wfile: str, n: int | str, *, runs: RunsReader) -> list[Run]:
     """The runs of workflow file wfile on main paged to where run number n sits ([] when it is 1000+ back or newer)."""
     # listing: the newest one, then paged to where #n sits; a number further back is none of these
     newest = runs.main_runs(o_r, wfile, limit=1)
@@ -24,13 +23,14 @@ def paged_to_number(o_r: Any, wfile: str, n: Any, *, runs: Any) -> list[Run]:
     return runs.main_runs(o_r, wfile, limit=min(1000, gap + 50)) if 0 <= gap < 1000 else []
 
 
-def runs_of_number(o_r, n, *, runs):
+def runs_of_number(o_r: str, n: int | str, *, runs: RunsReader) -> list[Run]:
     """The runs on main whose run NUMBER is n, newest list first: the newest 200 on main, else each gate workflow's
     run list paged to where #n sits (a workflow's numbers count down its list)."""
     n = str(n)
-    seen, hits = set(), []
+    seen: set[Any] = set()
+    hits: list[Run] = []
 
-    def take(runs):
+    def take(runs: list[Run] | None) -> None:
         for r in runs or []:
             if str(r.get("number")) == n and r.get("databaseId") not in seen:
                 seen.add(r.get("databaseId"))
@@ -46,7 +46,7 @@ def runs_of_number(o_r, n, *, runs):
     return sorted(hits, key=lambda r: (r.get("workflowName") not in gate, r.get("conclusion") not in RED_CONCLUSIONS))
 
 
-def run_target(o_r, target, *, runs):
+def run_target(o_r: str, target: int | str, *, runs: RunsReader) -> tuple[Any, list[str]]:
     """(run id, [lines saying how it was read]) of ci-why's target: a run id, or a run NUMBER (above)."""
     t = str(target).lstrip("#")
     if int(t) >= RUN_ID_MIN:
@@ -63,7 +63,7 @@ def run_target(o_r, target, *, runs):
     return r["databaseId"], said
 
 
-def run_in_lists(o_r: str, n: Any, *, runs: CiRuns) -> Any:
+def run_in_lists(o_r: str, n: str, *, runs: RunsReader) -> tuple[str, Run] | None:
     """(workflow, run) of a known run of the repository's main a number or id names, else None."""
     known = [(name, r) for name, listed in runs.main_runs_of(o_r).lists() for r in listed]
     for key in ("number", "databaseId"):  # a run NUMBER first (the repo's convention), an id only failing that
@@ -73,7 +73,7 @@ def run_in_lists(o_r: str, n: Any, *, runs: CiRuns) -> Any:
     return None
 
 
-def run_listed_or_viewed(o_r: Any, n: Any, *, runs: Any) -> Any:
+def run_listed_or_viewed(o_r: str, n: str, *, runs: RunsReader) -> Run:
     """The run on main a number or id names: from the newest 200, else by its id, else viewed."""
     # listing: a number not in the newest 200 falls back to its run id (run_id_of_number), then says unknown
     listed = runs.recent_main(o_r, 200)
@@ -86,7 +86,7 @@ def run_listed_or_viewed(o_r: Any, n: Any, *, runs: Any) -> Any:
     return r
 
 
-def resolve_run(o_r, n, *, runs):
+def resolve_run(o_r: str, n: int | str, *, runs: RunsReader) -> tuple[str | None, Run | None]:
     """(workflow, run) of the run on main a number or id names, else (None, None)."""
     n = str(n).lstrip("#")
     known = run_in_lists(o_r, n, runs=runs)

@@ -18,7 +18,7 @@ from agentctl.causes import red_move_cause
 from agentctl.redrecord import lease_is_live, red_lease, red_names, red_what
 from agentctl.leases import lease_meta
 from agentctl.fixchange import red_change
-from agentctl.ports import InboxSink
+from agentctl.ports import InboxSink, Item, ItemStore
 
 
 # ---------------------------------------------------------------- red: every red build held by a lease, or offered
@@ -88,7 +88,7 @@ MACHINES["branch-red"] = {
 }
 
 
-def red_fix_giveup(d):
+def red_fix_giveup(d: dict[str, Any]) -> float:
     """How long red data d's fix may wait in fix-pending unproven: RED_FIX_GIVEUP; for a landed fix of a red outside
     the gate (its workflow's next run proves it) one RED_FIX_DECIDE past its verify deadline (red_verify_plan) when its
     workflow has a schedule, else RED_FIX_NEXT_RUN."""
@@ -102,7 +102,7 @@ def red_fix_giveup(d):
     return knob_red_fix_giveup()
 
 
-def red_waits_for_its_run(d):
+def red_waits_for_its_run(d: dict[str, Any]) -> bool:
     """Red data d is a red outside the gate whose fix landed: only its workflow's own next run can prove it."""
     f = d.get("fix") or {}
     return not d.get("gate") and d.get("red_kind") == "outside" and f.get("status") == "landed" and bool(f.get("sha"))
@@ -135,7 +135,7 @@ def decided_revert(d: dict[str, Any], t: float) -> str | None:
     return m.group(1) if age >= knob_red_decided_revert_max() else None
 
 
-def red_tier(d, culprit, t):
+def red_tier(d: dict[str, Any], culprit: Any, t: float) -> str:
     return red_decided_tier(d, t) or ("infra" if red_wants_infra_tier(d) else red_ladder_tier(d, culprit))
 
 
@@ -188,7 +188,7 @@ def red_refs(d: dict[str, Any]) -> dict[str, Any]:
     return {"key": d.get("key"), "run": (d.get("last_run") or {}).get("number"), "workflow": d.get("workflow")}
 
 
-def red_event(it, text, **kw):
+def red_event(it: Item, text: str, **kw: Any) -> dict[str, Any]:
     ev = {"text": text, "refs": red_refs(it["data"])}
     ev.update(kw)
     return ev
@@ -209,11 +209,11 @@ def red_move(store: Any, it: Any, to: Any, text: Any, data: Any = None, deadline
     return store.item("red", it["id"]) if v else None
 
 
-def red_offer_class(d):
+def red_offer_class(d: dict[str, Any]) -> str:
     return "flake" if d.get("red_kind") == "flake" else "gate" if d.get("gate") else "other"
 
 
-def red_picture(d):
+def red_picture(d: dict[str, Any]) -> dict[str, Any]:
     """What a taker gets: the failure, every prior attempt with its verdict, the refuted fixes, the diagnosis."""
     return {"key": d.get("key"), "workflow": d.get("workflow"), "job": d.get("job"), "jobs": d.get("jobs"),
             "kind": d.get("kind"), "line": d.get("line"), "run": d.get("last_run"), "gate": bool(d.get("gate")),
@@ -294,7 +294,7 @@ def red_close(store: Any, it: dict[str, Any], to: str, text: str, *, inbox: Inbo
     return red_move(store, it, to, text)
 
 
-def red_settled_runs(store):
+def red_settled_runs(store: ItemStore) -> dict[tuple[Any, str], Item]:
     """{(key, run id): its verified spell} for the runs red_callable_evidence settled. Such a run stays its workflow's
     newest on main for good (the workflow runs only when called): observed again, it opens no new spell, and it reads
     as verified, never "offering" (Report run timings #38 read "offering" in the status line after its FIX OK)."""

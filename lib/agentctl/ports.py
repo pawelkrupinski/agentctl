@@ -82,6 +82,8 @@ class StoreOffers(Protocol):
 
     def close_offer(self, item: str, why: str) -> None: ...
 
+    def offer_of(self, item: str) -> dict[str, Any] | None: ...
+
 
 class MetaItemStore(ItemStore, MetaRows, Protocol):
     """A store whose items and meta rows a step reads and writes (a cursor kept beside the items it scans for)."""
@@ -142,9 +144,9 @@ class LeaseListing(Protocol):
     def list(self, prefix: str) -> list[dict[str, Any]]: ...
 
 
-class RedStore(ItemStore, MetaOffers, LeaseListing, Protocol):
+class RedStore(ItemStore, MetaOffers, LeaseListing, LeaseRows, Protocol):
     """The store a red's tick, its observations and its holders read and write: items, meta rows, offers and the leases
-    under a prefix."""
+    under a prefix and by name."""
 
 
 class RunsReader(Protocol):

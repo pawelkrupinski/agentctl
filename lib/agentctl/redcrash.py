@@ -17,14 +17,15 @@ from agentctl.redcrashoutcome import RED_CRASH_NEUTRAL, RED_CRASH_OUTCOME
 from agentctl.redharness import red_harness_block, red_harness_issue
 from agentctl.redblockcauses import CRASH_LOOP_CAUSE
 from agentctl.verdict import landed_sha, not_started_words
+from agentctl.ports import Item, RedStore
 
 
-def red_crash_streak(d):
+def red_crash_streak(d: dict[str, Any]) -> list[dict[str, Any]]:
     """The newest fixer launches (newest first) since the red's last crash-loop step that ended with no result -- up to
     the first launch (or fix) with one. A lease lapse while the host slept is no launch (host_slept), nor one that ended
     on the account's spent usage limit (claude_limit: an outside wait, never the harness)."""
     hist = d.get("history") or []
-    out = []
+    out: list[dict[str, Any]] = []
     for h in reversed(hist[int((d.get("crash_loop") or {}).get("mark") or 0):]):
         o = str(h.get("outcome") or "")
         if launch_neutral(h):
@@ -84,9 +85,9 @@ def crash_cause(streak: list[dict[str, Any]]) -> str | None:
     return causes.pop() if len(causes) == 1 else None
 
 
-def red_crash_evidence(streak):
+def red_crash_evidence(streak: list[dict[str, Any]]) -> list[str]:
     """The escalation's tail: each crashed launch's outcome, then the last lines of its log."""
-    tail = []
+    tail: list[str] = []
     for h in reversed(streak):
         failed = launch_failure(h.get("outcome"))
         if failed is not None:
@@ -98,7 +99,7 @@ def red_crash_evidence(streak):
     return tail[-30:]
 
 
-def _crash_evidence(streak: Any) -> Any:
+def _crash_evidence(streak: list[dict[str, Any]]) -> str | None:
     """The first log or worktree of the streak's launches that exists on disk, else None."""
     for h in streak:
         for p in (h.get("log"), h.get("worktree")):
@@ -107,7 +108,7 @@ def _crash_evidence(streak: Any) -> Any:
     return None
 
 
-def red_crash_cmd(streak):
+def red_crash_cmd(streak: list[dict[str, Any]]) -> str:
     """The owner's look at the crashes: `red status -v`, then the newest crashed launch's log (its wrapper's stderr or its
     transcript), else its worktree -- never a `less ?`, nor a log that was never written (a launch that failed)."""
     p = _crash_evidence(streak)
@@ -116,10 +117,10 @@ def red_crash_cmd(streak):
     return tilde(f"~/bin/agentctl red status -v; " + (f"less {p}" if not os.path.isdir(p) else f"cd {p}"))
 
 
-def red_crash_launches(streak):
+def red_crash_launches(streak: list[dict[str, Any]]) -> str:
     """Each crashed launch, oldest first: when, and how it ended (its stop reason, or its log's last line; a launch
     `claude --bg` refused: LAUNCH FAILED and its stderr)."""
-    out = []
+    out: list[str] = []
     for h in reversed(streak):
         failed = launch_failure(h.get("outcome"))
         if failed is not None:
@@ -131,7 +132,7 @@ def red_crash_launches(streak):
     return "; ".join(out)
 
 
-def red_crash_loop(store, it, upd, streak, t, same_cause=None):
+def red_crash_loop(store: RedStore, it: Item, upd: dict[str, Any], streak: list[dict[str, Any]], t: float, same_cause: str | None = None) -> list[str]:
     """RED_CRASH_LOOP launches in a row with no result: escalated once, with the evidence, and moved up -- deep tier,
     or (the deep tier crash-looped too) an owner block that clears itself. same_cause (crash_cause): every launch died
     at launch of one thing -- a deeper tier dies of it too, so the red goes straight to the harness block."""
@@ -163,7 +164,7 @@ def red_crash_loop(store, it, upd, streak, t, same_cause=None):
     return [f"crash loop on {red_what(d)}: a harness fault, filed as agentctl issue {issue}"]
 
 
-def red_landed_loop(store: Any, it: dict[str, Any], upd: dict[str, Any], streak: list[dict[str, Any]], t: float) -> list[str]:
+def red_landed_loop(store: RedStore, it: dict[str, Any], upd: dict[str, Any], streak: list[dict[str, Any]], t: float) -> list[str]:
     """THE SAME FIX NAMED AGAIN AND AGAIN IS NO FIXER'S TO END (2026-12-06..09, Tool self-tests #876: ~2900 fixers, each
     `LANDED 494dabc707`, spent the account's weekly limit): why agentctl still holds the red is agentctl's own question,
     filed once as its issue; the red waits on a harness block, as after a crash loop."""

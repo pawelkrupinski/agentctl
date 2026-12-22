@@ -14,7 +14,7 @@ from agentctl.workflows import fix_workflow_jobs
 from agentctl.trailers import commit_trailer_values
 from agentctl.repos import red_job_names, red_repo_of
 from agentctl.paths import reds_dir
-from agentctl.ports import RunsReader
+from agentctl.ports import QueueEntry, RunsReader
 
 
 # -- fixes on their way: Fixes-Red changes in the queue, and Fixes-Red commits landed on main
@@ -27,7 +27,7 @@ FIX_OPEN = tuple(open_states("change"))  # an entry of any other status (an old 
 # main the snapshot names that the clone has not got is fetched once, before the fixes are read.
 
 
-def red_unrelated(repo, e):
+def red_unrelated(repo: str, e: QueueEntry) -> bool:
     """A change landing on a red gate under the owner's speed-up / CI-fix rule names the red only to pass the gate:
     its `Red-Unrelated: <reason>` trailer says it is no fix for that red, so it never takes the red's fixer away."""
     for c in e.get("commits") or []:
@@ -179,7 +179,7 @@ def fix_step_failed(nm: str | None, txt: str, failing: list[str]) -> bool:
                for f in failing)
 
 
-def fix_step_text(body, failing):
+def fix_step_text(body: str, failing: list[str]) -> str:
     """The part of job block `body` its failing steps read (PER FAILING STEP, above): the job without its steps, the
     failing steps, and the setup steps before them; the whole block when no step of it is known to have failed."""
     pre, steps = fix_job_steps(body)
@@ -354,7 +354,7 @@ def _job_steps_text(workflow_text: Any, d: Any, *, runs: RunsReader) -> Any:
     return "\n".join(picked) if picked else workflow_text
 
 
-def red_job_reads(repo, sha, d, *, runs):
+def red_job_reads(repo: str, sha: str, d: dict[str, Any], *, runs: RunsReader) -> dict[str, Any] | None:
     """What red d's failing job reads, from the tree of `sha`: {files, prefixes, text, broad, sbt} -- or None when it
     cannot be told (no workflow file of that name, nothing readable)."""
     files = fix_tree_files(repo, sha)
@@ -372,7 +372,7 @@ def red_job_reads(repo, sha, d, *, runs):
             "tops": {top: fix_top_reads(top, text, steps, files) for top in FIX_UNREAD_TOP}}
 
 
-def fix_top_reads(top, text, steps, files):
+def fix_top_reads(top: str, text: str, steps: str, files: list[str]) -> bool | set[str]:
     """What a job reads of the app directory `top` (android/, ios/), from `text` (its steps and all they name) and
     `steps` (the job's own step text): True for all of it -- it builds it (a project or build file, a `--package-path` /
     `working-directory` / `cd` into it) or one of its steps runs a script file inside it, which may -- else the set of

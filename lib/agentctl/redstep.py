@@ -11,6 +11,7 @@ from agentctl.redstepevidence import RedEvidence
 from agentctl.redoffered import RedOffered
 from agentctl.redleasedstep import leased_step
 from agentctl.redblockedstep import blocked_step
+from agentctl.ports import InboxSink, Item, Observation, RedStore, RunsReader, Snapshot, TimeSource
 
 
 class RedStep:
@@ -45,6 +46,7 @@ class RedStep:
         return FixPending(i.store, i.it, i.fix, i.gone, i.obs, i.snap, i.facts, i.repo, i.o_r, i.t, inbox=i.inbox, runs=i.runs).run()
 
 
-def red_step(store, it, obs, snap, facts, repo, o_r, t, *, clock, inbox, link_reads, retired, runs):
+def red_step(store: RedStore, it: Item, obs: dict[str, Observation] | None, snap: Snapshot | None, facts: dict[str, Any], repo: str | None, o_r: str, t: float, *,
+             clock: TimeSource, inbox: InboxSink, link_reads: dict[Any, Any], retired: dict[Any, Any], runs: RunsReader) -> list[str]:
     return RedStep(RedStepItem(store, it, obs, snap, facts, repo, o_r, t, clock=clock, inbox=inbox, link_reads=link_reads,
                                retired=retired, runs=runs)).run()

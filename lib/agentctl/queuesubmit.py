@@ -15,13 +15,14 @@ import os
 from typing import Any, Optional
 from agentctl.statemachines import StaleVersion
 from agentctl.store import StoreUnavailable
+from agentctl.ports import Item, ItemStore
 
 
 HOOK_CAPABILITIES = "scripts/hooks/pre-push-capabilities"  # movies' versioned list, one capability a line (# comments)
 LAND_REFS = "land-refs"  # the pre-push hook checks nothing on a refs/heads/land/ ref
 
 
-def land_refs_supported(repo):
+def land_refs_supported(repo: str) -> bool:
     """The repository's hook at origin/main checks nothing on a land/ ref (else the push would run its full checks): it
     says so in its capabilities file; a revision before that file is read as its hook's text always was."""
     listed = git(repo, "show", f"{remote()}/main:{HOOK_CAPABILITIES}", check=False)
@@ -54,7 +55,7 @@ def _ref_sweep_due(t: float, ran_at: dict[str, float]) -> bool:
     return True
 
 
-def _land_ref_unneeded(eid: str, every: Any, items: Any, t: float) -> Optional[str]:
+def _land_ref_unneeded(eid: str, every: dict[str, dict[str, Any]], items: dict[str, Item], t: float) -> Optional[str]:
     """None when land/<eid> must stay (a change either source holds open, or an unknown one not yet old enough); else
     the note on its deletion ("" when its change is decided)."""
     e, it = every.get(eid), items.get(eid)
@@ -70,7 +71,7 @@ def _land_ref_unneeded(eid: str, every: Any, items: Any, t: float) -> Optional[s
     return f": unknown to entries and store, {int(age // 3600)} h old"
 
 
-def _change_items(store: Any) -> Any:
+def _change_items(store: ItemStore) -> dict[str, Item] | None:
     """{id: item} of the store's changes; None (said) when the store is unreachable: decide nothing this tick."""
     try:
         return {it["id"]: it for it in store.items("change")}
@@ -79,13 +80,13 @@ def _change_items(store: Any) -> Any:
         return None
 
 
-def _delete_land_ref(repo: Any, ref: str, note: str) -> list[str]:
+def _delete_land_ref(repo: str, ref: str, note: str) -> list[str]:
     """Delete the remote ref: the lines it did (its note, when it has one, then the deletion's)."""
     dr = git(repo, "push", "--quiet", remote(), f":{ref}", check=False)
     return ([ref + note] if note else []) + [f"{ref}: deleted" if dr.returncode == 0 else f"{ref}: could not delete"]
 
 
-def sweep_land_refs(repo, d, store, ran_at, now_: float):
+def sweep_land_refs(repo: str, d: str, store: ItemStore, ran_at: dict[str, float], now_: float) -> list[str]:
     """Every LAND_REF_SWEEP_EVERY s: each remote land/<entry> ref whose change is decided, deleted. Since phase 2 the
     changes live in ci-runner's STORE, not in entries/ (2026-11-04: every queued change looked unknown and lost its
     ref at the next sweep): a change either source holds open keeps its ref; one NEITHER knows is deleted only past
@@ -101,7 +102,7 @@ def sweep_land_refs(repo, d, store, ran_at, now_: float):
     items = _change_items(store)
     if items is None:
         return []
-    did = []
+    did: list[str] = []
     for line in r.stdout.splitlines():
         ref = line.split()[-1]
         note = _land_ref_unneeded(ref[len("refs/heads/land/"):], every, items, t)
@@ -125,13 +126,13 @@ def sweep_land_refs(repo, d, store, ran_at, now_: float):
 UNTIL_DONE_WAIT = "`~/bin/agentctl land --until-done` from this worktree (Bash run_in_background) resumes it and waits"
 
 
-def queued_tail(waits=False):
+def queued_tail(waits: bool = False) -> str:
     """The end of land's QUEUED / QUEUED-LOCAL line."""
     return ("not on main yet: this land now waits for its verdict" if waits
             else f"not on main yet: END YOUR TURN; its verdict comes to `agentctl inbox`; to wake on it, {UNTIL_DONE_WAIT}")
 
 
-def submit_ref(repo, d, e):
+def submit_ref(repo: str, d: str, e: dict[str, Any]) -> str | None:
     """Push the change to refs/heads/land/<entry> (bounded); e records it (`ref`, else `push_error`), its caller saves
     it. Never fatal in phase 1 (the queue does not need it); in phase 2 (ci-runner fetches the change from it) the
     caller refuses without it."""
@@ -163,7 +164,7 @@ SUBMIT_FIELDS = ("worktree", "branch", "head", "commits", "fixes", "keep_worktre
 # opened_by: the submitting process's actor, the change's opening event's; no_batch: land --no-batch (never in a backlog batch); replays: agentctl's FIX REPLAY proofs (redland.py run_fix_replays)
 
 
-def take_delivery(it, store):
+def take_delivery(it: Item, store: ItemStore) -> None:
     """Record on change item `it` that a waiting call received its verdict (`delivered_at`): a later land never
     replays it as undelivered (verdict_still_holds). Best effort: a store blip or a racing writer only leaves it
     unrecorded, and the next land then checks the change again or replays it, both of them true."""

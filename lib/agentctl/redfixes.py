@@ -12,7 +12,7 @@ from agentctl.onmain import patch_id
 from agentctl.redfixread import FIX_OPEN, red_unrelated
 from agentctl.fixchange import fixes_named
 from agentctl.redfixcheck import fix_check, fix_reaches_red, landed_fix_commits
-from agentctl.ports import InboxSink, RunsReader
+from agentctl.ports import InboxSink, ItemStore, QueueEntry, RunsReader
 
 
 def commit_fixes(repo: str, sha: str, store: Any, *, runs: RunsReader, inbox: InboxSink) -> set[str]:
@@ -28,12 +28,12 @@ def _commit_fixes(repo: Any, c: Any, store: Any, *, runs: RunsReader, trailer_fi
     return trailer_fixes[c]
 
 
-def entry_fixes(repo, e, store, *, runs, trailer_fixes, inbox: InboxSink):
+def entry_fixes(repo: str, e: QueueEntry, store: ItemStore, *, runs: RunsReader, trailer_fixes: dict[Any, Any], inbox: InboxSink) -> list[str]:
     """The runs a queued change says it fixes: its `fixes` (recorded at submission from its Fixes-Red trailers), else
     read again from its commits' trailers (cached per commit) -- an entry that lost the field still links its red."""
     if e.get("fixes"):
         return sorted(fixes_named(e))
-    out = []
+    out: list[str] = []
     for c in e.get("commits") or []:
         out += _commit_fixes(repo, c, store, runs=runs, trailer_fixes=trailer_fixes, inbox=inbox)
     return out
@@ -114,7 +114,7 @@ def _landed_times(repo: Any, entries: Any) -> Any:
     return landed_at
 
 
-def red_fix_facts(repo, store, *, runs, trailer_fixes, inbox: InboxSink):
+def red_fix_facts(repo: str, store: ItemStore, *, runs: RunsReader, trailer_fixes: dict[Any, Any], inbox: InboxSink) -> dict[str, Any]:
     """What links a red to its fix: the queue's Fixes-Red changes, the Fixes-Red commits on main, and every run any
     spell of each red key was seen in (key_runs: a red whose own item lost a run -- a duplicate spell, an import --
     still meets the change that names that run)."""
@@ -134,7 +134,7 @@ def red_fix_facts(repo, store, *, runs, trailer_fixes, inbox: InboxSink):
             "patches": patches, "repo": repo, "queue_unread": queue_unread}
 
 
-def red_refuted(d):
+def red_refuted(d: dict[str, Any]) -> list[str]:
     """The red's refuted fixes, each once, in the order they were refuted. A list that took one sha many times (784badc4406e.3,
     2026-11-11: 2 shas stored 593 times) counts its distinct fixes, never its entries."""
     return list(dict.fromkeys(d.get("refuted") or []))
@@ -178,9 +178,9 @@ def red_run_on_way(d: dict[str, Any], snap: Any, repo: Any, *, runs: Any) -> Any
     return None
 
 
-def fixes_of(repo, commits, store, *, runs, inbox: InboxSink):
+def fixes_of(repo: str, commits: list[str], store: ItemStore, *, runs: RunsReader, inbox: InboxSink) -> set[str]:
     """The run ids/numbers the commits' Fixes-Red: trailers name -- those that count as fixes (fix_check)."""
-    out = set()
+    out: set[str] = set()
     for c in commits:
         out |= commit_fixes(repo, c, store, runs=runs, inbox=inbox)  # only those that count: touching what the red's job reads (fix_check)
     return out

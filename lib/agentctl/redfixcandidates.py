@@ -1,11 +1,11 @@
 # agentctl, part `redfixcandidates`: the commits that could fix a red: its candidates, those landed on main, set aside or refuted
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
-from typing import Any
+from typing import Any, Iterator
 from agentctl.timefmt import parse_time, ts
 from agentctl.core import attempt
 from agentctl.fixchange import fixes_named, red_fix_fresh
-from agentctl.ports import RunsReader
+from agentctl.ports import Item, ItemStore, RunsReader
 from agentctl.redfixread import FIX_OPEN
 from agentctl.onmain import Landed, MainContainment, contains_local, patch_id
 from agentctl.redrecord import red_names
@@ -13,7 +13,7 @@ from agentctl.redfixcheck import fix_reaches_red, red_change_link
 from agentctl.verdict import landed_sha
 
 
-def red_set_aside(d, facts):
+def red_set_aside(d: dict[str, Any], facts: dict[str, Any]) -> tuple[set[str], set[str]]:
     """(shas, patch-ids) of the fixes this red -- or any spell of its key (facts' key_aside) -- refuted or set aside
     unverified: a candidate fix is one of them when its sha (or a prefix) is, or its CONTENT is -- the same patch-id
     under another sha (a rebase, a cherry-pick)."""
@@ -23,7 +23,7 @@ def red_set_aside(d, facts):
     return shas, {patches[x] for x in shas if patches.get(x)}
 
 
-def red_fix_is_set_aside(sha, aside, facts):
+def red_fix_is_set_aside(sha: str, aside: tuple[set[str], set[str]], facts: dict[str, Any]) -> bool:
     """A candidate fix sha is one the red set aside: by sha, or by CONTENT -- its patch-id read here when the facts did
     not read it (a sha the store supplied: a change's landed tip). 2026-11-12, b059f05c70fa: 19482f5c08 set aside
     unverified, its pre-rebase copy b6d3d8235 (the same patch, a change item's tip) parked the red again for 6 h."""
@@ -152,7 +152,7 @@ class FixCandidates:
                 yield {"entry": None, "status": "landed", "sha": sha, "at": at, "via": "its fixer's LANDED"}
 
 
-def red_fix_candidates(d, facts, *, runs, link_reads):
+def red_fix_candidates(d: dict[str, Any], facts: dict[str, Any], *, runs: RunsReader, link_reads: dict[Any, Any]) -> Iterator[dict[str, Any]]:
     """Every fix that may be on its way for red data d, best first: the queue's changes naming one of its runs (the
     newest first), the `Fixes-Red:` commits landed on main since it opened (the newest first), then its own fixers'
     `LANDED <sha>` verdicts since it opened (the newest first). Unjudged: red_fix_of drops the ones set aside."""
@@ -174,7 +174,7 @@ def red_fix_candidates(d, facts, *, runs, link_reads):
 # its patch (a re-cut on landing), and no fix at all when main carries neither; and a fix the red's failing run already
 # contained is no fix for it (fix_predates_red), however its entry reads. A red already
 # fix-pending on such a sha is corrected the same way (redpending.FixPending).
-def red_fix_on_main(fix, repo):
+def red_fix_on_main(fix: dict[str, Any] | None, repo: str) -> dict[str, Any] | None:
     """A landed fix with its sha on main (MainContainment.carrying: `recut` names the sha it was given), None when main
     never got it; any other fix as given."""
     if not fix or fix.get("status") != "landed" or not fix.get("sha"):
@@ -197,7 +197,7 @@ def _counted_fix(fix: Any, facts: Any, d: Any, store: Any) -> Any:
     return fix
 
 
-def red_fix_of(it, facts, store=None, *, runs, link_reads):
+def red_fix_of(it: Item, facts: dict[str, Any], store: ItemStore | None = None, *, runs: RunsReader, link_reads: dict[Any, Any]) -> dict[str, Any] | None:
     """The fix on its way for this red, or None: {entry, status, sha?, at?}. A refuted or unverified fix -- by sha or
     by content -- counts no more, and is never the reason a later fix is not seen. store: each candidate corrected by
     its change's store item first (red_fix_fresh). A landed fix is a commit on main (red_fix_on_main) that the red's
