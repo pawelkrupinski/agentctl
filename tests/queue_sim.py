@@ -1260,7 +1260,7 @@ class Sim:
 
     def refresh_episode_snap(self):
         if self.episode_snap and self.reds:
-            A.state_update(ci={**self.episode_snap, "at": A.epoch_now()})
+            A.state_update(ci={**self.episode_snap, "at": self.sim_clock.time()})
 
     def escalation_arrives(self, spec):
         """An `escalate` arrival opens a condition the escalation dispatcher sees (its agent's behaviour scripted);

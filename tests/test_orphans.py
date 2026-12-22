@@ -479,7 +479,7 @@ class OrphanTest(RedBase):
         [e] = self.inbox("ORPHAN_SUBMITTED")
         self.assertIn("repo-wt-done", e["verdict"])
         self.assertIn(f"{sha[:10]} done: finished", e["verdict"])
-        self.assertEqual(A.alert_audience(e), "owner")
+        self.assertEqual(A.alert_audience(e, A.epoch_now()), "owner")
 
     def test_a_reland_runs_in_a_throwaway_tree_never_rebasing_the_authors(self):
         wt, sha = self.worktree_commit("repo-wt-author", "author: a change")

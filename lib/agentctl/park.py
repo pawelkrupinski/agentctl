@@ -7,7 +7,6 @@ import datetime as dt
 import os
 import re
 from agentctl.statefile import read_record, write_json
-from agentctl.clock import epoch_now
 from agentctl.timefmt import ts
 from agentctl.tickknobs import knob_park_digest_days
 from agentctl.core import attempt, git
@@ -223,7 +222,7 @@ def cmd_park(a: argparse.Namespace, store: ItemStore) -> int:
     until = _park_until(a, repo, store)
     if until is None:
         return 2
-    marks[wt] = {"reason": a.reason, "until": until, "at": epoch_now(), "parked": ts(), "state": "parked", "repo": repo}
+    marks[wt] = {"reason": a.reason, "until": until, "at": store.clock(), "parked": ts(), "state": "parked", "repo": repo}
     write_json(parked_path(), marks)
     print(f"PARKED {tilde(wt)} {park_until_text(marks[wt])}: {a.reason} -- no orphan escalation")
     return 0

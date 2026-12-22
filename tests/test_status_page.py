@@ -330,13 +330,13 @@ class AgentDetailTest(Base):
         real, calls = A.status_git, []
         A.status_git = lambda w, *a, **k: calls.append(a[0]) or real(w, *a, **k)
         try:
-            A.status_worktree(wt, 5, case_context().caches.status)
+            A.status_worktree(wt, 5, case_context().caches.status, case_context().clock.time)
             self.assertEqual(sorted(calls), ["log", "log", "status"])
             calls.clear()
-            A.status_worktree(wt, 5, case_context().caches.status)
+            A.status_worktree(wt, 5, case_context().caches.status, case_context().clock.time)
             self.assertEqual(calls, [], "HEAD unchanged, status young: all from the cache")
             self.commit(wt, 7)
-            out = A.status_worktree(wt, 5, case_context().caches.status)
+            out = A.status_worktree(wt, 5, case_context().caches.status, case_context().clock.time)
             self.assertEqual(calls, ["log", "log"])
             self.assertEqual(out["commits"][0]["subject"], "c7")
         finally:
@@ -432,7 +432,7 @@ class ServerTest(Base):
 
     def test_agent_and_stream_routes_name_what_is_wrong(self):
         saved = A.live_lookup
-        A.live_lookup = lambda ident, memos: {"id": ident} if ident == "77" else None
+        A.live_lookup = lambda ident, memos, now: {"id": ident} if ident == "77" else None
         try:
             self.assertEqual(self.get("/agent/nobody")[0:2], (404, "no such agent: an id from the page's Agents section\n"))
             self.assertEqual(self.get("/agent/77")[0], 200)
@@ -494,7 +494,7 @@ class AgentMetaPathTest(Base):
         outside = os.path.join(self.root, "elsewhere.jsonl")
         with open(outside, "w") as f:
             f.write('{"type": "assistant", "message": {"content": "leaked"}}\n')
-        a = A.status_agent_enrich({"transcript": outside, "run": None}, case_context().caches.status, bound=1)
+        a = A.status_agent_enrich({"transcript": outside, "run": None}, case_context().caches.status, case_context().clock.time, bound=1)
         self.assertNotIn("said", a)
 
 

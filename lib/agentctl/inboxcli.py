@@ -5,7 +5,6 @@ import re
 from typing import Any, Sequence
 import json
 import argparse
-from agentctl.clock import epoch_now
 from agentctl.inbox import entry_line
 from agentctl.redrecord import red_what
 from agentctl.alertroute import alert_condition_audience, alert_red_audience
@@ -26,7 +25,7 @@ def escalated_now(store: RedStore) -> list[tuple[str, Item, str]]:
     """[(item type, item, words)] of the items escalated and still in that state."""
     st = store
     out = []
-    t = epoch_now()
+    t = st.clock()
     silenced = silenced_keys(st, t)  # a red the owner silenced (silence.py) is not escalated to him
     for it in not_silenced(st.items("red", ["offered", "fix-pending"]), silenced):  # only what is the OWNER's (THE ALERT MODEL, alerts.py)
         if it["level"] and alert_red_audience({"kind": "RED_UNCLAIMED"}, it, st, t) == "owner":
@@ -58,14 +57,15 @@ def cmd_inbox(a: argparse.Namespace, store: Any) -> int:
         return 0
     if a.ids[:1] == ["wait"]:
         return inbox_wait_command(a, store)
-    entries = inbox_matches(a, attempt(lambda: silenced_items(store, store.clock()), frozenset(), catch=(Exception,)))
+    now = store.clock()
+    entries = inbox_matches(a, now, attempt(lambda: silenced_items(store, now), frozenset(), catch=(Exception,)))
     if getattr(a, "count", False):  # every match: a count capped by the listing's --limit read "30 unread" for 44
         print(len(entries))
         return 0
     entries = entries[-a.limit:] if a.limit else entries
     inbox_print(a, entries)
     if a.ack and entries:
-        inbox_acknowledge(a, entries)
+        inbox_acknowledge(a, entries, now)
     return 0
 
 
@@ -79,10 +79,10 @@ def inbox_wait_command(a: argparse.Namespace, store: Any) -> int:
                       silenced=lambda now: attempt(lambda: silenced_items(store, now), frozenset(), catch=(Exception,)))
 
 
-def inbox_matches(a: argparse.Namespace, silenced: frozenset[str] = frozenset()) -> list[dict[str, Any]]:
+def inbox_matches(a: argparse.Namespace, now: float, silenced: frozenset[str] = frozenset()) -> list[dict[str, Any]]:
     """The inbox entries the audience, the ids and `--unread` of the command line select, oldest first. `--unread` leaves
     out the entries of the items the owner silenced (silence.py): they are not his to read while it lasts."""
-    entries = entries_of_audience(inbox_entries(), getattr(a, "audience", None))
+    entries = entries_of_audience(inbox_entries(), getattr(a, "audience", None), now)
     if a.ids:
         entries = [e for e in entries if entry_named_by(e, a.ids)]
     return [e for e in entries if not e["read"] and e.get("item") not in silenced] if a.unread else entries

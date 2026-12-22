@@ -311,7 +311,7 @@ class LiveStream:
         """The `state` frame when the agent's state changed since it was last said (the registry entry re-read every 5 s)."""
         if now - self.refreshed >= 5:
             with suppress(Exception, SystemExit):
-                self.e = live_registry(self.memos).get(self.e["id"], self.e)
+                self.e = live_registry(self.memos, now).get(self.e["id"], self.e)
         self.refreshed = now
         self.info["mtime"] = mtime(self.e["transcript"]) or wall_epoch()
         st = live_state(self.e, self.info, now)

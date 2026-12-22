@@ -1,7 +1,6 @@
 # agentctl, part `statsepisodes`: the statistics' episode records: a red episode, its owner decision, a condition spell and a gate run
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
-from agentctl.clock import epoch_now
 import re
 from typing import Any, Iterable, Optional, cast
 from agentctl.timefmt import iso_at
@@ -161,7 +160,7 @@ def invariant_of(key: str, d: Rec) -> Optional[str]:
 GATE_RUN_FIELDS = ("workflow", "repo", "run_id", "run_number", "run_attempt", "sha", "event")  # the collector's, as is
 
 
-def gate_run_record(run: Rec, jobs: Iterable[Rec], since: Optional[float] = None) -> Rec:
+def gate_run_record(run: Rec, jobs: Iterable[Rec], now: float, since: Optional[float] = None) -> Rec:
     """agentctl.gate_run of a completed gate run, from the collector's source:ci kind:run row and its kind:job rows."""
     jobs = [j for j in jobs if stat_number(j.get("duration_s")) is not None]
     end = stat_number(run.get("end")) or 0
@@ -173,7 +172,7 @@ def gate_run_record(run: Rec, jobs: Iterable[Rec], since: Optional[float] = None
            "runner_wait_s": stat_total(jobs, "queue_s"), "run_s": stat_total(jobs, "duration_s"),
            "job_queue_max_s": stat_peak(jobs, "queue_s"),
            "failed_jobs": ",".join(sorted(cast(str, j.get("job")) for j in jobs if j.get("conclusion") == "failure"))[:600],
-           "_time": iso_at(end or epoch_now())}
+           "_time": iso_at(end or now)}
     rec["_msg"] = (f"agentctl.gate_run {run.get('workflow')} #{run.get('run_number')}: {run.get('run_conclusion')} "
                    f"in {mins_of(rec['duration_s'])}, critical {rec['critical_job']}")
     return stats_common(rec, end, since)

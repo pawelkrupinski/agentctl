@@ -192,15 +192,14 @@ class WorkflowNamesTest(unittest.TestCase):
 
     def test_the_page_is_read_once_per_repository_until_the_ttl_passes(self):
         reads, now = [], [1000.0]
-        with mock.patch.object(A.forge, "api", lambda o_r, *a: reads.append((o_r, now[0])) or self.PAGE), \
-                mock.patch.object(A.forge, "epoch_now", lambda: now[0]):
-            names = A.WorkflowNames()
+        with mock.patch.object(A.forge, "api", lambda o_r, *a: reads.append((o_r, now[0])) or self.PAGE):
+            names = A.WorkflowNames(lambda: now[0])
             self.assertEqual(names.of("o/r"), {7: "Main", ".github/workflows/main.yml": "Main"})
             now[0] += A.WORKFLOW_NAMES_TTL - 1
             names.of("o/r")
             self.assertEqual(reads, [("o/r", 1000.0)], "a second listing within the TTL takes the first read")
             names.of("o/x")
-            A.WorkflowNames().of("o/r")
+            A.WorkflowNames(lambda: now[0]).of("o/r")
             self.assertEqual(len(reads), 3, "another repository's, and another reader's, are their own")
             now[0] += 1
             names.of("o/r")

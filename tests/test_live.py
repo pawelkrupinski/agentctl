@@ -92,7 +92,7 @@ class MappingTest(LiveBase):
         rows = A.live_annotate([{"pid": None, "holder": "laptop:claim:x", "kind": "claim", "transcript": p,
                                  "leases": [{"name": "red/k"}]}], case_context().caches.status, A.epoch_now())
         self.assertEqual(rows[0]["live"], "session-lease-sess")
-        self.assertEqual(A.live_lookup("session-lease-sess", case_context().caches.status)["transcript"], os.path.realpath(p))
+        self.assertEqual(A.live_lookup("session-lease-sess", case_context().caches.status, A.epoch_now())["transcript"], os.path.realpath(p))
 
     def test_recent_sessions_and_subagents_get_rows_of_their_own(self):
         self.subagent("abc", {"description": "probe"})
@@ -145,11 +145,11 @@ class PathTest(LiveBase):
     def test_lookup_takes_ids_only(self):
         p = self.transcript("/w/q", "s-q")
         self.fixer(7, 1, transcript=p)
-        self.assertEqual(A.live_lookup("fixer-7-1", case_context().caches.status)["transcript"], os.path.realpath(p))
+        self.assertEqual(A.live_lookup("fixer-7-1", case_context().caches.status, A.epoch_now())["transcript"], os.path.realpath(p))
         for bad in (p, "fixer-7-1/../x", "../fixer-7-1", "fixer-nope", "other-7-1", "", None, "fixer-" + "a" * 200):
-            self.assertIsNone(A.live_lookup(bad, case_context().caches.status), bad)
+            self.assertIsNone(A.live_lookup(bad, case_context().caches.status, A.epoch_now()), bad)
         os.remove(p)  # gone since the registry was read
-        self.assertIsNone(A.live_lookup("fixer-7-1", case_context().caches.status))
+        self.assertIsNone(A.live_lookup("fixer-7-1", case_context().caches.status, A.epoch_now()))
 
 
 class StateTest(LiveBase):
@@ -384,7 +384,7 @@ class StreamServerTest(LiveBase):
                 with open(self.p, "a") as f:
                     f.write(entry("user", message={"content": "fresh"}))
             return calls[0] > 5
-        A.live_stream(A.live_lookup("fixer-31-1", case_context().caches.status), 0, writes.append, case_context().caches.status, case_context().clock, closed=closed, poll=0, max_secs=60)
+        A.live_stream(A.live_lookup("fixer-31-1", case_context().caches.status, A.epoch_now()), 0, writes.append, case_context().caches.status, case_context().clock, closed=closed, poll=0, max_secs=60)
         steps = [sse_events(w.decode()) for w in writes if b"event: reset" in w or b"event: entry" in w][1:]  # after the history
         self.assertEqual([[e["event"] for e in evs] for evs in steps][0][0], "reset")
         self.assertNotIn("entry", [e["event"] for e in steps[0]])
@@ -466,7 +466,7 @@ class StreamServerTest(LiveBase):
             writes.append(b)
             if len(writes) > 1:
                 raise TimeoutError("timed out")  # what a full socket buffer past LIVE_SEND_TIMEOUT raises
-        e = A.live_lookup("fixer-31-1", case_context().caches.status)
+        e = A.live_lookup("fixer-31-1", case_context().caches.status, A.epoch_now())
         with self.assertRaises(OSError):
             A.live_stream(e, 0, write, case_context().caches.status, case_context().clock, poll=0.01, max_secs=5)
         self.assertEqual(len(writes), 2)

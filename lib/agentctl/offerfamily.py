@@ -47,7 +47,7 @@ def hand_to_owner(store: Any, off: Any, pic: Any, fam: str, live: Any, acts: Any
                       meta={"kind": "owned", "family": fam, "owner": owner_lease(fam), "host": socket_host(),
                             "worktree": lease_meta(live).get("worktree"), "gate": bool(pic.get("gate"))})
     if took and "epoch" in took:
-        owner_hand(fam, off["lease"], took)
+        owner_hand(fam, off["lease"], took, store.clock())
         red_family_tell(live, pic, fam)
         acts.append(f"{pic.get('workflow')} #{(pic.get('run') or {}).get('number')}: red {pic['key']} handed "
                     f"to its family {fam}'s owner")

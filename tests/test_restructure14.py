@@ -272,7 +272,6 @@ def a_probe_result(r, ok=None):
     ok = r.choice([A.Answer.YES, A.Answer.NO, A.Answer.UNKNOWN]) if ok is None else ok
     p = A.ProbeResult(r.choice(["token", "disk_free", "route", "other"]), {"since": 1, "x": r.choice([1, 2])}, ok,
                       r.choice(["fine", "bad", "INVALID: no", "closed by hand: why", "x" * 400]), _made_by_run_probe=A._RUN_PROBE_TOKEN)
-    p.at = NOW
     return p
 
 

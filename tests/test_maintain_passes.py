@@ -28,6 +28,10 @@ def _homes(module):
     return [module] + [__import__(f"agentctl.{piece}", fromlist=["x"]) for piece in PIECES]
 
 
+class _Store(str):
+    """The store the scripted sections are handed: its name in the call log, and the clock a section reads."""
+
+
 def run(module, script):
     """cmd_maintain(args, store) with the script's answers: (its rc, what it printed, the calls it made)."""
     log = []
@@ -44,6 +48,8 @@ def run(module, script):
             return ret(*a, **k) if callable(ret) else ret
         return fake
 
+    store = _Store("ST")
+    store.clock = lambda: __import__("datetime").datetime(2026, 11, 25, script.get("hour", 10)).timestamp()
     with tempfile.TemporaryDirectory() as agents, contextlib.ExitStack() as stack:
         if script.get("plist"):
             open(os.path.join(agents, "net.bitcashier.agentctl-watchdog.plist"), "w").close()
@@ -65,7 +71,7 @@ def run(module, script):
                     stack.enter_context(mock.patch.object(home, name, fake))
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
-            rc = module.cmd_maintain(argparse.Namespace(dry_run=script.get("dry", False), sweep=script.get("force", False)), "ST", A.FixedMachine(), inbox=case_context().inbox, looks=case_context().caches.main_looks, runs=case_context().runs)
+            rc = module.cmd_maintain(argparse.Namespace(dry_run=script.get("dry", False), sweep=script.get("force", False)), store, A.FixedMachine(), inbox=case_context().inbox, looks=case_context().caches.main_looks, runs=case_context().runs)
         return rc, out.getvalue(), log
 
 

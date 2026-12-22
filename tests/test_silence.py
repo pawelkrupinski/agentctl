@@ -79,10 +79,10 @@ class SilencedDecisionTest(SilenceBase):
         self.project(ev)
         self.assertEqual(len(self.unread_owner()), 1)
         want = A.wanted_kinds(None)
-        self.assertEqual(len(A.unread_hits(want, True, {"owner"})), 1)
+        self.assertEqual(len(A.unread_hits(want, True, {"owner"}, A.epoch_now())), 1)
         self._silence(None)
         silenced = A.silenced_items(self.st, self.t[0])
-        self.assertEqual(A.unread_hits(want, True, {"owner"}, silenced), [], "`inbox wait --audience owner` skips it")
+        self.assertEqual(A.unread_hits(want, True, {"owner"}, A.epoch_now(), silenced), [], "`inbox wait --audience owner` skips it")
         # a new entry of the silenced red is routed to nobody
         later = {**ev, "seq": ev["seq"] + 1}
         self.project(later)

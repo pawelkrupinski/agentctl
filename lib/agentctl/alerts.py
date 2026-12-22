@@ -2,7 +2,6 @@
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
 from agentctl.statefile import read_record, unlink_file, write_json
-from agentctl.clock import epoch_now
 from agentctl.filelock import FileLock
 from agentctl.watchknobs import knob_alert_quiet_max, knob_alert_reconcile
 from agentctl.core import attempt, print_error
@@ -141,10 +140,9 @@ def _fold_item(d: str, es: list[dict[str, Any]]) -> dict[str, Any]:
     return live
 
 
-def alert_migrate(d: str) -> dict[str, Any]:
+def alert_migrate(d: str, t: float) -> dict[str, Any]:
     """THE SWITCH-OVER: every unread entry routed and stamped (audience, item); one item's older unread alerts folded
-    into its newest (acked, counted in it). Returns the new index."""
-    t = epoch_now()
+    into its newest (acked, counted in it), at `t`. Returns the new index."""
     idx: dict[str, Any] = {"v": ALERT_INDEX_VERSION, "items": {}, "seen": [], "migrated_at": t}
     groups = _unread_by_item(d, t)
     for item, es in groups.items():
@@ -154,17 +152,17 @@ def alert_migrate(d: str) -> dict[str, Any]:
     return idx
 
 
-def alert_index(d: str) -> dict[str, Any]:
-    """The index, migrating the inbox the first time (call under alert_lock)."""
+def alert_index(d: str, now: float) -> dict[str, Any]:
+    """The index, migrating the inbox the first time, at `now` (call under alert_lock)."""
     idx = alert_index_load(d)
-    return idx if idx is not None else alert_migrate(d)
+    return idx if idx is not None else alert_migrate(d, now)
 
 
 # ---------------------------------------------------------------- the write path
 def alert_routed(rec: dict[str, Any], st: RoutingStore | None, red: dict[str, Any] | None,
                  condition: dict[str, Any] | None) -> dict[str, Any]:
     """rec with its audience, item and counters set (routed unless it names both), its tier when a red is given."""
-    t = rec.get("at") or epoch_now()
+    t = rec["at"]
     if not rec.get("audience") or not rec.get("item"):
         aud, item = alert_route(rec, st=st, t=t, red=red, condition=condition)
         rec.setdefault("audience", aud)
@@ -251,15 +249,15 @@ def alert_write(rec: dict[str, Any], st: RoutingStore | None, red: dict[str, Any
     one, closing what its verdict closes. Returns the id of the entry that carries it (the live one when merged)."""
     d = d or inbox_dir()
     os.makedirs(d, exist_ok=True)
-    t = rec.get("at") or epoch_now()
+    t = rec["at"]
     alert_routed(rec, st, red, condition)
     with alert_lock(d):
-        idx = alert_index(d)
+        idx = alert_index(d, t)
         if rec["id"] in (idx.get("seen") or []):
             return (idx.get("items") or {}).get(rec["item"]) or rec["id"]
         alert_merge_ask(d, idx, rec, t)
         kind = alert_kind_of(rec)
-        alert_close_families(d, idx, rec, kind)
+        alert_close_families(d, idx, rec, kind, t)
         alone = rec["audience"] == "info" or kind in ALERT_AUTHOR_VERDICT_KINDS  # never merged, never a live alert
         live = None if alone else alert_live_for(d, idx, rec, t)
         carried = alert_merge_into(d, live, rec) if live else alert_file_new(d, idx, rec, alone)
@@ -268,10 +266,10 @@ def alert_write(rec: dict[str, Any], st: RoutingStore | None, red: dict[str, Any
         return carried
 
 
-def alert_close_families(d: str, idx: dict[str, Any], rec: dict[str, Any], kind: str) -> None:
+def alert_close_families(d: str, idx: dict[str, Any], rec: dict[str, Any], kind: str, now: float) -> None:
     """Close the alerts this kind of verdict closes (ALERT_CLOSES)."""
     for family in ALERT_CLOSES.get(kind, ()):
-        alert_close_family(d, idx, rec, family, f"{kind}: {str(rec.get('verdict'))[:120]}")
+        alert_close_family(d, idx, rec, family, f"{kind}: {str(rec.get('verdict'))[:120]}", now)
 
 
 def alert_file_new(d: str, idx: dict[str, Any], rec: dict[str, Any], alone: bool) -> str:
@@ -310,49 +308,49 @@ def _family_item_match(family: str, rec: dict[str, Any]) -> Callable[[str], bool
     return lambda i: i == item or i == red_item
 
 
-def alert_close_family(d: str, idx: dict[str, Any], rec: dict[str, Any], family: str, why: str) -> None:
+def alert_close_family(d: str, idx: dict[str, Any], rec: dict[str, Any], family: str, why: str, now: float) -> None:
     """A closing verdict: its item's live alerts of that family are closed (acked, `closed` recorded)."""
     match = _family_item_match(family, rec)
     for i in [i for i in idx.get("items") or {} if match(i)]:
-        alert_close(d, idx, i, why)
+        alert_close(d, idx, i, why, now)
 
 
-def alert_close(d: str, idx: dict[str, Any], item: str, why: str) -> bool:
+def alert_close(d: str, idx: dict[str, Any], item: str, why: str, now: float) -> bool:
     eid = (idx.get("items") or {}).pop(item, None)
     if not eid:
         return False
     p = os.path.join(d, eid + ".json")
     e = read_record(p)
     if e and not e.get("closed"):
-        e["closed"] = {"at": epoch_now(), "why": why}
+        e["closed"] = {"at": now, "why": why}
         write_json(p, e)
     alert_ack(d, eid)
     return True
 
 
-def _close_entry(d: str, idx: dict[str, Any], live: dict[str, str], e: dict[str, Any], why: str) -> None:
+def _close_entry(d: str, idx: dict[str, Any], live: dict[str, str], e: dict[str, Any], why: str, now: float) -> None:
     """Close entry e: through its index item when it has one, else by writing its record closed and acking it."""
     if e["id"] in live:
-        alert_close(d, idx, live[e["id"]], why)
+        alert_close(d, idx, live[e["id"]], why, now)
         return
     rec = {k: v for k, v in e.items() if k != "read"}
-    rec["closed"] = {"at": epoch_now(), "why": why}
+    rec["closed"] = {"at": now, "why": why}
     write_json(os.path.join(d, e["id"] + ".json"), rec)
     alert_ack(d, e["id"])
 
 
-def alert_close_naming(pattern: re.Pattern[str], why: str, d: str | None = None) -> int:
+def alert_close_naming(pattern: re.Pattern[str], why: str, now: float, d: str | None = None) -> int:
     """Close every unread alert whose verdict matches `pattern` (a question answered after its red closed). Returns
     how many."""
     d = d or inbox_dir()
     n = 0
     with alert_lock(d):
-        idx = alert_index(d)
+        idx = alert_index(d, now)
         live = {eid: item for item, eid in (idx.get("items") or {}).items()}
         for e in inbox_entries():
             if e["read"] or not pattern.search(str(e.get("verdict") or "")):
                 continue
-            _close_entry(d, idx, live, e, why)
+            _close_entry(d, idx, live, e, why, now)
             n += 1
         alert_index_save(d, idx)
     return n
@@ -388,7 +386,7 @@ class AlertReconcile:
             print_error(f"alerts: {item}: {str(ex)[:120]}")
             return None
         if why:
-            alert_close(self.d, self.idx, item, why)
+            alert_close(self.d, self.idx, item, why, self.t)
             return f"closed {item}: {why}"
         if aud and aud != e.get("audience"):
             return self.restamp(p, e, eid, item, aud)
@@ -410,12 +408,12 @@ def reconcile_alerts(store: RoutingStore, force: bool = False) -> list[str]:
     changed (a red nobody holds became the owner's; a self-healing condition outlived its bound): re-stamped, surfaced
     again when it became the owner's. Returns what it did."""
     d = inbox_dir()
-    t = epoch_now()
+    t = store.clock()
     last = _reconciled_at(d)
     if not force and t - last < knob_alert_reconcile():
         return []
     with alert_lock(d):
-        idx = alert_index(d)
+        idx = alert_index(d, t)
         reconcile = AlertReconcile(d, store, t, idx)
         out = reconcile.run()
         idx["reconciled_at"] = t

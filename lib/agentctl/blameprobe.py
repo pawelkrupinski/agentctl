@@ -6,7 +6,7 @@ import os
 import subprocess
 import sys
 from agentctl.selfcode import TOOL_PATH
-from agentctl.clock import epoch_now
+from agentctl.clock import wall_epoch
 from agentctl.core import spawn_detached
 from agentctl.procs import process_start
 from agentctl.paths import reds_dir
@@ -28,7 +28,7 @@ def blame_probe_start(repo: str, o_r: str, d: dict[str, Any], b: dict[str, Any],
     with open(out[:-5] + ".log", "a") as logf:
         p = spawn_detached(argv, cwd=repo, stdin=subprocess.DEVNULL, stdout=logf, stderr=logf, start_new_session=True)
     return {"boundary": i, "commit": blame_boundary(b, i), "out": out, "pid": p.pid, "process_start": process_start(p.pid),
-            "at": epoch_now(), "kind": b["kind"]}
+            "at": wall_epoch(), "kind": b["kind"]}
 
 
 def blame_tokens(d: dict[str, Any]) -> list[str]:

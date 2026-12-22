@@ -16,13 +16,13 @@ from agentctl.ports import RunsReader
 from agentctl.timefmt import local_day_hhmm
 
 
-def resolved_red_reply(closed: Any, target: Any, answer: str) -> tuple[int, list[str]]:
+def resolved_red_reply(closed: Any, target: Any, answer: str, now: float) -> tuple[int, list[str]]:
     """The reply to an answer for a red that had cleared days before (2026-11-06): no refusal, resolved; its alerts
     acknowledged."""
     when = local_day_hhmm(closed.get("entered_at") or 0)
     why = f"already resolved (red closed {when}, {closed['state']})"
     n = alert_close_naming(re.compile(r"\bdecide " + re.escape(closed["data"].get("key") or target) + r"\b"),
-                           f"{why}; the owner answered: {answer[:200]}")
+                           f"{why}; the owner answered: {answer[:200]}", now)
     return 0, [f"{red_what(closed['data'])}: {why}: nothing to decide"
                + (f"; its alert{'s' if n > 1 else ''} acknowledged" if n else "")]
 
@@ -83,12 +83,12 @@ def red_decide(store: Any, o_r: Any, target: Any, answer: Any, *, runs: RunsRead
     vault = VAULT_TARGET.fullmatch(str(target))
     if vault:  # `decide vault-<ns>`: the owner at the machine for every red on that vault's one lease
         return red_vault_decide(store, vault.group(1), answer)
+    t = store.clock()
     items = red_targets(store, o_r, target, create=False, runs=runs)
     if not items:
         closed = red_closed_of(store, str(target).lstrip("#"))
         if closed:
-            return resolved_red_reply(closed, target, answer)
+            return resolved_red_reply(closed, target, answer, t)
         return 1, [f"NOT DECIDED: {target} names no open red (`~/bin/agentctl red status`)"]
-    t = store.clock()
     results = [decide_one(store, it, answer, t) for it in items]
     return (0 if any(ok for ok, _ in results) else 1), [line for _, line in results]

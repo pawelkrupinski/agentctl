@@ -42,12 +42,13 @@ def inv_wr(clock: TimeSource, st: ItemStore, reds: set[str] | None = None, *, ru
     fix of any open red -- the gate's or one outside it (08010c, 2026-11-19) -- is still unlanded WR_MAX after it was
     submitted. The queue tick HEALS first (batch.py release_red_fixes: a fix the open red names goes back to the queue);
     a violation that is left names the rule that holds the fix (`wait_rule`)."""
+    now = clock.time()
     if reds is None:
-        reds = snap_reds(ci_state_load(SHORT["movies"]))
+        reds = snap_reds(ci_state_load(SHORT["movies"], now))
     facts = facts_for(reds or set(), st, tick_facts)
     if not reds and not facts["open"]:
         return True, "main green (or its gate unread) and no red open: no red fix to hold"
-    bad = red_fix_stalls(st, clock.time(), facts, clock=clock, runs=runs, production=production,
+    bad = red_fix_stalls(st, now, facts, clock=clock, runs=runs, production=production,
                            identity_known=identity_known, inbox=inbox)
     if not bad:
         return True, "no red fix waits"
@@ -59,7 +60,7 @@ def red_fix_liveness(st: Any, t: float, snap: Any = None, *, clock: TimeSource, 
     """THE LIVENESS LINE (the owner, 2026-11-25: the gate sat red for hours with its fix waiting and nothing said): ONE line
     when the gate has been red for over RED_LIVENESS_MAX while a red-fix change is not progressing -- the change and the
     exact rule blocking it (red_fix_stalls) -- else None. `agentctl status` and `red status` print it."""
-    snap = ci_state_load(SHORT["movies"]) if snap is None else snap
+    snap = ci_state_load(SHORT["movies"], t) if snap is None else snap
     rows = [g for g in snapshot_gate_reds(snap) if g.get("since")] if snap else []
     if not rows:
         return None

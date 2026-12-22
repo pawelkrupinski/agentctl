@@ -194,7 +194,7 @@ class TickTest(RedReposBase):
             def main_runs(self, o_r, wfile, limit=30, status=None, fresh_for=0):
                 return [{"databaseId": 100 if o_r == MOVIES else 200, "number": 5, "status": "completed",
                          "conclusion": "failure", "workflowName": "Main", "headSha": sha}]
-        ctx = context_with(Runs())
+        ctx = context_with(Runs(A.epoch_now))
         try:
             A.red_gate_flows = lambda o_r: [("Main", "main.yml")]
             A.red_open_flows = lambda o_r, store: seen.append(A.resolve_run(MOVIES, "5", runs=ctx.runs)[1]["databaseId"]) or []

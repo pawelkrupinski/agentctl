@@ -1,7 +1,6 @@
 # agentctl, part `leases`: the leases this process holds (HeldLeases, LeaseHold): acquired, renewed together on progress (beat), noted (note), the landing lease among them; `agentctl lease list`
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
-from agentctl.clock import epoch_now
 import argparse
 import os
 from typing import Any, Optional, Protocol
@@ -178,7 +177,7 @@ def _lease_line(r: dict[str, Any], now_: float) -> str:
 def cmd_lease(a: argparse.Namespace, st: LeaseListing) -> int:
     """`agentctl lease list [prefix] [--all]` (debugging; the leases' holders, epochs, expiry, notes): the live ones and
     those free for under an hour; --all every one still in the table."""
-    now_ = epoch_now()
+    now_ = st.clock()
     rows = st.list(a.prefix or "")
     shown = rows if a.all else [r for r in rows if _lease_recent(r, now_)]
     for r in shown:

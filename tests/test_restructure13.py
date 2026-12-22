@@ -154,7 +154,7 @@ class OutsideGateTest(unittest.TestCase):
             mem[n.lower() + ".yml"] = (NOW - r.choice([10, 5000]), r.choice([None, [run(n)], []]))
         # the workflow files' own listings, kept by the reader (CiRuns, review 2026-11-26 B F2: this was outsideflows'
         # own _flow_runs, keyed by file alone); a None was "never listed"
-        runs = A.CiRuns()
+        runs = A.CiRuns(A.epoch_now)
         runs._listed.update({("o/r", f, 30, None): v for f, v in mem.items() if v[1] is not None})
         self.ctx = context_with(runs)
 

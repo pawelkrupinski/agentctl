@@ -13,26 +13,26 @@ from agentctl.alertroute import alert_audience
 from agentctl.inboxentry import ack_inbox_entries
 
 
-def entries_of_audience(entries: list[dict[str, Any]], audience: str | None) -> list[dict[str, Any]]:
+def entries_of_audience(entries: list[dict[str, Any]], audience: str | None, now: float) -> list[dict[str, Any]]:
     """The entries addressed to one of the comma-separated audiences (`all` or none: every entry)."""
     if not audience or audience == "all":
         return entries
     want = {x.strip() for x in audience.split(",") if x.strip()}
-    return [e for e in entries if alert_audience(e) in want]
+    return [e for e in entries if alert_audience(e, now) in want]
 
 
-def entries_to_acknowledge(a: argparse.Namespace, entries: list[dict[str, Any]]) -> list[dict[str, Any]]:
+def entries_to_acknowledge(a: argparse.Namespace, entries: list[dict[str, Any]], now: float) -> list[dict[str, Any]]:
     """What `--ack` may acknowledge: the entries named by ID or the caller's own, never an owner-audience entry unless
     `--audience owner` is explicit (the owner's or orchestrator's), which acknowledges every owner entry listed."""
-    owners = entries_of_audience(entries, "owner")
+    owners = entries_of_audience(entries, "owner", now)
     if "owner" in {x.strip() for x in (getattr(a, "audience", None) or "").split(",")}:
         return owners
     named, owner_ids = set(a.ids or ()), {e["id"] for e in owners}
     return [e for e in entries if e["id"] in named or (e["id"] not in owner_ids and own_inbox_entry(e))]
 
 
-def inbox_acknowledge(a: argparse.Namespace, entries: list[dict[str, Any]]) -> None:
-    mine = entries_to_acknowledge(a, entries)
+def inbox_acknowledge(a: argparse.Namespace, entries: list[dict[str, Any]], now: float) -> None:
+    mine = entries_to_acknowledge(a, entries, now)
     ack_inbox_entries([e["id"] for e in mine])
     note_events([file_event("inbox", e["id"], "unread", "acked", "agent", key="acked") for e in mine])
     left = len(entries) - len(mine)

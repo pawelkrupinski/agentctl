@@ -310,7 +310,7 @@ class OwnerAsksSnapshotTest(OwnerOnlyBase):
 
     def test_an_issue_quoting_waiting_on_you_and_an_uncategorised_block_are_no_asks(self):
         A.issue_open(self.st, "a red's verdict: WAITING ON YOU: either design and measure X -- "
-                              "`! ~/bin/agentctl decide c494fec65b9d \"<your answer>\"`", "test", None, A.epoch_now())
+                              "`! ~/bin/agentctl decide c494fec65b9d \"<your answer>\"`", "test", A.epoch_now())
         it = self.core_red(key="old-decision")
         self.st.acquire(A.block_lease("old-decision"), "owner:x", A.BLOCK_TTL, A.BLOCK_MAX, progress="p",
                         meta={"kind": "block", "keys": ["old-decision"], "text": "BLOCKED ON OWNER",

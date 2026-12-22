@@ -3,7 +3,7 @@
 
 import os
 from agentctl.statefile import note_failure
-from agentctl.clock import epoch_now
+from agentctl.clock import wall_epoch
 from agentctl.paths import state_root
 
 
@@ -15,7 +15,7 @@ def write_beat(name: str) -> None:
     try:
         os.makedirs(state_root(), exist_ok=True)
         with open(beat_path(name), "w") as f:
-            f.write(f"{epoch_now():.0f} {os.getpid()}\n")
+            f.write(f"{wall_epoch():.0f} {os.getpid()}\n")
     except OSError as e:
         note_failure("heartbeat not written", e)
 
@@ -23,6 +23,6 @@ def write_beat(name: str) -> None:
 def beat_age(name: str) -> float | None:
     try:
         with open(beat_path(name)) as f:
-            return epoch_now() - float(f.read().split()[0])
+            return wall_epoch() - float(f.read().split()[0])
     except (OSError, ValueError, IndexError):
         return None

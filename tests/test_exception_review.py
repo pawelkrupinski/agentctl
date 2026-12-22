@@ -302,7 +302,7 @@ class ExceptionReviewFlowTest(unittest.TestCase):
         self.assertEqual(code, 0, msg)
         self.assertEqual(self.st.item("exception-review", rid)["state"], "decided")
         [notice] = self.owner_notices()
-        self.assertEqual(A.alert_audience(notice), "owner")
+        self.assertEqual(A.alert_audience(notice, A.epoch_now()), "owner")
         self.assertIn("EXCEPTION REVIEWED: e2c8da09aa", notice["verdict"])
         self.assertIn(": ACCEPT -- each arm is straight dispatch", notice["verdict"])
         self.assertIn("Design: the dispatch methods only construct", notice["verdict"])
@@ -346,7 +346,7 @@ class ExceptionReviewFlowTest(unittest.TestCase):
         A.project_events(self.st)
         by = {e["kind"]: e for e in A.inbox_entries() if e["kind"] in ("REWORK", "REWORK_NOTICE", "EXCEPTION_REVIEWED")}
         self.assertEqual(set(by), {"REWORK", "REWORK_NOTICE", "EXCEPTION_REVIEWED"})
-        self.assertEqual((by["REWORK"]["owner"], A.alert_audience(by["REWORK"])), ("sess-orch", "author"))
+        self.assertEqual((by["REWORK"]["owner"], A.alert_audience(by["REWORK"], A.epoch_now())), ("sess-orch", "author"))
         self.assertIn("Rework-Of: e2c8da09aa", by["REWORK"]["verdict"])
         self.assertIn("sent back to its lander, subagent sub-1", by["EXCEPTION_REVIEWED"]["verdict"])
         self.assertEqual(self.conditions("EXCEPTION_REWORK"), [], "a live lander: no fixer yet")

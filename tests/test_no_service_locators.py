@@ -32,7 +32,7 @@ GETTERS = {
 # locator -> (modules, functions) reading it ambiently: frozen ceilings, which only fall (2026-11-27: the Context fold,
 # docs/design/contexts.md -- every reader holding a `ctx` reads its field instead)
 READER_CEILINGS = {
-    "clock.wire_clock": (56, 73),
+    "clock.wire_clock": (9, 12),
     "procrunner.wire_runner": (39, 50),
 }
 

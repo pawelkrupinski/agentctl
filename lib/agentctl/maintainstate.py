@@ -2,7 +2,6 @@
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
 from typing import Any
-from agentctl.clock import epoch_now
 from agentctl.tickknobs import knob_cache_expire_days
 from agentctl.machine import MachineProbe
 from agentctl.orphanpass import orphan_duty
@@ -13,7 +12,7 @@ from agentctl.ports import InboxSink
 
 
 def orphans_section(a: Any, store: Any, machine: MachineProbe, *, inbox: InboxSink) -> None:
-    t = epoch_now()
+    t = store.clock()
 
     def duty() -> None:
         for line in orphan_duty(store, movies_repo_path(), a.dry_run, t, inbox=inbox) or ["  none"]:

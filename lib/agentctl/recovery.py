@@ -6,7 +6,6 @@ import json
 from typing import Any
 from agentctl.conditionregistry import ConditionRegistry
 from agentctl.statefile import read_json_file, unlink_file, write_json_file
-from agentctl.clock import epoch_now
 from agentctl.timefmt import iso_at
 from agentctl.tunnel import tunnel_state_path
 from agentctl.conditions import open_conditions
@@ -70,14 +69,14 @@ def _condition_report(c: Any, t: Any) -> str:
 
 def cmd_recover(a: argparse.Namespace, store: ItemStore, registry: ConditionRegistry, *, inbox: InboxSink) -> int:
     if a.rcmd == "tick":
-        lines = recovery_tick(store, registry, epoch_now(), force=True, inbox=inbox)
+        lines = recovery_tick(store, registry, store.clock(), force=True, inbox=inbox)
         print("\n".join(lines) if lines else "recover: nothing cleared")
         return 0
     cs = open_conditions(store)
     if not cs:
         print("recover: no open conditions")
         return 0
-    t = epoch_now()
+    t = store.clock()
     for c in cs:
         print(_condition_report(c, t))
     return 0

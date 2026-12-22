@@ -2,7 +2,7 @@
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
 from typing import Any, NamedTuple
-from agentctl.clock import epoch_now
+from functools import partial
 from agentctl.waitingdir import ChangeRecords, wlog
 from agentctl.ports import InboxSink, Item, ItemStore, LeaseSet, QueueStore, RunsReader, TimeSource
 from agentctl.conditions import condition_item_of, open_condition, probe_gate_read, run_probe
@@ -67,5 +67,5 @@ def unread_note(d: str, reds: set[str], entries: list[dict[str, Any]], st: ItemS
     open_condition("UNKNOWN", f"UNKNOWN: the waiting processor cannot read the gate ({unread_why(reds)}); {len(entries)} "
                               "change(s) wait, taken as red. Hand it the token: `~/bin/agentctl land status` from a "
                               "session with the vault unlocked",
-                   run_probe(probe_gate_read, {"since": epoch_now()}), [], key="gate-unread-waiting", command="waiting",
+                   run_probe(partial(probe_gate_read, now=st.clock), {"since": st.clock()}), [], key="gate-unread-waiting", command="waiting",
                    exit_code=2, cwd=entries[0].get("worktree") if entries else None, store=st, inbox=inbox)

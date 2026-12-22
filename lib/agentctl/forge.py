@@ -7,10 +7,10 @@ import os
 import re
 import urllib.parse
 import datetime
-from typing import Any, Sequence, cast
+from typing import Any, Callable, Sequence, cast
 from agentctl.ports import Run
 from agentctl.statefile import read_record
-from agentctl.clock import epoch_now
+from agentctl.clock import wall_epoch
 from agentctl.timefmt import iso_epoch, parse_time
 from agentctl.storeknobs import knob_runners_page_cache
 from agentctl.core import HOME, print_error
@@ -120,14 +120,15 @@ class WorkflowNames:
     WORKFLOW_NAMES_TTL s: OWNED by the process's one reader of CI runs (ciruns.CiRuns, which cli builds), never a module
     global -- the gate lists runs every 45 s, and the workflows page is one more request each time."""
 
-    def __init__(self) -> None:
+    def __init__(self, now: Callable[[], float]) -> None:
+        self._now = now
         self._read: dict[str, tuple[float, dict[int | str, str]]] = {}  # o/r -> (when read, {workflow id or path: name})
 
     def of(self, o_r: str) -> dict[int | str, str]:
         """{workflow id: name, workflow path: name} of o_r's workflows: read again once WORKFLOW_NAMES_TTL s passed since
         the last read; the names last read when the page cannot be read ({} before any: a run then keeps REST's own
         `name`)."""
-        now = epoch_now()
+        now = self._now()
         at, names = self._read.get(o_r, (0.0, None))
         if names is not None and now - at < WORKFLOW_NAMES_TTL:
             return names
@@ -342,8 +343,8 @@ def runner_queue(now_: float | None = None) -> dict[str, Any] | None:
     `limits`), or None when it is missing or older than RUNNERS_PAGE_MAX_AGE."""
     path = knob_runners_page_cache() or f"{HOME}/.cache/ci-runners-page/last-good.json"
     q = read_record(path)
-    try:
-        fresh = (now_ if now_ is not None else epoch_now()) - float(q["ok"]) <= RUNNERS_PAGE_MAX_AGE
+    try:  # the runners page's stamp is another process's wall time: now_, else the wall
+        fresh = (now_ if now_ is not None else wall_epoch()) - float(q["ok"]) <= RUNNERS_PAGE_MAX_AGE
     except (OSError, ValueError, KeyError, TypeError):
         return None
     return q if fresh else None

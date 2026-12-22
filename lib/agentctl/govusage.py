@@ -2,7 +2,7 @@
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
 from agentctl.statefile import note_failure
-from agentctl.clock import epoch_now
+from agentctl.clock import wall_epoch
 from agentctl.govtickets import gov_dir
 from agentctl.percentile import pct
 from agentctl.ports import MeteredMachine
@@ -35,7 +35,7 @@ GOV_USAGE_METER = "tree"
 
 def gov_usage(days: float = GOV_USAGE_DAYS, now: float | None = None) -> list[dict[str, Any]]:
     """usage.jsonl's records of the last `days`: {at, job, wall, cpu, cores, load1, machine_cores}."""
-    cutoff = (now or epoch_now()) - days * 86400
+    cutoff = (now or wall_epoch()) - days * 86400
     out: list[dict[str, Any]] = []
     try:
         with open(os.path.join(gov_dir(), "usage.jsonl")) as f:
@@ -89,7 +89,7 @@ def gov_record_usage(job: str, wall: float, cpu: float, load1: float | None = No
     (`meter`: only GOV_USAGE_METER's are counted); a run under GOV_USAGE_MIN_WALL is not recorded."""
     if wall < GOV_USAGE_MIN_WALL:
         return None
-    rec = {"at": epoch_now(), "job": job, "label": label, "wall": round(wall, 1), "cpu": round(cpu, 1),
+    rec = {"at": wall_epoch(), "job": job, "label": label, "wall": round(wall, 1), "cpu": round(cpu, 1),
            "cores": round(cpu / wall, 2), "load1": machine.load1() if load1 is None else load1,
            "machine_cores": machine.cores(), "meter": meter}
     with open(os.path.join(gov_dir(), "usage.jsonl"), "a") as f:

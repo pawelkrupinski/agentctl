@@ -6,7 +6,7 @@ from typing import Any
 from agentctl.escalationtable import re
 from agentctl.govpool import json
 from agentctl.statefile import mtime, note_failure
-from agentctl.clock import epoch_now
+from agentctl.clock import wall_epoch
 from agentctl.claudefiles import claude_projects_root, glob
 from agentctl.procs import ps_rows
 
@@ -144,7 +144,7 @@ def lander_transcript(sid: str | None, now_: float | None = None, worktree: str 
     transcript; (None, None) when there is none."""
     if not sid:
         return None, None
-    t = now_ if now_ is not None else epoch_now()
+    t = now_ if now_ is not None else wall_epoch()
     root = claude_projects_root()
     main = glob.glob(os.path.join(root, "*", f"{sid}.jsonl"))
     subs = glob.glob(os.path.join(root, "*", sid, "subagents", "agent-*.jsonl"))

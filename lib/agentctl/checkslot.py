@@ -2,7 +2,7 @@
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
 from agentctl.govpool import WIDTH_ENV
-from agentctl.clock import epoch_now
+from agentctl.clock import wall_epoch
 from agentctl.govknobs import knob_gov_admit_max
 from agentctl.core import print_error
 from agentctl.govbudget import GOV_MEM_GB, checks_cap, checks_dir, slot_holders
@@ -67,7 +67,7 @@ def check_slot(repo: str, label: str, cls: str = "check", *, machine: GovernedMa
         record_check(slot, time.monotonic() - slot.t0)  # wall: waits on and times real processes and threads
         ticket.release()
         try:
-            maybe_adjust_cap(machine.ram_gb(), epoch_now(), inbox=inbox)
+            maybe_adjust_cap(machine.ram_gb(), wall_epoch(), inbox=inbox)
         except (OSError, ValueError, KeyError) as e:  # the cap's files unreadable: kept as it was
             print_error(f"could not adjust the check cap: {e}")
 
@@ -76,7 +76,7 @@ def record_check(slot: Slot, duration: float) -> None:
     def mx(i: int) -> float | None:
         vals = [x[i] for x in slot.samples if x and x[i] is not None]
         return max(vals) if vals else None
-    rec = {"at": epoch_now(), "label": slot.label, "duration": round(duration, 1), "waited": round(slot.waited, 1),
+    rec = {"at": wall_epoch(), "label": slot.label, "duration": round(duration, 1), "waited": round(slot.waited, 1),
            "cap": slot.cap, "running": slot.running, "rc": slot.rc, "load1": mx(0), "cpu": mx(1), "pressure": mx(2),
            "swap_mb": mx(3), "swap_mb_start": slot.samples[0][3] if slot.samples and slot.samples[0] else None}
     with open(os.path.join(checks_dir(), "runs.jsonl"), "a") as f:

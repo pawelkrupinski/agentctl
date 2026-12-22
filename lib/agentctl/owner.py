@@ -24,8 +24,9 @@ def owner_spawn(store: LeaseRows, o_r: str, repo: str, fam: str, off: Mapping[st
     wt = owner_worktree(repo, fam, rec)
     if not wt:
         return False, f"RED OWNER {fam}: NOT STARTED: no worktree"
+    now = store.clock()
     for x in [{"name": off["lease"], **took}] + [dict(x) for x in extra]:
-        owner_hand(fam, x["name"], x)
+        owner_hand(fam, x["name"], x, now)
     nb = os.path.join(wt, OWNER_NOTEBOOK)
     hb = owner_start_beat(store, fam, wt, nb)
     if "held" in hb:  # another pass started it a moment ago: the red is the starting owner's next turn

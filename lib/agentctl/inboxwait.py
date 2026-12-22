@@ -46,15 +46,16 @@ def inbox_wait(kinds: str | None = None, since_ack: bool = False, timeout: float
     os.makedirs(d, exist_ok=True)
     owner_any = kinds is None
     want, auds = wanted_kinds(kinds), wanted_audiences(audience)
+    t0 = wall_epoch()
     with alert_lock(d):
-        alert_index(d)  # the first use migrates the backlog into the model: no flood
+        alert_index(d, t0)  # the first use migrates the backlog into the model: no flood
     poll = knob_inbox_poll()
-    t0, seen, printed, read_at = wall_epoch(), None, set(), 0.0
+    seen, printed, read_at = None, set(), 0.0
     while True:
         stamp, now = inbox_stamp(d), wall_epoch()
         if read_due(stamp != seen, now - read_at):
             seen, read_at = stamp, now
-            hits = unread_hits(want, owner_any, auds, silenced(now))
+            hits = unread_hits(want, owner_any, auds, now, silenced(now))
             if forever:
                 stream_hits(hits, printed, verbose)
             elif hits:
@@ -92,13 +93,13 @@ def inbox_stamp(d: str) -> tuple[int, int] | None:
         return None
 
 
-def unread_hits(want: Any, owner_any: Any, auds: Any, silenced: frozenset[str] = frozenset()) -> list[dict[str, Any]]:
+def unread_hits(want: Any, owner_any: Any, auds: Any, now: float, silenced: frozenset[str] = frozenset()) -> list[dict[str, Any]]:
     """The unread entries of the audiences `auds` (None: all) that are of a wanted kind -- or, when any kind is wanted
     (`owner_any`), addressed to the owner -- but for those of a silenced item."""
     return [e for e in inbox_entries() if not e["read"] and e.get("item") not in silenced
-            and (auds is None or alert_audience(e) in auds)
+            and (auds is None or alert_audience(e, now) in auds)
             and ((e.get("kind") or inbox_kind(e.get("verdict"), e.get("final", True))) in want
-                 or (owner_any and alert_audience(e) == "owner"))]
+                 or (owner_any and alert_audience(e, now) == "owner"))]
 
 
 def stream_hits(hits: Any, printed: Any, verbose: bool) -> None:

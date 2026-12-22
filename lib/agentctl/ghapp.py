@@ -4,7 +4,7 @@
 from agentctl.procrunner import process_runner
 from agentctl.statefile import read_record, write_json
 from agentctl.selfcode import TOOL_PATH
-from agentctl.clock import epoch_now
+from agentctl.clock import wall_epoch
 from agentctl.timefmt import parse_time
 from agentctl.storeknobs import knob_github_api, knob_github_app, knob_github_lander_repos, knob_identity
 from agentctl.core import print_error
@@ -117,7 +117,7 @@ def ghapp_token(o_r: str, role: str | None = None, now_: float | None = None) ->
     """An installation token of o_r's App (the lander on its repos, else the reader), scoped to o_r alone. Raises
     NoReadAccess (a SystemExit, like every missing credential) when that App is not configured."""
     role = role or ghapp_role(o_r)
-    t = now_ if now_ is not None else epoch_now()
+    t = now_ if now_ is not None else wall_epoch()  # the installation token's expiry is GitHub's wall time
     tok = _ghapp_cached(role, o_r, t)
     if tok:
         return tok

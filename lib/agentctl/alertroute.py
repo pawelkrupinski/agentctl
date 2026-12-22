@@ -1,7 +1,6 @@
 # agentctl, part `alertroute`: an alert's kind and audience: which item an inbox entry is, whom it reaches (the owner, its author, a fixer), at what tier
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
-from agentctl.clock import epoch_now
 import os
 import re
 from contextlib import suppress
@@ -247,9 +246,9 @@ def _route(rec: dict[str, Any], st: RoutingStore | None, t: float, red: dict[str
     return _kind_audience(kind), item
 
 
-def alert_audience(rec: dict[str, Any]) -> str:
+def alert_audience(rec: dict[str, Any], now: float) -> str:
     """An entry's audience: its stamp, else routed by the record alone (an entry written before the model)."""
-    return rec.get("audience") or alert_route(rec, None, epoch_now())[0]
+    return rec.get("audience") or alert_route(rec, None, now)[0]
 
 
 def alert_tier(rec: dict[str, Any], red: dict[str, Any] | None) -> str:

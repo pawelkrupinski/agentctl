@@ -350,7 +350,7 @@ class RecoveryTest(CrashLoopBase):
         snap = {"latest": {"Identity model convergence": {"databaseId": rid, "number": num, "conclusion": conclusion}}}
         if not hasattr(self, "saved_load"):  # a second snap in one test must not save the first one's fake as "real"
             self.saved_load = A.ci_state_load
-        A.ci_state_load = lambda o_r: snap
+        A.ci_state_load = lambda o_r, now: snap
 
     def tearDown(self):
         if hasattr(self, "saved_load"):

@@ -1,7 +1,6 @@
 # agentctl, part `ownerwrapper`: a family owner's wrapper: its passes over the turn's session, the heartbeat and the owner's stop
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
-from agentctl.clock import epoch_now
 from agentctl.store import StoreAuthFailed, StoreUnavailable
 from agentctl.heldlease import store_failure_stop
 from agentctl.ownerturn import GO_ON, OwnerTurn
@@ -26,12 +25,12 @@ class OwnerWrapper:
     def __init__(self, st: Any, fam: str, rec: dict[str, Any], hb: dict[str, Any], *, path: str, me: int,
                  env: dict[str, str], cli: Any, sleep: Callable[[float], None], poll: float, inbox: InboxSink) -> None:
         self.inbox = inbox
-        self.env, self.sleep, self.poll = env, sleep, poll
+        self.env, self.sleep, self.poll, self.now = env, sleep, poll, st.clock
         wt = rec.get("worktree")
-        self.turn = OwnerTurn(rec, path, epoch_now())
+        self.turn = OwnerTurn(rec, path, st.clock())
         self.leases = OwnerLeases(st, fam, hb, rec, me=me, wt=wt)
-        self.end = OwnerTurnEnd(fam, self.turn, self.leases, cli=cli, wt=wt, now=epoch_now, inbox=inbox)
-        self.start = OwnerTurnStart(st, fam, self.turn, self.leases, cli=cli, env=env, wt=wt, now=epoch_now)
+        self.end = OwnerTurnEnd(fam, self.turn, self.leases, cli=cli, wt=wt, now=st.clock, inbox=inbox)
+        self.start = OwnerTurnStart(st, fam, self.turn, self.leases, cli=cli, env=env, wt=wt, now=st.clock)
         self.down = OwnerWindDown(fam, self.turn, self.leases, self.end, me=me, wt=wt)
 
     def run(self) -> None:
@@ -50,7 +49,7 @@ class OwnerWrapper:
         try:
             stop = None
             while stop is None:
-                stop = self._step(epoch_now())
+                stop = self._step(self.now())
                 if stop is None:
                     self.sleep(self.poll)  # wall: waits on and times real processes and threads
             return stop

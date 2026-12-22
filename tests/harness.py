@@ -299,7 +299,7 @@ def context_with(runs):
 def case_context():
     """The running test's Context (made on first ask)."""
     if not _CASE_CONTEXT:
-        _CASE_CONTEXT.append(context_with(sys.modules["agentctl.ciruns"].CiRuns()))
+        _CASE_CONTEXT.append(context_with(sys.modules["agentctl.ciruns"].CiRuns(sys.modules["agentctl.clock"].epoch_now)))
     return _CASE_CONTEXT[0]
 
 

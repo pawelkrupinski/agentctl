@@ -4,7 +4,6 @@
 import os
 from agentctl.procrunner import process_runner
 from agentctl.statefile import read_json_file, write_json
-from agentctl.clock import epoch_now
 from agentctl.core import print_error
 from agentctl.paths import state_root
 from agentctl.statusendpoint import STATUS_PAGE_HOST
@@ -14,10 +13,10 @@ def status_page_file():
     return state_root("status-page.json")
 
 
-def write_status_page_file(url: str, port: int, why: list[str]) -> None:
+def write_status_page_file(url: str, port: int, why: list[str], now: float) -> None:
     """status-page.json: where the page is served (`status --open` reads it); a failed write only says so."""
     try:
-        write_json(status_page_file(), {"url": url, "port": port, "pid": os.getpid(), "at": epoch_now(), "fallback": why})
+        write_json(status_page_file(), {"url": url, "port": port, "pid": os.getpid(), "at": now, "fallback": why})
     except OSError as e:
         print_error(f"status page: {status_page_file()} not written: {e}")
 

@@ -5,7 +5,7 @@ import os
 import json
 from typing import Any
 from agentctl.statefile import note_failure, read_record
-from agentctl.clock import epoch_now
+from agentctl.clock import wall_epoch
 from agentctl.govknobs import knob_checks_dir, knob_gov_budget_gb, knob_max_checks
 from agentctl.govtickets import gov_tickets
 from agentctl.paths import state_root
@@ -61,7 +61,7 @@ def slot_holders(cap: int | None = None) -> list[str]:
 
 
 def check_runs(days: int = 7, now: float | None = None) -> list[dict[str, Any]]:
-    now = now or epoch_now()
+    now = now or wall_epoch()
     out = []
     try:
         with open(os.path.join(checks_dir(), "runs.jsonl")) as f:

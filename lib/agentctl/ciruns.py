@@ -4,7 +4,6 @@
 
 import re
 from typing import Any, Callable
-from agentctl.clock import epoch_now
 from agentctl.core import print_error
 from agentctl.forge import RUN_FIELDS, WorkflowNames, gh_json
 from agentctl.ports import Job, Run
@@ -56,16 +55,13 @@ class CiRuns:
     An unread answer raises (gh's error, NoToken): the caller decides what unread means for it. clear() forgets it all
     (the tests between cases: it is one of the process's caches)."""
 
-    def __init__(self, now: Callable[[], float] | None = None) -> None:
-        self._clock = now  # None: the process's clock, read at each call
+    def __init__(self, now: Callable[[], float]) -> None:
+        self._clock = now
         self._listed: dict[tuple[str, str, int, str | None], tuple[float, list[Run]]] = {}
         self._jobs: dict[tuple[str, str], list[Job]] = {}
         self._main: dict[str, MainRuns] = {}
         self._not_on_main_said: set[tuple[str, str]] = set()
-        self._names = WorkflowNames()
-
-    def _now(self) -> float:
-        return self._clock() if self._clock else epoch_now()
+        self._names = WorkflowNames(now)
 
     def __len__(self) -> int:
         """How many things it keeps (0: nothing read yet, or cleared)."""
@@ -85,7 +81,7 @@ class CiRuns:
         listing while it is younger than that many seconds."""
         key = (o_r, wfile, limit, status)
         at, kept = self._listed.get(key, (0.0, None))
-        if fresh_for and kept is not None and self._now() - at < fresh_for:
+        if fresh_for and kept is not None and self._clock() - at < fresh_for:
             return kept
         filters = ("--status", status) if status else ()
         try:
@@ -98,7 +94,7 @@ class CiRuns:
             self._say_not_on_main(o_r, wfile)
             runs = []
         if fresh_for:
-            self._listed[key] = (self._now(), runs)
+            self._listed[key] = (self._clock(), runs)
         return runs
 
     def last_listed(self, o_r: str, wfile: str, limit: int = 30, status: str | None = None) -> list[Run] | None:

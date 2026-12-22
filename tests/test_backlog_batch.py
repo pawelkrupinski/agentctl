@@ -233,7 +233,7 @@ class BacklogBatchTest(test_queue.QueueTest):
                      full_tip=e["tip"], retry_after=0, cause="agent")
         ea = self.queue("a", "web/src/main/A.scala")
         eb = self.queue("b", "worker/src/main/B.scala")
-        self.assertEqual([x["id"] for x in A.push_candidates(self.r.path, self.d, set(), A.CurrentStore(A.process_store, A.epoch_now), 
+        self.assertEqual([x["id"] for x in A.push_candidates(self.r.path, self.d, set(), A.CurrentStore(A.process_store, A.epoch_now), A.epoch_now(), 
                 clock=case_context().clock, identity_known=case_context().caches.identity_known,
                 kept_known=case_context().caches.kept_known, overlap_known=case_context().caches.overlap_known,
                 production=case_context().caches.production, runs=case_context().runs,
@@ -468,7 +468,7 @@ class PushBatchTest(test_queue.QueueTest):
         ea = self.checked("a", "scripts/a.sh")
         self.main_moves()
         A.spawn_executor = lambda repo, d_, eid: self.fail(f"no lone check: {eid}")
-        self.assertEqual([e["id"] for e in A.push_candidates(self.r.path, self.d, set(), A.CurrentStore(A.process_store, A.epoch_now),
+        self.assertEqual([e["id"] for e in A.push_candidates(self.r.path, self.d, set(), A.CurrentStore(A.process_store, A.epoch_now), A.epoch_now(),
                 clock=case_context().clock, identity_known=case_context().caches.identity_known,
                 kept_known=case_context().caches.kept_known, overlap_known=case_context().caches.overlap_known,
                 production=case_context().caches.production, runs=case_context().runs,
@@ -600,7 +600,7 @@ class PushBatchTest(test_queue.QueueTest):
         eb = self.checked("b", "worker/src/main/B.scala")
         ef = self.checked("fix", "infra/bin/backtest-alerts", msg="backtest-alerts: the fix\n\nFixes-Red: 6")
         self.main_moves()
-        self.assertEqual(A.push_candidates(self.r.path, self.d, set(), A.CurrentStore(A.process_store, A.epoch_now), 
+        self.assertEqual(A.push_candidates(self.r.path, self.d, set(), A.CurrentStore(A.process_store, A.epoch_now), A.epoch_now(), 
                 clock=case_context().clock, identity_known=case_context().caches.identity_known,
                 kept_known=case_context().caches.kept_known, overlap_known=case_context().caches.overlap_known,
                 production=case_context().caches.production, runs=case_context().runs,
@@ -608,13 +608,13 @@ class PushBatchTest(test_queue.QueueTest):
         e = self.entry(ef)
         e["status"] = "landed"
         put_change(A.CurrentStore(A.process_store, A.epoch_now), self.d, e)
-        self.assertEqual([e["id"] for e in A.push_candidates(self.r.path, self.d, set(), A.CurrentStore(A.process_store, A.epoch_now), facts=A.queue_facts(set(), A.CurrentStore(A.process_store, A.epoch_now)), 
+        self.assertEqual([e["id"] for e in A.push_candidates(self.r.path, self.d, set(), A.CurrentStore(A.process_store, A.epoch_now), A.epoch_now(), facts=A.queue_facts(set(), A.CurrentStore(A.process_store, A.epoch_now)), 
                 clock=case_context().clock, identity_known=case_context().caches.identity_known,
                 kept_known=case_context().caches.kept_known, overlap_known=case_context().caches.overlap_known,
                 production=case_context().caches.production, runs=case_context().runs,
                 tick_facts=case_context().caches.tick_facts, inbox=case_context().inbox)],
                          [ea, eb])
-        self.assertEqual([e["id"] for e in A.push_candidates(self.r.path, self.d, set(), A.CurrentStore(A.process_store, A.epoch_now), 
+        self.assertEqual([e["id"] for e in A.push_candidates(self.r.path, self.d, set(), A.CurrentStore(A.process_store, A.epoch_now), A.epoch_now(), 
                 clock=case_context().clock, identity_known=case_context().caches.identity_known,
                 kept_known=case_context().caches.kept_known, overlap_known=case_context().caches.overlap_known,
                 production=case_context().caches.production, runs=case_context().runs,

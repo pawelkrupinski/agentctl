@@ -4,7 +4,6 @@
 import json
 import os
 from typing import Any
-from agentctl.clock import epoch_now
 from agentctl.owners import OWNER_MAX, OWNER_TTL, owner_lease
 from agentctl.heldlease import HeldLease
 from agentctl.statefile import read_record
@@ -29,12 +28,13 @@ def owner_take_heartbeat(st: LeaseRows, fam: str, holder: str, meta: dict[str, A
     FAMILY), still held, its meta made the wrapper's -- else {'lost': why}; with none handed over (`red owner` run by
     hand), taken now -- {'held': ...} when another owner holds it."""
     handed = os.environ.pop(OWNER_HEARTBEAT_ENV, None)
+    beat = f"beat {int(st.clock())}"
     if not handed:
-        return st.acquire(owner_lease(fam), holder, OWNER_TTL, OWNER_MAX, progress=f"beat {int(epoch_now())}",
+        return st.acquire(owner_lease(fam), holder, OWNER_TTL, OWNER_MAX, progress=beat,
                           meta=meta)
     x = json.loads(handed)
     hl = HeldLease(owner_lease(fam), x["epoch"], x["secret"], holder, OWNER_TTL)
-    gone = hl.renew(st, f"beat {int(epoch_now())}")
+    gone = hl.renew(st, beat)
     if gone:
         return {"lost": gone[1]}
     st.set_meta(owner_lease(fam), hl.epoch, hl.secret, meta)
@@ -60,7 +60,7 @@ def owner_still_ending(store: LeaseRows, fam: str, t: float) -> str | None:
 def owner_start_beat(store: LeaseRows, fam: str, wt: str, nb: str | None) -> dict[str, Any]:
     """The heartbeat lease of the family's starting owner, taken for its wrapper (ONE START PER FAMILY): its lease, or
     {'held': ...} when another pass started one a moment ago."""
-    return store.acquire(owner_lease(fam), owner_holder(fam), OWNER_TTL, OWNER_MAX, progress=f"beat {int(epoch_now())}",
+    return store.acquire(owner_lease(fam), owner_holder(fam), OWNER_TTL, OWNER_MAX, progress=f"beat {int(store.clock())}",
                          meta=owner_meta(fam, wt, None, nb))
 
 

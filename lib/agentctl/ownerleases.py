@@ -2,7 +2,6 @@
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
 from typing import Any, Callable, Iterable
-from agentctl.clock import epoch_now
 from agentctl.ports import LeaseRows
 from agentctl.filelock import FileLock
 import os
@@ -41,10 +40,10 @@ def owner_change_leases(fam: str, change: Callable[[dict[str, dict[str, Any]]], 
         owner_set_leases(fam, leases)
 
 
-def owner_hand(fam: str, name: str, took: dict[str, Any]):
+def owner_hand(fam: str, name: str, took: dict[str, Any], now: float):
     """The dispatcher hands a red lease it took for the owner to the owner's wrapper (its inbox of leases)."""
     owner_change_leases(fam, lambda leases: leases.update(
-        {name: {"epoch": took["epoch"], "secret": took["secret"], "at": epoch_now()}}))
+        {name: {"epoch": took["epoch"], "secret": took["secret"], "at": now}}))
 
 
 def owner_drop(fam: str, names: Iterable[str]):

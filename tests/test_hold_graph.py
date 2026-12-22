@@ -120,7 +120,7 @@ class StackedQueueTest(test_backlog_batch.BacklogBatchTest):
         self.assertEqual(self.entry(eg)["status"], "landed", f"gitops pushes: {self.hold_of(eg)}")
         ea = self.queue("a", "web/src/main/A.scala")
         eb = self.queue("b", "worker/src/main/B.scala")
-        self.assertEqual([c["id"] for c in A.backlog_candidates(self.r.path, self.d, set(), A.CurrentStore(A.process_store, A.epoch_now), 
+        self.assertEqual([c["id"] for c in A.backlog_candidates(self.r.path, self.d, set(), A.CurrentStore(A.process_store, A.epoch_now), A.epoch_now(), 
                 clock=case_context().clock, identity_known=case_context().caches.identity_known,
                 overlap_known=case_context().caches.overlap_known, production=case_context().caches.production,
                 runs=case_context().runs, tick_facts=case_context().caches.tick_facts, inbox=case_context().inbox)], [ea, eb])

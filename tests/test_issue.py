@@ -157,8 +157,8 @@ class IssueEscalationTest(AlertBase):
         super().setUp()
         self.t = [1_000_000.0]
         self.st = A.Store(path=os.path.join(self.root, "clocked.db"), clock=lambda: self.t[0])
-        self.ids = [A.issue_open(self.st, f"defect {n}", f"agent-{n}", None, now_=self.t[0] + n)["id"] for n in range(3)]
-        A.issue_close(self.st, A.issue_open(self.st, "fixed already", "agent-x", None, A.epoch_now())["id"], "fixed in abc", "maintainer")
+        self.ids = [A.issue_open(self.st, f"defect {n}", f"agent-{n}", self.t[0] + n)["id"] for n in range(3)]
+        A.issue_close(self.st, A.issue_open(self.st, "fixed already", "agent-x", A.epoch_now())["id"], "fixed in abc", "maintainer")
 
     def tick_all(self, passes=5):
         """Ticks and notifier passes, the gap apart, until every due issue is told; returns the ticks' reports."""

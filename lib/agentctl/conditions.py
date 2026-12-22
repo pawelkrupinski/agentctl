@@ -6,7 +6,6 @@ from agentctl.conditionregistry import (
     Check, ConditionBypass, ConditionRegistry, PROBE_EVERY, RECOVER_ACTION_NAMES, probe_kind)
 from agentctl.statefile import read_record
 from agentctl.statemachines import StaleVersion, TerminalState
-from agentctl.clock import epoch_now
 from agentctl.timefmt import iso_at, ts
 from agentctl.blameknobs import knob_condition_pending_lapse, knob_unknown_grace
 from agentctl.core import SHORT, git, host_role, print_error, remote
@@ -24,12 +23,12 @@ import urllib.request
 
 class ProbeResult:
     """What one probe said: ok YES (passes), NO (fails) or UNKNOWN (cannot tell: stays open). Made by run_probe only."""
-    __slots__ = ("kind", "args", "ok", "detail", "at")
+    __slots__ = ("kind", "args", "ok", "detail")
 
     def __init__(self, kind: str, args: dict[str, Any], ok: Answer, detail: str, _made_by_run_probe: object = None) -> None:
         if _made_by_run_probe is not _RUN_PROBE_TOKEN:
             raise ConditionBypass("a ProbeResult is made by run_probe only: the check that opens is the check that closes")
-        self.kind, self.args, self.ok, self.detail, self.at = kind, dict(args), ok, str(detail)[:300], epoch_now()
+        self.kind, self.args, self.ok, self.detail = kind, dict(args), ok, str(detail)[:300]
 
     def last_result(self) -> dict[str, Any]:
         """The result as a condition item stores it: `ok` true, false or null (cannot tell), the item's wire format."""
@@ -84,9 +83,9 @@ def run_probe(check: Check, args: dict[str, Any] | None = None) -> ProbeResult:
 
 # -- the world probes, which the modules opening their conditions import: (ok, detail) for their args. Background-safe:
 # no `secrets`, bounded, never raising (run_probe catches).
-def probe_workflow_green(a: dict[str, Any]) -> tuple[bool, str]:
+def probe_workflow_green(a: dict[str, Any], now: Callable[[], float]) -> tuple[bool, str]:
     """The newest decided run of workflow a['workflow'] on main is green (the CI-state snapshot's `latest`)."""
-    snap = ci_state_load(a.get("repo") or SHORT["movies"])
+    snap = ci_state_load(a.get("repo") or SHORT["movies"], now())
     if not snap:
         raise CannotTell("no fresh CI-state snapshot")
     last = (snap.get("latest") or {}).get(a["workflow"])
@@ -118,9 +117,9 @@ def probe_tcp(a: dict[str, Any]) -> tuple[bool, str]:
         return False, f"{a['host']}:{a['port']}: {e}"
 
 
-def probe_gate_read(a: dict[str, Any]) -> tuple[bool, str]:
+def probe_gate_read(a: dict[str, Any], now: Callable[[], float]) -> tuple[bool, str]:
     """The gate was read (a CI-state snapshot written) after the condition opened."""
-    snap = ci_state_load(a.get("repo") or SHORT["movies"])
+    snap = ci_state_load(a.get("repo") or SHORT["movies"], now())
     at = float((snap or {}).get("at") or 0)
     return at > float(a.get("since") or 0), (f"gate read at {iso_at(at)}" if at else "no fresh CI-state snapshot")
 

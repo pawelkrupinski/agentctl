@@ -49,7 +49,7 @@ def run_annotate(module, script):
     with contextlib.ExitStack() as stack:
         patches = {
             "live_transcript_ok": lambda p: p if p in ok else None,
-            "live_registry": lambda memos, fresh=False: copy.deepcopy(script["reg"]),
+            "live_registry": lambda memos, now, fresh=False: copy.deepcopy(script["reg"]),
             "mtime": lambda p: T0 - script.get("age", {}).get(p, 0), "live_tail_info": lambda p, tails: dict(script.get("infos", {}).get(p, {})),
             "record_alive": lambda rec: script.get("alive", {}).get(rec.get("pid")),
         }

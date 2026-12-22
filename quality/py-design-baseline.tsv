@@ -351,8 +351,8 @@ mixed	lib/agentctl/alerts.py:alert_live	3
 mixed	lib/agentctl/alerts.py:alert_live_for	3
 mixed	lib/agentctl/alerts.py:alert_merge_ask	6
 mixed	lib/agentctl/alerts.py:alert_migrate	3
-mixed	lib/agentctl/alerts.py:alert_routed	4
-mixed	lib/agentctl/alerts.py:alert_write	6
+mixed	lib/agentctl/alerts.py:alert_routed	3
+mixed	lib/agentctl/alerts.py:alert_write	5
 mixed	lib/agentctl/alerts.py:reconcile_alerts	5
 mixed	lib/agentctl/allowedpaths.py:allowed_dir	3
 mixed	lib/agentctl/allowedpaths.py:allowed_path	8
@@ -370,7 +370,7 @@ mixed	lib/agentctl/backlogbatchable.py:backlog_batchable	4
 mixed	lib/agentctl/backlogbatchable.py:push_batchable	7
 mixed	lib/agentctl/backlogselect.py:backlog_candidates	5
 mixed	lib/agentctl/backlogselect.py:batch_queued	3
-mixed	lib/agentctl/backlogselect.py:batch_round	4
+mixed	lib/agentctl/backlogselect.py:batch_round	3
 mixed	lib/agentctl/batch.py:batch_ready	4
 mixed	lib/agentctl/batch.py:say_batch	3
 mixed	lib/agentctl/batchassemble.py:assemble_in_tree	3
@@ -518,9 +518,9 @@ mixed	lib/agentctl/cirefresh.py:latest_decided	5
 mixed	lib/agentctl/cirefresh.py:outside_snap	3
 mixed	lib/agentctl/cireport.py:GateReport.summary_line	5
 mixed	lib/agentctl/cireport.py:ci_why	3
-mixed	lib/agentctl/ciruns.py:CiRuns.main_runs	8
+mixed	lib/agentctl/ciruns.py:CiRuns.main_runs	6
 mixed	lib/agentctl/ciruns.py:CiRuns.run_jobs	6
-mixed	lib/agentctl/cistate.py:ci_state_load	4
+mixed	lib/agentctl/cistate.py:ci_state_load	3
 mixed	lib/agentctl/cistate.py:snapshot_gate_reds	5
 mixed	lib/agentctl/ciwhy.py:commit_line	5
 mixed	lib/agentctl/ciwhy.py:flows_to_read	6
@@ -949,7 +949,6 @@ mixed	lib/agentctl/laptoprole.py:laptop_role_refusal	3
 mixed	lib/agentctl/laptoprole.py:laptop_role_speaks	3
 mixed	lib/agentctl/laptoprole.py:laptop_role_step	5
 mixed	lib/agentctl/laptoproleholder.py:standby_of	5
-mixed	lib/agentctl/leases.py:cmd_lease	6
 mixed	lib/agentctl/leasetable.py:LeaseTable._acquire_in	4
 mixed	lib/agentctl/leasetable.py:LeaseTable._pause_of	4
 mixed	lib/agentctl/leasetable.py:LeaseTable._paused	4
@@ -1188,7 +1187,6 @@ mixed	lib/agentctl/queuefailure.py:gate_failure_keys	5
 mixed	lib/agentctl/queuefailure.py:head_failure_jobs	3
 mixed	lib/agentctl/queuefailure.py:judge_failure	7
 mixed	lib/agentctl/queuefollow.py:await_queued	3
-mixed	lib/agentctl/queuefollow.py:await_verdict	5
 mixed	lib/agentctl/queuefollow.py:note_precheck	5
 mixed	lib/agentctl/queuefollow.py:start_fast_precheck	3
 mixed	lib/agentctl/queuefollow.py:verdict_still_holds	3
@@ -1229,7 +1227,6 @@ mixed	lib/agentctl/queuesubmit.py:_land_ref_unneeded	6
 mixed	lib/agentctl/queuesubmit.py:land_refs_supported	4
 mixed	lib/agentctl/queuesubmit.py:submit_ref	4
 mixed	lib/agentctl/queuesubmit.py:sweep_land_refs	7
-mixed	lib/agentctl/queuesubmit.py:take_delivery	3
 mixed	lib/agentctl/queueuntil.py:_left_alone_reason	3
 mixed	lib/agentctl/queueuntil.py:_unitemed_entries	3
 mixed	lib/agentctl/queueuntil.py:own_change_item	6
@@ -1623,7 +1620,6 @@ mixed	lib/agentctl/stats.py:maybe_stats_pass	4
 mixed	lib/agentctl/stats.py:stats_pass	3
 mixed	lib/agentctl/stats.py:stats_query	5
 mixed	lib/agentctl/stats.py:stats_url	3
-mixed	lib/agentctl/statsepisodes.py:gate_run_record	6
 mixed	lib/agentctl/status.py:status_answers	4
 mixed	lib/agentctl/status.py:status_data	4
 mixed	lib/agentctl/status.py:status_read	3

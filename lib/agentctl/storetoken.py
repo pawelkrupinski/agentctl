@@ -5,7 +5,7 @@ import contextlib
 import os
 import sys
 from typing import Any, Mapping
-from agentctl.clock import epoch_now
+from agentctl.clock import wall_epoch
 from agentctl.storeknobs import knob_token_summary
 from agentctl.blameknobs import knob_no_secrets
 from agentctl.fixerknobs import knob_detached, knob_interactive
@@ -193,7 +193,7 @@ _token_missing = process_cache({})  # ns -> {"since", "reads", "said"}
 def token_missing(ns: str, why: str, now_: float | None = None) -> str | None:
     """A failed token read: said (and its note left for take_token_notes) on the transition to missing, then a summary at most every
     TOKEN_MISSING_SUMMARY s ($AGENTCTL_TOKEN_SUMMARY). Returns the line said, or None."""
-    t = now_ if now_ is not None else epoch_now()
+    t = now_ if now_ is not None else wall_epoch()
     m = _token_missing.get(ns)
     if m is None:
         _token_missing[ns] = {"since": t, "reads": 1, "said": t, "note": why}

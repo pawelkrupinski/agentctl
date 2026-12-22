@@ -138,7 +138,7 @@ class OwnerLeases:
             if hl.renew(self.st, beat):
                 lost.append(n)
             elif hl.retaken:
-                owner_hand(self.fam, n, {"epoch": hl.epoch, "secret": hl.secret})
+                owner_hand(self.fam, n, {"epoch": hl.epoch, "secret": hl.secret}, now)
                 leases[n] = dict(x, epoch=hl.epoch, secret=hl.secret)
         if lost:  # no longer the owner's
             owner_drop(self.fam, lost)

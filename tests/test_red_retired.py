@@ -135,7 +135,7 @@ class NewestRunTest(unittest.TestCase):
 
     class Runs(A.CiRuns):
         def __init__(self, listed):
-            super().__init__()
+            super().__init__(A.epoch_now)
             self.listed, self.asked = listed, []
 
         def main_runs(self, o_r, wfile, limit=30, status=None, fresh_for=0):

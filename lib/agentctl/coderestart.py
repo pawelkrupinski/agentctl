@@ -9,7 +9,7 @@ from agentctl.procrunner import process_runner
 from agentctl.owned import Owned
 import re
 from agentctl.selfcode import TOOL_PATH, code_files, code_version
-from agentctl.clock import epoch_now
+from agentctl.clock import wall_epoch
 from agentctl.tickknobs import knob_restart_check
 from agentctl.core import git, print_error, run_cmd
 from agentctl.ports import InboxSink
@@ -121,9 +121,10 @@ def restart_if_changed(memo: dict[str, Any], owned: Sequence[Owned] = (), argv: 
     checked, the refusal said last, each commit's smoke check).
     The owned locks are released with their records kept: the new process takes them back."""
     every = knob_restart_check()
-    if epoch_now() - memo.get("checked_at", 0.0) < every:
+    now = wall_epoch()  # the re-exec check is paced by the real clock: the code on disk changes in real time
+    if now - memo.get("checked_at", 0.0) < every:
         return
-    memo["checked_at"] = epoch_now()
+    memo["checked_at"] = now
     now_code = code_version()
     if not now_code or now_code == START_CODE:
         return

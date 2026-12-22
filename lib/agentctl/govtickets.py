@@ -2,7 +2,7 @@
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
 from agentctl.filelock import lock_held
-from agentctl.clock import epoch_now, stopwatch, wall_epoch
+from agentctl.clock import stopwatch, wall_epoch
 import glob
 import json
 import os
@@ -51,7 +51,7 @@ def gov_tickets() -> list[dict[str, Any]]:
 def gov_log_end(ticket_id: str, at: Optional[float] = None) -> None:
     """A ticket's end, in admits.jsonl beside its admission (`gov replay` reads both): exact for a ticket released in
     process, the first look after it for one a shell held (the kernel freed it)."""
-    end = round(at or epoch_now(), 1)
+    end = round(at or wall_epoch(), 1)
     with open(os.path.join(gov_dir(), "admits.jsonl"), "a") as af:
         af.write(json.dumps({"end": end, "id": ticket_id}) + "\n")
     note_event("gov-ticket", ticket_id, "admitted", "released", "work-ended", at=end, key="released")

@@ -45,7 +45,7 @@ class GateReport:
         self.gate = GateRows(o_r, tail, repo, summary, snap, runs=runs, clock=clock, retired=retired, missing_row_said=missing_row_said)
         others, others_err = outside_runs(o_r, snap, runs=runs)
         self.local = LocalReport(o_r, repo)
-        self.bsnap = snap or ci_state_load(o_r)  # the branch reds come from the snapshot only (the processor writes it)
+        self.bsnap = snap or ci_state_load(o_r, clock.time())  # the branch reds come from the snapshot only (the processor writes it)
         self.holders = ReportHolders(o_r, self.gate.gate, others, self.local.repo, self.bsnap, store, summary, runs=runs, clock=clock,
                                      missing_row_said=missing_row_said, never_green_at=never_green_at)
         self.outside = OutsideReport(o_r, others, others_err, self.holders, runs=runs, clock=clock, retired=retired,

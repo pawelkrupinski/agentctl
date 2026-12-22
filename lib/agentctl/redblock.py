@@ -1,6 +1,7 @@
 # agentctl, part `redblock`: an unreadable gate (one UNKNOWN per spell), owner blocks as leases the tick renews while their probe still fails.
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
+from functools import partial
 from typing import Any
 from agentctl.answer import Answer
 from agentctl.conditionregistry import ConditionRegistry, PROBE_EVERY
@@ -25,7 +26,7 @@ def gate_unread_spell(o_r: str, why: str | None, store: ItemStore, now: float, *
         return None
     line = (f"UNKNOWN: the red patrol cannot read the gate ({why[:200]}): nothing dispatched, pushes fail closed. "
             f"Infra check: {infra_check(o_r)}")
-    c = open_condition("UNKNOWN", line, run_probe(probe_gate_read, {"repo": o_r, "since": now}), [],
+    c = open_condition("UNKNOWN", line, run_probe(partial(probe_gate_read, now=store.clock), {"repo": o_r, "since": now}), [],
                        key="gate-unread", command="red", exit_code=2, store=store, inbox=inbox)
     return line if c else None
 

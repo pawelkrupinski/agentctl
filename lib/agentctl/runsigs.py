@@ -6,7 +6,7 @@ import os
 from contextlib import suppress
 from typing import Any, Iterable
 from agentctl.statefile import note_failure, read_record, write_json
-from agentctl.clock import epoch_now
+from agentctl.clock import wall_epoch
 from agentctl.timefmt import ts
 from agentctl.classify import norm_line
 from agentctl.paths import reds_dir
@@ -142,7 +142,7 @@ def _unread_not_due(unread: Any, t: Any) -> Any:
 def run_sigs(o_r: str, run: dict[str, Any], workflow: str | None, now_: float | None = None) -> list[dict[str, Any]]:
     """The signatures of a completed red run: [{job, kind, line, sig}] (cached; explain_run fills the cache). A run whose
     log went unread answers what it last read until its backoff is due (RUNSIG_UNREAD_FIRST)."""
-    t = epoch_now() if now_ is None else now_
+    t = wall_epoch() if now_ is None else now_
     rid = run.get("databaseId")
     rec = read_record(reds_dir("runsig", f"{rid}.json"))
     if rec is not None and rec.get("classifier") == classifier_version():

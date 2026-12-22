@@ -9,7 +9,6 @@ from itertools import chain
 from typing import Any
 from agentctl.caches import StatusMemos
 from agentctl.statefile import mtime, read_json_file, read_record, tail_bytes
-from agentctl.clock import epoch_now
 from agentctl.watchknobs import knob_live_globs
 from agentctl.core import attempt
 from agentctl.claudefiles import bg_transcript
@@ -238,11 +237,10 @@ def registry_due(fresh: bool, reg: dict[str, Any], now: float) -> bool:
     return fresh or reg.get("reg") is None or now - reg.get("at", 0.0) >= LIVE_REGISTRY_TTL
 
 
-def live_registry(memos: StatusMemos, fresh: bool = False) -> dict[str, dict[str, Any]]:
+def live_registry(memos: StatusMemos, now: float, fresh: bool = False) -> dict[str, dict[str, Any]]:
     """The live registry (live_registry_read), read again past LIVE_REGISTRY_TTL (memos.registry: the last read)."""
     reg = memos.registry
     with _live_reg_lock:
-        now = epoch_now()
         if registry_due(fresh, reg, now):
             reg["reg"], reg["at"] = live_registry_read(memos, now), now
         return reg["reg"]
@@ -257,17 +255,17 @@ def keep_streamable(e: dict[str, Any] | None, real: str | None) -> dict[str, Any
     return None if e and not real else e
 
 
-def _registry_entry(aid: str, memos: StatusMemos) -> dict[str, Any] | None:
+def _registry_entry(aid: str, memos: StatusMemos, now: float) -> dict[str, Any] | None:
     """The entry of agent aid in the cached registry, else in a fresh read (a fixer dispatched or a subagent started
     within the cache's life)."""
-    return live_registry(memos).get(aid) or live_registry(memos, fresh=True).get(aid)
+    return live_registry(memos, now).get(aid) or live_registry(memos, now, fresh=True).get(aid)
 
 
-def live_lookup(aid: object, memos: StatusMemos) -> dict[str, Any] | None:
+def live_lookup(aid: object, memos: StatusMemos, now: float) -> dict[str, Any] | None:
     """The registry entry of a known agent id, else None (an id that is not one is never looked up)."""
     if not agent_id_ok(aid):
         return None
-    e = _registry_entry(str(aid), memos)
+    e = _registry_entry(str(aid), memos, now)
     return keep_streamable(e, live_transcript_ok(e["transcript"]) if e else None)
 
 
@@ -417,6 +415,6 @@ def live_annotate(agents: list[dict[str, Any]], memos: StatusMemos, t: float) ->
     memos.leased.clear()
     reals = _real_transcripts(agents)
     memos.leased.update(leased_holders(list(zip(agents, reals))))
-    reg = live_registry(memos, fresh=True)
+    reg = live_registry(memos, t, fresh=True)
     shown = _mark_live(agents, reals, reg, t, memos.tails)
     return agents + newest_extra_rows([_extra_row(e, t, memos.tails) for e in unshown_entries(reg, shown)])

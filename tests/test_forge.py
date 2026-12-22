@@ -26,7 +26,7 @@ class GithubForgeTest(unittest.TestCase):
         self.saved_env = {k: os.environ.get(k) for k in self.env}
         os.environ.update(self.env)
         self.saved_gh, A.GH_CLI = A.GH_CLI, FAKE_GH
-        self.names = A.WorkflowNames()  # the workflows' names this test's runs list: its own, as each CiRuns has
+        self.names = A.WorkflowNames(A.epoch_now)  # the workflows' names this test's runs list: its own, as each CiRuns has
 
     def tearDown(self):
         A.GH_CLI = self.saved_gh

@@ -171,6 +171,8 @@ class MetaOffers(MetaRows, StoreOffers, Protocol):
 class LeaseListing(Protocol):
     """What a reader of the leases under a prefix takes of the store (Store, RemoteStore, CurrentStore; a test's fake)."""
 
+    clock: Callable[[], float]
+
     def list(self, prefix: str) -> list[dict[str, Any]]: ...
 
 

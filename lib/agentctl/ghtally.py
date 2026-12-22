@@ -2,7 +2,7 @@
 # printed every GH_TALLY_SECONDS.
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
-from agentctl.clock import epoch_now
+from agentctl.clock import wall_epoch
 import os
 import re
 import threading
@@ -25,7 +25,7 @@ GH_TALLY_PLUMBING = {"forge_env", "gh_tally", "gh_json", "api", "gh_api_once", "
                      "forge_release_asset", "tool_env",
                      "<lambda>", "<listcomp>", "<dictcomp>", "<genexpr>", "wrapper", "inner"}
 _gh_tally_lock = threading.Lock()
-_gh_tally_state: dict[str, Any] = {"since": epoch_now(), "calls": {}, "free": 0}
+_gh_tally_state: dict[str, Any] = {"since": wall_epoch(), "calls": {}, "free": 0}
 
 
 def gh_tally_site() -> str:
@@ -55,7 +55,7 @@ def gh_tally(kind: str | None = None, free: bool = False, now_: float | None = N
     """Count one gh process (or, `free`, mark the last one a 304) against its caller, and print the tally once
     GH_TALLY_SECONDS have passed since the last. `kind` names what ran (gh_json's subcommand, a REST path's shape)."""
     kind = kind or "gh"
-    t = epoch_now() if now_ is None else now_
+    t = wall_epoch() if now_ is None else now_
     with _gh_tally_lock:
         st = _gh_tally_state
         if free:

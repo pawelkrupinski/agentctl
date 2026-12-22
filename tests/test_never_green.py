@@ -108,7 +108,7 @@ class RecordedHistory(A.CiRuns):
     """gh's recorded answers for one workflow: its green runs on main (newest first) and each run's jobs; counts reads."""
 
     def __init__(self, green_runs, jobs, listing_fails=False):
-        super().__init__()
+        super().__init__(A.epoch_now)
         self.green_runs, self.jobs_of, self.listing_fails, self.job_reads = green_runs, jobs, listing_fails, []
 
     def main_runs(self, o_r, wfile, limit=30, status=None, fresh_for=0):

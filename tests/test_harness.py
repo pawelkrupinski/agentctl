@@ -181,7 +181,7 @@ class TimeoutAndClockTest(unittest.TestCase):
         class Leaky(unittest.TestCase):
             def fake(self):
                 self.saved = A.ci_state_load
-                A.ci_state_load = lambda o_r: {"latest": {}}
+                A.ci_state_load = lambda o_r, now: {"latest": {}}
 
             def runTest(self):
                 self.fake()

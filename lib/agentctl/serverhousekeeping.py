@@ -3,7 +3,6 @@
 
 import os
 from typing import Any
-from agentctl.clock import epoch_now
 from agentctl.tickknobs import knob_cache_expire_days
 from agentctl.waitingdir import wlog
 from agentctl.store import LEASE_ARCHIVE_AFTER
@@ -28,9 +27,10 @@ def expire_entry_files_step(d: str, clock: TimeSource, store: Any) -> list[str]:
 
 def maybe_archive_leases(d: str, st: Any, every: int = 3600) -> int:
     """Once an hour: the leases free for over a day go to the events (Store.archive_free_leases)."""
-    if epoch_now() - float(st.meta_get("lease_archive_at", 0) or 0) < every:
+    now = st.clock()
+    if now - float(st.meta_get("lease_archive_at", 0) or 0) < every:
         return 0
-    st.meta_set("lease_archive_at", epoch_now())
+    st.meta_set("lease_archive_at", now)
     n = int(st.archive_free_leases())
     if n:
         wlog(d, f"tick: {n} lease(s) free for over {LEASE_ARCHIVE_AFTER // 3600} h archived into the events")

@@ -49,7 +49,7 @@ def status_page_start(machine: MachineProbe, page: dict[str, Any], memos: Status
         if why:
             print_error(f"status page: {'; '.join(why)}: serving {url} instead")
         print_error(f"status page: {url} (127.0.0.1:{p})")
-        write_status_page_file(url, p, why)
+        write_status_page_file(url, p, why, clock.time())
         return url
     print_error(f"status page: not served ({'; '.join(why)})")
     return None

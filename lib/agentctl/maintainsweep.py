@@ -5,7 +5,6 @@ from typing import Any
 import datetime as dt
 import argparse
 from agentctl.statefile import read_record, write_json
-from agentctl.clock import epoch_now
 from agentctl.timefmt import ts
 from agentctl.tickknobs import MAINTAIN_SWEEP_HOUR, knob_sweep_hour
 from agentctl.machine import MachineProbe
@@ -19,7 +18,7 @@ def sweep_section(a: Any, store: Any, machine: MachineProbe, *, looks: MainLooks
     """The daily sweep: forced, or at the first pass from the sweep hour when today's has not run."""
     path = state_root("maintain.json")
     st = read_record(path) or {}
-    local = dt.datetime.fromtimestamp(epoch_now())
+    local = dt.datetime.fromtimestamp(store.clock())
     today, hour = local.date().isoformat(), local.hour
     if a.sweep or (st.get("sweep") != today and hour >= int(knob_sweep_hour())):
         print("== sweep (daily)")

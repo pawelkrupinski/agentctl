@@ -5,9 +5,8 @@ import os
 import re
 import threading
 from collections.abc import Callable
-from typing import Any
+from typing import Any, Callable
 from agentctl.caches import StatusMemos
-from agentctl.clock import epoch_now
 from agentctl.watchknobs import knob_status_agent_bound
 from agentctl.core import dir_exists, print_error
 from agentctl.procs import process_alive
@@ -146,18 +145,18 @@ def _read_dirty(c: dict[str, Any], wt: str, due: bool, clock: Callable[[], float
         c["dirty_at"] = clock()
 
 
-def status_worktree_read(wt: str, head: str | None, worktrees: dict[str, Any]) -> None:
+def status_worktree_read(wt: str, head: str | None, worktrees: dict[str, Any], clock: Callable[[], float]) -> None:
     """One background read of a worktree into worktrees (StatusMemos.worktrees): the commits again only when HEAD moved
     (or is unknown)."""
     c = memo_copy(worktrees, wt)
-    commits_due, dirty_due = worktree_reads_due(c, head, epoch_now())
+    commits_due, dirty_due = worktree_reads_due(c, head, clock())
     try:
         _read_commits(c, wt, head, commits_due)
-        _read_dirty(c, wt, dirty_due, epoch_now)
+        _read_dirty(c, wt, dirty_due, clock)
         c.pop("error", None)
     except READ_ERRORS as e:
         c["error"] = str(e)[:200]
-    c["at"] = epoch_now()
+    c["at"] = clock()
     with _status_wt_lock:
         worktrees[wt] = c
 
@@ -171,12 +170,12 @@ def worktree_fresh(c: dict[str, Any] | None, head: str | None, now: float) -> bo
                 and now - float(c.get("dirty_at") or 0) < STATUS_DIRTY_TTL)
 
 
-def _read_and_wait(wt: str, head: Any, bound: float, memos: StatusMemos) -> Any:
+def _read_and_wait(wt: str, head: Any, bound: float, memos: StatusMemos, clock: Callable[[], float]) -> Any:
     """Start the worktree's read (one at a time: a running one is joined) and wait `bound` s for it; the thread."""
     with _status_wt_lock:
         th = memos.worktree_reads.get(wt)
         if not (th and th.is_alive()):
-            th = threading.Thread(target=status_worktree_read, args=(wt, head, memos.worktrees), daemon=True,
+            th = threading.Thread(target=status_worktree_read, args=(wt, head, memos.worktrees, clock), daemon=True,
                                   name="status:git")
             memos.worktree_reads[wt] = th
             th.start()
@@ -207,22 +206,22 @@ def _worktree_view(c: dict[str, Any] | None, head: str | None) -> dict[str, Any]
     return out
 
 
-def _view_after_read(wt: str, head: str | None, bound: float, memos: StatusMemos) -> dict[str, Any]:
+def _view_after_read(wt: str, head: str | None, bound: float, memos: StatusMemos, clock: Callable[[], float]) -> dict[str, Any]:
     """The worktree as the read the caller waits `bound` s for leaves it: that read's, or the last one's when it is slower."""
-    th = _read_and_wait(wt, head, bound, memos)
+    th = _read_and_wait(wt, head, bound, memos, clock)
     c = memos.worktrees.get(wt)
     return _still_reading(c, bound) if th.is_alive() else _worktree_view(c, head)
 
 
-def status_worktree(wt: str, bound: float, memos: StatusMemos) -> dict[str, Any]:
+def status_worktree(wt: str, bound: float, memos: StatusMemos, clock: Callable[[], float]) -> dict[str, Any]:
     """{commits, recent_files, dirty} of a worktree: from the cache when its HEAD has not moved and its status is young;
     else from a read (one per worktree at a time) the caller waits `bound` s for -- a slower read is shown from the last
     one, `git_stale` saying so, and fills the cache for the next refresh."""
     head = status_head(wt)
     c = memos.worktrees.get(wt)
-    if worktree_fresh(c, head, epoch_now()):
+    if worktree_fresh(c, head, clock()):
         return _worktree_view(c, head)
-    return _view_after_read(wt, head, bound, memos)
+    return _view_after_read(wt, head, bound, memos, clock)
 
 
 def said_hit(said: dict[str, Any], path: str, signature: tuple[int, float] | None) -> Any:
@@ -274,11 +273,11 @@ def agent_worktree(a: dict[str, Any]) -> str:
     return str(a.get("worktree") or "")
 
 
-def _enrich_worktree(a: dict[str, Any], bound: float, memos: StatusMemos) -> None:
+def _enrich_worktree(a: dict[str, Any], bound: float, memos: StatusMemos, clock: Callable[[], float]) -> None:
     """The agent's worktree's commits and dirt, when it has a worktree."""
     wt = agent_worktree(a)
     if dir_exists(wt):
-        a.update(present_fields(status_worktree(wt, bound, memos)))
+        a.update(present_fields(status_worktree(wt, bound, memos, clock)))
 
 
 def _enrich_said(a: dict[str, Any], memos: StatusMemos) -> None:
@@ -288,21 +287,22 @@ def _enrich_said(a: dict[str, Any], memos: StatusMemos) -> None:
         a["said"], a["said_at"] = status_said(transcript, memos.said)
 
 
-def status_agent_enrich(a: dict[str, Any], memos: StatusMemos, bound: float | None = None) -> dict[str, Any]:
+def status_agent_enrich(a: dict[str, Any], memos: StatusMemos, clock: Callable[[], float], bound: float | None = None) -> dict[str, Any]:
     b = bound if bound is not None else knob_status_agent_bound()
     if alive_probe_due(a):
         _tell_alive(a)
-    _enrich_worktree(a, b, memos)
+    _enrich_worktree(a, b, memos, clock)
     a["logs"] = status_agent_logs(a.get("run"))
     _enrich_said(a, memos)
     return a
 
 
-def _start_enrichers(agents: list[dict[str, Any]], memos: StatusMemos, bound: float, done: set[int]) -> list[threading.Thread]:
+def _start_enrichers(agents: list[dict[str, Any]], memos: StatusMemos, bound: float, done: set[int],
+                     clock: Callable[[], float]) -> list[threading.Thread]:
     """One started thread per agent, enriching it; its index joins `done` when it has (however it ended)."""
     def work(i: int, a: dict[str, Any]) -> None:
         try:
-            status_agent_enrich(a, memos, bound)
+            status_agent_enrich(a, memos, clock, bound)
         except (Exception, SystemExit) as e:
             a["detail_error"] = f"{type(e).__name__}: {str(e)[:200]}"
         done.add(i)
@@ -326,12 +326,13 @@ def mark_unread(agents: list[dict[str, Any]], done: set[int], wait: float) -> No
             a.setdefault("detail_error", f"details not read within {wait:.0f} s")
 
 
-def status_enrich_all(agents: list[dict[str, Any]], memos: StatusMemos, bound: float | None = None) -> list[dict[str, Any]]:
+def status_enrich_all(agents: list[dict[str, Any]], memos: StatusMemos, clock: Callable[[], float],
+                      bound: float | None = None) -> list[dict[str, Any]]:
     """Every agent's details at once, each in a thread of its own; the wait is one agent's bound (plus a margin), and an
     agent still unread then keeps its row with `detail_error`."""
     b = bound if bound is not None else knob_status_agent_bound()
     done: set[int] = set()
-    _join_until(_start_enrichers(agents, memos, b, done), b + 2, epoch_now)
+    _join_until(_start_enrichers(agents, memos, b, done, clock), b + 2, clock)
     mark_unread(agents, done, b + 2)
     return agents
 
@@ -366,4 +367,4 @@ def status_agents(st: Any, t: float, memos: StatusMemos, records: list[dict[str,
     """Every agent holding a red lease (fixer or claim) and every fixer dispatched (alive, or ended within
     STATUS_AGENT_RECENT): pid alive, worktree, tier, lease progress, its worktree's last commits, its logs."""
     out = ordered_agents(_agents_of(st, t, records))
-    return _annotated(status_enrich_all(out[:STATUS_AGENTS_MAX], memos), memos, t)
+    return _annotated(status_enrich_all(out[:STATUS_AGENTS_MAX], memos, st.clock), memos, t)

@@ -18,5 +18,5 @@ def condition_registry(clock: Clock, store: Any, machine: MachineProbe, runs: Ci
     """The process's ConditionRegistry: every probe (the machine's and network's, then the store-bound ones with the
     process's store and clock bound in), and the recovery actions."""
     return ConditionRegistry(
-        environment_probes(machine, runs, inputs) + store_probes(clock, store, sleeps),
+        environment_probes(clock.time, machine, runs, inputs) + store_probes(clock, store, sleeps),
         {"clear_hold": recover_clear_hold, "tunnel_reset": recover_tunnel_reset, "clear_flag": recover_clear_flag})

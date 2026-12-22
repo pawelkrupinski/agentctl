@@ -2,7 +2,6 @@
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
 from agentctl.statemachines import ARCHIVE, MACHINES, StaleVersion, StateSpec, TerminalState
-from agentctl.clock import epoch_now
 from agentctl.timefmt import ts
 from agentctl.blameknobs import knob_issue_escalate_gap
 from agentctl.texthash import hashlib_sha1
@@ -20,11 +19,10 @@ from agentctl.ports import Item, ItemStore, MetaItemStore
 ISSUE_TEXT_MAX = 4000
 
 
-def issue_open(st: ItemStore, text: object, by: str, cwd: Optional[str] = None, now_: Optional[float] = None) -> Item:
-    """A new open issue; returns the item."""
-    t = now_ if now_ is not None else epoch_now()
+def issue_open(st: ItemStore, text: object, by: str, now: float, cwd: Optional[str] = None) -> Item:
+    """A new open issue, filed at `now`; returns the item."""
     text = str(text or "").strip()[:ISSUE_TEXT_MAX]
-    iid = f"{dt.datetime.fromtimestamp(t, dt.timezone.utc):%Y%m%dT%H%M%S}-{hashlib_sha1(f'{by}|{text}|{t}')[:6]}"
+    iid = f"{dt.datetime.fromtimestamp(now, dt.timezone.utc):%Y%m%dT%H%M%S}-{hashlib_sha1(f'{by}|{text}|{now}')[:6]}"
     opened = st.put_item("issue", iid, "open", {"text": text, "by": by, "at": ts(), "cwd": cwd,
                                                 "session": claude_session_id()})
     assert opened is not None, "put_item answers the item it wrote"
@@ -116,7 +114,7 @@ def cmd_issue(a: argparse.Namespace, st: ItemStore) -> int:
             return _close_issue(a, st, by)
         if a.list or not a.text:
             return _list_issues(a, st)
-        it = issue_open(st, " ".join(a.text), by, cwd=safe_cwd())
+        it = issue_open(st, " ".join(a.text), by, st.clock(), cwd=safe_cwd())
     except (ValueError, StoreUnavailable) as e:
         print(_not_filed(e))
         return 2

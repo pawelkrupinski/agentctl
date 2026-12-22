@@ -88,7 +88,7 @@ class RevertNoticeTest(unittest.TestCase):
         it = self.only()
         self.assertEqual((it["state"], it["data"]["change"], it["data"]["fixes"]), ("open", "ch-feature", ["2808"]))
         self.assertEqual(it["data"]["reverted"][0]["sha"], sha)
-        by = {A.alert_audience(e): e for e in self.entries()}
+        by = {A.alert_audience(e, A.epoch_now()): e for e in self.entries()}
         self.assertEqual(set(by), {"author", "owner"})
         lander, orch = by["author"], by["owner"]
         self.assertEqual((lander["kind"], lander["owner"], lander["cwd"]), ("REVERTED", "sess-orch", self.wt))
@@ -107,14 +107,14 @@ class RevertNoticeTest(unittest.TestCase):
         sha = self.land(agent=None)
         self.revert(sha)
         self.tick()
-        by = {A.alert_audience(e): e for e in self.entries()}
+        by = {A.alert_audience(e, A.epoch_now()): e for e in self.entries()}
         self.assertEqual(by["owner"]["owner"], "?")  # no spawner recorded: the owner's inbox
         hand = self.commit("the owner's own change", {"c.txt": "c\n"})
         self.publish()
         self.revert(hand)
         self.tick()
         mine = [e for e in self.entries() if hand[:10] in e["verdict"]]
-        self.assertEqual([A.alert_audience(e) for e in mine], ["owner"])
+        self.assertEqual([A.alert_audience(e, A.epoch_now()) for e in mine], ["owner"])
         self.assertIn("nobody's landing", mine[0]["verdict"])
 
     def test_an_ack_closes_it_and_its_alerts(self):
@@ -176,7 +176,7 @@ class RevertNoticeTest(unittest.TestCase):
         ev = [e for e in self.st.events() if e["item_type"] == "revert" and e["severity"] == "escalate"]
         self.assertEqual(len(ev), 1)
         esc = [e for e in self.entries() if e["verdict"].startswith("REVERT UNACKED")]
-        self.assertEqual([(e["kind"], A.alert_audience(e)) for e in esc], [("REVERT_NOTICE", "owner")])
+        self.assertEqual([(e["kind"], A.alert_audience(e, A.epoch_now())) for e in esc], [("REVERT_NOTICE", "owner")])
         self.assertEqual(self.tick(3600), [], "escalated ONCE")
         self.t[0] += A.ARCHIVE + 60
         self.assertEqual(A.revert_deadlines(self.st, self.t[0]), [f"revert {it['id']}: expired"])

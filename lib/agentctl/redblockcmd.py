@@ -41,7 +41,7 @@ def block_reds(st: Any, o_r: str, a: Any, n: str, registry: ConditionRegistry, *
     refuse_live_fixer(st, items, handed, n)
     if vault and items:
         return block_on_vault(st, items, handed, vault, a)
-    iprobe, words = unclear_probe(o_r, a, cause, old, om, name, n, items, registry)
+    iprobe, words = unclear_probe(o_r, a, cause, old, om, name, n, items, registry, st.clock)
     plan = BlockPlan(lname, owner_cause, items, iprobe, words,
                      owner_details(o_r, n, name, units, owner_cmd, words, owner_cause, st), name)
     if old:

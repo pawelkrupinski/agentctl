@@ -4,7 +4,6 @@
 import os
 from typing import Any
 from agentctl.statefile import read_json_file, write_json
-from agentctl.clock import epoch_now
 from agentctl.filelock import FileLock
 from agentctl.storeknobs import knob_state_file
 from agentctl.forge import RED_CONCLUSIONS
@@ -58,11 +57,11 @@ def ci_state_write(snap: Snapshot) -> Snapshot:
     return snap
 
 
-def ci_state_load(o_r: str, now: float | None = None) -> dict[str, Any] | None:
+def ci_state_load(o_r: str, now: float) -> dict[str, Any] | None:
     """The snapshot when it is for o_r and at most CI_STATE_MAX_AGE old, else None (unread)."""
     try:
         snap = state_read().get("ci") or {}
-        age = (now or epoch_now()) - float(snap["at"])
+        age = now - float(snap["at"])
     except (KeyError, TypeError, ValueError):
         return None
     return snap if snap.get("repo") == o_r and -5 <= age <= CI_STATE_MAX_AGE else None

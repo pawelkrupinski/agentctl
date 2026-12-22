@@ -218,7 +218,7 @@ class GateRunTest(unittest.TestCase):
                 {"job": "ci / test (worker)", "queue_s": "97", "duration_s": "1280", "end": str(T0 + 1500),
                  "conclusion": "success"},
                 {"job": "ci / lint", "queue_s": "400", "duration_s": "60", "end": str(T0 + 500), "conclusion": "failure"}]
-        rec = A.gate_run_record(run, jobs)
+        rec = A.gate_run_record(run, jobs, A.epoch_now())
         self.assertEqual((rec["critical_job"], rec["critical_job_s"], rec["critical_job_queue_s"]),
                          ("ci / test (worker)", 1280.0, 97.0))
         self.assertEqual((rec["runner_wait_s"], rec["run_s"], rec["job_queue_max_s"]), (500.0, 1360.0, 400.0))

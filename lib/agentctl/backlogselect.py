@@ -2,7 +2,6 @@
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
 from typing import Any
-from agentctl.clock import epoch_now
 from agentctl.holdgraph import push_due
 from agentctl.queueknobs import knob_backlog_batch_max, knob_backlog_batch_min
 from agentctl.waitingdir import ChangeRecords
@@ -16,7 +15,7 @@ def backlog_min():
     return max(2, int(knob_backlog_batch_min()))
 
 
-def backlog_candidates(repo: str, d: str, reds: set[str], st: Any, t: float | None = None, facts: dict[str, Any] | None = None, *,
+def backlog_candidates(repo: str, d: str, reds: set[str], st: Any, t: float, facts: dict[str, Any] | None = None, *,
                        runs: RunsReader, production: dict[str, bool], tick_facts: dict[str, Any], clock: TimeSource,
                        overlap_known: dict[Any, Any], identity_known: dict[Any, Any], inbox: InboxSink) -> list[dict[str, Any]]:
     """The queued changes a backlog batch takes now, in queue order, at most BACKLOG_BATCH_MAX; [] while the gate is
@@ -58,10 +57,10 @@ def batch_queued(st: Any, repo: str, d: str, entries: list[dict[str, Any]], fact
                                           members=members)), key=lambda e: e["seq"])
 
 
-def batch_round(d: str, reds: set[str], st: Any, t: float | None, facts: dict[str, Any] | None,
+def batch_round(d: str, reds: set[str], st: Any, t: float, facts: dict[str, Any] | None,
                 tick_facts: dict[str, Any]) -> tuple[float, dict[str, Any], list[dict[str, Any]]] | None:
     """What a backlog or push batch's round reads at a green gate: (now, the queue's facts -- queue_facts, read from
     the store, or the tick's (tick_facts), when None --, its queued entries); None at red: no batch is taken then."""
     if reds:
         return None
-    return (t if t is not None else epoch_now()), (facts_for(reds, st, tick_facts) if facts is None else facts), ChangeRecords(st, d).queued()
+    return t, (facts_for(reds, st, tick_facts) if facts is None else facts), ChangeRecords(st, d).queued()

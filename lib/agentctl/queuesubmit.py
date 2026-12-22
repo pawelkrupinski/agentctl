@@ -2,7 +2,6 @@
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
 from agentctl.statemachines import machine_state
-from agentctl.clock import epoch_now
 from agentctl.ids import entry_id_age
 from agentctl.queueknobs import knob_land_ref_sweep, knob_land_ref_unknown_age
 from agentctl.core import git, print_error, remote
@@ -171,6 +170,6 @@ def take_delivery(it: Item, store: ItemStore) -> None:
     if (it.get("data") or {}).get("delivered_at") or it.get("version") is None:  # said already, or a queue entry
         return  # the tick has not made an item of yet (own_change_item): nothing to record it on
     try:
-        store.update_item("change", it["id"], it["version"], {"delivered_at": epoch_now()})
+        store.update_item("change", it["id"], it["version"], {"delivered_at": store.clock()})
     except (StaleVersion, StoreUnavailable):
         pass

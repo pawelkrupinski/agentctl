@@ -146,7 +146,7 @@ class StatusPageEndpoint(http.server.BaseHTTPRequestHandler):
         self.send(200, json.dumps(status_cached(self.machine, self.memos, self.clock), default=str), "application/json")
 
     def agent_page(self, u: Any) -> None:
-        if not live_lookup(urllib.parse.unquote(u.path[len("/agent/"):]), self.memos):
+        if not live_lookup(urllib.parse.unquote(u.path[len("/agent/"):]), self.memos, self.clock.time()):
             return self.send(404, NO_SUCH_AGENT, PLAIN)
         self.send(200, AGENT_PAGE_HTML, "text/html; charset=utf-8")
 
@@ -161,7 +161,7 @@ class StatusPageEndpoint(http.server.BaseHTTPRequestHandler):
 
     def stream(self, u: Any) -> None:
         q = urllib.parse.parse_qs(u.query)
-        e = live_lookup((q.get("agent") or [""])[0], self.memos)
+        e = live_lookup((q.get("agent") or [""])[0], self.memos, self.clock.time())
         if not e:
             return self.send(404, NO_SUCH_AGENT, PLAIN)
         start = self.stream_offset(q)

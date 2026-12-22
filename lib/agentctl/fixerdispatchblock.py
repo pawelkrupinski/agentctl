@@ -6,7 +6,7 @@ import subprocess
 from typing import Any
 from agentctl.procrunner import process_runner
 from agentctl.statefile import read_record
-from agentctl.clock import epoch_now
+from agentctl.clock import wall_epoch
 from agentctl.fixerknobs import knob_claude, knob_claude_settings
 from agentctl.core import HOME
 from agentctl.paths import reds_dir
@@ -22,11 +22,11 @@ def cached_dispatch_blocker(memo: dict[Any, Any], ttl: float = 60) -> str | None
     key = (reds_dir(), dispatch_off(), knob_claude(),
            knob_claude_settings())
     hit = memo.get(key)
-    if hit and epoch_now() - hit[0] < ttl:
+    if hit and wall_epoch() - hit[0] < ttl:
         cached: str | None = hit[1]
         return cached
     v = dispatch_blocker()
-    memo[key] = (epoch_now(), v)
+    memo[key] = (wall_epoch(), v)
     return v
 
 

@@ -29,7 +29,7 @@ import agentctl_path  # noqa: E402,F401  (devtools/ and lib/ on the path)
 
 import vendor  # noqa: E402
 import vendorscope  # noqa: E402
-from agentctl.clock import epoch_now  # noqa: E402
+from agentctl.clock import Clock  # noqa: E402
 from agentctl.procrunner import ProcessRunner  # noqa: E402
 from agentctl.statefile import read_text_or, write_json  # noqa: E402
 
@@ -174,7 +174,7 @@ def main(argv):
     tree = os.path.join(os.path.dirname(ROOT), os.path.basename(ROOT) + "-wt-vendor-sync")
     sync = VendorSync(run_command, ROOT, tree, a.wait)
     sync.run(["git", "worktree", "remove", "--force", tree], ROOT)  # a leftover of a killed run
-    result = verdict(sync, epoch_now())
+    result = verdict(sync, Clock().time())  # the script's entry: its one clock read
     print(f"vendorsync: {result['state']}: {result['why']}")
     if a.result:
         write_json(a.result, result)

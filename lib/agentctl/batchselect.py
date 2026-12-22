@@ -13,7 +13,7 @@ from agentctl.backlogselect import backlog_candidates, batch_queued
 from agentctl.backlogselect import batch_round
 
 
-def push_candidates(repo: str, d: str, reds: set[str], st: Any, t: float | None = None, facts: dict[str, Any] | None = None, *,
+def push_candidates(repo: str, d: str, reds: set[str], st: Any, t: float, facts: dict[str, Any] | None = None, *,
                     clock: TimeSource, identity_known: dict[Any, Any], kept_known: dict[Any, Any], overlap_known: dict[Any, Any],
                     production: dict[str, bool], runs: RunsReader, tick_facts: dict[str, Any], inbox: InboxSink) -> list[dict[str, Any]]:
     """The changes a push batch takes now, oldest first, at most BACKLOG_BATCH_MAX: every change owing a round on main

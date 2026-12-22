@@ -68,4 +68,4 @@ def red_harness_issue(store: RedStore, d: dict[str, Any], said: str, cmd: str) -
     text = (f"{tag} {said}. Diagnose agentctl (orphaned leases, wrapper deaths, lease ends counted twice, launch "
             f"refusals, a landed fix no run proves) in a ~/bin-wt/<name> worktree, test-first, and close this issue with the fix's sha; its red is "
             f"offered again once it is closed. Logs: `{cmd}`")
-    return issue_open(store, text, "agentctl (harness fault)")["id"]
+    return issue_open(store, text, "agentctl (harness fault)", store.clock())["id"]

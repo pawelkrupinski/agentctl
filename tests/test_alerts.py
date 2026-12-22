@@ -40,7 +40,7 @@ class AlertBase(unittest.TestCase):
                 os.environ[k] = v
 
     def unread(self, audience=None):
-        return [e for e in A.inbox_entries() if not e["read"] and (audience is None or A.alert_audience(e) == audience)]
+        return [e for e in A.inbox_entries() if not e["read"] and (audience is None or A.alert_audience(e, A.epoch_now()) == audience)]
 
     def owner_wait(self):
         os.environ["AGENTCTL_INBOX_POLL"] = "0.01"
@@ -95,13 +95,13 @@ class RoutingTest(AlertBase):
         self.assertEqual(A.inbox_kind("exited: wait run needs numeric run ids (action_run.id, the GITHUB_RUN_ID)"), "USAGE")
         for v in ("ended by signal 15", "exited: wait run needs numeric run ids (x)", "crashed: StoreUnavailable: POST"):
             case_context().inbox.write("land", v, [], [], 1, cwd=self.wt, reply=True)
-        self.assertEqual({A.alert_audience(e) for e in self.unread()}, {"author"})
+        self.assertEqual({A.alert_audience(e, A.epoch_now()) for e in self.unread()}, {"author"})
         self.assertEqual(self.owner_wait()[0], 2)
 
     def test_fixer_failures_and_dispatches_are_the_fixers(self):
         case_context().inbox.write("red fixer", "RED FIXER Main #764 [x]: STOPPED: the red's lease was lost", [], [], 1)
         case_context().inbox.write("red", "RED DISPATCHED: Main Pipeline #764 [x] -> fixer session 'red fixer #764'", [], [], 0)
-        self.assertEqual({A.alert_audience(e) for e in self.unread()}, {"fixer"})
+        self.assertEqual({A.alert_audience(e, A.epoch_now()) for e in self.unread()}, {"fixer"})
         self.assertEqual(self.owner_wait()[0], 2)
 
     def test_a_decision_is_the_owners_at_once(self):
@@ -411,10 +411,10 @@ class ClearedOwnerAlertTest(AlertBase):
         hold, an explorer flip...) closes, acked with why, once that item is in a terminal state or gone."""
         quoted = ("red c494fec65b9d (Main #2128) went RED BLOCKED ON OWNER (inbox ev3602, 'WAITING ON YOU: either "
                   "design and measure...') and 13 min later RED ESCALATE")  # the quote routes it to the owner
-        it = A.issue_open(self.st, "A red parked on the owner is offered back: " + quoted, "session 8de717dc", None, A.epoch_now())
+        it = A.issue_open(self.st, "A red parked on the owner is offered back: " + quoted, "session 8de717dc", A.epoch_now())
         A.Clock().sleep(1)  # the second issue is the later one: the weekly escalation takes them oldest first
         open_one = A.issue_open(self.st, "Still open: a fixer read 'WAITING ON YOU: accept Hen as known-wrong' as no "
-                                "decision", "session x", None, A.epoch_now())
+                                "decision", "session x", A.epoch_now())
         t = A.epoch_now() + 8 * 86400
         for n in range(2):  # the reconciler's weekly escalation, one issue a pass
             A.Clock().sleep(1)  # the escalated one re-enters `open` later than the other, which is the next one due

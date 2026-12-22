@@ -9,7 +9,7 @@ import os
 from dataclasses import dataclass
 from enum import Enum
 from typing import Optional, cast
-from agentctl.clock import epoch_now
+from agentctl.clock import epoch_now, wall_epoch
 from agentctl.core import attempt, git, git_ok, remote, run_cmd
 from agentctl.landedtwin import cherry_landed, content_twin
 from agentctl.trailers import commit_trailer_values
@@ -192,7 +192,7 @@ def contains(repo: str, sha: str, head: str | None, refetch_after: float) -> boo
 
 def fetch_main_when_stale(repo: str, refetch_after: float) -> None:
     """Fetch main unless the clone fetched within refetch_after seconds."""
-    if epoch_now() - last_fetch(repo) >= refetch_after:
+    if wall_epoch() - last_fetch(repo) >= refetch_after:  # FETCH_HEAD's mtime is the wall's
         git(repo, "fetch", "--quiet", remote(), "main", check=False)
 
 

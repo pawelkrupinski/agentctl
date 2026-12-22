@@ -20,7 +20,7 @@ def w1_gate_reds(o_r: str, now_: float) -> tuple[float, str | None]:
     was red on Identity takes #349 for 7 h while Main was green, and W1 said "waiting for green while main is green":
     it read the gate from the PUBLISHED summary line, which goes unread past 180 s (a starved processor), and named no
     row."""
-    snap = ci_state_load(o_r)
+    snap = ci_state_load(o_r, now_)
     if not snap:
         return 0.0, None
     reds = [g for g in snapshot_gate_reds(snap) if g.get("since")]

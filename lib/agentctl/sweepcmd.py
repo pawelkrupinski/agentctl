@@ -3,7 +3,6 @@
 
 import os
 import contextlib
-from agentctl.clock import epoch_now
 import datetime as dt
 import argparse
 from agentctl.timefmt import ts
@@ -57,6 +56,6 @@ def cmd_sweep(a: argparse.Namespace, store: ItemStore, machine: MachineProbe, *,
     print(text)
     if not a.no_report:
         os.makedirs(sweep_dir(), exist_ok=True)
-        with open(os.path.join(sweep_dir(), dt.date.fromtimestamp(epoch_now()).isoformat() + ".txt"), "w") as f:
+        with open(os.path.join(sweep_dir(), dt.date.fromtimestamp(store.clock()).isoformat() + ".txt"), "w") as f:
             f.write(text + "\n")
     return rc

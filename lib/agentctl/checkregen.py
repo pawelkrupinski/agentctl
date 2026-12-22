@@ -4,7 +4,6 @@
 from typing import Any
 from agentctl.ports import ItemStore, QueueEntry
 from agentctl.statemachines import change_event
-from agentctl.clock import epoch_now
 from agentctl.core import remote
 from agentctl.generated import generated_entry
 from agentctl.conflicts import CONFLICT_PLACE_KEPT
@@ -41,7 +40,7 @@ def regen_hold(st: ItemStore, d: str, e: QueueEntry, tree: str, failing: str, ou
     files = e.get("provisional") or []
     cmds = regen_commands(tree, files)
     cmd = f"cd {e['worktree']} && ~/bin/agentctl land"
-    t = epoch_now()
+    t = st.clock()
     why = (f"REGEN NEEDED {e['id']}: its {', '.join(files)} kept {remote()}/main's rows where both sides changed them "
            f"(ci-runner runs no {' / '.join(cmds) or 'regen command'}) and its checks failed over them ({failing}); it "
            f"keeps its place in the queue: run `{cmd}` (rebases onto {remote()}/main and runs "

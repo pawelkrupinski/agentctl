@@ -5,7 +5,6 @@ import os
 import threading
 import time
 from typing import Any, Callable
-from agentctl.clock import epoch_now
 from agentctl.storeauth import (
     store_secret, store_secret_path, store_token_issue, store_token_revoke, store_tokens_load)
 from agentctl.core import print_error
@@ -79,7 +78,7 @@ def store_alive_beat(st: Any) -> None:
     while True:
         time.sleep(30)  # wall: waits on and times real processes and threads
         try:
-            st.meta_set("last_alive", epoch_now())
+            st.meta_set("last_alive", st.clock())
         except Exception as e:
             print_error(f"store: last_alive not written ({e})")
 

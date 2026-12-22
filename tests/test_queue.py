@@ -1523,7 +1523,7 @@ class FastPrecheckTest(QueueTest):
         self.assertEqual(len(verdicts), 1, verdicts)
         self.assertRegex(verdicts[0], rf"^PRECHECK REFUSED {eid} .*could not be cancelled.*land cancel {eid}")
         e = next(e for e in A.inbox_entries() if e.get("verdict") == verdicts[0])
-        self.assertEqual(A.alert_audience(e), "author", "the author's to act on, like a NOT LANDED")
+        self.assertEqual(A.alert_audience(e, A.epoch_now()), "author", "the author's to act on, like a NOT LANDED")
 
     def test_a_precheck_past_its_bound_is_ended_with_its_children_and_leaves_the_change_queued(self):
         """Review 2026-11-07: on its bound only the precheck script itself was killed; what it started (sbt, a test JVM)
@@ -2220,7 +2220,7 @@ entry's own id, in its author's worktree."""
         """Exactly one unread author LANDED entry for wt, and it is eid's."""
         landed = [e for e in self.inbox() if e.get("kind") == "LANDED" and not e["read"]
                   and os.path.realpath(e.get("cwd") or "") == os.path.realpath(wt)]
-        self.assertEqual([(e.get("entry"), A.alert_audience(e)) for e in landed], [(eid, "author")],
+        self.assertEqual([(e.get("entry"), A.alert_audience(e, A.epoch_now())) for e in landed], [(eid, "author")],
                          [(e["id"], e.get("audience"), e.get("verdict")) for e in landed])
         self.assertEqual(A.inbox_wait("LANDED", timeout=0.01, audience="author"), 0,
                          "the author's `inbox wait --audience author --kinds LANDED` wakes on it")

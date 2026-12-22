@@ -77,7 +77,7 @@ def decisions(test, cell):
     episode) of one cell, as run numbers."""
     w = World(test, *cell)
     gate = A.run_names(w.runs[0]) | A.episode_names("o/r", "Main", w.runs[0], runs=case_context().runs)
-    return (numbers(gate), numbers(A.red_episode_names(w.item(), w.snap())))
+    return (numbers(gate), numbers(A.red_episode_names(w.item(), A.epoch_now(), w.snap())))
 
 
 # (decided, run 7, run 6, budget): (the gate's episode, the queue facts' episode), before the consolidation
@@ -153,7 +153,7 @@ class RedEpisodeMatrixTest(unittest.TestCase):
     def test_the_queue_facts_count_a_stale_record_naming_the_red_s_job_and_line(self):
         """Before: the facts counted only a record of THIS classifier; the gate counted the stale one too."""
         w = World(self, "cur-A", "stale-A", "stale-oldline", "0")
-        self.assertEqual(numbers(A.red_episode_names(w.item(), w.snap())), (7, 8))
+        self.assertEqual(numbers(A.red_episode_names(w.item(), A.epoch_now(), w.snap())), (7, 8))
 
     def test_an_unreadable_episode_is_surfaced_never_silently_no_episode(self):
         """Before: the newest run's failures unreadable, episode_names said one line and returned nothing -- a fix naming

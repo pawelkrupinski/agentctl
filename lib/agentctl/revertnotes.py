@@ -6,7 +6,6 @@ import os
 from contextlib import suppress
 from typing import Any, Sequence
 from agentctl.statemachines import StaleVersion
-from agentctl.clock import epoch_now
 from agentctl.timefmt import ts
 from agentctl.allowedpaths import allowed_path
 from agentctl.agewords import fmt_age
@@ -116,7 +115,7 @@ def print_reverts(items: Sequence[Item], t: float, show_all: bool) -> None:
 
 def cmd_revert(a: argparse.Namespace, st: ItemStore) -> int:
     """agentctl revert [list] [--all] | ack ID --rework|--drop [--note N]"""
-    t = epoch_now()
+    t = st.clock()
     try:
         if a.rcmd == "ack":
             it, msg = revert_ack(st, a.id, "drop" if a.drop else "rework", a.note, claimant())

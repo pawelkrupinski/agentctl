@@ -66,14 +66,14 @@ def queue_facts(gate: Any, st: Any) -> dict[str, Any]:
     An unreadable store gives no open reds: the gate's still count."""
     open_ = {}
     try:
-        items = open_items(st, "red")
+        items, now = open_items(st, "red"), st.clock()
     except Exception:  # an unreadable store orders nothing: the gate's reds still do
-        items = []
+        items, now = [], 0.0
     for it in items:
         if is_terminal("red", it["state"]):
             continue
         d = it.get("data") or {}
-        for n in sorted(str(x) for x in red_names(d) | red_episode_names(d) if x):
+        for n in sorted(str(x) for x in red_names(d) | red_episode_names(d, now) if x):
             open_.setdefault(n.lstrip("#"), [it["id"], red_kind_of(d)])
     return {"gate": {str(x) for x in gate or ()}, "open": open_, "episode_unread": dict(episode_unread)}
 
@@ -259,7 +259,7 @@ def file_unheld_change(st: Any, it: Any, t: Any, by: Any) -> Any:
     iid = next((i["id"] for i in st.items("issue", ("open",))
                 if str((i.get("data") or {}).get("text") or "").startswith(tag)), None)
     if iid is None:
-        iid = issue_open(st, _unheld_issue_text(tag, it, d, t), by, now_=t)["id"]
+        iid = issue_open(st, _unheld_issue_text(tag, it, d, t), by, t)["id"]
     with suppress(StaleVersion, Exception):
         cur = st.item("change", it["id"])
         if cur and not machine_state("change", cur["state"]).terminal:

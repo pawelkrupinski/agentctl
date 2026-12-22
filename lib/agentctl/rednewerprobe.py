@@ -22,9 +22,9 @@ def red_newer_probe(it: Item, d: dict[str, Any]) -> dict[str, Any]:
                                                   "run": (d.get("last_run") or {}).get("number"), "repo": d.get("repo")}}
 
 
-def _red_latest_run(a: dict[str, Any]) -> Any:
+def _red_latest_run(a: dict[str, Any], now: float) -> Any:
     """The newest decided run of the red's workflow on main in the CI snapshot, or None."""
-    snap = ci_state_load(a.get("repo") or SHORT["movies"])
+    snap = ci_state_load(a.get("repo") or SHORT["movies"], now)
     return snap_latest(snap, a.get("workflow"))
 
 
@@ -38,7 +38,7 @@ def _red_still_fails(a: dict[str, Any], last: dict[str, Any], store: ItemStore) 
 def probe_red_newer_verdict(a: dict[str, Any], store: ItemStore) -> tuple[bool, str]:
     """A newer decided run of the red's workflow on main changed its verdict: green, or no longer attached to the red
     (a run failing the same way is attached to it by the tick's observation, before the blocks are probed)."""
-    last = _red_latest_run(a)
+    last = _red_latest_run(a, store.clock())
     if not last:
         raise CannotTell(f"no decided run of {a.get('workflow')} on main in the snapshot")
     if int(last.get("databaseId") or 0) <= int(a.get("run_id") or 0):

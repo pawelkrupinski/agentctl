@@ -266,7 +266,7 @@ class _GatePass:
             jobs = stats_query(self.url, f'source:ci kind:job run_id:"{run.get("run_id")}" | fields {CI_FIELDS}',
                                start=self.lo - 86400, end=self.hi + 86400)
             jobs = [j for j in jobs if str(j.get("run_attempt") or 1) == str(run.get("run_attempt") or 1)]
-            rec = gate_run_record(run, jobs, self.since)
+            rec = gate_run_record(run, jobs, self.t, self.since)
             stats_post(self.url, [rec])
         except Exception as ex:
             print_error(f"stats: gate run {rid} not recorded ({str(ex)[:160]}): the next pass tries again")
