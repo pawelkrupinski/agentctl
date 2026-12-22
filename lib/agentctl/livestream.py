@@ -7,6 +7,8 @@ from typing import IO, Any
 import json
 import os
 import re
+import select
+import socket
 import threading
 import time
 from contextlib import suppress
@@ -83,12 +85,12 @@ LIVE_SECRET_KEY = re.compile(r"(?i)(passw|passphrase|secret|api[_-]?key|access[_
                              r"|(?:^|[_-])token$)")
 
 
-def live_secretish(v):
+def live_secretish(v: str) -> bool:
     return bool(re.search(r"[A-Za-z]", v) and re.search(r"[0-9]", v))
 
 
-def live_mask_text(s):
-    if not isinstance(s, str) or not s:
+def live_mask_text(s: str) -> str:
+    if not s:
         return s
     s = LIVE_MASK_SHAPES.sub(LIVE_MASKED, s)
     s = LIVE_MASK_KV.sub(lambda m: m.group(1) + (LIVE_MASKED if live_secretish(m.group(2)) else m.group(2)), s)
@@ -96,12 +98,12 @@ def live_mask_text(s):
     return LIVE_MASK_URL.sub(lambda m: m.group(1) + LIVE_MASKED + m.group(3), s)
 
 
-def masked_whole(v: str, key: Any) -> bool:
+def masked_whole(v: str, key: str | None) -> bool:
     """Whether string v is masked wholly: under a secret-ish key, 8+ characters, no `$` reference."""
     return bool(key and LIVE_SECRET_KEY.search(key) and len(v) >= 8 and not v.startswith("$"))
 
 
-def live_mask(v, key=None):
+def live_mask(v: object, key: str | None = None) -> object:
     """v with every credential-looking string masked (a JSON value under a secret-ish key of 8+ characters wholly)."""
     if isinstance(v, str):
         if masked_whole(v, key):
@@ -121,7 +123,7 @@ def kept_message(m: Any) -> dict[str, Any]:
     return {} if m is None else {"message": m}
 
 
-def live_entry(line):
+def live_entry(line: bytes) -> object:
     """The entry the page shows for one transcript line (bytes), masked; None for a bookkeeping line."""
     text = line.decode("utf-8", "replace")
     rec = attempt(lambda: json.loads(text), None, catch=(ValueError,))
@@ -141,7 +143,7 @@ class LiveTail:
     read), each with the offset just past it. A file truncated below what was read, or replaced by another (rotation),
     is read again from 0 and poll says so."""
 
-    def __init__(self, path, offset=0, chunk=LIVE_CHUNK, line_max=LIVE_LINE_MAX):
+    def __init__(self, path: str, offset: int = 0, chunk: int = LIVE_CHUNK, line_max: int = LIVE_LINE_MAX) -> None:
         self.path, self.offset, self.chunk, self.line_max = path, max(0, int(offset)), chunk, line_max
         self.f: IO[bytes] | None = None
         self.ino: tuple[int, int] | None = None
@@ -153,7 +155,7 @@ class LiveTail:
         self.ino = (st.st_dev, st.st_ino)
         return f
 
-    def close(self):
+    def close(self) -> None:
         if self.f:
             self.f.close()
             self.f = None
@@ -218,17 +220,15 @@ class LiveTail:
         return self.offset, line if not skipped and len(line) <= self.line_max else size
 
 
-def sse_frame(event, data, eid=None):
+def sse_frame(event: str, data: object, eid: int | None = None) -> bytes:
     """One Server-Sent Events frame: data is JSON-encoded (one line); every line of it gets its `data:` prefix."""
     body = data if isinstance(data, str) else json.dumps(data, default=str)
     head = (f"id: {eid}\n" if eid is not None else "") + f"event: {event}\n"
     return (head + "".join(f"data: {ln}\n" for ln in body.split("\n")) + "\n").encode()
 
 
-def live_peer_closed(conn):
+def live_peer_closed(conn: socket.socket) -> bool:
     """True when the client has closed its end (readable with nothing to read)."""
-    import select
-    import socket
     try:
         r, _w, _x = select.select([conn], [], [], 0)
         return bool(r) and conn.recv(1, socket.MSG_PEEK) == b""

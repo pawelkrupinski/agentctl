@@ -6,8 +6,9 @@ import os
 import re
 import subprocess
 import threading
+from typing import Any
 from agentctl.procrunner import process_runner
-from agentctl.clock import stopwatch
+from agentctl.clock import Stopwatch, stopwatch
 from agentctl.storeknobs import knob_clone_timeout, knob_movies_remote
 from agentctl.govknobs import knob_clone_keepalive
 from agentctl.core import git, pid_alive, remote
@@ -23,7 +24,7 @@ from agentctl.ids import stamp
 CLONE_TMP = ".clone-tmp-"
 
 
-def clone_temp_dirs(repo):
+def clone_temp_dirs(repo: str) -> list[tuple[str, int]]:
     """The temp clones beside repo: [(path, pid of their cloner)]."""
     parent, base = os.path.split(os.path.abspath(repo))
     out = []
@@ -33,7 +34,7 @@ def clone_temp_dirs(repo):
     return out
 
 
-def clean_clone_tmps(repo):
+def clean_clone_tmps(repo: str) -> list[str]:
     """Remove the temp clones an interrupted clone left (their cloner is gone). Returns what it removed."""
     import shutil
     gone = []
@@ -45,7 +46,7 @@ def clean_clone_tmps(repo):
     return gone
 
 
-def clone_verify(path):
+def clone_verify(path: str) -> tuple[bool, str]:
     """(ok, detail): the clone at path is usable: origin/main resolves, every commit behind it and its tip's tree are
     readable (the cheap connectivity check: commits, not every blob of history)."""
     for args in (("rev-parse", "--verify", "-q", f"{remote()}/main^{{commit}}"),
@@ -57,7 +58,7 @@ def clone_verify(path):
     return True, f"{remote()}/main resolves and is connected"
 
 
-def clone_keepalive(what, started):
+def clone_keepalive(what: str, started: Stopwatch):
     """One keepalive for a clone running since started (a Stopwatch)."""
     status = f"STATUS={what} ({int(started.elapsed())} s)"  # wall: waits on and times real processes and threads
     if SD_READY[0]:
@@ -66,13 +67,13 @@ def clone_keepalive(what, started):
     return sd_notify(f"EXTEND_TIMEOUT_USEC={int(max(every * 4, 60) * 1_000_000)}\n{status}")
 
 
-def run_clone(cmd, what):
+def run_clone(cmd: list[str], what: str) -> "subprocess.CompletedProcess[str]":
     """The clone, bounded by CLONE_TIMEOUT, with systemd keepalives meanwhile: CompletedProcess; raises
     subprocess.TimeoutExpired (the clone killed) past the bound."""
     bound = knob_clone_timeout()
     every = knob_clone_keepalive()
     started = stopwatch()
-    got = {}
+    got: dict[str, Any] = {}
 
     def work():  # subprocess.run (bounded, waited for): the keepalives go on in this thread meanwhile
         try:
@@ -93,7 +94,7 @@ def run_clone(cmd, what):
     return got["r"]
 
 
-def clone_into_temp(repo, url):
+def clone_into_temp(repo: str, url: str) -> str:
     """A fresh, verified clone of url in a temp directory beside repo (never repo itself). Returns its path; raises
     SystemExit (the temp directory removed) when the clone or its verification fails."""
     import shutil
@@ -115,7 +116,7 @@ def clone_into_temp(repo, url):
     return tmp
 
 
-def server_clone_remote(repo):
+def server_clone_remote(repo: str) -> None:
     """The clone's remote() must exist and point at $AGENTCTL_MOVIES_REMOTE: added (and fetched once) or re-pointed
     here (a clone made under another remote name keeps working without a re-clone)."""
     url = knob_movies_remote()

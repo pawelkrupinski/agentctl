@@ -22,12 +22,12 @@ MACHINES["lander"] = {
 }
 
 
-def lander_record(repo):
+def lander_record(repo: str) -> dict[str, Any]:
     """Who runs this `agentctl land`: {session, agent, transcript, session_cwd, worktree, branch, cwd, host, at,
     claude_pid, repo}. Read from this process's own environment -- land runs in the lander's session -- never from a
     daemon's."""
     sid = claude_session_id()
-    rec = {"session": sid, "worktree": repo, "branch": branch_of(repo), "cwd": os.getcwd(), "host": os.uname().nodename,
+    rec: dict[str, Any] = {"session": sid, "worktree": repo, "branch": branch_of(repo), "cwd": os.getcwd(), "host": os.uname().nodename,
            "at": ts(), "claude_pid": claude_pid()}
     try:
         rec["repo"] = slug(repo)
@@ -42,9 +42,9 @@ def lander_record(repo):
     return rec
 
 
-def commit_keys(repo, base, head):
+def commit_keys(repo: str, base: str | None, head: str | None) -> list[dict[str, Any]]:
     """[{sha, patch_id, subject, at}] of base..head, oldest first: what finds each commit again on main after a rebase."""
-    rng = [f"{base}..{head}"] if base else ["--max-count=200", head]  # no base: main's newest
+    rng = [f"{base}..{head}"] if base else ["--max-count=200", str(head)]  # no base: main's newest
     r = git(repo, "log", "--reverse", "--no-merges", "--format=%H%x1f%at%x1f%s", *rng, check=False)
     rows = [l.split("\x1f", 2) for l in r.stdout.splitlines() if l.count("\x1f") == 2] if r.returncode == 0 else []
     pids = patch_ids(repo, [x[0] for x in rows])
@@ -52,14 +52,15 @@ def commit_keys(repo, base, head):
             for s, at, subj in rows]
 
 
-def commit_key(repo, sha):
+def commit_key(repo: str, sha: str) -> dict[str, Any]:
     """{sha, patch_id, subject, at} of one commit: its key in a lander's record (commit_keys' row)."""
     at, _, subject = git(repo, "log", "-1", "--format=%at%x1f%s", sha, check=False).stdout.strip().partition("\x1f")
     return {"sha": sha, "patch_id": patch_ids(repo, [sha]).get(sha), "subject": subject[:200],
             "at": int(at) if at.isdigit() else None}
 
 
-def lander_put(store, change_id, lander, keys, landed_sha=None):
+def lander_put(store, change_id: str, lander: dict[str, Any], keys: list[dict[str, Any]],
+               landed_sha: str | None = None) -> object:
     """A direct land's record (no change item carries it): a `lander` item."""
     data = {"change": change_id, "lander": lander, "commit_keys": keys, "repo": lander.get("repo")}
     if landed_sha:
@@ -68,7 +69,7 @@ def lander_put(store, change_id, lander, keys, landed_sha=None):
     return store.put_item("lander", change_id, "recorded", data)
 
 
-def lander_note_direct(store, repo, head, keys):
+def lander_note_direct(store, repo: str, head: str, keys: list[dict[str, Any]] | None) -> str | None:
     """A direct land's record (`agentctl land` with no queue): a `lander` item, best effort -- a store that does not
     answer costs the record, never the landing."""
     try:

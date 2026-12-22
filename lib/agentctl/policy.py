@@ -17,6 +17,7 @@
 from typing import Any
 from contextlib import suppress
 from agentctl.core import print_error
+from agentctl.ports import ItemStore
 from agentctl.statemachines import machine_state
 
 
@@ -100,7 +101,7 @@ POLICIES = {p.id: p for p in (
 )}
 
 
-def policy(pid):
+def policy(pid: str) -> Policy:
     try:
         return POLICIES[pid]
     except KeyError:
@@ -108,7 +109,18 @@ def policy(pid):
                          "decided it, before it may hold or reject a change") from None
 
 
-def policy_blocks(pid, st, subject=None, what=None, *, said):
+def _record_unapproved(st: ItemStore, subject: str, pid: str, line: str) -> None:
+    """The warning as a `policy.unapproved` event on the subject's change item, when it has a live one; never a failure."""
+    with suppress(Exception):  # a warning, never a failure
+        it = st.item("change", subject)
+        if it and not machine_state("change", it["state"]).terminal:
+            st.transition("change", subject, it["state"], it["version"],
+                          event={"kind": "policy.unapproved", "text": line[:400], "severity": "info",
+                                 "refs": {"policy": pid}})
+
+
+def policy_blocks(pid: str, st: ItemStore | None, subject: str | None = None, what: str | None = None, *,
+                  said: dict[tuple[str, str | None], bool]) -> bool:
     """Whether the rule `pid` may hold or reject: True for a mechanism or an owner-approved rule; False for an
     unapproved one, which only WARNS -- one `policy.unapproved` event per (rule, subject), on the subject's change item
     when it has one (`what`: what it would have done; said: the warnings recorded, Caches.policy_said)."""
@@ -122,12 +134,8 @@ def policy_blocks(pid, st, subject=None, what=None, *, said):
                 + (f" ({what})" if what else "") + f" -- {p.rule}; agent-proposed, never decided by the owner, so it "
                 "only warns (policy.py POLICIES)")
         print_error(line)
-        with suppress(Exception):  # a warning, never a failure
-            it = st.item("change", subject) if subject else None
-            if it and not machine_state("change", it["state"]).terminal:
-                st.transition("change", subject, it["state"], it["version"],
-                              event={"kind": "policy.unapproved", "text": line[:400], "severity": "info",
-                                     "refs": {"policy": pid}})
+        if st is not None and subject:
+            _record_unapproved(st, subject, pid, line)
     return False
 
 
@@ -138,7 +146,8 @@ def unapproved_policies():
 class HoldKind:
     __slots__ = ("kind", "policy", "label", "bound", "recovery", "red_fix_ok")
 
-    def __init__(self, kind, policy_id, label, bound, recovery, red_fix_ok=False):
+    def __init__(self, kind: str, policy_id: str, label: str, bound: float, recovery: str,
+                 red_fix_ok: bool = False) -> None:
         assert recovery in ("rederive", "escalate", "requeue", "recover"), recovery
         self.kind, self.policy, self.label, self.bound, self.recovery = kind, policy_id, label, float(bound), recovery
         self.red_fix_ok = red_fix_ok  # a red fix may wait on it (its own resources: never on other work)

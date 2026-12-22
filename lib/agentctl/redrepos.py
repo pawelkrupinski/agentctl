@@ -19,13 +19,13 @@ from agentctl.gating import gate_flows
 from agentctl.forgeapi import forge_env
 
 
-def red_is_other(o_r):
+def red_is_other(o_r: str) -> bool:
     """True for a watched repo other than the primary (red-repos.json). Any other name -- the primary, or a repo nobody
     configured (the tests' `o/r`) -- is treated as the primary, exactly as before 2026-10-30."""
     return o_r != RED_PRIMARY and red_repo_conf(o_r) is not None
 
 
-def red_gate_flows(o_r):
+def red_gate_flows(o_r: str) -> list[tuple[str, str]]:
     """[(name, file)] of a watched repo's gate workflows: the registry's for a gated repo (gate_flows), its config's for
     the others."""
     if gated_repo(o_r):
@@ -34,19 +34,19 @@ def red_gate_flows(o_r):
     return list(c["gate"]) if c else []
 
 
-def red_owner_only(o_r: Any) -> Any:
+def red_owner_only(o_r: str) -> bool:
     """True for a repo whose fixer never pushes (red-repos.json `"push": "owner-only"`)."""
     c = red_repo_conf(o_r)
     return bool(c and c["push"] == "owner-only")
 
 
-def red_repo_tag(o_r, num):
+def red_repo_tag(o_r: str, num: object) -> str:
     """A red run's directory name under reds/: the run number for the primary (as always), `<repo>-<number>` for the
     others -- run numbers are per repo, so infra #3455 and movies #3455 are two runs."""
     return f"{red_repo_short(o_r)}-{num}" if red_is_other(o_r) else str(num)
 
 
-def red_repo_key(o_r, key):
+def red_repo_key(o_r: str, key: str) -> str:
     """A red's key in the store: as it always was for the primary; for another repo, its key bound to the repo, so the
     same workflow name and line in two repos are two reds."""
     if not red_is_other(o_r):
@@ -136,7 +136,7 @@ def verify_dispatchable(repo: Optional[str], workflow: Any) -> bool:
 # not read (red_outside_gate; the owner, 2026-11-07: every non-gating red to ONE agent).
 
 
-def red_families():
+def red_families() -> list[dict[str, Any]]:
     path = knob_red_families() or os.path.join(os.path.dirname(TOOL_PATH), "red-families.json")
     try:
         m = os.path.getmtime(path)
@@ -177,7 +177,7 @@ def _family_applies(fam: dict[str, Any], d: dict[str, Any], jobs: list[str]) -> 
     return bool(kinds) and kind_ok
 
 
-def red_family(d):
+def red_family(d: dict[str, Any] | None) -> str | None:
     """The family of a red (its data, its picture, a fixer record: workflow, job, jobs), or None."""
     if not d:
         return None
@@ -188,7 +188,7 @@ def red_family(d):
     return next((fam["name"] for fam in red_families() if _family_applies(fam, d, jobs)), None)  # the first that applies
 
 
-def red_outside_gate(d):
+def red_outside_gate(d: dict[str, Any]) -> bool:
     """A red of a workflow THE GATE does not read (the owner, 2026-11-07: "move all these to single agent"): the repo's
     gate is red_gate_flows (movies' gating checks registry: Main, Identity model convergence, Identity takes -- the set ci-why's "Outside the gate"
     leaves out); the local checks are the landing gate's own, never outside it. No workflow named: cannot tell, no."""
@@ -196,7 +196,7 @@ def red_outside_gate(d):
     return bool(wf) and wf != LOCAL_FLOW and wf not in {n for n, _f in red_gate_flows(red_repo_of(d))}
 
 
-def red_identity(d):
+def red_identity(d: dict[str, Any]) -> dict[str, str | None]:
     """A red's identity fields: its signature (the normalized first error line, None when none was read) and its
     configured family (None: its run is its queue family)."""
     return {"signature": norm_line(d.get("line")) or None, "family": red_family(d)}

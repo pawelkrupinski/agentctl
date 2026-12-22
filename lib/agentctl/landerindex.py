@@ -7,6 +7,7 @@ from agentctl.statemachines import StaleVersion
 from agentctl.queueknobs import knob_lander_landed_every
 from agentctl.core import git_ok, print_error, remote
 from agentctl.repos import RED_PRIMARY
+from agentctl.ports import ItemStore
 from agentctl.lander import commit_key, commit_keys
 
 
@@ -37,7 +38,7 @@ def _landing_row(it: Any, typ: str, o_r: str | None) -> dict[str, Any] | None:
             "worktree": d.get("worktree"), "branch": d.get("branch")}
 
 
-def lander_records(store, o_r=None):
+def lander_records(store: ItemStore, o_r: str | None = None) -> list[dict[str, Any]]:
     """[{change, lander, commit_keys, landed_commits, state}]: every recorded landing of the last LANDER_KEEP s -- the
     change items (queued landings) and the lander items (direct ones) -- for repo o_r (None: all)."""
     return [row for typ in ("change", "lander") for it in _record_items(store, typ) if (row := _landing_row(it, typ, o_r))]
@@ -56,15 +57,15 @@ def _record_index_keys(rec: Any) -> Any:
     return keys
 
 
-def lander_index(records):
+def lander_index(records: list[dict[str, Any]]) -> dict[tuple[Any, ...], dict[str, Any]]:
     """{key: record} by main sha, sha, patch-id and (subject, author time); a landed change outranks any other."""
-    idx = {}
+    idx: dict[tuple[Any, ...], dict[str, Any]] = {}
     for rec in sorted(records, key=lambda r: r["state"] == "landed"):  # landed last: it wins
         idx.update(dict.fromkeys(_record_index_keys(rec), rec))
     return idx
 
 
-def lander_of_commit(idx, key):
+def lander_of_commit(idx: dict[tuple[Any, ...], dict[str, Any]], key: dict[str, Any]) -> dict[str, Any] | None:
     """The record that landed main commit `key` ({sha, patch_id, subject, at}), or None."""
     for k in (("sha", key.get("sha")), ("pid", key.get("patch_id")), ("subj", key.get("subject"), key.get("at"))):
         if None not in k and k in idx:
@@ -98,7 +99,8 @@ def _note_landed_commits(store: Any, it: Any, keys: Any) -> Any:
     return None
 
 
-def lander_note_landed(store, repo, o_r, t, landed_at, force=False):
+def lander_note_landed(store: ItemStore, repo: str, o_r: str, t: float, landed_at: dict[str, float],
+                       force: bool = False) -> list[str]:
     """Every LANDER_LANDED_EVERY s: each change landed in the last day whose commits on main are not noted yet gets them
     (`landed_commits`: main sha -> patch-id), found by the keys it recorded at submission. Returns what it noted.
     `landed_at`: the caller's memo, repo -> when it last noted."""

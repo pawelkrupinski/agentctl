@@ -32,7 +32,7 @@ def contact_machine() -> str | None:
 class _StoreTransient(Exception):
     """One failed attempt of a store call; unsent: it never reached the server (safe to send again)."""
 
-    def __init__(self, msg, unsent: bool = False) -> None:
+    def __init__(self, msg: str, unsent: bool = False) -> None:
         super().__init__(msg)
         self.unsent = unsent
 
@@ -131,23 +131,25 @@ class RemoteStore(RemoteCalls):  # type: ignore[misc,valid-type]
 
     needs_token = True  # a call goes out with the caller's token (the file store reads a local database: Store.needs_token)
 
-    def __init__(self, url, tok = None, clock = None, timeout: int = 60, retries = None,
+    def __init__(self, url: str, tok: str | None = None, clock: Callable[[], float] | None = None, timeout: int = 60,
+                 retries: int | None = None,
                  machine: str | None = None) -> None:
         """machine: the machine the calls speak for (X-Agentctl-Machine), None for this host's (contact_machine)."""
         self.url, self._tok, self.clock, self.timeout = url.rstrip("/"), tok, clock or epoch_now, timeout
         self.retries, self.machine = retries, machine
         self.path = self.url
 
-    def _token(self):
+    def _token(self) -> str:
         return self._tok or os.environ.get("AGENTCTL_STORE_TOKEN") or token(SHORT["movies"])
 
-    def call(self, method, path, body = None, timeout = None, safe = None):
+    def call(self, method: str, path: str, body: object = None, timeout: float | None = None,
+             safe: bool = False) -> dict[str, Any] | None:
         """One API call, retried through a transient failure (a reset, a refusal, a timeout, a 502/503/504) up to
         STORE_RETRIES times with backoff. A call that may have taken effect (a mutation whose request was sent) is
         retried only when it never reached the server (refused). What is still failing after that raises
         StoreUnavailable: no verdict either way -- never "lost"."""
         self._refuse_lacking(path)
-        safe = (method == "GET") if safe is None else safe
+        safe = safe or method == "GET"
         tries = int(knob_store_retries()) if self.retries is None else self.retries
         for attempt in range(tries + 1):
             try:
@@ -164,7 +166,7 @@ class RemoteStore(RemoteCalls):  # type: ignore[misc,valid-type]
         if said is not None and 0 <= self.clock() - float(said) < LACKING_RECHECK:
             raise StoreLacksCall(lacking_text(self.url, path), remembered=True)
 
-    def _headers(self):
+    def _headers(self) -> dict[str, str]:
         hdrs = {"Authorization": f"token {self._token()}", "Content-Type": "application/json"}
         machine = self.machine or contact_machine()
         if machine:
@@ -173,7 +175,7 @@ class RemoteStore(RemoteCalls):  # type: ignore[misc,valid-type]
             hdrs["X-Agentctl-Role"] = laptop_role_holder()
         return hdrs
 
-    def _call_once(self, method, path, body = None, timeout = None):
+    def _call_once(self, method: str, path: str, body: object = None, timeout: float | None = None) -> dict[str, Any] | None:
         data = json.dumps(body).encode() if body is not None else None
         req = urllib.request.Request(self.url + path, data=data, method=method, headers=self._headers())
         try:
@@ -190,19 +192,19 @@ class RemoteStore(RemoteCalls):  # type: ignore[misc,valid-type]
             raise StoreUnavailable(f"POST /v1/store/{call.name}: an empty answer")
         return answer["result"]
 
-    def state(self):
+    def state(self) -> dict[str, Any] | None:
         return self.call("GET", "/v1/state")
 
-    def submit(self, entry):
+    def submit(self, entry: dict[str, Any]) -> dict[str, Any] | None:
         return self.call("POST", "/v1/changes", entry, safe=bool(entry.get("id")))  # an id: the same change twice
 
-    def cancel_change(self, eid, how: str = "cancel", why: str | None = None, by: str | None = None):
+    def cancel_change(self, eid: str, how: str = "cancel", why: str | None = None, by: str | None = None) -> dict[str, Any] | None:
         """Cancel change eid; `why`: the canceller's reason, kept on the item and said in its event; `by`: who (its own
         worktree, its own session, the owner), making the event a `change-cancelled` record."""
         body = {**({"why": why} if why else {}), **({"by": by} if by else {})}
         return self.call("POST", f"/v1/changes/{urllib.parse.quote(eid, safe='')}:{how}", body)
 
-    def nudge(self):
+    def nudge(self) -> dict[str, Any] | None:
         return self.call("POST", "/v1/tick", {}, safe=True)
 
 

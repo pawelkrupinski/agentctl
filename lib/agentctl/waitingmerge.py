@@ -3,6 +3,7 @@
 
 from typing import Any
 from agentctl.core import git, remote
+from agentctl.ports import ItemStore
 from agentctl.gitrepo import is_ancestor
 from agentctl.waitingdir import ChangeRecords, wlog
 from agentctl.conflicts import pick
@@ -67,7 +68,8 @@ def drop_landed(st: Any, d: Any, e: dict[str, Any], on_main: Any) -> Any:
     return None
 
 
-def apply_entry(st, d, wt, e, base, regen: bool = True, autoresolve: bool = False):
+def apply_entry(st: ItemStore, d: str, wt: str, e: dict[str, Any], base: str, regen: bool = True,
+                autoresolve: bool = False) -> tuple[str, Any]:
     """Pick the entry's commits onto wt's HEAD (base, or base plus earlier entries): ('ok', None), ('conflict', files),
     ('landed', via) or ('duplicate', via). A commit already on MAIN (base's history) is dropped from the entry for good
     (a partly landed entry keeps only the rest); one only an earlier entry carries is left out of this build alone (that
@@ -87,7 +89,8 @@ def apply_entry(st, d, wt, e, base, regen: bool = True, autoresolve: bool = Fals
     return _after_drops(st, d, wt, e, base, first, dropped)
 
 
-def _after_drops(st, d, wt, e, base, first, dropped):
+def _after_drops(st: ItemStore, d: str, wt: str, e: dict[str, Any], base: str, first: bool,
+                 dropped: list[tuple[str, str | None]]) -> tuple[str, Any]:
     """apply_entry's verdict when some commits were dropped: 'landed' (nothing left of it on main), 'duplicate' (all of
     it on an earlier entry), else 'ok' with the rest."""
     on_main = dropped_on_main(wt, dropped, base, first)

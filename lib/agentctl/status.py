@@ -1,7 +1,7 @@
 # agentctl, part `status`: the status model: each source read under a bound, assembled and cached; the status line
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
-from typing import Any
+from typing import Any, Callable, Collection, Sequence
 import threading
 import time
 from agentctl.caches import StatusMemos
@@ -19,7 +19,8 @@ from agentctl.statusstore import open_status_store, status_error, status_store_f
 STATUS_CACHE = 5                # s an assembled status is served again
 
 
-def status_sources(sources, bound, memos: StatusMemos, keep=False):
+def status_sources(sources: Sequence[tuple[str, Callable[[], object], float]], bound: float, memos: StatusMemos,
+                   keep: bool = False):
     """({name: what fn returned, or {"error": ...}}, {"stale": {name: why}, "took": {name: s}}): every (name, fn, factor)
     in a daemon thread of its own, joined against one deadline (bound * factor s each). keep (the server's): a source
     still reading then shows its LAST finished read, `stale` saying since when, and its read goes on in the background
@@ -69,7 +70,7 @@ def status_answers(threads: Any, out: Any, keep: Any, last: dict[str, Any]) -> A
     return res, {"stale": stale, "took": took}
 
 
-def status_store_probe(st, t):
+def status_store_probe(st, t: float) -> dict[str, Any]:
     """Is the store answering, and the reconciler's own tick (the remote /v1/state's tick_at) when it is remote."""
     t0 = time.monotonic()  # wall: the store's real latency
     if isinstance(st, RemoteStore):
@@ -78,11 +79,12 @@ def status_store_probe(st, t):
         return {"remote": st.url, "reachable": True, "ms": int((time.monotonic() - t0) * 1000),  # wall: as above
                 "tick_at": tick,
                 "tick_age": t - float(tick) if tick else None, "code": snap.get("version")}
-    st.meta_get("last_alive", 0)
+    st.meta_get("last_alive", "0")
     return {"remote": None, "reachable": True, "ms": int((time.monotonic() - t0) * 1000)}  # wall: as above
 
 
-def status_data(store, now_: float, bound=None, keep=False, only=None, *, machine, memos):
+def status_data(store, now_: float, bound: float | None = None, keep: bool = False,
+                only: Collection[str] | None = None, *, machine: MachineProbe, memos: StatusMemos) -> dict[str, Any]:
     """THE STATUS MODEL (/api/status): every section from its own bounded source; a failing one is {"error": ...} in
     its place. only: just these sections (a renderer's). memos: the status reads' memory (StatusMemos)."""
     t = now_
@@ -105,7 +107,7 @@ def status_data(store, now_: float, bound=None, keep=False, only=None, *, machin
 _status_cache_lock = threading.Lock()
 
 
-def status_cached(machine: MachineProbe, memos: StatusMemos):
+def status_cached(machine: MachineProbe, memos: StatusMemos) -> dict[str, Any]:
     """The status model, assembled again past STATUS_CACHE (memos.assembled: the last one)."""
     model = memos.assembled
     with _status_cache_lock:  # one assembly at a time: refreshing tabs share it
