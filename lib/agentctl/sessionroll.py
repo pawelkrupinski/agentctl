@@ -8,10 +8,10 @@ from agentctl.timefmt import ts
 from agentctl.fixerknobs import knob_context_fresh
 from agentctl.core import git
 from agentctl.claudefiles import bg_transcript
-from agentctl.fixersession import turn_entry
+from agentctl.paths import tilde
 from agentctl.redrecord import red_active, red_what
 from agentctl.issues import status_issues
-from agentctl.paths import tilde
+from agentctl.fixerturn import turn_entry
 
 
 HANDOVER_MAX = 7000          # characters (~2k tokens): the handover's budget

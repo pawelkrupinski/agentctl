@@ -1,14 +1,15 @@
 # agentctl, part `fixeroutcome`: a dispatched fixer's verdict (the session's final answer), told to the inbox, its leases released with it
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
-from agentctl.timefmt import ts
-from agentctl.claudefiles import bg_transcript, fixer_verdict
-from agentctl.inbox import INBOX_TAIL
-from agentctl.worktreelife import end_fixer_tree
-from agentctl.fixersession import bg_failure, bg_turn
-from agentctl.ports import InboxSink
 from typing import Any
+from agentctl.timefmt import ts
 from agentctl.verdict import VerdictKind, parse_verdict, verdict_kind
+from agentctl.claudefiles import bg_transcript, fixer_verdict
+from agentctl.ports import InboxSink
+from agentctl.worktreelife import end_fixer_tree
+from agentctl.inbox import INBOX_TAIL
+from agentctl.fixerturn import bg_turn
+from agentctl.fixersession import bg_failure
 
 
 # AN ATTEMPT IS A FIXER THAT TRIED AND FAILED TO FIX (2026-11-04: RED ESCALATE 261 and FIXER FAILED 204 in a week; #728

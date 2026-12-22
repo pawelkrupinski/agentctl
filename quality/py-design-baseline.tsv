@@ -91,8 +91,6 @@ effect	lib/agentctl/fixerlife.py	1
 effect	lib/agentctl/fixerrecords.py	1
 effect	lib/agentctl/fixerrecords.py:files	1
 effect	lib/agentctl/fixerresume.py:files	3
-effect	lib/agentctl/fixersession.py	1
-effect	lib/agentctl/fixersession.py:files	7
 effect	lib/agentctl/fixersessionrun.py:files	3
 effect	lib/agentctl/fixerworktree.py:files	1
 effect	lib/agentctl/fixreplay.py:files	4
@@ -481,18 +479,6 @@ mixed	lib/agentctl/fixerrecords.py:own_fixer_record_path	3
 mixed	lib/agentctl/fixerresume.py:_continuable	5
 mixed	lib/agentctl/fixerresume.py:previous_fixer_tree	7
 mixed	lib/agentctl/fixerresume.py:unlanded_commits	7
-mixed	lib/agentctl/fixersession.py:_scan_bg_turn	10
-mixed	lib/agentctl/fixersession.py:bg_final_text	3
-mixed	lib/agentctl/fixersession.py:bg_resumable	10
-mixed	lib/agentctl/fixersession.py:bg_rows	4
-mixed	lib/agentctl/fixersession.py:bg_session	6
-mixed	lib/agentctl/fixersession.py:bg_start	4
-mixed	lib/agentctl/fixersession.py:bg_stop	3
-mixed	lib/agentctl/fixersession.py:bg_turn	3
-mixed	lib/agentctl/fixersession.py:bg_turn_over	9
-mixed	lib/agentctl/fixersession.py:bg_wait_mark	6
-mixed	lib/agentctl/fixersession.py:claude_trust_gap	8
-mixed	lib/agentctl/fixersession.py:store_reauth	5
 mixed	lib/agentctl/fixersessionrun.py:FixerSessionRun.limit_stop	3
 mixed	lib/agentctl/fixersessionrun.py:FixerSessionRun.start	6
 mixed	lib/agentctl/fixersessionrun.py:FixerSessionRun.step	6

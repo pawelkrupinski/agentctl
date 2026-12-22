@@ -2,15 +2,16 @@
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
 from agentctl.timefmt import ts
-from agentctl.agewords import fmt_age
-from agentctl.inbox import INBOX_TAIL
+from agentctl.verdict import VerdictKind, verdict_kind
 from agentctl.claudefiles import bg_transcript, fixer_verdict
-from agentctl.fixersession import bg_failure, bg_session, bg_stop, bg_turn, bg_turn_over
+from agentctl.agewords import fmt_age
+from agentctl.ports import InboxSink
+from agentctl.inbox import INBOX_TAIL
+from agentctl.fixerturn import bg_turn
+from agentctl.fixersession import bg_failure, bg_session, bg_stop, bg_turn_over
 from agentctl.sessionroll import owner_turn_line
 from agentctl.ownerturn import GO_ON, OwnerTurn
 from agentctl.ownerkeep import OwnerLeases
-from agentctl.verdict import VerdictKind, verdict_kind
-from agentctl.ports import InboxSink
 from typing import Any, Callable
 
 
