@@ -11,7 +11,7 @@ import unittest
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from test_agentctl import A  # noqa: E402,F401 (puts lib on the path)
-from agentctl import maint, maintfiles  # noqa: E402
+from agentctl import maint, maintfiles, core  # noqa: E402
 
 
 def owner(**more):
@@ -124,8 +124,8 @@ class MaintFilesTest(unittest.TestCase):
             self.assertTrue(maintfiles.touch(path))
             maintfiles.unlink_quiet(path)
             self.assertFalse(os.path.exists(path))
-            self.assertTrue(maintfiles.dir_exists(d))
-            self.assertFalse(maintfiles.dir_exists(None))
+            self.assertTrue(core.dir_exists(d))
+            self.assertFalse(core.dir_exists(None))
             self.assertTrue(maintfiles.lacks_marker(d, ".m"))
             self.assertTrue(maintfiles.touch(os.path.join(d, ".m")))
             self.assertFalse(maintfiles.lacks_marker(d, ".m"))

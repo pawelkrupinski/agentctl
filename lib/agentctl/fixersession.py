@@ -2,12 +2,12 @@
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
 from agentctl.statefile import note_failure, read_record
-from agentctl.core import HOME, SHORT, token_cache, git
+from agentctl.core import HOME, SHORT, dir_exists, token_cache, git
 from agentctl.claudefiles import bg_transcript, claude_jobs_root
 from agentctl.storetoken import no_vault, token, token_ns
 from agentctl.paths import tilde
 from agentctl.fixersessionio import (
-    PROCESS_ERRORS, claude_config_dir, dir_exists, pop_env, run_process, set_env, transcript_lines,
+    PROCESS_ERRORS, claude_config_dir, pop_env, run_process, set_env, transcript_lines,
     transcript_lines_quiet)
 import json
 import os

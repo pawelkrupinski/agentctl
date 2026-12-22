@@ -14,10 +14,6 @@ def unlink_quiet(path: str) -> None:
         pass
 
 
-def dir_exists(path: str | None) -> bool:
-    return bool(path) and os.path.isdir(str(path))
-
-
 def lacks_marker(directory: str, marker: str) -> bool:
     """directory exists without its marker file."""
     return os.path.isdir(directory) and not os.path.exists(os.path.join(directory, marker))

@@ -9,14 +9,14 @@ from typing import Any
 from agentctl.caches import StatusMemos
 from agentctl.clock import epoch_now
 from agentctl.watchknobs import knob_status_agent_bound
-from agentctl.core import print_error
+from agentctl.core import dir_exists, print_error
 from agentctl.procs import process_alive
 from agentctl.live import live_annotate, live_transcript_ok
 from agentctl.statuslogs import status_agent_logs, status_transcript_last
 from agentctl.statusfixers import (
     agent_started, fixer_shown, lease_agents, merge_fixer, settled_agent, status_fixer_records)
 from agentctl.worktreeread import (
-    READ_ERRORS, file_signature, worktree_dir_exists, local_clock_time, read_first_text, read_text, read_text_if_file, run_git)
+    READ_ERRORS, file_signature, local_clock_time, read_first_text, read_text, read_text_if_file, run_git)
 
 
 STATUS_AGENTS_MAX = 16
@@ -277,7 +277,7 @@ def agent_worktree(a: dict[str, Any]) -> str:
 def _enrich_worktree(a: dict[str, Any], bound: float, memos: StatusMemos) -> None:
     """The agent's worktree's commits and dirt, when it has a worktree."""
     wt = agent_worktree(a)
-    if worktree_dir_exists(wt):
+    if dir_exists(wt):
         a.update(present_fields(status_worktree(wt, bound, memos)))
 
 

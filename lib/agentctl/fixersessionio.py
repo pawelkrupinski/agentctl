@@ -17,10 +17,6 @@ def claude_config_dir() -> str | None:
     return os.environ.get("CLAUDE_CONFIG_DIR")
 
 
-def dir_exists(path: str) -> bool:
-    return os.path.isdir(path)
-
-
 def path_exists(path: str | None) -> bool:
     return bool(path) and os.path.exists(str(path))
 

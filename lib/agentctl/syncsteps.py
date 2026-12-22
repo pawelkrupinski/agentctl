@@ -45,10 +45,6 @@ def outbox_drop(path: str) -> None:
     os.unlink(path)
 
 
-def is_dir(path: str) -> bool:
-    return os.path.isdir(path)
-
-
 def any_exists(paths: Sequence[str]) -> bool:
     """Whether any of `paths` is there."""
     return any(os.path.exists(x) for x in paths)

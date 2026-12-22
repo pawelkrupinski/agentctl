@@ -32,10 +32,6 @@ def read_first_text(paths: list[str]) -> str | None:
     return None
 
 
-def worktree_dir_exists(path: str | None) -> bool:
-    return bool(path) and os.path.isdir(str(path))
-
-
 def file_signature(path: str) -> tuple[int, float] | None:
     """(size, mtime) of the file at path, None when it cannot be stat'ed (or is no path)."""
     try:

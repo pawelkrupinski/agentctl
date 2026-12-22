@@ -8,7 +8,7 @@ import unittest
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from test_agentctl import A  # noqa: E402,F401 (puts lib on the path)
-from agentctl import statusagents as sa, worktreeread  # noqa: E402
+from agentctl import statusagents as sa, worktreeread, core  # noqa: E402
 
 SHA = "a" * 40
 
@@ -121,9 +121,9 @@ class WorktreeReadTest(unittest.TestCase):
             self.assertIsNone(worktreeread.read_text_if_file(os.path.join(d, "none")))
             self.assertEqual("text", worktreeread.read_first_text([os.path.join(d, "none"), path]))
             self.assertIsNone(worktreeread.read_first_text([os.path.join(d, "none")]))
-            self.assertTrue(worktreeread.worktree_dir_exists(d))
-            self.assertFalse(worktreeread.worktree_dir_exists(path))
-            self.assertFalse(worktreeread.worktree_dir_exists(None))
+            self.assertTrue(core.dir_exists(d))
+            self.assertFalse(core.dir_exists(path))
+            self.assertFalse(core.dir_exists(None))
             self.assertEqual(4, worktreeread.file_signature(path)[0])
             self.assertIsNone(worktreeread.file_signature(os.path.join(d, "none")))
             self.assertIsNone(worktreeread.file_signature(None))

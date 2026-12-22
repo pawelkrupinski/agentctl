@@ -3,9 +3,9 @@
 
 import os
 from typing import Any
-from agentctl.core import git, remote
+from agentctl.core import dir_exists, git, remote
 from agentctl.gitrepo import is_ancestor
-from agentctl.syncsteps import any_exists, is_dir
+from agentctl.syncsteps import any_exists
 from agentctl.worktreeclose import close_worktree
 
 
@@ -29,7 +29,7 @@ def _root_checkout_ff_safe(repo: Any) -> Any:
 
 def root_checkout_ff(repo: str) -> list[str]:
     """Fast-forward clone repo's own checkout (its root, not a worktree) to <remote>/main when that is safe; its lines."""
-    if not repo or not is_dir(repo) or not _root_checkout_ff_safe(repo):
+    if not repo or not dir_exists(repo) or not _root_checkout_ff_safe(repo):
         return []
     ref = f"refs/remotes/{remote()}/main"
     head = git(repo, "rev-parse", "HEAD", check=False).stdout.strip()
@@ -49,7 +49,7 @@ def close_landed_worktrees(st: Any) -> list[str]:
     out = []
     for ev in st.events(after=int(st.meta_get("closer_seq", 0) or 0)):
         wt = (ev.get("refs") or {}).get("close")
-        if ev["kind"] == "watch.ok" and wt and is_dir(wt):
+        if ev["kind"] == "watch.ok" and wt and dir_exists(wt):
             out.append(close_worktree(wt))  # raising: the cursor stays before it, tried again next cycle
         st.meta_set("closer_seq", ev["seq"])
     return out

@@ -3,8 +3,8 @@
 
 from contextlib import suppress
 from typing import Any
-from agentctl.core import git
-from agentctl.syncsteps import is_dir, start_regen_land
+from agentctl.core import dir_exists, git
+from agentctl.syncsteps import start_regen_land
 
 
 # THE LAPTOP ANSWERS A REGEN HOLD ITSELF (2026-11-20, phase8-units: held a day for `cd <worktree> && agentctl land`, a
@@ -31,7 +31,7 @@ def _regen_answerable(it: Any, answered: dict[tuple[str, str, int], bool]) -> An
     if not held:
         return None
     wt, head, rnd = held
-    if not wt or not head or (it["id"], head, rnd) in answered or not is_dir(wt):
+    if not wt or not head or (it["id"], head, rnd) in answered or not dir_exists(wt):
         return None
     if git(wt, "rev-parse", "HEAD", check=False).stdout.strip() != head \
             or git(wt, "status", "--porcelain", check=False).stdout.strip():

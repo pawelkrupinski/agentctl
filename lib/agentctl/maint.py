@@ -9,14 +9,14 @@ from itertools import chain
 from typing import Any, Callable
 from agentctl.psparse import tosec
 from agentctl.selfcode import code_version
-from agentctl.core import REPOS, git, pid_alive, run_cmd
+from agentctl.core import REPOS, dir_exists, git, pid_alive, run_cmd
 from agentctl.repos import slug
 from agentctl.machine import MachineProbe
 from agentctl.jvmreap import end_process, jvm_candidates, jvm_reap, jvm_scan, reap_log, term_grace, thread_dump
 from agentctl.forge import gh_json
 from agentctl.owned import owner_records
 from agentctl.sbtorphans import missing_tree_paths, sbt_orphans
-from agentctl.maintfiles import dir_exists, exclude_marker, lacks_marker, terminate, touch, unlink_quiet
+from agentctl.maintfiles import exclude_marker, lacks_marker, terminate, touch, unlink_quiet
 
 
 ProcRow = tuple[int, int, str, str]  # (pid, ppid, etime, command) of a running process

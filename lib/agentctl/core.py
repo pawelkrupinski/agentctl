@@ -210,9 +210,14 @@ def host_role() -> str:
     return "sync"
 
 
+def dir_exists(path: str | None) -> bool:
+    """Whether path names an existing directory (False for no path)."""
+    return bool(path) and os.path.isdir(str(path))
+
+
 def branch_of(wt: str | None) -> str:
     """The worktree's checked-out branch ('' when detached or gone)."""
-    if not os.path.isdir(wt or ""):
+    if not dir_exists(wt):
         return ""
     return str(git(wt or "", "symbolic-ref", "--short", "-q", "HEAD", check=False).stdout).strip()
 

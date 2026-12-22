@@ -9,7 +9,7 @@ import unittest
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from test_agentctl import A  # noqa: E402,F401 (puts lib on the path)
-from agentctl import fixersession as fs, fixersessionio as io, fixerturn as ft  # noqa: E402
+from agentctl import fixersession as fs, fixersessionio as io, fixerturn as ft, core  # noqa: E402
 
 
 def entry(kind, **more):
@@ -135,7 +135,7 @@ class SessionIoTest(unittest.TestCase):
             self.assertEqual(4, io.file_stamp(path)[0])
             with self.assertRaises(OSError):
                 io.file_stamp(gone)
-            self.assertTrue(io.dir_exists(d))
+            self.assertTrue(core.dir_exists(d))
             self.assertTrue(io.path_exists(path))
             self.assertFalse(io.path_exists(None))
             self.assertFalse(io.path_exists(gone))
