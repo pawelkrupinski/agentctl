@@ -87,6 +87,11 @@ class AgentRowTest(unittest.TestCase):
                         ({"pid": None}, False), ({}, False)):
             self.assertEqual(want, sa.alive_probe_due(a), repr(a))
 
+    def test_an_agent_without_a_worktree_has_the_empty_one(self):
+        self.assertEqual("/w", sa.worktree_of({"worktree": "/w"}))
+        self.assertEqual("", sa.worktree_of({"worktree": None}))
+        self.assertEqual("", sa.worktree_of({}))
+
     def test_fields_that_read_nothing_are_left_out(self):
         self.assertEqual({"a": [], "b": 0}, sa.present_fields({"a": [], "b": 0, "c": None}))
 

@@ -268,9 +268,14 @@ def present_fields(fields: dict[str, Any]) -> dict[str, Any]:
     return {k: v for k, v in fields.items() if v is not None}
 
 
+def worktree_of(a: dict[str, Any]) -> str:
+    """The agent's worktree ('' for none)."""
+    return str(a.get("worktree") or "")
+
+
 def _enrich_worktree(a: dict[str, Any], bound: float, memos: StatusMemos) -> None:
     """The agent's worktree's commits and dirt, when it has a worktree."""
-    wt = str(a.get("worktree") or "")
+    wt = worktree_of(a)
     if is_dir(wt):
         a.update(present_fields(status_worktree(wt, bound, memos)))
 

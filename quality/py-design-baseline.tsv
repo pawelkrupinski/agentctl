@@ -902,7 +902,6 @@ mixed	lib/agentctl/status.py:status_data	7
 mixed	lib/agentctl/status.py:status_read	3
 mixed	lib/agentctl/status.py:status_sources	7
 mixed	lib/agentctl/status.py:status_store_probe	4
-mixed	lib/agentctl/statusagents.py:_enrich_worktree	3
 mixed	lib/agentctl/statusendpoint.py:StatusPageEndpoint.log	4
 mixed	lib/agentctl/statusendpoint.py:status_log_path	9
 mixed	lib/agentctl/statuslogs.py:status_agent_logs	7
