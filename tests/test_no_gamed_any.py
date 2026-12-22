@@ -12,7 +12,7 @@ sys.path.insert(0, HERE)
 from test_agentctl import A  # noqa: E402,F401  (the harness: HOME, PATH, git config)
 
 LIB = os.path.join(os.path.dirname(HERE), "lib", "agentctl")
-CEILING = os.path.join(HERE, "bare-any-ceiling.tsv")  # devtools/bareany.py at 5942b337^
+CEILING = os.path.join(HERE, "bare-any-ceiling.tsv")  # tests/bareany.py at 5942b337^
 
 # the bare-`Any` parameters and returns of each module round 16 touched, as they were before it
 BEFORE_ROUND_16 = {

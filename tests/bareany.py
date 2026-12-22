@@ -1,6 +1,6 @@
 """Regenerate tests/bare-any-ceiling.tsv: each module's bare-`Any` parameter and return count at a revision.
 
-    python3 devtools/bareany.py 5942b337^ > tests/bare-any-ceiling.tsv
+    python3 tests/bareany.py 5942b337^ > tests/bare-any-ceiling.tsv
 
 The ceiling is frozen at the commit before ac-types-1 (5942b337), which cleared strict-pyright errors by adding bare
 `Any` annotations; `tests/test_no_gamed_any.py` holds every module to it. Only modules with a nonzero count get a row.
