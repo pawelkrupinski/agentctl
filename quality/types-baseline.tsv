@@ -6,16 +6,6 @@
 # A row may only fall (update records it, no trailer); `Typing:` admits a `pyright-errors` row added or raised, never a `pyright-other` one; no exceptions row admits either kind.
 limit	pyright-other	0
 limit	pyright-errors	0
-pyright-errors	alertclear	19
-pyright-errors	alertroute	49
-pyright-errors	alerts	55
-pyright-errors	ask	23
-pyright-errors	authorliveness	9
-pyright-errors	blameverdict	6
-pyright-errors	blameworktree	23
-pyright-errors	branches	15
-pyright-errors	branchinputs	28
-pyright-errors	branchreds	7
 pyright-errors	branchreport	5
 pyright-errors	branchroute	6
 pyright-errors	branchsettle	6
@@ -224,7 +214,7 @@ pyright-errors	reduntracked	135
 pyright-errors	redvault	16
 pyright-errors	redvaultask	2
 pyright-errors	redverifyslot	62
-pyright-errors	redview	10
+pyright-errors	redview	9
 pyright-errors	redwaits	7
 pyright-errors	redworkflowname	7
 pyright-errors	relandtree	10

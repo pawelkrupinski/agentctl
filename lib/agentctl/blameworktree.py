@@ -13,7 +13,7 @@ from agentctl.blamerefusal import REVERTS_CHANGE
 from agentctl.waitingcancel import cancel_submitted
 
 
-def blame_only_reverts(repo, wt, change=None):
+def blame_only_reverts(repo: str, wt: Any, change: Any = None):
     """The worktree's commits off <remote>/main, when every one is blame's own revert (`Reverts-Change:`, of `change`
     when given) -- else None: somebody else's work is in it, never removed."""
     main = f"{remote()}/main"
@@ -49,7 +49,7 @@ def _blame_drop_branch(root: Any, branch: Any, head: Any, why: Any) -> Any:
     return f" and branch {branch}"
 
 
-def blame_drop_revert_worktree(repo, wt, change, why, store):
+def blame_drop_revert_worktree(repo: str, wt: Any, change: Any, why: Any, store: Any):
     """Remove the worktree blame made for a revert that will never land, and its branch: only when its commits are all
     blame's reverts (blame_only_reverts), its tree clean and nobody in it; its open queue entries cancelled. Logged in
     agentctl-deleted.log. Returns one line saying what."""
@@ -84,9 +84,10 @@ def _cancelled(st: Any, cid: Any, why: Any) -> Any:
         return False
 
 
-def blame_cancel_changes_of(wt, why, st):
+def blame_cancel_changes_of(wt: Any, why: Any, st: Any) -> list[Any]:
     """Cancel every open queued change submitted from `wt`; returns their ids."""
-    rw, out = os.path.realpath(wt), []
+    rw = os.path.realpath(wt)
+    out: list[Any] = []
     try:
         items = st.items("change")
     except (Exception, SystemExit):

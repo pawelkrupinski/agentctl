@@ -26,13 +26,13 @@ def _agent_pids() -> Any:
             and (AGENT_WORK.search(cmd or "") or re.search(r"agentctl (watch|wait)\b", cmd or ""))]
 
 
-def agent_pids_in(wts):
+def agent_pids_in(wts: Any) -> dict[str, list[Any]]:
     """{worktree: [pid]} of the agent processes (claude, agentctl land/watch, the hook) whose cwd is in one of wts."""
     want = [os.path.realpath(w) for w in wts if w]
     if not want:
         return {}
     pids = _agent_pids()
-    out = {}
+    out: dict[str, list[Any]] = {}
     for pid, cwd in pid_cwds(pids).items() if pids else ():
         c = os.path.realpath(cwd)
         for w in want:
@@ -41,7 +41,7 @@ def agent_pids_in(wts):
     return out
 
 
-def worktree_activity(repo, wt, entries=()):
+def worktree_activity(repo: str, wt: Any, entries: Any = ()):
     """The worktree's last sign of work: git (index, HEAD log, last commit) or an inbox entry from it."""
     beats = [gitdir_activity(repo, wt) or 0.0]
     tip = commit_time(wt)

@@ -50,11 +50,11 @@ ALERT_SELF_HEALING_INVARIANTS = {"W5", "WM", "W7"}  # heartbeat gaps: the proces
 RUN_REF = re.compile(r"((?:[\w.-]+/)?[A-Za-z][\w .()/-]*? #\d+)")
 
 
-def alert_kind_of(rec):
+def alert_kind_of(rec: Any):
     return rec.get("kind") or inbox_kind(rec.get("verdict"), rec.get("final", True))
 
 
-def alert_is_reply(rec):
+def alert_is_reply(rec: Any):
     """A command's own verdict to the agent that ran it (with_inbox). Old entries carry no flag: a land/watch/wait
     command's crash, signal or bare exit is one."""
     if "reply" in rec:
@@ -63,7 +63,7 @@ def alert_is_reply(rec):
                                                                   r"verdict)", str(rec.get("verdict") or "")))
 
 
-def alert_run_ref(verdict):
+def alert_run_ref(verdict: Any):
     """The run a red-ish line names (`Main #2123`, `core Main Pipeline #699`), or None."""
     body = str(verdict or "").split(": ", 1)[-1] if ": " in str(verdict or "") else str(verdict or "")
     m = RUN_REF.search(body)
@@ -119,7 +119,7 @@ def _alert_worktree(rec: Any) -> str:
 ALERT_ITEM_RULES = (_item_invariant, _item_land, _item_watch, _item_reply, _item_run, _item_orphan)  # the first that names it wins
 
 
-def alert_item(rec):
+def alert_item(rec: Any):
     """The ITEM an entry is about: what keeps it to one live alert, and what its self-close probes."""
     if rec.get("alert_item"):
         return rec["alert_item"]
@@ -134,7 +134,7 @@ def alert_item(rec):
     return f"text:{wt}:{alert_norm(v)}"
 
 
-def alert_norm(v):
+def alert_norm(v: Any):
     return re.sub(r"[0-9a-f]{7,40}|\d+", "N", str(v or "").splitlines()[0] if v else "")[:120]
 
 
@@ -151,7 +151,7 @@ def _fixers_hold(st: Any, red: Any, t: Any) -> Any:
         return True
 
 
-def alert_red_audience(rec, red, st, t):
+def alert_red_audience(rec: Any, red: Any, st: Any, t: Any):
     """Who must act on a red escalation (UNCLAIMED, STARVED, ESCALATE): the fixer machinery while anyone holds the red,
     its family's owner session is alive, or it has had fewer than ALERT_RED_OWNER_LEVEL offer rounds; the owner once
     nobody can take it. ESCALATE (a deep investigation offered: a dispatch follows) is the fixers' always."""
@@ -169,7 +169,7 @@ def alert_red_audience(rec, red, st, t):
         else "fixer"
 
 
-def alert_condition_audience(kind, rec, opened_at, t):
+def alert_condition_audience(kind: Any, rec: Any, opened_at: Any, t: Any):
     """A condition's: the owner's at once unless the machinery repairs it itself (a heartbeat invariant, a tunnel, the
     network, an unreadable gate), then only once open past its bound -- and never while its red's fixer is at work."""
     v = str(rec.get("verdict") or "")
@@ -218,7 +218,7 @@ def _condition_opened(rec: Any, condition: Any) -> Any:
     return (condition or {}).get("opened_at") or rec.get("first_at") or rec.get("at")
 
 
-def alert_route(rec, st, t: float, red=None, condition=None):
+def alert_route(rec: Any, st: Any, t: float, red: Any = None, condition: Any = None):
     """(audience, item) of an inbox record. st: the store to judge reds by (None: judge by the record alone);
     condition: the open condition's data when the record is a condition's entry. A red or scheduled workflow
     the owner silenced (silence.py) is never the owner's: `info`, its record kept for the status."""
@@ -242,12 +242,12 @@ def _route(rec: Any, st: Any, t: float, red: Any, condition: Any) -> tuple[str, 
     return _kind_audience(kind), item
 
 
-def alert_audience(rec):
+def alert_audience(rec: Any):
     """An entry's audience: its stamp, else routed by the record alone (an entry written before the model)."""
     return rec.get("audience") or alert_route(rec, None, epoch_now())[0]
 
 
-def alert_tier(rec, red):
+def alert_tier(rec: Any, red: Any):
     """The escalation tier a red alert stands at (a change surfaces it again)."""
     d = (red or {}).get("data") or {}
     return f"{alert_kind_of(rec)}/{d.get('tier') or ''}"
@@ -268,7 +268,7 @@ def _condition_audience(rec: Any, it: Any, t: Any) -> Any:
     return alert_route(rec, None, t, condition=d)[0] if rec["kind"] in CONDITION_KINDS else "owner"
 
 
-def event_audience(st, ev, it, t: float):
+def event_audience(st: Any, ev: Any, it: Any, t: float):
     """The audience of a store event (the notifier's question): routed like the inbox entry it projects."""
     rec = _event_record(ev)
     if ev.get("item_type") == "red":

@@ -17,7 +17,7 @@ from agentctl.ports import InboxSink
 BRANCH_RUNS_LIMIT = 150
 
 
-def branch_exists(o_r, name):
+def branch_exists(o_r: Any, name: Any):
     """False only when the forge says the branch is gone (404); True otherwise (an unread answer keeps it)."""
     try:
         gh_json(o_r, "api", f"repos/{o_r}/branches/{urllib.parse.quote(name, safe='')}")
@@ -26,7 +26,7 @@ def branch_exists(o_r, name):
         return not re.search(r"HTTP 404|Not Found", str(e))
 
 
-def branch_state(o_r, repo, store, prev=None, *, runs):
+def branch_state(o_r: Any, repo: Any, store: Any, prev: Any = None, *, runs: Any) -> list[dict[str, Any]]:
     """[entry] per tracked (branch, workflow): the newest completed run, its owner, whether its branch is alive, and for
     a red one whether it PREDICTS MAIN RED (why not). A red no longer listed carries over from prev until its branch
     is gone."""
@@ -36,7 +36,7 @@ def branch_state(o_r, repo, store, prev=None, *, runs):
     recs = {r["databaseId"]: owner_of(repo, store, b, r) for (b, _wf), r in reds.items()}
     mains = {wf: newest_main.get(wf) for (_b, wf) in reds}
     inputs = run_inputs(list(reds.values()) + [m for m in mains.values() if m], recs)
-    out = []
+    out: list[dict[str, Any]] = []
     for (b, wf), r in sorted(latest.items()):
         e = {"branch": b, "workflow": wf, "run": {k: r.get(k) for k in ("databaseId", "number", "conclusion", "headSha",
                                                                           "updatedAt", "url", "event")},

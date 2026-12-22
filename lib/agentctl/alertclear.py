@@ -21,14 +21,14 @@ ALERT_RED_PROBED = {"BLOCKED", "RED_BUDGET", "DIAGNOSED", "FIXER_FAILED", "FIX_F
                     "RED_BLAME", "RED_RELAND"} | ALERT_RED_KINDS
 
 
-def alert_context_get(pass_memo, name, load):
+def alert_context_get(pass_memo: Any, name: Any, load: Any) -> Any:
     """One read per reconcile pass of what several alerts' probes ask (the open reds, conditions, batches, the gate)."""
     if name not in pass_memo:
         pass_memo[name] = load()
     return pass_memo[name]
 
 
-def alert_open_reds(st):
+def alert_open_reds(st: Any) -> Any:
     return st.items("red", [s for s, spec in MACHINES["red"].items() if not spec.terminal])
 
 
@@ -37,7 +37,7 @@ def red_run_numbers(d: Any) -> set[str]:
     return {str((d.get("last_run") or {}).get("number") or "")} | {str(r) for r in d.get("runs") or []}
 
 
-def alert_red_named(d, verdict):
+def alert_red_named(d: Any, verdict: Any):
     """Does verdict name red d: its `decide <key>`, or `<workflow> #<run>` for ANY run the red carries -- one red item
     spans every run failing its way (red_attach_obs moves last_run on), and an alert names the run it was written
     against (review 2026-11-07: a FIX FAILED for #2128 closed as 'its red is closed' once the open red was at #2140)."""
@@ -48,11 +48,11 @@ def alert_red_named(d, verdict):
     return any(re.search(re.escape(f"{prefix} #{n}") + r"(?!\d)", verdict) for n in red_run_numbers(d) if n and n != "None")
 
 
-def alert_gate():
+def alert_gate() -> list[Any]:
     return ((read_record(state_path()) or {}).get("ci") or {}).get("gate") or []
 
 
-def alert_gate_decided_after(gate, at):
+def alert_gate_decided_after(gate: Any, at: Any):
     """True when every gate workflow has a run decided that was created after `at` (main is linear: it covers every
     commit landed before); None when the gate snapshot (alert_gate) cannot be read."""
     if not gate:

@@ -15,7 +15,7 @@ from agentctl.ports import RunsReader
 from agentctl.silenceread import silenced_keys
 
 
-def clean_cut(text, n=60):
+def clean_cut(text: Any, n: int = 60):
     """text at most n characters, cut at a word boundary with an ellipsis, never mid-word."""
     text = " ".join(str(text or "").split())
     if len(text) <= n:
@@ -24,7 +24,7 @@ def clean_cut(text, n=60):
     return (cut or text[:n]) + "…"
 
 
-def red_decided_view(d, text, short):
+def red_decided_view(d: Any, text: Any, short: Any):
     """(text, short) of a red whose owner's decision is being acted on: ITS STATE FIRST, the decision after it as a
     clean summary (2026-11-22, Order independence #105: "IN PROGRESS (decided: the owner is at the machine (`decide
     vault-movies`: here). No other session's un" led its status hours after that vault block had cleared, cut
@@ -39,7 +39,7 @@ def red_decided_view(d, text, short):
     return f"{text} ({tail})", f"{short} ({tail})"
 
 
-def red_ask_line(d, ask, n=0):
+def red_ask_line(d: Any, ask: Any, n: int = 0):
     what = red_what(d)
     head = f"REMINDER {n}: " if n else ""
     return (f"RED BLOCKED ON OWNER [{ask.get('category')}]: {head}WAITING ON YOU: {what}: {ask['q']} -- {ask['how']}"
@@ -134,7 +134,7 @@ def remind_block(store: Any, members: Any, t: float) -> str | None:
     return tell_block(store, members, it, ask, spell, n, t) if n else None
 
 
-def red_owner_reminders(store, t):
+def red_owner_reminders(store: Any, t: Any):
     """Each owner block's question: told once when its spell (or its question) starts -- one escalate event, which the
     laptop's projector makes ONE inbox entry and its notifier one notification -- then reminded at ask_interval by a
     notification alone, until it lapses (its probe, the owner's answer, the red verified or cleared). ONE per block: a
@@ -162,7 +162,7 @@ def owner_asks(store: Any, now: float) -> list[dict[str, Any]]:
     return out
 
 
-def cmd_decide(a, store, *, runs: RunsReader):
+def cmd_decide(a: Any, store: Any, *, runs: RunsReader):
     o_r = slug(a.repo) if getattr(a, "repo", None) else default_repo()
     rc, lines = red_decide(store, o_r, a.red, a.answer, runs=runs)
     print("\n".join(lines))

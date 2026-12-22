@@ -44,17 +44,17 @@ ALERT_SEEN_MAX = 2000       # merged entry ids remembered (a re-projected event 
 
 
 # ---------------------------------------------------------------- the index
-def alert_home(d=None):
+def alert_home(d: Any = None):
     """Beside the inbox, never in it (its readers list *.json and every file there)."""
     return (d or inbox_dir()).rstrip("/") + ".alerts"
 
 
-def alert_index_path(d=None):
+def alert_index_path(d: Any = None):
     return os.path.join(alert_home(d), "index.json")
 
 
 @contextlib.contextmanager
-def alert_lock(d=None):
+def alert_lock(d: Any = None):
     with FileLock(os.path.join(alert_home(d), "lock")):
         yield
 
@@ -64,25 +64,25 @@ def alert_index_load(d: Any) -> dict[str, Any] | None:
     return idx if idx.get("v") == ALERT_INDEX_VERSION else None
 
 
-def alert_index_save(d, idx):
+def alert_index_save(d: Any, idx: Any):
     idx["seen"] = (idx.get("seen") or [])[-ALERT_SEEN_MAX:]
     write_json(alert_index_path(d), idx)
 
 
-def alert_acked(d, eid):
+def alert_acked(d: Any, eid: Any):
     return os.path.exists(os.path.join(d, "acked", eid))
 
 
-def alert_ack(d, eid):
+def alert_ack(d: Any, eid: Any):
     os.makedirs(os.path.join(d, "acked"), exist_ok=True)
     open(os.path.join(d, "acked", eid), "a").close()
 
 
-def alert_unack(d, eid):
+def alert_unack(d: Any, eid: Any):
     unlink_file(os.path.join(d, "acked", eid))
 
 
-def alert_live(d, idx, item, t: float):
+def alert_live(d: Any, idx: Any, item: Any, t: float):
     """The entry of the item's live alert, or None. Reading an alert does not end it: while its item is open (in the
     index, its last event within ALERT_QUIET_MAX) a new event updates it -- read or not -- so an owner who read RED
     UNCLAIMED is not told again by each repeat. Only its probe clearing (or a closing verdict) ends it."""
@@ -267,7 +267,7 @@ def alert_file_new(d: Any, idx: Any, rec: Any, alone: Any) -> Any:
 ASK_TEXT = re.compile(r"WAITING ON YOU:\s*(?:REMINDER \d+:\s*)?(.*?)(?:\s+--\s|$)", re.S)
 
 
-def alert_ask_digest(rec):
+def alert_ask_digest(rec: Any):
     """The content key of an owner ask (None for anything else)."""
     if rec.get("audience") != "owner":
         return None
@@ -289,14 +289,14 @@ def _family_item_match(family: Any, rec: Any) -> Any:
     return lambda i: i == item or i == red_item
 
 
-def alert_close_family(d, idx, rec, family, why):
+def alert_close_family(d: Any, idx: Any, rec: Any, family: Any, why: Any):
     """A closing verdict: its item's live alerts of that family are closed (acked, `closed` recorded)."""
     match = _family_item_match(family, rec)
     for i in [i for i in idx.get("items") or {} if match(i)]:
         alert_close(d, idx, i, why)
 
 
-def alert_close(d, idx, item, why):
+def alert_close(d: Any, idx: Any, item: Any, why: Any):
     eid = (idx.get("items") or {}).pop(item, None)
     if not eid:
         return False
@@ -320,7 +320,7 @@ def _close_entry(d: Any, idx: Any, live: Any, e: Any, why: Any) -> None:
     alert_ack(d, e["id"])
 
 
-def alert_close_naming(pattern, why, d=None):
+def alert_close_naming(pattern: Any, why: Any, d: Any = None):
     """Close every unread alert whose verdict matches `pattern` (a question answered after its red closed). Returns
     how many."""
     d = d or inbox_dir()

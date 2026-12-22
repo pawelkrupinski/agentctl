@@ -10,7 +10,7 @@ from agentctl.procs import record_alive
 from agentctl.jvmreap import signal
 
 
-def blame_probe_result(p, t):
+def blame_probe_result(p: Any, t: Any):
     """The probe's verdict ({verdict: pass|fail|none, evidence, ci: True}), or None while it runs."""
     rec = read_record(p.get("out"))
     if rec and rec.get("verdict"):
@@ -23,7 +23,7 @@ def blame_probe_result(p, t):
     return {"verdict": "none", "evidence": "the probe ended with no verdict (see its .log)", "ci": True}
 
 
-def blame_probe_stop(p):
+def blame_probe_stop(p: Any):
     if p and p.get("pid") and int(p["pid"]) != os.getpid() and record_alive(p):
         try:
             os.killpg(int(p["pid"]), signal.SIGTERM)
