@@ -4,7 +4,7 @@
 import contextlib
 import os
 import sys
-from typing import Any
+from typing import Any, Mapping
 from agentctl.clock import epoch_now
 from agentctl.storeknobs import knob_token_summary
 from agentctl.blameknobs import knob_no_secrets
@@ -18,7 +18,7 @@ from agentctl.paths import claude_session_id
 from agentctl.tokensocket import TOKEN_SHAPE, hand_token, processor_sock, token_request
 
 
-def token_ns(o_r):
+def token_ns(o_r: str) -> str:
     return "movies" if o_r.startswith("pawelkrupinski/") else "bitcashier"
 
 
@@ -98,7 +98,7 @@ def seed_processor(tok: str) -> None:
         print_error(f"the processor was not handed the token ({str(e)[:160]})")
 
 
-def red_read_token(o_r):
+def red_read_token(o_r: str) -> None:
     """None when o_r can be read (movies, off ci-runner, or the reader App configured: forge_env takes its token);
     NoReadAccess when ci-runner has no reader App."""
     if token_ns(o_r) == "movies" or not on_ci_runner():
@@ -109,18 +109,18 @@ def red_read_token(o_r):
                        "AGENTCTL_IDENTITY=github-app and AGENTCTL_GITHUB_READER_APP_ID/_KEY_FILE)")
 
 
-def store_credential(o_r):
+def store_credential(o_r: str) -> bool:
     """Movies' credential is the agentctl STORE TOKEN (`agentctl store token issue`): carried in $AGENTCTL_STORE_TOKEN,
     kept in the vault as bitcashier/AGENTCTL_STORE_TOKEN. gh reads GitHub with its own auth."""
     return token_ns(o_r) == "movies"
 
 
-def token_env_name(o_r):
+def token_env_name(o_r: str) -> str:
     """The environment variable o_r's credential travels in (to a detached child, a fixer, the processor)."""
     return "AGENTCTL_STORE_TOKEN" if store_credential(o_r) else "GH_TOKEN"
 
 
-def token_vault_key(o_r):
+def token_vault_key(o_r: str) -> tuple[str, str]:
     """(vault namespace, key) of o_r's credential: the store token (only movies has one; the other repos are read
     with gh's own auth)."""
     return ("bitcashier", "AGENTCTL_STORE_TOKEN")
@@ -160,7 +160,7 @@ def fetch_token(o_r: Any, ns: Any) -> Any:
     return tok
 
 
-def token(o_r):
+def token(o_r: str) -> str:
     """ONE credential path for every agentctl process: the environment, then the processor's socket, then `secrets`
     (absolute path). No source: NoToken naming the cause, and one inbox entry. On ci-runner a repo other than movies
     is read with the reader App alone (red_read_token)."""
@@ -190,7 +190,7 @@ def take_token_notes() -> list[tuple[str, str]]:
 _token_missing = process_cache({})  # ns -> {"since", "reads", "said"}
 
 
-def token_missing(ns, why, now_=None):
+def token_missing(ns: str, why: str, now_: float | None = None) -> str | None:
     """A failed token read: said (and its note left for take_token_notes) on the transition to missing, then a summary at most every
     TOKEN_MISSING_SUMMARY s ($AGENTCTL_TOKEN_SUMMARY). Returns the line said, or None."""
     t = now_ if now_ is not None else epoch_now()
@@ -211,14 +211,14 @@ def token_missing(ns, why, now_=None):
     return line
 
 
-def token_back(ns):
+def token_back(ns: str) -> None:
     """The token is there again: said once, when it had been missing."""
     m = _token_missing.pop(ns, None)
     if m:
         print_error(f"the {ns} token is back ({m['reads']} read(s) failed while it was missing)")
 
 
-def detached_env(repo):
+def detached_env(repo: str) -> dict[str, str]:
     """token_env for the repo at path `repo` (os.environ when it names no forge)."""
     try:
         return token_env(slug(repo))
@@ -226,7 +226,7 @@ def detached_env(repo):
         return dict(os.environ)
 
 
-def token_env(o_r, env=None):
+def token_env(o_r: str, env: Mapping[str, str] | None = None) -> dict[str, str]:
     """env (default os.environ) plus o_r's credential, for a DETACHED child: once its parent exits the vault no longer
     answers it, so it is handed the credential now (in its environment, never on a command line or on disk): the repo's
     App token on ci-runner, else the store token this process holds (never a vault prompt here). gh reads GitHub with

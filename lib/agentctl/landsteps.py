@@ -13,6 +13,7 @@ from agentctl.landrun import tool_env
 from agentctl.waiting import waiting_commits
 from agentctl.fixreplay import run_fix_replays
 from agentctl.fixreplayrefusal import fix_replay_refusal
+from agentctl.ports import ItemStore
 
 
 # THE REPO'S OWN STEP AFTER THE REBASE (2026-11-20, the movies stamp carry: a proven-equivalent identity change keeps its
@@ -62,7 +63,7 @@ def fix_replay_proofs(repo: str, head: str, known: dict[tuple[str, str], list[di
     return known[(base, head)]
 
 
-def fix_replay_blocks(repo: str, head: str, store, known: dict[tuple[str, str], list[dict[str, str]]]) -> bool:
+def fix_replay_blocks(repo: str, head: str, store: ItemStore, known: dict[tuple[str, str], list[dict[str, str]]]) -> bool:
     """True (its NOT LANDED printed) when FIX REPLAY refuses the push origin/main..head."""
     commits = waiting_commits(repo, f"{remote()}/main", head)
     verdict = fix_replay_refusal(repo, commits, store, proofs=fix_replay_proofs(repo, head, known))

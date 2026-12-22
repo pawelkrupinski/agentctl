@@ -2,7 +2,7 @@
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
 import subprocess
-from typing import Any
+from typing import Any, NotRequired, TypedDict
 from agentctl.core import attempt, git, print_error, remote
 from agentctl.forgeapi import forge_env
 from agentctl.forge import GH_JSON_TIMEOUT, forge_argv
@@ -10,6 +10,13 @@ from agentctl.owned import backoff
 from agentctl.checkrunjobs import REMOTE_WORKFLOW
 from agentctl.checkpoll import remote_poll
 from agentctl.checkbranch import delete_check_branch
+
+
+class ProbeVerdict(TypedDict):
+    """One boundary's verdict on CI (`red probe`): pass | fail | none, the evidence, and whether the drift seeds were checked."""
+    verdict: str
+    evidence: str
+    seeds: NotRequired[bool]
 
 
 def _poll_probe_run(o_r: Any, rem: Any, branch: Any, wall: Any, clock: Any) -> Any:
@@ -29,7 +36,7 @@ def _poll_probe_run(o_r: Any, rem: Any, branch: Any, wall: Any, clock: Any) -> A
     return rem
 
 
-def probe_checks(repo, o_r, commit, run, tokens, wall, clock, runner):
+def probe_checks(repo: str, o_r: str, commit: str, run: str | int, tokens: list[str], wall: float, clock, runner) -> ProbeVerdict:
     """The boundary's TREE through precommit-check.yml on CI: a commit holding it on top of <remote>/main pushed as
     `check/blame-<run>-<sha>` (the change's paths -- everything after the boundary, undone -- select the checks, as
     the known-red baseline does). A pass counts only when the run's log names the failing test (else the check never

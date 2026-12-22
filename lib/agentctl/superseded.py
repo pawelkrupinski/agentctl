@@ -2,7 +2,7 @@
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
 import os
-from typing import Any
+from typing import Any, NotRequired, TypedDict
 from agentctl.statefile import read_record, write_json
 from agentctl.statemachines import machine_state
 from agentctl.timefmt import ts
@@ -12,7 +12,7 @@ from agentctl.deletions import log_deletion
 from agentctl.worktrees import worktrees
 from agentctl.landedchange import change_state
 from agentctl.paths import recovery_dir, tilde
-from agentctl.ports import InboxSink
+from agentctl.ports import InboxSink, Item, ItemStore
 
 
 # SUPERSEDED (the owner, 2026-10-31: movies-wt-ci-1/2/3 and -review were carried into ci-5 on 2026-10-30 -- rebased
@@ -27,26 +27,41 @@ from agentctl.ports import InboxSink
 SUPERSEDE_CHAIN = 10  # change ids followed through `superseded_by` (re-submissions) at most
 
 
+class SupersededMark(TypedDict):
+    """One mark of superseded.json (by the realpath of the superseded worktree)."""
+    by: str
+    state: NotRequired[str]  # open | landed | closed | lapsed
+    at: NotRequired[float]
+    marked: NotRequired[str]
+    change: NotRequired[str | None]
+    head: NotRequired[str]
+    said: NotRequired[str]
+    worktree: NotRequired[str]
+    repo: NotRequired[str | None]
+
+
 def superseded_path():
     return recovery_dir("superseded.json")
 
 
-def superseded_marks():
+def superseded_marks() -> dict[str, SupersededMark]:
     """{realpath of the superseded worktree: its mark} (state: open | landed | closed | lapsed)."""
     return read_record(superseded_path()) or {}
 
 
-def superseded_mark(wt):
+def superseded_mark(wt: str) -> SupersededMark | None:
     """The live mark of worktree wt (open or landed: its successor carries it), else None."""
     m = superseded_marks().get(os.path.realpath(wt))
     return m if m and m.get("state") in ("open", "landed") else None
 
 
-def change_chain_end(st, cid):
+def change_chain_end(st: ItemStore, cid: str) -> Item | None:
     """The change item cid, followed through its `superseded_by` (a re-submission replaces it), or None."""
     it = st.item("change", cid)
     for _ in range(SUPERSEDE_CHAIN):
-        nxt = (it or {}).get("data", {}).get("superseded_by") if it and it["state"] == "superseded" else None
+        if it is None or it["state"] != "superseded":
+            break
+        nxt = it.get("data", {}).get("superseded_by")
         if not nxt:
             break
         it = st.item("change", nxt) or it
@@ -212,7 +227,7 @@ def _supersede_one(repo: Any, store: Any, wt: Any, m: Any, dry_run: Any, did: An
     return changed
 
 
-def superseded_duty(repo, store, dry_run=False, *, inbox: InboxSink):
+def superseded_duty(repo: str, store: ItemStore, dry_run: bool = False, *, inbox: InboxSink) -> list[str]:
     """One maintain pass over the marks: each successor read again; a landed one's worktree closed, a lapsed mark said
     (the orphan rules take it back). Returns what it did."""
     marks = superseded_marks()
@@ -233,7 +248,7 @@ def superseded_duty(repo, store, dry_run=False, *, inbox: InboxSink):
 # re-submitted: a person cancelled it, so UNLANDED ORPHAN goes to a person at once. Any other orphan still gets its
 # one submit (design §11 I9) -- turning every orphan into a condition (option c) would leave real finished work, the
 # common case, waiting on the owner.
-def worktree_change_items(wt, store) -> dict[str, Any]:
+def worktree_change_items(wt: str, store: ItemStore) -> dict[str, Any]:
     """{"open": [the open change items], "last": this worktree's newest change item (any state) or None}."""
     try:
         items = store.items("change")

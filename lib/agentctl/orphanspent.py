@@ -2,6 +2,7 @@
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
 import glob
+from typing import Any
 from agentctl.statefile import read_record
 from agentctl.fixerknobs import knob_bg_spent_grace
 from agentctl.core import on_ci_runner
@@ -25,9 +26,9 @@ from agentctl.fixersession import bg_rows, bg_stop
 BG_LABELS = ("red owner · ", "red fixer #", "orphan · ", "lander · ")  # owner_turn's -n and fixer_label's
 
 
-def bg_live_turns():
+def bg_live_turns() -> set[str]:
     """The background ids that are the current turn of a live wrapper (an owner in its turn, a fixer running)."""
-    live = set()
+    live: set[str] = set()
     for p in glob.glob(reds_dir("owners", "*", "owner.json")):
         r = read_record(p) or {}
         if (r.get("bg_id") and not r.get("ended") and r.get("in_turn", True)
@@ -37,7 +38,7 @@ def bg_live_turns():
     return live
 
 
-def bg_spent(rows, live, t):
+def bg_spent(rows: list[dict[str, Any]], live: set[str], t: float) -> list[dict[str, Any]]:
     """The rows of `claude agents --json --all` that are agentctl's spent sessions: launched by it (BG_LABELS), waiting
     idle with their process alive (bg_waiting), not a live wrapper's current turn, and older than BG_SPENT_GRACE."""
     grace = knob_bg_spent_grace()
@@ -45,18 +46,18 @@ def bg_spent(rows, live, t):
             and bg_waiting(x) and t - float(x.get("startedAt") or 0) / 1000 >= grace]
 
 
-def _agentctl_background(x):
+def _agentctl_background(x: object) -> bool:
     """A background row launched by agentctl (never a session it did not launch)."""
     return isinstance(x, dict) and x.get("kind") == "background" and str(x.get("name") or "").startswith(BG_LABELS)
 
 
-def _outside(x, live):
+def _outside(x: dict[str, Any], live: set[str]) -> bool:
     """The row has an id and is neither a live wrapper's turn (by id) nor its session's (by prefix)."""
     bid = str(x.get("id") or "")
     return bool(bid) and bid not in live and not any(str(x.get("sessionId") or "").startswith(b) for b in live)
 
 
-def bg_reap_spent(t):
+def bg_reap_spent(t: float) -> list[str]:
     """The laptop's tick: every spent agentctl session stopped (bg_spent). Lines for what it did."""
     if on_ci_runner():
         return []
@@ -66,7 +67,7 @@ def bg_reap_spent(t):
     rows = bg_rows(cli)
     if rows is None:
         return []
-    acts = []
+    acts: list[str] = []
     for x in bg_spent(rows, bg_live_turns(), t):
         bg_stop(cli, x["id"])
         acts.append(f"RED SESSION SPENT: {x['id']} ({x.get('name')}) idle with its process alive, no wrapper's turn: "

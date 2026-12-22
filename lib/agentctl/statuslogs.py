@@ -22,7 +22,7 @@ STATUS_LOG_MAX = 2 << 20        # bytes /log serves (the file's tail)
 STATUS_LOG_SUFFIXES = (".log", ".out", ".txt")
 
 
-def status_strip_lease(r, t) -> dict[str, Any] | None:
+def status_strip_lease(r: dict[str, Any] | None, t: float) -> dict[str, Any] | None:
     """A lease row for the page: never its secret."""
     if not r:
         return None
@@ -34,7 +34,7 @@ def status_strip_lease(r, t) -> dict[str, Any] | None:
             "workflow": m.get("workflow"), "log": m.get("log")}
 
 
-def status_log_body(path, max_bytes=None):
+def status_log_body(path: str, max_bytes: int | None = None) -> tuple[bytes, int]:
     """(/log's body, the file's size): the file's tail, and when it is short (just rotated), the tail of its newest
     rotated part (<path>.1) before it, marked."""
     max_bytes = max_bytes or STATUS_LOG_MAX
@@ -46,7 +46,7 @@ def status_log_body(path, max_bytes=None):
     return body, size
 
 
-def status_tail(path, lines=STATUS_LOG_TAIL, max_bytes=64 << 10):
+def status_tail(path: str, lines: int = STATUS_LOG_TAIL, max_bytes: int = 64 << 10) -> str | None:
     """The log's last lines, MASKED (live_mask_text): the page serves them."""
     try:
         data = tail_bytes(path, max_bytes)[0].decode("utf-8", "replace")
@@ -55,14 +55,14 @@ def status_tail(path, lines=STATUS_LOG_TAIL, max_bytes=64 << 10):
     return live_mask_text("\n".join(data.splitlines()[-lines:]))
 
 
-def _assistant_texts(content: Any) -> Any:
+def _assistant_texts(content: Any) -> list[Any]:
     """The text blocks of a transcript message's content (a list of blocks, or one string)."""
     if isinstance(content, list):
         return [c.get("text") for c in content if isinstance(c, dict) and c.get("type") == "text" and c.get("text")]
     return [content] if isinstance(content, str) else []
 
 
-def status_transcript_last(path, max_bytes=256 << 10):
+def status_transcript_last(path: str, max_bytes: int = 256 << 10) -> tuple[str | None, str | None]:
     """(the last assistant text, its time) of a claude transcript (.jsonl): what the agent last said it is doing."""
     try:
         lines = tail_bytes(path, max_bytes)[0].decode("utf-8", "replace").splitlines()
@@ -81,7 +81,7 @@ def status_transcript_last(path, max_bytes=256 << 10):
     return None, None
 
 
-def status_agent_logs(run):
+def status_agent_logs(run: str | int | None) -> list[dict[str, Any]]:
     """The fixer's logs in its run's reds dir (fixer.log, claude-N.log, ...), newest first, each with its tail."""
     if not re.fullmatch(r"\d+", str(run or "")):  # a lease's meta (any store user's): never a path of its own
         return []

@@ -13,9 +13,10 @@ from agentctl.waitingdir import ChangeRecords, entry_final, waiting_state, wlog
 from agentctl.queueslots import clear_holds_on, entry_owned, set_change
 from agentctl.queuerecheck import same_change_source
 from agentctl.dispatchrun import cancel_run
+from agentctl.ports import ItemStore
 
 
-def cancel_entry_remote(st: Any, e: dict[str, Any], why: str) -> None:
+def cancel_entry_remote(st: ItemStore, e: dict[str, Any], why: str) -> None:
     """An entry that ends (superseded, cancelled) takes its undecided remote run with it: the run is the entry's."""
     rem = e.get("remote") or {}
     if rem.get("run") is not None and not rem.get("status"):
@@ -38,7 +39,7 @@ def stop_checker(e: dict[str, Any]) -> None:
             note_failure("checker not signalled", exc)
 
 
-def supersede(st, d: str, e: dict[str, Any], by: str, why: str) -> None:
+def supersede(st: ItemStore, d: str, e: dict[str, Any], by: str, why: str) -> None:
     """The entry gives way to `by` (a newer entry of the same worktree and branch, or one carrying the same change): its
     checker, if running, is stopped; said in the inbox."""
     line = f"SUPERSEDED {e['id']} by {by}: {why}"
@@ -48,7 +49,7 @@ def supersede(st, d: str, e: dict[str, Any], by: str, why: str) -> None:
     wlog(d, line)
 
 
-def supersede_older_waiting(st, d: str, worktree: str, branch: str | None, eid: str) -> None:
+def supersede_older_waiting(st: ItemStore, d: str, worktree: str, branch: str | None, eid: str) -> None:
     """Waiting again replaces this worktree and branch's older waiting entry: only the newest (eid) lands."""
     for old in ChangeRecords(st, d).waiting():
         if old["id"] != eid and same_change_source(old, worktree, branch):

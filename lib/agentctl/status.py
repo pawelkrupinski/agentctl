@@ -13,7 +13,7 @@ from agentctl.machine import MachineProbe
 from agentctl.statussections import status_section_sources
 from agentctl.remotestore import RemoteStore
 from agentctl.statusmachine import status_dispatcher
-from agentctl.statusstore import open_status_store, status_error, status_store_failed
+from agentctl.statusstore import StatusStore, open_status_store, status_error, status_store_failed
 
 
 STATUS_CACHE = 5                # s an assembled status is served again
@@ -70,7 +70,7 @@ def status_answers(threads: Any, out: Any, keep: Any, last: dict[str, Any]) -> A
     return res, {"stale": stale, "took": took}
 
 
-def status_store_probe(st, t: float) -> dict[str, Any]:
+def status_store_probe(st: StatusStore, t: float) -> dict[str, Any]:
     """Is the store answering, and the reconciler's own tick (the remote /v1/state's tick_at) when it is remote."""
     t0 = time.monotonic()  # wall: the store's real latency
     if isinstance(st, RemoteStore):
@@ -83,7 +83,7 @@ def status_store_probe(st, t: float) -> dict[str, Any]:
     return {"remote": None, "reachable": True, "ms": int((time.monotonic() - t0) * 1000)}  # wall: as above
 
 
-def status_data(store, now_: float, bound: float | None = None, keep: bool = False,
+def status_data(store: StatusStore | None, now_: float, bound: float | None = None, keep: bool = False,
                 only: Collection[str] | None = None, *, machine: MachineProbe, memos: StatusMemos) -> dict[str, Any]:
     """THE STATUS MODEL (/api/status): every section from its own bounded source; a failing one is {"error": ...} in
     its place. only: just these sections (a renderer's). memos: the status reads' memory (StatusMemos)."""

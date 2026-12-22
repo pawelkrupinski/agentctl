@@ -16,7 +16,7 @@ import json
 import os
 import re
 from contextlib import suppress
-from typing import Any, Iterator
+from typing import Any, Iterable, Iterator
 
 
 SESSION_PATHS = "session-paths.json"
@@ -30,7 +30,7 @@ NAMED_PATH = re.compile(r"(?<![\w.~/$-])(~|\$HOME|\$\{HOME\})?(/[^\s\"'`;|&<>(){
 
 def tool_call_paths(text: Any) -> set[str]:
     """The absolute paths a tool call's text names (`~/` and `$HOME/` expanded), each cut to SESSION_PATH_DEPTH parts."""
-    out = set()
+    out: set[str] = set()
     for m in NAMED_PATH.finditer(str(text or "")):
         p = (HOME if m.group(1) else "") + m.group(2)
         p = p.rstrip(":.")
@@ -56,13 +56,13 @@ def transcript_session_key(path: str) -> str:
     return path[:-len(".jsonl")] if "subagents" not in path else os.path.dirname(os.path.dirname(path))
 
 
-def session_transcripts(t=None, active=None):
+def session_transcripts(t: float | None = None, active: float | None = None) -> dict[str, list[tuple[str, float]]]:
     """{session key: [(path, mtime)]} of every LIVE session's transcripts (its own and its subagents'): a session is live
     while any of them was written within `active` s."""
     t = wall_epoch() if t is None else t  # against transcript mtimes
     active = knob_owner_active() if active is None else active
     root = claude_projects_root()
-    groups = {}
+    groups: dict[str, list[tuple[str, float]]] = {}
     for g in (os.path.join(glob.escape(root), "*", "*.jsonl"), os.path.join(glob.escape(root), "*", "*", "subagents", "*.jsonl")):
         for p in glob.glob(g):
             m = attempt(lambda: os.stat(p).st_mtime, None, catch=(OSError,))
@@ -97,7 +97,7 @@ def _assistant_tool_calls(line: bytes) -> list[dict[str, Any]]:
     return [c for c in (r.get("message") or {}).get("content") or [] if isinstance(c, dict) and c.get("type") == "tool_use"]
 
 
-def transcript_paths(path, cache):
+def transcript_paths(path: str, cache: dict[str, Any]) -> set[str]:
     """The paths the tool calls of transcript `path` named, read on from where cache[path] stopped (re-read whole when
     the file was rewritten). Updates cache in place."""
     try:
@@ -117,7 +117,7 @@ def transcript_paths(path, cache):
 
 def _worktree_forms(wts: Any) -> dict[str, set[str]]:
     """{realpath: the spellings a tool call or a session's directory may name it by: as given, real, through the volume's links} of the worktrees wts (the non-empty strings)."""
-    want = {}
+    want: dict[str, set[str]] = {}
     for w in wts:
         if isinstance(w, str) and w:
             real = os.path.realpath(w)
@@ -139,14 +139,15 @@ def _claim_worktrees(want: dict[str, set[str]], out: dict[str, str], sid: str, p
             out[rp] = f"session {sid[:12]}"
 
 
-def session_worktrees(wts, t=None, active=None):
+def session_worktrees(wts: Iterable[Any], t: float | None = None, active: float | None = None) -> dict[str, str]:
     """{realpath of a worktree of wts: the session that owns it} -- see OWNERSHIP FOLLOWS ACTIVITY."""
     want = _worktree_forms(wts)
     if not want:
         return {}
     cache_path = recovery_dir(SESSION_PATHS)
     cache = read_record(cache_path) or {}
-    seen, out = {}, {}
+    seen: dict[str, Any] = {}
+    out: dict[str, str] = {}
     for _key, files in session_transcripts(t, active).items():
         for path, _m in sorted(files):
             sid, proj = _transcript_ids(path)

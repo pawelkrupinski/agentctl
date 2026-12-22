@@ -3,6 +3,7 @@
 
 import os
 import re
+from typing import TypedDict
 from agentctl.timefmt import ts
 from agentctl.statefile import load_record, write_json
 from agentctl.storeknobs import knob_store_secret
@@ -27,11 +28,19 @@ def store_secret_path():
     return knob_store_secret() or STORE_SECRET
 
 
+class StoreTokenRecord(TypedDict, total=False):
+    """One issued token of the registry (store-tokens.json, by token id)."""
+    user: str
+    name: str
+    issued: str
+    revoked: str
+
+
 def store_tokens_path():
     return os.path.join(os.path.dirname(store_secret_path()), "store-tokens.json")
 
 
-def store_secret(create=False):
+def store_secret(create: bool = False) -> bytes | None:
     """The HMAC secret's bytes; made (32 random bytes, 0600, never overwritten) when create and absent."""
     path = store_secret_path()
     try:
@@ -51,26 +60,27 @@ def store_secret(create=False):
         return f.read()
 
 
-def store_token_mac(secret, tid, user):
+def store_token_mac(secret: bytes, tid: str, user: str) -> str:
     import hashlib, hmac
     return hmac.new(secret, f"{tid}.{user}".encode(), hashlib.sha256).hexdigest()
 
 
-def store_tokens_load():
+def store_tokens_load() -> dict[str, StoreTokenRecord]:
     try:
         return load_record(store_tokens_path())
     except FileNotFoundError:
         return {}
 
 
-def store_tokens_save(reg):
+def store_tokens_save(reg: dict[str, StoreTokenRecord]) -> None:
     write_json(store_tokens_path(), reg, mode=0o600, sort_keys=True)
 
 
-def store_token_issue(user, name=""):
+def store_token_issue(user: str, name: str = "") -> tuple[str, str]:
     if not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", user or ""):
         raise SystemExit(f"agentctl store token: {user!r} is not a user name (letters, digits, _ and -)")
     secret = store_secret(create=True)
+    assert secret is not None  # create=True makes it
     import secrets as _secrets
     tid = _secrets.token_hex(6)
     reg = store_tokens_load()
@@ -79,7 +89,7 @@ def store_token_issue(user, name=""):
     return tid, f"ast.{tid}.{user}.{store_token_mac(secret, tid, user)}"
 
 
-def store_token_revoke(tid):
+def store_token_revoke(tid: str) -> StoreTokenRecord:
     reg = store_tokens_load()
     if tid not in reg:
         raise SystemExit(f"agentctl store token: no token {tid}")
@@ -88,7 +98,7 @@ def store_token_revoke(tid):
     return reg[tid]
 
 
-def store_token_user(tok):
+def store_token_user(tok: str | None) -> str | None:
     """The user a store token names, or None (malformed, a wrong mac, unknown, revoked, or no secret here)."""
     import hmac
     parts = (tok or "").split(".")

@@ -40,7 +40,7 @@ def store_token_command(a: Any) -> int:
     else:
         for tid, rec in sorted(store_tokens_load().items(), key=lambda x: x[1].get("issued", "")):
             print(f"{tid}  {rec.get('user'):<14} {rec.get('name') or '-':<14} issued {rec.get('issued')}"
-                  + (f"  REVOKED {rec['revoked']}" if rec.get("revoked") else ""))
+                  + (f"  REVOKED {rec.get('revoked')}" if rec.get("revoked") else ""))
     return 0
 
 

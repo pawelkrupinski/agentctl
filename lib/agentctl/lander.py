@@ -13,6 +13,7 @@ from agentctl.repos import slug
 from agentctl.paths import claude_session_id, tilde
 from agentctl.storetoken import no_vault
 from agentctl.landertranscript import claude_pid, lander_transcript, transcript_cwd
+from agentctl.ports import ItemStore
 
 
 LANDER_KEEP = 14 * 86400         # s a lander record is kept (the store's ARCHIVE)
@@ -59,7 +60,7 @@ def commit_key(repo: str, sha: str) -> dict[str, Any]:
             "at": int(at) if at.isdigit() else None}
 
 
-def lander_put(store, change_id: str, lander: dict[str, Any], keys: list[dict[str, Any]],
+def lander_put(store: ItemStore, change_id: str, lander: dict[str, Any], keys: list[dict[str, Any]],
                landed_sha: str | None = None) -> object:
     """A direct land's record (no change item carries it): a `lander` item."""
     data = {"change": change_id, "lander": lander, "commit_keys": keys, "repo": lander.get("repo")}
@@ -69,7 +70,7 @@ def lander_put(store, change_id: str, lander: dict[str, Any], keys: list[dict[st
     return store.put_item("lander", change_id, "recorded", data)
 
 
-def lander_note_direct(store, repo: str, head: str, keys: list[dict[str, Any]] | None) -> str | None:
+def lander_note_direct(store: ItemStore, repo: str, head: str, keys: list[dict[str, Any]] | None) -> str | None:
     """A direct land's record (`agentctl land` with no queue): a `lander` item, best effort -- a store that does not
     answer costs the record, never the landing."""
     try:

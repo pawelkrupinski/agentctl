@@ -12,10 +12,10 @@ from agentctl.redknobs import knob_drift_ci
 from agentctl.blameknobs import knob_blame_probe_wall
 from agentctl.core import remote
 from agentctl.repos import slug
-from agentctl.redprobechecks import probe_checks
+from agentctl.redprobechecks import ProbeVerdict, probe_checks
 
 
-def drift_ci_path(repo):
+def drift_ci_path(repo: str) -> str:
     return knob_drift_ci() or os.path.join(repo, "scripts", "identity-drift-ci")
 
 
@@ -28,7 +28,7 @@ DRIFT_PINS = re.compile(r"seeds (\d*,\d*) \(the red's own\)")
 DRIFT_ROW = re.compile(r"^takes-drift-(\d+) \([^)]*\) \[seed ([^\]]*)\]:", re.M)
 
 
-def drift_overlay(repo, commit):
+def drift_overlay(repo: str, commit: str) -> str | None:
     """A commit holding `commit`'s code with <remote>/main's .github/ and scripts/ci/ laid over it (its parent: commit),
     or None. An old commit's drift script ignores a forced seed and silently replays its default (2026-11-01: four
     "parent" runs on 73f1dcfcbb replayed seed 2 and proved nothing); with main's CI it replays the seed asked for."""
@@ -36,7 +36,7 @@ def drift_overlay(repo, commit):
     idx = os.path.join(tempfile.mkdtemp(prefix="agentctl-overlay-"), "index")
     env = {**os.environ, "GIT_INDEX_FILE": idx}
 
-    def g(*args):
+    def g(*args: str) -> "subprocess.CompletedProcess[str]":
         return process_runner().run(["git", "-C", repo, *args], capture_output=True, text=True, env=env)
     try:
         if g("read-tree", commit).returncode != 0:
@@ -77,7 +77,7 @@ def drift_group_check(out: str) -> str | None:
     return "; ".join(bad) or None
 
 
-def drift_seed_check(out):
+def drift_seed_check(out: str) -> str | None:
     """None when every row identity-drift-ci reports replayed the seed it pinned (`seeds S1,S2 (the red's own)`; a row
     names its seed on its verdict line, `takes-drift-N (<country>) [seed S]: ...`), else why not. One row a country
     (GROUP_ROW): drift_group_check."""
@@ -95,7 +95,7 @@ def drift_seed_check(out):
     return "; ".join(bad) or None
 
 
-def _seed_checked(v: Any, said: Any, r: Any) -> Any:
+def _seed_checked(v: str, said: str, r: "subprocess.CompletedProcess[str]") -> ProbeVerdict:
     """The probe's verdict dict: a pass or fail stands only when every row replayed the seed it pinned."""
     if v == "none":
         return {"verdict": v, "evidence": said}
@@ -105,7 +105,7 @@ def _seed_checked(v: Any, said: Any, r: Any) -> Any:
     return {"verdict": v, "evidence": said, "seeds": True}
 
 
-def probe_drift(repo, commit, run, wall):
+def probe_drift(repo: str, commit: str, run: str | int, wall: float) -> ProbeVerdict:
     """The red run's failing drift rows replayed on `commit` with THE RED RUN'S OWN SEEDS (identity-drift-ci
     --for-red), on drift_overlay's commit (main's CI over its code). The replayed seed is checked against the pinned one
     on every row (drift_seed_check): a mismatch is NO VERDICT, never a pass. DRIFT CLEAN is a pass, DRIFT RED or DRIFT
