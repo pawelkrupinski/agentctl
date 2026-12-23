@@ -87,8 +87,7 @@ class VendorSync:
         check then passes; anything else -- a rise, a new row, a changed limit -- raises Failed for the agent."""
         before = {b: self.baseline_rows(b) for b in vendorscope.BASELINES}
         self.step("the ratchets' update", [tools, "quality/ratchet.py", "update"])
-        grown = [f"{b}: {' '.join(row)}" for b in vendorscope.BASELINES
-                 for row in only_grown(before[b], self.baseline_rows(b))]
+        grown = grown_lines(before, {b: self.baseline_rows(b) for b in vendorscope.BASELINES})
         if grown:
             raise Failed(f"{refused}\n`ratchet.py update` would record not only falls: {'; '.join(grown[:10])}")
         self.step("the ratchets after recording the falls", [tools, "quality/ratchet.py", "check"])
@@ -148,6 +147,11 @@ def baseline_rows(text):
     """A baseline's `kind<TAB>key<TAB>value` rows as {(kind, key): value}."""
     lines = [x.split("\t") for x in text.splitlines() if x.strip() and not x.startswith("#")]
     return {(x[0], x[1]): x[2] for x in lines if len(x) == 3}
+
+
+def grown_lines(before, after):
+    """`<baseline>: <kind> <key> <value>` for every row of the baselines `after` that is no fall from `before` (both {baseline: rows})."""
+    return [f"{b}: {' '.join(row)}" for b in after for row in only_grown(before[b], after[b])]
 
 
 def only_grown(before, after):

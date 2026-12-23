@@ -85,14 +85,17 @@ def run_probe(check: Check, args: dict[str, Any] | None = None) -> ProbeResult:
 # no `secrets`, bounded, never raising (run_probe catches).
 def probe_workflow_green(a: dict[str, Any], now: Callable[[], float]) -> tuple[bool, str]:
     """The newest decided run of workflow a['workflow'] on main is green (the CI-state snapshot's `latest`)."""
-    snap = ci_state_load(a.get("repo") or SHORT["movies"], now())
+    return workflow_verdict(ci_state_load(a.get("repo") or SHORT["movies"], now()), a["workflow"])
+
+
+def workflow_verdict(snap: dict[str, Any] | None, workflow: str) -> tuple[bool, str]:
+    """Whether the snapshot's newest decided run of `workflow` is green, and its line; CannotTell without a snapshot or a run."""
     if not snap:
         raise CannotTell("no fresh CI-state snapshot")
-    last = (snap.get("latest") or {}).get(a["workflow"])
+    last = (snap.get("latest") or {}).get(workflow)
     if not last:
-        raise CannotTell(f"no decided run of {a['workflow']} on main in the snapshot")
-    ok = last.get("conclusion") == "success"
-    return ok, f"{a['workflow']} #{last.get('number')} {last.get('conclusion')}"
+        raise CannotTell(f"no decided run of {workflow} on main in the snapshot")
+    return last.get("conclusion") == "success", f"{workflow} #{last.get('number')} {last.get('conclusion')}"
 
 
 def probe_http(a: dict[str, Any]) -> tuple[bool, str]:
@@ -131,14 +134,24 @@ def probe_git_fetch(a: dict[str, Any]) -> tuple[bool, str]:
         r = git(repo, "ls-remote", "--heads", remote(), "main", check=False, timeout=60)
     except OSError as e:
         return False, f"git ls-remote {remote()}: {str(e)[:120]}"
-    return r.returncode == 0 and "refs/heads/main" in r.stdout, f"git ls-remote {remote()} main: exit {r.returncode} " \
-        + (r.stderr.strip()[-120:] if r.returncode else "ok")
+    return ls_remote_verdict(r.returncode, r.stdout, r.stderr, remote())
+
+
+def ls_remote_verdict(returncode: int, stdout: str, stderr: str, remote_name: str) -> tuple[bool, str]:
+    """Whether `git ls-remote --heads <remote> main` listed main, and its line (the stderr's tail on a failure)."""
+    return returncode == 0 and "refs/heads/main" in stdout, f"git ls-remote {remote_name} main: exit {returncode} " \
+        + (stderr.strip()[-120:] if returncode else "ok")
 
 
 def probe_waiting_ok(a: dict[str, Any]) -> tuple[bool, str]:
     """A waiting round completed after the condition opened."""
-    at = float((read_record(os.path.join(a["d"], "round-ok.json")) or {}).get("at") or 0)
-    return at > float(a.get("since") or 0), f"last good round {iso_at(at)}" if at else "no good round yet"
+    return waiting_verdict(read_record(os.path.join(a["d"], "round-ok.json")), a.get("since"))
+
+
+def waiting_verdict(record: dict[str, Any] | None, since: float | None) -> tuple[bool, str]:
+    """Whether the last good waiting round (the record's `at`) is after `since`, and its line."""
+    at = float((record or {}).get("at") or 0)
+    return at > float(since or 0), f"last good round {iso_at(at)}" if at else "no good round yet"
 
 
 def condition_key(kind: Any, probe: Any) -> str:
@@ -164,21 +177,31 @@ def condition_grace(kind: Any) -> Any:
 
 def condition_pending(st: Any, key: Any, grace: Any, t: Any) -> Any:
     """True while key's failure is younger than grace (THE BLIP rule above): the sighting is marked, nothing opens."""
-    if grace <= 0:
-        return False
+    return grace > 0 and _mark_sighting(st, key, grace, t)
+
+
+def _mark_sighting(st: Any, key: Any, grace: Any, t: Any) -> bool:
+    """Mark key's failure sighted at t in the store; whether it is still younger than grace. A mark that cannot be kept: not pending."""
     mk = f"condition_pending:{key}"
     try:
-        p = json.loads(st.meta_get(mk) or "null") or {}
-        lapse = knob_condition_pending_lapse()
-        if not p or t - float(p.get("last") or 0) > lapse:
-            p = {"first": t}
-        if t - float(p["first"]) < grace:
-            st.meta_set(mk, json.dumps({"first": p["first"], "last": t}))
-            return True
-        st.meta_set(mk, "")
+        mark, pending = pending_mark(st.meta_get(mk), t, grace, knob_condition_pending_lapse())
+        st.meta_set(mk, mark)
+        return pending
     except (Exception, SystemExit) as e:
         print_error(f"condition {key}: its pending mark could not be kept ({str(e)[:120]}): opened at once")
-    return False
+        return False
+
+
+def pending_mark(raw: str | None, t: float, grace: float, lapse: float) -> tuple[str, bool]:
+    """(the pending mark to store, whether the failure is still pending) for the stored mark `raw` (JSON, or none), seen at t: a
+    mark older than `lapse` since it was last seen starts afresh; the failure is pending while its first sighting is younger
+    than grace (the mark then keeps first and last), and the mark is cleared (empty) once it is not."""
+    p = json.loads(raw or "null") or {}
+    if not p or t - float(p.get("last") or 0) > lapse:
+        p = {"first": t}
+    if t - float(p["first"]) < grace:
+        return json.dumps({"first": p["first"], "last": t}), True
+    return "", False
 
 
 def _opened_text(text: Any, effect: Any, cur: Any, write_entry: bool, command: str, exit_code: int, cwd: Any, tail: Any,

@@ -41,12 +41,17 @@ def digest(path):
 
 
 def read_table(root=ROOT):
-    rows = []
     with open(os.path.join(root, TABLE)) as f:
-        for line in f:
-            if line.strip() and not line.startswith("#"):
-                copy, source, recorded = line.rstrip("\n").split("\t")
-                rows.append((copy, source, recorded))
+        return table_rows(f.read())
+
+
+def table_rows(text):
+    """The table's (copy, movies path, digest) rows: every line but a blank one or a `#` comment."""
+    rows = []
+    for line in text.splitlines(keepends=True):
+        if line.strip() and not line.startswith("#"):
+            copy, source, recorded = line.rstrip("\n").split("\t")
+            rows.append((copy, source, recorded))
     return rows
 
 
@@ -61,7 +66,7 @@ EDITED = "edited here"
 
 def drifted(root=ROOT, movies=None):
     """The copies whose movies file moved ahead (the movies checkout changed a vendored file): `sync` repairs them."""
-    return [x for x in problems(root, movies) if DRIFTED in x]
+    return containing(problems(root, movies), DRIFTED)
 
 
 def touched(root=ROOT, base="origin/main"):
@@ -91,7 +96,12 @@ def drift_verdict(root=ROOT, movies=None, base="origin/main"):
 
 def edited(root=ROOT, movies=None):
     """The copies changed here since their recorded digest: a `sync` would copy over the edit and lose it."""
-    return [x for x in problems(root, movies) if EDITED in x]
+    return containing(problems(root, movies), EDITED)
+
+
+def containing(lines, marker):
+    """The lines naming `marker`."""
+    return [x for x in lines if marker in x]
 
 
 def problems(root=ROOT, movies=None):
@@ -100,14 +110,21 @@ def problems(root=ROOT, movies=None):
     out = []
     for copy, source, recorded in read_table(root):
         path = os.path.join(root, copy)
-        if not os.path.isfile(path):
-            out.append(f"{copy}: missing")
-            continue
-        if digest(path) != recorded:
-            out.append(f"{copy}: {EDITED} (digest differs from VENDORED.tsv): change it in movies, then `vendor.py sync`")
-        if movies_digest(movies, source) not in ("-", digest(path)):
-            out.append(f"{copy}: {DRIFTED}' {source}: `python3 devtools/vendor.py sync`, or write down the "
-                       "change for a movies lane")
+        out += copy_problems(copy, source, recorded, digest(path) if os.path.isfile(path) else None, movies_digest(movies, source))
+    return out
+
+
+def copy_problems(copy, source, recorded, own, theirs):
+    """Why one copy is not as recorded: missing (`own`, its digest, is None), edited (`own` is not `recorded`), or drifted
+    (`theirs`, the movies file's digest, is neither `-`, no such file, nor `own`)."""
+    if own is None:
+        return [f"{copy}: missing"]
+    out = []
+    if own != recorded:
+        out.append(f"{copy}: {EDITED} (digest differs from VENDORED.tsv): change it in movies, then `vendor.py sync`")
+    if theirs not in ("-", own):
+        out.append(f"{copy}: {DRIFTED}' {source}: `python3 devtools/vendor.py sync`, or write down the "
+                   "change for a movies lane")
     return out
 
 
@@ -158,7 +175,12 @@ def copy_files(root, movies):
 
 
 def table_header(root):
-    return "".join(line for line in read_text_or(os.path.join(root, TABLE), "").splitlines(keepends=True) if line.startswith("#"))
+    return comment_lines(read_text_or(os.path.join(root, TABLE), ""))
+
+
+def comment_lines(text):
+    """The `#` comment lines of the table's text (its header), newlines kept."""
+    return "".join(line for line in text.splitlines(keepends=True) if line.startswith("#"))
 
 
 def read_text_or(path, default):

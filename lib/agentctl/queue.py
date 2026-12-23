@@ -164,10 +164,14 @@ def verify_supported(hook: str | None) -> bool:
 
 def _readers_naming(tree: str, tip: str, path: str, readers: list[str]) -> tuple[list[str], str | None]:
     """(the readers at tip naming path's file name, why git could not look or None)."""
-    r = git(tree, "grep", "-l", "-F", "-e", os.path.basename(path), tip, "--", *readers, check=False)
-    if r.returncode not in (0, 1):  # 1: no match; anything else: git could not look -- never "no reader names it"
-        return [], f"(git grep failed: {str(r.stderr).strip()[:80] or r.returncode})"
-    return sorted(line.split(":", 1)[1] for line in r.stdout.splitlines() if ":" in line), None
+    return grep_readers(git(tree, "grep", "-l", "-F", "-e", os.path.basename(path), tip, "--", *readers, check=False))
+
+
+def grep_readers(grep: "subprocess.CompletedProcess[str]") -> tuple[list[str], str | None]:
+    """(the files `git grep -l <rev>` listed, why git could not look or None)."""
+    if grep.returncode not in (0, 1):  # 1: no match; anything else: git could not look -- never "no reader names it"
+        return [], f"(git grep failed: {str(grep.stderr).strip()[:80] or grep.returncode})"
+    return sorted(line.split(":", 1)[1] for line in grep.stdout.splitlines() if ":" in line), None
 
 
 def named_reader(tree: str, tip: str, paths: Iterable[str], readers: Iterable[str]) -> tuple[str, str] | None:
@@ -197,9 +201,15 @@ def hook_selection(tree: str, paths: Iterable[str]) -> dict[str, list[str]] | No
     shares = share_selection(tree)
     if shares is False:
         return None
+    return with_shares(out, shares, local_test_lines(tree, out.get("--plan", [])))
+
+
+def with_shares(modes: dict[str, list[str]], shares: list[str] | None, local_tests: list[str]) -> dict[str, list[str]]:
+    """The hook's mode selections with the shares' union (when the tree has the script) and local-tests.txt's lines."""
+    out = dict(modes)
     if shares is not None:
         out[SHARE_KEY] = shares
-    out["local-tests"] = local_test_lines(tree, out.get("--plan", []))
+    out["local-tests"] = local_tests
     return out
 
 
@@ -222,13 +232,14 @@ def hook_mode_selections(hook: Any, tree: Any, paths: Any) -> Any:
 
 def local_test_lines(tree: Any, plan: Any) -> Any:
     """local-tests.txt's lines for the areas the hook's plan runs (the basic tests with sbt in it)."""
+    return area_lines(read_text_or(os.path.join(tree, "scripts", "hooks", "local-tests.txt"), ""), plan)
+
+
+def area_lines(text: str, plan: Iterable[str]) -> list[str]:
+    """The lines of local-tests.txt's text whose first word is an area the plan runs (`basic` when sbt is in the plan)."""
     areas = {"basic"} if "sbt" in plan else set()
     areas |= set(plan)
-    try:
-        with open(os.path.join(tree, "scripts", "hooks", "local-tests.txt")) as f:
-            return [line.rstrip("\n") for line in f if line.split()[:1] and line.split()[0] in areas]
-    except OSError:
-        return []
+    return [line for line in text.split("\n") if line.split()[:1] and line.split()[0] in areas]
 
 
 def share_words(share: str, code: int, out: str) -> set[str] | None:
@@ -294,6 +305,12 @@ def selection_change(tree: str, full_tip: str | None, tip: str, paths: Iterable[
     """None when the hook selects nothing at tip for paths that the verify round leaves unrun and the full check at
     full_tip did not run (SELECTION-AWARE, above); else what it adds, in words. new: the selection at tip, when read."""
     old, new = selection_at(tree, full_tip, tip, paths), new or selection_at(tree, tip, tip, paths)
+    return selection_verdict(old, new)
+
+
+def selection_verdict(old: dict[str, list[str]] | None, new: dict[str, list[str]] | None) -> str | None:
+    """None when the selection `new` (at tip) adds nothing to `old`'s (at the full check) that the verify round leaves unrun;
+    else what it first adds, in words (keys in order), or why the two could not be compared (one of them is None)."""
     if old is None or new is None:
         return "its selection at the full check cannot be read" if old is None else "its selection cannot be read"
     for key in sorted(set(old) | set(new)):

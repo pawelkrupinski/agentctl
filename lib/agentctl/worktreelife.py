@@ -25,13 +25,19 @@ class TreeState(NamedTuple):
 def read_tree(wt: str) -> Optional[TreeState]:
     """wt's state, None when it is not a linked checkout of a clone."""
     common = git(wt, "rev-parse", "--path-format=absolute", "--git-common-dir", check=False).stdout.strip()
-    base = f"refs/remotes/{remote()}/main"
+    if not common.endswith("/.git"):
+        return None
     return TreeState(
         os.path.dirname(common), git(wt, "rev-parse", "HEAD", check=False).stdout.strip(),
         git(wt, "symbolic-ref", "-q", "--short", "HEAD", check=False).stdout.strip(),
         git(wt, "status", "--porcelain", "--untracked-files=all", check=False).stdout,
-        bool(git_ok(wt, "rev-parse", "--verify", "-q", base) and git(wt, "rev-list", "-1", f"{base}..HEAD", check=False).stdout.strip(),
-             )) if common.endswith("/.git") else None
+        has_commits_past_main(wt))
+
+
+def has_commits_past_main(wt: str) -> bool:
+    """Whether wt's HEAD has commits past <remote>/main (false when that ref is unknown)."""
+    base = f"refs/remotes/{remote()}/main"
+    return bool(git_ok(wt, "rev-parse", "--verify", "-q", base) and git(wt, "rev-list", "-1", f"{base}..HEAD", check=False).stdout.strip())
 
 
 def archive_name(wt: str, stamp: str) -> str:
@@ -42,12 +48,22 @@ def write_archive(wt: str, dest: str, state: TreeState, why: str) -> None:
     """wt's state under dest: status.txt, uncommitted.diff, commits.patch (the commits past main), untracked/ files."""
     os.makedirs(os.path.join(dest, "untracked"))
     base = f"refs/remotes/{remote()}/main"
-    for name, text in (("status.txt", f"{why}\n{state.status}"),
+    write_texts(dest, (("status.txt", f"{why}\n{state.status}"),
                        ("uncommitted.diff", git(wt, "diff", "HEAD", "--binary", check=False).stdout),
-                       ("commits.patch", git(wt, "diff", "--binary", f"{base}...HEAD", check=False).stdout)):
+                       ("commits.patch", git(wt, "diff", "--binary", f"{base}...HEAD", check=False).stdout)))
+    copy_untracked(wt, dest, git(wt, "ls-files", "--others", "--exclude-standard", check=False).stdout.splitlines())
+
+
+def write_texts(dest: str, texts: tuple[tuple[str, str], ...]) -> None:
+    """Each (file name, text) written under dest."""
+    for name, text in texts:
         with open(os.path.join(dest, name), "w") as f:
             f.write(text)
-    for name in git(wt, "ls-files", "--others", "--exclude-standard", check=False).stdout.splitlines():
+
+
+def copy_untracked(wt: str, dest: str, names: list[str]) -> None:
+    """The untracked files `names` of wt copied under dest/untracked, their directories made."""
+    for name in names:
         os.makedirs(os.path.dirname(os.path.join(dest, "untracked", name)), exist_ok=True)
         shutil.copy2(os.path.join(wt, name), os.path.join(dest, "untracked", name))
 
@@ -86,9 +102,14 @@ def end_fixer_tree(wt: str, gave_up: bool, why: str) -> None:
     commits not on main, where the next fixer of the red continues (FIXER CONTINUITY); a tree left is agentctl's litter,
     never a fixer or owner."""
     state = read_tree(wt) if gave_up and os.path.isdir(wt) else None
-    if state and not state.unmerged:
+    if retirable(state):
         retire_worktree(wt, why)
     mark_internal(wt)  # a removed tree's tag is pruned by maintain
+
+
+def retirable(state: Optional[TreeState]) -> bool:
+    """Whether an ended fixer's tree may be retired: it is a linked checkout and holds no commits past main (FIXER CONTINUITY)."""
+    return state is not None and not state.unmerged
 
 
 def fresh_worktree(repo: str, kind: str, num: Any) -> tuple[str | None, str | None]:
@@ -119,13 +140,23 @@ def fresh_worktree(repo: str, kind: str, num: Any) -> tuple[str | None, str | No
 #   touched. Used by land (its rebase, its stash, its lease), the blame and fallback reverts and the check tree's picks.
 GIT_IN_PROGRESS = (("rebase-merge", "rebase"), ("rebase-apply", "rebase"), ("CHERRY_PICK_HEAD", "cherry-pick"),
                    ("REVERT_HEAD", "revert"), ("MERGE_HEAD", "merge"))
+GIT_PATH_ARGS = tuple(x for marker, _n in GIT_IN_PROGRESS for x in ("--git-path", marker))
 
 
 def git_in_progress(repo: str) -> set[str]:
     """The git operations in progress in worktree repo: {name} of rebase / cherry-pick / revert / merge."""
-    args = [x for marker, _n in GIT_IN_PROGRESS for x in ("--git-path", marker)]
-    paths = git(repo, "rev-parse", "--path-format=absolute", *args, check=False).stdout.splitlines()
-    return {name for (_m, name), p in zip(GIT_IN_PROGRESS, paths) if p.strip() and os.path.exists(p.strip())}
+    paths = git(repo, "rev-parse", "--path-format=absolute", *GIT_PATH_ARGS, check=False).stdout.splitlines()
+    return {name for name, path in markers_named(paths) if os.path.exists(path)}
+
+
+def markers_named(paths: list[str]) -> list[tuple[str, str]]:
+    """(operation, path) for each marker whose `--git-path` answer is not blank, in GIT_IN_PROGRESS's order."""
+    return [(name, p.strip()) for (_m, name), p in zip(GIT_IN_PROGRESS, paths) if p.strip()]
+
+
+def current_branch(repo: str) -> str | None:
+    """The branch checked out in repo, None for a detached HEAD."""
+    return git(repo, "symbolic-ref", "-q", "--short", "HEAD", check=False).stdout.strip() or None
 
 
 class WorktreeGuard:
@@ -137,19 +168,36 @@ class WorktreeGuard:
 
     def __enter__(self):
         self.before = git_in_progress(self.repo)
-        self.branch = git(self.repo, "symbolic-ref", "-q", "--short", "HEAD", check=False).stdout.strip() or None
+        self.branch = current_branch(self.repo)
         return self
 
     def __exit__(self, *exc: object) -> Literal[False]:
         try:
-            for op in sorted(git_in_progress(self.repo) - self.before):
-                r = git(self.repo, op, "--abort", check=False)
-                if r.returncode and op == "rebase":  # a rebase-apply left by `git am`
-                    git(self.repo, "am", "--abort", check=False)
-                print_error(f"agentctl: aborted the {op} it left in progress in {self.repo}")
-            now = git(self.repo, "symbolic-ref", "-q", "--short", "HEAD", check=False).stdout.strip() or None
-            if self.branch and now is None and not git_in_progress(self.repo):
-                git(self.repo, "checkout", "-q", self.branch, check=False)
+            self.abort_left_in_progress()
+            if left_detached(self.branch, current_branch(self.repo)):
+                self.checkout_when_settled()
         except Exception as e:  # a guard never hides the exit it guards
             print_error(f"agentctl: could not put {self.repo} back ({str(e)[:160]})")
         return False
+
+    def abort_left_in_progress(self) -> None:
+        """Abort each operation started inside the block and left in progress."""
+        for op in sorted(git_in_progress(self.repo) - self.before):
+            self.abort(op)
+
+    def abort(self, op: str) -> None:
+        """Abort the operation `op` left in progress, and say so."""
+        r = git(self.repo, op, "--abort", check=False)
+        if r.returncode and op == "rebase":  # a rebase-apply left by `git am`
+            git(self.repo, "am", "--abort", check=False)
+        print_error(f"agentctl: aborted the {op} it left in progress in {self.repo}")
+
+    def checkout_when_settled(self) -> None:
+        """Check the branch out again, unless an operation is still in progress (its abort failed)."""
+        if not git_in_progress(self.repo):
+            git(self.repo, "checkout", "-q", self.branch, check=False)
+
+
+def left_detached(before: str | None, now: str | None) -> bool:
+    """Whether a block that began on branch `before` left HEAD detached (`now` is no branch)."""
+    return bool(before) and now is None
