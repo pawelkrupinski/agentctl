@@ -9,12 +9,12 @@ from agentctl.waitingdir import ChangeRecords, wlog
 from agentctl.conflicts import pick
 
 
-def record_autoresolved(d: Any, e: dict[str, Any], resolved: Any, conflict: Any) -> None:
+def record_autoresolved(d: Any, e: dict[str, Any], resolved: Any, conflict: Any, now: float) -> None:
     """A SOURCE CONFLICT IS RESOLVED IN THE BATCH: what it took, kept on the entry for the author and bisect."""
     if resolved and not conflict:
         e["autoresolved"] = resolved
         wlog(d, f"{e['id']}: auto-resolved in the batch, its full check the verification: "
-                + "; ".join(f"{m['file']} ({', '.join(m['hunks'])})" for m in resolved))
+                + "; ".join(f"{m['file']} ({', '.join(m['hunks'])})" for m in resolved), now)
     else:
         e.pop("autoresolved", None)
 
@@ -27,23 +27,23 @@ def record_regenerated(e: dict[str, Any], regenerated: Any) -> None:
         e.pop("regenerated", None)
 
 
-def record_carry_dropped(d: Any, e: dict[str, Any], skipped: Any, conflict: Any) -> None:
+def record_carry_dropped(d: Any, e: dict[str, Any], skipped: Any, conflict: Any, now: float) -> None:
     """THE STEP'S OWN COMMIT IS NEVER THE CHANGE'S (generated.py): the repo's step commits left out of this build, kept on
     the entry and said in its log -- the change's stamps bump, it is not rejected."""
     if skipped and not conflict:
         e["carry_dropped"] = [c for c, _why in skipped]
         wlog(d, f"{e['id']}: dropped the step's own commit(s) {', '.join(f'{c[:10]} ({why})' for c, why in skipped)}: "
-                "its stamps bump, the change lands")
+                "its stamps bump, the change lands", now)
     else:
         e.pop("carry_dropped", None)
 
 
-def record_provisional(d: Any, e: dict[str, Any], provisional: Any, conflict: Any) -> None:
+def record_provisional(d: Any, e: dict[str, Any], provisional: Any, conflict: Any, now: float) -> None:
     """A row both sides changed on a host with no regen command: the tree's row kept, for the checks' ratchet to judge."""
     if provisional and not conflict:
         e["provisional"] = sorted(set(provisional))
         wlog(d, f"{e['id']}: {', '.join(e['provisional'])}: a row both sides changed and this host runs no regen "
-                "command: kept the tree's row (main's), for the checks' ratchet to judge over the combined tree")
+                "command: kept the tree's row (main's), for the checks' ratchet to judge over the combined tree", now)
     else:
         e.pop("provisional", None)
 
@@ -54,12 +54,12 @@ def dropped_on_main(wt: Any, dropped: Any, base: Any, first: bool) -> Any:
     return [(c, v) for c, v in dropped if (is_ancestor(wt, v, base) if v else first)]
 
 
-def drop_landed(st: Any, d: Any, e: dict[str, Any], on_main: Any) -> Any:
+def drop_landed(st: Any, d: Any, e: dict[str, Any], on_main: Any, now: float) -> Any:
     """The entry without its commits main carries (`dropped` keeps them); ('landed', via) when nothing is left of it."""
     e["commits"] = left_after(e["commits"], on_main)
     e.setdefault("dropped", []).extend([[c, v] for c, v in on_main])
     ChangeRecords(st, d).save(e)
-    wlog(d, dropped_line(e["id"], on_main, remote()))
+    wlog(d, dropped_line(e["id"], on_main, remote()), now)
     if not e["commits"]:
         return "landed", last_via(on_main)
     return None
@@ -88,27 +88,28 @@ def apply_entry(st: ItemStore, d: str, wt: str, e: dict[str, Any], base: str, re
     ('landed', via) or ('duplicate', via). A commit already on MAIN (base's history) is dropped from the entry for good
     (a partly landed entry keeps only the rest); one only an earlier entry carries is left out of this build alone (that
     entry may still be rejected). Nothing left of it on main: 'landed' -- the caller says LANDED, never pushes empty."""
+    now = st.clock()
     first = git(wt, "rev-parse", "HEAD").strip() == base
     dropped, regenerated, provisional, resolved = [], [], [], [] if autoresolve else None
     skipped: list[Any] = []
     conflict = pick(wt, e["commits"], dropped, regen, regenerated, provisional, resolved, skipped)
-    record_carry_dropped(d, e, skipped, conflict)
-    record_autoresolved(d, e, resolved, conflict)
+    record_carry_dropped(d, e, skipped, conflict, now)
+    record_autoresolved(d, e, resolved, conflict, now)
     record_regenerated(e, regenerated)
-    record_provisional(d, e, provisional, conflict)
+    record_provisional(d, e, provisional, conflict, now)
     if conflict:
         return "conflict", conflict
     if not dropped:
         return "ok", None
-    return _after_drops(st, d, wt, e, base, first, dropped)
+    return _after_drops(st, d, wt, e, base, first, dropped, now)
 
 
 def _after_drops(st: ItemStore, d: str, wt: str, e: dict[str, Any], base: str, first: bool,
-                 dropped: list[tuple[str, str | None]]) -> tuple[str, Any]:
+                 dropped: list[tuple[str, str | None]], now: float) -> tuple[str, Any]:
     """apply_entry's verdict when some commits were dropped: 'landed' (nothing left of it on main), 'duplicate' (all of
     it on an earlier entry), else 'ok' with the rest."""
     on_main = dropped_on_main(wt, dropped, base, first)
-    landed = drop_landed(st, d, e, on_main) if on_main else None
+    landed = drop_landed(st, d, e, on_main, now) if on_main else None
     if landed:
         return landed
     if not left_after(e["commits"], dropped):  # all of it is on an earlier entry

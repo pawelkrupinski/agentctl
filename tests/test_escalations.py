@@ -39,7 +39,7 @@ class FakeLauncher:
     def trust_gap(self, path):
         return self.gap
 
-    def start(self, route, kind, condition, prompt, repo):
+    def start(self, route, kind, condition, prompt, repo, now):
         if self.refuse:
             return None, self.refuse
         sid = f"s{len(self.starts) + 1}"
@@ -54,7 +54,7 @@ class FakeLauncher:
     def stop(self, session):
         self.stopped.append(session)
 
-    def retire(self, worktree, why):
+    def retire(self, worktree, why, now):
         self.retired.append((worktree, why))
         return f"retired {worktree}"
 
@@ -531,9 +531,9 @@ class FailedLaunchWorktreeTest(unittest.TestCase):
         A.claude_cli = lambda: "claude"
         A.fresh_worktree = lambda repo, kind, num: ("/wt/escalation-x", None)
         A.bg_start = lambda argv, wt, env: (None, "exit 1: this workspace is not trusted")
-        A.retire_worktree = lambda wt, why: retired.append((wt, why)) or "removed"
+        A.retire_worktree = lambda wt, why, now: retired.append((wt, why)) or "removed"
         try:
-            session, why = A.SessionLauncher({}, None).start(A.escalation_route({"kind": "VENDOR_DRIFT"}), "VENDOR_DRIFT", {}, "brief", "/repo")
+            session, why = A.SessionLauncher({}, None).start(A.escalation_route({"kind": "VENDOR_DRIFT"}), "VENDOR_DRIFT", {}, "brief", "/repo", A.epoch_now())
         finally:
             for n, v in saved.items():
                 setattr(A, n, v)

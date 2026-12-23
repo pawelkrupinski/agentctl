@@ -55,11 +55,11 @@ def dead_owner_records(records: list[dict[str, Any]]) -> list[dict[str, Any]]:
     return [rec for rec in records if not rec["alive"]]
 
 
-def owner_orphans_dead_only() -> None:
+def owner_orphans_dead_only(now: float) -> None:
     """Cancel a DEAD owner's runs and drop its record (what --kill does to it), and log it; live owners untouched."""
     for rec in dead_owner_records(owner_records()):
         _remove_owner_record(rec)
-        reap_log(f"removed dead owner {rec.get('kind')} {rec.get('key')} pid {rec.get('pid')}")
+        reap_log(f"removed dead owner {rec.get('kind')} {rec.get('key')} pid {rec.get('pid')}", now)
 
 
 def _remove_owner_record(rec: dict[str, Any]) -> None:
@@ -255,9 +255,9 @@ def fixture_reason(cmd: str, ppid: int, etime: str, isdir: Callable[[str], bool]
     return None
 
 
-def _owner_rows(a: argparse.Namespace, sbt_only: bool) -> list[tuple[Any, ...]]:
+def _owner_rows(a: argparse.Namespace, sbt_only: bool, now: float) -> list[tuple[Any, ...]]:
     """The owner orphans, none in the daily sweep (stuck sbt servers only)."""
-    return [] if sbt_only else cmd_owner_orphans(a)
+    return [] if sbt_only else cmd_owner_orphans(a, now)
 
 
 def _found_orphans(sbt_only: bool, procs: list[ProcRow], cwds: dict[int, str], me: set[int],
@@ -298,7 +298,7 @@ def _reap_jvms_or_say(jvms: list[Any], found: list[FoundRow], owners: list[tuple
 
 def cmd_orphans(a: argparse.Namespace, machine: MachineProbe, now: float) -> int:
     sbt_only = getattr(a, "sbt_only", False)  # the daily sweep: stuck sbt servers only
-    owners = _owner_rows(a, sbt_only)
+    owners = _owner_rows(a, sbt_only, now)
     procs = [(r.pid, r.ppid, r.etime, r.args) for r in machine.process_rows(("pid", "ppid", "etime", "command"))]
     cwds = machine.process_cwds()
     me = {os.getpid(), os.getppid()}
@@ -343,16 +343,16 @@ def reaping_dead_owners(a: argparse.Namespace) -> bool:
     return bool(getattr(a, "safe", False) and a.kill)
 
 
-def _reap_dead_owners(owners: list[tuple[Any, ...]]) -> list[tuple[Any, ...]]:
-    owner_orphans_dead_only()
+def _reap_dead_owners(owners: list[tuple[Any, ...]], now: float) -> list[tuple[Any, ...]]:
+    owner_orphans_dead_only(now)
     return safe_owner_rows(owners)
 
 
-def cmd_owner_orphans(a: Any) -> Any:
+def cmd_owner_orphans(a: Any, now: float) -> Any:
     """The owners' orphans: with --safe (the scheduled reaper) never an owner merely on old code (it re-execs itself):
     a dead owner's record and runs only."""
     owners = owner_orphans(owner_kill_flag(a))
-    return _reap_dead_owners(owners) if reaping_dead_owners(a) else owners
+    return _reap_dead_owners(owners, now) if reaping_dead_owners(a) else owners
 
 
 def run_finished(status_cache: Any, repo: Any, rid: Any) -> Any:
@@ -448,7 +448,7 @@ def kill_orphan(kind: Any, pid: Any, found: Any, procs: Any, cwds: Any, now: flo
     kids = _terminate_children(pid)
     line = killed_line(kind, pid, end_process(pid, term_grace()), kids)
     print(line)
-    reap_log(line + ": " + orphan_detail(found, pid))
+    reap_log(line + ": " + orphan_detail(found, pid), now)
 
 
 def orphan_detail(found: Any, pid: Any) -> Any:

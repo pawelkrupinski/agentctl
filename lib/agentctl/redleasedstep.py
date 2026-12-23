@@ -16,7 +16,7 @@ def leased_step(i: RedStepItem) -> Any:
     if fix and i.live and not red_fix_proven(store, d, fix):  # A FIX WITH NO REPLAY KEEPS ITS FIXER
         red_keep_holder(row, f"your fix {fix.get('entry') or str(fix.get('sha'))[:10]} carries no Fix-Replay "
                              f"agentctl ran (base=FAIL head=PASS): the red stays yours, fix-unproven, until its "
-                             f"verification run decides it -- FIX OK or FIX FAILED reaches your inbox")
+                             f"verification run decides it -- FIX OK or FIX FAILED reaches your inbox", i.t)
         red_move(store, it, "fix-pending", f"{red_what(d)}: fix {i.fix_name()} {fix['status']}"
                  f", unproven: {row['holder']} keeps it", data={"fix": {**fix, "unproven": True}})
         return [f"fix-unproven {red_what(d)} ({row['holder']} keeps it)"]

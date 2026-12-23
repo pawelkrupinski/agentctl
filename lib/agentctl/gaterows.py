@@ -17,14 +17,14 @@ class GateRows:
     explanation. render() fills out (the lines), parts (each row's word for the one-line summary) and red (a row holds a push)."""
 
     def __init__(self, o_r: str, tail: int, repo: Optional[str], summary: bool, snap: Optional[dict[str, Any]],
-                 *, runs: Any, clock: Any, retired: dict[Any, Any], missing_row_said: set[str]) -> None:
+                 *, runs: Any, clock: Any, now: float, retired: dict[Any, Any], missing_row_said: set[str]) -> None:
         self.runs, self.clock, self.retired, self.missing_row_said = runs, clock, retired, missing_row_said
         self.o_r, self.tail, self.repo, self.summary = o_r, tail, repo, summary
         self.out: list[str] = []
         self.parts: list[str] = []
         self.red = False
         self.gate: list[Row] = gate_from_snap(snap, runs=runs) if snap else gate_runs(o_r, runs=runs)
-        self.explained = explain_reds(o_r, self.gate, summary, tail, repo)
+        self.explained = explain_reds(o_r, self.gate, summary, tail, repo, now)
 
     def render(self, holders: ReportHolders) -> None:
         for name, decided, newer, (since, count) in self.gate:

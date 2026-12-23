@@ -26,7 +26,7 @@ def finish_watch(st: RedStore, it: Item, state: str, line: str, red_runs: Sequen
             ev["audience"] = {}
         st.transition("watch", it["id"], state, it["version"], data={"verdict": line}, event={**ev, "cause": "ci-verdict"})
     if state == "ok" and not told and dd.get("close") and os.path.isdir(dd["close"]):
-        print_error(close_worktree(dd["close"]))
+        print_error(close_worktree(dd["close"], st.clock()))
     for wf, n in red_runs:
         try:
             red_attach(st, wf, n, author={"session": dd.get("session"), "worktree": dd.get("worktree")}, runs=runs)

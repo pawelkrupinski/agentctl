@@ -302,7 +302,6 @@ class RedSpawnTest(unittest.TestCase):
         case.fake("blame_note", lambda rng, b: "bn")
         case.fake("red_revert", lambda rng, o_r, repo, u, culprit: (rng.random() < 0.5, "reverted"))
         case.fake("red_dispatch", lambda rng, *a, **k: (True, "dispatched"))
-        case.fake("ts", lambda rng: "T")
         case.fake("env_number", lambda rng, n, d: d)
         case.fake("red_what", lambda rng, pic: "what")
         pic = {k: g() for k, g in (

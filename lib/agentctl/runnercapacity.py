@@ -124,14 +124,14 @@ def rerun_lost(name: str, jobs: list[dict[str, Any]], o_r: str, rerunner: JobRer
     return said
 
 
-def lost_jobs_of(o_r: str, decided: dict[str, Any], name: str, kind: str) -> set[str]:
+def lost_jobs_of(o_r: str, decided: dict[str, Any], name: str, kind: str, now: float) -> set[str]:
     """The jobs of a workflow's newest decided run that ended as `kind` (its cached signatures)."""
     if decided.get("conclusion") not in RED_CONCLUSIONS:
         return set()
-    return {s["job"] for s in run_sigs(o_r, decided, name) if s.get("kind") == kind}
+    return {s["job"] for s in run_sigs(o_r, decided, name, now) if s.get("kind") == kind}
 
 
-def capacity_pass(o_r: str, snap: dict[str, Any], *, runs: RunsReader, rerunner: JobRerunner, inbox: InboxSink) -> list[str]:
+def capacity_pass(o_r: str, snap: dict[str, Any], now: float, *, runs: RunsReader, rerunner: JobRerunner, inbox: InboxSink) -> list[str]:
     """Each gate or outside workflow's newest decided run: lost (no runner, or the runner lost) -> its lost jobs rerun once and, at the
     limit, the notice; any other end of the run closes the streak. Read the run, decide (decide_capacity), then rerun and
     write."""
@@ -140,15 +140,15 @@ def capacity_pass(o_r: str, snap: dict[str, Any], *, runs: RunsReader, rerunner:
         decided = g.get("decided")
         if decided:
             for lost_kind in LOST_KINDS:
-                said += workflow_pass(o_r, g["name"], decided, lost_kind, runs=runs, rerunner=rerunner, inbox=inbox)
+                said += workflow_pass(o_r, g["name"], decided, lost_kind, now, runs=runs, rerunner=rerunner, inbox=inbox)
     return said
 
 
-def workflow_pass(o_r: str, name: str, decided: dict[str, Any], lost_kind: LostKind, *, runs: RunsReader, rerunner: JobRerunner,
+def workflow_pass(o_r: str, name: str, decided: dict[str, Any], lost_kind: LostKind, now: float, *, runs: RunsReader, rerunner: JobRerunner,
                   inbox: InboxSink) -> list[str]:
     path = history_path(o_r, name, lost_kind.history_dir)
     history = CapacityHistory.of(read_record(path))
-    lost = lost_jobs_of(o_r, decided, name, lost_kind.kind)
+    lost = lost_jobs_of(o_r, decided, name, lost_kind.kind, now)
     rid = decided.get("databaseId")
     d = decide_capacity(history, rid, f"{rid}@{decided.get('updatedAt')}") if lost else CapacityDecision(False, False, CapacityHistory())
     if d.history == history:

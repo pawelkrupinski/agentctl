@@ -22,10 +22,10 @@ def name_wrapper(store: Any, lease: Any, took: Any, p: Any, d: Any, wt: Any) -> 
                 None, catch=(Exception,), what="red dispatch: the lease's meta was not written")
 
 
-def announce(u: Any, num: Any, why: Any, cont: Any, rec: Any, p: Any, wt: Any, *, inbox: InboxSink) -> Any:
+def announce(u: Any, num: Any, why: Any, cont: Any, rec: Any, p: Any, wt: Any, now: float, *, inbox: InboxSink) -> Any:
     """The dispatch line of reds/dispatch.log, told to the inbox; returns it."""
     how = " (resumed)" if rec["resume"] else " (continuing)" if cont else ""
-    line = dispatch_log(u, f"DISPATCHED{how} pid {p.pid} in {wt} ({why}); log {rec['log']}")
+    line = dispatch_log(u, f"DISPATCHED{how} pid {p.pid} in {wt} ({why}); log {rec['log']}", now)
     inbox.write("red", f"RED DISPATCHED: {u['workflow']} #{num} [{u.get('job')}] -> fixer session "
                        f"'{fixer_label({**rec, 'run': num})}' (`claude agents`) in {tilde(wt)} ({why})",
                 [], [], 0, cwd=wt)

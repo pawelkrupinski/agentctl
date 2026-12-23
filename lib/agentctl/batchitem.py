@@ -32,14 +32,15 @@ def batch_fail(st: ItemStore, d: str, it: Item, why: str, n_changes: int = 0, *,
     route, cleared by git answering)."""
     n = int(it["data"].get("retries") or 0) + 1
     limit = knob_batch_retry_max()
-    if record_attempts(st, it["id"], lambda a: attempt_ended(a, "failed", st.clock(), why=why)):
+    now = st.clock()
+    if record_attempts(st, it["id"], lambda a: attempt_ended(a, "failed", now, why=why)):
         it = st.item("batch", it["id"]) or it  # recording bumps the item's version
     if n < limit:
-        wlog(d, f"the batch {it['id']} did not land ({why}): retry {n}/{limit}")
+        wlog(d, f"the batch {it['id']} did not land ({why}): retry {n}/{limit}", now)
         return batch_move(st, it, "assembling", {"retries": n}, text=f"batch {it['id']}: did not land ({why}): retry {n}/{limit}")
     text = (f"HELD: the batch {it['id']} ({n_changes} change(s)) did not land {n} times ({why}); it is assembled again "
             f"when git can read {remote()}/main, or in 30 min")
-    wlog(d, text)
+    wlog(d, text, now)
     it = batch_move(st, it, "held", {"retries": 0, "why": why}, text=text, severity="escalate")
     open_condition("STALLED", text, run_probe(probe_git_fetch, {"repo": repo_of_waiting(d)}),
                    [("clear_hold", {"d": d})], key=f"batch-retry-{it['id'].replace('#', '-')}", command="waiting",
@@ -54,7 +55,7 @@ def batch_members(st: ItemStore, d: str, it: Item) -> list[dict[str, Any]]:
     es = {i: e for i, e in every.items() if not entry_final(e.get("status"))}
     gone = [i for i in ids if i not in every]  # a final entry left the batch for a reason; one with no record is odd
     if gone:
-        wlog(d, f"the batch {it['id']}: member(s) {', '.join(gone)} have no entry: left out")
+        wlog(d, f"the batch {it['id']}: member(s) {', '.join(gone)} have no entry: left out", st.clock())
     return [es[i] for i in ids if i in es]
 
 

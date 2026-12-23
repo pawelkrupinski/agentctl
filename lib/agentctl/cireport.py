@@ -39,14 +39,15 @@ class GateReport:
     def __init__(self, o_r: str, tail: int, repo: Optional[str], summary: bool, snap: Optional[dict[str, Any]],
                  store: Any, *, runs: Any, clock: Any, retired: dict[Any, Any], missing_row_said: set[str],
                  never_green_at: dict[Any, Any], silenced: Collection[str] = ()) -> None:
+        now = clock.time()
         self.out: list[str] = []
         self.parts: list[str] = []
         self.red = False
-        self.gate = GateRows(o_r, tail, repo, summary, snap, runs=runs, clock=clock, retired=retired, missing_row_said=missing_row_said)
+        self.gate = GateRows(o_r, tail, repo, summary, snap, runs=runs, clock=clock, now=now, retired=retired, missing_row_said=missing_row_said)
         others, others_err = outside_runs(o_r, snap, runs=runs)
-        self.local = LocalReport(o_r, repo)
-        self.bsnap = snap or ci_state_load(o_r, clock.time())  # the branch reds come from the snapshot only (the processor writes it)
-        self.holders = ReportHolders(o_r, self.gate.gate, others, self.local.repo, self.bsnap, store, summary, runs=runs, clock=clock,
+        self.local = LocalReport(o_r, repo, now)
+        self.bsnap = snap or ci_state_load(o_r, now)  # the branch reds come from the snapshot only (the processor writes it)
+        self.holders = ReportHolders(o_r, self.gate.gate, others, self.local.repo, self.bsnap, store, summary, runs=runs, clock=clock, now=now,
                                      missing_row_said=missing_row_said, never_green_at=never_green_at)
         self.outside = OutsideReport(o_r, others, others_err, self.holders, runs=runs, clock=clock, retired=retired,
                                    silenced=silenced)

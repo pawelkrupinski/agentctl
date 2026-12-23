@@ -125,7 +125,7 @@ class CiWhyTest(FakeForge):
                          {("leg (spain)", "infra"), ("verdict complete", "incomplete")})
         self.assertFalse(A.sigs_no_verdict(sigs), "the leg's failure is a red as ever")
         units = A.red_units("pawelkrupinski/movies", "Identity model convergence",
-                            {"databaseId": 39, "number": 19}, [], sigs, True, [0])
+                            {"databaseId": 39, "number": 19}, [], sigs, True, [0], now=A.epoch_now())
         self.assertEqual([u["job"] for u in units], ["leg (spain)"], "no red keyed on `verdict complete`")
 
     def test_reds_outside_the_gate_are_listed_with_how_long_they_have_been_red(self):
@@ -180,7 +180,7 @@ class CiWhyTest(FakeForge):
                                run(90, 40, "Identity model convergence", "identity-model-convergence.yml")])
         saved, A.slug = A.slug, lambda repo: "pawelkrupinski/movies"
         try:
-            self.assertEqual(A.gate_reds("/any", runs=case_context().runs, missing_row_said=case_context().caches.missing_row_said), {"41", "91"})
+            self.assertEqual(A.gate_reds("/any", runs=case_context().runs, missing_row_said=case_context().caches.missing_row_said, now=A.epoch_now()), {"41", "91"})
         finally:
             A.slug = saved
 
@@ -206,7 +206,7 @@ class CiWhyTest(FakeForge):
         saved, A.slug = A.slug, lambda repo: "pawelkrupinski/movies"
         try:
             with contextlib.redirect_stderr(io.StringIO()):
-                reds = A.gate_reds("/any", runs=case_context().runs, missing_row_said=case_context().caches.missing_row_said)
+                reds = A.gate_reds("/any", runs=case_context().runs, missing_row_said=case_context().caches.missing_row_said, now=A.epoch_now())
             self.assertEqual(reds, {"43", "93", "42", "92"})
         finally:
             A.slug = saved
@@ -234,7 +234,7 @@ class CiWhyTest(FakeForge):
         saved, A.slug = A.slug, lambda repo: "pawelkrupinski/movies"
         try:
             with contextlib.redirect_stderr(io.StringIO()):
-                self.assertEqual(A.gate_reds("/any", runs=case_context().runs, missing_row_said=case_context().caches.missing_row_said), {"41", "91"})
+                self.assertEqual(A.gate_reds("/any", runs=case_context().runs, missing_row_said=case_context().caches.missing_row_said, now=A.epoch_now()), {"41", "91"})
                 gate = {n: d for n, d, _nw, _s in A.gate_runs("pawelkrupinski/movies", runs=case_context().runs)}
         finally:
             A.slug = saved
@@ -253,7 +253,7 @@ class CiWhyTest(FakeForge):
                     raise exc
                 A.gh_json = broken
                 with contextlib.redirect_stderr(io.StringIO()):
-                    self.assertEqual(A.gate_reds("/any", runs=case_context().runs, missing_row_said=case_context().caches.missing_row_said), {A.GATE_UNREAD}, exc)
+                    self.assertEqual(A.gate_reds("/any", runs=case_context().runs, missing_row_said=case_context().caches.missing_row_said, now=A.epoch_now()), {A.GATE_UNREAD}, exc)
         finally:
             A.slug, A.gh_json = saved
 
@@ -264,7 +264,7 @@ class CiWhyTest(FakeForge):
                                run(3190, 900, "Identity model convergence", "identity-model-convergence.yml")])
         saved, A.slug = A.slug, lambda repo: "pawelkrupinski/movies"
         try:
-            self.assertEqual(A.gate_reds("/any", runs=case_context().runs, missing_row_said=case_context().caches.missing_row_said), {"2047", "3192"})
+            self.assertEqual(A.gate_reds("/any", runs=case_context().runs, missing_row_said=case_context().caches.missing_row_said, now=A.epoch_now()), {"2047", "3192"})
         finally:
             A.slug = saved
 
@@ -303,20 +303,20 @@ class CiWhyTest(FakeForge):
             with open(os.path.join(self.d, "calls.log")) as f:
                 return sum("--log-failed" in line for line in f)
 
-        first = A.run_sigs(o_r, red, wf, now_=t)
+        first = A.run_sigs(o_r, red, wf, now=t)
         self.assertEqual([s["kind"] for s in first], ["unclear"])
         reads = failed_log_reads()
         self.assertGreater(reads, 0)
-        self.assertEqual(A.run_sigs(o_r, red, wf, now_=t + 60), first)  # the next ticks keep its answer...
-        self.assertEqual(A.run_sigs(o_r, red, wf, now_=t + A.RUNSIG_UNREAD_FIRST - 1), first)
+        self.assertEqual(A.run_sigs(o_r, red, wf, now=t + 60), first)  # the next ticks keep its answer...
+        self.assertEqual(A.run_sigs(o_r, red, wf, now=t + A.RUNSIG_UNREAD_FIRST - 1), first)
         self.assertEqual(failed_log_reads(), reads)  # ...without asking GitHub again
-        A.run_sigs(o_r, red, wf, now_=t + A.RUNSIG_UNREAD_FIRST)  # due: read again
+        A.run_sigs(o_r, red, wf, now=t + A.RUNSIG_UNREAD_FIRST)  # due: read again
         self.assertEqual(failed_log_reads(), 2 * reads)
-        A.run_sigs(o_r, red, wf, now_=t + A.RUNSIG_UNREAD_FIRST + A.RUNSIG_UNREAD_FIRST)  # the wait doubled
+        A.run_sigs(o_r, red, wf, now=t + A.RUNSIG_UNREAD_FIRST + A.RUNSIG_UNREAD_FIRST)  # the wait doubled
         self.assertEqual(failed_log_reads(), 2 * reads)
         self.put("run-39.log", "takes-drift-2 (germany)\tCheck drift\t2026-10-23T10:00:00Z [info] - a take *** FAILED ***\n")
-        A.run_sigs(o_r, red, wf, now_=t + 3 * A.RUNSIG_UNREAD_FIRST)  # read once due; the log is there now
-        self.assertEqual([s["kind"] for s in A.run_sigs(o_r, red, wf, now_=t + 3 * A.RUNSIG_UNREAD_FIRST + 1)], ["test"])
+        A.run_sigs(o_r, red, wf, now=t + 3 * A.RUNSIG_UNREAD_FIRST)  # read once due; the log is there now
+        self.assertEqual([s["kind"] for s in A.run_sigs(o_r, red, wf, now=t + 3 * A.RUNSIG_UNREAD_FIRST + 1)], ["test"])
         self.assertIsNone(A.read_record(A.reds_dir("runsig-unread", "39.json")))  # read: the backoff record is gone
 
     def test_artifact_exists_is_infra_and_silent_log_is_unclear(self):
@@ -508,7 +508,7 @@ class CiWhyTest(FakeForge):
         self.assertIn("Verify scrape recording: RED", out.partition("Outside the gate")[2])
         saved, A.slug = A.slug, lambda repo: "pawelkrupinski/movies"
         try:
-            self.assertEqual(A.gate_reds("/any", runs=case_context().runs, missing_row_said=case_context().caches.missing_row_said), set(), "land and the processor read the same gate")
+            self.assertEqual(A.gate_reds("/any", runs=case_context().runs, missing_row_said=case_context().caches.missing_row_said, now=A.epoch_now()), set(), "land and the processor read the same gate")
         finally:
             A.slug = saved
 

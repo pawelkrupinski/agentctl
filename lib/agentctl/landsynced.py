@@ -20,7 +20,7 @@ def land_synced(repo: str, main_ref: Any, sh: Any, a: Any, clock: Any, store: An
     if rc is not None:
         return rc, head, set()
     assert head is not None  # sync answers no head only with a decided rc
-    reds = gate_reds(repo, runs=runs, missing_row_said=missing_row_said) if waiting_supported(repo) else set()
+    reds = gate_reds(repo, runs=runs, missing_row_said=missing_row_said, now=clock.time()) if waiting_supported(repo) else set()
     if reds and must_wait(repo, waiting_commits(repo, f"{remote()}/main", head), reds, store,
                                                                                     tick_facts=tick_facts, runs=runs, production=production, inbox=inbox):
         # checked already (before the lock, without the gate): only the cherry-pick onto `waiting` here

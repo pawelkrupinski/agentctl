@@ -51,8 +51,8 @@ def streak_budget() -> list[int]:
 class RedEpisode:
     """One workflow's red streak on main (its runs, newest first) and the signatures read of them, once each."""
 
-    def __init__(self, o_r: str, workflow: str, runs: list[Run] | None, budget: list[int] | None = None) -> None:
-        self.o_r, self.workflow = o_r, workflow
+    def __init__(self, o_r: str, workflow: str, runs: list[Run] | None, budget: list[int] | None = None, *, now: float) -> None:
+        self.o_r, self.workflow, self.now = o_r, workflow, now
         self.streak = streak_runs(runs) if runs else []
         self.budget = budget if budget is not None else [0]  # no forge read unless the caller grants some
         self.sigs: dict[Any, list[Sig]] = {}
@@ -76,7 +76,7 @@ class RedEpisode:
 
     def _read_again(self, r: Run) -> list[Sig] | None:
         try:
-            return run_sigs(self.o_r, r, self.workflow)
+            return run_sigs(self.o_r, r, self.workflow, self.now)
         except (Exception, SystemExit) as e:  # SystemExit: NoToken
             print_error(f"red: could not read the failed jobs of run {r.get('databaseId')} ({str(e)[:120]})")
             return None
@@ -96,7 +96,7 @@ class RedEpisode:
         """(the newest red run's signatures, why they could not be read): run_sigs (the cache, else the forge), else its
         stale record; neither -- ([], why), the why kept in `episode_unread` until a read succeeds."""
         try:
-            sigs = run_sigs(self.o_r, decided, self.workflow)
+            sigs = run_sigs(self.o_r, decided, self.workflow, self.now)
         except (Exception, SystemExit) as e:  # SystemExit: NoToken
             sigs = (read_record(reds_dir("runsig", f"{decided.get('databaseId')}.json")) or {}).get("sigs") or []
             if not sigs:
@@ -128,7 +128,7 @@ def red_episode_names(d: dict[str, Any], now: float, snap: Any = None) -> set[st
     row = gate_row(d, snap)
     if row is None:
         return set()
-    return set(RedEpisode(d.get("repo") or SHORT["movies"], d["workflow"], row.get("runs")).of_item(d).names)
+    return set(RedEpisode(d.get("repo") or SHORT["movies"], d["workflow"], row.get("runs"), now=now).of_item(d).names)
 
 
 def gate_row(d: dict[str, Any], snap: Any) -> dict[str, Any] | None:

@@ -48,5 +48,5 @@ def regen_hold(st: ItemStore, d: str, e: QueueEntry, tree: str, failing: str, ou
     set_change(st, d, e, "queued", cause="regen-hold", event=change_event(e, why, (out or "").splitlines()[-40:], code=None, final=False),
                why=why, retry_after=t + CONFLICT_PLACE_KEPT,
                regen_hold={"since": t, "cmd": cmd, "files": files, "head": e.get("head")})
-    wlog(d, f"{e['id']}: held for its regeneration ({', '.join(files)}): `{cmd}`")
+    wlog(d, f"{e['id']}: held for its regeneration ({', '.join(files)}): `{cmd}`", t)
     return 1

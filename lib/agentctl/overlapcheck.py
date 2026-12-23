@@ -318,7 +318,7 @@ def tell_conflict(st: Any, d: Any, e: Any, o: Any, conflict: Any, waits: bool, r
             return None
     e["conflict_told"] = o["id"]
     ChangeRecords(st, d).save(e)
-    wlog(d, text)
+    wlog(d, text, st.clock())
     return text
 
 

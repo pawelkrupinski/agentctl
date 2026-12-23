@@ -18,7 +18,7 @@ def await_entry(repo: str, eid: str, clock: TimeSource, store: Any, restarts: di
     """Block until the entry lands or is rejected: (rc, landed sha, pushed_at). Restarts a dead processor. OWNED (one
     awaiter per entry; on agentctl's new code it re-execs as `agentctl waiting await <entry>`, which then watches)."""
     own = Owned("await", eid, ["waiting", "await", eid, "--repo", repo] + (["--close", close] if close else []))
-    if not own.acquire():
+    if not own.acquire(clock.time()):
         h = own.holder or {}
         print(f"NOT LANDED (still waiting): entry {eid} is already awaited by pid {h.get('pid')} ({h.get('owner')})")
         return 2, None, None

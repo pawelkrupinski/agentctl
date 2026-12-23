@@ -88,5 +88,5 @@ class OwnerWrapper:
             self.leases.renew_red_leases(now, self.turn)
             self.leases.beat_at = now
         except (StoreAuthFailed, StoreUnavailable) as e:
-            return store_failure_stop(e, self.env, "beat") or GO_ON
+            return store_failure_stop(e, self.env, "beat", now) or GO_ON
         return GO_ON

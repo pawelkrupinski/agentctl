@@ -69,21 +69,21 @@ def _flake_pass(d: Any, snap: Any) -> Any:
     return last if last.get("conclusion") == "success" else None
 
 
-def _unfixed_pass(repo: Any, d: Any, last: Any, facts: Any, *, runs: RunsReader) -> bool:
+def _unfixed_pass(repo: Any, d: Any, last: Any, facts: Any, *, runs: RunsReader, now: float) -> bool:
     """Passed with no commit between that can have fixed it (and the commits between were readable)."""
     rec = {"runs": d.get("runs"), "job": d.get("job"), "line": d.get("line"), "workflow": d.get("workflow")}
     vals = sorted(set().union(*[v for _s, _c, v, _t in facts.get("landed") or []])) if facts.get("landed") else []
     fixed_by, known = fix_between(repo, rec, (d.get("last_run") or {}).get("headSha"), last.get("headSha"),
-                                  name_causes(None, vals, runs=runs), run_workflows())
+                                  name_causes(None, vals, runs=runs, now=now), run_workflows())
     return known and not fixed_by
 
 
-def red_flake_check(store: Any, it: Any, snap: Any, repo: Any, facts: Any, *, inbox: InboxSink, runs: RunsReader) -> Any:
+def red_flake_check(store: Any, it: Any, snap: Any, repo: Any, facts: Any, now: float, *, inbox: InboxSink, runs: RunsReader) -> Any:
     """A test red that cleared with no commit between that can have fixed it: a FLAKE, its own red (determinism tier,
     lowest priority), open until a fix for it lands and a run proves it."""
     d = it["data"]
     last = _flake_pass(d, snap)
-    if not last or not _unfixed_pass(repo, d, last, facts, runs=runs):
+    if not last or not _unfixed_pass(repo, d, last, facts, runs=runs, now=now):
         return []
     ob = {"key": d["key"], "workflow": d["workflow"], "jobs": d.get("jobs"), "job": d.get("job"), "kind": "test",
           "line": d.get("line"), "red_kind": "flake", "gate": False, "names": set(d.get("runs") or []),

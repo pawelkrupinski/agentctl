@@ -65,6 +65,6 @@ class FixerOutcome:
         rec.update(ended=iso_at(self.now()), rc=rc, verdict=verdict)
         self.record.save()
         if not rec.get("orphan"):  # an orphan's tree is its author's, never litter
-            end_fixer_tree(self.wt, bool(rc), verdict[:200])  # a give-up or a stop: archived and retired
+            end_fixer_tree(self.wt, bool(rc), verdict[:200], self.now())  # a give-up or a stop: archived and retired
         print(line)
         return rc

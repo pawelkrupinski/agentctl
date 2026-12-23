@@ -20,11 +20,11 @@ def change_steps(repo: str, d: str, clock: Clock, store: Any, registry: Conditio
                  production: dict[str, bool], ran_at: dict[str, float], runs: RunsReader,
                  tick_facts: dict[str, Any], inbox: InboxSink, leases: LeaseSet) -> Sequence[tuple[str, Callable[[], Any]]]:
     """The tick's steps over the changes: the clone's health, the landed and stranded ones, the change tick, the hold."""
-    return (("clone health", lambda: logged(d, clone_health_lines(repo, store, registry, ran_at, inbox=inbox))),
-            ("landed changes", shared(lambda: [wlog(d, f"tick: {x}") for x in close_landed_changes(
+    return (("clone health", lambda: logged(d, clone_health_lines(repo, store, registry, ran_at, inbox=inbox), clock.time())),
+            ("landed changes", shared(lambda: [wlog(d, f"tick: {x}", clock.time()) for x in close_landed_changes(
                 repo, clock, store, d, looked=landed_looked)])),
             ("stranded changes", lambda: stranded_changes(repo, d, store, inbox=inbox)),
-            ("change tick", shared(lambda: [wlog(d, f"tick: {x}") for x in tick_changes(
+            ("change tick", shared(lambda: [wlog(d, f"tick: {x}", clock.time()) for x in tick_changes(
                 repo, d, clock, store, behind_said=behind_said, identity_known=identity_known, kept_known=kept_known,
                 missing_row_said=missing_row_said, overlap_known=overlap_known, policy_said=policy_said, production=production,
                 runs=runs, tick_facts=tick_facts, inbox=inbox, leases=leases)])),

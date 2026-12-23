@@ -160,7 +160,7 @@ class StaleLocalRedTest(RedBase):
         self.r.commit("main is broken")
         self.r.push()
         self.old = sh(self.r.path, "git", "rev-parse", "origin/main")
-        A.note_local_red(self.old, {"sbt": {"BrokenSpec"}}, set())
+        A.note_local_red(self.old, {"sbt": {"BrokenSpec"}}, set(), now=A.epoch_now())
         self.put("runs.json", green_gate(self, self.sha))
         # main moves on and fixes it
         self.r.write("BROKEN", "", at=None)
@@ -179,7 +179,7 @@ class StaleLocalRedTest(RedBase):
 
     def test_a_record_from_an_older_main_is_stale_never_red(self):
         self.assertEqual(A.local_stale(self.r.path), self.new)
-        self.assertEqual(A.local_units(self.r.path), [])
+        self.assertEqual(A.local_units(self.r.path, A.epoch_now()), [])
         rc, out = self.why()
         self.assertIn("Local checks: stale, rechecking", out)
         self.assertNotIn("Local checks: RED", out)
@@ -192,7 +192,7 @@ class StaleLocalRedTest(RedBase):
         d = A.reds_dir("local")
         os.makedirs(d)
         A.write_json(os.path.join(d, "fixer.json"), {"workflow": A.LOCAL_FLOW, "pid": 99999999, "worktree": wt,
-                                                      "run": "local", "ended": A.ts()})
+                                                      "run": "local", "ended": A.iso_at(A.epoch_now())})
         acts = self.patrol_now()
         self.assertFalse(os.path.exists(A.reds_dir("local.json")), acts)
         self.assertTrue(any(e["verdict"].startswith("FIX OK") for e in A.inbox_entries()))
@@ -206,7 +206,7 @@ class StaleLocalRedTest(RedBase):
         d = A.reds_dir("local")
         os.makedirs(d)
         A.write_json(os.path.join(d, "fixer.json"), {"workflow": A.LOCAL_FLOW, "pid": 99999999, "worktree": wt, "run": "local",
-                                                      "ended": A.ts()})
+                                                      "ended": A.iso_at(A.epoch_now())})
         self.patrol_now()
         self.assertTrue(os.path.isdir(wt))
         self.assertTrue(any("RED LEFTOVER" in e["verdict"] for e in A.inbox_entries()))

@@ -23,8 +23,8 @@ def own_ancestry() -> set[int]:
 class WorktreeClosing:
     """Closing the worktree land ran from, a method per stage; each returns why the worktree is KEPT, or None to go on."""
 
-    def __init__(self, wt: str) -> None:
-        self.wt = os.path.realpath(wt)
+    def __init__(self, wt: str, now: float) -> None:
+        self.wt, self.now = os.path.realpath(wt), now
         self.root = self.head = self.main = self.message = ""
         self.branch: str | None = None
 
@@ -74,20 +74,20 @@ class WorktreeClosing:
         r = git(self.root, "worktree", "remove", self.wt, check=False)
         if r.returncode:
             return f"git worktree remove refused: {r.stderr.strip()[:200]}"
-        log_deletion("worktree", os.path.basename(self.root), self.wt, self.head, f"closed after WATCH OK: {why}")
+        log_deletion("worktree", os.path.basename(self.root), self.wt, self.head, f"closed after WATCH OK: {why}", self.now)
         msg = f"closed worktree {self.wt}"
         branch = self.branch
         if branch and f"refs/heads/{branch}" not in {t.get("branch") for t in worktrees(self.root)}:
             if git(self.root, "update-ref", "-d", f"refs/heads/{branch}", self.head, check=False).returncode == 0:
-                log_deletion("branch", os.path.basename(self.root), branch, self.head, f"closed after WATCH OK: {why}")
+                log_deletion("branch", os.path.basename(self.root), branch, self.head, f"closed after WATCH OK: {why}", self.now)
                 msg += f" and branch {branch}"
         self.message = msg + f" ({why})"
         return None
 
 
-def close_worktree(wt: str) -> str:
+def close_worktree(wt: str, now: float) -> str:
     """Remove the worktree land ran from and its local branch, when proven merged. Returns one line saying what."""
-    closing = WorktreeClosing(wt)
+    closing = WorktreeClosing(wt, now)
     kept = closing.placed() or closing.unused() or closing.landed() or closing.removed()
     return f"worktree {closing.wt} kept: {kept}" if kept else closing.message
 

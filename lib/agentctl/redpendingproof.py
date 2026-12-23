@@ -58,7 +58,7 @@ class FixProof:
         case = self.case
         d, f, sha, last = case.d, case.f, case.sha, case.last
         line = fix_failed_said(d, sha, last, inbox=case.inbox)
-        red_keep_holder(row, f"{line}: the red is still yours -- fix it again, with a `Fix-Replay:` this time")
+        red_keep_holder(row, f"{line}: the red is still yours -- fix it again, with a `Fix-Replay:` this time", case.t)
         h = case.entry(f.get("entry") or sha[:10], f"fix {sha[:10]} refuted by #{last.get('number')} (unproven; its holder keeps it)")
         red_move(case.store, case.it, "leased", f"{line}: back to {row['holder']}",
                  data={"attempts": case.attempts(), "fix": None, "holder": row["holder"],

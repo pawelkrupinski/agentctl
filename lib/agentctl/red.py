@@ -12,7 +12,7 @@ from agentctl.redask import red_decision
 from agentctl.statemachines import ARCHIVE, MACHINES, StateSpec
 from agentctl.redknobs import (
     RED_FIX_DECIDE, knob_red_decided_revert_max, knob_red_fix_decide, knob_red_fix_giveup, knob_red_fix_next_run)
-from agentctl.timefmt import ts
+from agentctl.timefmt import iso_at
 from agentctl.allowedpaths import allowed_dir
 from agentctl.causes import red_move_cause
 from agentctl.redrecord import lease_is_live, red_lease, red_names, red_what
@@ -262,13 +262,13 @@ def red_fix_proven(store: Any, d: dict[str, Any], fix: dict[str, Any] | None) ->
     return any(r.get("base") == "FAIL" and r.get("head") == "PASS" for r in (ch.get("data") or {}).get("replays") or [])
 
 
-def red_keep_holder(row: Any, text: str) -> None:
+def red_keep_holder(row: Any, text: str, now: float) -> None:
     """Tell a red's live holder something, its lease kept (RED-NOTE.md in its worktree)."""
     wt = lease_meta(row).get("worktree")
     if allowed_dir(wt):
         with suppress(FileNotFoundError):  # the worktree went between the check and the write
             with open(os.path.join(str(wt), "RED-NOTE.md"), "a") as f:
-                f.write(f"{text} (agentctl red, {ts()}); remove this file with your worktree.\n")
+                f.write(f"{text} (agentctl red, {iso_at(now)}); remove this file with your worktree.\n")
 
 
 def red_stop_holder(store: Any, key: str, why: str, outcome: str, force: bool = False) -> str | None:
@@ -282,7 +282,7 @@ def red_stop_holder(store: Any, key: str, why: str, outcome: str, force: bool = 
     store.revoke(red_lease(key), outcome)
     told, stop_file = stop_outcome(row, store.list("red/"), now)
     if stop_file:
-        write_red_stop(lease_meta(row).get("worktree"), why)
+        write_red_stop(lease_meta(row).get("worktree"), why, now)
     return told
 
 
@@ -303,12 +303,12 @@ def stop_outcome(row: dict[str, Any], leases: list[dict[str, Any]], now: float) 
     return row["holder"], True
 
 
-def write_red_stop(wt: Any, why: str) -> None:
+def write_red_stop(wt: Any, why: str, now: float) -> None:
     """RED-STOP.md in the holder's worktree wt (when it is an allowed, existing one): the STOP its session reads."""
     if allowed_dir(wt):
         with suppress(OSError):
             with open(os.path.join(str(wt), "RED-STOP.md"), "w") as f:
-                f.write(f"STOP: {why} (agentctl red, {ts()}); remove this file with your worktree.\n")
+                f.write(f"STOP: {why} (agentctl red, {iso_at(now)}); remove this file with your worktree.\n")
 
 
 def red_close(store: Any, it: dict[str, Any], to: str, text: str, *, inbox: InboxSink) -> Any:

@@ -2,7 +2,7 @@
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
 import os
-from typing import Any
+from typing import Any, Callable
 import re
 from agentctl.tickknobs import knob_min_interval
 from agentctl.core import print_error
@@ -30,7 +30,7 @@ def run_ids_of(a: Any) -> tuple[Any, list[str]]:
     return repo, ids
 
 
-def wait_run(a: Any, floor: float, cap: float, restarts: dict[str, Any], *, inbox: InboxSink) -> Any:
+def wait_run(a: Any, floor: float, cap: float, restarts: dict[str, Any], *, clock: Callable[[], float], inbox: InboxSink) -> Any:
     """`wait run`: one waiter per run id, each its own verdict, all waited on together."""
     repo, ids = run_ids_of(a)
     o_r = slug(repo) if repo else default_repo()
@@ -40,16 +40,16 @@ def wait_run(a: Any, floor: float, cap: float, restarts: dict[str, Any], *, inbo
         if others:
             print_error(f"note: other loops already poll run {i}: pids {others} (see `agentctl orphans`)")
         key = f"run-{o_r.replace('/', '_')}-{i}" + ("-landable" if a.until == "landable" else "")
-        waiters.append(Waiter(key, (lambda i=i: run_verdict(o_r, int(i), a.until, a.tail))))
+        waiters.append(Waiter(key, (lambda i=i: run_verdict(o_r, int(i), a.until, a.tail)), clock))
     return wait_all(waiters, a.timeout, floor, cap, restarts, inbox=inbox)
 
 
-def cmd_wait(a: Any, restarts: dict[str, Any], *, inbox: InboxSink) -> Any:
+def cmd_wait(a: Any, restarts: dict[str, Any], *, clock: Callable[[], float], inbox: InboxSink) -> Any:
     floor = knob_min_interval()
     cap = max(floor, min(300, a.interval))
     if a.kind == "run":
-        return wait_run(a, floor, cap, restarts, inbox=inbox)
+        return wait_run(a, floor, cap, restarts, clock=clock, inbox=inbox)
     path = os.path.abspath(a.target)
     key = "file-" + re.sub(r"[^\w.-]", "_", path)[-150:]
-    return wait_all([Waiter(key, lambda: file_verdict(path, a.contains))], a.timeout, min(floor, a.interval),
+    return wait_all([Waiter(key, lambda: file_verdict(path, a.contains), clock)], a.timeout, min(floor, a.interval),
                     max(min(floor, a.interval), min(300, a.interval)), restarts, inbox=inbox)

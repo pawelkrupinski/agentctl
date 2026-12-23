@@ -27,7 +27,7 @@ def precheck(repo: str, main_ref: str, sh: LandShell, log_path: str, a: argparse
     # The change's OWN checks first, red main or green (the owner, 2026-10-27: "once the checks are done but build is
     # red, merge to waiting"): main red and the change one that must wait, without the gate (--checks-only), since it
     # will join `waiting` and land with the batch at green.
-    reds = gate_reds(repo, runs=runs, missing_row_said=missing_row_said) if waiting_supported(repo) else set()
+    reds = gate_reds(repo, runs=runs, missing_row_said=missing_row_said, now=clock.time()) if waiting_supported(repo) else set()
     commits = waiting_commits(repo, f"{remote()}/main", head)
     joining = bool(reds) and must_wait(repo, commits, reds, store, tick_facts=tick_facts, runs=runs, production=production, inbox=inbox)
     rc = classed_dry_run(repo, hook, head, commits, reds, log_path, "before the lock", clock, store,

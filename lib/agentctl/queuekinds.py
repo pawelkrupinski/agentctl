@@ -29,7 +29,7 @@ def classified_queue(repo: str, d: str, st: Any, t: float, *, clock: TimeSource,
                      missing_row_said: set[str], production: dict[str, bool], runs: RunsReader,
                      tick_facts: dict[str, Any], inbox: InboxSink) -> TickQueue:
     """The queue as the tick reads it (TickQueue): kinds classified, the entries in priority order, hold cycles broken."""
-    reds = attempt(lambda: gate_reds(repo, missing_row_said=missing_row_said, runs=runs), set(), catch=(Exception,))
+    reds = attempt(lambda: gate_reds(repo, missing_row_said=missing_row_said, runs=runs, now=t), set(), catch=(Exception,))
     facts = facts_for(reds, st, tick_facts)  # A FIX OF ANY OPEN RED GOES FIRST (above): each change's KIND, recorded on its item
     entries = ChangeRecords(st, d).queued()
     kinds = classify_queue(repo, d, entries, facts, t, st, clock=clock, identity_known=identity_known, production=production, runs=runs, inbox=inbox)

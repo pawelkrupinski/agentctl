@@ -75,7 +75,8 @@ class BatchPush:
         mark_gate_dirty()
         land_members(self.st, self.repo, self.d, self.it, self.members, self.tip, pushed_at)
         n = len(self.members)
-        record_attempts(self.st, self.bid, lambda a: attempt_ended(a, "pushed", self.st.clock(), pushed_sha=self.tip, landed=[e["id"] for e in self.members]))
+        now = self.st.clock()
+        record_attempts(self.st, self.bid, lambda a: attempt_ended(a, "pushed", now, pushed_sha=self.tip, landed=[e["id"] for e in self.members]))
         batch_move(self.st, batch_row(self.st, self.bid), "landed", text=f"LANDED {self.tip} ({n} change(s) in one push)")
-        wlog(self.d, f"LANDED {self.tip} ({n} change(s) in one push)")
+        wlog(self.d, f"LANDED {self.tip} ({n} change(s) in one push)", now)
         return f"batch {self.bid}: landed {self.tip[:10]}"

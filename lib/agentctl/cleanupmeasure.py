@@ -8,7 +8,7 @@ from agentctl.repos import slug
 from agentctl.treereview import delete_measured_branch, plan_measure
 
 
-def sweep_measure_branches(repo: str, name: str, dry: bool, verbose: bool) -> int:
+def sweep_measure_branches(repo: str, name: str, dry: bool, verbose: bool, now: float) -> int:
     """Delete (or, when `dry`, list) the repo's measure/* branches whose every run finished; 0, or 1 when the plan or a
     delete failed. A branch with a running run, or too young to have one, is kept (told only when `verbose`)."""
     o_r = slug(repo)
@@ -19,11 +19,11 @@ def sweep_measure_branches(repo: str, name: str, dry: bool, verbose: bool) -> in
         return 1
     rc = 0
     for action, branch, sha, why in plan:
-        rc = _decided(o_r, dry, verbose, action, branch, sha, why) or rc
+        rc = _decided(o_r, dry, verbose, action, branch, sha, why, now) or rc
     return rc
 
 
-def _decided(o_r: str, dry: bool, verbose: bool, action: str, branch: str, sha: str, why: str) -> int:
+def _decided(o_r: str, dry: bool, verbose: bool, action: str, branch: str, sha: str, why: str, now: float) -> int:
     """One planned branch: kept (told when `verbose`), listed when `dry`, else deleted: 0, or 1 when the delete failed."""
     label = f"remote {o_r}:{branch} {sha[:10]}"
     if action == "skip":
@@ -31,7 +31,7 @@ def _decided(o_r: str, dry: bool, verbose: bool, action: str, branch: str, sha: 
             print(f"  keep   {label}: {why}")
         return 0
     print(f"  {'would delete' if dry else 'delete'} {label}: {why}")
-    return 0 if dry else delete_measured_branch(o_r, branch, sha, why)
+    return 0 if dry else delete_measured_branch(o_r, branch, sha, why, now)
 
 
 def _plan(o_r: str) -> list[Any]:

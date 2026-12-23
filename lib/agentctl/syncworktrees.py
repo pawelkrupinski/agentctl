@@ -50,6 +50,6 @@ def close_landed_worktrees(st: Any) -> list[str]:
     for ev in st.events(after=int(st.meta_get("closer_seq", 0) or 0)):
         wt = (ev.get("refs") or {}).get("close")
         if ev["kind"] == "watch.ok" and wt and dir_exists(wt):
-            out.append(close_worktree(wt))  # raising: the cursor stays before it, tried again next cycle
+            out.append(close_worktree(wt, st.clock()))  # raising: the cursor stays before it, tried again next cycle
         st.meta_set("closer_seq", ev["seq"])
     return out

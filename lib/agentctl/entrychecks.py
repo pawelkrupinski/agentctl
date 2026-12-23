@@ -44,7 +44,7 @@ def remote_entry_checks(repo: Any, d: Any, e: Any, tree: Any, base: Any, head: A
     why = "its remote run, adopted" if adopted else "the CI tier (owner decision 1)"
     if not (adopted or remote_checks_supported(tree)):
         return None
-    wlog(d, f"{e['id']}: checks on {why}")
+    wlog(d, f"{e['id']}: checks on {why}", clock.time())
     ok, out = remote_check(repo, e, base, head, mode, clock, st, own, red=cls == "red",
                            notice=RunnerWaitAlert(st, inbox), leases=leases)
     if ok is not None:
@@ -52,9 +52,9 @@ def remote_entry_checks(repo: Any, d: Any, e: Any, tree: Any, base: Any, head: A
     if not checks_here():
         # NOT CHECKED HERE: ci-runner's check trees are no checking machine (no perl, shellcheck or sbt there; the
         # rate-limit agent's issue, 2026-11-01) -- a remote check without a verdict is no verdict, re-queued as infra
-        wlog(d, f"{e['id']}: the remote check gave no verdict ({out.splitlines()[-1] if out else '?'}): re-queued")
+        wlog(d, f"{e['id']}: the remote check gave no verdict ({out.splitlines()[-1] if out else '?'}): re-queued", clock.time())
         return None, out, "on ci-runner (no verdict)"
-    wlog(d, f"{e['id']}: the remote check gave no verdict ({out.splitlines()[-1] if out else '?'}): checking here")
+    wlog(d, f"{e['id']}: the remote check gave no verdict ({out.splitlines()[-1] if out else '?'}): checking here", clock.time())
     return None
 
 

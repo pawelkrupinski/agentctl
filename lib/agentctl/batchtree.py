@@ -45,7 +45,7 @@ def _drop_conflicting(st: ItemStore, d: str, wt: str, e: dict[str, Any], base: s
         e["batch_alone"] = "regen" if any(" (generated: " in f for f in files) else "resolve" if autoresolve \
             else "conflict"
         ChangeRecords(st, d).save(e)
-        wlog(d, f"{e['id']}: does not apply in the backlog batch (conflicts in: {', '.join(files)}): checked alone")
+        wlog(d, f"{e['id']}: does not apply in the backlog batch (conflicts in: {', '.join(files)}): checked alone", st.clock())
         return
     # policy: no-longer-applies
     queue_verdict(st, d, e, "rejected", f"NOT LANDED: main moved while it waited and the change no longer applies "

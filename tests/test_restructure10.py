@@ -254,7 +254,7 @@ class ApplyEntryTest(unittest.TestCase):
                 return rng.choice(["base0", "other", "base0"]) + "\n"
             return proc(rng, rng.choice([0, 1]), "")
         case.fake("git", git_)
-        case.fake("wlog", lambda rng, d, line: None)
+        case.fake("wlog", lambda rng, d, line, now: None)
         case.fake("save_entry", lambda rng, d, entry, at: None)
         case.fake("remote", lambda rng: "origin")
         return (OutboxStore(), "/d", "/wt", e, "base0", r.choice([True, False]), autoresolve)
@@ -418,7 +418,7 @@ class HoldForOverlapTest(unittest.TestCase):
         case.fake("conflict_hunks", lambda rng, repo, o, e, conflict: rng.choice([[], ["h1 a.py:3"], ["h1", "h2"]]))
         case.fake("machine_state", lambda rng, typ, state: types.SimpleNamespace(terminal=state in ("done", "landed")))
         case.fake("save_entry", lambda rng, d, e, at: None)
-        case.fake("wlog", lambda rng, d, line: None)
+        case.fake("wlog", lambda rng, d, line, now: None)
 
         def transition(rng, *a, **k):
             if rng.random() < 0.25:

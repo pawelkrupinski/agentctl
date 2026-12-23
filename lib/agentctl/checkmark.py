@@ -35,4 +35,4 @@ def mark_checked(st: Any, d: str, e: dict[str, Any], i: int, base: str, head: st
                tip=head, checked_base=base, full_base=full_base, full_tip=full_tip, checked_mode=mode, checked_where=where, tree=i,
                infra_reason=None, infra_same=0, known_red=known_red, verify=False, push_alone=None,
                verified_areas=areas)
-    wlog(d, f"{e['id']}: {verified} ({where})")
+    wlog(d, f"{e['id']}: {verified} ({where})", st.clock())

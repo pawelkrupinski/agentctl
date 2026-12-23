@@ -28,7 +28,7 @@ def tick_batch(repo: str, d: str, clock: TimeSource, st: Any, *, identity_known:
             return done
         if land_hold(st, t):  # the store's hold: honoured wherever `land hold` ran
             return done + ["held"]
-        reds = gate_reds(repo, missing_row_said=missing_row_said, runs=runs)
+        reds = gate_reds(repo, missing_row_said=missing_row_said, runs=runs, now=t)
         done += lap_holding_changes(st, bool(reds), t)  # a hold for green spends none of a change's deadline
         waiting = waiting_after_release(repo, d, st, t, it, reds, clock=clock, identity_known=identity_known,
                                         production=production, runs=runs, tick_facts=tick_facts, inbox=inbox)

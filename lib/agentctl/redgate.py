@@ -46,11 +46,11 @@ def red_gate_snap(o_r: str, store: ItemStore, *, clock: TimeSource, runs: RunsRe
             "latest": latest}
 
 
-def red_observe_gate(o_r: str, snap: Snapshot, *, runs: RunsReader) -> dict[str, Observation]:
+def red_observe_gate(o_r: str, snap: Snapshot, *, runs: RunsReader, now: float) -> dict[str, Observation]:
     """{key: observation} of another watched repo: its gate workflows' red runs (no outside workflows, local checks,
     branch predictions or convergence kicks -- those are the primary's), and its stuck gate runs."""
     gate = gate_from_snap(snap, runs=runs)
     rows = [(n, d, runs.main_runs_of(snap["repo"]).gate.get(n, []), True) for n, d, _nw, _s in gate]
-    obs = red_obs_of_units(gate_red_units(o_r, rows))
+    obs = red_obs_of_units(gate_red_units(o_r, rows, now=now))
     obs.update(stuck_obs(snap))
     return obs

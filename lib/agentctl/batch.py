@@ -9,12 +9,12 @@ from agentctl.waiting import batch_order, must_wait
 from agentctl.ports import InboxSink, ItemStore, RunsReader
 
 
-def say_batch(d: str, lines: list[str], said: dict[str, Any]) -> list[str]:
+def say_batch(d: str, lines: list[str], said: dict[str, Any], now: float) -> list[str]:
     """The batch tick's lines: every one in processor.log, and in the reconciler's journal when they change (the
     journal had no batch line at all; a repeated `waiting for a check tree` is said once; said: "lines", the lines last said,
     Caches.batch_said)."""
     for x in lines:
-        wlog(d, f"tick: {x}")
+        wlog(d, f"tick: {x}", now)
     if lines and lines != said.get("lines"):
         print_error("batch: " + "; ".join(lines))
     said["lines"] = lines or said.get("lines")

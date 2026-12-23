@@ -13,10 +13,6 @@ def now() -> dt.datetime:
     return dt.datetime.fromtimestamp(epoch_now(), dt.timezone.utc)
 
 
-def ts() -> str:
-    return now().strftime("%Y-%m-%dT%H:%M:%SZ")
-
-
 def parse_time(s: str) -> dt.datetime:
     return dt.datetime.fromisoformat(s.replace("Z", "+00:00"))
 

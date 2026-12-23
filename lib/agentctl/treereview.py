@@ -169,21 +169,21 @@ def cleanup_left(until: Stopwatch | None) -> float:
     return float("inf") if until is None else until.left()
 
 
-def delete_measured_branch(o_r: str, bname: str, sha: str, why: str) -> int:
+def delete_measured_branch(o_r: str, bname: str, sha: str, why: str, now: float) -> int:
     """A finished measure branch deleted on the remote, unless it moved since planning: 0, or 1 when the delete failed."""
     try:
         if forge_branch_sha(o_r, bname) != sha:
             print("    moved since planning; kept")
             return 0
         forge_delete_branch(o_r, bname)
-        log_deletion("remote-branch", o_r, bname, sha, why)
+        log_deletion("remote-branch", o_r, bname, sha, why, now)
     except Exception as e:
         print(f"    delete failed: {e}")
         return 1
     return 0
 
 
-def remove_planned_worktree(repo: str, name: str, main: str, path: str, sha: str, why: str) -> tuple[bool, bool]:
+def remove_planned_worktree(repo: str, name: str, main: str, path: str, sha: str, why: str, now: float) -> tuple[bool, bool]:
     """(removed, refused) of a planned worktree removal. Re-verified right before acting; `git worktree remove` (no
     --force) refuses dirty trees itself. A run over many repos takes minutes (2026-11-22: 30, killed by upkeep's bound), so
     the plan's lock and cwd reads are taken again here: a tree a process entered or locked since planning is kept."""
@@ -198,11 +198,11 @@ def remove_planned_worktree(repo: str, name: str, main: str, path: str, sha: str
     if r.returncode != 0:
         print(f"    worktree remove refused: {r.stderr.strip()}")
         return False, True
-    log_deletion("worktree", name, path, sha, why)
+    log_deletion("worktree", name, path, sha, why, now)
     return True, False
 
 
-def delete_removed_branch(repo: str, name: str, branch: str, sha: str, why: str) -> int:
+def delete_removed_branch(repo: str, name: str, branch: str, sha: str, why: str, now: float) -> int:
     """The removed worktree's branch deleted, unless protected or checked out in another worktree: 1 when git refused."""
     if branch in PROTECTED_BRANCHES:
         return 0
@@ -211,7 +211,7 @@ def delete_removed_branch(repo: str, name: str, branch: str, sha: str, why: str)
         return 0
     r = git(repo, "update-ref", "-d", f"refs/heads/{branch}", sha, check=False)
     if r.returncode == 0:
-        log_deletion("branch", name, branch, sha, why)
+        log_deletion("branch", name, branch, sha, why, now)
         print(f"    deleted branch {branch} ({sha[:10]})")
         return 0
     print(f"    branch {branch} not deleted: {r.stderr.strip()}")

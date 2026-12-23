@@ -94,9 +94,9 @@ class LandStateTest(RedBase):
     def test_closing_a_worktree_keeps_one_git_cannot_compare(self):
         wt, head = self.change("open")
         wt2 = self.r.worktree("repo-wt-y", branch="y")
-        self.assertIn("1 commit(s) not on origin/main", A.WorktreeClosing(wt).landed())
+        self.assertIn("1 commit(s) not on origin/main", A.WorktreeClosing(wt, A.epoch_now()).landed())
         self.cannot_compare(wt2)
-        self.assertIn("could not compare", A.WorktreeClosing(wt2).landed())
+        self.assertIn("could not compare", A.WorktreeClosing(wt2, A.epoch_now()).landed())
 
 
 if __name__ == "__main__":

@@ -83,7 +83,7 @@ def _left_alone_reason(repo: Any, item: Any) -> Any:
     return "the root checkout is never removed" if os.path.realpath(repo) == root else None
 
 
-def until_done_finish(repo: Any, eid: Any, sha: Any, a: Any, item: Any = None) -> Any:
+def until_done_finish(repo: Any, eid: Any, sha: Any, a: Any, now: float, item: Any = None) -> Any:
     """LANDED: the proof, then the cleanup (LAND --UNTIL-DONE above). Returns the exit code."""
     def kept(why: str) -> int:
         print(f"LANDED {sha} (queued {eid}); NOT DONE: the worktree {repo} is kept: {why}", flush=True)
@@ -106,7 +106,7 @@ def until_done_finish(repo: Any, eid: Any, sha: Any, a: Any, item: Any = None) -
     held = free_worktree(repo)
     if held:
         return _report_held_worktree(repo, eid, sha, held)
-    msg = close_worktree(repo)
+    msg = close_worktree(repo, now)
     if not msg.startswith("closed worktree"):
         return kept(msg.split(": ", 1)[-1])
     print(f"DONE {sha} (queued {eid}): every local commit's patch is on {remote()}/main; worktree removed ({msg})",

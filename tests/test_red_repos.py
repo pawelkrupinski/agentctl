@@ -377,7 +377,7 @@ class BriefTest(RedReposBase):
                            "run": {"number": 480, "databaseId": 77, "headSha": "a1de109d265e0d01a349"}}
                     u = A._spawn_facts(AGENTCTL, pic, [])
                     A.write_json(path, A.dispatch_record(u, 480, "tier fresh", None, None, None, "red/8c27768e4f2a",
-                                                         {"epoch": 1}, [], d, "", "/wt"))
+                                                         {"epoch": 1}, [], d, "", "/wt", A.epoch_now()))
                     argv, _env = A.FixerLaunch(A.FixerRecord(path), self.st, {}).command()
                     prompt = argv[argv.index("--bg") + 1]
                     self.assertIn(f"REPO RULES ({AGENTCTL}), overriding any `land` above: {note}", prompt)

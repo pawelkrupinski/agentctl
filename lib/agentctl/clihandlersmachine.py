@@ -24,4 +24,4 @@ def machine_handlers(store: Any, machine: MachineProbe, clock: Any, runner: Proc
     return {"reap": lambda a: cmd_orphans(argparse.Namespace(kill=not a.dry_run, safe=True), machine, clock.time()),
             "orphans": lambda a: cmd_orphans(a, machine, clock.time()), "dispatch": partial(cmd_dispatch, clock=clock),
             **gov_handlers(machine, leases, clock), "suite": lambda a: cmd_suite(a, runner),
-            "cleanup": cmd_cleanup, "sweep": with_store(partial(cmd_sweep, machine=machine, looks=looks, runs=runs), store)}
+            "cleanup": partial(cmd_cleanup, clock=clock), "sweep": with_store(partial(cmd_sweep, machine=machine, looks=looks, runs=runs), store)}

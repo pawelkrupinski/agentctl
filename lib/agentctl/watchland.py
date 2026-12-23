@@ -51,7 +51,7 @@ def watch_landed(repo: str, sha: str, pushed_at: float | None, clock: TimeSource
     rc = decided_by_follower(sha, it) if how == "decided" else \
         watch_unclaimed(repo, sha, pushed_at, clock, store, o_r, flows, how, claim, close, fixes, code_restart=code_restart, missing_row_said=missing_row_said, never_green_at=never_green_at, retired=retired, runs=runs, inbox=inbox)
     if rc == 0 and close:
-        print(close_worktree(close), flush=True)
+        print(close_worktree(close, clock.time()), flush=True)
     return rc
 
 

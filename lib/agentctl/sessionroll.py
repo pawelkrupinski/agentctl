@@ -4,7 +4,7 @@
 import json
 import os
 from typing import Any, BinaryIO, Optional
-from agentctl.timefmt import ts
+from agentctl.timefmt import iso_at
 from agentctl.fixerknobs import knob_context_fresh
 from agentctl.core import git
 from agentctl.claudefiles import bg_transcript
@@ -129,9 +129,9 @@ def issue_lines(store: Any, wt: Optional[str], words: tuple[str, ...]) -> list[s
     return [f"- {i['id']}: {str(i.get('text'))[:200]}" for i in hits[:5]]
 
 
-def handover_text(old: str, tokens: Optional[int], parts: dict[str, list[str]]) -> str:
+def handover_text(old: str, tokens: Optional[int], parts: dict[str, list[str]], now: float) -> str:
     """The fresh session's handover: why it is fresh, then each part's lines, cut to HANDOVER_MAX characters."""
-    out = [f"A FRESH SESSION, HANDED OVER (agentctl, {ts()}): the previous session {old[:8]} had {tokens} tokens of "
+    out = [f"A FRESH SESSION, HANDED OVER (agentctl, {iso_at(now)}): the previous session {old[:8]} had {tokens} tokens of "
            f"context, past the {int(knob_context_fresh())} limit, so you start fresh. "
            "What it left, from agentctl's records:"]
     for title, lines in parts.items():
@@ -140,9 +140,9 @@ def handover_text(old: str, tokens: Optional[int], parts: dict[str, list[str]]) 
     return text if len(text) <= HANDOVER_MAX else text[:HANDOVER_MAX - 30] + "\n... (handover cut)"
 
 
-def rollover_entry(old: str, tokens: Optional[int]) -> dict[str, Any]:
+def rollover_entry(old: str, tokens: Optional[int], now: float) -> dict[str, Any]:
     """The record of one rollover; `new` is filled when the fresh session's id is first seen (session_seen)."""
-    return {"at": ts(), "old": old, "new": None, "tokens": tokens}
+    return {"at": iso_at(now), "old": old, "new": None, "tokens": tokens}
 
 
 def session_seen(rec: dict[str, Any], sid: str) -> None:
@@ -162,6 +162,7 @@ def owner_rollover(store: Any, fam: str, rec: dict[str, Any], names: list[str]) 
     rec["context_tokens"] = tokens
     if not old or not due:
         return None
+    now = store.clock()
     text = handover_text(old, tokens, {
         "the reds in hand (yours, this turn)": held_red_lines(store, names),
         "your worktree": worktree_lines(rec.get("worktree")),
@@ -169,8 +170,8 @@ def owner_rollover(store: Any, fam: str, rec: dict[str, Any], names: list[str]) 
         "the last verdicts": [f"- {v}" for v in (rec.get("verdicts") or [])[-5:]]
         + [f"- last wrapper end: {rec.get('last_end')}"],
         "open issues": issue_lines(store, rec.get("worktree"), (fam,)),
-        "the previous session's last messages (its decisions)": [f"--- {a}" for a in last_answers(transcript)]})
-    rec["rollovers"] = (rec.get("rollovers") or [])[-9:] + [rollover_entry(old, tokens)]
+        "the previous session's last messages (its decisions)": [f"--- {a}" for a in last_answers(transcript)]}, now)
+    rec["rollovers"] = (rec.get("rollovers") or [])[-9:] + [rollover_entry(old, tokens, now)]
     rec.update(session=None, transcript=None)
     rec.pop("resumable", None)  # never fall back to the session just retired
     return text
@@ -192,8 +193,9 @@ def fixer_rollover(store: Any, rec: dict[str, Any]) -> Optional[str]:
     note: Optional[str] = rec.get("resume_note")
     if not old or not due:
         return note
-    note = "\n\n".join(x for x in (note, handover_text(old, tokens, fixer_handover(store, rec, transcript))) if x)
-    rec.update(resume=False, resume_note=note, rollover=rollover_entry(old, tokens))
+    now = store.clock()
+    note = "\n\n".join(x for x in (note, handover_text(old, tokens, fixer_handover(store, rec, transcript), now)) if x)
+    rec.update(resume=False, resume_note=note, rollover=rollover_entry(old, tokens, now))
     return note
 
 

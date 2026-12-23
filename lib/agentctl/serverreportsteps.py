@@ -65,8 +65,8 @@ def report_steps(repo: str, d: str, shared: Callable[[Callable[[], Any]], Callab
                  store: Any, inbox: InboxSink) -> Sequence[tuple[str, Callable[[], Any]]]:
     """The tick's closing steps: the timeline, the quiet deadlines, the exception reviews and the stats pass."""
     return (("timeline", lambda: logged(d, timeline_step(store, clock.time(), partial(owner_summary, inbox=inbox),
-                                                         lambda run: remote_run_jobs(slug(repo), run), clock.sleep))),
-            ("quiet deadlines", lambda: [wlog(d, f"tick: {x}") for x in tick_quiet_deadlines(store)]),
-            ("exception reviews", lambda: [wlog(d, f"tick: {x}")  # exceptionreview.py: landed escapes to a reviewer
+                                                         lambda run: remote_run_jobs(slug(repo), run), clock.sleep), clock.time())),
+            ("quiet deadlines", lambda: [wlog(d, f"tick: {x}", clock.time()) for x in tick_quiet_deadlines(store)]),
+            ("exception reviews", lambda: [wlog(d, f"tick: {x}", clock.time())  # exceptionreview.py: landed escapes to a reviewer
                                            for x in exception_review_step(store, repo, clock.time(), inbox=inbox)]),
             ("stats", shared(lambda: maybe_stats_pass(repo, d, clock, store))))

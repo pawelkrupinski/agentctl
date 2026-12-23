@@ -6,8 +6,7 @@ import os
 from contextlib import suppress
 from typing import Any, Iterable
 from agentctl.statefile import note_failure, read_record, write_json
-from agentctl.clock import wall_epoch
-from agentctl.timefmt import ts
+from agentctl.timefmt import iso_at
 from agentctl.classify import norm_line
 from agentctl.paths import reds_dir
 from agentctl.forge import RED_CONCLUSIONS
@@ -48,7 +47,7 @@ def known_run_causes() -> Any:
     return out
 
 
-def learn_run_causes(o_r: Any, missing: Any, out: Any, *, runs: RunsReader) -> None:
+def learn_run_causes(o_r: Any, missing: Any, out: Any, *, runs: RunsReader, now: float) -> None:
     """Look up the runs `missing` once (those not looked up before and still red) and add their causes to `out`; a run that
     gave none is remembered as tried."""
     tried = read_record(reds_dir("unknown-runs.json")) or {}
@@ -58,23 +57,23 @@ def learn_run_causes(o_r: Any, missing: Any, out: Any, *, runs: RunsReader) -> N
         name, r = resolve_run(o_r, v, runs=runs)
         if r is not None and r.get("status") == "completed" and r.get("conclusion") in RED_CONCLUSIONS:
             with suppress(Exception, SystemExit):
-                sigs = run_sigs(o_r, r, name)
+                sigs = run_sigs(o_r, r, name, now)
                 cs = causes_of(sigs)
                 for n in run_names(r):
                     out.setdefault(n, set()).update(cs)
                 continue
-        tried[v] = ts()
+        tried[v] = iso_at(now)
     with suppress(OSError):
         write_json(reds_dir("unknown-runs.json"), tried)
 
 
-def name_causes(o_r: str | None = None, values: Iterable[str] = (), *, runs: RunsReader) -> dict[str, set[str | None]]:
+def name_causes(o_r: str | None = None, values: Iterable[str] = (), *, runs: RunsReader, now: float) -> dict[str, set[str | None]]:
     """{run number or id: {causes}} from every run whose signatures are known (reds/runsig), plus, with o_r, the runs
     `values` name that are not known yet (looked up once, then cached like any run)."""
     out = known_run_causes()
     missing = [v for v in values if v not in out and v.isdigit()]
     if o_r and missing:
-        learn_run_causes(o_r, missing, out, runs=runs)
+        learn_run_causes(o_r, missing, out, runs=runs, now=now)
     return out
 
 
@@ -139,21 +138,20 @@ def _unread_not_due(unread: Any, t: Any) -> Any:
     return bool(unread and unread.get("classifier") == classifier_version() and t < float(unread.get("due") or 0))
 
 
-def run_sigs(o_r: str, run: dict[str, Any], workflow: str | None, now_: float | None = None) -> list[dict[str, Any]]:
+def run_sigs(o_r: str, run: dict[str, Any], workflow: str | None, now: float) -> list[dict[str, Any]]:
     """The signatures of a completed red run: [{job, kind, line, sig}] (cached; explain_run fills the cache). A run whose
     log went unread answers what it last read until its backoff is due (RUNSIG_UNREAD_FIRST)."""
-    t = wall_epoch() if now_ is None else now_
     rid = run.get("databaseId")
     rec = read_record(reds_dir("runsig", f"{rid}.json"))
     if rec is not None and rec.get("classifier") == classifier_version():
         return list(rec["sigs"])
     unread_path = reds_dir("runsig-unread", f"{rid}.json")
     unread = read_record(unread_path)
-    if _unread_not_due(unread, t):
+    if _unread_not_due(unread, now):
         return list(unread["sigs"])
     lines, _number, per_job = explain_run_jobs(o_r, run, 6)
     if any("LOG UNREADABLE" in l for l in lines):  # a log not read is no verdict: read again when due, never cached
-        return list(_save_unread_sigs(unread_path, unread, rid, workflow, per_job, t))
+        return list(_save_unread_sigs(unread_path, unread, rid, workflow, per_job, now))
     if unread:
         with suppress(OSError):
             os.remove(unread_path)

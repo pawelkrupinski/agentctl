@@ -50,7 +50,7 @@ class OwnerTurnEnd:
         """The turn's session read: its id and rollovers noted; GO_ON, or the turn's end (done, gone, timed out)."""
         turn, rec = self.turn, self.turn.rec
         ent = bg_session(self.cli, turn.bid)
-        turn.note_session(ent)
+        turn.note_session(ent, now)
         turn.missing = turn.missing + 1 if ent is None else 0
         turn.ent = ent
         if bg_turn_over(ent, rec.get("transcript")) or turn.missing >= 3:  # the turn ended (done, stopped,

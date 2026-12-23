@@ -13,10 +13,10 @@ class RedDispatchLogTest(unittest.TestCase):
     def test_names_the_reds_workflow_run_and_job(self):
         seen = []
         saved = A.dispatch_log
-        A.dispatch_log = lambda u, what: seen.append((u, what)) or "line"
+        A.dispatch_log = lambda u, what, now: seen.append((u, what)) or "line"
         try:
-            got = A.red_dispatch_log({"workflow": "Main", "last_run": {"number": 7}, "job": "unit", "key": "k"}, "said")
-            bare = A.red_dispatch_log({}, "bare")
+            got = A.red_dispatch_log({"workflow": "Main", "last_run": {"number": 7}, "job": "unit", "key": "k"}, "said", A.epoch_now())
+            bare = A.red_dispatch_log({}, "bare", A.epoch_now())
         finally:
             A.dispatch_log = saved
         self.assertEqual((got, bare), ("line", "line"))

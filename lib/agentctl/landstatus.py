@@ -27,7 +27,7 @@ def land_status_command(a: argparse.Namespace, repo: str, d: str, st: Any, *, cl
         return 3
     bt = land_status_header(d, st, clock.time())
     offer_token(repo)
-    print(gate_status_line(gate_reds(repo, runs=runs, missing_row_said=missing_row_said)))
+    print(gate_status_line(gate_reds(repo, runs=runs, missing_row_said=missing_row_said, now=clock.time())))
     print(f"changes: {len(rows)}")
     in_batch = batch_row_ids(bt, rows)
     for r in rows:

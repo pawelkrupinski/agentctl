@@ -20,7 +20,7 @@ def plain_handlers(store: Any, clock: Clock, machine: MachineProbe, runner: Proc
                    looks: MainLooks, runs: RunsReader, leases: LeaseSet) -> dict[str, Handler]:
     """The commands of the tools, machine and records families, by name: the store, clock, machine probe, process runner,
     inbox writer and CI reader they read."""
-    return {**tools_handlers(), **machine_handlers(store, machine, clock, runner, looks, runs, leases),
+    return {**tools_handlers(clock), **machine_handlers(store, machine, clock, runner, looks, runs, leases),
             "maintain": with_store(partial(cmd_maintain, machine=machine, inbox=inbox, looks=looks, runs=runs), store),
  **records_handlers(store, clock),
             "silence": lambda a: cmd_silence(a, store, clock), "unsilence": lambda a: cmd_unsilence(a, store, clock)}

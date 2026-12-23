@@ -192,6 +192,7 @@ def queue_verdict(st: ItemStore, d: str, e: QueueEntry, status: str, verdict: st
     `decided_on`: the main it was decided on (else the base it was checked on, else the one it was queued on): a land
     replays the verdict only while main is still that (verdict_still_holds). cause: a landing's is `landed`, a
     reject's THE reject classifier's (causes.reject_cause: its class, infra | test | policy, the event's detail)."""
+    now = st.clock()
     verdict = carry_noted(e, verdict) if status == "landed" else verdict
     fields["decided_on"] = fields.get("decided_on") or e.get("checked_base") or e.get("base")
     cause = cause or ("landed" if status == "landed" else reject_cause(verdict, tail) if status == "rejected" else None)
@@ -200,5 +201,5 @@ def queue_verdict(st: ItemStore, d: str, e: QueueEntry, status: str, verdict: st
     # entry alone
     set_change(st, d, e, status, event=change_event(e, verdict, tail, code),
                cause=checked_cause(cause), detail=detail,
-               data={"rechecks": e["rechecks"]} if e.get("rechecks") else None, decided=iso_at(st.clock()), why=verdict, **fields)
-    wlog(d, f"{e['id']}: {verdict.splitlines()[0]}")
+               data={"rechecks": e["rechecks"]} if e.get("rechecks") else None, decided=iso_at(now), why=verdict, **fields)
+    wlog(d, f"{e['id']}: {verdict.splitlines()[0]}", now)

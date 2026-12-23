@@ -150,7 +150,7 @@ class RedKeyingTest(RedsBase):
         self.assertIn(old_key, new["data"]["merged_from"])
         self.assertIn("deadbeef00", new["data"]["refuted"])
         self.assertTrue({"2406", "3589", "2493"} <= set(new["data"]["runs"]))
-        self.assertEqual(A.red_fix_of(new, self.facts(), runs=case_context().runs, link_reads=case_context().caches.link_reads, looks=case_context().caches.main_looks)["entry"], FIX_ENTRY)
+        self.assertEqual(A.red_fix_of(new, self.facts(), runs=case_context().runs, link_reads=case_context().caches.link_reads, looks=case_context().caches.main_looks, now=A.epoch_now())["entry"], FIX_ENTRY)
         A.red_tick(self.st, MOVIES, self.r.path, self.snap(), now_=self.t[0], dispatch=False, facts=self.facts(), registry=registry(A), blocker=case_context().caches.status.blocker, clock=case_context().clock, inbox=case_context().inbox,
                 lander_landed_at=case_context().caches.lander_landed_at, link_reads=case_context().caches.link_reads,
                 main_fetched=case_context().caches.main_fetched,

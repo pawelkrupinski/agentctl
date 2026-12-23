@@ -19,5 +19,5 @@ def records_handlers(store: Any, clock: Clock) -> dict[str, Handler]:
     return {"issue": with_store(cmd_issue, store), **review_handlers(store, clock),
             "inbox": with_store(cmd_inbox, store), "lease": with_store(cmd_lease, store),
             "laptop": with_store(cmd_laptop, store), "supersede": with_store(cmd_supersede, store),
-            "park": with_store(cmd_park, store), "unpark": cmd_unpark,
+            "park": with_store(cmd_park, store), "unpark": with_store(cmd_unpark, store),
             **timeline_handlers(store, clock)}

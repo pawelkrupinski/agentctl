@@ -6,7 +6,7 @@ import json
 import os
 from typing import IO, Any
 from agentctl.clock import wall_epoch
-from agentctl.timefmt import ts
+from agentctl.timefmt import iso_at
 from agentctl.statefile import write_json, note_failure, unlink_file
 from agentctl.filelog import file_event, note_events
 from agentctl.causes import governor_cause
@@ -61,6 +61,7 @@ def gov_admit_write(d: Any, path: Any, rec: Any) -> Any:
 def ticket_record(path: str, cls: str, mem: float, cores: float, job: Any, label: str, kind: str, pid: Any, cwd: Any,
                   waited: float, waited_on: Any) -> dict[str, Any]:
     """The admitted work's record: what it was charged, who holds it, where, since when and what it waited on."""
+    at = wall_epoch()
     return {"class": cls, "mem": mem, "cores": cores, "job": job, "label": label, "kind": kind,
-            "pid": pid, "cwd": cwd, "at": wall_epoch(), "since": ts(), "waited": waited,
+            "pid": pid, "cwd": cwd, "at": at, "since": iso_at(at), "waited": waited,
             "waited_on": waited_on, "id": os.path.basename(path)}

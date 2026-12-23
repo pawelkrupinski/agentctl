@@ -76,7 +76,7 @@ def decisions(test, cell):
     """(the gate's episode -- gate_reds' names of the newest red run: its own and its episode's --, the queue facts'
     episode) of one cell, as run numbers."""
     w = World(test, *cell)
-    gate = A.run_names(w.runs[0]) | A.episode_names("o/r", "Main", w.runs[0], runs=case_context().runs)
+    gate = A.run_names(w.runs[0]) | A.episode_names("o/r", "Main", w.runs[0], runs=case_context().runs, now=A.epoch_now())
     return (numbers(gate), numbers(A.red_episode_names(w.item(), A.epoch_now(), w.snap())))
 
 
@@ -160,7 +160,7 @@ class RedEpisodeMatrixTest(unittest.TestCase):
         an older run waited and nothing said why. Now the facts carry why, and a waiting fix's words say it; a later
         read clears it."""
         w = World(self, "raises", "cur-A", "cur-A", "0")
-        ep = A.RedEpisode("o/r", "Main", w.runs, [0]).of_run(w.runs[0])
+        ep = A.RedEpisode("o/r", "Main", w.runs, [0], now=A.epoch_now()).of_run(w.runs[0])
         self.assertEqual(numbers(ep.names), (8,))
         self.assertIn("could not be read", ep.unread)
         st = A.Store(path=os.path.join(self.tmp.name, "store.db"), clock=A.epoch_now)
@@ -169,14 +169,14 @@ class RedEpisodeMatrixTest(unittest.TestCase):
         v = A.may_land_on_red(facts, {"fixes": ["7"]}, runs=case_context().runs, production=case_context().caches.production, inbox=case_context().inbox)
         self.assertIn("the episode of Main is unread", v.wait)
         w.states[8] = "cur-A"
-        A.RedEpisode("o/r", "Main", w.runs, [0]).of_run(w.runs[0])
+        A.RedEpisode("o/r", "Main", w.runs, [0], now=A.epoch_now()).of_run(w.runs[0])
         self.assertNotIn("Main", A.queue_facts({"8"}, st)["episode_unread"], "read again: no longer unread")
 
     def test_the_newest_run_unreadable_falls_back_to_its_stale_record(self):
         """THE FALLBACK ORDER for the reference: run_sigs, else the run's stale record, else unread."""
         w = World(self, "raises", "cur-A", "none", "0")
         w.record(8, "stale-A")
-        ep = A.RedEpisode("o/r", "Main", w.runs, [0]).of_run(w.runs[0])
+        ep = A.RedEpisode("o/r", "Main", w.runs, [0], now=A.epoch_now()).of_run(w.runs[0])
         self.assertEqual((numbers(ep.names), ep.unread), ((7, 8), None))
 
 

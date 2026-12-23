@@ -83,9 +83,10 @@ def gov_capacity(tickets: list[dict[str, Any]], m: dict[str, Any]) -> dict[str, 
     state = _capacity_state(busy, measured, n, prev, queues)
     if state != prev:
         with suppress(OSError):
-            write_json(path, {"state": state, "busy": busy, "at": wall_epoch()})
+            at = wall_epoch()
+            write_json(path, {"state": state, "busy": busy, "at": at})
             gov_log(f"capacity {prev} -> {state}: {busy:.1f} of {n} cores busy ({charged:g} charged, {measured:.1f} "
-                    "measured)")
+                    "measured)", at)
     return {"state": state, "busy": busy, "charged": charged, "measured": measured, "cores": n,
             "queues": queues, "load1": m.get("load1")}
 

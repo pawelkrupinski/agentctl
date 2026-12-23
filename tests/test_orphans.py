@@ -360,7 +360,7 @@ class OrphanTest(RedBase):
         fixers = []
         saved = A.orphan_dispatch
         self.addCleanup(lambda: setattr(A, "orphan_dispatch", saved))
-        A.orphan_dispatch = lambda repo, w, name, verdict: fixers.append((w, verdict)) or (True, "fixer pid 1")
+        A.orphan_dispatch = lambda repo, w, name, verdict, now: fixers.append((w, verdict)) or (True, "fixer pid 1")
         self.assertEqual(A.orphan_duty(A.CurrentStore(A.process_store, A.epoch_now), self.r.path, False, A.epoch_now(), inbox=case_context().inbox), ["orphan repo-wt-wfnames: submit (never landed)"])
         rej = "NOT LANDED: the pre-push checks failed (on ci-runner); the change abc stays in the worktree"
         case_context().inbox.write("land", rej, [], [], 1, cwd=wt)

@@ -13,7 +13,8 @@ class LocalReport:
     """The local checks of the repository ci-why reads: repo is the checkout scanned, stale the main it was last
     recorded red on when that is behind."""
 
-    def __init__(self, o_r: str, repo: Optional[str]) -> None:
+    def __init__(self, o_r: str, repo: Optional[str], now: float) -> None:
+        self.now = now
         self.repo = scan_repo_for(o_r, repo)
         self.stale = local_stale(self.repo)
 
@@ -21,7 +22,7 @@ class LocalReport:
         """(the report's lines, each row's word for the one-line summary)."""
         out: list[str] = []
         parts: list[str] = []
-        lus = local_units(self.repo)
+        lus = local_units(self.repo, self.now)
         local = list(holders.units_of.get((LOCAL_FLOW, (lus or [{"run": {}}])[0]["run"].get("databaseId")), []))
         if self.stale:
             out.append(f"{LOCAL_FLOW}: stale, rechecking (recorded on {str(local_red().get('main'))[:10]}; "

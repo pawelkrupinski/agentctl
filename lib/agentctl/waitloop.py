@@ -6,7 +6,7 @@ from typing import Any, Callable
 from agentctl.statefile import load_record, unlink_file, write_json
 from agentctl.clock import wall_epoch
 from agentctl.filelock import lock_held
-from agentctl.timefmt import ts
+from agentctl.timefmt import iso_at
 from agentctl.tickknobs import knob_attach_poll
 from agentctl.core import print_error
 from agentctl.owned import Owned, backoff
@@ -18,15 +18,15 @@ class Waiter:
     """One target waited on: OWNS it (and polls) or attaches to the live owner's verdict file. The verdict sits beside the
     owner record, so a waiter in any session finds it."""
 
-    def __init__(self, key: str, check: Callable[[], tuple[bool, bool, str]], argv: list[str] | None = None) -> None:
-        self.key, self.check = key, check
+    def __init__(self, key: str, check: Callable[[], tuple[bool, bool, str]], clock: Callable[[], float], argv: list[str] | None = None) -> None:
+        self.key, self.check, self.clock = key, check, clock
         self.own = Owned("wait", key, argv)
         self.verdict = self.own.record[: -len(".json")] + ".verdict"
         self.owned, self.holder, self.result = False, None, None
 
     def acquire(self):
         """True if we own the target now; False if a live waiter does (self.holder = its record)."""
-        if self.own.acquire():
+        if self.own.acquire(self.clock()):
             self.owned = True
             unlink_file(self.verdict)
             return True
@@ -39,7 +39,7 @@ class Waiter:
         except Exception as e:  # transient API trouble: report and keep waiting
             done, ok, text = False, None, f"check failed: {e}"
         if done:
-            write_json(self.verdict, {"ok": ok, "line": text, "at": ts()}, indent=None)
+            write_json(self.verdict, {"ok": ok, "line": text, "at": iso_at(self.clock())}, indent=None)
             self.result = (ok, text)
         return text
 

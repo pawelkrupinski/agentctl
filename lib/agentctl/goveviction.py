@@ -73,9 +73,9 @@ def gov_evict(why: str, now_: float) -> str | None:
                 continue
             failed = _stop_failed(script, root)
             if failed:  # review 2026-11-26: a failed stop freed nothing, so it is no eviction
-                gov_log(f"evict {root}: {failed}")
+                gov_log(f"evict {root}: {failed}", now_)
                 continue
-            gov_log(f"evicted the idle sbt server of {root} (unused {int(idle // 60)} min) for: {why}")
+            gov_log(f"evicted the idle sbt server of {root} (unused {int(idle // 60)} min) for: {why}", now_)
             note_event("sbt-server", root, "idle", "evicted", "governor", at=now_, detail=why)
             return root
         finally:

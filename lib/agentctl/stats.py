@@ -349,5 +349,5 @@ def maybe_stats_pass(repo: str | None, d: str, clock: TimeSource, st: StatsStore
     st.meta_set("stats_at", clock.time())
     n = stats_pass(clock, st, repo, d)
     if n:
-        wlog(d, f"tick: stats: {n} record(s) sent to VictoriaLogs")
+        wlog(d, f"tick: stats: {n} record(s) sent to VictoriaLogs", clock.time())
     return n

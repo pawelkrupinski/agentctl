@@ -16,7 +16,7 @@ import sys, time
 sys.path.insert(0, {HERE!r})
 from agentctl_view import load
 A = load(sys.argv[1])
-with A.Owned("test", "k1", argv=["test"]) as o:
+with A.Owned("test", "k1", argv=["test"]).hold(A.epoch_now()) as o:
     print("held", flush=True)
     while True:
         time.sleep(0.1)
@@ -70,25 +70,25 @@ class OwnedTest(unittest.TestCase):
 
     def test_one_owner_per_kind_and_key(self):
         a = A.Owned("test", "k1", argv=["x"])
-        self.assertTrue(a.acquire())
+        self.assertTrue(a.acquire(A.epoch_now()))
         b = A.Owned("test", "k1", argv=["x"])
-        self.assertFalse(b.acquire())
+        self.assertFalse(b.acquire(A.epoch_now()))
         self.assertEqual(b.holder["pid"], os.getpid())
-        self.assertTrue(A.Owned("test", "k2", argv=["x"]).acquire(), "another key is another owner")
+        self.assertTrue(A.Owned("test", "k2", argv=["x"]).acquire(A.epoch_now()), "another key is another owner")
         rec = json.load(open(a.record))
         for field in ("kind", "key", "pid", "started", "process_start", "owner", "argv", "code"):
             self.assertIn(field, rec)
         a.release()
-        self.assertTrue(b.acquire(), "released: the next one takes it")
+        self.assertTrue(b.acquire(A.epoch_now()), "released: the next one takes it")
         b.release()
 
     def test_the_kernel_frees_the_lock_of_a_killed_owner(self):
         p = self.holder()
-        self.assertFalse(A.Owned("test", "k1", argv=["x"]).acquire())
+        self.assertFalse(A.Owned("test", "k1", argv=["x"]).acquire(A.epoch_now()))
         p.send_signal(signal.SIGKILL)
         p.wait()
         o = A.Owned("test", "k1", argv=["x"])
-        self.assertTrue(o.acquire())
+        self.assertTrue(o.acquire(A.epoch_now()))
         o.release()
         self.assertEqual(self.cancels(), [], "an owner cancels no run (d073975)")
 
@@ -118,7 +118,7 @@ class OwnedTest(unittest.TestCase):
         rec = o.record
         A.signal.signal = spy
         try:
-            with o:
+            with o.hold(A.epoch_now()):
                 pass
         finally:
             A.signal.signal = real
@@ -135,11 +135,11 @@ class OwnedTest(unittest.TestCase):
         A.signal.signal(A.signal.SIGTERM, own)
         A.signal.signal(A.signal.SIGHUP, A.signal.SIG_DFL)
         try:
-            with A.Owned("test", "k-handlers", argv=["x"]):
+            with A.Owned("test", "k-handlers", argv=["x"]).hold(A.epoch_now()):
                 self.assertIs(A.signal.getsignal(A.signal.SIGTERM), own)
                 outer = A.signal.getsignal(A.signal.SIGHUP)
                 self.assertTrue(getattr(outer, "owned_end", False), "the default replaced by the owner's")
-                with A.Owned("test", "k-nested", argv=["x"]):  # an owner's own handler is no process handler
+                with A.Owned("test", "k-nested", argv=["x"]).hold(A.epoch_now()):  # an owner's own handler is no process handler
                     self.assertIsNot(A.signal.getsignal(A.signal.SIGHUP), outer)
                 self.assertIs(A.signal.getsignal(A.signal.SIGHUP), outer)
             self.assertIs(A.signal.getsignal(A.signal.SIGTERM), own)
@@ -156,7 +156,7 @@ class OwnedTest(unittest.TestCase):
         try:
             os.chdir(gone)
             os.rmdir(gone)
-            with A.Owned("test", "k-gone", argv=["x"]) as o:
+            with A.Owned("test", "k-gone", argv=["x"]).hold(A.epoch_now()) as o:
                 rec = A.read_record(o.record)
             self.assertEqual(rec["owner"], A.caller_owner())
             self.assertTrue(rec["owner"].endswith("@" + rec["cwd"]))
@@ -166,9 +166,9 @@ class OwnedTest(unittest.TestCase):
                 os.environ["CLAUDE_CODE_SESSION_ID"] = saved
 
     def test_a_held_owner_raises_with_the_holder(self):
-        with A.Owned("test", "k4", argv=["x"]):
+        with A.Owned("test", "k4", argv=["x"]).hold(A.epoch_now()):
             with self.assertRaises(A.Held) as e:
-                with A.Owned("test", "k4", argv=["x"]):
+                with A.Owned("test", "k4", argv=["x"]).hold(A.epoch_now()):
                     pass
             self.assertEqual(e.exception.holder["pid"], os.getpid())
 
@@ -204,7 +204,7 @@ class OwnedTest(unittest.TestCase):
         restarts: dict = {}  # the process's restart memo (Caches.code_restart): never checked
         try:
             o = A.Owned("watch", "o_r-sha", ["watch", "--sha", "abc"])
-            self.assertTrue(o.acquire())
+            self.assertTrue(o.acquire(A.epoch_now()))
             A.restart_if_changed(restarts, [o], inbox=case_context().inbox)
         finally:
             A.os.execv, A.START_CODE, A.sys.argv = saved

@@ -63,7 +63,7 @@ def unread_note(d: str, reds: set[str], entries: list[dict[str, Any]], st: ItemS
     """The gate unread while changes wait: once per unread spell, an UNKNOWN inbox entry (they would wait unseen)."""
     if GATE_UNREAD not in reds or condition_item_of(st, "gate-unread-waiting"):
         return
-    wlog(d, f"the gate is unread ({unread_why(reds)}): taken as red")
+    wlog(d, f"the gate is unread ({unread_why(reds)}): taken as red", st.clock())
     open_condition("UNKNOWN", f"UNKNOWN: the waiting processor cannot read the gate ({unread_why(reds)}); {len(entries)} "
                               "change(s) wait, taken as red. Hand it the token: `~/bin/agentctl land status` from a "
                               "session with the vault unlocked",

@@ -74,7 +74,7 @@ class OrphanFollowUp:
         if self.ledger.fixer_sent or len(orphan_fixers_alive()) >= knob_orphan_fixers():
             self.ledger.did.append(f"orphan {o.name}: a fixer waits for a free slot ({real[:80]})")
             return
-        _ok, line = orphan_dispatch(self.repo, o.wt, o.name, real)
+        _ok, line = orphan_dispatch(self.repo, o.wt, o.name, real, now)
         orphan_fixer_told(o.wt, o.name, real, inbox=self.inbox)
         o.rec["actions"].append({"at": iso_at(now), "what": "fixer", "msg": line})
         self.ledger.fixers[rw] = {"at": iso_at(now), "key": o.key, "msg": line, "verdict": real[:300]}

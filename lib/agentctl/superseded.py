@@ -146,7 +146,7 @@ class SuccessorRead:
         return None
 
 
-def close_superseded(repo: Any, wt: Any, why: Any) -> Any:
+def close_superseded(repo: Any, wt: Any, why: Any, now: float) -> Any:
     """Remove the superseded worktree wt and its branch: never the root checkout, a locked tree, one a process is in or
     one with uncommitted work. Returns (closed, line)."""
     wt = os.path.realpath(wt)
@@ -162,8 +162,8 @@ def close_superseded(repo: Any, wt: Any, why: Any) -> Any:
     r = git(repo, "worktree", "remove", wt, check=False)
     if r.returncode:
         return False, f"kept: git worktree remove refused: {r.stderr.strip()[:160]}"
-    log_deletion("worktree", os.path.basename(repo), wt, head, f"superseded: {why}")
-    return True, f"closed {tilde(wt)}" + _drop_branch(repo, branch, head, why)
+    log_deletion("worktree", os.path.basename(repo), wt, head, f"superseded: {why}", now)
+    return True, f"closed {tilde(wt)}" + _drop_branch(repo, branch, head, why, now)
 
 
 def _kept_reason(repo: Any, wt: Any, trees: Any, me: Any) -> Any:
@@ -198,14 +198,14 @@ def deletable_branch(branch: str | None, checked_out: set[Any]) -> bool:
     return bool(branch) and branch not in PROTECTED_BRANCHES and f"refs/heads/{branch}" not in checked_out
 
 
-def _drop_branch(repo: Any, branch: Any, head: Any, why: Any) -> Any:
+def _drop_branch(repo: Any, branch: Any, head: Any, why: Any, now: float) -> Any:
     """` and branch <name> (<head>)` once the closed worktree's branch is deleted (never a protected one, nor one
     another worktree has out), else ''."""
     if not deletable_branch(branch, {t.get("branch") for t in worktrees(repo)}):
         return ""
     if git(repo, "update-ref", "-d", f"refs/heads/{branch}", head, check=False).returncode != 0:
         return ""
-    log_deletion("branch", os.path.basename(repo), branch, head, f"superseded: {why}")
+    log_deletion("branch", os.path.basename(repo), branch, head, f"superseded: {why}", now)
     return f" and branch {branch} ({head[:10]})"
 
 
@@ -230,7 +230,7 @@ def _supersede_one(repo: Any, store: Any, wt: Any, m: Any, dry_run: Any, did: An
     changed = m.get("state") != "landed"
     if changed:
         m.update(state="landed", why=why, decided=iso_at(now))
-    closed, line = close_superseded(repo, wt, f"by {m['by']}, which landed ({why})")
+    closed, line = close_superseded(repo, wt, f"by {m['by']}, which landed ({why})", now)
     if closed:
         m.update(state="closed", closed=iso_at(now), why=why)
         did.append(f"superseded {name}: {m['by']} landed ({why}): {line}")

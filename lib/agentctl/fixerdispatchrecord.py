@@ -4,18 +4,18 @@
 import json
 import os
 from typing import Any
-from agentctl.timefmt import ts
+from agentctl.timefmt import iso_at
 from agentctl.fixerenv import fixer_env
 
 
 def dispatch_record(u: Any, num: Any, why: Any, resume: Any, cont: Any, effort: Any, lease: Any, took: Any, extra: Any,
-                    d: Any, k: Any, wt: Any) -> Any:
+                    d: Any, k: Any, wt: Any, now: float) -> Any:
     """The record (reds/<red>/fixer[-k].json) of the fixer dispatched for red u (run num) into worktree wt."""
     resume = resume or {}
     return {"key": u.get("key"), "repo": u.get("repo"), "lease": lease, "epoch": took.get("epoch"),
             "jobs": u.get("jobs") or [u.get("job")],
             "run": num, "run_id": u["run"].get("databaseId"), "workflow": u["workflow"], "job": u.get("job"),
-            "kind": u.get("kind"), "line": u.get("line"), "flake": bool(u.get("flake")), "worktree": wt, "started": ts(),
+            "kind": u.get("kind"), "line": u.get("line"), "flake": bool(u.get("flake")), "worktree": wt, "started": iso_at(now),
             "why": why, "log": os.path.join(d, f"claude-{k}.log"), "session": None,
             # A RESUME IS A NEW SESSION (issues 20261119T025305-21375d, 20261103T232907-ca63b2): `claude --bg --resume
             # <old>` reports its own id, so the record names the session it resumes apart; `session` is the new one's,

@@ -88,7 +88,7 @@ class BatchBisect:
                 + (f" -- the batch's AUTO-RESOLUTION of {', '.join(m['file'] for m in resolved)} is the culprit "
                    f"({'; '.join(h for m in resolved for h in m['hunks'])}): held behind the change it "
                    "conflicts with, as before" if resolved else "") + ": checked alone")
-        wlog(self.r.d, said)
+        wlog(self.r.d, said, self.r.clock.time())
         if resolved:  # its author hears it (the batch says its auto-resolution failed)
             self.tell_author(bad, said)
 
@@ -169,6 +169,6 @@ def bisect(repo: str, d: str, batch: list[dict[str, Any]], base: str, bwt: str, 
     # one flaky failure rejects nobody (audit #10): the culprit's prefix is checked once more before it is rejected
     ok, out, stalled = check(batch[lo]["tip"])
     if ok or stalled:
-        wlog(d, f"bisect: the prefix through {batch[lo]['id']} passed when checked again: flaky, nobody rejected")
+        wlog(d, f"bisect: the prefix through {batch[lo]['id']} passed when checked again: flaky, nobody rejected", clock.time())
         return None, out
     return lo, out_hi

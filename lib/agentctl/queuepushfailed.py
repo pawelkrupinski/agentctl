@@ -30,7 +30,7 @@ class PushFailure:
                           "severity": "escalate" if n >= PUSH_ATTEMPTS_MAX else "info",
                           "audience": {"worktree": e.get("worktree")}},
                    push_attempts=n, retry_after=self.clock.time() + min(60 * 2 ** n, 1800))
-        wlog(self.d, f"{e['id']}: {why} (push attempt {n}); its tail: {tail_of(out or '')[:300]}")
+        wlog(self.d, f"{e['id']}: {why} (push attempt {n}); its tail: {tail_of(out or '')[:300]}", self.clock.time())
         if n >= PUSH_ATTEMPTS_MAX:
             open_condition("STALLED", f"STALLED: the push of {e['id']} failed {n} times ({why}); it is tried again "
                                       f"when git can read {remote()}/main", run_probe(probe_git_fetch, {"repo": self.repo}),

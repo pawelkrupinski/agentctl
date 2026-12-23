@@ -13,16 +13,16 @@ from agentctl.redfixerclaim import bind_fixer_session
 import os
 import signal
 from enum import Enum
-from typing import Any
+from typing import Any, Callable
 
 
 class FixerSessionRun:
     """One fixer run's session: `start()` launches it and watches it; `verdict` says why it did not start or was stopped
     (None: it ended its turn). The leases (FixerLeases) are read for the meta and stopped by the keeper (LeaseKeeper)."""
 
-    def __init__(self, record: Any, leases: Any, keeper: Any, launch: Any, sleep: Any, inbox: InboxSink) -> None:
+    def __init__(self, record: Any, leases: Any, keeper: Any, launch: Any, sleep: Any, inbox: InboxSink, clock: Callable[[], float]) -> None:
         self.record, self.leases, self.keeper, self.launch, self.poll = record, leases, keeper, launch, leases.poll
-        self.sleep, self.inbox = sleep, inbox  # the wall sleep and the inbox writer, from the composer
+        self.sleep, self.inbox, self.clock = sleep, inbox, clock  # the wall sleep and the inbox writer, from the composer
         self.rec, self.wt, self.num = record.rec, leases.wt, leases.num
         self.cli = launch.cli
         self.verdict: Any = None
@@ -35,7 +35,7 @@ class FixerSessionRun:
         """Start the session and watch it; self.verdict says why when it did not start or was stopped."""
         rec = self.rec
         argv, self.env = self.launch.command()
-        bind_fixer_session(rec.get("session"), self.record.path)
+        bind_fixer_session(rec.get("session"), self.record.path, self.clock())
         self.t0 = wall_epoch()
         self.keeper.renew_clock_starts()
         # a revived lander: in its session's own cwd, where `--resume` finds it
@@ -105,7 +105,7 @@ class FixerSessionRun:
         self.leases.adopt_session(session, transcript, self.bid)
         self.rec.update(adopted_fields(session, transcript))
         self.record.save()
-        bind_fixer_session(session, self.record.path)
+        bind_fixer_session(session, self.record.path, self.clock())
 
     def unclaimed_stop(self, ent: Any) -> Any:
         """NEVER CLAIMED (2026-10-31): a session that in claim_within neither started its transcript nor ran its first

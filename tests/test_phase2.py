@@ -1201,7 +1201,7 @@ class CloseAfterWatchTest(Phase2Base):
         wt = os.path.join(self.tmp, "movies-wt-done")
         os.makedirs(wt)
         closed, saved = [], A.close_worktree
-        A.close_worktree = lambda p: closed.append(p) or f"closed worktree {p}"
+        A.close_worktree = lambda p, now: closed.append(p) or f"closed worktree {p}"
         try:
             for sha, to, close in (("a" * 40, "ok", wt), ("b" * 40, "red", wt), ("c" * 40, "ok", "/gone/elsewhere")):
                 it = self.st.put_item("watch", sha, "watching", {"close": close, "worktree": close})

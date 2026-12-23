@@ -2,7 +2,7 @@
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
 from typing import Any, Iterator
-from agentctl.timefmt import parse_time, ts
+from agentctl.timefmt import iso_at, parse_time
 from agentctl.core import attempt
 from agentctl.fixchange import fixes_named, red_fix_fresh
 from agentctl.ports import Item, ItemStore, RunsReader
@@ -93,8 +93,8 @@ class FixCandidates:
     """The fixes that may be on their way for one red, best first: a method per source (the queue's changes, the
     untrailered ones editing the red's own workflow, the commits landed on main, its fixers' verdicts)."""
 
-    def __init__(self, d: Any, facts: Any, *, runs: RunsReader, link_reads: dict[Any, Any]) -> None:
-        self.runs, self.link_reads = runs, link_reads
+    def __init__(self, d: Any, facts: Any, *, runs: RunsReader, link_reads: dict[Any, Any], now: float) -> None:
+        self.runs, self.link_reads, self.now = runs, link_reads, now
         self.d, self.facts = d, facts
         self.names = red_names(d) | set((facts.get("key_runs") or {}).get(d.get("key")) or [])
         self.repo = facts.get("repo")
@@ -132,7 +132,7 @@ class FixCandidates:
 
     def landed_at(self, e: Any) -> Any:
         """When landed entry e landed: its commit's time when the entry names none (a file's `updated` moves on)."""
-        at = parse_time(e.get("landed_at") or e.get("updated") or e.get("created") or ts()).timestamp()
+        at = parse_time(e.get("landed_at") or e.get("updated") or e.get("created") or iso_at(self.now)).timestamp()
         known = (self.facts.get("landed_at") or {}).get(e["landed_sha"])
         return float(known) if not e.get("landed_at") and known is not None else at
 
@@ -169,11 +169,11 @@ class FixCandidates:
                 yield {"entry": None, "status": "landed", "sha": sha, "at": at, "via": "its fixer's LANDED"}
 
 
-def red_fix_candidates(d: dict[str, Any], facts: dict[str, Any], *, runs: RunsReader, link_reads: dict[Any, Any]) -> Iterator[dict[str, Any]]:
+def red_fix_candidates(d: dict[str, Any], facts: dict[str, Any], *, runs: RunsReader, link_reads: dict[Any, Any], now: float) -> Iterator[dict[str, Any]]:
     """Every fix that may be on its way for red data d, best first: the queue's changes naming one of its runs (the
     newest first), the `Fixes-Red:` commits landed on main since it opened (the newest first), then its own fixers'
     `LANDED <sha>` verdicts since it opened (the newest first). Unjudged: red_fix_of drops the ones set aside."""
-    yield from FixCandidates(d, facts, runs=runs, link_reads=link_reads).all()
+    yield from FixCandidates(d, facts, runs=runs, link_reads=link_reads, now=now).all()
 
 
 # ONE SET-ASIDE FIX HIDES NO OTHER (2026-11-13, Verify scrape recording #26, 784badc4406e.4): the queue entry of a refuted
@@ -215,14 +215,14 @@ def _counted_fix(fix: Any, facts: Any, d: Any, store: Any, *, looks: MainLooks) 
 
 
 def red_fix_of(it: Item, facts: dict[str, Any], store: ItemStore | None = None, *, runs: RunsReader, link_reads: dict[Any, Any],
-               looks: MainLooks) -> dict[str, Any] | None:
+               looks: MainLooks, now: float) -> dict[str, Any] | None:
     """The fix on its way for this red, or None: {entry, status, sha?, at?}. A refuted or unverified fix -- by sha or
     by content -- counts no more, and is never the reason a later fix is not seen. store: each candidate corrected by
     its change's store item first (red_fix_fresh). A landed fix is a commit on main (red_fix_on_main) that the red's
     failing run did not hold (fix_predates_red)."""
     d = it["data"]
     aside = red_set_aside(d, facts)
-    for candidate in red_fix_candidates(d, facts, runs=runs, link_reads=link_reads):
+    for candidate in red_fix_candidates(d, facts, runs=runs, link_reads=link_reads, now=now):
         fix = _counted_fix(candidate, facts, d, store, looks=looks)
         if fix and not (fix.get("sha") and red_fix_is_set_aside(fix["sha"], aside, facts)):
             return fix

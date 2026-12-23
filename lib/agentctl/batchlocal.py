@@ -33,7 +33,7 @@ def local_batch_check(repo: str, d: str, tree: str, base: str, tip: str, rng_bas
     for attempt in (1, 2):
         git(tree, "checkout", "-q", "--force", "--detach", tip)
         sbt_stop(tree)
-        wlog(d, f"checking {base[:10]}..{tip[:10]} (attempt {attempt}, fresh sbt server)")
+        wlog(d, f"checking {base[:10]}..{tip[:10]} (attempt {attempt}, fresh sbt server)", clock.time())
         with check_slot(repo, f"waiting batch {tip[:10]}", cls, machine=machine, inbox=inbox, leases=leases, clock=clock) as slot:
             rc, out = run_watched([hook, mode, f"{rng_base}..{tip}"], tree, slot.env(tool_env()),
                                   os.path.join(d, f"check-{tip[:10]}"), f"batch-check-{attempt}", sampler=slot.sample, leases=leases)
@@ -42,7 +42,7 @@ def local_batch_check(repo: str, d: str, tree: str, base: str, tip: str, rng_bas
         with open(os.path.join(d, "checks.log"), "a") as f:
             f.write(f"=== {iso_at(clock.time())} {base[:10]}..{tip[:10]} attempt {attempt} rc {rc}\n{out}\n")
         if rc is None or rc == 75 or STALL_SIGNAL.search(out or ""):
-            wlog(d, f"the check of {tip[:10]} STALLED (attempt {attempt})")
+            wlog(d, f"the check of {tip[:10]} STALLED (attempt {attempt})", clock.time())
             continue
         return rc == 0, out, False
     return False, out, True

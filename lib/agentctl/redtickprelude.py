@@ -28,7 +28,7 @@ def tick_prelude(store: Any, o_r: Any, repo: Any, snap: Any, t: Any, primary: An
     return acts, facts
 
 
-def tick_capacity(o_r: str, snap: Any, *, runs: RunsReader, rerunner: JobRerunner | None, inbox: InboxSink) -> list[str]:
+def tick_capacity(o_r: str, snap: Any, now: float, *, runs: RunsReader, rerunner: JobRerunner | None, inbox: InboxSink) -> list[str]:
     """THE JOBS NO RUNNER TOOK (runnercapacity.py): each rerun once, the owner told when it repeats; never a red."""
     return tick_stage("rerunning the jobs no runner took failed", lambda: capacity_pass(
-        o_r, snap, runs=runs, rerunner=rerunner or GhJobRerunner(), inbox=inbox) if snap else [], [])
+        o_r, snap, now, runs=runs, rerunner=rerunner or GhJobRerunner(), inbox=inbox) if snap else [], [])

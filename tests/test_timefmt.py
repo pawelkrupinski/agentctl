@@ -29,12 +29,11 @@ class RealModuleTest(unittest.TestCase):
     def test_a_patch_of_the_namespace_reaches_the_module(self):
         import sys
         mod = sys.modules["agentctl.timefmt"]
-        self.assertIs(mod.ts, A.ts)
         saved = A.now
         try:
             A.now = lambda: A.dt.datetime(2026, 1, 2, 3, 4, 5, tzinfo=A.dt.timezone.utc)
             self.assertIs(mod.now, A.now)
-            self.assertEqual(A.ts(), "2026-01-02T03:04:05Z")  # ts, in the module, calls the patched now
+            self.assertEqual(A.now().strftime("%Y-%m-%dT%H:%M:%SZ"), "2026-01-02T03:04:05Z")
         finally:
             A.now = saved
         self.assertIs(mod.now, saved)

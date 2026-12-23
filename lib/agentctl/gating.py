@@ -7,7 +7,6 @@ from contextlib import suppress
 from typing import Any, NamedTuple, Sequence, TypedDict
 from agentctl.statefile import note_failure, read_record, write_json
 from agentctl.clock import epoch_now
-from agentctl.timefmt import ts
 from agentctl.core import git, process_cache, remote
 from agentctl.repos import scan_repo_for
 from agentctl.workflows import workflow_triggers
@@ -100,7 +99,7 @@ def keep_registry(o_r: Any, rows: Any, main: Any) -> None:
     with suppress(OSError):
         kept = read_record(gating_checks_path()) or {}
         if kept.get(o_r, {}).get("rows") != rows:
-            kept[o_r] = {**kept.get(o_r, {}), "main": main, "rows": rows, "at": ts()}
+            kept[o_r] = {**kept.get(o_r, {}), "main": main, "rows": rows}
             write_json(gating_checks_path(), kept)
 
 

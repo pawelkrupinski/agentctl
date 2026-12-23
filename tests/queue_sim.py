@@ -1515,12 +1515,12 @@ class Sim:
                                 overlap_known=case_context().caches.overlap_known, policy_said=case_context().caches.policy_said,
                                 production=case_context().caches.production, runs=case_context().runs,
                                 tick_facts=case_context().caches.tick_facts, inbox=case_context().inbox, leases=self.leases):
-            A.wlog(self.d, f"tick {self.tick}: {x}")
+            A.wlog(self.d, f"tick {self.tick}: {x}", A.epoch_now())
         for x in A.tick_batch(self.repo, self.d, *on_clock(self.sim_clock), identity_known=case_context().caches.identity_known,
                               kept_known=case_context().caches.kept_known, missing_row_said=case_context().caches.missing_row_said,
                               overlap_known=case_context().caches.overlap_known, production=case_context().caches.production,
                               runs=case_context().runs, tick_facts=case_context().caches.tick_facts, inbox=case_context().inbox, leases=self.leases):
-            A.wlog(self.d, f"tick {self.tick}: {x}")
+            A.wlog(self.d, f"tick {self.tick}: {x}", A.epoch_now())
         if self.tick % 10 == 0:
             A.stats_pass(self.sim_clock, self.store, self.repo, self.d)
         for it in A.process_store(A.epoch_now).items("change"):  # what held each change, tick by tick (the overlap tests read it)
@@ -2177,7 +2177,7 @@ class SimEscalations:
     def trust_gap(self, path):
         return self.gap
 
-    def start(self, route, kind, condition, prompt, repo):
+    def start(self, route, kind, condition, prompt, repo, now):
         key = condition["data"]["key"]
         c = self.conditions[key]
         c["tries"] += 1
@@ -2197,7 +2197,7 @@ class SimEscalations:
         if x:
             x["alive"], x["over"] = False, True
 
-    def retire(self, worktree, why):
+    def retire(self, worktree, why, now):
         return ""  # the sim keeps no trees
 
 

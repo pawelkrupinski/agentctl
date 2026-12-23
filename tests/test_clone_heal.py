@@ -263,7 +263,7 @@ class RequeueLoopTest(unittest.TestCase):
         self.st = A.Store(path=os.path.join(self.d, "store.db"), clock=A.epoch_now)
         self.opened = []
         self.saved = A.wlog, A.open_condition
-        A.wlog = lambda d_, m: None
+        A.wlog = lambda d_, m, now: None
         # open_condition's own rule: no condition while its probe passes (nothing is wrong now)
         A.open_condition = lambda kind, text, probe, acts, **kw: None if probe.ok is A.Answer.YES else \
             self.opened.append((kind, text, probe, kw)) or {"key": kw.get("key")}

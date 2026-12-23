@@ -27,7 +27,7 @@ def block_target_units(st: Any, o_r: str, n: str, *, runs: RunsReader) -> tuple[
     name, units = None, []
     known = red_targets(st, o_r, n, create=False, runs=runs)
     try:
-        name, _r, units = red_run_units(o_r, n, runs=runs)
+        name, _r, units = red_run_units(o_r, n, runs=runs, now=st.clock())
     except (Exception, SystemExit):
         if not known:
             name, _r = resolve_run(o_r, n, runs=runs)

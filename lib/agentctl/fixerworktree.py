@@ -19,7 +19,7 @@ class DispatchTree:
     refusal: str
 
 
-def dispatch_worktree(repo: Any, u: Any, resume: Any, num: Any) -> DispatchTree:
+def dispatch_worktree(repo: Any, u: Any, resume: Any, num: Any, now: float) -> DispatchTree:
     """The worktree the fixer works in, or None (the refusal says why): a resumed one, else the previous fixer's with its
     unlanded commits (FIXER CONTINUITY, never a fresh start), else a fresh one."""
     cont = None if resume else previous_fixer_tree(u)
@@ -29,5 +29,5 @@ def dispatch_worktree(repo: Any, u: Any, resume: Any, num: Any) -> DispatchTree:
         return DispatchTree(cont["worktree"], cont, {"note": cont["note"]}, "")
     wt, why_not = fresh_worktree(repo, "red", num)
     if wt is None:
-        return DispatchTree(None, cont, resume, dispatch_log(u, f"NOT DISPATCHED: {why_not}"))
+        return DispatchTree(None, cont, resume, dispatch_log(u, f"NOT DISPATCHED: {why_not}", now))
     return DispatchTree(wt, cont, resume, "")

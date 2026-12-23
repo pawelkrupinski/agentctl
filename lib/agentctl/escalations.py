@@ -39,6 +39,9 @@ LEASE_TTL = 15 * 60  # s: renewed every sync cycle while the session works; a la
 OFFER_PRIORITY = 3
 
 
+LaunchOutcome = tuple[Optional[dict[str, Any]], str]  # a started session's {session, worktree, label} and how, or None and why not
+
+
 class EscalationLauncher(Protocol):
     """What the dispatcher needs from the world (escalationsession.py's SessionLauncher; the tests' fake)."""
 
@@ -53,13 +56,13 @@ class EscalationLauncher(Protocol):
     def trust_gap(self, path: str) -> Optional[str]: ...
 
     def start(self, route: EscalationRoute, kind: str, condition: dict[str, Any], prompt: str,
-              repo: str) -> tuple[Optional[dict[str, Any]], str]: ...
+              repo: str, now: float) -> LaunchOutcome: ...
 
     def session_over(self, session: str) -> Answer: ...
 
     def stop(self, session: str) -> None: ...
 
-    def retire(self, worktree: str, why: str) -> str: ...
+    def retire(self, worktree: str, why: str, now: float) -> str: ...
 
 
 def escalation_pass(store: Any, t: float, launcher: EscalationLauncher, *, inbox: InboxSink) -> list[str]:
@@ -178,7 +181,7 @@ def end_try(store: Any, t: float, launcher: EscalationLauncher, row: dict[str, A
     cid, kind, session = m["condition"], m["kind"], m.get("session")
     if session:
         launcher.stop(session)
-    retired = retire_note(launcher, m, f"{outcome}: {why}")
+    retired = retire_note(launcher, m, f"{outcome}: {why}", t)
     close_lease(store, row, f"{outcome}: {why}")
     item, frm = item_of(kind, cid), "working" if m.get("taken") else "dispatched"
     if outcome == "CLEARED":
@@ -192,9 +195,9 @@ def end_try(store: Any, t: float, launcher: EscalationLauncher, row: dict[str, A
             f"next not before {int(float((rec or {}).get('next_after') or t) - t) // 60} min{retired}")
 
 
-def retire_note(launcher: EscalationLauncher, m: dict[str, Any], ended: str) -> str:
+def retire_note(launcher: EscalationLauncher, m: dict[str, Any], ended: str, now: float) -> str:
     """Its tree is no one's now: the diff is archived, the tree and its branch go; `; <what it said>` or nothing."""
-    retired = launcher.retire(m["worktree"], ended) if m.get("worktree") else ""
+    retired = launcher.retire(m["worktree"], ended, now) if m.get("worktree") else ""
     return f"; {retired}" if retired else ""
 
 
@@ -372,7 +375,7 @@ def dispatch_one(store: Any, t: float, launcher: EscalationLauncher, off: dict[s
     if not took or "epoch" not in took:
         return f"escalation {kind} ({d.get('key')}): not taken ({took})"
     repo = launcher.repo_path(route.repo) or ""
-    session, why = launcher.start(route, kind, it, escalation_brief(store, route, kind, it, repo), repo)
+    session, why = launcher.start(route, kind, it, escalation_brief(store, route, kind, it, repo), repo, t)
     row = {"name": LEASE_PREFIX + kind, "holder": "taken", **took}
     if not session:
         return end_try(store, t, launcher, row, meta, "NOT STARTED", why)

@@ -85,7 +85,7 @@ def run_check_batch(module, script):
         "culprit_own_failure": lambda st, repo, d, e, base, out, now, **_: log.append(f"own {e['id']} {out!r} {now}") or script["own"],
         "queue_verdict": record("verdict", show=lambda st, d, e, kind, text, lines, rejected_by=None: (e["id"], kind, text, lines)),
         "ChangeRecords": lambda st, d: types.SimpleNamespace(save=lambda e, d=d: save(d, e)),
-        "wlog": record("wlog", show=lambda d, text: text),
+        "wlog": record("wlog", show=lambda d, text, now: text),
         "batch_fail": record("fail", show=lambda st, d, it, why, n=0: (why, n)),
         "red_prechecked": record("prechecked", show=lambda d, st, it, mem, tip, base, how, failed=None:
                                  ([e["id"] for e in mem], tip, base, how, failed)),

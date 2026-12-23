@@ -4,7 +4,7 @@
 import os
 import shutil
 from typing import Any, Literal, NamedTuple, Optional
-from agentctl.timefmt import ts
+from agentctl.timefmt import iso_at
 from agentctl.core import PROTECTED_BRANCHES, print_error, git, git_ok, remote
 from agentctl.paths import state_root
 from agentctl.deletions import log_deletion
@@ -68,24 +68,24 @@ def copy_untracked(wt: str, dest: str, names: list[str]) -> None:
         shutil.copy2(os.path.join(wt, name), os.path.join(dest, "untracked", name))
 
 
-def remove_tree(wt: str, state: TreeState, why: str) -> Optional[str]:
+def remove_tree(wt: str, state: TreeState, why: str, now: float) -> Optional[str]:
     """Remove wt and delete its branch (the deletions logged); git's refusal, else None."""
     r = git(state.root, "worktree", "remove", "--force", wt, check=False)
     if r.returncode:
         return str(r.stderr).strip()[:160]
-    log_deletion("worktree", os.path.basename(state.root), wt, state.head, f"retired: {why}")
+    log_deletion("worktree", os.path.basename(state.root), wt, state.head, f"retired: {why}", now)
     if state.branch not in PROTECTED_BRANCHES and git(state.root, "update-ref", "-d", f"refs/heads/{state.branch}", state.head, check=False).returncode == 0:
-        log_deletion("branch", os.path.basename(state.root), state.branch, state.head, f"retired: {why}")
+        log_deletion("branch", os.path.basename(state.root), state.branch, state.head, f"retired: {why}", now)
     return None
 
 
-def retire_worktree(wt: str, why: str) -> str:
+def retire_worktree(wt: str, why: str, now: float) -> str:
     """A stopped fixer's worktree: archived under <state>/fixer-archive when it holds uncommitted work or unmerged commits,
     then removed with its branch. One line saying what; a tree that cannot be archived or removed is kept."""
     state = read_tree(wt) if os.path.isdir(wt) else None
     if state is None:
         return f"worktree {wt} not retired: not a linked checkout (or already gone)"
-    dest = os.path.join(state_root("fixer-archive"), archive_name(wt, ts()))
+    dest = os.path.join(state_root("fixer-archive"), archive_name(wt, iso_at(now)))
     archived = ""
     if state.status.strip() or state.unmerged:
         try:
@@ -93,17 +93,17 @@ def retire_worktree(wt: str, why: str) -> str:
         except OSError as e:
             return f"worktree {wt} kept: archive failed ({e})"
         archived = f"; archived to {dest}"
-    refused = remove_tree(wt, state, why)
+    refused = remove_tree(wt, state, why, now)
     return f"worktree {wt} kept: git worktree remove refused: {refused}{archived}" if refused else f"worktree {wt} removed{archived}"
 
 
-def end_fixer_tree(wt: str, gave_up: bool, why: str) -> None:
+def end_fixer_tree(wt: str, gave_up: bool, why: str, now: float) -> None:
     """A red fixer ended. When it gave up or was stopped its tree is archived and removed with its branch -- unless it holds
     commits not on main, where the next fixer of the red continues (FIXER CONTINUITY); a tree left is agentctl's litter,
     never a fixer or owner."""
     state = read_tree(wt) if gave_up and os.path.isdir(wt) else None
     if retirable(state):
-        retire_worktree(wt, why)
+        retire_worktree(wt, why, now)
     mark_internal(wt)  # a removed tree's tag is pruned by maintain
 
 

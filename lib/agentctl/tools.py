@@ -8,7 +8,7 @@ import subprocess
 import sys
 from typing import Any
 from agentctl.procrunner import process_runner
-from agentctl.timefmt import ts
+from agentctl.timefmt import iso_at
 from agentctl.storeknobs import knob_store_token
 from agentctl.redknobs import knob_red_fixer
 from agentctl.core import HOME, print_error
@@ -145,16 +145,17 @@ def edited_state(text: str, specs: list[tuple[str, bool]], stamp: str) -> str:
     return re.sub(r"^updated:.*$", f"updated: {stamp}", text, count=1, flags=re.M)
 
 
-def cmd_state(a: argparse.Namespace) -> int:
+def cmd_state(a: argparse.Namespace, now: float) -> int:
+    stamp = iso_at(now)
     path = os.path.join(scratch(), f"state-{a.topic}.md")
     if not os.path.exists(path):
         with open(path, "w") as f:
-            f.write(TEMPLATE.format(topic=a.topic, ts=ts()))
+            f.write(TEMPLATE.format(topic=a.topic, ts=stamp))
         print_error(f"created {path}")
     text = open(path).read()
     specs = [(s, False) for s in a.set or []] + [(s, True) for s in a.add or []]
     if specs:
-        text = edited_state(text, specs, ts())
+        text = edited_state(text, specs, stamp)
         with open(path, "w") as f:
             f.write(text)
     print(f"# {path}")

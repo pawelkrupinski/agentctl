@@ -63,7 +63,7 @@ class ClassifyTest(unittest.TestCase):
         self.assertFalse(A.sigs_no_verdict([{"job": JOB, "kind": "capacity"}, {"job": "t", "kind": "test"}]))
         self.assertFalse(A.sigs_no_verdict([]))
         units = A.red_units(O_R, WF, {"number": 9}, [], [{"job": JOB, "kind": "capacity", "line": NO_RUNNER, "sig": "x"},
-                                                       {"job": "t", "kind": "test", "line": "boom", "sig": "y"}], False)
+                                                       {"job": "t", "kind": "test", "line": "boom", "sig": "y"}], False, now=A.epoch_now())
         self.assertEqual([u["job"] for u in units], ["t"])
 
 
@@ -122,7 +122,7 @@ class PassTest(unittest.TestCase):
         A.save_run_sigs(O_R, {"databaseId": rid, "number": rid, "headSha": "a" * 40}, WF, [(JOB, "capacity", NO_RUNNER)])
 
     def run_pass(self, snap):
-        return A.capacity_pass(O_R, snap, runs=FakeRuns(), rerunner=self.rerunner, inbox=self.inbox)
+        return A.capacity_pass(O_R, snap, runs=FakeRuns(), rerunner=self.rerunner, inbox=self.inbox, now=A.epoch_now())
 
     def test_a_capacity_lost_run_has_only_its_lost_job_rerun_once_however_often_it_is_read(self):
         self.lost(50)

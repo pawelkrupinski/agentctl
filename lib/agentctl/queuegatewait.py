@@ -27,7 +27,7 @@ class GateWait:
         """(joined, tools_only_known_red): joined to `waiting` behind the red, or cleared to push."""
         repo, st, runs, e = self.repo, self.st, self.runs, self.e
         commits = waiting_commits(self.tree, base, head)
-        reds = gate_reds(repo, runs=runs, missing_row_said=self.missing_row_said) if waiting_supported(repo) else set()
+        reds = gate_reds(repo, runs=runs, missing_row_said=self.missing_row_said, now=st.clock()) if waiting_supported(repo) else set()
         # a gate red's fix failing only as main fails lands: no wait
         landing = may_land_on_red(facts_for(reds, st, self.tick_facts), e, repo, commits, st, runs=runs, production=self.production, inbox=self.inbox)
         known = e.get("known_red")

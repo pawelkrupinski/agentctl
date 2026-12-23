@@ -30,7 +30,7 @@ class OrphanPass:
     def __init__(self, store: Any, repo: str, dry_run: bool, now_: float, *, inbox: InboxSink) -> None:
         self.inbox = inbox
         self.store, self.repo, self.dry_run, self.now = store, repo, dry_run, now_
-        self.ledger = OrphanLedger(superseded_duty(repo, store, dry_run, inbox=inbox) + park_duty(repo, store, dry_run, now_, inbox=inbox))
+        self.ledger = OrphanLedger(superseded_duty(repo, store, dry_run, inbox=inbox) + park_duty(repo, store, dry_run, now_, inbox=inbox), now_)
         self.lands = land_entries_once()  # one inbox read for the whole pass
         follow_up = OrphanFollowUp(store, repo, self.ledger, self.lands, inbox=inbox)
         self.action = OrphanAct(store, repo, self.ledger, self.lands, follow_up, inbox=inbox)
@@ -50,7 +50,7 @@ class OrphanPass:
             name = os.path.basename(wt)
             self.ledger.did.append(f"orphan {name}: not submitted ({why})" if self.dry_run else
                             f"orphan {name}: not submitted ({why}); "
-                            f"{blame_drop_revert_worktree(self.repo, wt, None, why, self.store)}")
+                            f"{blame_drop_revert_worktree(self.repo, wt, None, why, self.store, self.ledger.now)}")
         for wt, commits, key, verdict in cands:
             self._orphan(Orphan(wt, commits, key, verdict, self.ledger.record(key, wt)))
         if not self.dry_run:

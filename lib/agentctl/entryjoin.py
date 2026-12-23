@@ -37,5 +37,5 @@ def queue_join(st: ItemStore, repo: str, d: str, e: dict[str, Any], tree: str, h
     line = note_waiting(st, d, os.path.join(d, f"check-{e['id']}"), head, e["id"]) + (f": {why}" if why else "")
     # policy: red-gate
     set_change(st, d, e, "waiting", cause="gate-red", event=change_event(e, line, code=None, final=False), decided=iso_at(st.clock()))
-    wlog(d, f"{e['id']}: {line}")
+    wlog(d, f"{e['id']}: {line}", st.clock())
     return 0

@@ -50,7 +50,7 @@ class DryRun:
         repo = self.repo
         if not REDGATE.search(out) and knob_baseline() != "0":
             main_at = git(repo, "rev-parse", f"{remote()}/main", check=False).stdout.strip()
-            new, known = judge_against_baseline(repo, self.hook, self.head, out, self.log_path, self.run_baseline)
+            new, known = judge_against_baseline(repo, self.hook, self.head, out, self.log_path, self.run_baseline, self.clock.time())
             if isinstance(known, str):  # landbaseline.NETWORK_SHAPED: no verdict on either run
                 return network_requeue(repo, self.head, out, self.log_path, self.clock, self.store, self.a, fix_replay_proofs=self.fix_replay_proofs,
                                    missing_row_said=self.missing_row_said, never_green_at=self.never_green_at, retired=self.retired,

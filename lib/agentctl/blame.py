@@ -76,7 +76,7 @@ def _blame_confirmed(store: ItemStore, it: Item, b: dict[str, Any], k: int, t: f
             f"({', '.join(c[:10] for c in g['commits'][:5])}, {g.get('subject') or ''!s:.80}), {text}: its parent "
             f"{b['parent'][:10]} passes the same check, its end fails ({b['evidence'][:200]})")
     inbox.write("red", line, [line], [], 0)
-    red_dispatch_log(d, line)
+    red_dispatch_log(d, line, t)
     red_offer(store, it, line, data={"blame": b}, quiet=True)
     return [line]
 
@@ -96,7 +96,7 @@ def blame_finish(store: ItemStore, it: Item, b: dict[str, Any], why: str | None,
             return _blame_confirmed(store, it, b, k, t, inbox=inbox)
     b = dict(b, state="undetermined", why=why, decided_at=t)
     line = f"RED BLAME: {red_what(d)}: no culprit determined ({why}): the normal fixer flow"
-    red_dispatch_log(d, line)
+    red_dispatch_log(d, line, t)
     red_offer(store, it, line, data={"blame": b}, quiet=True)
     return [line]
 
@@ -186,7 +186,7 @@ def _blame_probe_line(store: ItemStore, it: Item, repo: str, o_r: str, b: dict[s
     store.update_item("red", it["id"], it["version"], {"blame": b})
     line = (f"RED BLAME: {red_what(d)}: probing {blame_boundary(b, i)[:10]} (boundary {i} of {len(b['groups'])}, "
             f"{b['kind']}) on CI")
-    red_dispatch_log(d, line)
+    red_dispatch_log(d, line, t)
     return [line]
 
 

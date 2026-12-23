@@ -3,7 +3,7 @@
 
 from typing import Any, Callable
 from agentctl.statefile import read_record, write_json
-from agentctl.timefmt import ts
+from agentctl.timefmt import iso_at
 from agentctl.fixerrecords import fixer_session_path, record_session_is
 from agentctl.ports import RunsReader
 from agentctl.redrecord import lease_is_live, red_lease
@@ -12,7 +12,7 @@ from agentctl.redtargets import red_targets
 from agentctl.redclaimprogress import red_joined_progress
 
 
-def bind_fixer_session(sid: str | None, record: str | None) -> str | None:
+def bind_fixer_session(sid: str | None, record: str | None, now: float) -> str | None:
     """The session -> fixer record binding (reds/sessions/<session id>.json): written by the wrapper once `claude
     agents` names its session, and by the fixer's own first command (`red claim N --fixer <record>`, in its prompt).
     Refused (None) for a record that ended or names another session."""
@@ -21,7 +21,7 @@ def bind_fixer_session(sid: str | None, record: str | None) -> str | None:
     rec = read_record(record)
     if not rec or rec.get("ended") or not record_session_is(rec, sid, unset=True):
         return None
-    write_json(fixer_session_path(sid), {"record": record, "at": ts()})
+    write_json(fixer_session_path(sid), {"record": record, "at": iso_at(now)})
     return record
 
 

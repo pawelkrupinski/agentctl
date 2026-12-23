@@ -35,13 +35,13 @@ class RemoteBranchSweep:
         elif self.dry:
             out.append(f"  would delete remote branch {b} {sha[:10]}: {why}")
         else:
-            self.delete_remote(b, sha, why)
+            self.delete_remote(b, sha, why, self.now_)
 
-    def delete_remote(self, b: str, sha: str, why: str) -> None:
+    def delete_remote(self, b: str, sha: str, why: str, now: float) -> None:
         try:
             self.o_r = self.o_r or slug(self.repo)
             delete_remote_branch(self.repo, self.o_r, b, sha)
-            log_deletion("remote-branch", self.o_r, b, sha, f"sweep: {why}")
+            log_deletion("remote-branch", self.o_r, b, sha, f"sweep: {why}", now)
             self.out.append(f"  deleted remote branch {b} {sha[:10]}: {why}")
         except Exception as e:
             self.out.append(f"  remote branch {b} not deleted: {e}")

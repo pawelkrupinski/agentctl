@@ -1,16 +1,17 @@
 # agentctl, part `owned`: owned long-running modes.
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
+import contextlib
 import glob
 import os
 import re
 import signal
 import sys
-from typing import Any, Iterator
+from typing import Any, Generator, Iterator
 from agentctl.statefile import read_record, unlink_file, write_json
 from agentctl.selfcode import code_version
 from agentctl.filelock import FileLock, lock_held
-from agentctl.timefmt import ts
+from agentctl.timefmt import iso_at
 from agentctl.fixerknobs import knob_owners_dir
 from agentctl.procs import Terminated, process_start, safe_cwd
 from agentctl.paths import state_root
@@ -46,7 +47,7 @@ class Owned:
         """Whether a live process holds this instance (its lock is held)."""
         return lock_held(self.lockpath)
 
-    def acquire(self) -> bool:
+    def acquire(self, now: float) -> bool:
         lock = FileLock(self.lockpath)
         if not lock.try_acquire():
             self.holder = read_record(self.record) or {}
@@ -55,7 +56,7 @@ class Owned:
         prev = read_record(self.record)
         if prev and prev.get("pid") == os.getpid():  # our own re-exec on new code: still the same start
             self.started = prev.get("started")
-        self.started = self.started or ts()
+        self.started = self.started or iso_at(now)
         self._signals()  # before the record shows: whoever reads it may signal us at once (a verdict, never a bare death)
         self._write()
         return True
@@ -93,14 +94,15 @@ class Owned:
         self.lock.release()
         self.lock = None
 
-    def __enter__(self):
-        if not self.acquire():
+    @contextlib.contextmanager
+    def hold(self, now: float) -> Generator["Owned", None, None]:
+        """Own the instance for the block, released after it; Held when a live process holds it."""
+        if not self.acquire(now):
             raise Held(self.holder or {})
-        return self
-
-    def __exit__(self, *exc: object) -> bool:
-        self.release()
-        return False
+        try:
+            yield self
+        finally:
+            self.release()
 
 
 def owner_records() -> list[dict[str, Any]]:

@@ -302,7 +302,7 @@ class BatchRetryTest(unittest.TestCase):
         saved = A.open_condition, A.wlog
         opened = []
         A.open_condition = lambda kind, text, probe, acts, **kw: opened.append((kind, text, acts)) or {"key": kw.get("key")}
-        A.wlog = lambda d_, m: None
+        A.wlog = lambda d_, m, now: None
         try:
             it = A.new_batch(st, d, "pushing")
             for _ in range(2):
@@ -341,7 +341,7 @@ class RequeueTest(unittest.TestCase):
         e = {"id": "e1", "seq": 1, "status": "checking", "worktree": "/w"}
         A.write_json(os.path.join(d, "entries", "e1.json"), e)
         saved_wlog = A.wlog
-        A.wlog = lambda d_, m: None
+        A.wlog = lambda d_, m, now: None
         try:
             waits = []
             for _ in range(4):

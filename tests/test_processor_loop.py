@@ -53,7 +53,7 @@ def run(script):
         def __repr__(self):
             return "OWN"
 
-        def acquire(self):
+        def acquire(self, now):
             log.append("own acquire")
             return script.get("owned", True)
 

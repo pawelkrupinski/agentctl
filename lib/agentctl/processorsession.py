@@ -29,7 +29,7 @@ def processor_session(repo: str, clock: TimeSource, once: bool, service: bool) -
     processor owns it."""
     d, _c, _wt = waiting_state(repo)
     own = processor_owned(d, repo)
-    if not own.acquire():
+    if not own.acquire(clock.time()):
         yield None
         return
     argv = ["waiting", "run", "--repo", repo] + (["--once"] if once else []) + (["--service"] if service else [])

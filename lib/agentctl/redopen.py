@@ -95,6 +95,7 @@ def red_attach(store: RedStore, workflow: str, run: Run | int | str | None, auth
     """WATCH RED (the landed watch): the run's failures opened or attached, its author offered first. run: the run (a
     dict), or its number."""
     o_r = o_r or SHORT["movies"]
+    now = store.clock()
     if isinstance(run, dict):
         row: Run = run
     else:
@@ -102,14 +103,14 @@ def red_attach(store: RedStore, workflow: str, run: Run | int | str | None, auth
         if resolved is None:
             return []
         row = resolved
-    sigs: list[Any] = attempt(lambda: run_sigs(o_r, row, workflow), [], catch=(Exception, SystemExit))
+    sigs: list[Any] = attempt(lambda: run_sigs(o_r, row, workflow, now), [], catch=(Exception, SystemExit))
     if sigs_no_verdict(sigs):
         return []  # an incomplete run: no verdict, no red to open
     gate = workflow in {g for g, _ in red_gate_flows(o_r)}
-    obs = red_obs_for(o_r, red_obs_of_units(red_units(o_r, workflow, row, [row], sigs, gate)))
+    obs = red_obs_for(o_r, red_obs_of_units(red_units(o_r, workflow, row, [row], sigs, gate, now=now)))
     active, out = red_active(store), []
     for key, ob in obs.items():
-        it = active.get(key) or red_open(store, ob, None, store.clock(), o_r)
+        it = active.get(key) or red_open(store, ob, None, now, o_r)
         out.append(stamp_author(store, red_attach_obs(store, it, ob), author, row))
     return out
 

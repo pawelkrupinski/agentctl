@@ -50,7 +50,7 @@ class OneQueueBase(Base):
 
     def entry(self, eid, wt, head, status="waiting", seq=1):
         e = {"id": eid, "seq": seq, "status": status, "worktree": wt, "head": head, "commits": [head],
-             "created": A.ts()}
+             "created": A.iso_at(A.epoch_now())}
         A.save_entry(self.d, e, 1000.0) if self.OUTBOX else put_change(A.CurrentStore(A.process_store, A.epoch_now), self.d, e)
         return e
 

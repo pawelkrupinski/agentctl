@@ -400,7 +400,7 @@ class BlameStepTest(unittest.TestCase):
         case.fake("blame_boundary", lambda rng, b_, i: "c" * 12 + str(i))
         case.fake("blame_probe_start", lambda rng, repo, o_r, d_, b_, i: {"boundary": i, "pid": 9})
         case.fake("red_what", lambda rng, d_: "RED w")
-        case.fake("dispatch_log", lambda rng, ctx, line: None)
+        case.fake("dispatch_log", lambda rng, ctx, line, now: None)
         return (Probe(case, "store"), it, "/repo", "o/r", r.choice([NOW, NOW + 1]))
 
     def test_blame_step(self):

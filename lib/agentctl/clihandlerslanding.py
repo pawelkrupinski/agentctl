@@ -24,4 +24,4 @@ def landing_handlers(clock: Clock, store: Any, *, runs: CiRuns, code_restart: di
                                                    inbox=inbox, record=local_precheck_recorder(clock.sleep), leases=leases), store),
             "ci-why": with_store(partial(cmd_ci_why, runs=runs, clock=clock, retired=retired, missing_row_said=missing_row_said,
                                          never_green_at=never_green_at), store),
-            "wait": lambda a: cmd_wait(a, code_restart, inbox=inbox)}
+            "wait": lambda a: cmd_wait(a, code_restart, clock=clock.time, inbox=inbox)}

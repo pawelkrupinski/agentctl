@@ -21,7 +21,7 @@ SCANNED = [os.path.join(ROOT_DIR, "lib", "agentctl"), os.path.join(ROOT_DIR, "de
 # that fakes the time by wiring the clock, or an owned-state object, pins each one today).
 ROOTS = {
     ("lib/agentctl/clock.py", "epoch_now"): "the definition: the process's clock read",
-    ("lib/agentctl/timefmt.py", "now"): "the ambient stamp ts()/now(), read by ~120 call sites that stamp record texts",
+    ("lib/agentctl/timefmt.py", "now"): "the process clock as a datetime: the one default of treereview.measure_decisions (ts() is gone: every stamp takes its unit's `now`)",
     ("lib/agentctl/gating.py", "read_registry_api"): "the module-level registry cache's TTL (_gating_rows): an owned-state lane moves the cache, then the clock goes in",
     ("lib/agentctl/gating.py", "api_workflow_names"): "same cache (_gating_rows)",
 }
@@ -92,11 +92,9 @@ WALL_ROOTS = {
     ("lib/agentctl/watchdogkick.py", "kick_processor"): "a bounded real wait",
     ("lib/agentctl/worktreefree.py", "free_worktree"): "a bounded real wait",
 }
-# DOMAIN stamps that still read the wall because no clock reaches them yet (each a follow-up lane: the row goes when its
-# callers pass `now`). Listed apart from WALL_ROOTS so the real-world list stays honest; it only shrinks.
-WALL_PENDING = {
-    ("lib/agentctl/runsigs.py", "run_sigs"): "the unread-log backoff's `t` when no `now_` is passed: 6 red readers (gateexplain, redepisode, redopen, redrununits, runnercapacity, runsigs) hold no clock",
-}
+# DOMAIN stamps that still read the wall because no clock reaches them yet: none (2026-12-23: run_sigs, the last, takes
+# `now` from its callers). Listed apart from WALL_ROOTS so a new one is a visible row with its follow-up, never a reason.
+WALL_PENDING: dict[tuple[str, str], str] = {}
 
 
 def ambient_reads(roots: dict[tuple[str, str], str], scanned: list[str] = SCANNED, base: str = ROOT_DIR,

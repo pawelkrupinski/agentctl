@@ -91,7 +91,7 @@ class LaptopRoleTest(unittest.TestCase):
         self.on(MBP)
         u = {"workflow": "Main Pipeline", "run": {"number": 1053, "databaseId": 1}, "job": "build-and-test",
              "key": "0c8eea91b712", "repo": "pawelkrupinski/core"}
-        ok, msg = A.red_dispatch("pawelkrupinski/core", None, u, store=self.st, inbox=case_context().inbox)
+        ok, msg = A.red_dispatch("pawelkrupinski/core", None, u, store=self.st, inbox=case_context().inbox, now=A.epoch_now())
         self.assertFalse(ok)
         self.assertIn("NOT DISPATCHED: laptop role held by Pawes-MacBook-Pro-2", msg)
         ran = []

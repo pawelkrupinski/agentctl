@@ -3,7 +3,7 @@
 
 from typing import Any, Callable
 from agentctl.statefile import read_record, write_json
-from agentctl.timefmt import ts
+from agentctl.timefmt import iso_at
 from agentctl.core import git, print_error, remote
 from agentctl.networksignatures import network_failure
 from agentctl.paths import reds_dir
@@ -21,7 +21,7 @@ from agentctl.localbaselineout import write_baseline_out
 NETWORK_SHAPED = "network-shaped"
 
 
-def baseline_failures(repo: str, hook: str, head: str, log_path: str, run_baseline: Callable[..., Any]) -> dict[str, set[str]] | str | None:
+def baseline_failures(repo: str, hook: str, head: str, log_path: str, run_baseline: Callable[..., Any], now: float) -> dict[str, set[str]] | str | None:
     """The change's checks run on plain origin/main's tree: {check: lines} failing there (cached per main tree and
     change paths), or None when it could not be run. run_baseline: landbaselinerun.run_on_baseline_tree, its slot's
     machine and inbox bound."""
@@ -49,19 +49,19 @@ def baseline_failures(repo: str, hook: str, head: str, log_path: str, run_baseli
         return NETWORK_SHAPED
     write_baseline_out(main, out)
     fails = check_failures(out) if rc else {}
-    write_json(cache, {"main": main, "at": ts(), "fails": {k: sorted(v) for k, v in fails.items()},
+    write_json(cache, {"main": main, "at": iso_at(now), "fails": {k: sorted(v) for k, v in fails.items()},
                        "passes": sorted(check_passes(out))})
-    note_local_red(main, fails, check_passes(out))
+    note_local_red(main, fails, check_passes(out), now)
     return fails
 
 
-def judge_against_baseline(repo: str, hook: str, head: str, out: str, log_path: str, run_baseline: Callable[..., Any]) -> tuple[dict[str, set[str]] | None, dict[str, set[str]] | str]:
+def judge_against_baseline(repo: str, hook: str, head: str, out: str, log_path: str, run_baseline: Callable[..., Any], now: float) -> tuple[dict[str, set[str]] | None, dict[str, set[str]] | str]:
     """(new failures, known): the change's failures that plain origin/main does not share, and those it does.
     known is NETWORK_SHAPED when both runs failed with a network signature (infra: no verdict on either)."""
     mine = check_failures(out)
     if not mine:
         return None, {}
-    base = baseline_failures(repo, hook, head, log_path, run_baseline)
+    base = baseline_failures(repo, hook, head, log_path, run_baseline, now)
     if isinstance(base, str):  # NETWORK_SHAPED, the only sentinel baseline_failures answers
         return None, (NETWORK_SHAPED if network_failure(out) else {})
     if base is None:

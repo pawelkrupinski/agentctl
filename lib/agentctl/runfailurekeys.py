@@ -4,7 +4,6 @@
 import os
 from typing import Any
 from agentctl.statefile import read_record, write_json
-from agentctl.timefmt import ts
 from agentctl.paths import reds_dir
 from agentctl.joblog import fetch_failed_log
 from agentctl.hookoutput import test_keys
@@ -18,5 +17,5 @@ def run_failure_keys(o_r: str, run_id: Any) -> set[str]:
         return set(rec.get("keys") or [])
     keys = set(test_keys(fetch_failed_log(o_r, run_id).splitlines()))
     os.makedirs(os.path.dirname(cache), exist_ok=True)
-    write_json(cache, {"run": run_id, "at": ts(), "keys": sorted(keys)})
+    write_json(cache, {"run": run_id, "keys": sorted(keys)})
     return keys

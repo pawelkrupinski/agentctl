@@ -44,7 +44,7 @@ class RetireWorktreeTest(unittest.TestCase):
         sh(self.wt, "git", "commit", "-qm", "work")
         self.write(self.wt, "a.txt", "one\nedited\n")
         self.write(self.wt, "new.txt", "untracked\n")
-        line = A.retire_worktree(self.wt, "CLEARED: its condition closed")
+        line = A.retire_worktree(self.wt, "CLEARED: its condition closed", now=A.epoch_now())
         self.assertFalse(os.path.exists(self.wt), line)
         self.assertNotIn("esc-1", sh(self.repo, "git", "branch", "--list"))
         [dest] = [os.path.join(self.archive, d) for d in os.listdir(self.archive)]
@@ -55,7 +55,7 @@ class RetireWorktreeTest(unittest.TestCase):
         self.assertIn(dest, line)
 
     def test_a_clean_merged_tree_is_removed_without_an_archive(self):
-        line = A.retire_worktree(self.wt, "CLEARED")
+        line = A.retire_worktree(self.wt, "CLEARED", now=A.epoch_now())
         self.assertFalse(os.path.exists(self.wt), line)
         self.assertFalse(os.path.exists(self.archive))
         self.assertNotIn("esc-1", sh(self.repo, "git", "branch", "--list"))
@@ -64,7 +64,7 @@ class RetireWorktreeTest(unittest.TestCase):
         self.write(self.wt, "new.txt", "untracked\n")
         os.makedirs(os.path.dirname(self.archive))
         self.write(os.path.dirname(self.archive), "fixer-archive", "a file where the archive dir goes\n")
-        line = A.retire_worktree(self.wt, "CLEARED")
+        line = A.retire_worktree(self.wt, "CLEARED", now=A.epoch_now())
         self.assertTrue(os.path.exists(os.path.join(self.wt, "new.txt")), line)
         self.assertIn("esc-1", sh(self.repo, "git", "branch", "--list"))
         self.assertIn("kept", line)

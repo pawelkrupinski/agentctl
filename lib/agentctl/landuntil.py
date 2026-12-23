@@ -26,7 +26,7 @@ def decided_while_away(repo: Any, main_ref: Any, head: Any, it: Any, store: Any)
     return 1
 
 
-def enqueue_until_done(repo: Any, main_ref: Any, a: Any, enqueue_change: Callable[[], Any]) -> Any:
+def enqueue_until_done(repo: Any, main_ref: Any, a: Any, enqueue_change: Callable[[], Any], now: float) -> Any:
     """(None, rc) when the change needs no queue entry or none could be made (`enqueue_change`: queueenter.enqueue over
     this land's arguments), else (its new entry's id, None)."""
     git(repo, "fetch", "--quiet", remote(), "main", check=False)
@@ -34,7 +34,7 @@ def enqueue_until_done(repo: Any, main_ref: Any, a: Any, enqueue_change: Callabl
     # nothing of its own left; unknown (git cannot compare) is no proof of that: the change is queued, the queue judges
     if state.landed and git_ok(repo, "rev-parse", "--verify", "-q", main_ref):
         # nothing of its own left to land (it reached main another way, or there never was a commit)
-        return None, until_done_finish(repo, "-", git(repo, "rev-parse", main_ref).strip(), a)
+        return None, until_done_finish(repo, "-", git(repo, "rev-parse", main_ref).strip(), a, now)
     a.until_done = True
     rc = enqueue_change()
     eid = getattr(a, "queued_id", None)
@@ -44,7 +44,7 @@ def enqueue_until_done(repo: Any, main_ref: Any, a: Any, enqueue_change: Callabl
     return eid, None
 
 
-def until_done_entry(repo: Any, main_ref: Any, a: Any, store: Any, head: Any, it: Any, enqueue_change: Callable[[], Any]) -> Any:
+def until_done_entry(repo: Any, main_ref: Any, a: Any, store: Any, head: Any, it: Any, enqueue_change: Callable[[], Any], now: float) -> Any:
     """The queue entry `land --until-done` waits on: (its id, None), or (None, rc) when land is decided here."""
     if it and it["state"] == "landed":
         return it["id"], None
@@ -53,7 +53,7 @@ def until_done_entry(repo: Any, main_ref: Any, a: Any, store: Any, head: Any, it
     if it and not machine_state("change", it["state"]).terminal:
         print(f"RESUMING {it['id']} ({head[:10]}, {it['state']}): waiting for its verdict", flush=True)
         return it["id"], None
-    return enqueue_until_done(repo, main_ref, a, enqueue_change)
+    return enqueue_until_done(repo, main_ref, a, enqueue_change, now)
 
 
 def until_done_verdict(repo: Any, a: Any, clock: Any, store: Any, eid: Any, it: Any, t0: float, bound: float) -> Any:
@@ -62,7 +62,7 @@ def until_done_verdict(repo: Any, a: Any, clock: Any, store: Any, eid: Any, it: 
     if state == "landed":
         sha = data.get("landed_sha") or landed_sha_of(eid, data)
         print(f"LANDED {sha} (queued {eid})", flush=True)
-        return until_done_finish(repo, eid, sha, a, (it if it and it["id"] == eid else None)
+        return until_done_finish(repo, eid, sha, a, clock.time(), (it if it and it["id"] == eid else None)
                                  or store.item("change", eid))
     if change_decided(state):
         why = str(data.get("why") or f"{eid} {state}")
@@ -81,7 +81,7 @@ def land_until_done(repo: Any, main_ref: Any, a: Any, clock: Any, store: Any, en
     bound = a.deadline if a.deadline is not None else knob_until_done_deadline()
     head = git(repo, "rev-parse", "HEAD").strip()
     it = own_change_item(repo, head, store)
-    eid, rc = until_done_entry(repo, main_ref, a, store, head, it, enqueue_change)
+    eid, rc = until_done_entry(repo, main_ref, a, store, head, it, enqueue_change, t0)
     if rc is not None:
         return rc
     return until_done_verdict(repo, a, clock, store, eid, it, t0, bound)

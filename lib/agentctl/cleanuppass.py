@@ -5,6 +5,7 @@ import os
 import sys
 from typing import Any
 from agentctl.clock import stopwatch
+from agentctl.ports import TimeSource
 from agentctl.tickknobs import knob_cleanup_remove_reserve
 from agentctl.core import REPOS, git, print_error, remote
 from agentctl.procs import process_cwds
@@ -15,8 +16,8 @@ from agentctl.cleanupmeasure import sweep_measure_branches
 from agentctl.treereview import delete_removed_branch, remove_planned_worktree
 
 
-def cmd_cleanup(a: Any) -> int:
-    return CleanupPass(a).run()
+def cmd_cleanup(a: Any, clock: TimeSource) -> int:
+    return CleanupPass(a, clock).run()
 
 
 class CleanupPass:
@@ -24,8 +25,8 @@ class CleanupPass:
     measure branches deleted; dry unless executed. Its state: the exit code, each repo's time, what the deadline left,
     and a stalled remote (one wait, not one per repo)."""
 
-    def __init__(self, a: Any) -> None:
-        self.a = a
+    def __init__(self, a: Any, clock: TimeSource) -> None:
+        self.a, self.clock = a, clock
         self.dry = a.dry_run or (sys.stdin.isatty() and not a.execute)
         self.watch = stopwatch(getattr(a, "deadline", None))
         self.reserve = knob_cleanup_remove_reserve()
@@ -70,7 +71,7 @@ class CleanupPass:
     def _remote(self, repo: str, name: str) -> None:
         """The repo's finished measure branches on the forge (unless --no-remote)."""
         if not self.a.no_remote:
-            self.rc = sweep_measure_branches(repo, name, self.dry, self.a.verbose) or self.rc
+            self.rc = sweep_measure_branches(repo, name, self.dry, self.a.verbose, self.clock.time()) or self.rc
 
     def _fetched_main(self, repo: str, name: str) -> str | None:
         """origin/main after the fetch (unless --no-fetch); None, told, when it failed: the repo is skipped."""
@@ -95,10 +96,10 @@ class CleanupPass:
         print(f"  {'would delete' if self.dry else 'delete'} {label}: {why}")
         if self.dry:
             return
-        removed, refused = remove_planned_worktree(repo, name, main, path, sha, why)
+        removed, refused = remove_planned_worktree(repo, name, main, path, sha, why, self.clock.time())
         self.rc = 1 if refused else self.rc
         if removed and branch:
-            self.rc = delete_removed_branch(repo, name, branch, sha, why) or self.rc
+            self.rc = delete_removed_branch(repo, name, branch, sha, why, self.clock.time()) or self.rc
 
     def _deadline_cut(self, action: str, path: str) -> bool:
         """The deadline stops the pass (or leaves no time to remove one): the path is left for the next one."""

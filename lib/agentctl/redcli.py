@@ -6,7 +6,7 @@
 import json
 import os
 from typing import Any
-from agentctl.timefmt import iso_at, ts
+from agentctl.timefmt import iso_at
 from agentctl.paths import reds_dir
 from agentctl.fixerdispatchblock import dispatch_blocker
 from agentctl.worktrees import claimant
@@ -19,7 +19,7 @@ def red_cmd_auto(a: Any, st: Any, o_r: Any) -> Any:
     server's tick reads it; else the automatic dispatch as a whole, a file."""
     if getattr(a, "repo", None):
         if a.state in ("on", "off"):
-            repo_dispatch_set(st, o_r, a.state == "off", claimant())
+            repo_dispatch_set(st, o_r, a.state == "off", claimant(), st.clock())
         offs = repo_dispatch_off_all(st)
         print(f"dispatch off for {o_r} (owner, since {offs[o_r].get('at')})" if o_r in offs else
               f"dispatch on for {o_r}")
@@ -35,10 +35,10 @@ def red_cmd_auto(a: Any, st: Any, o_r: Any) -> Any:
     return 0
 
 
-def repo_dispatch_set(store: MetaRows, o_r: str, off: bool, by: str) -> None:
+def repo_dispatch_set(store: MetaRows, o_r: str, off: bool, by: str, now: float) -> None:
     cur = repo_dispatch_off_all(store)
     if off:
-        cur[o_r] = {"at": ts(), "by": by}
+        cur[o_r] = {"at": iso_at(now), "by": by}
     else:
         cur.pop(o_r, None)
     store.meta_set(REPO_DISPATCH_OFF, json.dumps(cur, sort_keys=True))

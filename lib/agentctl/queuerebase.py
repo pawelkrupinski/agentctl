@@ -70,7 +70,7 @@ class ChangeRebase:
         what = f"main moved {owed[0]} ({', '.join(owed[1][:3])}): a new round, which regenerates them"
         set_change(self.st, self.d, e, "queued", cause="main-moved", data={"rounds": e.get("rounds", 0) + 1},
                    event={"text": f"{e['id']}: {what}"}, rounds=e.get("rounds", 0) + 1, retry_after=0, verify=True)
-        wlog(self.d, f"{e['id']}: {what}: queued for a new round")
+        wlog(self.d, f"{e['id']}: {what}: queued for a new round", self.clock.time())
         return "queued"
 
     def _recheck(self, moved: str, new_head: str) -> Optional[str]:
@@ -84,7 +84,7 @@ class ChangeRebase:
         if why is not None or tree_hook:  # a new round, not an attempt: the full checks, or the combined tree's
             return self._new_round(moved, new_head, moved_by, why, verify_why)
         note = f"{moved_by}, no file overlap: pushed without re-check"  # no hook: nothing to check it with
-        wlog(self.d, f"{self.e['id']}: {note}")
+        wlog(self.d, f"{self.e['id']}: {note}", self.clock.time())
         self.where = f"{self.where}; {note}"
         self._moved_to(moved, new_head)
         return None
@@ -111,7 +111,7 @@ class ChangeRebase:
 
     def _verdict_kept(self, moved: str, new_head: str, moved_by: str, kept: Any) -> None:
         note = f"{moved_by} since its checks on {self.base[:10]}, no check of it reading what changed: its verdict kept"
-        wlog(self.d, f"{self.e['id']}: {note}")
+        wlog(self.d, f"{self.e['id']}: {note}", self.clock.time())
         self.e["rechecks"] = recheck_logged(self.e, "kept", note, moved, self.clock.time())
         self.where, self.skip = f"{self.where}; {note}", kept
         self._moved_to(moved, new_head)
@@ -127,7 +127,7 @@ class ChangeRebase:
         set_change(self.st, self.d, e, "queued", cause="main-moved", data={"rounds": e.get("rounds", 0) + 1, "rechecks": log},
                    event={"text": f"{e['id']}: {moved_by} since its checks, {what}"},
                    rounds=e.get("rounds", 0) + 1, retry_after=0, verify=verify, rechecks=log)
-        wlog(self.d, f"{e['id']}: {moved_by} during its checks, {what}: queued for a new round")
+        wlog(self.d, f"{e['id']}: {moved_by} during its checks, {what}: queued for a new round", self.clock.time())
         return "queued"
 
     def _combined_tree_words(self, moved: str, new_head: str, verify_why: Optional[str]) -> str:

@@ -21,7 +21,7 @@ def expire_entry_files_step(d: str, clock: TimeSource, store: Any) -> list[str]:
     gone = expire_entry_files(os.path.dirname(d), clock.time(), knob_cache_expire_days(), store)
     lines = [f"{len(gone)} decided entry file(s) expired"] if gone else []
     for line in lines:
-        wlog(d, f"tick: {line}")
+        wlog(d, f"tick: {line}", clock.time())
     return lines
 
 
@@ -33,5 +33,5 @@ def maybe_archive_leases(d: str, st: Any, every: int = 3600) -> int:
     st.meta_set("lease_archive_at", now)
     n = int(st.archive_free_leases())
     if n:
-        wlog(d, f"tick: {n} lease(s) free for over {LEASE_ARCHIVE_AFTER // 3600} h archived into the events")
+        wlog(d, f"tick: {n} lease(s) free for over {LEASE_ARCHIVE_AFTER // 3600} h archived into the events", now)
     return n

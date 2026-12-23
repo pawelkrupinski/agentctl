@@ -64,7 +64,7 @@ READ = frozenset({
     "st.offer_of", "start_rev", "state.items", "state_read", "stats_query", "stats_url", "status_fixer_records",
     "status_head", "status_page_file", "store.clock", "store.get", "store.item", "store.items", "store.list",
     "store.meta_get", "successor_state", "superseded_marks", "superseded_path", "tilde", "tool_env", "tracked_branch",
-    "transcript_paths", "ts", "tunnel_ports", "tunnel_state_path", "union_safe", "unlanded_commits", "unmerged",
+    "transcript_paths", "tunnel_ports", "tunnel_state_path", "union_safe", "unlanded_commits", "unmerged",
     "uplink_loss", "upstream_patch_ids", "verdict_still_holds", "waiting_commits", "waiting_entries", "waiting_state",
     "watch_lease_loss", "watch_record", "without_generated", "workflow_triggers", "worktree_activity",
     "worktree_holding", "worktree_of", "worktrees"

@@ -24,7 +24,7 @@ def recheck_local(repo: str, wait: bool = True, *, machine: GovernedMachine, thr
     threads: the process's bounded threads (Caches.bounded), where a background recheck still at work is found."""
     main = local_stale(repo)
     if not main:
-        return release_local_leftovers(repo, inbox=inbox)
+        return release_local_leftovers(repo, clock.time(), inbox=inbox)
     if not wait:
         import threading
         t = threads.get("local-recheck")
@@ -70,6 +70,7 @@ def run_local_recheck(repo: str, main: str, machine: GovernedMachine, *, inbox: 
         git(repo, "gc", "--auto", "--quiet", check=False)
     if rc is None:
         return []  # stalled: stays stale, rechecked next time
-    return apply_local_recheck(main, rc, out, lambda: local_cleared(repo, main, inbox=inbox))
+    now = clock.time()
+    return apply_local_recheck(main, rc, out, lambda: local_cleared(repo, main, now, inbox=inbox), now)
 
 

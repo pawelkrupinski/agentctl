@@ -52,10 +52,10 @@ def _unread_queue_holder(f: dict[str, Any], facts: Any) -> Any:
     return _UNDECIDED
 
 
-def _queue_holder(it: Any, f: dict[str, Any], facts: Any, *, runs: RunsReader, link_reads: LinkReadsCache, looks: MainLooks) -> Any:
+def _queue_holder(it: Any, f: dict[str, Any], facts: Any, now: float, *, runs: RunsReader, link_reads: LinkReadsCache, looks: MainLooks) -> Any:
     """With facts the queue's own fix decides (None: nothing is on its way); without (the watchdog), the one recorded."""
     if facts is not None and not f.get("waited_on"):  # a waited-on fix that landed is no candidate of its own
-        fx = red_fix_of(it, facts, runs=runs, link_reads=link_reads, looks=looks)
+        fx = red_fix_of(it, facts, runs=runs, link_reads=link_reads, looks=looks, now=now)
         if fx and fx["status"] in FIX_OPEN:
             return f"fix {fx.get('entry')} {fx['status']}"
         if fx is None and f.get("status") not in ("verify", "owner"):  # owner: filed with the owner (red owner-push)
@@ -98,5 +98,5 @@ def red_fix_held(it: Item, t: float, facts: dict[str, Any] | None = None, store:
     held = _unread_queue_holder(f, facts)
     if held is not _UNDECIDED:
         return held
-    held = _queue_holder(it, f, facts, runs=runs, link_reads=link_reads, looks=looks)
+    held = _queue_holder(it, f, facts, t, runs=runs, link_reads=link_reads, looks=looks)
     return _recorded_holder(it, d, f, t) if held is _UNDECIDED else held

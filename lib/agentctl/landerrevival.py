@@ -18,15 +18,15 @@ class LanderRevival:
     fixer (lander_fallback), saying why."""
 
     def __init__(self, store: ItemStore, o_r: str, repo: str, off: dict[str, Any], took: dict[str, Any], u: RedUnit, b: dict[str, Any],
-                 inbox: InboxSink) -> None:
-        self.inbox = inbox
+                 inbox: InboxSink, *, now: float) -> None:
+        self.inbox, self.now = inbox, now
         self.store, self.o_r, self.repo, self.off, self.took, self.u, self.b = store, o_r, repo, off, took, u, b
         self.g = blame_culprit(b) or {}
         self.lander = self.g.get("lander") or {}
 
     def fall_back(self, failed: Any, why: str) -> Any:
         return lander_fallback(self.store, self.o_r, self.repo, self.off, self.took, self.u,
-                               dict(self.b, revive_failed=failed), why, inbox=self.inbox)
+                               dict(self.b, revive_failed=failed), why, self.now, inbox=self.inbox)
 
     def dispatch(self, brief: dict[str, Any], wt: Any, cwd: Any) -> tuple[bool, str]:
         resume = {"worktree": wt, "note": None, "launch_cwd": cwd}
@@ -34,7 +34,7 @@ class LanderRevival:
             resume["session"] = brief["session"]
         return red_dispatch(self.o_r, self.repo, dict(self.u, lander=brief, blame_note=None),
                             why=f"tier lander: {lander_name(self.lander)} revived", resume=resume,
-                            lease=self.off["lease"], took=self.took, inbox=self.inbox)
+                            lease=self.off["lease"], took=self.took, inbox=self.inbox, now=self.now)
 
     def revive(self) -> Any:
         sid = self.lander.get("session")
@@ -57,10 +57,10 @@ class LanderRevival:
 
 
 def lander_revive(store: ItemStore, o_r: str, repo: str, off: dict[str, Any], took: dict[str, Any], u: RedUnit, b: dict[str, Any],
-                  inbox: InboxSink) -> tuple[bool, str]:
+                  inbox: InboxSink, now: float) -> tuple[bool, str]:
     """THE LANDER REVIVED, under the red's lease (tier `lander`): its own Claude session resumed in its worktree
     (`claude --bg --resume <session>`, launched in the session's own cwd); a SUBAGENT -- which has no session of its own
     to resume -- as a session in its worktree that reads its transcript first. Told the red run, the failing step and
     lines (ci-why), that its change was reverted, and to fix it, rebase, re-apply it with the fix and land again. No
     session, its transcript gone, no worktree to work in, or the launch refused: a fresh fixer (lander_fallback)."""
-    return LanderRevival(store, o_r, repo, off, took, u, b, inbox).revive()
+    return LanderRevival(store, o_r, repo, off, took, u, b, inbox, now=now).revive()

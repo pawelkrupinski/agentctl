@@ -28,7 +28,7 @@ def fresh(name="e1"):
 
 class FastInfraRetryTest(unittest.TestCase):
     def setUp(self):
-        self.saved, A.wlog = A.wlog, lambda d_, m: None
+        self.saved, A.wlog = A.wlog, lambda d_, m, now: None
         self.clock, self.inbox = FakeClock(), case_context().inbox
 
     def tearDown(self):
@@ -99,7 +99,7 @@ class GhostStallTest(unittest.TestCase):
     scheduler to see; any other stall keeps STALL_KEEP_PLACE, then the backoff."""
 
     def setUp(self):
-        self.saved, A.wlog = A.wlog, lambda d_, m: None
+        self.saved, A.wlog = A.wlog, lambda d_, m, now: None
         self.clock, self.inbox = FakeClock(), case_context().inbox
 
     def tearDown(self):
@@ -124,7 +124,7 @@ class GhostStallTest(unittest.TestCase):
 
 class RunnerConditionTest(unittest.TestCase):
     def setUp(self):
-        self.saved, A.wlog = A.wlog, lambda d_, m: None
+        self.saved, A.wlog = A.wlog, lambda d_, m, now: None
         self.clock, self.inbox = FakeClock(), case_context().inbox
 
     def tearDown(self):

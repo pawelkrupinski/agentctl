@@ -123,7 +123,7 @@ class DroppableCommitsTest(unittest.TestCase):
         carry = self.r.commit(SUBJECT, at=wt)
         self.r.push(at=wt, ref=f"{own}:main")
         with contextlib.redirect_stdout(io.StringIO()) as out:
-            rc = A.until_done_finish(wt, "e1", own, argparse.Namespace())
+            rc = A.until_done_finish(wt, "e1", own, argparse.Namespace(), now=A.epoch_now())
         self.assertEqual(rc, 0, out.getvalue())
         self.assertFalse(os.path.isdir(wt), "the worktree is removed")
         self.assertTrue(carry)
@@ -136,7 +136,7 @@ class DroppableCommitsTest(unittest.TestCase):
         self.r.commit("more of the change", at=wt)
         self.r.push(at=wt, ref=f"{own}:main")
         with contextlib.redirect_stdout(io.StringIO()) as out:
-            rc = A.until_done_finish(wt, "e1", own, argparse.Namespace())
+            rc = A.until_done_finish(wt, "e1", own, argparse.Namespace(), now=A.epoch_now())
         self.assertEqual(rc, 3, out.getvalue())
         self.assertTrue(os.path.isdir(wt))
 

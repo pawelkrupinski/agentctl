@@ -38,7 +38,7 @@ class BatchCheckStage:
             infra = None if ok or stalled else batch_infra_failure(out)
             if not infra or attempt == BATCH_INFRA_RETRIES:
                 return ok, out, stalled
-            wlog(self.r.d, f"batch {self.r.bid}: {self.r.tip[:10]} failed on infra ({infra}): checked again, not bisected")
+            wlog(self.r.d, f"batch {self.r.bid}: {self.r.tip[:10]} failed on infra ({infra}): checked again, not bisected", self.r.clock.time())
             attempt += 1
 
     def check(self) -> Optional[int]:

@@ -76,7 +76,7 @@ class TiersTest(test_generated.GeneratedQueueTest):
         case_tick(self.r.path, self.d, *on_clock(A.Clock()))
         self.assertNotEqual(self.held(ey).get("kind"), "overlap", self.held(ey))
         st, now = A.CurrentStore(A.process_store, A.epoch_now), A.epoch_now()
-        facts = A.queue_facts(A.gate_reds(self.r.path, runs=case_context().runs, missing_row_said=case_context().caches.missing_row_said), st)
+        facts = A.queue_facts(A.gate_reds(self.r.path, runs=case_context().runs, missing_row_said=case_context().caches.missing_row_said, now=A.epoch_now()), st)
         batchable = lambda entry: A.backlog_batchable(st, self.r.path, self.d, entry, now, facts, clock=case_context().clock,
                 identity_known=case_context().caches.identity_known, production=case_context().caches.production,
                 runs=case_context().runs, inbox=case_context().inbox)

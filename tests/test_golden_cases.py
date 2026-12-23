@@ -110,13 +110,13 @@ class ReadsAreNotDigestedTest(unittest.TestCase):
 class TheCallTableTest(unittest.TestCase):
     def test_an_unclassified_call_is_refused(self):
         def build(case):
-            case.saved.setdefault("ts", A.ts)  # restored after the case
-            A.ts = case.recorded("no_such_call_name", lambda rng: "T")
+            case.saved.setdefault("iso_at", A.iso_at)  # restored after the case
+            A.iso_at = case.recorded("no_such_call_name", lambda rng, t: "T")
             return ()
 
         def swallowing(A):  # the function under test catching what the fake raised does not hide it
             try:
-                A.ts()
+                A.iso_at(0.0)
             except Exception:
                 pass
         with self.assertRaises(Unclassified):

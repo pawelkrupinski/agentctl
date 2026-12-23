@@ -1,7 +1,7 @@
 # agentctl, part `heldlease`: ONE FIXER LIFECYCLE's lease keeping: a lease a wrapper holds (HeldLease), the progress it is judged by (TurnProgress), why a lease reads lost (lease_loss)
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
-from agentctl.timefmt import iso_at, ts
+from agentctl.timefmt import iso_at
 from agentctl.store import StoreAuthFailed
 from agentctl.redrecord import lease_is_live
 from agentctl.leases import lease_meta
@@ -115,18 +115,18 @@ class TurnProgress:
         return mark, False, now - self.at > self.stall
 
 
-def store_failure_stop(e: Any, env: Any, again: Any) -> Any:
+def store_failure_stop(e: Any, env: Any, again: Any, now: float) -> Any:
     """A store call failed in a poll. A refused token is never "asked again" forever: a fresh one once (put in `env`
     too), else the end -- the stop reason. A store that does not answer decides nothing: asked again at the next
     `again`. None: go on."""
     if not isinstance(e, StoreAuthFailed):
-        print(f"{ts()} the store did not answer ({e}): asked again at the next {again}", flush=True)
+        print(f"{iso_at(now)} the store did not answer ({e}): asked again at the next {again}", flush=True)
         return None
     fresh = store_reauth()
     if not fresh:
         return f"store auth failed: {e}"
     env["AGENTCTL_STORE_TOKEN"] = fresh
-    print(f"{ts()} the store refused the token ({e}): a fresh store token taken", flush=True)
+    print(f"{iso_at(now)} the store refused the token ({e}): a fresh store token taken", flush=True)
     return None
 
 

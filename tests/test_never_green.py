@@ -198,7 +198,7 @@ class RegistryGateTest(RedsBase):
     def gate_reds(self):
         saved, A.slug = A.slug, lambda repo: MOVIES
         try:
-            return A.gate_reds(self.r.path, runs=case_context().runs, missing_row_said=case_context().caches.missing_row_said)
+            return A.gate_reds(self.r.path, runs=case_context().runs, missing_row_said=case_context().caches.missing_row_said, now=A.epoch_now())
         finally:
             A.slug = saved
 

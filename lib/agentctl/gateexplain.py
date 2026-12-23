@@ -10,7 +10,7 @@ from agentctl.reportholders import Row
 from agentctl.runresolve import run_target
 
 
-def explain_reds(o_r: str, gate: list[Row], summary: bool, tail: int, repo: Optional[str]) -> dict[str, tuple[list[str], Any]]:
+def explain_reds(o_r: str, gate: list[Row], summary: bool, tail: int, repo: Optional[str], now: float) -> dict[str, tuple[list[str], Any]]:
     """Each red gate run's explanation, its signatures cached (run_sigs)."""
     explained = {}
     for name, decided, _newer, _streak in gate:
@@ -20,7 +20,7 @@ def explain_reds(o_r: str, gate: list[Row], summary: bool, tail: int, repo: Opti
             # read convergence #2473's failed log and five job logs, ~8 s each, every 45 s -- "gate summary: still
             # running after 20 s" at every tick). Its line shows no log line; the run's signatures are cached once
             # per run and classifier (run_sigs), which is all the red units below read.
-            run_sigs(o_r, decided, name)
+            run_sigs(o_r, decided, name, now)
             continue
         lines, num, per_job = explain_run_jobs(o_r, decided, tail, repo)
         explained[name] = (lines, num)

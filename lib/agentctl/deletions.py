@@ -2,16 +2,16 @@
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
 import os
-from agentctl.timefmt import ts
+from agentctl.timefmt import iso_at
 from agentctl.forge import forge_branch_sha, forge_delete_branch
 from agentctl.waitingdir import WAITING_BRANCH
 from agentctl.paths import scratch
 
 
 # ---------------------------------------------------------------- deletions
-def log_deletion(kind: str, repo: str, name: str, sha: str, why: str) -> None:
+def log_deletion(kind: str, repo: str, name: str, sha: str, why: str, now: float) -> None:
     with open(os.path.join(scratch(), "agentctl-deleted.log"), "a") as f:
-        f.write(f"{ts()}\t{kind}\t{repo}\t{name}\t{sha}\t{why}\n")
+        f.write(f"{iso_at(now)}\t{kind}\t{repo}\t{name}\t{sha}\t{why}\n")
 
 
 SWEEP_KEEP_REMOTE = ("main", "master", WAITING_BRANCH)

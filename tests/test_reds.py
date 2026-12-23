@@ -944,10 +944,10 @@ class FixTest(ReOfferBase):
         old = A.epoch_now() - 2 * 86400
         facts = {"repo": self.r.path, "landed": [(sha, old, {"2104"}, "fix")]}
         red = {"data": {"key": "k", "runs": ["2104"], "opened_at": A.epoch_now(), "opened_run": {"headSha": self.sha}}}
-        fix = A.red_fix_of(red, facts, runs=case_context().runs, link_reads=case_context().caches.link_reads, looks=case_context().caches.main_looks)
+        fix = A.red_fix_of(red, facts, runs=case_context().runs, link_reads=case_context().caches.link_reads, looks=case_context().caches.main_looks, now=A.epoch_now())
         self.assertEqual((fix or {}).get("sha"), sha)
         red["data"]["opened_run"]["headSha"] = sha  # the run that opened it held it: no fix
-        self.assertIsNone(A.red_fix_of(red, facts, runs=case_context().runs, link_reads=case_context().caches.link_reads, looks=case_context().caches.main_looks))
+        self.assertIsNone(A.red_fix_of(red, facts, runs=case_context().runs, link_reads=case_context().caches.link_reads, looks=case_context().caches.main_looks, now=A.epoch_now()))
 
     def test_a_fixers_own_landed_fix_holds_its_red_in_fix_pending_until_its_workflows_next_run(self):
         # 2026-11-13, Verify scrape recording #26 (784badc4406e.4): its fixer ended `LANDED 8d06b1a5ab`, and the red was
@@ -1299,7 +1299,7 @@ class OwnerTest(RedsBase):
         os.makedirs(os.path.dirname(path), exist_ok=True)
         A.write_json(path, {"lease": A.owner_lease("convergence"), "family": "convergence", "session": "s-owner",
                             "started": "2026-10-29T00:00:00Z"})
-        A.bind_fixer_session("s-owner", path)  # the owner wrapper binds its session (owner.py: bind_fixer_session)
+        A.bind_fixer_session("s-owner", path, A.epoch_now())  # the owner wrapper binds its session (owner.py: bind_fixer_session)
         os.environ.update(CLAUDE_CODE_SESSION_ID="s-owner", AGENTCTL_FIXER_RECORD=path)
         self.assertEqual(A.own_fixer_record_path(), path)
         rc, out = self.tool("red", "block", "20", "--owner-cause", "deploy", "--cmd", "deploy it",
@@ -1671,7 +1671,7 @@ class OldRedTest(RedsBase):
         it = self.only()
         A.red_move(self.st, it, "fix-pending", "as recorded live", data={
             "old_checked": True, "fix": {"status": "verify", "at": self.t[0], "entry": None, "sha": "",
-                                         "verify_dispatched": A.ts(), "verify": verify}})
+                                         "verify_dispatched": A.iso_at(A.epoch_now()), "verify": verify}})
         return self.only()
 
     def test_a_fix_pending_whose_verify_was_refused_is_offered_again_at_the_next_tick(self):
@@ -1896,9 +1896,9 @@ class BackgroundSessionTest(RedsBase):
                 seen.append((A.read_record(path).get("session"), meta.get("session")))
 
         record = A.FixerRecord(path)
-        leases = A.FixerLeases(Spy(), record, {}, lambda s: None)
+        leases = A.FixerLeases(Spy(), record, {}, lambda s: None, A.epoch_now)
         leases.held = [types.SimpleNamespace(triple=lambda: ("n", 1, "s"))]
-        w = A.FixerSessionRun(record, leases, None, types.SimpleNamespace(cli="claude"), lambda s: None, None)
+        w = A.FixerSessionRun(record, leases, None, types.SimpleNamespace(cli="claude"), lambda s: None, None, A.epoch_now)
         w.bid = "b"
         saved = A.bg_transcript
         A.bg_transcript = lambda sid: "/t.jsonl"
@@ -1932,7 +1932,7 @@ class BackgroundSessionTest(RedsBase):
         path = A.reds_dir("20", "fixer.json")
         A.write_json(path, {"run": 20, "run_id": 40, "workflow": "Main", "job": "test (rest)", "kind": "test",
                             "lease": name, "epoch": took["epoch"], "worktree": self.r.worktree("repo-wt-red-20"),
-                            "started": A.ts(), "log": A.reds_dir("20", "claude-1.log")})
+                            "started": A.iso_at(A.epoch_now()), "log": A.reds_dir("20", "claude-1.log")})
         # the 2nd set_meta: the session's id, sent when `claude agents` first lists it
         flaky = DroppingStore(self.st, get={2, 3, 4}, set_meta={2}, renew={1}, release={1})
         saved = {sg: signal.getsignal(sg) for sg in (signal.SIGTERM, signal.SIGHUP, signal.SIGINT)}
@@ -2416,8 +2416,8 @@ class SetAsideByContentTest(unittest.TestCase):
 
     def test_a_rebased_copy_of_a_refuted_fix_is_no_fix(self):
         facts = {"landed": [("b" * 40, 5000.0, {"2473"}, "fix")], "patches": {"a" * 40: "p1", "b" * 40: "p1"}}
-        self.assertIsNone(A.red_fix_of(self.red(refuted=["a" * 40]), facts, runs=case_context().runs, link_reads=case_context().caches.link_reads, looks=case_context().caches.main_looks))
-        self.assertIsNone(A.red_fix_of(self.red(unverified=["a" * 40]), facts, runs=case_context().runs, link_reads=case_context().caches.link_reads, looks=case_context().caches.main_looks))
+        self.assertIsNone(A.red_fix_of(self.red(refuted=["a" * 40]), facts, runs=case_context().runs, link_reads=case_context().caches.link_reads, looks=case_context().caches.main_looks, now=A.epoch_now()))
+        self.assertIsNone(A.red_fix_of(self.red(unverified=["a" * 40]), facts, runs=case_context().runs, link_reads=case_context().caches.link_reads, looks=case_context().caches.main_looks, now=A.epoch_now()))
 
     def test_a_fix_an_earlier_spell_of_the_red_refuted_is_no_fix_of_the_next(self):
         # 2026-11-13, 784badc4406e.4 (Verify scrape recording #26): with the new code live it went fix-pending on
@@ -2429,17 +2429,17 @@ class SetAsideByContentTest(unittest.TestCase):
                               "created": "1970-01-01T00:10:00Z", "updated": "1970-01-01T02:00:00Z"}],
                  "landed": [(new, 9000.0, {"2473"}, "fix")], "key_runs": {"k1": ["999", "2473"]},
                  "key_aside": {"k1": [old]}}
-        self.assertEqual(A.red_fix_of(self.red(opened_at=10000.0), facts, runs=case_context().runs, link_reads=case_context().caches.link_reads, looks=case_context().caches.main_looks)["sha"], new)
+        self.assertEqual(A.red_fix_of(self.red(opened_at=10000.0), facts, runs=case_context().runs, link_reads=case_context().caches.link_reads, looks=case_context().caches.main_looks, now=A.epoch_now())["sha"], new)
         facts["key_aside"] = {}  # unrefuted, yet landed (its commit's time) long before this spell opened
-        self.assertEqual(A.red_fix_of(self.red(opened_at=10000.0), {**facts, "landed_at": {old: 600.0}}, runs=case_context().runs, link_reads=case_context().caches.link_reads, looks=case_context().caches.main_looks)["sha"], new)
+        self.assertEqual(A.red_fix_of(self.red(opened_at=10000.0), {**facts, "landed_at": {old: 600.0}}, runs=case_context().runs, link_reads=case_context().caches.link_reads, looks=case_context().caches.main_looks, now=A.epoch_now())["sha"], new)
 
     def test_another_change_naming_the_red_is_still_its_fix(self):
         facts = {"landed": [("c" * 40, 5000.0, {"2473"}, "fix")], "patches": {"a" * 40: "p1", "c" * 40: "p2"}}
-        self.assertEqual(A.red_fix_of(self.red(refuted=["a" * 40]), facts, runs=case_context().runs, link_reads=case_context().caches.link_reads, looks=case_context().caches.main_looks)["sha"], "c" * 40)
+        self.assertEqual(A.red_fix_of(self.red(refuted=["a" * 40]), facts, runs=case_context().runs, link_reads=case_context().caches.link_reads, looks=case_context().caches.main_looks, now=A.epoch_now())["sha"], "c" * 40)
 
     def test_a_patch_that_cannot_be_read_falls_back_to_the_sha(self):
         facts = {"landed": [("a" * 40, 5000.0, {"2473"}, "fix")], "patches": {}}
-        self.assertIsNone(A.red_fix_of(self.red(refuted=["a" * 9]), facts, runs=case_context().runs, link_reads=case_context().caches.link_reads, looks=case_context().caches.main_looks))
+        self.assertIsNone(A.red_fix_of(self.red(refuted=["a" * 9]), facts, runs=case_context().runs, link_reads=case_context().caches.link_reads, looks=case_context().caches.main_looks, now=A.epoch_now()))
 
 
 class RekeyedOpeningTest(unittest.TestCase):

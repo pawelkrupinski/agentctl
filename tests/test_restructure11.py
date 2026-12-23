@@ -13,7 +13,7 @@ from harness import case_context  # noqa: E402
 def change_state_of(ok, via=None):
     """The LandState a drawn (landed, via) stands for: True landed, None unknown, any other falsy not landed."""
     return A.LandState(A.LANDED if ok else A.UNKNOWN if ok is None else A.NOT_LANDED, via=via if ok else None)
-from golden_cases import check as _check  # noqa: E402
+from golden_cases import GOLDEN_NOW, check as _check  # noqa: E402
 
 DIGESTS = os.path.join(HERE, "fixtures", "restructure11-digests.json")
 
@@ -112,7 +112,6 @@ def fake_store(case, r, o_r="o/r"):
             raise OSError("ro")
     case.fake("write_json", write)
     case.fake("gating_checks_path", lambda rng: "/state/gating-checks.json")
-    case.fake("ts", lambda rng: "T")
 
 
 def api_gh(rng, o_r, *a):
@@ -303,7 +302,6 @@ class ParkDutyTest(unittest.TestCase):
         case.put("PARK_DIGEST_DAYS", r.choice([14, 1, 1000]))
         case.fake("parked_marks", lambda rng: marks)
         case.fake("parked_path", lambda rng: "/parked.json")
-        case.fake("ts", lambda rng: "T")
         case.fake("tilde", lambda rng, p: p)
         case.patch(os.path, "isdir", lambda rng, p: rng.random() < 0.8)
         case.fake("park_release_why", lambda rng, m, repo, store, t: rng.choice([None, None, "met", "its date passed"]))
@@ -365,7 +363,7 @@ class OrphanBranchesTest(unittest.TestCase):
     def test_orphan_branches(self):
         def run(A):
             def go(repo, o_r, dry, out, store, rf):
-                return A.orphan_branches(repo, o_r, dry, out, store, rf, looks=case_context().caches.main_looks, ci_runs=case_context().runs), out
+                return A.orphan_branches(repo, o_r, dry, out, store, rf, looks=case_context().caches.main_looks, ci_runs=case_context().runs, now=GOLDEN_NOW), out
             return go
         check(self, "orphan_branches", self.build, run, 5000)
 
@@ -426,12 +424,11 @@ class NameCausesTest(unittest.TestCase):
             return [{"job": "j", "line": rng.choice(["boom", "", "x"])}]
         case.fake("run_sigs", sigs)
         case.fake("write_json", lambda rng, path, data: None if rng.random() < 0.85 else (_ for _ in ()).throw(OSError("ro")))
-        case.fake("ts", lambda rng: "T")
         values = r.choice([(), ("3",), ("77", "78"), ("12", "x", "5"), ("99",)])
         return (r.choice([None, "o/r", "o/r"]), values)
 
     def test_name_causes(self):
-        check(self, "name_causes", self.build, lambda A: with_state(lambda *a: sorted(A.name_causes(*a, runs=case_context().runs).items())), 6000)
+        check(self, "name_causes", self.build, lambda A: with_state(lambda *a: sorted(A.name_causes(*a, runs=case_context().runs, now=GOLDEN_NOW).items())), 6000)
 
 
 if __name__ == "__main__":

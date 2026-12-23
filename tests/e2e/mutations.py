@@ -72,8 +72,8 @@ MUTATIONS = {
         "a fixer that landed is judged a give-up: its worktree is archived and retired"),
     "RedFixerGaveUpTest": (
         "lib/agentctl/fixeroutcome.py",
-        "end_fixer_tree(self.wt, bool(rc), verdict[:200])",
-        "end_fixer_tree(self.wt, False, verdict[:200])",
+        "end_fixer_tree(self.wt, bool(rc), verdict[:200], self.now())",
+        "end_fixer_tree(self.wt, False, verdict[:200], self.now())",
         "a fixer that gave up leaves its worktree behind, not archived and retired"),
     "RedFixerUnlandedTest": (
         "lib/agentctl/worktreelife.py",

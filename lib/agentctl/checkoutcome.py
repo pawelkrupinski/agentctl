@@ -104,7 +104,7 @@ def judge_check_failure(st: Any, repo: str, d: str, e: dict[str, Any], tree: Any
         return 1, where, None
     srcs = sorted(set(what.values()))
     wlog(d, f"{e['id']}: its checks failed only where its base fails too ({keys_text(what)}; {'; '.join(srcs)})"
-            ": it waits behind that red")
+            ": it waits behind that red", now)
     return None, where, {"keys": sorted(what), "where": srcs, "base": base,
                          "gate_only": all(on_gate_run(w) for w in what.values())}
 

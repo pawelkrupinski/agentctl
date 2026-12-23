@@ -66,7 +66,7 @@ class RepoSweep:
         self.out.append("== branches whose owner is gone (worktree removed or pid dead) and whose runs all finished")
         try:
             if not orphan_branches(self.repo, self.remote.o_r or slug(self.repo), self.dry, self.out, self.store, looks=self.looks,
-                                  ci_runs=self.runs):
+                                  ci_runs=self.runs, now=self.now_):
                 self.out.append("  none")
         except (Exception, SystemExit) as e:
             self.out.append(f"  could not list them ({str(e)[:160]})")

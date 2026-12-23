@@ -46,7 +46,7 @@ def supersede(st: ItemStore, d: str, e: dict[str, Any], by: str, why: str) -> No
     set_change(st, d, e, "superseded", cause="superseded", event=change_event(e, line, code=0), superseded_by=by, why=why, decided=iso_at(st.clock()))
     cancel_entry_remote(st, e, f"its queue entry was superseded by {by}")
     stop_checker(e)
-    wlog(d, line)
+    wlog(d, line, st.clock())
 
 
 def supersede_older_waiting(st: ItemStore, d: str, worktree: str, branch: str | None, eid: str) -> None:

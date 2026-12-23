@@ -13,7 +13,7 @@ from harness import case_context  # noqa: E402
 def change_state_of(ok, via=None):
     """The LandState a drawn (landed, via) stands for: True landed, None unknown, any other falsy not landed."""
     return A.LandState(A.LANDED if ok else A.UNKNOWN if ok is None else A.NOT_LANDED, via=via if ok else None)
-from golden_cases import Probe, check as _check  # noqa: E402
+from golden_cases import GOLDEN_NOW, Probe, check as _check  # noqa: E402
 
 DIGESTS = os.path.join(HERE, "fixtures", "restructure14-digests.json")
 NOW = 1_795_000_000.0
@@ -133,7 +133,7 @@ class RedFlakeCheckTest(unittest.TestCase):
     def build(self, case):
         r = case.rng
         case.fake("fix_between", lambda rng, repo, rec, rh, gh, causes, wfs: (rng.choice([None, None, "sha1"]), rng.choice([True, True, False])))
-        case.fake("name_causes", lambda rng, a, vals: {"v": list(vals)})
+        case.fake("name_causes", lambda rng, a, vals, **_: {"v": list(vals)})
         case.fake("run_workflows", lambda rng: {"1": "W"})
         case.fake("red_open", lambda rng, store, ob, x, now: maybe(rng, {"id": "flake1", "ob": sorted(ob)}, 0.6))
         case.fake("red_what", lambda rng, d: "RED " + str(d.get("key")))
@@ -149,7 +149,7 @@ class RedFlakeCheckTest(unittest.TestCase):
         return (st, it, snap, "/repo", facts)
 
     def test_red_flake_check(self):
-        check(self, "red_flake_check", self.build, lambda A: partial(A.red_flake_check, inbox=case_context().inbox, runs=case_context().runs), 8000)
+        check(self, "red_flake_check", self.build, lambda A: partial(A.red_flake_check, now=GOLDEN_NOW, inbox=case_context().inbox, runs=case_context().runs), 8000)
 
 
 # ------------------------------------------------------------------------------------------------ queueclose
@@ -201,7 +201,7 @@ class RegenHoldOverdueTest(unittest.TestCase):
         r = case.rng
         case.fake("env_number", lambda rng, n, d: rng.choice([d, d, 10 ** 9, 0]))
         case.fake("save_entry", lambda rng, d, e, at: None)
-        case.fake("wlog", lambda rng, d, text: None)
+        case.fake("wlog", lambda rng, d, text, now: None)
         item = {"state": r.choice(STATES), "version": 4, "data": r.choice([None, {}, {"regen_round": 2, "regen_answered": 2}, {"regen_answered": 0}, {"regen_round": "1", "regen_answered": 5}])}
 
         def get(rng, kind, cid):
@@ -249,7 +249,6 @@ class MigrateLocalQueueTest(unittest.TestCase):
                     "migrate_told_at": r.choice([None, NOW - 10, NOW - 10 ** 5, NOW - 3600])} for i in range(r.randint(0, 4))]
         case.fake("waiting_entries", lambda rng, d, open_only=True: entries)
         case.fake("change_state", lambda rng, repo, head, commits=None: change_state_of(rng.choice([True, False, None]), "via1"))
-        case.fake("ts", lambda rng: "T")
         case.fake("save_entry", lambda rng, d, e, at: None)
         case.fake("drop_entry", lambda rng, d, eid: None)
         case.fake("close_item_landed", lambda rng, st, cid, why, via=None: True)
@@ -329,7 +328,6 @@ class RecoveryTickTest(unittest.TestCase):
 class CloseConditionTest(unittest.TestCase):
     def build(self, case):
         r = case.rng
-        case.fake("ts", lambda rng: "T")
         case.fake("mark_gate_dirty", lambda rng: None)
         case.fake("print_error", lambda rng, line: None)
         case.fake("inbox_write", lambda rng, *a, **k: None)
@@ -390,7 +388,6 @@ class OpenConditionTest(unittest.TestCase):
         case.fake("condition_dict", lambda rng, it: {"dict": it["id"], "state": it.get("state")})
         case.fake("inbox_write", lambda rng, *a, **k: raising(rng, 0.1, rng.choice([None, "eid1"]), SystemExit))
         case.fake("host_role", lambda rng: "server")
-        case.fake("ts", lambda rng: "T")
         case.put("RECOVER_ACTION_NAMES", ("a1", "a2"))
         existing = {"ck": 0, "ck.2": 0}
         taken = r.sample(list(existing), r.randint(0, 2))

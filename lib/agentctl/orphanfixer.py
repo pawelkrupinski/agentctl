@@ -3,7 +3,7 @@
 
 import os
 from typing import Any, Optional
-from agentctl.timefmt import ts
+from agentctl.timefmt import iso_at
 import glob
 from agentctl.repos import slug
 from agentctl.paths import recovery_dir, reds_dir, tilde
@@ -21,7 +21,7 @@ def orphan_fixers_alive() -> list[dict[str, Any]]:
     return [r for r in fixer_records() if r.get("orphan") and r.get("alive")]
 
 
-def orphan_dispatch(repo: str, wt: str, name: str, verdict: Optional[str]) -> tuple[bool, str]:
+def orphan_dispatch(repo: str, wt: str, name: str, verdict: Optional[str], now: float) -> tuple[bool, str]:
     """A background fixer IN the orphan's worktree (its author's), told the last verdict. (ok, message)."""
     num = f"orphan-{name}"
     d = reds_dir(num)
@@ -29,7 +29,7 @@ def orphan_dispatch(repo: str, wt: str, name: str, verdict: Optional[str]) -> tu
     k = 1 + len(glob.glob(os.path.join(glob.escape(d), "fixer*.json")))
     rec_path = os.path.join(d, "fixer.json" if k == 1 else f"fixer-{k}.json")
     rec: dict[str, Any] = {"sig": None, "sigs": [], "jobs": ["land"], "run": num, "run_id": None, "workflow": "Unlanded change",
-           "job": "land", "kind": "test", "line": (verdict or "")[:400], "gate": False, "worktree": wt, "started": ts(),
+           "job": "land", "kind": "test", "line": (verdict or "")[:400], "gate": False, "worktree": wt, "started": iso_at(now),
            "why": "orphaned change, author gone, its checks rejected it", "log": os.path.join(d, f"claude-{k}.log"),
            "names": [num], "orphan": True}
     p = spawn_fixer(repo, d, rec_path, rec, wt, fixer_env(slug(repo), num))

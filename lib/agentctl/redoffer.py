@@ -3,7 +3,7 @@
 
 import os
 from typing import Any
-from agentctl.timefmt import ts
+from agentctl.timefmt import iso_at
 from agentctl.redknobs import knob_red_join_idle
 from agentctl.blameknobs import knob_blame_max
 from agentctl.allowedpaths import allowed_path
@@ -77,20 +77,20 @@ def red_offer(store: Any, it: dict[str, Any], text: str, data: dict[str, Any] | 
     return it
 
 
-def red_family_tell(row: dict[str, Any], pic: dict[str, Any], fam: str) -> bool:
+def red_family_tell(row: dict[str, Any], pic: dict[str, Any], fam: str, now: float) -> bool:
     """Tell the family's fixer a red was added to its lease: a line in RED-INBOX.md in its worktree."""
     wt = lease_meta(row).get("worktree")
     if not wt or not os.path.isdir(wt) or not allowed_path(wt):
         return False
     with open(os.path.join(wt, "RED-INBOX.md"), "a") as f:
-        f.write(family_tell_text(pic, fam))
+        f.write(family_tell_text(pic, fam, now))
     return True
 
 
-def family_tell_text(pic: Any, fam: Any) -> str:
+def family_tell_text(pic: Any, fam: Any, now: float) -> str:
     """The RED-INBOX.md line telling a family's fixer red `pic` is its too."""
     jobs = ", ".join(str(j) for j in pic.get("jobs") or [pic.get("job")] if j)
-    return (f"{ts()} RED FAMILY {fam}: {pic.get('workflow')} #{(pic.get('run') or {}).get('number')} [{jobs}] "
+    return (f"{iso_at(now)} RED FAMILY {fam}: {pic.get('workflow')} #{(pic.get('run') or {}).get('number')} [{jobs}] "
                 f"(red {pic.get('key')}) is YOURS too, held under your lease: {str(pic.get('line') or '')[:300]} -- "
                 f"`agentctl ci-why {(pic.get('run') or {}).get('databaseId')}`; land its fix with `Fixes-Red: "
                 f"{(pic.get('run') or {}).get('number')}`. Show progress on it within "

@@ -8,7 +8,7 @@ from contextlib import suppress
 from typing import Any, Callable
 from agentctl.statefile import read_record, write_json
 from agentctl.statemachines import change_state_of, machine_state, open_items, open_states
-from agentctl.timefmt import parse_time, ts
+from agentctl.timefmt import parse_time, iso_at
 from agentctl.core import git
 from agentctl.causes import entry_cause
 from agentctl.filelog import note_event
@@ -243,9 +243,9 @@ def drop_entry(d: str, eid: str) -> None:
         os.remove(os.path.join(d, "entries", f"{eid}.json"))
 
 
-def wlog(d: str, msg: str) -> None:
+def wlog(d: str, msg: str, now: float) -> None:
     with open(os.path.join(d, "processor.log"), "a") as f:
-        f.write(f"{ts()} {msg}\n")
+        f.write(f"{iso_at(now)} {msg}\n")
 
 
 def change_item_fields(e: dict[str, Any]) -> dict[str, Any]:
@@ -284,8 +284,8 @@ def lander_fields(e: dict[str, Any]) -> dict[str, Any]:
     return {k: e[k] for k in ("branch", "session", "lander", "commit_keys") if e.get(k)}
 
 
-def logged(d: str, lines: list[str]) -> list[str]:
+def logged(d: str, lines: list[str], now: float) -> list[str]:
     """A step's lines, each said in the processor's log."""
     for x in lines:
-        wlog(d, f"tick: {x}")
+        wlog(d, f"tick: {x}", now)
     return lines

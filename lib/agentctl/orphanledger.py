@@ -5,7 +5,7 @@ import os
 from dataclasses import dataclass, field
 from typing import Any, Optional
 from agentctl.statefile import read_record, write_json
-from agentctl.timefmt import ts
+from agentctl.timefmt import iso_at
 from agentctl.paths import recovery_dir
 from agentctl.orphanfixer import orphan_fixers_path
 
@@ -33,8 +33,8 @@ class OrphanLedger:
     """One pass's books: did (what it says), st is orphans.json (each orphan's record by its change key: a state dict,
     never the store), fixers the orphan fixers sent (by worktree); `acted` counts the submits, ORPHAN_PER_PASS a pass."""
 
-    def __init__(self, did: list[str]) -> None:
-        self.did = did
+    def __init__(self, did: list[str], now: float) -> None:
+        self.did, self.now = did, now
         self.acted = 0
         self.path = recovery_dir("orphans.json")
         self.st = read_record(self.path) or {}  # after park_duty: a released park's records are gone (its one submit again)
@@ -42,7 +42,7 @@ class OrphanLedger:
         self.fixers_changed = self.fixer_sent = False
 
     def record(self, key: str, wt: str) -> dict[str, Any]:
-        return self.st.get(key) or {"worktree": wt, "first": ts(), "actions": []}
+        return self.st.get(key) or {"worktree": wt, "first": iso_at(self.now), "actions": []}
 
     def spend(self) -> bool:
         """One more submit this pass; False when the pass's submits are spent (a few a pass: the queue is shared)."""

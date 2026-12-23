@@ -22,14 +22,14 @@ def check_entry(repo: str, eid: str, clock: TimeSource, store: Any, *, missing_r
     if not lease.acquire():  # another checker holds it (and progresses)
         return 0
     own = entry_owned(eid)
-    if not own.acquire():
+    if not own.acquire(clock.time()):
         lease.release()
         return 0
     try:
         e = ChangeRecords(store, d).get(eid)
         if not e or e.get("status") not in ("queued", "checking") or e.get("backlog_batch"):  # a backlog batch's
             return 0
-        fix = may_land_on_red(facts_for(gate_reds(repo, runs=runs, missing_row_said=missing_row_said), store, tick_facts), e, repo, store=store,
+        fix = may_land_on_red(facts_for(gate_reds(repo, runs=runs, missing_row_said=missing_row_said, now=clock.time()), store, tick_facts), e, repo, store=store,
                            runs=runs, production=production, inbox=inbox).red_fix  # its own tree
         slot = check_tree_slot(store, repo, d, fix=fix, leases=leases)
         if not slot:  # all trees busy: it stays queued, the tick starts it again when one frees

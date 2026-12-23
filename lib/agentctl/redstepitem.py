@@ -33,7 +33,7 @@ class RedStepItem:
         # THE fix on its way for this red: red_fix_of's, corrected by the store (red_fix_fresh). Each candidate is judged in
         # turn: one the red refuted or set aside never hides the next (2026-11-11, Verify scrape recording #23: a stale
         # `waiting` entry came back as the refuted 547709c1e2 every tick, offered 593 times, no fixer ever offered the red)
-        self.it, self.fix = red_linked_kept(store, it, self.row, red_fix_of(it, facts, store, runs=runs, link_reads=link_reads, looks=looks), self.live)
+        self.it, self.fix = red_linked_kept(store, it, self.row, red_fix_of(it, facts, store, runs=runs, link_reads=link_reads, looks=looks, now=t), self.live, t)
         self.block = red_block_of(self.it, store)
         self.acts = []
 
@@ -55,14 +55,14 @@ class RedStepItem:
         return [f"fix-pending {red_what(self.d)}"]
 
 
-def red_linked_kept(store: Any, it: Any, row: Any, fix: Any, live: bool) -> tuple[Any, Any]:
+def red_linked_kept(store: Any, it: Any, row: Any, fix: Any, live: bool, now: float) -> tuple[Any, Any]:
     """(it, fix) for a leased red: A LINKED CHANGE NEVER STOPS THE RED'S FIXER (redlink.py) -- with a live holder, a
     change linked only by what it edits is no fix here (None): the holder is told once (RED-NOTE.md) and keeps it."""
     if not (fix and live and fix.get("linked") and it["state"] == "leased"):
         return it, fix
     if it["data"].get("linked_told") != fix["entry"]:
         red_keep_holder(row, f"{fix['entry']} (no Fixes-Red) changes {fix['linked']}: check it is no fix before yours; "
-                             f"the red stays yours")
+                             f"the red stays yours", now)
         store.update_item("red", it["id"], it["version"], {"linked_told": fix["entry"]})
         it = store.item("red", it["id"])
     return it, None

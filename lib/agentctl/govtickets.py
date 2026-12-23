@@ -11,7 +11,7 @@ from typing import Any, Optional, Sequence
 from contextlib import suppress
 from agentctl.govpool import gov_dir_path
 from agentctl.filelog import note_event
-from agentctl.timefmt import ts
+from agentctl.timefmt import iso_at
 from agentctl.statefile import read_record, note_failure
 
 from agentctl.govknobs import knob_gov_poll
@@ -23,9 +23,9 @@ def gov_dir() -> str:
     return d
 
 
-def gov_log(msg: str) -> None:
+def gov_log(msg: str, now: float) -> None:
     with open(os.path.join(gov_dir(), "gov.log"), "a") as f:
-        f.write(f"{ts()} {msg}\n")
+        f.write(f"{iso_at(now)} {msg}\n")
 
 
 def gov_tickets() -> list[dict[str, Any]]:

@@ -72,7 +72,7 @@ def remote_check_started(repo: str, e: Any, base: str, head: str | None, mode: A
     rem = remote_matches(e, base, head, mode)
     if rem and d:
         wlog(d, f"{e['id']}: adopting its remote check (run {rem.get('run') or 'not found yet'}, pushed "
-                f"{int((clock.time() - rem['pushed_at']) // 60)} min ago)")
+                f"{int((clock.time() - rem['pushed_at']) // 60)} min ago)", clock.time())
     return (rem, None) if rem else remote_check_pushed(repo, e, base, head, mode, clock, st, d, red)
 
 

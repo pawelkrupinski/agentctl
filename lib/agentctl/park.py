@@ -7,7 +7,7 @@ import datetime as dt
 import os
 import re
 from agentctl.statefile import read_record, write_json
-from agentctl.timefmt import iso_at, ts
+from agentctl.timefmt import iso_at
 from agentctl.tickknobs import knob_park_digest_days
 from agentctl.core import attempt, git
 from agentctl.landedchange import change_state
@@ -266,7 +266,7 @@ def cmd_park(a: argparse.Namespace, store: ItemStore) -> int:
     return 0
 
 
-def cmd_unpark(a: argparse.Namespace) -> int:
+def cmd_unpark(a: argparse.Namespace, store: ItemStore) -> int:
     marks = parked_marks()
     wt, _repo = park_target(a.worktree)
     wt = wt or os.path.realpath(os.path.expanduser(a.worktree))
@@ -274,7 +274,7 @@ def cmd_unpark(a: argparse.Namespace) -> int:
     if not m or m.get("state") != "parked":
         print(f"unpark: {tilde(wt)} is not parked")
         return 0
-    m.update(state="unparked", decided=ts())
+    m.update(state="unparked", decided=iso_at(store.clock()))
     write_json(parked_path(), marks)
     drop_orphan_records(wt)
     print(f"UNPARKED {tilde(wt)}: the orphan rules apply again")

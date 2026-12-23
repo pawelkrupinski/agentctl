@@ -40,7 +40,7 @@ class LeaseKeeper:
                 self.record.save()
             return stop
         except (StoreAuthFailed, StoreUnavailable) as e:
-            return store_failure_stop(e, env, "poll")
+            return store_failure_stop(e, env, "poll", leases.clock())
 
     def _renew_due(self, ent: Any) -> Any:
         """Each beat, when due: judge the session's progress and renew the leases by it -- the run's other reds with the

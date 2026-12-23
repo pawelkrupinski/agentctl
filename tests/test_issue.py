@@ -81,7 +81,7 @@ class AmFixerTest(NoFixerBase):
     def test_a_fixer_by_its_session_record_or_by_its_environment_without_a_session(self):
         rec = A.reds_dir("2400", "fixer.json")
         os.makedirs(os.path.dirname(rec), exist_ok=True)
-        A.write_json(rec, {"run": 2400, "session": "s-2", "started": A.ts()})
+        A.write_json(rec, {"run": 2400, "session": "s-2", "started": A.iso_at(A.epoch_now())})
         r = self.am(CLAUDE_CODE_SESSION_ID="s-2")
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertIn("2400", r.stdout)
@@ -94,16 +94,16 @@ class AmFixerTest(NoFixerBase):
         `am-fixer` answers 1 for it (the main checkout stays refused by the hook's own test)."""
         rec = A.reds_dir("agentctl-364", "fixer.json")
         os.makedirs(os.path.dirname(rec), exist_ok=True)
-        A.write_json(rec, {"run": 364, "session": "s-3", "repo": "pawelkrupinski/agentctl", "started": A.ts()})
+        A.write_json(rec, {"run": 364, "session": "s-3", "repo": "pawelkrupinski/agentctl", "started": A.iso_at(A.epoch_now())})
         r = self.am(CLAUDE_CODE_SESSION_ID="s-3")
         self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
         self.assertIn("agentctl's own red", r.stderr)
-        A.write_json(rec, {"run": 364, "session": "s-3", "repo": "pawelkrupinski/movies", "started": A.ts()})
+        A.write_json(rec, {"run": 364, "session": "s-3", "repo": "pawelkrupinski/movies", "started": A.iso_at(A.epoch_now())})
         self.assertEqual(self.am(CLAUDE_CODE_SESSION_ID="s-3").returncode, 0, "a movies fixer is still refused")
 
     def test_the_dispatch_record_names_the_reds_repo(self):
         u = {"key": "k", "run": {"number": 364, "databaseId": 1}, "workflow": "tests", "repo": "pawelkrupinski/agentctl"}
-        rec = A.dispatch_record(u, 364, "why", None, None, "high", "red/k", {"epoch": 1}, [], "/d", 0, "/wt")
+        rec = A.dispatch_record(u, 364, "why", None, None, "high", "red/k", {"epoch": 1}, [], "/d", 0, "/wt", A.epoch_now())
         self.assertEqual(rec["repo"], "pawelkrupinski/agentctl")
 
 

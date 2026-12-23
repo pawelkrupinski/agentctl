@@ -13,6 +13,7 @@ from harness import case_context  # noqa: E402
 from fake_probes import registry  # noqa: E402
 from golden_cases import Probe, check as _check, stable  # noqa: E402
 from test_restructure12 import NOW, maybe, printing  # noqa: E402
+from fake_clock import FakeClock  # noqa: E402
 
 DIGESTS = os.path.join(HERE, "fixtures", "restructure16-digests.json")
 
@@ -55,6 +56,9 @@ class Fn:
 
     def __call__(self, *a, **k):
         return self.fn(*a, **k)
+
+    def time(self):  # a clock's reading, the recorded function's answer
+        return self.fn()
 
     def __repr__(self):
         return f"<{self.name}>"
@@ -296,8 +300,7 @@ class BatchCheckTest(unittest.TestCase):
         case.fake("remote_check", remote_check)
         case.fake("git", lambda rng, *a, **k: "")
         case.fake("sbt_stop", lambda rng, tree: None)
-        case.fake("wlog", lambda rng, d, m: None)
-        case.fake("ts", lambda rng: "T")
+        case.fake("wlog", lambda rng, d, m, now: None)
         case.fake("tool_env", lambda rng: {"E": "1"})
         case.fake("check_slot", lambda rng, repo, label, cls, inbox=None: Slot(case))
         case.fake("run_watched", lambda rng, argv, cwd, env, log, step, sampler=None: (rng.choice([0, 0, 1, 75, None]),
@@ -582,13 +585,13 @@ class RunLocalRecheckTest(unittest.TestCase):
         case.fake("tool_env", lambda rng: {"E": "1"})
         case.fake("check_slot", lambda rng, repo, label, cls, inbox=None: Slot(case))
         case.fake("run_watched", lambda rng, argv, cwd, env, log, step, sampler=None: (rng.choice([0, 1, None]), "out"))
-        case.fake("apply_local_recheck", lambda rng, main, rc, out, cleared: [f"applied {rc}"])
+        case.fake("apply_local_recheck", lambda rng, main, rc, out, cleared, now: [f"applied {rc}"])
         case.patch(os, "makedirs", lambda rng, p, exist_ok=False: None)
         case.patch(os, "getpid", lambda rng: 4242)
         return ("/repo", "main1234567890")
 
     def test_run_local_recheck(self):
-        check(self, "run_local_recheck", self.build, lambda A: partial(A.run_local_recheck, machine=A.FixedMachine(), inbox=case_context().inbox, leases=case_context().leases, clock=case_context().clock), 3000)
+        check(self, "run_local_recheck", self.build, lambda A: partial(A.run_local_recheck, machine=A.FixedMachine(), inbox=case_context().inbox, leases=case_context().leases, clock=FakeClock(NOW)), 3000)
 
 
 # ------------------------------------------------------------------------------------------------ orphanreap
@@ -655,11 +658,11 @@ class ApplyEntryTest(unittest.TestCase):
                 resolved.append({"file": "f", "hunks": ["1"]})
             return rng.choice([[], [], ["x.py"]])
         case.fake("pick", pick)
-        case.fake("wlog", lambda rng, d, m: None)
+        case.fake("wlog", lambda rng, d, m, now: None)
         case.fake("dropped_on_main", lambda rng, wt, dropped, base, first: rng.choice([[], [("c0", "v")]]))
-        case.fake("drop_landed", lambda rng, st, d, e, on_main: rng.choice([None, ("landed", "sha")]))
+        case.fake("drop_landed", lambda rng, st, d, e, on_main, now: rng.choice([None, ("landed", "sha")]))
         e = {"id": "e1", "commits": commits, "autoresolved": "old", "regenerated": ["z"], "provisional": ["q"]}
-        return (None, "/d", "/wt", e, "base", r.random() < 0.5, r.random() < 0.5)
+        return (Probe(case, "st", clock=lambda rng: NOW), "/d", "/wt", e, "base", r.random() < 0.5, r.random() < 0.5)
 
     def test_apply_entry(self):
         def run(A):
@@ -675,7 +678,7 @@ class RegenHoldOverdueTest(unittest.TestCase):
         r = case.rng
         case.fake("env_number", lambda rng, n, d: rng.choice([d, 100]))
         case.fake("save_entry", lambda rng, d, e, at: None)
-        case.fake("wlog", lambda rng, d, m: None)
+        case.fake("wlog", lambda rng, d, m, now: None)
         case.fake("machine_state", lambda rng, k, s: NS(terminal=s in ("landed", "rejected")))
         case.fake("fmt_age", lambda rng, s: f"{s:.0f}s")
         data = [None, {}, {"regen_round": 1}, {"regen_round": 2, "regen_answered": 2}, {"regen_answered": 1}]

@@ -328,7 +328,7 @@ EXPECTED = {'no members': ('batch b1: nothing to push',
                           "batch_move (ST, {'id': 'b1'}, 'landed') [('text', 'LANDED "
                           "tttttttttttttttttttttttttttttttttttttttt (2 change(s) in one push)')]",
                           "wlog ('TMP/d', 'LANDED tttttttttttttttttttttttttttttttttttttttt (2 change(s) in one "
-                          "push)') []",
+                          "push)', 4242.0) []",
                           'slot release'],
                          '=== push 1970-01-01T01:10:42Z tttttttttt rc 0\npushed\n'),
  'landed, held member watches elsewhere': ('batch b1: landed tttttttttt',
@@ -359,7 +359,7 @@ EXPECTED = {'no members': ('batch b1: nothing to push',
                                             "batch_move (ST, {'id': 'b1'}, 'landed') [('text', 'LANDED "
                                             "tttttttttttttttttttttttttttttttttttttttt (2 change(s) in one push)')]",
                                             "wlog ('TMP/d', 'LANDED tttttttttttttttttttttttttttttttttttttttt (2 "
-                                            "change(s) in one push)') []",
+                                            "change(s) in one push)', 4242.0) []",
                                             'slot release'],
                                            '=== push 1970-01-01T01:10:42Z tttttttttt rc 0\npushed\n'),
  'landed, full with a run': ('batch b1: landed tttttttttt',
@@ -396,7 +396,7 @@ EXPECTED = {'no members': ('batch b1: nothing to push',
                               "batch_move (ST, {'id': 'b1'}, 'landed') [('text', 'LANDED "
                               "tttttttttttttttttttttttttttttttttttttttt (2 change(s) in one push)')]",
                               "wlog ('TMP/d', 'LANDED tttttttttttttttttttttttttttttttttttttttt (2 change(s) in one "
-                              "push)') []",
+                              "push)', 4242.0) []",
                               'slot release'],
                              '=== push 1970-01-01T01:10:42Z tttttttttt rc 0\npushed\n'),
  'landed, full without a run': ('batch b1: landed tttttttttt',
@@ -432,7 +432,7 @@ EXPECTED = {'no members': ('batch b1: nothing to push',
                                  "batch_move (ST, {'id': 'b1'}, 'landed') [('text', 'LANDED "
                                  "tttttttttttttttttttttttttttttttttttttttt (2 change(s) in one push)')]",
                                  "wlog ('TMP/d', 'LANDED tttttttttttttttttttttttttttttttttttttttt (2 change(s) in "
-                                 "one push)') []",
+                                 "one push)', 4242.0) []",
                                  'slot release'],
                                 '=== push 1970-01-01T01:10:42Z tttttttttt rc 0\npushed\n'),
  'landed, verify': ('batch b1: landed tttttttttt',
@@ -466,7 +466,7 @@ EXPECTED = {'no members': ('batch b1: nothing to push',
                      "'TMP/wt-1')]",
                      "batch_move (ST, {'id': 'b1'}, 'landed') [('text', 'LANDED "
                      "tttttttttttttttttttttttttttttttttttttttt (2 change(s) in one push)')]",
-                     "wlog ('TMP/d', 'LANDED tttttttttttttttttttttttttttttttttttttttt (2 change(s) in one push)') []",
+                     "wlog ('TMP/d', 'LANDED tttttttttttttttttttttttttttttttttttttttt (2 change(s) in one push)', 4242.0) []",
                      'slot release'],
                     '=== push 1970-01-01T01:10:42Z tttttttttt rc 0\npushed\n'),
  'verify, plan unreadable': ('batch b1: its plan is unreadable',
@@ -515,7 +515,7 @@ EXPECTED = {'no members': ('batch b1: nothing to push',
                    "'TMP/wt-1')]",
                    "batch_move (ST, {'id': 'b1'}, 'landed') [('text', 'LANDED "
                    "tttttttttttttttttttttttttttttttttttttttt (2 change(s) in one push)')]",
-                   "wlog ('TMP/d', 'LANDED tttttttttttttttttttttttttttttttttttttttt (2 change(s) in one push)') []",
+                   "wlog ('TMP/d', 'LANDED tttttttttttttttttttttttttttttttttttttttt (2 change(s) in one push)', 4242.0) []",
                    'slot release'],
                   '=== push 1970-01-01T01:10:42Z tttttttttt rc 0\npushed\n'),
  'kept, plan unreadable': ('batch b1: its plan is unreadable',
@@ -570,7 +570,7 @@ EXPECTED = {'no members': ('batch b1: nothing to push',
                                "batch_move (ST, {'id': 'b1'}, 'landed') [('text', 'LANDED "
                                "tttttttttttttttttttttttttttttttttttttttt (2 change(s) in one push)')]",
                                "wlog ('TMP/d', 'LANDED tttttttttttttttttttttttttttttttttttttttt (2 change(s) in one "
-                               "push)') []",
+                               "push)', 4242.0) []",
                                'slot release'],
                               '=== push 1970-01-01T01:10:42Z tttttttttt rc 0\npushed\n'),
  'another depth marks no member pushing': ('batch b1: landed tttttttttt',
@@ -605,7 +605,7 @@ EXPECTED = {'no members': ('batch b1: nothing to push',
                                             "batch_move (ST, {'id': 'b1'}, 'landed') [('text', 'LANDED "
                                             "tttttttttttttttttttttttttttttttttttttttt (2 change(s) in one push)')]",
                                             "wlog ('TMP/d', 'LANDED tttttttttttttttttttttttttttttttttttttttt (2 "
-                                            "change(s) in one push)') []",
+                                            "change(s) in one push)', 4242.0) []",
                                             'slot release'],
                                            '=== push 1970-01-01T01:10:42Z tttttttttt rc 0\npushed\n'),
  'red gate': ('batch b1: red',

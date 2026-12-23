@@ -59,8 +59,8 @@ class ChangePlanFault(unittest.TestCase):
         self.entry = {"id": "c1", "checked_base": "b" * 40, "tip": "t" * 40, "checked_mode": queuerebase.VERIFY_MODE}
         self.inbox, self.saved, self.logs = Inbox(), [], []
         self.patches = [
-            mock.patch.object(queuerebase, "wlog", lambda d, text: None),
-            mock.patch.object(batchplanfault, "wlog", lambda d, text: self.logs.append(text)),
+            mock.patch.object(queuerebase, "wlog", lambda d, text, now: None),
+            mock.patch.object(batchplanfault, "wlog", lambda d, text, now: self.logs.append(text)),
             mock.patch.object(batchplanfault.ChangeRecords, "__init__", lambda s, st, d: None),
             mock.patch.object(batchplanfault.ChangeRecords, "save", lambda s, e: self.saved.append(dict(e))),
             mock.patch.object(queuerebase, "range_paths", return_value=["a"]),

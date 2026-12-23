@@ -46,7 +46,7 @@ def break_cycle_at(st: Any, d: Any, e: Any, it: Any, blocker: Any, text: Any) ->
     """Change e lets go of its wait on blocker for good (cycle_ignore), the cycle said on its item and in the log."""
     e["cycle_ignore"] = sorted(set(e.get("cycle_ignore") or []) | {blocker})
     ChangeRecords(st, d).save(e)
-    wlog(d, text)
+    wlog(d, text, st.clock())
     try:
         st.transition("change", e["id"], it["state"], it["version"], data={"cycle": text, "hold": None},
                       event={"kind": "change.cycle", "text": text, "severity": "info",
@@ -77,7 +77,7 @@ def expire_idle_hold(st: Any, d: Any, e: Any, o: Any, t: float) -> str:
     text = (f"{e['id']}: its hold on {o['id']} ({o.get('status')}, not being checked) expired after "
             f"{fmt_age(knob_hold_idle_ttl())}: it goes on without waiting for it (should {o['id']} land first and "
             "the two conflict, rebase onto it)")
-    wlog(d, text)
+    wlog(d, text, t)
     it = st.item("change", e["id"])
     if it and not machine_state("change", it["state"]).terminal:
         with suppress(StaleVersion):  # the entry carries it: the next reading holds no more

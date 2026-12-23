@@ -50,7 +50,7 @@ def _record_regen_step(st: Any, d: Any, e: Any, it: Any, step: Any, t: Any, wait
             st.update_item("change", e["id"], it["version"], update)
             it = st.item("change", e["id"])
         st.transition("change", e["id"], it["state"], it["version"], event=ev)
-    wlog(d, text)
+    wlog(d, text, t)
 
 
 def _open_change_item(st: ItemStore, eid: str) -> Item | None:

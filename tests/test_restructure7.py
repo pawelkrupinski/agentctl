@@ -173,7 +173,6 @@ class BlameRecordsTest(unittest.TestCase):
             case.fake("blame_change_name", lambda rng, g: f"name-{g['commits'][0]}")
             case.fake("inbox_write", lambda rng, *a: None)
             case.fake("dispatch_log", lambda rng, *a: None)
-            case.fake("ts", lambda rng: "T")
             case.fake("red_what", lambda rng, d: f"red-{d['key']}")
             case.fake("machine_state", lambda rng, kind, state: types.SimpleNamespace(terminal=rng.random() < 0.4))
             case.fake("red_offer", lambda rng, *a, **k: None)

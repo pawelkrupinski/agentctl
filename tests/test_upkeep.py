@@ -40,7 +40,7 @@ class UpkeepTest(unittest.TestCase):
                                    {"worktree": open_, "alive": False, "ended": "t", "key": "k3"},
                                    {"worktree": other, "alive": False, "ended": "t", "key": "k4"}]  # gone already
         A.red_active = lambda st: {"r3": {"data": {"key": "k3"}}}  # k3's red is still open
-        A.close_worktree = lambda wt: self.closed.append(wt) or f"closed worktree {wt}"
+        A.close_worktree = lambda wt, now: self.closed.append(wt) or f"closed worktree {wt}"
         utmp = os.path.join(self.tmp, "T")
         os.makedirs(utmp)
         A.user_temp_dir = lambda: utmp

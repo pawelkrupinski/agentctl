@@ -25,7 +25,7 @@ def _dispatch_diagnoses(landed: list[Any], done: dict[str, Any], d: dict[str, An
         sha = (c.get("data") or {}).get("landed_sha") or (c.get("data") or {}).get("tip") or ""
         line = red_verify_dispatch(o_r, repo, d.get("workflow"), sha, (d.get("last_run") or {}).get("databaseId"), t)
         done[c["id"]] = {"at": t, "dispatch": line}
-        red_keep_holder(row, f"your diagnostics {c['id']} landed: {line}; its verdict comes here")
+        red_keep_holder(row, f"your diagnostics {c['id']} landed: {line}; its verdict comes here", t)
         did.append(f"{red_what(d)}: diagnostics {c['id']}: {line}")
     return did
 
@@ -46,7 +46,7 @@ def _tell_verdicts(done: dict[str, Any], d: dict[str, Any], row: Any, snap: Any,
             continue
         text = (f"{d.get('workflow')} #{last.get('number')} after your diagnostics {cid}: "
                 f"{last.get('conclusion') or 'decided'} (run {last.get('databaseId')})")
-        red_keep_holder(row, text)
+        red_keep_holder(row, text, t)
         rec["told"] = t
         did.append(f"{red_what(d)}: {text}")
     return did

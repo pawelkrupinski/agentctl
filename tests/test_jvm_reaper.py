@@ -100,7 +100,7 @@ class JvmRulesTest(unittest.TestCase):
                               "print('ready', flush=True)\ntime.sleep(60)"], stdout=subprocess.PIPE, text=True)
         p.stdout.readline()
         logged, saved = [], (A.reap_log, os.environ.get("TERM_GRACE_SECONDS"))
-        A.reap_log = logged.append
+        A.reap_log = lambda line, now: logged.append(line)
         os.environ["TERM_GRACE_SECONDS"] = "1"
         try:
             with contextlib.redirect_stdout(io.StringIO()):

@@ -2,6 +2,7 @@
 restructure8-digests.json, recorded from the code BEFORE the split with `R4_RECORD=1`) cover thousands of seeded cases
 each, collaborators faked (golden_cases.py): every effect, its order and the result. The clock is the case's own."""
 import builtins, contextlib, glob as glob_module, inspect, io, os, shutil, sys, tempfile, types, unittest
+from functools import partial
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -12,7 +13,7 @@ from harness import case_context  # noqa: E402
 def change_state_of(ok, via=None):
     """The LandState a drawn (landed, via) stands for: True landed, None unknown, any other falsy not landed."""
     return A.LandState(A.LANDED if ok else A.UNKNOWN if ok is None else A.NOT_LANDED, via=via if ok else None)
-from golden_cases import Probe, check as _check  # noqa: E402
+from golden_cases import GOLDEN_NOW, Probe, check as _check  # noqa: E402
 
 DIGESTS = os.path.join(HERE, "fixtures", "restructure8-digests.json")
 NOW = 1_795_000_000.0
@@ -115,8 +116,7 @@ class RedDispatchTest(unittest.TestCase):
                 ("red_repo_tag", lambda rng, o_r, num: f"{o_r}#{num}"),
                 ("previous_fixer_tree", lambda rng, u: maybe(rng, {"worktree": rng.choice(TREES[:4]), "note": "continue"}, 0.4)),
                 ("fresh_worktree", lambda rng, repo, kind, num: maybe(rng, "/w/fresh", 0.8) and ("/w/fresh", None) or (None, "no room")),
-                ("dispatch_log", lambda rng, u, what: "LOG " + what),
-                ("ts", lambda rng: "T"),
+                ("dispatch_log", lambda rng, u, what, now: "LOG " + what),
                 ("red_is_other", lambda rng, o_r: rng.random() < 0.3),
                 ("fixer_env", lambda rng, o_r, num: {"E": str(num)}),
                 ("spawn_fixer", lambda rng, *a: types.SimpleNamespace(pid=rng.randint(100, 999))),
@@ -134,7 +134,7 @@ class RedDispatchTest(unittest.TestCase):
         return args[:r.choice([3, 10, 10, 10])]  # the first three: every default
 
     def test_red_dispatch(self):
-        check(self, "red_dispatch", self.build, lambda A: A.red_dispatch)
+        check(self, "red_dispatch", self.build, lambda A: partial(A.red_dispatch, now=GOLDEN_NOW))
 
 
 class PreviousFixerTreeTest(unittest.TestCase):
@@ -173,7 +173,6 @@ class FixersLandWatchTest(unittest.TestCase):
         case.fake("fixer_label", lambda rng, rec: f"lbl{rec['path'][-6:-5]}")
         case.fake("inbox_write", lambda rng, *a, **k: None)
         case.fake("write_json", lambda rng, p, st: None)
-        case.fake("ts", lambda rng: "T")
         case.patch(os, "unlink", lambda rng, p: raising(rng, 0.3, None, OSError))
         args = (maybe(r, NOW + r.choice([0, 1, 30, 61, 4000]), 0.7), r.random() < 0.3)
         return args[:r.choice([0, 1, 2, 2, 2])]  # none: both defaults
@@ -311,7 +310,7 @@ class CloseSupersededTest(unittest.TestCase):
         return ("/repo", r.choice(["/w/a", "/w/b", "/w/c", "/root", "/w/gone", "/h/w/e"]), r.choice(["by x", "y"]))
 
     def test_close_superseded(self):
-        check(self, "close_superseded", self.build, lambda A: A.close_superseded, 6000)
+        check(self, "close_superseded", self.build, lambda A: partial(A.close_superseded, now=GOLDEN_NOW), 6000)
 
 
 class CmdSupersedeTest(unittest.TestCase):
@@ -324,7 +323,6 @@ class CmdSupersedeTest(unittest.TestCase):
         case.fake("superseded_marks", lambda rng: marks)
         case.fake("superseded_path", lambda rng: "/s.json")
         case.fake("write_json", lambda rng, p, m: None)
-        case.fake("ts", lambda rng: "T")
 
         def git_(rng, repo, *a, **k):
             if "--show-toplevel" in a:
@@ -364,7 +362,6 @@ class SupersedeOneTest(unittest.TestCase):
     def build(self, case):
         r = case.rng
         trees_exist(case)
-        case.fake("ts", lambda rng: "T")
         case.fake("successor_state", lambda rng, m, repo, store: raising(rng, 0.15, (rng.choice(["open", "landed", "lapsed"]), "why"), rng.choice([RuntimeError, SystemExit])))
         case.fake("close_superseded", lambda rng, repo, wt, why: (rng.random() < 0.5, rng.choice(["closed x", "kept: locked"])))
         case.fake("inbox_write", lambda rng, *a, **k: None)
@@ -517,7 +514,6 @@ class DryRunTest(unittest.TestCase):
         case.fake("print_error", lambda rng, m: None)
         holder["leases"] = types.SimpleNamespace(note=case.recorded("lock_note", lambda rng, m: None))  # the process's leases
         case.fake("tool_env", lambda rng: {"T": "1"})
-        case.fake("ts", lambda rng: "T")
         case.fake("reds_dir", lambda rng, *a: "/r/" + "/".join(a))
         case.fake("local_red", lambda rng: rng.choice([{}, {"checks": ["c"]}]))
         case.fake("check_passes", lambda rng, out: ["p"])

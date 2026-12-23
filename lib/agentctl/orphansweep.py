@@ -55,7 +55,7 @@ def gone_owner_what(repo: str, o_r: str, store: ItemStore | None, b: str, sha: s
         + f", {len(runs)} run(s) finished"
 
 
-def sweep_gone_branch(repo: str, o_r: str, b: str, sha: str, what: str, dry: bool, out: list[str]) -> None:
+def sweep_gone_branch(repo: str, o_r: str, b: str, sha: str, what: str, dry: bool, out: list[str], now: float) -> None:
     """Say what happens to a branch whose owner is gone: measure/* ones are deleted (the standing OK: a finished
     measure/* branch), the rest are listed."""
     if not b.startswith("measure/"):
@@ -65,14 +65,14 @@ def sweep_gone_branch(repo: str, o_r: str, b: str, sha: str, what: str, dry: boo
     else:
         try:
             delete_remote_branch(repo, o_r, b, sha)
-            log_deletion("remote-branch", o_r, b, sha, f"sweep: {what}")
+            log_deletion("remote-branch", o_r, b, sha, f"sweep: {what}", now)
             out.append(f"  deleted OWNER GONE branch {b} {sha[:10]}: {what}")
         except Exception as e:
             out.append(f"  OWNER GONE branch {b} not deleted: {e}")
 
 
 def orphan_branches(repo: str, o_r: str, dry: bool, out: list[str], store: ItemStore | None,
-                    runs_for: Callable[[str], list[Run]] | None = None, *, looks: MainLooks, ci_runs: RunsReader) -> list[str]:
+                    runs_for: Callable[[str], list[Run]] | None = None, *, looks: MainLooks, ci_runs: RunsReader, now: float) -> list[str]:
     """The sweep's part: remote tracked branches whose owner is gone (worktree removed or pid dead), or whose branch red
     closed as an orphan (no owner at all), and whose runs all finished. measure/* ones are deleted (the standing OK: a
     finished measure/* branch); the rest are listed."""
@@ -89,5 +89,5 @@ def orphan_branches(repo: str, o_r: str, dry: bool, out: list[str], store: ItemS
         what = runs is not None and gone_owner_what(repo, o_r, store, b, sha, runs, looks=looks)
         if what:
             found.append(b)
-            sweep_gone_branch(repo, o_r, b, sha, what, dry, out)
+            sweep_gone_branch(repo, o_r, b, sha, what, dry, out, now)
     return found

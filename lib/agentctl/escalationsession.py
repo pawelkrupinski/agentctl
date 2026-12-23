@@ -11,7 +11,7 @@ from agentctl.repos import escalation_repo_path
 from agentctl.fixerdispatchblock import cached_dispatch_blocker, claude_cli, interactive_mode
 from agentctl.ports import AgentGovernor, InboxSink
 from agentctl.worktreelife import fresh_worktree, retire_worktree
-from agentctl.escalations import escalation_pass
+from agentctl.escalations import LaunchOutcome, escalation_pass
 from agentctl.fixerturn import bg_ended
 from agentctl.fixersession import SESSION_DENIED_TOOLS, bg_session, bg_start, bg_stop, claude_trust_gap
 from agentctl.fixerenv import fixer_env
@@ -45,7 +45,7 @@ class SessionLauncher:
         return claude_trust_gap(path)
 
     def start(self, route: EscalationRoute, kind: str, condition: dict[str, Any], prompt: str,
-              repo: str) -> tuple[Optional[dict[str, Any]], str]:
+              repo: str, now: float) -> LaunchOutcome:
         """A fresh worktree <repo>-wt-escalation-<kind> off main and a background session in it: ({session, worktree,
         label}, how) or (None, why not)."""
         cli = claude_cli()
@@ -61,7 +61,7 @@ class SessionLauncher:
         env = {k: v for k, v in fixer_env(SHORT["movies"], f"escalation-{slug}").items() if k not in FIXER_IDENTITY_ENV}
         bid, why = bg_start(argv, wt, env)
         if not bid:
-            retire_worktree(wt, f"NOT STARTED: {why}")  # no session, so end_try never sees this tree: it goes here
+            retire_worktree(wt, f"NOT STARTED: {why}", now)  # no session, so end_try never sees this tree: it goes here
             return None, f"`claude --bg` {why}"
         return {"session": bid, "worktree": wt, "label": label}, f"session '{label}' in {wt}"
 
@@ -79,10 +79,10 @@ class SessionLauncher:
         if cli:
             bg_stop(cli, session)
 
-    def retire(self, worktree: str, why: str) -> str:
+    def retire(self, worktree: str, why: str, now: float) -> str:
         """The stopped session's worktree archived (uncommitted diff, unmerged commits) under the state dir, then
         removed with its branch."""
-        return retire_worktree(worktree, why)
+        return retire_worktree(worktree, why, now)
 
 
 def escalation_step(store: Any, t: float, blocker_memo: dict[Any, Any], *, governor: AgentGovernor, inbox: InboxSink) -> list[str]:

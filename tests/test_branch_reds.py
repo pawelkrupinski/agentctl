@@ -108,7 +108,7 @@ class BranchRedTest(BranchBase):
         self.assertEqual(len(ent), 1)
         self.assertTrue(any("FooSpec" in l for l in ent[0]["tail"]), ent[0]["tail"])
         self.assertEqual(A.route_branch_reds(MOVIES, snap, A.epoch_now(), inbox=case_context().inbox), [])  # one entry per run
-        units = A.predict_units(MOVIES, snap)
+        units = A.predict_units(MOVIES, snap, A.epoch_now())
         self.assertTrue(units and all(u["gate"] and u["predicts"] == self.branch for u in units))
         st = A.Store(path=os.path.join(self.tmp.name, "store.db"), clock=A.epoch_now)
         A.red_tick(st, MOVIES, self.r.path, snap, dispatch=False, registry=registry(A), blocker=case_context().caches.status.blocker, clock=case_context().clock, inbox=case_context().inbox,
@@ -160,7 +160,7 @@ class BranchRedTest(BranchBase):
         line = A.route_branch_reds(MOVIES, snap, A.epoch_now(), inbox=case_context().inbox)[0]
         self.assertNotIn("PREDICTS", line)
         self.assertIn("(recording 3166 ≠ main's 573); blocks promoting recording 3166", line)
-        self.assertEqual(A.predict_units(MOVIES, snap), [])
+        self.assertEqual(A.predict_units(MOVIES, snap, A.epoch_now()), [])
         summary = A.ci_why(MOVIES, summary=True, snap=snap, repo=self.r.path, store=A.process_store(A.epoch_now), runs=case_context().runs, clock=case_context().clock, retired=case_context().caches.retired, missing_row_said=case_context().caches.missing_row_said, never_green_at=case_context().caches.never_green_at)[1]
         self.assertIn("branch reds: 1 → movies-wt-drift (convergence #2116)", summary)
 
@@ -356,7 +356,7 @@ class OrphanBranchRedTest(BranchBase):
         ids = {self.b65: 3548, self.b70: 3553}
         out = []
         A.orphan_branches(self.r.path, MOVIES, False, out, self.store,
-                          lambda b: [dict(brun(ids.get(b, 1), 1, self.sha, b, wf=IDRUN, wfile=IDRUN_FILE))], looks=case_context().caches.main_looks, ci_runs=case_context().runs)
+                          lambda b: [dict(brun(ids.get(b, 1), 1, self.sha, b, wf=IDRUN, wfile=IDRUN_FILE))], looks=case_context().caches.main_looks, ci_runs=case_context().runs, now=A.epoch_now())
         self.assertEqual(deleted, [self.b65], out)
         self.assertTrue(any("its red closed as an orphan" in l for l in out), out)
 
@@ -380,12 +380,12 @@ class SweepOrphansTest(BranchBase):
             st = "in_progress" if b.endswith("-3") else "completed"
             return [dict(brun(90, 1, self.sha, b), status=st)]
         out = []
-        found = A.orphan_branches(self.r.path, MOVIES, False, out, A.CurrentStore(A.process_store, A.epoch_now), runs_for, looks=case_context().caches.main_looks, ci_runs=case_context().runs)
+        found = A.orphan_branches(self.r.path, MOVIES, False, out, A.CurrentStore(A.process_store, A.epoch_now), runs_for, looks=case_context().caches.main_looks, ci_runs=case_context().runs, now=A.epoch_now())
         self.assertEqual(deleted, ["measure/pawel/aaaaaaaaa-1"])
         self.assertEqual(sorted(found), ["check/20261027-1-movies-wt-gone-1", "measure/pawel/aaaaaaaaa-1"])
         self.assertTrue(any("check/20261027-1-movies-wt-gone-1" in l and "listed, kept" in l for l in out), out)
         out2, deleted[:] = [], []
-        A.orphan_branches(self.r.path, MOVIES, True, out2, A.CurrentStore(A.process_store, A.epoch_now), runs_for, looks=case_context().caches.main_looks, ci_runs=case_context().runs)
+        A.orphan_branches(self.r.path, MOVIES, True, out2, A.CurrentStore(A.process_store, A.epoch_now), runs_for, looks=case_context().caches.main_looks, ci_runs=case_context().runs, now=A.epoch_now())
         self.assertEqual(deleted, [])
         self.assertTrue(any(l.startswith("  would delete OWNER GONE branch measure/pawel/aaaaaaaaa-1") for l in out2), out2)
 

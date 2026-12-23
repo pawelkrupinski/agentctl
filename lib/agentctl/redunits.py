@@ -16,10 +16,10 @@ from agentctl.redepisode import RedEpisode, streak_budget
 
 
 # -- what is red now: one observation per key, from the CI-state snapshot
-def red_units(o_r: str, name: str, decided: Run, runs: list[Run], sigs: list[dict[str, Any]], gate: bool, budget: list[int] | None = None) -> list[RedUnit]:
+def red_units(o_r: str, name: str, decided: Run, runs: list[Run], sigs: list[dict[str, Any]], gate: bool, budget: list[int] | None = None, *, now: float) -> list[RedUnit]:
     """The failing jobs of one red run as units: [{workflow, job, kind, line, run, runs, names, gate}]. budget: the
     tick's re-reads of stale streak signatures (a one-element list; default knobs.STREAK_REREADS)."""
-    episode = RedEpisode(o_r, name, runs, budget if budget is not None else streak_budget())
+    episode = RedEpisode(o_r, name, runs, budget if budget is not None else streak_budget(), now=now)
     sigs = [s for s in sigs if s.get("kind") not in NO_RED_KINDS]  # a `verdict complete` or a job no runner took, beside a real failure, is no red
     # (job_is_verdict_report: reporting only)
     units = [{"workflow": name, "job": s["job"], "kind": s["kind"], "line": s["line"], "run": decided, "runs": runs,
@@ -37,7 +37,7 @@ def sigs_no_verdict(sigs: list[dict[str, Any]]) -> bool:
     return bool(kinds) and kinds <= NO_RED_KINDS
 
 
-def gate_red_units(o_r: str, rows: Iterable[tuple[str, Run | None, list[Run], bool]], others: Iterable[tuple[str, Run | None, list[Run], bool]] = (), rereads: int | None = None) -> list[RedUnit]:
+def gate_red_units(o_r: str, rows: Iterable[tuple[str, Run | None, list[Run], bool]], others: Iterable[tuple[str, Run | None, list[Run], bool]] = (), rereads: int | None = None, *, now: float) -> list[RedUnit]:
     """The red units of ci-why's rows: [(name, decided, runs, gate)] -> units (signatures read, cached; at most
     `rereads` (knobs.STREAK_REREADS) stale streak runs read again per call -- the tick's; the status line's summary none)."""
     units = []
@@ -45,10 +45,10 @@ def gate_red_units(o_r: str, rows: Iterable[tuple[str, Run | None, list[Run], bo
     for name, decided, runs, gate in list(rows) + list(others):
         if not decided or decided.get("conclusion") not in RED_CONCLUSIONS:
             continue
-        sigs, _unread = RedEpisode(o_r, name, runs, budget).reference_sigs(decided)  # unread: said and kept there
+        sigs, _unread = RedEpisode(o_r, name, runs, budget, now=now).reference_sigs(decided)  # unread: said and kept there
         if sigs_no_verdict(sigs):
             continue  # an incomplete run (only `verdict complete` failed): no verdict, no red, no fixer
-        units += red_units(o_r, name, decided, runs, sigs, gate, budget)
+        units += red_units(o_r, name, decided, runs, sigs, gate, budget, now=now)
     return units
 
 
@@ -128,7 +128,7 @@ def local_stale(repo: str | None) -> str | None:
     return cur if cur and cur != rec.get("main") else None
 
 
-def local_units(repo: str | None = None) -> list[RedUnit]:
+def local_units(repo: str | None, now: float) -> list[RedUnit]:
     """main's own local-checks red (reds/local.json) as red units: one per failing check, run `local`. A record
     computed on an older main is stale: no units (shown as `stale, rechecking`, never RED)."""
     if repo and local_stale(repo):
@@ -140,5 +140,5 @@ def local_units(repo: str | None = None) -> list[RedUnit]:
         s = {"job": check, "kind": "test", "line": line, "sig": signature(LOCAL_FLOW, check, line)}
         run = {"number": "local", "databaseId": f"local-{str(c.get('main'))[:10]}", "headSha": c.get("main"),
                "status": "completed", "conclusion": "failure"}
-        units += red_units("?", LOCAL_FLOW, run, [], [s], True)
+        units += red_units("?", LOCAL_FLOW, run, [], [s], True, now=now)
     return units

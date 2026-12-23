@@ -23,7 +23,7 @@ def _spawn_facts(o_r: str, pic: dict[str, Any], extra: Any) -> dict[str, Any]:
     return u
 
 
-def _spawn_fixer(store: Any, o_r: str, repo: str, off: dict[str, Any], took: dict[str, Any], u: dict[str, Any], extra: Any, *, inbox: InboxSink) -> Any:
+def _spawn_fixer(store: Any, o_r: str, repo: str, off: dict[str, Any], took: dict[str, Any], u: dict[str, Any], extra: Any, now: float, *, inbox: InboxSink) -> Any:
     """A headless fixer of the tier: `resume` continues the last attempt's session and worktree, `deep` investigates."""
     pic, tier = off["picture"], off["tier"]
     last = (pic.get("history") or [{}])[-1]
@@ -35,7 +35,7 @@ def _spawn_fixer(store: Any, o_r: str, repo: str, off: dict[str, Any], took: dic
     if tier == "deep":
         u["diagnosis"] = red_investigation_brief(pic)
     return red_dispatch(o_r, repo, u, why=f"tier {tier}", resume=resume, effort=effort, lease=off["lease"], took=took,
-                        extra=extra, store=store, inbox=inbox)
+                        extra=extra, store=store, inbox=inbox, now=now)
 
 
 def red_spawn(store: RedStore, o_r: str, repo: str, off: dict[str, Any], took: dict[str, Any], extra: Sequence[dict[str, Any]] = (),
@@ -43,14 +43,15 @@ def red_spawn(store: RedStore, o_r: str, repo: str, off: dict[str, Any], took: d
     """Start what the tier says, under the taken lease: the revert fallback, or a headless fixer (fresh worktree; the
     same session and worktree for `resume`)."""
     u = _spawn_facts(o_r, off["picture"], extra)
+    now = store.clock()
     if off["tier"] == "lander":  # THE DECISION RULE's determined culprit: reverted, its lander revived (blame.py)
-        return lander_spawn(store, o_r, repo, off, took, u, inbox=inbox)
+        return lander_spawn(store, o_r, repo, off, took, u, now, inbox=inbox)
     b = off["picture"].get("blame") or {}
     if b.get("culprit") is not None:
         u["blame_note"] = blame_note(b)
     if off["tier"] == "revert":
         return spawn_revert(store, o_r, repo, off, took, u)
-    return _spawn_fixer(store, o_r, repo, off, took, u, extra, inbox=inbox)
+    return _spawn_fixer(store, o_r, repo, off, took, u, extra, now, inbox=inbox)
 
 
 def red_investigation_brief(pic: dict[str, Any]) -> str:

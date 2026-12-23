@@ -151,7 +151,7 @@ class EarlyReader:
             return []
         early = early_stamp(run, t, lines)
         return [dict(u, early=early, names=sorted(u["names"]))
-                for u in red_units(o_r, name, run, runs, sigs, gate, [0])]
+                for u in red_units(o_r, name, run, runs, sigs, gate, [0], now=t)]
 
     def observe(self, o_r: str, snap: dict[str, Any] | None, t: float) -> dict[str, Any]:
         """{key: observation} of the early reds now (red_obs_of_units' shape, each with its run's `early`)."""

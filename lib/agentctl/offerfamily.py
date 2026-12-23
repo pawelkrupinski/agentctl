@@ -17,7 +17,7 @@ def offer_for_owner(store: Any, off: Any, pic: Any, fam: str, t: float, acts: An
     wrapper (orphaned, revoked) is still ending -- the next starts after it."""
     live = owner_alive(store, fam, t)
     if live:
-        hand_to_owner(store, off, pic, fam, live, acts)
+        hand_to_owner(store, off, pic, fam, live, acts, t)
         return True
     ending = owner_still_ending(store, fam, t)
     if ending:
@@ -41,14 +41,14 @@ def offer_says(store: Any, off: Any, why: str) -> None:
         store.offer_reason(off["id"], why)
 
 
-def hand_to_owner(store: Any, off: Any, pic: Any, fam: str, live: Any, acts: Any) -> None:
+def hand_to_owner(store: Any, off: Any, pic: Any, fam: str, live: Any, acts: Any, t: float) -> None:
     """THE FAMILY'S OWNER IS ALIVE: the red is its next turn -- its lease taken for the owner and handed over."""
     took = store.take(off["id"], owner_holder(fam), OWNER_TTL, OWNER_MAX,
                       meta={"kind": "owned", "family": fam, "owner": owner_lease(fam), "host": socket_host(),
                             "worktree": lease_meta(live).get("worktree"), "gate": bool(pic.get("gate"))})
     if took and "epoch" in took:
         owner_hand(fam, off["lease"], took, store.clock())
-        red_family_tell(live, pic, fam)
+        red_family_tell(live, pic, fam, t)
         acts.append(f"{pic.get('workflow')} #{(pic.get('run') or {}).get('number')}: red {pic['key']} handed "
                     f"to its family {fam}'s owner")
 
@@ -65,6 +65,6 @@ def join_family_fixer(store: Any, off: Any, pic: Any, fam: str, holder: Any, t: 
                             "gate": bool(pic.get("gate")), "joined_at": t, "progressed": None,
                             **({} if claim else {"kind": "sibling", "primary": holder["name"]})})
     if took and "epoch" in took:
-        red_family_tell(holder, pic, fam)
+        red_family_tell(holder, pic, fam, t)
         acts.append(f"{pic.get('workflow')} #{(pic.get('run') or {}).get('number')}: red {pic['key']} joined "
                     f"its family {fam}'s fixer {holder['holder']}")

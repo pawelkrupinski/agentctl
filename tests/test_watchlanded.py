@@ -47,7 +47,7 @@ def run_landed(module, script):
         def __init__(self, kind, key, argv):
             log.append(f"owned {kind} {key} {argv}")
 
-        def acquire(self):
+        def acquire(self, now):
             log.append("acquire")
             return script.get("acquired", True)
 
@@ -65,7 +65,7 @@ def run_landed(module, script):
 
     loop = importlib.import_module("agentctl.watchloop")  # the owned watcher: its lock and its loop
     patches = [(module, "WatchClaim", Claim), (loop, "Owned", FakeOwned), (module, "fixes_of", fixes_of), (loop, "_watch", watch),
-               (module, "close_worktree", lambda path: f"closed {path}"), (module, "slug", lambda repo: "o/r"),
+               (module, "close_worktree", lambda path, now: f"closed {path}"), (module, "slug", lambda repo: "o/r"),
                (module, "WATCH", {"o/r": FLOWS})]
     with contextlib.ExitStack() as stack:
         for where, name, fake in patches:

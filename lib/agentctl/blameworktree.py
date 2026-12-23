@@ -54,16 +54,16 @@ def blocker_reason(only_reverts: bool, busy: list[int], status_returncode: int, 
     return "uncommitted changes" if status_returncode or status_out.strip() else None
 
 
-def _blame_drop_branch(root: str, branch: str, head: str, why: str) -> str:
+def _blame_drop_branch(root: str, branch: str, head: str, why: str, now: float) -> str:
     """' and branch X' once the revert's branch is deleted (unprotected, ref still at head), else ''."""
     if not branch or branch in PROTECTED_BRANCHES or \
             git(root, "update-ref", "-d", f"refs/heads/{branch}", head, check=False).returncode != 0:
         return ""
-    log_deletion("branch", os.path.basename(root), branch, head, f"blame revert never landing: {why}")
+    log_deletion("branch", os.path.basename(root), branch, head, f"blame revert never landing: {why}", now)
     return f" and branch {branch}"
 
 
-def blame_drop_revert_worktree(repo: str, wt: str | None, change: str | None, why: str, store: ItemStore) -> str:
+def blame_drop_revert_worktree(repo: str, wt: str | None, change: str | None, why: str, store: ItemStore, now: float) -> str:
     """Remove the worktree blame made for a revert that will never land, and its branch: only when its commits are all
     blame's reverts (blame_only_reverts), its tree clean and nobody in it; its open queue entries cancelled. Logged in
     agentctl-deleted.log. Returns one line saying what."""
@@ -80,8 +80,8 @@ def blame_drop_revert_worktree(repo: str, wt: str | None, change: str | None, wh
     r = git(root, "worktree", "remove", "--force", rw, check=False)
     if r.returncode:
         return f"revert worktree {rw.replace(HOME, '~')} kept: git worktree remove refused: {r.stderr.strip()[:160]}"
-    log_deletion("worktree", os.path.basename(root), rw, head, f"blame revert never landing: {why}")
-    msg = f"removed revert worktree {rw.replace(HOME, '~')}" + _blame_drop_branch(root, branch, head, why)
+    log_deletion("worktree", os.path.basename(root), rw, head, f"blame revert never landing: {why}", now)
+    msg = f"removed revert worktree {rw.replace(HOME, '~')}" + _blame_drop_branch(root, branch, head, why, now)
     return msg + (f"; cancelled {', '.join(cancelled)}" if cancelled else "")
 
 

@@ -269,7 +269,6 @@ class RedFixesTest(unittest.TestCase):
     def clock(case):
         import types
         case.put("time", types.SimpleNamespace(time=lambda: NOW))
-        case.fake("ts", lambda rng: "2026-11-24T10:00:00Z")
 
     def red_item(self, r, i):
         return {"id": f"r{i}", "data": {"key": r.choice([None, f"k{i}", "k1"]), "runs": r.sample(["1", "2", 3], r.randint(0, 2)),
@@ -323,7 +322,7 @@ class RedFixesTest(unittest.TestCase):
                  "history": [{"outcome": r.choice(["LANDED abcdef12", "x", None]), "at": r.choice(["2026-11-20T10:00:00Z", None, "junk"])}
                              for _ in range(r.randint(0, 3))]}
             return (d, facts)
-        check(self, A, "red_fix_candidates", build, lambda A: lambda d, facts: list(A.red_fix_candidates(d, facts, runs=case_context().runs, link_reads=case_context().caches.link_reads)), 4000)
+        check(self, A, "red_fix_candidates", build, lambda A: lambda d, facts: list(A.red_fix_candidates(d, facts, runs=case_context().runs, link_reads=case_context().caches.link_reads, now=1795514400.0)), 4000)
 
     def test_red_run_on_way(self):
         import types

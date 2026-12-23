@@ -85,7 +85,7 @@ class ChangePlanHold:
         e[PLAN_FAULT_KEY] = rec
         ChangeRecords(self.st, self.d).save(e)
         wlog(self.d, f"{e['id']}: the hook's plan could not be read ({fault}): the machine's fault, held, read again in "
-                     f"{int(PLAN_FAULT_DELAY)} s")
+                     f"{int(PLAN_FAULT_DELAY)} s", self.clock.time())
         if action == "notify":
             line = plan_fault_notice(f"change {e['id']}", fault)
             self.inbox.write("land", line, [line], [], 1)

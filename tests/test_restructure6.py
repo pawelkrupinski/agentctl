@@ -8,7 +8,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from test_agentctl import A  # noqa: E402
 from harness import case_context  # noqa: E402
-from golden_cases import Probe, cherry_state, check as _check  # noqa: E402
+from golden_cases import GOLDEN_NOW, Probe, cherry_state, check as _check  # noqa: E402
 
 DIGESTS = os.path.join(HERE, "fixtures", "restructure6-digests.json")
 
@@ -117,7 +117,7 @@ class CleanupTest(unittest.TestCase):
             A.os.path = types.SimpleNamespace(**{k: getattr(os.path, k) for k in dir(os.path) if not k.startswith("__")})
             A.os.path.realpath = lambda p: p
             return (wt,)
-        check(self, "close_worktree", build, lambda A: A.close_worktree, 4000)
+        check(self, "close_worktree", build, lambda A: partial(A.close_worktree, now=GOLDEN_NOW), 4000)
 
     def test_sweep_repo(self):
         def build(case):
@@ -136,7 +136,7 @@ class CleanupTest(unittest.TestCase):
             case.fake("slug", lambda rng, repo: "o/r")
             case.fake("delete_remote_branch", lambda rng, *a: raising(rng, 0.2))
             case.fake("log_deletion", lambda rng, *a: None)
-            case.fake("orphan_branches", lambda rng, repo, o_r, dry, out, store: raising(rng, 0.15, rng.random() < 0.5) if rng.random() < 0.8 else (_ for _ in ()).throw(SystemExit(2)))
+            case.fake("orphan_branches", lambda rng, repo, o_r, dry, out, store, **_: raising(rng, 0.15, rng.random() < 0.5) if rng.random() < 0.8 else (_ for _ in ()).throw(SystemExit(2)))
 
             def git_(rng, repo, *a, **k):
                 if "rev-parse" in a:
@@ -242,7 +242,7 @@ class JvmReapTest(unittest.TestCase):
             case.fake("pid_alive", lambda rng, pid: alive.setdefault((pid, len(sig)), rng.random() < 0.6) if rng.random() < 0.3 else rng.random() < 0.6)
             case.fake("agent_work", lambda rng, pid, procs: maybe(rng, f"pid 3 ({'c' * 70})", 0.3))
             case.fake("thread_dump", lambda rng, pid, cwd, now: f"/dump/{pid}")
-            case.fake("reap_log", lambda rng, line: None)
+            case.fake("reap_log", lambda rng, line, now: None)
 
             def getpgid(rng, pid):
                 v = rng.choice([0, 1, 2, "gone"])
@@ -388,7 +388,7 @@ class RedOpenTest(unittest.TestCase):
             case.fake("red_names", lambda rng, d: [1, "2", None])
             case.fake("red_what", lambda rng, d: "R")
             case.fake("red_verify_dispatch", lambda rng, *a, **k: rng.choice(["dispatched x", "none: no", "dispatched y"]))
-            case.fake("red_keep_holder", lambda rng, row, text: None)
+            case.fake("red_keep_holder", lambda rng, row, text, now: None)
             case.fake("parse_time", lambda rng, s: Stamp(float(s)))
             changes = [{"id": f"c{i}", "entered_at": r.choice([0, 500, 9000]), "data": maybe(r, {"diagnoses": r.choice([[1], ["2"], [3], None]),
                         **({"landed_sha": "s"} if r.random() < 0.5 else {"tip": "t"} if r.random() < 0.5 else {})}, 0.9)} for i in range(r.randint(0, 3))]
@@ -419,7 +419,7 @@ class RedHoldTest(unittest.TestCase):
             r = case.rng
             case.fake("red_change_read", lambda rng, store, entry: (maybe(rng, {"state": rng.choice(["cancelled", "queued", "landed", "checking", "rejected"]), "entered_at": rng.choice([None, 100, 990])}, 0.7),
                                                                     rng.choice([None, None, None, "store down " * 12])))
-            case.fake("red_fix_of", lambda rng, it, facts: maybe(rng, {"status": rng.choice(["queued", "landed", "verify"]), "entry": "fe"}, 0.6))
+            case.fake("red_fix_of", lambda rng, it, facts, **_: maybe(rng, {"status": rng.choice(["queued", "landed", "verify"]), "entry": "fe"}, 0.6))
             case.fake("env_number", lambda rng, name, default: rng.choice([default, 5, 50]))
             case.fake("red_fix_since", lambda rng, it: rng.choice([0, 500, 990]))
             case.fake("red_fix_giveup", lambda rng, d: rng.choice([10, 600, 5000]))

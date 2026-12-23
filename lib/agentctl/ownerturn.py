@@ -47,10 +47,10 @@ class OwnerTurn:
         self.rec.update(in_turn=in_turn, progress_at=self.progress.at if in_turn else now)
         self.save()
 
-    def note_session(self, ent: Any) -> None:
+    def note_session(self, ent: Any, now: float) -> None:
         """The turn's session id, and a rollover's new session, named in the record."""
         rec = self.rec
         if ent and ent.get("sessionId") and rec.get("session") != ent["sessionId"]:
             session_seen(rec, ent["sessionId"])
             self.save()
-            bind_fixer_session(rec["session"], self.path)  # the session is a fixer's: ~/bin refuses its commits
+            bind_fixer_session(rec["session"], self.path, now)  # the session is a fixer's: ~/bin refuses its commits

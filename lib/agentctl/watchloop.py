@@ -147,7 +147,7 @@ def watch_unclaimed(repo: str, sha: str, pushed_at: float, clock: TimeSource, st
     kept when it is ours ("mine"), none when the store did not answer."""
     own = Owned("watch", f"{o_r}-{sha}", ["watch", "--repo", repo, "--sha", sha, "--pushed-at", str(pushed_at)]
                 + (["--close", close] if close else []) + [x for f in fixes for x in ("--fixes", f)])
-    if not own.acquire():
+    if not own.acquire(clock.time()):
         if how == "mine":  # another watcher here: the claim given back, so the tick is not kept off it for its lease
             claim.release()
         h = own.holder or {}

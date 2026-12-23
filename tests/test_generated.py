@@ -563,7 +563,7 @@ class GeneratedQueueTest(GeneratedQueueHelpers, test_backlog_batch.BacklogBatchT
         the second answered with the first entry (lost)."""
         d = os.path.join(self.tmp.name, "ids")
         os.makedirs(os.path.join(d, "entries"))
-        now = A.ts()
+        now = A.iso_at(A.epoch_now())
         put_change(A.CurrentStore(A.process_store, A.epoch_now), d, {"id": "a-1", "seq": 1, "worktree": "/w", "branch": "b", "status": "rejected",
                          "conflict_files": ["x"], "decided": now, "created": now})
         put_change(A.CurrentStore(A.process_store, A.epoch_now), d, {"id": "o-2", "seq": 2, "worktree": "/o", "branch": "o", "status": "queued", "created": now})

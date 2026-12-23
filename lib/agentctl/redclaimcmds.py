@@ -21,7 +21,7 @@ def red_cmd_owner_push(a: Any, st: Any, o_r: Any, *, runs: RunsReader, inbox: In
 def red_cmd_lease(a: Any, st: Any, o_r: Any, *, runs: RunsReader) -> Any:
     """`red claim|beat|release`: the lease's line(s) and exit code."""
     if a.rcmd == "claim":
-        if not claimed_by_its_fixer(a):
+        if not claimed_by_its_fixer(a, st.clock()):
             return 2
         rc, lines = red_claim(st, o_r, a.run, a.note or "", getattr(a, "worktree", None), runs=runs)
     elif a.rcmd == "beat":
@@ -32,11 +32,11 @@ def red_cmd_lease(a: Any, st: Any, o_r: Any, *, runs: RunsReader) -> Any:
     return rc
 
 
-def claimed_by_its_fixer(a: Any) -> Any:
+def claimed_by_its_fixer(a: Any, now: float) -> Any:
     """The dispatched fixer says who it is (its prompt): its record must be a live one of this session (bound to it).
     False, said, when it is not; True for a claim naming no fixer."""
     sid = claude_session_id()
-    if getattr(a, "fixer", None) and sid and not bind_fixer_session(sid, os.path.realpath(a.fixer)):
+    if getattr(a, "fixer", None) and sid and not bind_fixer_session(sid, os.path.realpath(a.fixer), now):
         print(f"NOT CLAIMED: {a.fixer} is no live fixer record of this session ({sid[:8]})")
         return False
     return True

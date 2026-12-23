@@ -75,7 +75,7 @@ def requeue_infra(st: Any, d: str, e: dict[str, Any], why: str, now: float, dela
                infra_retries=n, retry_after=t + wait, why=f"infra: {why}", waiting_on=None,
                infra_reason=reason, infra_same=n_same, infra_reason_since=since, **(extra or {}))
     wlog(d, f"{e['id']}: {why}: queued again in {int(wait // 60)} min (infra retry {n}"
-            + (", escalated" if sev == "escalate" else "") + ")")
+            + (", escalated" if sev == "escalate" else "") + ")", now)
     requeue_condition(st, d, e, why, reason, n_same, t - since, detail, repo, t, inbox=inbox, holding=holding)
 
 

@@ -53,6 +53,9 @@ NEW_CLOCK_KWARG = frozenset({"refused", "backlog_batchable", "classify_change", 
 # the functions that took what they read from `ctx` as the time and a text reader of its readers, by name since: their fakes never saw them
 NEW_READER_KWARGS = {"write_red_status_snapshot": ("now", "text_of"), "blame_probe_start": ("now",)}
 
+# the clock a case hands a function that takes `now` (the unit's one read): 2026-11-24T10:00:00Z, what a faked `ts` answered before it left
+GOLDEN_NOW = 1_795_514_400.0
+
 DIGESTS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fixtures", "restructure4-digests.json")
 
 

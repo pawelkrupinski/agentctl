@@ -2,11 +2,12 @@
 restructure12-digests.json, recorded from the code BEFORE the split with `R4_RECORD=1`) cover thousands of seeded cases
 each, collaborators faked (golden_cases.py): every effect, its order and the result. Every case is bounded."""
 import contextlib, io, os, sys, types, unittest
+from functools import partial
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from test_agentctl import A  # noqa: E402
-from golden_cases import Probe, check as _check  # noqa: E402
+from golden_cases import GOLDEN_NOW, Probe, check as _check  # noqa: E402
 
 DIGESTS = os.path.join(HERE, "fixtures", "restructure12-digests.json")
 NOW = 1_795_000_000.0
@@ -245,17 +246,16 @@ class LanderReviveTest(unittest.TestCase):
         case.fake("blame_change_key", lambda rng, g_: "chg-key")
         case.fake("lander_name", lambda rng, l: "the lander")
         case.fake("lander_ci_why", lambda rng, rid: "ci why text")
-        case.fake("lander_fallback", lambda rng, store, o_r, repo, off_, took, u_, b_, why, inbox=None: (False, f"fb: {why} {sorted(b_)}"))
+        case.fake("lander_fallback", lambda rng, store, o_r, repo, off_, took, u_, b_, why, now, inbox=None: (False, f"fb: {why} {sorted(b_)}"))
         case.fake("red_dispatch", lambda rng, o_r, repo, u_, **k: (rng.random() < 0.6, "dispatch msg " + "x" * rng.choice([0, 150])))
         case.fake("red_what", lambda rng, u_: "RED w")
         case.fake("tilde", lambda rng, p: "~" + str(p))
-        case.fake("ts", lambda rng: "T")
         case.fake("inbox_write", lambda rng, *a, **k: None)
         store = Probe(case, "store", item=lambda rng, typ, eid: maybe(rng, {"id": eid, "version": 4}, 0.7), clock=lambda rng: NOW)
         return (store, "o/r", "/repo", off, 3, u, b)
 
     def test_lander_revive(self):
-        check(self, "lander_revive", self.build, lambda A: A.lander_revive, 8000)
+        check(self, "lander_revive", self.build, lambda A: partial(A.lander_revive, now=GOLDEN_NOW), 8000)
 
 
 # ------------------------------------------------------------------------------------------------ redreplay

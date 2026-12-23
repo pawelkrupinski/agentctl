@@ -276,7 +276,7 @@ class WatchTest(Base):
         """Review round 8: a follower that claimed the item and then met another local watcher's Owned lock returned
         WATCH UNKNOWN with its claim still on the item: the tick left the sha alone for the claim's 600 s."""
         held = A.Owned("watch", f"{MOVIES}-{self.sha}", ["watch"])
-        self.assertTrue(held.acquire())
+        self.assertTrue(held.acquire(A.epoch_now()))
         self.addCleanup(held.release)
         rc, out = self.watch()
         self.assertEqual(rc, 2, out)
@@ -386,7 +386,7 @@ class WatchItemTest(unittest.TestCase):
         os.makedirs(self.here)
         A.red_repo_clone = lambda o_r: self.here if o_r == "pawelkrupinski/movies" else None
         self.closed = []
-        A.close_worktree = lambda wt: self.closed.append(wt) or f"closed {wt}"
+        A.close_worktree = lambda wt, now: self.closed.append(wt) or f"closed {wt}"
 
     def tearDown(self):
         A.watch_eval, A.slug, A.main_clone, A.close_worktree, A.red_repo_clone = self.saved_a

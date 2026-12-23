@@ -4,7 +4,7 @@
 import os
 from typing import Any, Callable, Collection, Mapping
 from agentctl.statefile import write_json
-from agentctl.timefmt import ts
+from agentctl.timefmt import iso_at
 from agentctl.core import remote
 from agentctl.paths import reds_dir
 from agentctl.hookoutput import check_failures, check_passes
@@ -13,7 +13,7 @@ from agentctl.locallock import local_lock
 from agentctl.localbaselineout import write_baseline_out
 
 
-def note_local_red(main: str, fails: Mapping[str, Collection[str]], passes: Collection[str]) -> None:
+def note_local_red(main: str, fails: Mapping[str, Collection[str]], passes: Collection[str], now: float) -> None:
     """Keep reds/local.json: the checks failing on plain origin/main (added), those seen passing (cleared)."""
     with local_lock():
         rec = local_red()
@@ -21,16 +21,16 @@ def note_local_red(main: str, fails: Mapping[str, Collection[str]], passes: Coll
         for c in passes:
             checks.pop(c, None)
         for c, lines in fails.items():
-            old = checks.get(c) or {"since": ts(), "first_main": main}
+            old = checks.get(c) or {"since": iso_at(now), "first_main": main}
             checks[c] = {**old, "lines": sorted(lines)[:20], "main": main}
-        rec.update(checks=checks, main=main, at=ts())
+        rec.update(checks=checks, main=main, at=iso_at(now))
         if checks:
             write_json(reds_dir("local.json"), rec)
         elif os.path.exists(reds_dir("local.json")):
             os.unlink(reds_dir("local.json"))
 
 
-def apply_local_recheck(main: str, rc: Any, out: Any, cleared: Callable[[], Any]) -> Any:
+def apply_local_recheck(main: str, rc: Any, out: Any, cleared: Callable[[], Any], now: float) -> Any:
     """Record a recheck's outcome (also what land's passing dry run does): still failing -> re-keyed to main; passed ->
     `cleared` (localleftovers.local_cleared: released, FIX OK told)."""
     failing = dict(local_red().get("checks") or {})
@@ -40,7 +40,7 @@ def apply_local_recheck(main: str, rc: Any, out: Any, cleared: Callable[[], Any]
         if c not in passes and c not in fails:
             fails[c] = set(v.get("lines") or [])
     write_baseline_out(main, out)
-    note_local_red(main, fails, passes)
+    note_local_red(main, fails, passes, now)
     if os.path.exists(reds_dir("local.json")):
         return [f"local checks still fail on {remote()}/main {main[:10]}: {', '.join(sorted(fails))}"]
     return cleared()

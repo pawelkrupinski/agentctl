@@ -13,7 +13,7 @@ from typing import Any
 from agentctl.procrunner import process_runner
 from agentctl.psparse import tosec
 from agentctl.ids import stamp
-from agentctl.timefmt import ts
+from agentctl.timefmt import iso_at
 from agentctl.govknobs import (
     knob_sbt_idle_min, knob_sbt_idle_pressure_min,
     knob_sbt_progress_cpu_per_min, knob_sbt_stall_min, knob_swap_free_floor_mb)
@@ -212,10 +212,10 @@ def reap_log_path() -> str:
     return REAP_LOG or state_root("reap.log")
 
 
-def reap_log(line: str) -> None:
+def reap_log(line: str, now: float) -> None:
     os.makedirs(os.path.dirname(reap_log_path()), exist_ok=True)
     with open(reap_log_path(), "a") as f:
-        f.write(f"{ts()} {line}\n")
+        f.write(f"{iso_at(now)} {line}\n")
 
 
 # ---------------------------------------------------------------- stale JVMs (folded in from reap-stale-jvms.sh)
@@ -474,10 +474,10 @@ def jvm_reap(cands: list[tuple[Any, ...]], kill: bool, procs: Any, machine: Mach
         why = _reap_guard(pid, rule, own_pgid, procs, machine)
         if why:
             print(f"skip jvm pid {pid} ({rule}): {why}")
-            reap_log(f"skip jvm pid {pid} ({rule}): {why}")
+            reap_log(f"skip jvm pid {pid} ({rule}): {why}", now)
             continue
         line = _end_jvm(pid, rule, args, grace, now)
         if line:
             print(line)
-            reap_log(line)
+            reap_log(line, now)
     return lines

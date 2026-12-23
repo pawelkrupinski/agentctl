@@ -19,7 +19,7 @@ class ReportHolders:
     never green on main, with why. Nothing is read when the store cannot tell: the gate's verdict stands without it."""
 
     def __init__(self, o_r: str, gate: list[Row], others: list[Row], lrepo: Any, bsnap: Any, store: Any, summary: bool,
-                 *, runs: Any, clock: Any, missing_row_said: set[str], never_green_at: dict[Any, Any]) -> None:
+                 *, runs: Any, clock: Any, now: float, missing_row_said: set[str], never_green_at: dict[Any, Any]) -> None:
         self.store = store
         self.states: dict[Any, Any] = {}
         self.units_of: dict[Any, list[Any]] = {}
@@ -28,8 +28,8 @@ class ReportHolders:
         try:  # who holds each red: its item in the store (the tick acts; ci-why only renders)
             mine = runs.main_runs_of(o_r)
             rows = gate_run_rows(o_r, gate, mine, runs=runs, missing_row_said=missing_row_said)
-            units = gate_red_units(o_r, rows, outside_run_rows(others, mine), rereads=0 if summary else None)
-            units += local_units(lrepo) + predict_units(o_r, bsnap)
+            units = gate_red_units(o_r, rows, outside_run_rows(others, mine), rereads=0 if summary else None, now=now)
+            units += local_units(lrepo, now) + predict_units(o_r, bsnap, now)
             for u in units:
                 self.units_of.setdefault((u["workflow"], u["run"].get("databaseId")), []).append(u)
             self.states = red_view_of_units(store, units)

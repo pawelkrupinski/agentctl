@@ -1,7 +1,7 @@
 # agentctl, part `fixerleases`: the leases a dispatched fixer's wrapper holds: taken, named in their meta, released with the verdict
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
-from agentctl.timefmt import iso_at, ts
+from agentctl.timefmt import iso_at
 from agentctl.fixerknobs import knob_bg_poll
 from agentctl.procs import process_start, socket_host
 from agentctl.store import StoreAuthFailed, StoreUnavailable
@@ -11,15 +11,15 @@ from agentctl.heldlease import HeldLease
 from agentctl.reddecision import verdict_cut
 import json
 import os
-from typing import Any, Iterable, Protocol
+from typing import Any, Callable, Iterable, Protocol
 
 
 class FixerLeases:
     """The leases of one fixer run (ONE FIXER LIFECYCLE: HeldLease keeps each as an owner's are): taken from the dispatcher's
     secrets, their meta (who runs the session) sent at the polls until the store answers, released with the verdict."""
 
-    def __init__(self, st: Any, record: Any, environ: Any, sleep: Any) -> None:
-        self.st, self.record, self.poll = st, record, knob_bg_poll()
+    def __init__(self, st: Any, record: Any, environ: Any, sleep: Any, clock: Callable[[], float]) -> None:
+        self.st, self.record, self.poll, self.clock = st, record, knob_bg_poll(), clock
         self.environ, self.sleep = environ, sleep  # the process's environment and its wall sleep, from the composer
         self.rec = record.rec
         self.num, self.wt = self.rec["run"], self.rec["worktree"]
@@ -68,7 +68,7 @@ class FixerLeases:
                     h.holder = h.holder or own.holder
                 rec["holder"] = own.holder
                 self.st.note(*own.triple(), f"dispatched: {rec.get('why')}")
-                self.meta_due = not fixer_meta_sent(self.st, self.triples(), self.meta)
+                self.meta_due = not fixer_meta_sent(self.st, self.triples(), self.meta, self.clock())
         except StoreUnavailable as e:  # its lease unread: the meta is sent at the polls below
             print(f"{iso_at(self.st.clock())} the store did not answer ({e}): the leases' meta is sent again", flush=True)
             self.meta_due = True
@@ -84,18 +84,18 @@ class FixerLeases:
 
     def send_meta_due(self) -> None:
         if self.meta_due:
-            self.meta_due = not fixer_meta_sent(self.st, self.triples(), self.meta)
+            self.meta_due = not fixer_meta_sent(self.st, self.triples(), self.meta, self.clock())
 
     def flush_meta(self) -> None:
         """Never sent while the session ran: before the release, so a resume finds its session."""
         if self.meta_due:
-            fixer_meta_sent(self.st, self.triples(), self.meta)
+            fixer_meta_sent(self.st, self.triples(), self.meta, self.clock())
 
     def adopt_session(self, session: str, transcript: Any, bid: Any) -> None:
         """The lease's meta first, the record after: a record that names the session means the lease carries it too
         (2026-11-25 run 45702726773: a reader of the record found the lease's session None)."""
         self.meta.update(session=session, log=transcript or self.rec["log"], bg_id=bid)
-        self.meta_due = not fixer_meta_sent(self.st, self.triples(), self.meta)
+        self.meta_due = not fixer_meta_sent(self.st, self.triples(), self.meta, self.clock())
 
     def release_cancelled(self) -> None:
         """The wrapper is stopped: every lease released at once, or left to lapse by its TTL."""
@@ -131,7 +131,7 @@ class MetaStore(Protocol):
     def set_meta(self, name: str, epoch: int, secret: str, meta: dict[str, Any]) -> None: ...
 
 
-def fixer_meta_sent(st: MetaStore, leases: Iterable[tuple[str, int, str]], meta: dict[str, Any]) -> bool:
+def fixer_meta_sent(st: MetaStore, leases: Iterable[tuple[str, int, str]], meta: dict[str, Any], now: float) -> bool:
     """Merge a fixer's meta (worktree, session, pid, log: a resume finds its session by it) into its leases, the store
     keeping only its holder's: True, or False when the store did not answer and the wrapper must send it again."""
     try:
@@ -139,5 +139,5 @@ def fixer_meta_sent(st: MetaStore, leases: Iterable[tuple[str, int, str]], meta:
             st.set_meta(n_, e_, s_, meta)
         return True
     except StoreUnavailable as e:
-        print(f"{ts()} the store did not answer ({e}): the leases' meta is sent again", flush=True)
+        print(f"{iso_at(now)} the store did not answer ({e}): the leases' meta is sent again", flush=True)
         return False

@@ -11,7 +11,7 @@ from agentctl.redunkicked import unkicked_obs
 from agentctl.ports import ListedRuns, Observation, RedUnit, RunsReader, Snapshot
 
 
-def predict_units(o_r: str, snap: Snapshot) -> list[RedUnit]:
+def predict_units(o_r: str, snap: Snapshot, now: float) -> list[RedUnit]:
     """Red units for the branch reds that PREDICT MAIN RED: gate reds (claimed, RED UNCLAIMED, dispatched) before main
     fails. Their signatures are the run's: main failing the same way later is the same red."""
     units: list[RedUnit] = []
@@ -19,7 +19,7 @@ def predict_units(o_r: str, snap: Snapshot) -> list[RedUnit]:
         if not entry_predicts(e):
             continue
         run = dict(e["run"], headBranch=e["branch"], workflowName=e["workflow"])
-        for u in gate_red_units(o_r, [(e["workflow"], run, [run], True)]):
+        for u in gate_red_units(o_r, [(e["workflow"], run, [run], True)], now=now):
             u["predicts"] = e["branch"]
             units.append(u)
     return units
@@ -36,13 +36,13 @@ def outside_run_rows(outside: list[Any], mine: ListedRuns) -> list[Any]:
     return [(n, r, mine.outside.get(n, []), False) for n, r, _s, _c in outside]
 
 
-def red_observe(o_r: str, repo: str, snap: Snapshot, *, missing_row_said: set[str], runs: RunsReader) -> dict[str, Observation]:
+def red_observe(o_r: str, repo: str, snap: Snapshot, *, missing_row_said: set[str], runs: RunsReader, now: float) -> dict[str, Observation]:
     """{key: observation} of everything red on main now: the gate, every other workflow (its newest decided run, audit
     #7), main's local checks, the branch runs that predict main red, and the stuck runs (audit #8). A report-only gate
     run's reds (gate_report_only) are outside the gate's."""
     gate, outside, mine = gate_from_snap(snap, runs=runs), outside_from_snap(snap, runs=runs), runs.main_runs_of(snap["repo"])
     rows, others = gate_run_rows(o_r, gate, mine, runs=runs, missing_row_said=missing_row_said), outside_run_rows(outside, mine)
-    units = gate_red_units(o_r, rows, others) + local_units(repo) + predict_units(o_r, snap)
+    units = gate_red_units(o_r, rows, others, now=now) + local_units(repo, now) + predict_units(o_r, snap, now)
     obs = red_obs_of_units(units)
     obs.update(stuck_obs(snap))
     try:

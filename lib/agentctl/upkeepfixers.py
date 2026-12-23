@@ -22,5 +22,5 @@ def close_finished_fixer_trees(st: ItemStore) -> list[str]:
             continue
         if rec.get("key") in open_keys:
             continue
-        out.append(close_worktree(wt))
+        out.append(close_worktree(wt, st.clock()))
     return out

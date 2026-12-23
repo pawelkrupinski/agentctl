@@ -44,5 +44,5 @@ def check_hook(repo: str, hook: str, head: str, mode: str, cls: str, log_path: s
         return stalled("checks (scripts/hooks/pre-push --range)", out, log_path), None
     if rc != 0:
         return None, out
-    clear_local_red(repo, out, inbox=inbox)
+    clear_local_red(repo, out, clock.time(), inbox=inbox)
     return None, None

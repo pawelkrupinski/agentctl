@@ -4,7 +4,7 @@
 import os
 from typing import Any
 from agentctl.statefile import read_record, write_json
-from agentctl.timefmt import ts
+from agentctl.timefmt import iso_at
 from agentctl.core import remote
 from agentctl.workflows import LOCAL_FLOW
 from agentctl.paths import tilde
@@ -14,13 +14,13 @@ from agentctl.worktreeclose import close_worktree
 from agentctl.ports import InboxSink
 
 
-def tidy_local_fixer(r: Any, *, inbox: InboxSink) -> list[str]:
+def tidy_local_fixer(r: Any, now: float, *, inbox: InboxSink) -> list[str]:
     """Remove the ended local fixer r's worktree when its commits are patch-equivalent on main, else list it in the
     inbox; mark the record tidied. The lines to report."""
     acts = []
     wt = r.get("worktree")
     if wt and os.path.isdir(wt):
-        msg = close_worktree(wt)
+        msg = close_worktree(wt, now)
         if msg.startswith("closed"):
             acts.append(f"removed the local fixer's worktree: {msg}")
         else:
@@ -28,12 +28,12 @@ def tidy_local_fixer(r: Any, *, inbox: InboxSink) -> list[str]:
             inbox.write("red", line, [line], [], 1)
             acts.append(line)
     rec = read_record(r["path"]) or {}
-    rec["tidied"] = ts()
+    rec["tidied"] = iso_at(now)
     write_json(r["path"], rec)
     return acts
 
 
-def release_local_leftovers(repo: str, *, inbox: InboxSink) -> list[str]:
+def release_local_leftovers(repo: str, now: float, *, inbox: InboxSink) -> list[str]:
     """With no local red: each ended local fixer's worktree is removed when its commits are patch-equivalent on main
     (git cherry); anything else is listed in the inbox, never deleted. Once per fixer record."""
     if local_red().get("checks"):
@@ -41,13 +41,13 @@ def release_local_leftovers(repo: str, *, inbox: InboxSink) -> list[str]:
     acts: list[str] = []
     for r in fixer_records():
         if r.get("workflow") == LOCAL_FLOW and not r["alive"] and not r.get("tidied"):
-            acts += tidy_local_fixer(r, inbox=inbox)
+            acts += tidy_local_fixer(r, now, inbox=inbox)
     return acts
 
 
-def local_cleared(repo: str, main: str, *, inbox: InboxSink):
+def local_cleared(repo: str, main: str, now: float, *, inbox: InboxSink):
     """The local red is gone (its red item clears at the next tick, its holder told to stop): FIX OK to the inbox, the
     fixer's worktrees tidied."""
     line = f"FIX OK: Local checks pass on {remote()}/main {main[:10]}; the red is cleared"
     inbox.write("red", line, [line], [], 0)
-    return [line] + release_local_leftovers(repo, inbox=inbox)
+    return [line] + release_local_leftovers(repo, now, inbox=inbox)
