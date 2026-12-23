@@ -8,6 +8,7 @@ import re
 import socket
 import sys
 import urllib.parse
+import uuid
 from functools import partial
 from concurrent.futures import Future
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -82,14 +83,20 @@ class RequestReplies:
     gets that answer (waiting for it while the first still runs). A 5xx answer is not kept: the call failed inside
     the store (its transaction rolled back), so a repeat runs it again. The map is written by the server's request
     threads: `setdefault` on a str key is atomic, so exactly one request claims an id; an answer is a Future, set
-    once. Kept in memory: a store restarted between a write and its repeat runs the repeat (a restart is no blip; the
-    client's unsent-only rule held before this)."""
+    once. Kept in memory, so a store RESTARTED between a write and its repeat has forgotten it (autopin restarts the store
+    on every agentctl main move, 10 in 3 h on 2026-12-23, and its socket unit queues the repeat for the new process): the
+    answers carry this process's `boot` id, and a repeat naming a boot that is not this one, whose request this process
+    never saw, is refused (409, RESTARTED) -- no verdict, as before this replay, never a second run of a write that
+    may have landed."""
 
     def __init__(self, clock: Callable[[], float]) -> None:
         self.clock = clock
+        self.boot = uuid.uuid4().hex  # this process's: a client that saw another one's answer may have a write it cannot repeat
         self.kept: dict[str, tuple[float, "Future[Answer]"]] = {}
 
-    def answer(self, request: str, run: Callable[[], Answer]) -> Answer:
+    def answer(self, request: str, run: Callable[[], Answer], seen_boot: str = "") -> Answer:
+        if seen_boot and seen_boot != self.boot and request not in self.kept:
+            return RESTARTED
         mine: "Future[Answer]" = Future()
         _at, first = self.kept.setdefault(request, (self.clock(), mine))
         if first is not mine:
@@ -111,10 +118,18 @@ class RequestReplies:
                 self.kept.pop(request, None)
 
 
+RESTARTED: Answer = (409, "application/json", json.dumps({
+    "error": "StoreRestarted", "message": "RESTARTED: the store restarted since this write was first sent; whether it "
+    "landed is unknown (never sent twice)"}).encode())
+
+
+def request_header(headers: dict[str, str], name: str) -> str:
+    return next((v for k, v in headers.items() if k.lower() == name), "").strip()
+
+
 def request_id(method: str, headers: dict[str, str]) -> str:
     """The client's id of a POST (X-Agentctl-Request), '' for none."""
-    found = next((v for k, v in headers.items() if k.lower() == "x-agentctl-request"), "")
-    return found.strip() if method == "POST" else ""
+    return request_header(headers, "x-agentctl-request") if method == "POST" else ""
 
 
 class StoreAPI:
@@ -145,7 +160,7 @@ class StoreAPI:
             return refused
         request = request_id(method, headers)
         run = partial(self._answer, method, u.path, q, headers, body)
-        return self.replies.answer(request, run) if request else run()
+        return self.replies.answer(request, run, request_header(headers, "x-agentctl-boot")) if request else run()
 
     def _answer(self, method: str, path: str, q: dict[str, str], headers: dict[str, str], body: bytes) -> Answer:
         try:
@@ -240,7 +255,8 @@ class StoreAPI:
                 raise UnknownCall(m)
             args, kwargs = legacy_cause(m, b.get("args", []), b.get("kwargs", {}), getattr(st, m))
             # `replays`: this store answers a repeated request id from memory (RequestReplies; RemoteStore.replays)
-            return self._json(200, {"result": getattr(st, m)(*args, **kwargs), "replays": True})
+            return self._json(200, {"result": getattr(st, m)(*args, **kwargs), "replays": True,
+                                    "boot": self.replies.boot})
         raise KeyError(f"POST {p}")
 
 

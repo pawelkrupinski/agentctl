@@ -363,6 +363,32 @@ class RetryTest(Phase2Base):
         self.assertEqual(len(seen), 3)
         self.assertEqual(self.st.next_seq("k"), 2)  # the first call took one number, not two
 
+    def test_a_write_that_landed_before_the_store_restarted_is_never_sent_to_the_new_one(self):
+        """The replay memory is the process's (autopin restarts the store 10 times in 3 h; its socket unit queues the repeat
+        for the new process). A write that landed, lost its answer and was repeated to a RESTARTED store would run twice:
+        the repeat names the boot it saw, the new one refuses it (no verdict, as before the replay)."""
+        def restart(n):
+            if n == 3:  # the repeat reaches a fresh process over the same database
+                self.srv.RequestHandlerClass.api = A.StoreAPI(self.st, ["pawel"], ["ci-metrics"], user_of=USERS.get, repo=self.repo,
+                                                              runs=case_context().runs, link_reads=case_context().caches.link_reads,
+                                                              looks=case_context().caches.main_looks)
+            return "lose" if n == 2 else "pass"
+        url, seen = self.flaky_proxy(0, fate=restart)
+        r = A.RemoteStore(url, "tok-pawel", clock=A.epoch_now)
+        self.assertIsNone(r.get("red/none"))
+        with self.assertRaises(A.StoreUnavailable) as refused:
+            r.next_seq("k")
+        self.assertIn("RESTARTED", str(refused.exception))
+        self.assertEqual(self.st.next_seq("k"), 2)  # the write ran once
+
+    def test_a_first_write_after_a_restart_is_not_refused(self):
+        """Only a REPEAT names the boot it saw: a fresh call to the restarted store runs."""
+        self.assertEqual(self.remote.next_seq("k"), 1)
+        self.srv.RequestHandlerClass.api = A.StoreAPI(self.st, ["pawel"], ["ci-metrics"], user_of=USERS.get, repo=self.repo,
+                                                      runs=case_context().runs, link_reads=case_context().caches.link_reads,
+                                                      looks=case_context().caches.main_looks)
+        self.assertEqual(self.remote.next_seq("k"), 2)
+
     def test_the_store_answers_a_repeated_request_id_from_memory(self):
         def ask(request=None):
             hdrs = {"Authorization": "token tok-pawel", **({"X-Agentctl-Request": request} if request else {})}

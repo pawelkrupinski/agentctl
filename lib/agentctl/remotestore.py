@@ -169,6 +169,7 @@ class RemoteStore(RemoteCalls):  # type: ignore[misc,valid-type]
         # may have reached it is sent again under the same id, answered from the store's memory if it ran. An older
         # store never says so, and a write that may have reached it stays unsent twice (version skew).
         self.replays = threading.Event()
+        self.boot = ""  # the store process that said so (its answers' `boot`): a repeat names it, so a restarted store refuses it
 
     def _token(self) -> str:
         return self._tok or os.environ.get("AGENTCTL_STORE_TOKEN") or token(SHORT["movies"])
@@ -185,13 +186,14 @@ class RemoteStore(RemoteCalls):  # type: ignore[misc,valid-type]
         safe = safe or method == "GET"
         request = "" if safe else uuid.uuid4().hex  # only a call unsafe twice is remembered by the store
         tries = int(knob_store_retries()) if self.retries is None else self.retries
-        t0, failed = self.clock(), 0
+        t0, failed, boot = self.clock(), 0, ""
         while True:
             try:
-                return self._call_once(method, path, body, timeout, request)
+                return self._call_once(method, path, body, timeout, request, boot)
             except _StoreTransient as e:
                 self.sleep(self._pause_or_give_up(e, safe, failed, self.clock() - t0, tries))
                 failed += 1
+                boot = "" if e.unsent or e.answered else self.boot  # a repeat of a request that may have run names its store
 
     def _pause_or_give_up(self, e: _StoreTransient, safe: bool, failed: int, waited: float, tries: int) -> float:
         """The pause before attempt `failed` + 1 of a call (retry_pause), said each pass; StoreUnavailable: give up."""
@@ -227,9 +229,10 @@ class RemoteStore(RemoteCalls):  # type: ignore[misc,valid-type]
         return hdrs
 
     def _call_once(self, method: str, path: str, body: object = None, timeout: float | None = None,
-                   request: str = "") -> dict[str, Any] | None:
+                   request: str = "", boot: str = "") -> dict[str, Any] | None:
         data = json.dumps(body).encode() if body is not None else None
-        hdrs = {**self._headers(), **({"X-Agentctl-Request": request} if request else {})}
+        hdrs = {**self._headers(), **({"X-Agentctl-Request": request} if request else {}),
+                **({"X-Agentctl-Boot": boot} if request and boot else {})}
         req = urllib.request.Request(self.url + path, data=data, method=method, headers=hdrs)
         try:
             return json.loads(open_within(req, timeout or self.timeout) or b"null")
@@ -243,9 +246,14 @@ class RemoteStore(RemoteCalls):  # type: ignore[misc,valid-type]
         answer = self.call("POST", f"/v1/store/{call.name}", {"args": list(args), "kwargs": kwargs}, safe=call.retry_safe)
         if answer is None:
             raise StoreUnavailable(f"POST /v1/store/{call.name}: an empty answer")
+        self._learn_replay(answer)
+        return answer["result"]
+
+    def _learn_replay(self, answer: dict[str, Any]) -> None:
+        """Note an answer that says its store replays a repeated request id, and which process of it said so."""
         if answer.get("replays"):
             self.replays.set()
-        return answer["result"]
+            self.boot = str(answer.get("boot") or "")
 
     def state(self) -> dict[str, Any] | None:
         return self.call("GET", "/v1/state")
