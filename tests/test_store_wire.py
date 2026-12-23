@@ -4,7 +4,7 @@ of unread answer each, one connection 63 MB of a single request's answer: whole-
 of JSON, 3834 items) queued behind each other on the tunnel's ONE ssh connection, every small call stalled behind them,
 timed out and was asked again. The store's answers are gzipped for a client that asks (19.5 MB -> 3.1 MB, 95 ms at level
 1), its listen queue holds a burst, and a connection that goes quiet frees its thread."""
-import gzip, json, os, socket, sys, tempfile, threading, time, unittest, urllib.request
+import gzip, json, os, socket, sys, tempfile, threading, time, unittest, urllib.error, urllib.request
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -95,6 +95,57 @@ class StoreListenQueueTest(unittest.TestCase):
             self.assertGreaterEqual(type(srv).__dict__.get("request_queue_size", 0), 128)
         finally:
             srv.server_close()
+
+
+class StoreInheritedSocketTest(unittest.TestCase):
+    """SOCKET ACTIVATION (2026-12-23: autopin restarts agentctl-store on ci-runner whenever agentctl's main moves, 10 times
+    in 3 hours, each leaving a 2-40 s gap in which the laptop's tunnel got "Connection refused"). systemd's
+    agentctl-store.socket owns the listen socket, so the kernel queues connections across a restart; the service serves
+    the descriptor it is handed (LISTEN_FDS, fd 3, LISTEN_PID its own) and binds itself only without one."""
+
+    def test_the_descriptor_systemd_hands_over_is_the_one_served(self):
+        listener = socket.socket()
+        listener.bind(("127.0.0.1", 0))
+        listener.listen(128)
+        port = listener.getsockname()[1]
+        srv = A.store_server(bare_api(), "127.0.0.1", 1, listen_fd=os.dup(listener.fileno()))  # port 1: never bound
+        listener.close()
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        try:
+            with urllib.request.urlopen(urllib.request.Request(f"http://127.0.0.1:{port}/v1/state"), timeout=5) as r:
+                answered = r.status
+        except urllib.error.HTTPError as e:  # 401: no token, and that is an answer from the store
+            answered = e.code
+        finally:
+            srv.shutdown()
+            srv.server_close()
+        self.assertEqual(answered, 401)
+
+    def test_a_connection_made_while_no_server_runs_is_served_by_the_next(self):
+        """The restart gap: connect while nobody accepts; the next server on the same descriptor answers it."""
+        listener = socket.socket()
+        listener.bind(("127.0.0.1", 0))
+        listener.listen(128)
+        port = listener.getsockname()[1]
+        early = socket.create_connection(("127.0.0.1", port), timeout=5)
+        early.sendall(b"GET /v1/state HTTP/1.0\r\n\r\n")
+        srv = A.store_server(bare_api(), "127.0.0.1", 1, listen_fd=os.dup(listener.fileno()))
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        try:
+            self.assertTrue(early.recv(64).startswith(b"HTTP/1."))
+        finally:
+            early.close()
+            srv.shutdown()
+            srv.server_close()
+            listener.close()
+
+    def test_which_descriptor_systemd_passed(self):
+        fd = A.systemd_listen_fd
+        self.assertEqual(fd({"LISTEN_PID": "42", "LISTEN_FDS": "1"}, 42), 3)
+        self.assertIsNone(fd({}, 42))                                         # the laptop and the tests: bind itself
+        self.assertIsNone(fd({"LISTEN_PID": "7", "LISTEN_FDS": "1"}, 42))     # inherited from another process: not ours
+        self.assertIsNone(fd({"LISTEN_PID": "42", "LISTEN_FDS": "0"}, 42))
+        self.assertIsNone(fd({"LISTEN_PID": "42", "LISTEN_FDS": "x"}, 42))
 
 
 class StoreQuietConnectionTest(unittest.TestCase):

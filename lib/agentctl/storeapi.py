@@ -5,12 +5,13 @@ import gzip
 import json
 import os
 import re
+import socket
 import sys
 import urllib.parse
 from functools import partial
 from concurrent.futures import Future
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from typing import Any, Callable, Collection, Iterable
+from typing import Any, Callable, Collection, Iterable, Mapping
 from agentctl.storecalls import served_calls
 from agentctl.storeauth import store_token_user
 from agentctl.eventrows import legacy_cause
@@ -308,10 +309,31 @@ class StoreHttpServer(ThreadingHTTPServer):
     daemon_threads = True
 
 
-def store_server(api: StoreAPI, host: str, port: int, socket_timeout: float = STORE_SOCKET_TIMEOUT):
+SD_LISTEN_FDS_START = 3      # systemd's first passed descriptor (sd_listen_fds(3))
+
+
+def systemd_listen_fd(environ: Mapping[str, str], pid: int) -> int | None:
+    """The listen descriptor systemd's socket unit passed this process (LISTEN_PID is its own pid and LISTEN_FDS is 1 or
+    more: sd_listen_fds), or None -- the laptop's and the tests' case, where the store binds itself."""
+    passed = environ.get("LISTEN_FDS", "")
+    if environ.get("LISTEN_PID") != str(pid) or not passed.isdigit() or int(passed) < 1:
+        return None
+    return SD_LISTEN_FDS_START
+
+
+def store_server(api: StoreAPI, host: str, port: int, socket_timeout: float = STORE_SOCKET_TIMEOUT, listen_fd: int | None = None):
     """A StoreHttpServer serving api (returns it; serve_forever() is the caller's). socket_timeout: each connection's
-    (STORE_SOCKET_TIMEOUT)."""
-    return StoreHttpServer((host, port), type("Handler", (StoreApiEndpoint,), {"api": api, "timeout": socket_timeout}))
+    (STORE_SOCKET_TIMEOUT). listen_fd: a socket already bound and listening (systemd's, kept by its .socket unit across
+    this process's restarts, so the kernel queues a new connection instead of refusing it); host and port are then unread."""
+    handler = type("Handler", (StoreApiEndpoint,), {"api": api, "timeout": socket_timeout})
+    if listen_fd is None:
+        return StoreHttpServer((host, port), handler)
+    srv = StoreHttpServer((host, port), handler, bind_and_activate=False)
+    srv.socket.close()  # the one the constructor made, never bound
+    srv.socket = socket.socket(fileno=listen_fd)
+    srv.server_address = srv.socket.getsockname()
+    srv.server_name, srv.server_port = srv.server_address[:2]
+    return srv
 
 
 # A REVOKE NEEDS NO SECRET, SO THE ROLE GUARDS IT TOO (2026-11-19: all night every family owner ended "STOPPED: the

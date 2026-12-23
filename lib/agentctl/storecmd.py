@@ -13,7 +13,7 @@ from agentctl.jvmreap import signal
 from agentctl.store import Store
 from agentctl.ciruns import CiRuns
 from agentctl.remotestore import RemoteStore, STORE_PORT
-from agentctl.storeapi import StoreAPI, store_server
+from agentctl.storeapi import StoreAPI, store_server, systemd_listen_fd
 from agentctl.caches import MainLooks
 
 
@@ -64,10 +64,11 @@ def store_serve_command(a: Any, *, clock: Callable[[], float], runs: CiRuns, lin
         raise SystemExit(f"agentctl store serve: no secret at {store_secret_path()} yet "
                          "(`agentctl store token issue --user <login>` makes it)")
     api = StoreAPI(st, a.allow_user or [], a.metrics_user or [], runs=runs, link_reads=link_reads, looks=looks)
-    srv = store_server(api, host or "127.0.0.1", int(port or STORE_PORT))
+    listen_fd = systemd_listen_fd(os.environ, os.getpid())
+    srv = store_server(api, host or "127.0.0.1", int(port or STORE_PORT), listen_fd=listen_fd)
     threading.Thread(target=store_alive_beat, args=(st,), daemon=True).start()
     signal.signal(signal.SIGTERM, lambda *_: threading.Thread(target=srv.shutdown, daemon=True).start())
-    print_error(f"store: serving {state_root('store.db')} on {host}:{port}, auth {a.auth} (allow {','.join(api.allow) or '-'}; metrics "
+    print_error(f"store: serving {state_root('store.db')} on {host}:{port}{' (socket from systemd)' if listen_fd is not None else ''}, auth {a.auth} (allow {','.join(api.allow) or '-'}; metrics "
         f"{','.join(api.metrics) or '-'})")
     srv.serve_forever()
     return 0
