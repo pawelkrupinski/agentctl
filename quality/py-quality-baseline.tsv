@@ -23,7 +23,3 @@ limit	method-lines	50
 limit	file-lines	500
 limit	copies	0
 limit	cycle	0
-copies	lib/agentctl/gatecycle.py|lib/agentctl/gatepublish.py	4
-copies	lib/agentctl/redleasedstep.py|lib/agentctl/redoffered.py	2
-copies	lib/agentctl/redtickrun.py|lib/agentctl/servergatesteps.py	2
-copies	lib/agentctl/servergatesteps.py|lib/agentctl/serversteps.py	4
