@@ -35,7 +35,6 @@ effect	lib/agentctl/allowedpaths.py:files	1
 effect	lib/agentctl/batchlocal.py:files	1
 effect	lib/agentctl/batchpushready.py:files	1
 effect	lib/agentctl/batchpushrun.py:files	2
-effect	lib/agentctl/beats.py:files	3
 effect	lib/agentctl/blameprobe.py:files	2
 effect	lib/agentctl/blamerefusal.py	1
 effect	lib/agentctl/blamewithdrawn.py:files	1
@@ -78,7 +77,6 @@ effect	lib/agentctl/filelog.py:files	7
 effect	lib/agentctl/fixeractivity.py:files	6
 effect	lib/agentctl/fixerbrief.py:files	1
 effect	lib/agentctl/fixerdispatchblock.py:files	2
-effect	lib/agentctl/fixerdispatchlog.py:files	2
 effect	lib/agentctl/fixerenv.py	1
 effect	lib/agentctl/fixerland.py:files	2
 effect	lib/agentctl/fixerlandlook.py:files	2
@@ -98,7 +96,6 @@ effect	lib/agentctl/generatedregen.py:files	5
 effect	lib/agentctl/ghapp.py	1
 effect	lib/agentctl/ghapp.py:files	1
 effect	lib/agentctl/ghapp.py:network	2
-effect	lib/agentctl/gitenv.py	1
 effect	lib/agentctl/govbudget.py:files	2
 effect	lib/agentctl/goveviction.py:files	8
 effect	lib/agentctl/govknobs.py	1
@@ -114,7 +111,6 @@ effect	lib/agentctl/govwaiters.py:files	1
 effect	lib/agentctl/hostsleep.py	1
 effect	lib/agentctl/hostsleep.py:files	1
 effect	lib/agentctl/inboxacknowledge.py:files	1
-effect	lib/agentctl/inboxdir.py:files	3
 effect	lib/agentctl/inboxentry.py	1
 effect	lib/agentctl/inboxentry.py:files	2
 effect	lib/agentctl/inboxwait.py	1
@@ -145,7 +141,6 @@ effect	lib/agentctl/landrun.py:files	5
 effect	lib/agentctl/landsync.py:files	1
 effect	lib/agentctl/landwatch.py:files	1
 effect	lib/agentctl/laptoproleholder.py	1
-effect	lib/agentctl/launchd.py	1
 effect	lib/agentctl/livestream.py	1
 effect	lib/agentctl/livestream.py:files	2
 effect	lib/agentctl/localbaselineout.py:files	4
@@ -220,8 +215,6 @@ effect	lib/agentctl/runowners.py:files	4
 effect	lib/agentctl/runsigs.py:files	2
 effect	lib/agentctl/runverdict.py:files	6
 effect	lib/agentctl/sbtorphans.py:files	3
-effect	lib/agentctl/sdnotify.py	1
-effect	lib/agentctl/sdnotify.py:network	1
 effect	lib/agentctl/selfcode.py:files	3
 effect	lib/agentctl/serverclone.py	1
 effect	lib/agentctl/serverclone.py:files	4
@@ -256,7 +249,6 @@ effect	lib/agentctl/timefmt.py	1
 effect	lib/agentctl/tokensocket.py:network	2
 effect	lib/agentctl/tools.py:files	6
 effect	lib/agentctl/treereview.py:files	1
-effect	lib/agentctl/tunnel.py:network	1
 effect	lib/agentctl/upkeepfixers.py:files	1
 effect	lib/agentctl/upkeeppass.py:files	2
 effect	lib/agentctl/waiting.py:files	1
@@ -700,7 +692,6 @@ mixed	lib/agentctl/ghapp.py:ghapp_git_env	5
 mixed	lib/agentctl/ghapp.py:ghapp_lander_repos	3
 mixed	lib/agentctl/ghapp.py:ghapp_token	6
 mixed	lib/agentctl/ghtally.py:gh_tally	5
-mixed	lib/agentctl/gitenv.py:without_git_variables	3
 mixed	lib/agentctl/gitrepo.py:commit_files	3
 mixed	lib/agentctl/gov.py:gov_admit	4
 mixed	lib/agentctl/govbudget.py:check_runs	6
@@ -755,7 +746,6 @@ mixed	lib/agentctl/inboxcli.py:cmd_inbox	5
 mixed	lib/agentctl/inboxcli.py:escalated_now	7
 mixed	lib/agentctl/inboxcli.py:inbox_matches	6
 mixed	lib/agentctl/inboxcli.py:inbox_print	3
-mixed	lib/agentctl/inboxdir.py:inbox_entries	4
 mixed	lib/agentctl/inboxentry.py:InboxWriter.write	3
 mixed	lib/agentctl/inboxentry.py:caller_owner	3
 mixed	lib/agentctl/inboxwait.py:inbox_stamp	3
@@ -1415,7 +1405,6 @@ mixed	lib/agentctl/runverdict.py:_takes_ended	5
 mixed	lib/agentctl/runverdict.py:fetch_takes_verdicts	3
 mixed	lib/agentctl/runverdict.py:file_verdict	5
 mixed	lib/agentctl/runverdict.py:run_verdict	3
-mixed	lib/agentctl/sdnotify.py:sd_notify	3
 mixed	lib/agentctl/selfci.py:cached	4
 mixed	lib/agentctl/selfci.py:inv_wa	4
 mixed	lib/agentctl/selfci.py:readings	3
@@ -1548,7 +1537,6 @@ mixed	lib/agentctl/treereview.py:delete_measured_branch	3
 mixed	lib/agentctl/treereview.py:delete_removed_branch	5
 mixed	lib/agentctl/treereview.py:plan_measure	3
 mixed	lib/agentctl/treereview.py:remove_planned_worktree	5
-mixed	lib/agentctl/tunnel.py:tunnel_probe	4
 mixed	lib/agentctl/tunnelunresponsive.py:inv_wu	5
 mixed	lib/agentctl/tunnelwatch.py:TunnelCycle.healthy	3
 mixed	lib/agentctl/tunnelwatch.py:TunnelCycle.run	3

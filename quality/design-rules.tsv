@@ -44,3 +44,15 @@ distance	py	lib/agentctl
 layer	py	lib/agentctl	0	agentctl's modules: every concept the commands are built from
 layer	py	quality	1	the ratchets that hold the modules
 layer	py	devtools	1	the restructuring and push tools
+#
+# Modules whose whole job is IO (2026-12-23, owner: effect rows are adapters where nothing decides): each only reads or writes the
+# world and holds no business decision; a module that mixes deciding with IO stays an effect row. A module is added only when naming
+# it an adapter raises no `mixed` row of its callers (a call into an adapter is an effect to the caller): statefile.py, filelock.py,
+# tokensocket.py and selfcode.py stay effect rows for that reason.
+adapter	py	lib/agentctl/beats.py	files
+adapter	py	lib/agentctl/gitenv.py	env
+adapter	py	lib/agentctl/launchd.py	env
+adapter	py	lib/agentctl/sdnotify.py	env network
+adapter	py	lib/agentctl/tunnel.py	network
+adapter	py	lib/agentctl/fixerdispatchlog.py	files
+adapter	py	lib/agentctl/inboxdir.py	files
