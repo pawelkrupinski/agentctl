@@ -1,5 +1,25 @@
 # agentctl design exemptions (quality/ratchets: the library's design_check): a key kept on purpose, never a baseline row.
 # kind<TAB>key<TAB>added YYYY-MM-DD<TAB>a SPECIFIC why<TAB>limit. A row added or loosened lands only with its kind's trailer (Naming:, Design:, Coupling:).
+mixed	lib/agentctl/orphansweep.py:gone_owner_what	2026-12-23	read, guard, effect chain: reads the branch's recorded owner and dispatch and answers what says it has no owner left: the owner gone, or its red closed	3
+mixed	lib/agentctl/orphanspent.py:bg_spent	2026-12-23	IO loop, no pure core: reads the spent-grace knob, walks the claude agents rows and keeps agentctl's own spent sessions, waiting past the grace and not a live wrapper's	6
+mixed	lib/agentctl/orphanspent.py:bg_reap_spent	2026-12-23	IO loop, no pure core: on the laptop's tick stops each spent agentctl background session through claude and returns a line per stop	4
+mixed	lib/agentctl/orphanspent.py:bg_live_turns	2026-12-23	IO loop, no pure core: reads the owner and fixer records and collects the background ids that are the current turn of a live wrapper	9
+mixed	lib/agentctl/orphans.py:orphan_of	2026-12-23	read, guard, effect chain: answers a worktree's commits, key and last verdict when they are not on main and may be submitted, noting refused and dead ones	6
+mixed	lib/agentctl/orphans.py:orphan_candidates	2026-12-23	IO loop, no pure core: walks the repo's worktrees not in use or queued and collects each orphan with its commits, key and last land verdict	7
+mixed	lib/agentctl/orphanreleased.py:probe_orphan_landed	2026-12-23	read, guard, effect chain: answers that the orphan's change is on main by patch, its worktree is gone or somebody works in it again	5
+mixed	lib/agentctl/orphanreleased.py:orphan_released	2026-12-23	read, guard, effect chain: reads superseded, parked, covered and lease marks and answers why the orphan needs nobody though its commits are not on main	3
+mixed	lib/agentctl/orphanrefusal.py:orphan_refusal	2026-12-23	read, guard, effect chain: answers why orphan duty must never submit a worktree's commits: branch refusal, held commit or do-not-land	3
+mixed	lib/agentctl/orphanreap.py:revoke_orphan	2026-12-23	read, guard, effect chain: revokes the orphaned lease, stops its background session when its wrapper is gone and writes an inbox line	3
+mixed	lib/agentctl/orphanreap.py:red_reap_orphans	2026-12-23	IO loop, no pure core: on the laptop's tick revokes every live laptop-held fixer or owner lease whose holder is not at work, then reaps spent sessions	5
+mixed	lib/agentctl/orphanpass.py:OrphanPass.run	2026-12-23	IO loop, no pure core: walks the orphan candidates, acts on each through the ledger and saves what the pass did	7
+mixed	lib/agentctl/orphanledger.py:OrphanLedger.__init__	2026-12-23	read, guard, effect chain: reads the orphan fixers record from the recovery directory once when the ledger is built	3
+mixed	lib/agentctl/orphanlands.py:orphan_verdict	2026-12-23	leaf read: answers the verdict of the newest final land entry for the orphan, None when it has none	3
+mixed	lib/agentctl/orphanlands.py:orphan_land_entry	2026-12-23	leaf read: answers the newest final land entry for the orphan from its own worktree or the throwaway tree its re-land ran in	5
+mixed	lib/agentctl/orphanlands.py:land_entries_by_cwd	2026-12-23	IO loop, no pure core: groups the land and waiting inbox entries by the real path of their cwd, oldest first	5
+mixed	lib/agentctl/orphanfollow.py:OrphanFollowUp.after_action	2026-12-23	read, guard, effect chain: after an action's verdict answers infra by submitting again, else with its time up one fixer, then a person	3
+mixed	lib/agentctl/orphanfollow.py:OrphanFollowUp._infra_retry	2026-12-23	read, guard, effect chain: submits an orphan again after an infra failure, recording it in the ledger and spending one retry	4
+mixed	lib/agentctl/orphanfollow.py:OrphanFollowUp._fixer_or_person	2026-12-23	read, guard, effect chain: gives a real failure one fixer then a person, and sends anything else straight to a person, reading the clock for the stamp	3
+mixed	lib/agentctl/orphanfollow.py:OrphanFollowUp._fixer	2026-12-23	read, guard, effect chain: dispatches one fixer for the orphan when the knob's alive count allows, telling the orphan's author and recording it	3
 mixed	lib/agentctl/redverifyruns.py:red_verify_plan	2026-12-23	read, guard, effect chain: reads the workflow file, its crons and main runs and plans the slot, file and stuck durations of the first scheduled run after the fix landed	5
 mixed	lib/agentctl/redverify.py:red_main_verify	2026-12-23	read, guard, effect chain: when main moved and a verify is due dispatches the red's verify run, updates the item and writes an inbox line	6
 mixed	lib/agentctl/redverify.py:red_flake_check	2026-12-23	read, guard, effect chain: opens a flake red for a test red that cleared with no commit between, reading its passes and writing an inbox line	3
