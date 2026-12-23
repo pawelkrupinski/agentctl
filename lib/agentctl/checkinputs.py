@@ -4,7 +4,7 @@
 import re
 from typing import Any, Callable, Iterable, Optional
 from agentctl.checkevents import LogStore, check_event, drift_red_event, ship
-from agentctl.driftredstats import DRIFT_JOB, FIXED, drift_red_row
+from agentctl.driftredstats import FIXED, drift_red_row, is_drift_red
 from agentctl.checklog import CheckLog, FileCheckLog, FileShipLag, FileShippedKeys, read_texts
 from agentctl.checkvlhttp import DeferredLogStore, keychain_vl_token, vl_store, vl_token
 from agentctl.storeknobs import knob_vl_token, knob_vl_url
@@ -68,5 +68,4 @@ def local_precheck_recorder(pause: Callable[[float], Any]) -> Callable[[str, str
 def drift_events(reds: Iterable[dict[str, Any]], now: float) -> list[dict[str, Any]]:
     """One VictoriaLogs line per CLOSED drift red (an open one is shipped when it closes: its time to fix is then known)."""
     return [drift_red_event(drift_red_row(r, now), str(r["id"])) for r in reds
-            if r["state"] in FIXED and (r.get("data") or {}).get("kind") != "infra"
-            and any(DRIFT_JOB in j for j in (r.get("data") or {}).get("jobs") or [])]
+            if r["state"] in FIXED and is_drift_red(r)]

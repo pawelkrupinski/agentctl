@@ -17,6 +17,12 @@ DRIFT_JOB = "takes-drift"
 FIXED = ("verified", "cleared")
 
 
+def is_drift_red(red: dict[str, Any]) -> bool:
+    """A red on a takes-drift job that is not an infra one (a run that could not decide judged nothing)."""
+    data = red.get("data") or {}
+    return data.get("kind") != "infra" and any(DRIFT_JOB in j for j in data.get("jobs") or [])
+
+
 def drift_red_row(red: dict[str, Any], now: float) -> dict[str, Any]:
     """One red episode as a row: its change (the run's head sha), jobs, when opened, and hours to fix (None: still open)."""
     d = red.get("data") or {}
@@ -34,8 +40,7 @@ def hours_between(opened: float, ended: float | None) -> float | None:
 def drift_reds(reds: Iterable[dict[str, Any]], since: float, now: float) -> list[dict[str, Any]]:
     """The red episodes on a takes-drift job (not an infra one: a run that could not decide judged nothing), opened
     after `since`, oldest first."""
-    rows = [drift_red_row(r, now) for r in reds if (r.get("data") or {}).get("kind") != "infra"
-            and any(DRIFT_JOB in j for j in (r.get("data") or {}).get("jobs") or [])]
+    rows = [drift_red_row(r, now) for r in reds if is_drift_red(r)]
     return sorted((r for r in rows if r["opened_at"] >= since), key=lambda r: r["opened_at"])
 
 
