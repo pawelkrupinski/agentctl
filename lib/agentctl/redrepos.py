@@ -3,6 +3,7 @@
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
 import functools
+from enum import Enum
 import re
 from typing import Any, Callable
 from typing import Optional
@@ -185,20 +186,35 @@ def compiled_families(record: dict[str, Any]) -> list[dict[str, Any]]:
     return [dict(x, _jobs=[re.compile(j) for j in x.get("jobs") or []]) for x in fams if x.get("name")]
 
 
-def _family_names_red(fam: dict[str, Any], d: dict[str, Any], jobs: list[str]) -> bool:
-    """Whether a family's workflows, job patterns or outside_gate flag name the red (its workflow, its jobs)."""
-    return (d.get("workflow") in (fam.get("workflows") or []) or any(rx.search(j) for rx in fam["_jobs"] for j in jobs)
-            or bool(fam.get("outside_gate") and red_outside_gate(d)))
+class FamilyMatch(Enum):
+    """Whether a red falls in a family: yes, no, or yes exactly when the red is outside the gate."""
+    YES = "yes"
+    NO = "no"
+    IF_OUTSIDE_GATE = "if-outside-gate"
 
 
 def _family_applies(fam: dict[str, Any], d: dict[str, Any], jobs: list[str]) -> bool:
+    """Whether the family applies to the red `d`; the gate registry is read only when the answer hangs on it."""
+    match = family_match(fam, d, jobs)
+    return red_outside_gate(d) if match is FamilyMatch.IF_OUTSIDE_GATE else match is FamilyMatch.YES
+
+
+def names_red(fam: dict[str, Any], d: dict[str, Any], jobs: list[str]) -> bool:
+    """Whether a family's workflows or job patterns name the red (its workflow, its jobs)."""
+    return d.get("workflow") in (fam.get("workflows") or []) or any(rx.search(j) for rx in fam["_jobs"] for j in jobs)
+
+
+def family_match(fam: dict[str, Any], d: dict[str, Any], jobs: list[str]) -> FamilyMatch:
     """A family naming workflows, jobs or outside_gate applies when one names the red AND its kinds (if any) hold; one
-    naming only kinds, when the red's kind is among them."""
-    kinds = fam.get("kinds")
-    kind_ok = not kinds or d.get("kind") in kinds
-    if fam.get("workflows") or fam["_jobs"] or fam.get("outside_gate"):
-        return _family_names_red(fam, d, jobs) and kind_ok
-    return bool(kinds) and kind_ok
+    naming only kinds, when the red's kind is among them. IF_OUTSIDE_GATE: only the family's outside_gate could name the
+    red, and that waits on whether the red is outside the gate (red_outside_gate)."""
+    if fam.get("kinds") and d.get("kind") not in fam["kinds"]:
+        return FamilyMatch.NO
+    if names_red(fam, d, jobs):
+        return FamilyMatch.YES
+    if fam.get("outside_gate"):
+        return FamilyMatch.IF_OUTSIDE_GATE
+    return FamilyMatch.YES if fam.get("kinds") and not (fam.get("workflows") or fam["_jobs"]) else FamilyMatch.NO
 
 
 def red_family(d: dict[str, Any] | None) -> str | None:
@@ -217,7 +233,9 @@ def red_outside_gate(d: dict[str, Any]) -> bool:
     gate is red_gate_flows (movies' gating checks registry: Main, Identity model convergence, Identity takes -- the set ci-why's "Outside the gate"
     leaves out); the local checks are the landing gate's own, never outside it. No workflow named: cannot tell, no."""
     wf = d.get("workflow")
-    return bool(wf) and wf != LOCAL_FLOW and wf not in {n for n, _f in red_gate_flows(red_repo_of(d))}
+    if not wf or wf == LOCAL_FLOW:
+        return False
+    return wf not in dict(red_gate_flows(red_repo_of(d)))
 
 
 def red_identity(d: dict[str, Any]) -> dict[str, str | None]:

@@ -99,9 +99,14 @@ def _suite_refusal(cls: Any, mem: Any, tickets: Any, m: Any, kind: Any, cores: A
     """agentctl's own test suite (`agentctl suite`): at most SUITE_CAP at once."""
     if cls != "suite":
         return None
+    return suites_capped(tickets, knob_suite_cap())
+
+
+def suites_capped(tickets: list[dict[str, Any]], cap: float) -> tuple[bool, str, bool] | None:
+    """The refusal when `cap` suite runs are going already, else None."""
     suites = sum(1 for t in tickets if t.get("class") == "suite")
-    if suites >= knob_suite_cap():
-        return False, f"{suites}/{knob_suite_cap():g} agentctl suite run(s) going (the suite cap)", False
+    if suites >= cap:
+        return False, f"{suites}/{cap:g} agentctl suite run(s) going (the suite cap)", False
     return None
 
 
@@ -133,10 +138,16 @@ def _free_memory_refusal(cls: Any, mem: Any, tickets: Any, m: Any, kind: Any, co
     """Less free memory than the work needs now (beyond the reserve and what the new tickets are still growing into)."""
     if m.get("free") is None:
         return None
-    room = m["free"] - knob_gov_reserve_gb() - gov_ramp(tickets)
-    need = min(mem, knob_gov_free_need_gb())
+    return memory_short(m["free"], gov_ramp(tickets), mem, knob_gov_reserve_gb(), knob_gov_free_need_gb())
+
+
+def memory_short(free: float, ramp: float, mem: float, reserve: float, free_need: float) -> tuple[bool, str, bool] | None:
+    """The refusal when the `free` GB, less the `reserve` and the `ramp` still growing, leave less than the work needs now
+    (its `mem`, at most `free_need`), else None."""
+    room = free - reserve - ramp
+    need = min(mem, free_need)
     if need > room:
-        return False, (f"{m['free']:.1f} GB free, {gov_ramp(tickets):.0f} GB still growing: {max(room, 0):.1f} GB "
+        return False, (f"{free:.1f} GB free, {ramp:.0f} GB still growing: {max(room, 0):.1f} GB "
                        f"for the {need:g} GB it needs now"), True
     return None
 
@@ -154,21 +165,25 @@ def _pressure_refusal(cls: Any, mem: Any, tickets: Any, m: Any, kind: Any, cores
 def _cpu_refusal(cls: Any, mem: Any, tickets: Any, m: Any, kind: Any, cores: Any) -> Any:
     """The cores: PAUSED while starved (gov_capacity: resumes by itself, no one acts), else held while the cores it asks
     for would pass the load factor."""
-    cap = gov_capacity(tickets, m)
+    return cpu_refusal(gov_capacity(tickets, m), cores, knob_gov_starved(), knob_gov_resume(), knob_gov_cpu_factor())
+
+
+def cpu_refusal(cap: dict[str, Any], cores: float, starved: float, resume: float, cpu_factor: float) -> tuple[bool, str, bool] | None:
+    """The refusal under the capacity `cap` (gov_capacity) for work asking `cores`: starved (the run queue sustained
+    over, or the busy cores past `starved` x the cores, resuming under `resume` x), else its cores over `cpu_factor` x
+    the machine's; None when it fits."""
     queues = cap.get("queues") or (None, None)
     if cap["state"] == "starved" and runq_oversubscribed(queues[0], queues[1], cap["cores"]):
         return False, (f"starved: run queue {queues[0]:.0f} (5-min {queues[1]:.0f}) on {cap['cores']} cores, "
                        f"{cap['busy']:.1f} busy (pauses over {RUNQ_STARVED:g}x sustained)"), False
     if cap["state"] == "starved":
         return False, (f"starved: {cap['busy']:.1f} of {cap['cores']} cores busy (pauses over "
-                       f"{knob_gov_starved():g}x, resumes under "
-                       f"{knob_gov_resume():g}x)"), False
+                       f"{starved:g}x, resumes under {resume:g}x)"), False
     if cores and cap["charged"] > 0:  # nothing charged: the head goes whatever it asks (never starved by its own size)
-        limit = knob_gov_cpu_factor() * cap["cores"]
+        limit = cpu_factor * cap["cores"]
         if cap["busy"] + cores > limit:
             return False, (f"cores: {cap['charged']:g} charged ({cap['measured']:.1f} measured, {cap['busy']:.1f} busy) "
-                           f"+ {cores:g} over {limit:g} ({knob_gov_cpu_factor():g}x "
-                           f"{cap['cores']} cores)"), False
+                           f"+ {cores:g} over {limit:g} ({cpu_factor:g}x {cap['cores']} cores)"), False
     return None
 
 

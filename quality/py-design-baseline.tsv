@@ -8,21 +8,6 @@
 #   scanned python-files: how many files the measure read (its vacuity floor)
 # A row may only fall (update records it, no trailer); a row or a limit rises only in a commit carrying its kind's trailer: a key kept on purpose is a dated row
 # of the design exemptions table (its kind's trailer above on the commit adding it).
-limit	suffix	0
-limit	abbreviation	0
-limit	effect	0
-limit	state	0
-limit	import-io	0
-limit	mixed	0
-limit	optional-boolean	0
-limit	thread-local	0
-limit	fanout	9
-limit	distance	0.2
-limit	layer	0
-limit	unplaced	0
-limit	dircycle	0
-limit	databag	9
-limit	datafanout	15
 effect	devtools/baselinemerge.py	1
 effect	devtools/baselinemerge.py:files	6
 effect	devtools/govstep.py	2
@@ -291,12 +276,24 @@ effect	lib/agentctl/worktrees.py:files	8
 effect	quality/tools.py	1
 effect	quality/tools.py:files	6
 effect	quality/tools.py:network	1
-state	lib/agentctl/clock.py	1
-state	lib/agentctl/core.py	1
-state	lib/agentctl/gating.py	3
-state	lib/agentctl/procrunner.py	1
-state	lib/agentctl/redepisode.py	1
-state	lib/agentctl/storetoken.py	2
+fanout	lib/agentctl/cliprobesstore.py	10
+fanout	lib/agentctl/escalationsession.py	10
+fanout	lib/agentctl/orphanwork.py	10
+limit	abbreviation	0
+limit	databag	9
+limit	datafanout	15
+limit	dircycle	0
+limit	distance	0.2
+limit	effect	0
+limit	fanout	9
+limit	import-io	0
+limit	layer	0
+limit	mixed	0
+limit	optional-boolean	0
+limit	state	0
+limit	suffix	0
+limit	thread-local	0
+limit	unplaced	0
 mixed	devtools/baselinemerge.py:drive	3
 mixed	devtools/baselinemerge.py:install	5
 mixed	devtools/govstep.py:run_step	3
@@ -344,7 +341,6 @@ mixed	lib/agentctl/alerts.py:alert_close	3
 mixed	lib/agentctl/alerts.py:alert_close_family	3
 mixed	lib/agentctl/alerts.py:alert_close_naming	5
 mixed	lib/agentctl/alerts.py:alert_is_news_of_another_change	4
-mixed	lib/agentctl/alerts.py:alert_live	3
 mixed	lib/agentctl/alerts.py:alert_live_for	3
 mixed	lib/agentctl/alerts.py:alert_merge_ask	6
 mixed	lib/agentctl/alerts.py:alert_migrate	3
@@ -758,10 +754,7 @@ mixed	lib/agentctl/goveviction.py:gov_evict	5
 mixed	lib/agentctl/goveviction.py:gov_evict_cmd	3
 mixed	lib/agentctl/goveviction.py:idle_servers	4
 mixed	lib/agentctl/govfits.py:_capacity_state	5
-mixed	lib/agentctl/govfits.py:_cpu_refusal	5
-mixed	lib/agentctl/govfits.py:_free_memory_refusal	3
 mixed	lib/agentctl/govfits.py:_red_verdict	5
-mixed	lib/agentctl/govfits.py:_suite_refusal	5
 mixed	lib/agentctl/govfits.py:gov_fits	4
 mixed	lib/agentctl/govpool.py:give_back	3
 mixed	lib/agentctl/govpool.py:governed	6
@@ -1042,7 +1035,6 @@ mixed	lib/agentctl/orphanwork.py:_wrapper_gone	3
 mixed	lib/agentctl/orphanwork.py:_wrapper_verdict	4
 mixed	lib/agentctl/orphanwork.py:fixer_work	4
 mixed	lib/agentctl/orphanwork.py:holder_work	6
-mixed	lib/agentctl/orphanwork.py:owner_work	3
 mixed	lib/agentctl/outboxflush.py:outbox_pending	3
 mixed	lib/agentctl/outsideflows.py:_outside_runs	6
 mixed	lib/agentctl/outsideflows.py:main_scheduled_flows	3
@@ -1382,11 +1374,8 @@ mixed	lib/agentctl/redquotawaits.py:redispatch_quota_waits	4
 mixed	lib/agentctl/redrecord.py:red_active_of	4
 mixed	lib/agentctl/redrekey.py:merge_rekeyed	3
 mixed	lib/agentctl/redrekey.py:red_merge_rekeyed	4
-mixed	lib/agentctl/redrepos.py:_family_applies	3
-mixed	lib/agentctl/redrepos.py:_family_names_red	6
 mixed	lib/agentctl/redrepos.py:red_families	3
 mixed	lib/agentctl/redrepos.py:red_family	9
-mixed	lib/agentctl/redrepos.py:red_outside_gate	4
 mixed	lib/agentctl/redretired.py:RetiredRun.stale	3
 mixed	lib/agentctl/redretired.py:RetiredRun.why	5
 mixed	lib/agentctl/redretired.py:_workflow_listing	3
@@ -1646,8 +1635,6 @@ mixed	lib/agentctl/trailers.py:held_commit	4
 mixed	lib/agentctl/treerebase.py:generated_round	6
 mixed	lib/agentctl/treerebase.py:rebase_in_tree	4
 mixed	lib/agentctl/treereview.py:TreeReview.by_git	6
-mixed	lib/agentctl/treereview.py:TreeReview.flagged	6
-mixed	lib/agentctl/treereview.py:TreeReview.in_use	3
 mixed	lib/agentctl/treereview.py:TreeReview.verdict	4
 mixed	lib/agentctl/treereview.py:delete_measured_branch	3
 mixed	lib/agentctl/treereview.py:delete_removed_branch	5
@@ -1731,6 +1718,9 @@ mixed	lib/agentctl/worktrees.py:worktree_of	3
 mixed	lib/agentctl/worktrees.py:worktrees	3
 mixed	quality/tools.py:ensure	4
 mixed	quality/tools.py:relock	6
-fanout	lib/agentctl/cliprobesstore.py	10
-fanout	lib/agentctl/escalationsession.py	10
-fanout	lib/agentctl/orphanwork.py	10
+state	lib/agentctl/clock.py	1
+state	lib/agentctl/core.py	1
+state	lib/agentctl/gating.py	3
+state	lib/agentctl/procrunner.py	1
+state	lib/agentctl/redepisode.py	1
+state	lib/agentctl/storetoken.py	2

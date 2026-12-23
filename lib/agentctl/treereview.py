@@ -42,25 +42,11 @@ class TreeReview:
 
     def flagged(self, w: dict[str, Any], path: str, branch: str | None) -> str | None:
         """Why the tree is not touched by what it is (locked, protected, a tool cache, missing), or None."""
-        if "locked" in w:
-            return "locked"
-        if branch in PROTECTED_BRANCHES:
-            return f"on {branch}"
-        if path.startswith(CACHE_TREES) and not self.include_caches:
-            return "tool cache tree (--include-caches to consider)"
-        if "prunable" in w or not os.path.isdir(path):
-            return "directory missing (prunable; not touched)"
-        return None
+        return flag_reason(w, path, branch, self.include_caches, os.path.isdir(path))
 
     def in_use(self, path: str) -> str | None:
         """Why the tree is not touched by what uses it (a process in it, recent git activity), or None."""
-        busy = busy_pids(self.cwds, path)
-        if busy:
-            return f"in use by pid {busy[:3]}"
-        act = gitdir_activity(self.repo, path)
-        if act and wall_epoch() - act < self.min_age_h * 3600:
-            return f"active {int((wall_epoch() - act) / 60)} min ago"
-        return None
+        return use_reason(busy_pids(self.cwds, path), gitdir_activity(self.repo, path), wall_epoch(), self.min_age_h)
 
     def unclean(self, path: str) -> str | None:
         """Why `git status` says the tree is not clean (or could not say), or None."""
@@ -82,6 +68,30 @@ class TreeReview:
         if t0.elapsed() > 30:
             print_error(f"cleanup: {path} took {t0.elapsed():.0f} s to decide")
         return "delete", why
+
+
+def flag_reason(w: dict[str, Any], path: str, branch: str | None, include_caches: bool, is_dir: bool) -> str | None:
+    """Why a worktree entry `w` is not touched by what it is (locked, on a protected branch, in a tool cache tree, its
+    directory missing -- `is_dir`), or None."""
+    if "locked" in w:
+        return "locked"
+    if branch in PROTECTED_BRANCHES:
+        return f"on {branch}"
+    if path.startswith(CACHE_TREES) and not include_caches:
+        return "tool cache tree (--include-caches to consider)"
+    if "prunable" in w or not is_dir:
+        return "directory missing (prunable; not touched)"
+    return None
+
+
+def use_reason(busy: list[int], activity: float | None, now_epoch: float, min_age_h: float) -> str | None:
+    """Why a tree is in use: a process in it (`busy` pids), or git activity (`activity`, the epoch of the last) within
+    `min_age_h` of `now_epoch`; None when neither."""
+    if busy:
+        return f"in use by pid {busy[:3]}"
+    if activity and now_epoch - activity < min_age_h * 3600:
+        return f"active {int((now_epoch - activity) / 60)} min ago"
+    return None
 
 
 def busy_pids(cwds: dict[int, str], path: str) -> list[int]:

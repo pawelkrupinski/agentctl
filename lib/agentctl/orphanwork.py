@@ -78,19 +78,29 @@ def _progress_verdict(turn: object, idle: float, limit: float) -> tuple[bool, st
     return True, f"turn {turn} at work"
 
 
+def owner_record(fam: str) -> dict[str, Any]:
+    """The owner record this machine holds for family fam; {} when there is none."""
+    return read_record(owner_record_path(fam)) or {}
+
+
 def owner_work(fam: Any, t: Any, holder_pid: Any = None) -> Any:
     """(True|False|None, why): is family fam's owner at work? None when this machine cannot tell. holder_pid: the
     wrapper the lease itself names (its meta's pid): a record of another spell judges nothing of it."""
-    rec = read_record(owner_record_path(fam)) or {}
+    rec = owner_record(fam)
     pid = rec.get("pid")
     if not pid:
         return None, "no owner record on this machine"
     verdict = _wrapper_verdict(rec, pid, holder_pid)
     if verdict:
         return verdict
-    if not rec.get("in_turn", bool(rec.get("bg_id"))):  # older records have no in_turn: a recorded session is a turn
+    if between_turns(rec):
         return True, "between turns"
     return _turn_verdict(rec, pid, t)
+
+
+def between_turns(rec: dict[str, Any]) -> bool:
+    """Whether the owner record says its owner is between turns (older records have no in_turn: a recorded session is a turn)."""
+    return not rec.get("in_turn", bool(rec.get("bg_id")))
 
 
 def wrapper_last_words(m: dict[str, Any], n: int = 3) -> str:

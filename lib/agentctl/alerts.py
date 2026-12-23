@@ -81,15 +81,28 @@ def alert_unack(d: str, eid: str) -> None:
     unlink_file(os.path.join(d, "acked", eid))
 
 
+def alert_items(idx: dict[str, Any]) -> dict[str, str]:
+    """The index's open items: {item: the id of its live alert} ({} when it holds none)."""
+    return idx.get("items") or {}
+
+
 def alert_live(d: str, idx: dict[str, Any], item: str, t: float) -> dict[str, Any] | None:
     """The entry of the item's live alert, or None. Reading an alert does not end it: while its item is open (in the
     index, its last event within ALERT_QUIET_MAX) a new event updates it -- read or not -- so an owner who read RED
     UNCLAIMED is not told again by each repeat. Only its probe clearing (or a closing verdict) ends it."""
-    eid = (idx.get("items") or {}).get(item)
-    if not eid:
-        return None
-    e = read_record(os.path.join(d, eid + ".json"))
+    eid = alert_items(idx).get(item, "")
+    e = alert_entry(d, eid)
     return None if alert_lapsed_now(d, e, eid, t) else e  # read and quiet for a day: its item's next event is news again
+
+
+def alert_path(d: str, eid: str) -> str:
+    """Where the alert `eid`'s entry lives in the inbox directory d."""
+    return os.path.join(d, eid + ".json")
+
+
+def alert_entry(d: str, eid: str) -> dict[str, Any] | None:
+    """The entry of the alert `eid`, None when it has no id ("") or no entry."""
+    return read_record(alert_path(d, eid)) if eid else None
 
 
 def alert_lapsed_now(d: str, e: dict[str, Any] | None, eid: str, t: float) -> bool:
@@ -115,7 +128,7 @@ def _unread_by_item(d: str, t: float) -> dict[str, list[dict[str, Any]]]:
         e.setdefault("surfaced", 1)
         e.setdefault("first_at", e.get("at"))
         if aud == "info":
-            write_json(os.path.join(d, e["id"] + ".json"), e)
+            write_json(alert_path(d, e["id"]), e)
             continue
         groups.setdefault(e["item"], []).append(e)
     return groups
@@ -136,7 +149,7 @@ def _fold_item(d: str, es: list[dict[str, Any]]) -> dict[str, Any]:
     live, older = alert_folded(es)
     for e in older:
         alert_ack(d, e["id"])
-    write_json(os.path.join(d, live["id"] + ".json"), live)
+    write_json(alert_path(d, live["id"]), live)
     return live
 
 
@@ -184,7 +197,7 @@ def alert_merge_ask(d: str, idx: dict[str, Any], rec: dict[str, Any], t: float) 
     if prior and prior != rec["item"] and alert_prior_open(d, idx, prior, t):
         rec["item"] = prior
     idx.setdefault("asks", {})[ask] = rec["item"]
-    idx["asks"] = {k: v for k, v in idx["asks"].items() if v in (idx.get("items") or {}) or k == ask}
+    idx["asks"] = {k: v for k, v in idx["asks"].items() if v in alert_items(idx) or k == ask}
 
 
 def alert_prior_open(d: str, idx: dict[str, Any], item: str, t: float) -> bool:
@@ -237,7 +250,7 @@ def alert_merge_into(d: str, live: dict[str, Any], rec: dict[str, Any]) -> str:
     """Fold rec into the item's live alert; the owner's alert is surfaced again (its count) at a new level. Returns the
     live alert's id."""
     shown_again = alert_merged(live, rec)
-    write_json(os.path.join(d, live["id"] + ".json"), live)
+    write_json(alert_path(d, live["id"]), live)
     if shown_again:
         alert_unack(d, live["id"])  # shown again: the owner's at a new level; an author's every new verdict
     return live["id"]
@@ -254,7 +267,7 @@ def alert_write(rec: dict[str, Any], st: RoutingStore | None, red: dict[str, Any
     with alert_lock(d):
         idx = alert_index(d, t)
         if rec["id"] in (idx.get("seen") or []):
-            return (idx.get("items") or {}).get(rec["item"]) or rec["id"]
+            return alert_items(idx).get(rec["item"]) or rec["id"]
         alert_merge_ask(d, idx, rec, t)
         kind = alert_kind_of(rec)
         alert_close_families(d, idx, rec, kind, t)
@@ -274,7 +287,7 @@ def alert_close_families(d: str, idx: dict[str, Any], rec: dict[str, Any], kind:
 
 def alert_file_new(d: str, idx: dict[str, Any], rec: dict[str, Any], alone: bool) -> str:
     """A new inbox entry: its file, and the item's live alert unless it stands alone. Returns its id."""
-    write_json(os.path.join(d, rec["id"] + ".json"), rec)
+    write_json(alert_path(d, rec["id"]), rec)
     if not alone:
         idx.setdefault("items", {})[rec["item"]] = rec["id"]
     return rec["id"]
@@ -311,15 +324,15 @@ def _family_item_match(family: str, rec: dict[str, Any]) -> Callable[[str], bool
 def alert_close_family(d: str, idx: dict[str, Any], rec: dict[str, Any], family: str, why: str, now: float) -> None:
     """A closing verdict: its item's live alerts of that family are closed (acked, `closed` recorded)."""
     match = _family_item_match(family, rec)
-    for i in [i for i in idx.get("items") or {} if match(i)]:
+    for i in [i for i in alert_items(idx) if match(i)]:
         alert_close(d, idx, i, why, now)
 
 
 def alert_close(d: str, idx: dict[str, Any], item: str, why: str, now: float) -> bool:
-    eid = (idx.get("items") or {}).pop(item, None)
+    eid = alert_items(idx).pop(item, None)
     if not eid:
         return False
-    p = os.path.join(d, eid + ".json")
+    p = alert_path(d, eid)
     e = read_record(p)
     if e and not e.get("closed"):
         e["closed"] = {"at": now, "why": why}
@@ -335,7 +348,7 @@ def _close_entry(d: str, idx: dict[str, Any], live: dict[str, str], e: dict[str,
         return
     rec = {k: v for k, v in e.items() if k != "read"}
     rec["closed"] = {"at": now, "why": why}
-    write_json(os.path.join(d, e["id"] + ".json"), rec)
+    write_json(alert_path(d, e["id"]), rec)
     alert_ack(d, e["id"])
 
 
@@ -346,7 +359,7 @@ def alert_close_naming(pattern: re.Pattern[str], why: str, now: float, d: str | 
     n = 0
     with alert_lock(d):
         idx = alert_index(d, now)
-        live = {eid: item for item, eid in (idx.get("items") or {}).items()}
+        live = {eid: item for item, eid in alert_items(idx).items()}
         for e in inbox_entries():
             if e["read"] or not pattern.search(str(e.get("verdict") or "")):
                 continue
@@ -371,11 +384,11 @@ class AlertReconcile:
         self.pass_memo = {"probed": idx.get("probed") or {}}
 
     def run(self) -> list[str]:
-        lines = [self.reconcile(item, eid) for item, eid in list((self.idx.get("items") or {}).items())]
+        lines = [self.reconcile(item, eid) for item, eid in list(alert_items(self.idx).items())]
         return [line for line in lines if line]
 
     def reconcile(self, item: str, eid: str) -> str | None:
-        p = os.path.join(self.d, eid + ".json")
+        p = alert_path(self.d, eid)
         e = read_record(p)
         if alert_lapsed_now(self.d, e, eid, self.t):
             self.idx["items"].pop(item, None)
@@ -417,7 +430,7 @@ def reconcile_alerts(store: RoutingStore, force: bool = False) -> list[str]:
         reconcile = AlertReconcile(d, store, t, idx)
         out = reconcile.run()
         idx["reconciled_at"] = t
-        idx["probed"] = {k: v for k, v in reconcile.pass_memo["probed"].items() if k in (idx.get("items") or {})}
+        idx["probed"] = {k: v for k, v in reconcile.pass_memo["probed"].items() if k in alert_items(idx)}
         alert_index_save(d, idx)
     return out
 
