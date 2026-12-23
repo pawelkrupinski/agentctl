@@ -35,7 +35,7 @@ def lander_record(repo: str, now: float) -> dict[str, Any]:
     except (Exception, SystemExit):
         rec["repo"] = None
     if sid:
-        tr, agent = lander_transcript(sid, worktree=repo)
+        tr, agent = lander_transcript(sid, now, worktree=repo)
         rec.update(transcript=tr, agent=agent, session_cwd=transcript_cwd(tr) if tr else None)
     fx = knob_red_fixer()
     if fx:
