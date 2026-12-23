@@ -8,6 +8,7 @@ sys.path.insert(0, HERE)
 from test_agentctl import A  # noqa: E402
 from harness import case_context  # noqa: E402
 from golden_cases import Probe, check as _check  # noqa: E402
+from test_restructure8 import NOW  # noqa: E402
 
 DIGESTS = os.path.join(HERE, "fixtures", "restructure7-digests.json")
 
@@ -182,7 +183,8 @@ class BlameRecordsTest(unittest.TestCase):
             b.update({"revived": r.choice([None, "rev"]), "parent": 1, "evidence": 2, "culprit_extra": 3})
             d = {"key": "k1", "workflow": "wf", "last_run": r.choice([None, {"number": 4}]), "job": "j", "blame": r.choice([b, b, b, None, {}])}
             it = {"id": "i1", "state": "open", "version": 2, "data": d}
-            st = Probe(case, "store", item=lambda rng, kind, iid: maybe(rng, {"id": "i1", "version": 3, "state": rng.choice(["open", "cleared"])}, 0.7))
+            st = Probe(case, "store", item=lambda rng, kind, iid: maybe(rng, {"id": "i1", "version": 3, "state": rng.choice(["open", "cleared"])}, 0.7),
+                       clock=lambda rng: NOW)
             real = os.path.isdir
             os.path.isdir = lambda p: p != "/m/gone" and (p == "/m/repo" or real(p))
             why, repo = r.choice(["wrong", "stale"]), r.choice([None, "/m/repo", "/m/gone"])

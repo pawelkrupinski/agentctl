@@ -323,7 +323,7 @@ class RedSpawnTest(unittest.TestCase):
 
         def item(rng, typ, i):
             return maybe(rng, {"id": i, "version": 2, "state": "red"}, 0.8)
-        store = Probe(case, "store", item=item, update_item=lambda rng, *a: None, note=lambda rng, *a: None)
+        store = Probe(case, "store", item=item, update_item=lambda rng, *a: None, note=lambda rng, *a: None, clock=lambda rng: NOW)
         took = {"epoch": 3, "secret": "s"}
         extra = r.choice([(), ({"picture": {"jobs": ["z", "b"]}},), ({"picture": {}},)])
         return (store, "o/r", "/repo", off, took, extra)[:r.choice([5, 6, 6])]

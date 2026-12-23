@@ -554,7 +554,7 @@ class DryRunTest(unittest.TestCase):
                 return False
         case.fake("check_slot", lambda rng, repo, label, cls, inbox=None: Held(rng.random() < 0.1))
         case.fake("run_watched", lambda rng, *a, **k: (rng.choice([0, 0, 1, 1, None]), rng.choice(self.OUTS)))
-        args = ("/repo", "/repo/scripts/hooks/pre-push", "h" * 40, "/log", "before the lock", Probe(case, "clock"), Probe(case, "store"),
+        args = ("/repo", "/repo/scripts/hooks/pre-push", "h" * 40, "/log", "before the lock", Probe(case, "clock", time=lambda rng: NOW), Probe(case, "store", clock=lambda rng: NOW),
                 r.choice(["--range", "--checks-only"]), r.choice([False, 0, 1, 2, 3]), r.choice(["check", "red"]), r.choice([None, "a"]),
                 r.choice([None, "m1", "m2"]))
         return args[:r.choice([7, 7, 12, 12, 12])], holder  # the first seven: every default

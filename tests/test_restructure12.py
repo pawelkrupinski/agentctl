@@ -251,7 +251,7 @@ class LanderReviveTest(unittest.TestCase):
         case.fake("tilde", lambda rng, p: "~" + str(p))
         case.fake("ts", lambda rng: "T")
         case.fake("inbox_write", lambda rng, *a, **k: None)
-        store = Probe(case, "store", item=lambda rng, typ, eid: maybe(rng, {"id": eid, "version": 4}, 0.7))
+        store = Probe(case, "store", item=lambda rng, typ, eid: maybe(rng, {"id": eid, "version": 4}, 0.7), clock=lambda rng: NOW)
         return (store, "o/r", "/repo", off, 3, u, b)
 
     def test_lander_revive(self):
