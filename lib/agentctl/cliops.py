@@ -222,19 +222,31 @@ def add_issue(sub: Subparsers) -> None:
     iss.add_argument("--note", help="with --close: what fixed it")
 
 
-def add_revert(sub: Subparsers) -> None:
-    rvp = sub.add_parser("revert", help="reverted changes told to their landers: list the open notices, or ack one")
-    rvs = rvp.add_subparsers(dest="rcmd")
-    rvl = rvs.add_parser("list", help="the open notices (the default)")
-    rva = rvs.add_parser("ack", help="acknowledge a notice: you rework the change (--rework) or drop it (--drop)")
-    rva.add_argument("id", help="the notice's id (a prefix will do)")
-    how = rva.add_mutually_exclusive_group(required=True)
+def add_notice_parser(sub: Subparsers, name: str, *, help: str, list_help: str, ack_help: str, id_help: str,
+                      drop_help: str, note_help: str, all_help: str) -> None:
+    """A notice kind's `<name> [--all]` / `list` / `ack ID (--rework | --drop) [--note]` parsers: the one shape of `revert`
+    and `rework`, the kinds differing in their help lines only."""
+    parent = sub.add_parser(name, help=help)
+    subs = parent.add_subparsers(dest="rcmd")
+    lister = subs.add_parser("list", help=list_help)
+    ack = subs.add_parser("ack", help=ack_help)
+    ack.add_argument("id", help=id_help)
+    how = ack.add_mutually_exclusive_group(required=True)
     how.add_argument("--rework", action="store_true", help="you re-land it (with `Rework-Of: <sha>`)")
-    how.add_argument("--drop", action="store_true", help="it stays reverted")
-    rva.add_argument("--note", help="what you will do")
-    rvp.add_argument("--all", action="store_true", help="closed notices too (with who acked them, how and the note)")
-    # SUPPRESS: `revert --all list` keeps the parent's --all (a subparser's own default would reset it to False)
-    rvl.add_argument("--all", action="store_true", default=argparse.SUPPRESS, help="closed notices too")
+    how.add_argument("--drop", action="store_true", help=drop_help)
+    ack.add_argument("--note", help=note_help)
+    parent.add_argument("--all", action="store_true", help=all_help)
+    # SUPPRESS: `<name> --all list` keeps the parent's --all (a subparser's own default would reset it to False)
+    lister.add_argument("--all", action="store_true", default=argparse.SUPPRESS, help=all_help.split(" (")[0])
+
+
+def add_revert(sub: Subparsers) -> None:
+    add_notice_parser(sub, "revert", help="reverted changes told to their landers: list the open notices, or ack one",
+                      list_help="the open notices (the default)",
+                      ack_help="acknowledge a notice: you rework the change (--rework) or drop it (--drop)",
+                      id_help="the notice's id (a prefix will do)", drop_help="it stays reverted",
+                      note_help="what you will do",
+                      all_help="closed notices too (with who acked them, how and the note)")
 
 
 def add_exception(sub: Subparsers) -> None:
@@ -254,17 +266,12 @@ def add_exception(sub: Subparsers) -> None:
 
 
 def add_rework(sub: Subparsers) -> None:
-    rwp = sub.add_parser("rework", help="commits the exception review sent back: list the open ones, or ack one")
-    rws = rwp.add_subparsers(dest="rcmd")
-    rwl = rws.add_parser("list", help="the open reworks (the default)")
-    rwa = rws.add_parser("ack", help="answer a rework: you fix it forward (--rework) or drop it with why (--drop)")
-    rwa.add_argument("id", help="the rework's id (a prefix will do)")
-    how = rwa.add_mutually_exclusive_group(required=True)
-    how.add_argument("--rework", action="store_true", help="you re-land it (with `Rework-Of: <sha>`)")
-    how.add_argument("--drop", action="store_true", help="the reviewer's fix is wrong: say why in --note")
-    rwa.add_argument("--note", help="what you will do, or why you drop it")
-    rwp.add_argument("--all", action="store_true", help="closed reworks too")
-    rwl.add_argument("--all", action="store_true", default=argparse.SUPPRESS, help="closed reworks too")
+    add_notice_parser(sub, "rework", help="commits the exception review sent back: list the open ones, or ack one",
+                      list_help="the open reworks (the default)",
+                      ack_help="answer a rework: you fix it forward (--rework) or drop it with why (--drop)",
+                      id_help="the rework's id (a prefix will do)",
+                      drop_help="the reviewer's fix is wrong: say why in --note",
+                      note_help="what you will do, or why you drop it", all_help="closed reworks too")
 
 
 def add_dispatch(sub: Subparsers) -> None:
