@@ -45,7 +45,7 @@ def _recent_entry(e: Any, now: float) -> Any:
                    catch=(ValueError, TypeError))
 
 
-def _landed_age(e: Any, now: float) -> float:
+def _landed_age(e: dict[str, Any], now: float) -> float:
     """Seconds since entry e landed, by its newest stamp (none: 0)."""
     stamp = e.get("landed_at") or e.get("updated") or e.get("created")
     return now - parse_time(stamp).timestamp() if stamp else 0
@@ -121,7 +121,7 @@ def _landed_times(repo: Any, entries: Any) -> Any:
     return {sha: t for sha, t in times.items() if t is not None}
 
 
-def unstamped_shas(entries: Any) -> list[str]:
+def unstamped_shas(entries: list[dict[str, Any]]) -> list[str]:
     """The landed shas of the entries that carry no landed_at."""
     return [e["landed_sha"] for e in entries if e.get("landed_sha") and not e.get("landed_at")]
 
@@ -198,7 +198,7 @@ def red_run_on_way(d: dict[str, Any], snap: Any, repo: Any, *, runs: Any) -> Any
     return None
 
 
-def candidate_runs(d: dict[str, Any], snap: Any) -> list[Any]:
+def candidate_runs(d: dict[str, Any], snap: dict[str, Any] | None) -> list[dict[str, Any]]:
     """The runs on main of red d's workflow that are undecided and newer than its failing run (_newer_undecided); none when the
     failing run's head or the snapshot is unknown."""
     own = d.get("last_run") or {}

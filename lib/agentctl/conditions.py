@@ -274,7 +274,7 @@ def open_condition(kind: str, text: str, probe: Any, on_recover: Any, key: str |
     return _put_condition(st, key, kind, text, probe, new, ids, command, cwd, t)
 
 
-def _inside_grace(st: Any, cur: Any, key: str, kind: str, grace: float | None) -> bool:
+def _inside_grace(st: MetaItemStore, cur: dict[str, Any] | None, key: str, kind: str, grace: float | None) -> bool:
     """Whether a failure with no open condition yet is still inside its grace (`grace`, or its kind's): its sighting is marked."""
     kind_grace = condition_grace(kind)
     return not cur and condition_pending(st, key, kind_grace if grace is None else grace, st.clock())
