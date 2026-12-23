@@ -26,9 +26,9 @@ def gov_probe(a: Any, machine: MachineProbe) -> int:
     return 0
 
 
-def gov_admit_cmd(a: Any, machine: MachineProbe, *, leases: LeaseBeat) -> int:
+def gov_admit_cmd(a: Any, machine: MachineProbe, *, leases: LeaseBeat, clock: TimeSource) -> int:
     t = gov_admit(a.cls, a.mem, a.label or "", kind=a.kind, fd=a.fd, ticket=a.ticket, wait=not a.try_,
-                  force=a.force, pid=a.pid, cwd=a.cwd, cores=a.cores, job=a.job, min_cores=a.min_cores, machine=machine, leases=leases)
+                  force=a.force, pid=a.pid, cwd=a.cwd, cores=a.cores, job=a.job, min_cores=a.min_cores, machine=machine, leases=leases, clock=clock)
     return 0 if t else 1
 
 
@@ -43,27 +43,27 @@ def gov_cores_cmd(a: Any, machine: MachineProbe) -> int:
     return 0
 
 
-def gov_route_cmd(a: Any, machine: MachineProbe) -> int:
-    where, why = gov_route(a.job, a.cls, a.mem, machine=machine)
+def gov_route_cmd(a: Any, machine: MachineProbe, *, clock: TimeSource) -> int:
+    where, why = gov_route(a.job, a.cls, a.mem, machine=machine, now_=clock.time())
     print(f"{where}: {why}")
     return 0 if where == "ci" else 1
 
 
-GOV_COMMANDS = {"probe": gov_probe, "usage": gov_usage_cmd, "cores": gov_cores_cmd,
-                "route": gov_route_cmd, "replay": gov_replay_cmd, "evict": gov_evict_cmd, "capacity": gov_capacity_cmd,
-                "status": gov_status_cmd}
+GOV_COMMANDS = {"probe": gov_probe, "usage": gov_usage_cmd, "cores": gov_cores_cmd, "replay": gov_replay_cmd}
+CLOCKED_COMMANDS = {"route": gov_route_cmd, "evict": gov_evict_cmd, "capacity": gov_capacity_cmd, "status": gov_status_cmd}
 
 
 def gov_commands(clock: TimeSource) -> dict[str, Any]:
     """GOV_COMMANDS with `stats` bound to the clock its window is read back from."""
-    return {**GOV_COMMANDS, "stats": partial(gov_stats_cmd, clock=clock)}
+    return {**{name: partial(handler, clock=clock) for name, handler in CLOCKED_COMMANDS.items()}, **GOV_COMMANDS,
+            "stats": partial(gov_stats_cmd, clock=clock)}
 
 
 def cmd_gov(a: Any, machine: MachineProbe, *, leases: LeaseBeat, clock: TimeSource) -> int:
     """`agentctl gov <gcmd>`: `admit` waits holding the process's leases (renewed while it waits), `stats` reports a
     window back from the clock's now; the rest read."""
     if a.gcmd == "admit":
-        return gov_admit_cmd(a, machine, leases=leases)
+        return gov_admit_cmd(a, machine, leases=leases, clock=clock)
     handler = gov_commands(clock).get(a.gcmd)
     return handler(a, machine) if handler else 2
 

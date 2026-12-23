@@ -95,11 +95,12 @@ class ChangeRecordsTest(Base):
     def test_the_outbox_and_a_remote_store_write_the_file_alone(self):
         class Remote:
             needs_token = True
+            clock = staticmethod(lambda: 1000.0)
 
             def merge_item(self, *a):
                 raise AssertionError("the laptop's outbox never reaches an item")
         A.ChangeRecords(Remote(), self.d).save(self.entry())
-        A.ChangeRecords(None, self.d).save(self.entry(tip="t"))
+        A.ChangeRecords(None, self.d, clock=lambda: 1000.0).save(self.entry(tip="t"))
         self.assertEqual(A.read_record(os.path.join(self.d, "entries", "e1.json"))["tip"], "t")
         self.assertIsNone(self.st.item("change", "e1"))
 
@@ -130,7 +131,7 @@ class ItemFirstTest(Base):
 
     def test_the_number_is_the_stores_counter_started_above_the_records(self):
         self.st.put_item("change", "old", "landed", {"record": {"id": "old", "seq": 40, "drawn": 41}})
-        A.save_entry(self.d, {"id": "older", "seq": 90, "status": "landed"})  # a file of before step 6: not read
+        A.save_entry(self.d, {"id": "older", "seq": 90, "status": "landed"}, 1000.0)  # a file of before step 6: not read
         e1, _ = A.queue_change(self.st, self.d, self.fields())
         self.assertEqual(e1["seq"], 42)
         e2, _ = A.queue_change(self.st, self.d, self.fields("/wt/b"))
@@ -163,7 +164,7 @@ class ItemFirstTest(Base):
         self.assertEqual((fix["status"], fix["sha"]), ("landed", "b" * 40))
 
     def test_the_outbox_reads_its_files(self):
-        A.save_entry(self.d, {"id": "w1", "seq": 3, "status": "waiting"})
+        A.save_entry(self.d, {"id": "w1", "seq": 3, "status": "waiting"}, 1000.0)
         recs = A.ChangeRecords(None, self.d)
         self.assertEqual(([e["id"] for e in recs.waiting()], recs.draw_seq()), (["w1"], 4))
 

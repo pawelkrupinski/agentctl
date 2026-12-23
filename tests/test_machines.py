@@ -176,8 +176,8 @@ class RetiredStatusTest(unittest.TestCase):
         when a racing writer saves the entry open."""
         d = tempfile.mkdtemp()
         os.makedirs(os.path.join(d, "entries"))
-        A.save_entry(d, {"id": "e1", "seq": 1, "status": "superseded", "why": "by e2", "superseded_by": "e2"})
-        A.save_entry(d, {"id": "e1", "seq": 1, "status": "checked", "tip": "t"})
+        A.save_entry(d, {"id": "e1", "seq": 1, "status": "superseded", "why": "by e2", "superseded_by": "e2"}, 1000.0)
+        A.save_entry(d, {"id": "e1", "seq": 1, "status": "checked", "tip": "t"}, 1000.0)
         e = A.read_record(os.path.join(d, "entries", "e1.json"))
         self.assertEqual((e["status"], e["why"], e["superseded_by"], e["tip"]), ("superseded", "by e2", "e2", "t"))
 

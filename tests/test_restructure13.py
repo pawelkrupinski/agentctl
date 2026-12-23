@@ -205,7 +205,7 @@ class JobEverGreenTest(unittest.TestCase):
         def run(A):
             def go(st, o_r, wf, job, runs, now_, mem):
                 try:
-                    got = A.job_ever_green(st, o_r, wf, job, runs, now_, ci_runs=dataclasses.replace(case_context(), caches=A.Caches(never_green_at=mem)).runs, clock=dataclasses.replace(case_context(), caches=A.Caches(never_green_at=mem)).clock, never_green_at=dataclasses.replace(case_context(), caches=A.Caches(never_green_at=mem)).caches.never_green_at)
+                    got = A.job_ever_green(st, o_r, wf, job, runs, now_, ci_runs=dataclasses.replace(case_context(), caches=dataclasses.replace(case_context().caches, never_green_at=mem)).runs, clock=dataclasses.replace(case_context(), caches=dataclasses.replace(case_context().caches, never_green_at=mem)).clock, never_green_at=dataclasses.replace(case_context(), caches=dataclasses.replace(case_context().caches, never_green_at=mem)).caches.never_green_at)
                 except BaseException as e:
                     got = ("raised", type(e).__name__)
                 return got, dict(mem)
@@ -231,7 +231,6 @@ class PressureReadingTest(unittest.TestCase):
 
     def build(self, case):
         r = case.rng
-        case.fake("epoch_now", lambda rng: NOW)
         case.fake("gov_busy_cores", lambda rng: rng.choice([0.5, 3, 7.25]))
         case.fake("swap_growth", lambda rng, mb, now_: (None if mb is None else mb - 10, 120))
         load = r.choice([None, (2, 3), (9, 40)])
@@ -239,7 +238,7 @@ class PressureReadingTest(unittest.TestCase):
                   "swap_used_mb": r.choice([0, 2048.5, None])}
         if load:
             fields.update(load1=load[0], load5=load[1])
-        return A.FixedMachine(fields), r.choice([None, NOW + 5])
+        return A.FixedMachine(fields), r.choice([NOW, NOW + 5])
 
     def test_pressure_reading(self):
         check(self, "pressure_reading", self.build, lambda A: A.pressure_reading, 6000)

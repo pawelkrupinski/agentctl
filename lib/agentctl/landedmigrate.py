@@ -12,10 +12,10 @@ from agentctl.landedchange import change_state, close_item_landed
 from agentctl.ports import InboxSink, LeaseSet
 
 
-def _migrate_landed(st: Any, d: Any, e: Any, via: Any) -> str:
+def _migrate_landed(st: Any, d: Any, e: Any, via: Any, now: float) -> str:
     """Entry e's commits are on main (via): it is LANDED, here and in the store. The line saying so."""
     e.update(status="landed", landed_sha=via, decided=ts(), why="its commits are on main (by content)")
-    ChangeRecords(None, d).save(e)  # the laptop's outbox
+    ChangeRecords(None, d, clock=lambda: now).save(e)  # the laptop's outbox
     close_item_landed(st, e["id"], "its commits are on main (by content)", via)
     return f"{e['id']}: its commits are on main (by content): landed"
 
@@ -35,7 +35,7 @@ def _tell_stranded(d: Any, e: Any, line: str, now: float, *, inbox: InboxSink) -
     """The unmoved entry's author hears of it once an hour."""
     if now - float(e.get("migrate_told_at") or 0) > 3600:
         e["migrate_told_at"] = now
-        ChangeRecords(None, d).save(e)  # the laptop's outbox: no item
+        ChangeRecords(None, d, clock=lambda: now).save(e)  # the laptop's outbox: no item
         inbox.write("land", line, [line], [], 1, cwd=e.get("worktree") or safe_cwd())
 
 
@@ -52,7 +52,7 @@ def migrate_local_queue(repo: Any, store: Any, now: float, *, inbox: InboxSink, 
     for e in ChangeRecords(None, d).open():  # the outbox
         state = change_state(repo, e.get("head"), e.get("commits"))
         if state.landed:  # unknown: migrated to ci-runner's queue like an unlanded one, which decides there
-            did.append(_migrate_landed(store, d, e, state.via))
+            did.append(_migrate_landed(store, d, e, state.via, now))
             continue
         why = _migration_failure(repo, store, d, e, leases=leases)
         if why is None:

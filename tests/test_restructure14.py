@@ -200,7 +200,7 @@ class RegenHoldOverdueTest(unittest.TestCase):
     def build(self, case):
         r = case.rng
         case.fake("env_number", lambda rng, n, d: rng.choice([d, d, 10 ** 9, 0]))
-        case.fake("save_entry", lambda rng, d, e: None)
+        case.fake("save_entry", lambda rng, d, e, at: None)
         case.fake("wlog", lambda rng, d, text: None)
         item = {"state": r.choice(STATES), "version": 4, "data": r.choice([None, {}, {"regen_round": 2, "regen_answered": 2}, {"regen_answered": 0}, {"regen_round": "1", "regen_answered": 5}])}
 
@@ -250,7 +250,7 @@ class MigrateLocalQueueTest(unittest.TestCase):
         case.fake("waiting_entries", lambda rng, d, open_only=True: entries)
         case.fake("change_state", lambda rng, repo, head, commits=None: change_state_of(rng.choice([True, False, None]), "via1"))
         case.fake("ts", lambda rng: "T")
-        case.fake("save_entry", lambda rng, d, e: None)
+        case.fake("save_entry", lambda rng, d, e, at: None)
         case.fake("drop_entry", lambda rng, d, eid: None)
         case.fake("close_item_landed", lambda rng, st, cid, why, via=None: True)
         case.fake("submit_ref", lambda rng, repo, d, e, to_server=False: rng.random() < 0.7)

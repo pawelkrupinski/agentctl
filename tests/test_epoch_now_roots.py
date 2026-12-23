@@ -23,12 +23,8 @@ ROOTS = {
     ("lib/agentctl/clock.py", "epoch_now"): "the definition: the process's clock read",
     ("lib/agentctl/timefmt.py", "now"): "the ambient stamp ts()/now(), read by ~120 call sites that stamp record texts",
     ("lib/agentctl/ids.py", "stamp"): "the id/file-name stamp: 7 callers (changequeue, clonefiles, jvmreap, lander, landjoin, landsubmit, serverclone) hold no clock",
-    ("lib/agentctl/pressure.py", "pressure_reading"): "the memory/swap sample window: its callers (gov_machine, pressure_report) take the machine, not a clock",
     ("lib/agentctl/gating.py", "read_registry_api"): "the module-level registry cache's TTL (_gating_rows): an owned-state lane moves the cache, then the clock goes in",
     ("lib/agentctl/gating.py", "api_workflow_names"): "same cache (_gating_rows)",
-    ("lib/agentctl/hostsleep.py", "intervals"): "SleepLog's kept-minute TTL: SleepLog is built without a clock at the Context and the harness",
-    ("lib/agentctl/onmain.py", "_git_contains"): "MainLooks' fetch throttle: MainLooks (a frozen dict holder on Caches) holds no clock",
-    ("lib/agentctl/onmain.py", "_api_contains"): "MainLooks' compare cache TTL: same",
     ("lib/agentctl/workflowdispatch.py", "post_dispatch"): "the dispatch dedupe window: 6 red-tick callers of red_verify_dispatch hold t but not as an argument",
     ("lib/agentctl/dispatchrecords.py", "record_dispatch"): "the dispatch record's epoch: runowners' matchers hold no clock",
     ("lib/agentctl/dispatchrecords.py", "dispatch_stamp"): "same records (runowners)",
@@ -104,9 +100,7 @@ WALL_ROOTS = {
 # DOMAIN stamps that still read the wall because no clock reaches them yet (each a follow-up lane: the row goes when its
 # callers pass `now`). Listed apart from WALL_ROOTS so the real-world list stays honest; it only shrinks.
 WALL_PENDING = {
-    ("lib/agentctl/filelog.py", "file_event"): "the offline event log's stamp when a caller gives no `at`: save_entry (waitingdir) and the sbt eviction hold no clock",
     ("lib/agentctl/runsigs.py", "run_sigs"): "the unread-log backoff's `t` when no `now_` is passed: 6 red readers (gateexplain, redepisode, redopen, redrununits, runnercapacity, runsigs) hold no clock",
-    ("lib/agentctl/storetoken.py", "token_missing"): "the missing-token summary cadence: fetch_token's callers hold no clock",
 }
 
 

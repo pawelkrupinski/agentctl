@@ -291,8 +291,8 @@ def context_with(runs):
     """A Context over `runs` (a test's own CI reader, or a fake of it) and the case's wired collaborators."""
     return sys.modules["agentctl.context"].Context(runs=runs, clock=WiredClock(), runner=WiredRunner(),
                                                    inbox=process_inbox(), machine=WiredMachine(),
-                                                   sleeps=sys.modules["agentctl.hostsleep"].SleepLog(),
-                                                   caches=sys.modules["agentctl.caches"].Caches(),
+                                                   sleeps=sys.modules["agentctl.hostsleep"].SleepLog(WiredClock().time),
+                                                   caches=sys.modules["agentctl.caches"].Caches(main_looks=sys.modules["agentctl.caches"].MainLooks(WiredClock().time)),
                                                    leases=sys.modules["agentctl.leases"].HeldLeases())
 
 

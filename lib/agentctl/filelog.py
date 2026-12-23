@@ -16,7 +16,6 @@ import sys
 from contextlib import suppress
 from typing import Any, Optional
 
-from agentctl.clock import wall_epoch
 from agentctl.filelock import FileLock
 from agentctl.actors import process_actor
 from agentctl.causes import checked_cause
@@ -35,11 +34,11 @@ def _cursor_path() -> str:
     return state_root("events", "offline.cursor")
 
 
-def file_event(item_type: str, item_id: str, frm: Optional[str], to: str, cause: str, at: Optional[float] = None,
+def file_event(item_type: str, item_id: str, frm: Optional[str], to: str, cause: str, at: float,
                detail: Any = None, text: str = "", key: Optional[str] = None) -> dict[str, Any]:
     """One move of file-held state as an event row (from no state: its opening). `key` makes its dedupe unique when
     the same item may enter the same state twice."""
-    when = wall_epoch() if at is None else float(at)
+    when = float(at)
     return {"at": when, "kind": f"{item_type}.{to}", "item_type": item_type, "item_id": item_id, "from_state": frm,
             "to_state": to, "cause": checked_cause(cause), "detail": None if detail is None else str(detail)[:300],
             "actor": process_actor(sys.argv[1:]), "text": text or f"{item_type} {item_id}: {frm or '-'} -> {to}",

@@ -221,7 +221,7 @@ class SetChangeTest(unittest.TestCase):
         states = ["queued", "checking", "checked", "pushing", "waiting"] + list(terminal)
         case.fake("machine_state", lambda rng, kind, s: NS(terminal=s in terminal))
         case.fake("change_item_fields", lambda rng, e: {"head": e.get("head")})
-        case.fake("save_entry", lambda rng, d, e: None)
+        case.fake("save_entry", lambda rng, d, e, at: None)
 
         def put_item(rng, kind, eid, state, data):
             return {"state": rng.choice(states), "version": rng.randint(1, 4), "data": rng.choice([None, {}, {"hold": {"why": "w"}}])}
@@ -229,7 +229,7 @@ class SetChangeTest(unittest.TestCase):
         def transition(rng, kind, eid, to, version, data=None, event=None):
             if rng.random() < 0.3:
                 raise A.StaleVersion("stale")
-        st = Probe(case, "st", put_item=put_item, transition=transition,
+        st = Probe(case, "st", put_item=put_item, transition=transition, clock=lambda rng: NOW,
                    item=lambda rng, kind, eid: {"state": rng.choice(states), "version": 9, "data": {}})
         e = {"id": "e1", "status": r.choice(["queued", "checking", "waiting", "", "joined", "landed"]), "head": "h"}
         fields = r.choice([{}, {"why": "w" * 700}, {"landed_sha": "s", "pushed_at": 5}, {"batch": None, "decided_on": "d"}, {"superseded_by": "x", "why": ""}])
@@ -248,6 +248,16 @@ class SetChangeTest(unittest.TestCase):
 
 
 # ------------------------------------------------------------------------------------------------ batchrun
+class OutboxStore:
+    """The store of a laptop's outbox as a case's stand-in: it needs a token (the outbox is the file) and has the clock the
+    outbox's writes are stamped on."""
+    needs_token = True
+
+    @staticmethod
+    def clock():
+        return NOW
+
+
 class AssembleTest(unittest.TestCase):
     def build(self, case):
         r = case.rng
@@ -268,7 +278,7 @@ class AssembleTest(unittest.TestCase):
         case.fake("conflict_paths", lambda rng, files: sorted(files))
         case.fake("remote", lambda rng: "origin")
         case.fake("supersede", lambda rng, *a: None)
-        return (None, "/repo", "/d", "/wt", entries, "base", r.random() < 0.4, r.random() < 0.5)
+        return (OutboxStore(), "/repo", "/d", "/wt", entries, "base", r.random() < 0.4, r.random() < 0.5)
 
     def test_assemble(self):
         def run(A):
@@ -670,7 +680,7 @@ class RegenHoldOverdueTest(unittest.TestCase):
     def build(self, case):
         r = case.rng
         case.fake("env_number", lambda rng, n, d: rng.choice([d, 100]))
-        case.fake("save_entry", lambda rng, d, e: None)
+        case.fake("save_entry", lambda rng, d, e, at: None)
         case.fake("wlog", lambda rng, d, m: None)
         case.fake("machine_state", lambda rng, k, s: NS(terminal=s in ("landed", "rejected")))
         case.fake("fmt_age", lambda rng, s: f"{s:.0f}s")

@@ -4,9 +4,8 @@
 import os
 import re
 import subprocess
-from typing import Any
+from typing import Any, Callable
 from agentctl.procrunner import process_runner
-from agentctl.clock import epoch_now
 from agentctl.ids import dt
 from agentctl.timefmt import iso_epoch
 from agentctl.govknobs import knob_awake_pid, knob_caffeinate, knob_sleep_log, knob_sleep_min
@@ -79,13 +78,14 @@ class SleepLog:
     processor ticks every 5 s, so the process keeps ONE SleepLog -- made at the composition root (Caches.sleep_log) and
     passed down -- not a module-level memo."""
 
-    def __init__(self) -> None:
+    def __init__(self, clock: Callable[[], float]) -> None:
+        self.clock = clock
         self.read_at: float = 0.0
         self.kept: list[tuple[float, float]] = []
 
     def intervals(self) -> list[tuple[float, float]]:
         """[(start, end)] of the host's recent sleeps; [] when unreadable."""
-        now = epoch_now()
+        now = self.clock()
         if knob_sleep_log():
             return sleep_intervals(_sleep_log_text())
         if now - self.read_at >= SLEEP_LOG_KEPT:

@@ -211,6 +211,16 @@ class WithInboxTest(unittest.TestCase):
 
 
 # ------------------------------------------------------------------------------------------------ waiting
+class OutboxStore:
+    """The store of a laptop's outbox as a case's stand-in: it needs a token (the outbox is the file) and has the clock the
+    outbox's writes are stamped on."""
+    needs_token = True
+
+    @staticmethod
+    def clock():
+        return NOW
+
+
 class ApplyEntryTest(unittest.TestCase):
     def build(self, case):
         r = case.rng
@@ -245,9 +255,9 @@ class ApplyEntryTest(unittest.TestCase):
             return proc(rng, rng.choice([0, 1]), "")
         case.fake("git", git_)
         case.fake("wlog", lambda rng, d, line: None)
-        case.fake("save_entry", lambda rng, d, entry: None)
+        case.fake("save_entry", lambda rng, d, entry, at: None)
         case.fake("remote", lambda rng: "origin")
-        return (None, "/d", "/wt", e, "base0", r.choice([True, False]), autoresolve)
+        return (OutboxStore(), "/d", "/wt", e, "base0", r.choice([True, False]), autoresolve)
 
     def test_apply_entry(self):
         def run(A):
@@ -407,7 +417,7 @@ class HoldForOverlapTest(unittest.TestCase):
         case.fake("remote", lambda rng: "origin")
         case.fake("conflict_hunks", lambda rng, repo, o, e, conflict: rng.choice([[], ["h1 a.py:3"], ["h1", "h2"]]))
         case.fake("machine_state", lambda rng, typ, state: types.SimpleNamespace(terminal=state in ("done", "landed")))
-        case.fake("save_entry", lambda rng, d, e: None)
+        case.fake("save_entry", lambda rng, d, e, at: None)
         case.fake("wlog", lambda rng, d, line: None)
 
         def transition(rng, *a, **k):
@@ -416,7 +426,7 @@ class HoldForOverlapTest(unittest.TestCase):
         e = {"id": "e9", "worktree": r.choice(["/w/a", None]), "conflict_told": r.choice([None, "e1", "e2"])}
         o = {"id": r.choice(["e1", "e2"]), "worktree": r.choice(["/w/o", None]), "branch": r.choice(["ob", None, ""]), "status": r.choice(["queued", "checking"])}
         st = Probe(case, "st", item=lambda rng, typ, eid: maybe(rng, {"id": eid, "state": rng.choice(["queued", "done", "waiting"]), "version": 3}, 0.8),
-                   transition=transition)
+                   transition=transition, clock=lambda rng: NOW)
         return (st, "/d", e, o, r.choice([["a.tsv"], ["a.tsv", "b.tsv"], ["x"]]), r.choice([None, None, ["c.py"], ["c.py", "d.py", "e.py", "f.py"]]),
                 said, r.choice([True, False]), r.choice([None, "/repo"]))
 

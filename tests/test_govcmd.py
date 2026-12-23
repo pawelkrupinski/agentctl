@@ -37,7 +37,7 @@ def run_gov(module, script):
 
     def record(name, ret):
         def fake(*a, **k):  # the machine a call reads and the leases it renews are the scenario's: what it asked is the rest
-            log.append(f"{name} {a} {sorted((n, v) for n, v in k.items() if n not in ('machine', 'machine_cores', 'leases'))}")
+            log.append(f"{name} {a} {sorted((n, v) for n, v in k.items() if n not in ('machine', 'machine_cores', 'leases', 'clock', 'now_'))}")
             return ret(*a, **k) if callable(ret) else ret
         return fake
 
@@ -59,7 +59,7 @@ def run_gov(module, script):
                                         "load1": 2.5},
             "gov_tickets": lambda: [1, 2, 3],
             "gov_waiters": lambda alive_at: [1],
-            "gov_status": lambda machine: print("STATUS") or 0,
+            "gov_status": lambda machine, now_: print("STATUS") or 0,
             "cmd_checks": lambda ns, machine, clock: print(f"checks {ns.ccmd} {ns.days}") or script.get("checks_rc", 0),
             "gov_usage": lambda days, now: usage,
             "gov_measured_cores": lambda job, rows, machine_cores: None if job == "unmeasured" else 2.0,
@@ -146,8 +146,8 @@ EXPECTED = {'probe': (0, [], 'agentctl governor: admit cores route width grant\n
                         'under the rule\n'),
  'evict, dry run, idle': (0, [], 'would evict /root/a (unused 15 min)\nwould evict /root/b (unused 1 min)\n'),
  'evict, dry run, none': (0, [], ''),
- 'evict, evicted': (0, ["evict ('by hand (agentctl gov evict)',) []"], 'evicted /root/a\n'),
- 'evict, none idle': (0, ["evict ('by hand (agentctl gov evict)',) []"], 'no idle sbt server to evict\n'),
+ 'evict, evicted': (0, ["evict ('by hand (agentctl gov evict)', 1000000.0) []"], 'evicted /root/a\n'),
+ 'evict, none idle': (0, ["evict ('by hand (agentctl gov evict)', 1000000.0) []"], 'no idle sbt server to evict\n'),
  'capacity': (0, [], 'busy: 6.2 of 8 cores busy (5 charged, 6.0 measured, load 2.5); 3 admitted, 1 waiting\n'),
  'status': (0, [], 'STATUS\n'),
  'stats': (0,

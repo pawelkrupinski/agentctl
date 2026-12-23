@@ -7,7 +7,7 @@ from typing import Any, Protocol
 from agentctl.clock import stopwatch, wall_epoch
 from agentctl.govtickets import gov_change_mark, gov_tickets, gov_wait_change
 from agentctl.leasetable import LeaseLost
-from agentctl.ports import GovernedMachine
+from agentctl.ports import GovernedMachine, TimeSource
 from agentctl.govfits import gov_admitted_text, gov_capacity, gov_fits, gov_grant
 from agentctl.govknobs import knob_gov_evict_settle, knob_gov_idle_max, knob_gov_poll
 from agentctl.pressure import gov_machine
@@ -30,8 +30,8 @@ class GovWait:
 
     def __init__(self, cls: str, mem: Any, cores: Any, label: Any, kind: Any, me: Any, report: Any, force: Any = False,
                  wait: Any = True, max_wait: Any = None, floor: Any = None, *, machine: GovernedMachine, job: Any = None,
-                 leases: LeaseBeat) -> None:
-        self.machine, self.leases = machine, leases
+                 leases: LeaseBeat, clock: TimeSource) -> None:
+        self.machine, self.leases, self.clock = machine, leases, clock
         self.cls, self.mem, self.cores, self.label, self.kind = cls, mem, cores, label, kind
         self.floor = None if floor is None else min(float(floor), cores)  # a pool that can run narrower: its least
         self.granted = cores
@@ -49,7 +49,7 @@ class GovWait:
         if not head:
             w = waiters[0]  # run() never calls this with an empty queue: nobody ahead is the head
             return False, f"behind {w.get('class')} work ({w.get('label') or '?'}, pid {w.get('pid')})", False
-        m = gov_machine(self.machine)
+        m = gov_machine(self.machine, self.clock.time())
         ok = gov_fits(self.cls, self.mem, tickets, m, self.kind, self.cores if self.floor is None else self.floor)
         if ok[0]:
             self.granted = gov_grant(self.cores, self.floor, gov_capacity(tickets, m))
@@ -83,7 +83,7 @@ class GovWait:
 
     def evicted(self, head: Any, on_mem: Any, why: Any) -> Any:
         """The head, held on memory, freed some by evicting idle work (the freed memory shows in vm_stat)."""
-        if head and on_mem and self.cls != "measure" and gov_evict(f"{self.cls} {self.label} ({why})"):
+        if head and on_mem and self.cls != "measure" and gov_evict(f"{self.cls} {self.label} ({why})", self.clock.time()):
             # wall: waits on and times real processes and threads
             time.sleep(knob_gov_evict_settle())
             return True

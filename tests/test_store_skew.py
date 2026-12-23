@@ -94,8 +94,8 @@ class LacksCallTest(Phase2Base):
     def test_the_offline_log_keeps_its_lines_and_says_the_skew_once(self):
         self.sync()
         self.older_store()
-        A.note_event("gov-ticket", "t-1", "waiting", "admitted", "governor")
-        A.note_event("gov-ticket", "t-1", "admitted", "released", "work-ended")
+        A.note_event("gov-ticket", "t-1", "waiting", "admitted", "governor", at=100.0)
+        A.note_event("gov-ticket", "t-1", "admitted", "released", "work-ended", at=100.0)
         out = io.StringIO()
         with contextlib.redirect_stderr(out):
             self.assertEqual(A.drain_event_log(self.remote, refused=A.file_events_refused), 0)

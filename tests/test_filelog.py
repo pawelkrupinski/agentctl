@@ -37,7 +37,7 @@ class FileLogTest(unittest.TestCase):
         self.assertEqual(rep["waiting_by_cause"]["waiting: check-slot"]["total"], 300.0)
 
     def test_a_torn_last_line_waits_for_its_writer_and_a_drained_log_rotates(self):
-        A.note_event("inbox", "e1", None, "unread", "notified", key="opened")
+        A.note_event("inbox", "e1", None, "unread", "notified", at=100.0, key="opened")
         with open(A.log_path(), "a") as f:
             f.write('{"half": ')
         self.assertEqual(A.drain_event_log(self.st), 1)
@@ -47,18 +47,18 @@ class FileLogTest(unittest.TestCase):
         old = A.LOG_ROTATE
         try:
             A.LOG_ROTATE = 1
-            A.note_event("inbox", "e1", "unread", "acked", "agent", key="acked")
+            A.note_event("inbox", "e1", "unread", "acked", "agent", at=100.0, key="acked")
             A.drain_event_log(self.st)
         finally:
             A.LOG_ROTATE = old
         self.assertEqual(os.path.getsize(A.log_path()), 0, "drained past the bound: the log starts again")
-        A.note_event("inbox", "e2", None, "unread", "notified", key="opened")
+        A.note_event("inbox", "e2", None, "unread", "notified", at=100.0, key="opened")
         self.assertEqual(A.drain_event_log(self.st), 1)
 
     def test_a_refused_last_line_is_passed_and_a_drained_log_still_rotates(self):
         """Review 2026-11-26 (C 8.1): the cursor moved only to the end of the last ACCEPTED line, so a refused line at
         the log's tail was read again every tick forever and the log never rotated. The cursor now passes it."""
-        A.note_event("inbox", "e1", None, "unread", "notified", key="opened")
+        A.note_event("inbox", "e1", None, "unread", "notified", at=100.0, key="opened")
         with open(A.log_path(), "a") as f:
             f.write('{"not": "an event"}\n')
         self.assertEqual(A.drain_event_log(self.st), 1)
@@ -78,9 +78,9 @@ class FileLogTest(unittest.TestCase):
         A.inbox_acknowledge(argparse.Namespace(all=False, ids=[eid]), [{"id": eid}], A.epoch_now())
         d = os.path.join(self.root, "w")
         os.makedirs(os.path.join(d, "entries"))
-        A.save_entry(d, {"id": "x1", "status": "queued"})
-        A.save_entry(d, {"id": "x1", "status": "queued"})  # no move: no event
-        A.save_entry(d, {"id": "x1", "status": "rejected", "why": "NOT LANDED: the change no longer applies on main"})
+        A.save_entry(d, {"id": "x1", "status": "queued"}, 1000.0)
+        A.save_entry(d, {"id": "x1", "status": "queued"}, 1000.0)  # no move: no event
+        A.save_entry(d, {"id": "x1", "status": "rejected", "why": "NOT LANDED: the change no longer applies on main"}, 1000.0)
         with redirect_stdout(io.StringIO()):
             A.drain_event_log(self.st)
         self.assertEqual(self.mine("inbox"), [(None, "unread", "notified"), ("unread", "acked", "agent")])

@@ -97,7 +97,8 @@ class InboxWriter:
         if self.route is None:
             raise RuntimeError(f"no inbox writer wired (cli.wire_collaborators): entry {rec['id']} not written")
         got = self.route(rec)
-        note_event("inbox", str(got or rec["id"]), None, "unread", "notified", at=rec.get("at"), detail=rec.get("kind"),
+        at = rec.get("at")
+        note_event("inbox", str(got or rec["id"]), None, "unread", "notified", at=self.now() if at is None else at, detail=rec.get("kind"),
                    text=str(rec.get("verdict") or "")[:160], key="opened")
         return got
 

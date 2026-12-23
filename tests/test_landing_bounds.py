@@ -364,7 +364,7 @@ class GovBoundTest(unittest.TestCase):
         try:
             with self.assertRaises(A.GovTimeout):
                 A.gov_admit("check", 1, "t", kind="check", max_wait=0.5, report=lambda m: None,
-                            machine=A.machine_probe(A.knob_machine()), leases=case_context().leases)
+                            machine=A.machine_probe(A.knob_machine()), leases=case_context().leases, clock=case_context().clock)
         finally:
             A.gov_fits, A.gov_waiters = saved
 

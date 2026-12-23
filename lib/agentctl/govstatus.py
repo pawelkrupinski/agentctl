@@ -4,6 +4,7 @@
 import os
 from typing import Any
 from agentctl.machine import MachineProbe
+from agentctl.ports import TimeSource
 from agentctl.govtickets import gov_tickets
 from agentctl.govbudget import checks_cap, gov_budget
 from agentctl.govfits import gov_capacity, gov_charged, gov_committed, gov_ramp
@@ -20,10 +21,10 @@ def ticket_line(t: dict[str, Any]) -> str:
             f"{t.get('cwd')}")
 
 
-def gov_status(machine: MachineProbe) -> int:
+def gov_status(machine: MachineProbe, now_: float) -> int:
     """`agentctl gov status`: the totals, every live ticket and waiter, the cores outside any ticket, the evictable
     servers and the pressure."""
-    tickets, m = gov_tickets(), gov_machine(machine)
+    tickets, m = gov_tickets(), gov_machine(machine, now_)
     cap = knob_gov_cpu_factor() * m["cores"]
     print(f"governor: {len(tickets)} admitted, {gov_committed(tickets):.1f}/{gov_budget(m['ram_gb']):.0f} GB committed, "
           f"{gov_charged(tickets):g}/{cap:g} cores charged, {gov_ramp(tickets):.0f} GB still growing; free {m['free'] if m['free'] is None else round(m['free'], 1)} "
@@ -40,18 +41,18 @@ def gov_status(machine: MachineProbe) -> int:
     idle = idle_servers()
     if idle:
         print("evictable: " + ", ".join(f"{os.path.basename(r)} ({int(i // 60)} min)" for i, r, _p in idle))
-    why, summary = pressure_report(machine)
+    why, summary = pressure_report(machine, now_)
     print(f"pressure: {why} -- holds all but red fixes [{summary}]" if why else f"pressure: none [{summary}]")
     return 0
 
 
-def gov_status_cmd(a: Any, machine: MachineProbe) -> int:
-    return gov_status(machine)
+def gov_status_cmd(a: Any, machine: MachineProbe, *, clock: TimeSource) -> int:
+    return gov_status(machine, clock.time())
 
 
-def gov_capacity_cmd(a: Any, machine: MachineProbe) -> int:
+def gov_capacity_cmd(a: Any, machine: MachineProbe, *, clock: TimeSource) -> int:
     tickets = gov_tickets()
-    cap = gov_capacity(tickets, gov_machine(machine))
+    cap = gov_capacity(tickets, gov_machine(machine, clock.time()))
     print(f"{cap['state']}: {cap['busy']:.1f} of {cap['cores']} cores busy ({cap['charged']:g} charged, "
           f"{cap['measured']:.1f} measured, load {cap['load1']:.1f}); {len(tickets)} admitted, "
           f"{len(gov_waiters({}))} waiting")

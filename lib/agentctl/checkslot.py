@@ -54,7 +54,7 @@ def check_slot(repo: str, label: str, cls: str = "check", *, machine: GovernedMa
     admitted: the leases this process holds renewed meanwhile). Records the run in runs.jsonl and adjusts the cap
     afterwards."""
     ticket = gov_admit_waiting(cls, GOV_MEM_GB["check"], label, kind="check", max_wait=knob_gov_admit_max(), machine=machine,
-                               leases=leases)
+                               leases=leases, clock=clock)
     slot = Slot(label, cls, machine=machine, ticket=ticket)
     slot.cap = checks_cap(machine.ram_gb())
     slot.running = len(slot_holders())

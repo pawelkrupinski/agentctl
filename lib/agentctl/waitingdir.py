@@ -5,7 +5,7 @@ import glob
 import os
 import re
 from contextlib import suppress
-from typing import Any
+from typing import Any, Callable
 from agentctl.statefile import read_record, write_json
 from agentctl.statemachines import change_state_of, machine_state, open_states
 from agentctl.timefmt import parse_time, ts
@@ -63,7 +63,7 @@ def entry_final(status: Any) -> bool:
     return status not in ENTRY_OPEN
 
 
-def save_entry(d: str, e: dict[str, Any]) -> None:
+def save_entry(d: str, e: dict[str, Any], at: float) -> None:
     """THE LAPTOP'S OUTBOX, written (ChangeRecords with no local store): the entry, atomically. A final status on disk
     is never overwritten by a racing writer's non-final one (audit S2: `supersede` raced the checker's save): the
     disk's status and verdict stand."""
@@ -74,7 +74,7 @@ def save_entry(d: str, e: dict[str, Any]) -> None:
     write_json(p, e)
     if e.get("status") and e.get("status") != disk.get("status"):  # its status moved: an event (filelog.py)
         note_event("entry", str(e["id"]), disk.get("status"), str(e["status"]),
-                   entry_cause(str(e["status"]), str(e.get("why") or "")), detail=e.get("why"))
+                   entry_cause(str(e["status"]), str(e.get("why") or "")), at=at, detail=e.get("why"))
 
 
 # THE ITEM IS THE CHANGE (docs/design/one-change-model.md): every entry the queue writes is its change item's data too,
@@ -108,20 +108,29 @@ class ChangeRecords:
     database, needs_token False): the changes are its change items, each read as the entry it carries (RECORD_KEY)
     with the item's state as its status. None (or a remote store) for the laptop's OUTBOX (a `land
     --follow` while main is red, slots.join: no item until ci-runner takes it, landedchange.migrate_local_queue drains
-    it): the entry files alone."""
+    it): the entry files alone. clock: the time of the outbox's writes (the store's when it has one: a remote store's
+    outbox is written on that store's clock; the laptop's migration, with no store, passes its own)."""
 
-    def __init__(self, store: Any, d: str) -> None:
+    def __init__(self, store: Any, d: str, *, clock: Callable[[], float] | None = None) -> None:
         self.store: Any = store if store is not None and not store.needs_token else None
         self.d = d
+        self._clock, self._raw_store = clock, store
 
     def save(self, e: dict[str, Any]) -> None:
         """Change e written: ITS ITEM (docs/design/one-change-model.md) -- created carrying its record when the store has
         none, else its record merged, e first taking a decision its item already holds (THE RACE RULE is the item's: a
         writer of a stale copy never reopens a decided change). The outbox (no local store): its file."""
         if self.store is None:
-            save_entry(self.d, e)
+            save_entry(self.d, e, self._outbox_time())
         else:
             self._carry(e)
+
+    def _outbox_time(self) -> float:
+        """The time an outbox write is stamped with: the given clock's, else the remote store's own."""
+        clock = self._clock or getattr(self._raw_store, "clock", None)
+        if clock is None:
+            raise RuntimeError("an outbox with no store takes a clock to save an entry")
+        return clock()
 
     def _carry(self, e: dict[str, Any]) -> None:
         """Change e's item made current with e's record (created when absent; nothing when e has no item and no change

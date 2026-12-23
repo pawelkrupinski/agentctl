@@ -97,8 +97,8 @@ class SlotTest(unittest.TestCase):
     def holder(self, seconds):
         """Another process holding a check ticket for `seconds`."""
         ready = os.path.join(self.tmp.name, "ready")
-        code = (f"import sys, time; sys.path.insert(0, {HERE!r}); from agentctl_view import load; A = load(sys.argv[1])\n"
-                "t = A.gov_admit('check', 1.0, 'land movies-wt-x abc', kind='check', machine=A.machine_probe(A.knob_machine()), leases=A.HeldLeases())\n"
+        code = (f"import sys, time; sys.path.insert(0, {HERE!r}); from agentctl_view import load; from fake_clock import FakeClock; A = load(sys.argv[1])\n"
+                "t = A.gov_admit('check', 1.0, 'land movies-wt-x abc', kind='check', machine=A.machine_probe(A.knob_machine()), leases=A.HeldLeases(), clock=FakeClock())\n"
                 "open(sys.argv[2], 'w').close(); time.sleep(float(sys.argv[3]))")
         p = subprocess.Popen([sys.executable, "-c", code, TOOL, ready, str(seconds)])
         self.procs.append(p)

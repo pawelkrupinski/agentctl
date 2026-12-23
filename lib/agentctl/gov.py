@@ -11,7 +11,7 @@ from agentctl.govusage import gov_job_cores
 from agentctl.govclass import GOV_CLASSES
 from agentctl.govwaiters import gov_waiter_done, write_waiter
 from agentctl.govticket import GovTicket, gov_admit_write, gov_take_ticket, ticket_record
-from agentctl.govwait import GovWait, LeaseBeat, GovernedMachine
+from agentctl.govwait import GovWait, LeaseBeat, GovernedMachine, TimeSource
 
 
 # ---------------------------------------------------------------- the governor: ONE admission control for memory and CPU
@@ -52,7 +52,7 @@ def gov_admit(cls: str, mem: float | None = None, label: str = "", kind: str = "
               ticket: str | None = None, wait: bool = True, force: bool = False, pid: int | None = None, cwd: str | None = None,
               report: Callable[[str], None] | None = None, max_wait: float | None = None, cores: float | None = None,
               job: str | None = None, min_cores: float | None = None, *, machine: GovernedMachine,
-              leases: LeaseBeat) -> GovTicket | None:
+              leases: LeaseBeat, clock: TimeSource) -> GovTicket | None:
     """Admit one unit of work: a GovTicket once it may start (None for a --try that may not). With `fd`, the lock is
     taken on that inherited descriptor (a shell's, which then holds the ticket); else on a file this process keeps open.
     `cores`: what it is charged (default: its `job`'s, gov_job_cores); with `min_cores`, a pool admitted once that
@@ -62,7 +62,7 @@ def gov_admit(cls: str, mem: float | None = None, label: str = "", kind: str = "
     cores = gov_job_cores(job, cls, kind, machine_cores=machine.cores()) if cores is None else float(cores)
     d = gov_dir()
     waiter = GovWait(cls, mem, cores, label, kind, None, report or print_error, force, wait, max_wait, floor=min_cores,
-                     machine=machine, job=job, leases=leases)
+                     machine=machine, job=job, leases=leases, clock=clock)
     t0 = waiter.t0
     waiter.me = me = os.path.join(d, f"w-{t0:.6f}-{os.getpid()}.json")
     write_waiter(me, cls, mem, cores, job, label, kind, t0)
@@ -83,9 +83,9 @@ def gov_admit(cls: str, mem: float | None = None, label: str = "", kind: str = "
 
 
 def gov_admit_waiting(cls: str, mem: float | None = None, label: str = "", kind: str = "job", *, max_wait: float | None = None,
-                      machine: GovernedMachine, leases: LeaseBeat) -> GovTicket:
+                      machine: GovernedMachine, leases: LeaseBeat, clock: TimeSource) -> GovTicket:
     """gov_admit for a caller that waits: only a `--try` admission is ever refused, so the ticket is never None."""
-    ticket = gov_admit(cls, mem, label, kind=kind, max_wait=max_wait, machine=machine, leases=leases)
+    ticket = gov_admit(cls, mem, label, kind=kind, max_wait=max_wait, machine=machine, leases=leases, clock=clock)
     if ticket is None:
         raise RuntimeError(f"the governor did not admit {label}")
     return ticket

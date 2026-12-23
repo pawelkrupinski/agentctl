@@ -5,7 +5,7 @@ import contextlib
 import os
 import sys
 from typing import Any, Mapping
-from agentctl.clock import wall_epoch
+from agentctl.clock import stopwatch
 from agentctl.storeknobs import knob_token_summary
 from agentctl.blameknobs import knob_no_secrets
 from agentctl.fixerknobs import knob_detached, knob_interactive
@@ -208,25 +208,25 @@ def take_token_notes() -> list[tuple[str, str]]:
     return [(ns, m.pop("note")) for ns, m in _token_missing.items() if "note" in m]
 
 
-_token_missing = process_cache({})  # ns -> {"since", "reads", "said"}
+_token_missing = process_cache({})  # ns -> {"since", "reads", "said" (stopwatches), "note"}
 
 
-def token_missing(ns: str, why: str, now_: float | None = None) -> str | None:
+def token_missing(ns: str, why: str) -> str | None:
     """A failed token read: said (and its note left for take_token_notes) on the transition to missing, then a summary at most every
-    TOKEN_MISSING_SUMMARY s ($AGENTCTL_TOKEN_SUMMARY). Returns the line said, or None."""
-    t = now_ if now_ is not None else wall_epoch()
+    TOKEN_MISSING_SUMMARY s ($AGENTCTL_TOKEN_SUMMARY), both elapsed times measured on stopwatches (no clock is read).
+    Returns the line said, or None."""
     m = _token_missing.get(ns)
     if m is None:
-        _token_missing[ns] = {"since": t, "reads": 1, "said": t, "note": why}
+        _token_missing[ns] = {"since": stopwatch(), "reads": 1, "said": stopwatch(), "note": why}
         line = f"the {ns} token is missing ({why}); said again only as a summary every " \
                f"{knob_token_summary() / 60:.0f} min"
     else:
         m["reads"] += 1
-        if t - m["said"] < knob_token_summary():
+        if m["said"].elapsed() < knob_token_summary():
             return None
         line = f"the {ns} token is still missing: {m['reads']} read(s) failed in the " \
-               f"{fmt_age(t - m['since'])} since it went ({why})"
-        m["said"], m["note"] = t, why  # the condition again, in case the first note could not be written
+               f"{fmt_age(m['since'].elapsed())} since it went ({why})"
+        m["said"], m["note"] = stopwatch(), why  # the condition again, in case the first note could not be written
     if not interactive_foreground():  # a foreground command prints its NoToken itself: the log is the long-lived ones'
         print_error(line)
     return line

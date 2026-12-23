@@ -34,7 +34,7 @@ def entries_to_acknowledge(a: argparse.Namespace, entries: list[dict[str, Any]],
 def inbox_acknowledge(a: argparse.Namespace, entries: list[dict[str, Any]], now: float) -> None:
     mine = entries_to_acknowledge(a, entries, now)
     ack_inbox_entries([e["id"] for e in mine])
-    note_events([file_event("inbox", e["id"], "unread", "acked", "agent", key="acked") for e in mine])
+    note_events([file_event("inbox", e["id"], "unread", "acked", "agent", at=now, key="acked") for e in mine])
     left = len(entries) - len(mine)
     print(f"inbox: acknowledged {len(mine)} entr{'y' if len(mine) == 1 else 'ies'}"
           + (f"; {left} left unread for the agents they belong to (`--audience owner --ack` acks the owner's)" if left else ""))

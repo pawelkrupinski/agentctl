@@ -1004,7 +1004,7 @@ mixed	lib/agentctl/offerspawn.py:family_siblings	6
 mixed	lib/agentctl/offerspawn.py:spawn_offer	6
 mixed	lib/agentctl/offerspawn.py:take_family_siblings	3
 mixed	lib/agentctl/offerwaits.py:offer_waits_why	5
-mixed	lib/agentctl/onmain.py:MainContainment._api_contains	6
+mixed	lib/agentctl/onmain.py:MainContainment._api_contains	4
 mixed	lib/agentctl/onmain.py:MainContainment._git_contains	3
 mixed	lib/agentctl/onmain.py:MainContainment.carrying	3
 mixed	lib/agentctl/onmain.py:MainContainment.contains	4
@@ -1116,7 +1116,7 @@ mixed	lib/agentctl/prepushcheck.py:reverts_problem	3
 mixed	lib/agentctl/pressure.py:_memory_pressure	4
 mixed	lib/agentctl/pressure.py:gov_machine	3
 mixed	lib/agentctl/pressure.py:laptop_pressure	5
-mixed	lib/agentctl/pressure.py:pressure_reading	4
+mixed	lib/agentctl/pressure.py:pressure_reading	3
 mixed	lib/agentctl/pressure.py:swap_growth	6
 mixed	lib/agentctl/processorawait.py:_await_entry	5
 mixed	lib/agentctl/processorlink.py:TokenDrop.close	4
@@ -1628,7 +1628,7 @@ mixed	lib/agentctl/storetoken.py:seed_processor	4
 mixed	lib/agentctl/storetoken.py:token	7
 mixed	lib/agentctl/storetoken.py:token_env	6
 mixed	lib/agentctl/storetoken.py:token_from_processor	4
-mixed	lib/agentctl/storetoken.py:token_missing	5
+mixed	lib/agentctl/storetoken.py:token_missing	4
 mixed	lib/agentctl/storetoken.py:vault_token	3
 mixed	lib/agentctl/strandedchanges.py:probe_change_source	4
 mixed	lib/agentctl/strandedchanges.py:stranded_changes	5

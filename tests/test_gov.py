@@ -47,11 +47,11 @@ class GovernorTest(unittest.TestCase):
         self.machine_file.update(load1=float(load1))
 
     def capacity(self):
-        return A.gov_capacity(A.gov_tickets(), A.gov_machine(self.m))
+        return A.gov_capacity(A.gov_tickets(), A.gov_machine(self.m, case_context().clock.time()))
 
     def admit(self, cls, mem=None, **kw):
         with contextlib.redirect_stderr(io.StringIO()):
-            t = A.gov_admit(cls, mem, f"test {cls}", wait=kw.pop("wait", False), machine=self.m, leases=case_context().leases, **kw)
+            t = A.gov_admit(cls, mem, f"test {cls}", wait=kw.pop("wait", False), machine=self.m, leases=case_context().leases, clock=case_context().clock, **kw)
         if t:
             self.tickets.append(t)
         return t
@@ -110,9 +110,9 @@ class GovernorTest(unittest.TestCase):
     def test_laptop_pressure_holds_other_work_with_its_reason(self):
         os.environ["AGENTCTL_LAPTOP_PRESSURE"] = "kernel memory pressure warn (level 2)"
         try:
-            ok, why, _ = A.gov_fits("agent", 1, [], A.gov_machine(self.m))
+            ok, why, _ = A.gov_fits("agent", 1, [], A.gov_machine(self.m, case_context().clock.time()))
             self.assertEqual((ok, why), (False, "laptop pressure: kernel memory pressure warn (level 2)"))
-            self.assertTrue(A.gov_fits("red", 1, [], A.gov_machine(self.m))[0])
+            self.assertTrue(A.gov_fits("red", 1, [], A.gov_machine(self.m, case_context().clock.time()))[0])
         finally:
             os.environ["AGENTCTL_LAPTOP_PRESSURE"] = "-"
 
@@ -136,7 +136,7 @@ class GovernorTest(unittest.TestCase):
         self.assertIsNone(self.admit("agent", 1), "paused on the run queue")
         self.assertIsNone(self.admit("check", 1))
         self.assertIsNotNone(self.admit("red", 1), "a red fix never waits")
-        ok, why, _ = A.gov_fits("agent", 1, [], dict(A.gov_machine(self.m), cores=18))
+        ok, why, _ = A.gov_fits("agent", 1, [], dict(A.gov_machine(self.m, case_context().clock.time()), cores=18))
         self.assertFalse(ok)
         self.assertIn("run queue 100", why)
         self.machine(100, 10)
@@ -204,7 +204,7 @@ class GovernorTest(unittest.TestCase):
                   "AGENTCTL_GOV_BUSY_PROBE", "AGENTCTL_GOV_PS_PROBE"):
             os.environ[k] = f"touch {marker}"
         try:
-            m = A.gov_machine(self.m)
+            m = A.gov_machine(self.m, case_context().clock.time())
             self.assertEqual((m["free"], m["pressure"], m["busy"]), (30.0, 20, 1.0), "the machine's own readings")
             out = subprocess.run([sys.executable, TOOL, "gov", "capacity"], capture_output=True, text=True, timeout=60)
             self.assertEqual(out.returncode, 0, out.stderr)
@@ -395,7 +395,7 @@ class GovernorTest(unittest.TestCase):
         root, p = self.server("stuck", idle=900)
         with open(os.path.join(root, "scripts", "sbt-warm"), "w") as f:
             f.write("#!/bin/sh\necho 'no server to stop' >&2\nexit 1\n")
-        self.assertIsNone(A.gov_evict("room for a check"))
+        self.assertIsNone(A.gov_evict("room for a check", case_context().clock.time()))
         log = open(os.path.join(A.gov_dir(), "gov.log")).read()
         self.assertNotIn(f"evicted the idle sbt server of {root}", log)
         self.assertIn(f"evict {root}: sbt-warm --stop failed (exit 1): no server to stop", log)
@@ -447,7 +447,7 @@ class GovernorTest(unittest.TestCase):
         cores = self.m.cores()  # 12, the harness's machine
         for _ in range(cores // 4):
             self.assertIsNotNone(self.admit("agent", 1, job="testUnit"))
-        ok, why, on_mem = A.gov_fits("agent", 1, A.gov_tickets(), A.gov_machine(self.m), cores=4)
+        ok, why, on_mem = A.gov_fits("agent", 1, A.gov_tickets(), A.gov_machine(self.m, case_context().clock.time()), cores=4)
         self.assertEqual((ok, on_mem), (False, False))
         self.assertIn(f"cores: {cores} charged", why)
         self.assertIsNone(self.admit("agent", 1, job="compile"))
@@ -567,19 +567,19 @@ class GovernorTest(unittest.TestCase):
 
     def test_a_job_the_governor_would_hold_goes_to_a_free_ci_lane(self):
         self.lane()
-        self.assertEqual(A.gov_route("testUnit", machine=self.m)[0], "local", "admitted now: runs here")
+        self.assertEqual(A.gov_route("testUnit", machine=self.m, now_=case_context().clock.time())[0], "local", "admitted now: runs here")
         for _ in range(3):
             self.admit("agent", 1, job="testUnit")
-        where, why = A.gov_route("testUnit", machine=self.m)
+        where, why = A.gov_route("testUnit", machine=self.m, now_=case_context().clock.time())
         self.assertEqual(where, "ci")
         self.assertIn("cores", why)
-        self.assertEqual(A.gov_route("testUnit", machine=self.m, cls="red")[0], "local", "a red fix is never held")
+        self.assertEqual(A.gov_route("testUnit", machine=self.m, now_=case_context().clock.time(), cls="red")[0], "local", "a red fix is never held")
         self.lane(waiting=["movies-measure"])
-        where, why = A.gov_route("testUnit", machine=self.m)
+        where, why = A.gov_route("testUnit", machine=self.m, now_=case_context().clock.time())
         self.assertEqual(where, "local")
         self.assertIn("1 job(s) already wait on movies-measure or a lane ahead of it", why)
         os.environ["AGENTCTL_RUNNERS_PAGE_CACHE"] = os.path.join(self.d, "missing.json")
-        self.assertEqual(A.gov_route("testUnit", machine=self.m)[0], "local", "an unread lane is no free lane")
+        self.assertEqual(A.gov_route("testUnit", machine=self.m, now_=case_context().clock.time())[0], "local", "an unread lane is no free lane")
 
     def hosted_lane(self, queued=()):
         """The page as ci-runners-page writes it: movies' own queued jobs under `hosted.queued`, beside bitcashier's
@@ -597,19 +597,19 @@ class GovernorTest(unittest.TestCase):
         for _ in range(3):
             self.admit("agent", 1, job="testUnit")
         self.hosted_lane(queued=[["movies-measure"]])
-        where, why = A.gov_route("testUnit", machine=self.m)
+        where, why = A.gov_route("testUnit", machine=self.m, now_=case_context().clock.time())
         self.assertEqual(where, "local", why)
         self.assertIn("1 job(s) already wait on movies-measure or a lane ahead of it", why)
         self.hosted_lane(queued=[["movies-check", "movies-run-7"]])
-        self.assertEqual(A.gov_route("testUnit", machine=self.m)[0], "local", "a queued landing check starts first")
+        self.assertEqual(A.gov_route("testUnit", machine=self.m, now_=case_context().clock.time())[0], "local", "a queued landing check starts first")
         self.hosted_lane(queued=[["movies-explore"], ["movies-consumer"]])
-        self.assertEqual(A.gov_route("testUnit", machine=self.m)[0], "ci", "lanes below movies-measure do not hold it")
+        self.assertEqual(A.gov_route("testUnit", machine=self.m, now_=case_context().clock.time())[0], "ci", "lanes below movies-measure do not hold it")
 
     def test_a_waiter_ahead_routes_a_job_to_a_free_lane_too(self):
         self.lane()
         self.waiter("agent", time.time() - 10)
-        self.assertEqual(A.gov_route("testUnit", machine=self.m)[0], "ci")
-        self.assertEqual(A.gov_route("testUnit", machine=self.m, cls="check")[0], "local", "a check goes before a waiting agent")
+        self.assertEqual(A.gov_route("testUnit", machine=self.m, now_=case_context().clock.time())[0], "ci")
+        self.assertEqual(A.gov_route("testUnit", machine=self.m, now_=case_context().clock.time(), cls="check")[0], "local", "a check goes before a waiting agent")
 
     def test_route_from_the_command_line_exits_0_for_ci(self):
         self.lane()
@@ -718,7 +718,7 @@ class MachineCpuTest(unittest.TestCase):
 
     def test_the_governor_reads_a_saturated_machine_as_starved(self):
         # an 18-core machine all busy -- never the runner's own core count (a 2-core GitHub runner read as `spare`)
-        cap = A.gov_capacity([], A.gov_machine(fixed_machine(cores=18, busy=18.0)))
+        cap = A.gov_capacity([], A.gov_machine(fixed_machine(cores=18, busy=18.0), case_context().clock.time()))
         self.assertEqual((cap["state"], cap["measured"]), ("starved", 18.0))
 
 if __name__ == "__main__":

@@ -5,6 +5,7 @@ from unittest import mock
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from test_agentctl import A  # noqa: E402
+from harness import case_context  # noqa: E402
 
 
 STANDING = {"id": "e1", "final": True, "reply": False, "kind": "STALLED", "verdict": "STALLED: x"}
@@ -122,10 +123,9 @@ class SleepLogTest(unittest.TestCase):
 
     def test_one_read_serves_every_reader_until_the_kept_minute_passes(self):
         reads, now = [], [1000.0]
-        sleeps = A.SleepLog()
+        sleeps = A.SleepLog(lambda: now[0])
         with mock.patch.dict(os.environ, {"AGENTCTL_SLEEP_LOG": ""}), \
-                mock.patch.object(A.hostsleep, "_sleep_log_text", lambda: reads.append(now[0]) or self.LOG), \
-                mock.patch.object(A.hostsleep, "epoch_now", lambda: now[0]):
+                mock.patch.object(A.hostsleep, "_sleep_log_text", lambda: reads.append(now[0]) or self.LOG):
             end = A.sleep_intervals(self.LOG)[0][1]
             self.assertEqual(A.host_slept(end, 3600, sleeps), 927.0)
             now[0] += A.SLEEP_LOG_KEPT - 1
@@ -139,7 +139,7 @@ class SleepLogTest(unittest.TestCase):
         reads = []
         with mock.patch.dict(os.environ, {"AGENTCTL_SLEEP_LOG": "/a/file"}), \
                 mock.patch.object(A.hostsleep, "_sleep_log_text", lambda: reads.append(1) or self.LOG):
-            sleeps = A.SleepLog()
+            sleeps = A.SleepLog(case_context().clock.time)
             sleeps.intervals()
             sleeps.intervals()
         self.assertEqual(len(reads), 2)
@@ -152,25 +152,25 @@ class MainLooksTest(unittest.TestCase):
     RED_MAIN_REFETCH across every MainContainment the tick builds; asked again once that passed."""
 
     def test_main_is_fetched_once_per_clone_and_sha_until_the_refetch_passes(self):
-        fetches, now, looks = [], [1000.0], A.MainLooks()
+        fetches, now = [], [1000.0]
+        looks = A.MainLooks(lambda: now[0])
         with mock.patch.object(A.onmain, "git_ok", lambda *a: True), \
                 mock.patch.object(A.onmain, "is_ancestor", lambda *a: False), \
-                mock.patch.object(A.onmain, "fetch_main", lambda repo: fetches.append(now[0]) or (True, "")), \
-                mock.patch.object(A.onmain, "epoch_now", lambda: now[0]):
+                mock.patch.object(A.onmain, "fetch_main", lambda repo: fetches.append(now[0]) or (True, "")):
             self.assertIs(A.MainContainment("/clone", looks=looks).contains("a" * 40), A.Landed.NOT_LANDED)
             now[0] += A.RED_MAIN_REFETCH - 1
             self.assertIs(A.MainContainment("/clone", looks=looks).contains("a" * 40), A.Landed.NOT_LANDED)
             self.assertEqual(fetches, [1000.0], "a second reader within RED_MAIN_REFETCH takes the first fetch")
-            A.MainContainment("/clone", looks=A.MainLooks()).contains("a" * 40)
+            A.MainContainment("/clone", looks=A.MainLooks(lambda: now[0])).contains("a" * 40)
             self.assertEqual(len(fetches), 2, "another caller's MainLooks is its own")
             now[0] += 1
             A.MainContainment("/clone", looks=looks).contains("a" * 40)
             self.assertEqual(fetches[-1], 1000.0 + A.RED_MAIN_REFETCH, "the kept fetch goes stale after RED_MAIN_REFETCH")
 
     def test_the_forges_no_is_kept_until_the_refetch_passes_its_yes_for_good(self):
-        asks, now, status, looks = [], [1000.0], ["behind"], A.MainLooks()
-        with mock.patch.object(A.onmain, "gh_json", lambda *a: asks.append(now[0]) or {"status": status[0]}), \
-                mock.patch.object(A.onmain, "epoch_now", lambda: now[0]):
+        asks, now, status = [], [1000.0], ["behind"]
+        looks = A.MainLooks(lambda: now[0])
+        with mock.patch.object(A.onmain, "gh_json", lambda *a: asks.append(now[0]) or {"status": status[0]}):
             main = A.MainContainment(o_r="o/r", looks=looks)
             self.assertIs(main.contains("b" * 40), A.Landed.NOT_LANDED)
             now[0] += A.RED_MAIN_REFETCH - 1

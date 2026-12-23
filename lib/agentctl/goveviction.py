@@ -8,6 +8,7 @@ import subprocess
 from typing import Any
 from agentctl.procrunner import process_runner
 from agentctl.machine import MachineProbe
+from agentctl.ports import TimeSource
 from agentctl.core import attempt, pid_alive
 from agentctl.clock import wall_epoch
 from agentctl.filelock import lock_held
@@ -57,7 +58,7 @@ def _stop_failed(script: str, root: str) -> str | None:
     return None
 
 
-def gov_evict(why: str) -> str | None:
+def gov_evict(why: str, now_: float) -> str | None:
     """Stop the idle kept server unused longest (holding its busy lock, so no call starts under the stop). The evicted
     checkout, or None."""
     for idle, root, prefix in idle_servers():
@@ -75,18 +76,18 @@ def gov_evict(why: str) -> str | None:
                 gov_log(f"evict {root}: {failed}")
                 continue
             gov_log(f"evicted the idle sbt server of {root} (unused {int(idle // 60)} min) for: {why}")
-            note_event("sbt-server", root, "idle", "evicted", "governor", detail=why)
+            note_event("sbt-server", root, "idle", "evicted", "governor", at=now_, detail=why)
             return root
         finally:
             f.close()
     return None
 
 
-def gov_evict_cmd(a: Any, machine: MachineProbe) -> int:
+def gov_evict_cmd(a: Any, machine: MachineProbe, *, clock: TimeSource) -> int:
     if a.dry_run:
         for idle, root, _p in idle_servers():
             print(f"would evict {root} (unused {int(idle // 60)} min)")
         return 0
-    root = gov_evict("by hand (agentctl gov evict)")
+    root = gov_evict("by hand (agentctl gov evict)", clock.time())
     print(f"evicted {root}" if root else "no idle sbt server to evict")
     return 0

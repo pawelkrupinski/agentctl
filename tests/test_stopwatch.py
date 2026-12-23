@@ -8,6 +8,7 @@ from types import SimpleNamespace as NS
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from test_agentctl import A  # noqa: E402
+from harness import case_context  # noqa: E402
 
 
 class Ticking:
@@ -36,7 +37,7 @@ class MonotonicSitesTest(unittest.TestCase):
         clock = Ticking()
         with mock.patch("time.monotonic", clock), mock.patch.object(A, "gov_committed", lambda t: 0), \
                 mock.patch.object(A, "gov_budget", lambda ram_gb: 1), mock.patch.object(A, "gov_charged", lambda t: 0):
-            w = A.GovWait("check", 1, 1, "lbl", "k", {}, said.append, machine=A.FixedMachine(), leases=A.HeldLeases())
+            w = A.GovWait("check", 1, 1, "lbl", "k", {}, said.append, machine=A.FixedMachine(), leases=A.HeldLeases(), clock=case_context().clock)
             w.maybe_report("why", [])
             w.maybe_report("why", [])
             clock.t += A.GOV_REPORT - 1

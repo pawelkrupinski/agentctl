@@ -9,7 +9,7 @@ import os
 from dataclasses import dataclass
 from enum import Enum
 from typing import Optional, cast
-from agentctl.clock import epoch_now, wall_epoch
+from agentctl.clock import wall_epoch
 from agentctl.core import attempt, git, git_ok, remote, run_cmd
 from agentctl.landedtwin import cherry_landed, content_twin
 from agentctl.trailers import commit_trailer_values
@@ -237,7 +237,7 @@ class MainContainment:
             return Landed.UNKNOWN
         if is_ancestor(repo, sha, main_ref()):
             return Landed.LANDED
-        now = epoch_now()
+        now = self.looks.clock()
         if now - self.looks.fetched.get((repo, sha), 0) < RED_MAIN_REFETCH:
             return Landed.NOT_LANDED
         self.looks.fetched[(repo, sha)] = now
@@ -247,14 +247,14 @@ class MainContainment:
 
     def _api_contains(self, o_r: str, sha: str) -> Landed:
         got = self.looks.compared.get((o_r, sha))
-        if got and (got[0] or epoch_now() - got[1] < RED_MAIN_REFETCH):
+        if got and (got[0] or self.looks.clock() - got[1] < RED_MAIN_REFETCH):
             return Landed.of(got[0])
         try:
             c = gh_json(o_r, "api", f"repos/{o_r}/compare/{sha}...main") or {}
         except (Exception, SystemExit):  # SystemExit: NoToken
             return Landed.UNKNOWN  # cannot tell: asked again next time, never remembered as "not on main"
         on = c.get("status") in ("ahead", "identical")
-        self.looks.compared[(o_r, sha)] = (on, epoch_now())
+        self.looks.compared[(o_r, sha)] = (on, self.looks.clock())
         return Landed.of(on)
 
     def landed(self, sha: str | None) -> Landed:

@@ -286,20 +286,20 @@ class SuiteGateTest(unittest.TestCase):
         self.tmp.cleanup()
 
     def test_two_suites_at_a_time(self):
-        t0 = A.gov_admit("suite", label="zeroth", wait=False, machine=self.m, leases=case_context().leases)
-        t1 = A.gov_admit("suite", label="first", wait=False, machine=self.m, leases=case_context().leases)
+        t0 = A.gov_admit("suite", label="zeroth", wait=False, machine=self.m, leases=case_context().leases, clock=case_context().clock)
+        t1 = A.gov_admit("suite", label="first", wait=False, machine=self.m, leases=case_context().leases, clock=case_context().clock)
         self.assertIsNotNone(t0, "the second suite slot")
         self.assertIsNotNone(t1)
         try:
-            self.assertIsNone(A.gov_admit("suite", label="second", wait=False, machine=self.m, leases=case_context().leases))
-            ok, why, _ = A.gov_fits("suite", 1.0, A.gov_tickets(), A.gov_machine(self.m))
+            self.assertIsNone(A.gov_admit("suite", label="second", wait=False, machine=self.m, leases=case_context().leases, clock=case_context().clock))
+            ok, why, _ = A.gov_fits("suite", 1.0, A.gov_tickets(), A.gov_machine(self.m, case_context().clock.time()))
             self.assertFalse(ok)
             self.assertIn("suite cap", why)
-            self.assertIsNotNone(A.gov_admit("check", label="a check is no suite", wait=False, machine=self.m, leases=case_context().leases))
+            self.assertIsNotNone(A.gov_admit("check", label="a check is no suite", wait=False, machine=self.m, leases=case_context().leases, clock=case_context().clock))
         finally:
             t1.release()
             t0.release()
-        t2 = A.gov_admit("suite", label="second", wait=False, machine=self.m, leases=case_context().leases)
+        t2 = A.gov_admit("suite", label="second", wait=False, machine=self.m, leases=case_context().leases, clock=case_context().clock)
         self.assertIsNotNone(t2)
         t2.release()
 

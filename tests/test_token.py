@@ -1,5 +1,6 @@
 """One credential path: the environment, then the processor's socket, then `secrets` (absolute path); fail closed."""
 import json, os, subprocess, sys, tempfile, time, unittest
+from unittest import mock
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -9,6 +10,16 @@ from fake_probes import registry  # noqa: E402
 from fake_clock import FakeClock  # noqa: E402
 
 MOVIES = "pawelkrupinski/movies"
+
+
+class Ticking:
+    """A driven time.monotonic."""
+
+    def __init__(self, t=100.0):
+        self.t = t
+
+    def __call__(self):
+        return self.t
 TOK = "tok-0123456789abcdef"
 
 
@@ -238,11 +249,11 @@ class TokenNoteRecursionTest(unittest.TestCase):
 
         def needs_token(*a, **k):
             calls.append(1)
-            A.token_missing("movies", "again", now_=1)
+            A.token_missing("movies", "again")
             raise SystemExit("no token")
         A.open_condition = needs_token
         try:
-            A.token_missing("movies", "none", now_=0)
+            A.token_missing("movies", "none")
             A.note_missing_tokens(A.CurrentStore(A.process_store, A.epoch_now), inbox=case_context().inbox)
         finally:
             A.open_condition = saved
@@ -260,7 +271,7 @@ class MissingTokenNotedThroughTheStoreTest(unittest.TestCase):
         A.open_condition = lambda *a, **k: opened.append((a[1].split(":")[1], k["key"], k["store"]))
         A.recovery_tick = lambda *a, **k: None
         try:
-            A.token_missing("movies", "locked", now_=1000)
+            A.token_missing("movies", "locked")
             ran: dict[str, float] = {}
             A.maybe_recovery_tick(st, registry(A), 0.0, ran, inbox=case_context().inbox)
             A.maybe_recovery_tick(st, registry(A), 0.0, ran, inbox=case_context().inbox)  # taken: once
@@ -350,22 +361,30 @@ class TokenSaidOnTransitionTest(unittest.TestCase):
         return [l for l in self.err.getvalue().splitlines() if l]
 
     def test_missing_is_said_once_then_a_summary_then_back_once(self):
+        clock = Ticking()
+        with mock.patch("time.monotonic", clock):
+            self.say_missing_and_back(clock)
+
+    def say_missing_and_back(self, clock):
         for i in range(50):
-            A.token_missing("movies", "locked", now_=1000 + i)
+            clock.t += 1
+            A.token_missing("movies", "locked")
         self.assertEqual(len(self.lines()), 1, self.lines())
         self.assertIn("the movies token is missing (locked)", self.lines()[0])
         self.assertEqual(A.take_token_notes(), [("movies", "locked")])  # the inbox condition: on the transition, not per read
         self.assertEqual(A.take_token_notes(), [])
-        A.token_missing("movies", "locked", now_=1000 + 600)
+        clock.t += 600
+        A.token_missing("movies", "locked")
         self.assertEqual(len(self.lines()), 2)
         self.assertIn("still missing: 51 read(s) failed", self.lines()[1])
-        A.token_missing("movies", "locked", now_=1000 + 700)
+        clock.t += 100
+        A.token_missing("movies", "locked")
         self.assertEqual(len(self.lines()), 2)
         A.token_back("movies")
         A.token_back("movies")
         self.assertEqual(len(self.lines()), 3)
         self.assertIn("is back (52 read(s) failed", self.lines()[2])
-        A.token_missing("movies", "locked again", now_=5000)  # a new transition: said again
+        A.token_missing("movies", "locked again")  # a new transition: said again
         self.assertIn("is missing (locked again)", self.lines()[3])
 
     def test_a_step_without_token_is_quiet(self):

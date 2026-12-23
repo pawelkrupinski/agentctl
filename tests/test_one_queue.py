@@ -51,7 +51,7 @@ class OneQueueBase(Base):
     def entry(self, eid, wt, head, status="waiting", seq=1):
         e = {"id": eid, "seq": seq, "status": status, "worktree": wt, "head": head, "commits": [head],
              "created": A.ts()}
-        A.save_entry(self.d, e) if self.OUTBOX else put_change(A.CurrentStore(A.process_store, A.epoch_now), self.d, e)
+        A.save_entry(self.d, e, 1000.0) if self.OUTBOX else put_change(A.CurrentStore(A.process_store, A.epoch_now), self.d, e)
         return e
 
 
@@ -152,7 +152,7 @@ class LocalQueueTest(OneQueueBase):
         wa, ha = self.change("a", "a\n")
         self.entry("q-90", wa, ha)
         e = A.waiting_entries(self.d, open_only=False)[0]
-        A.save_entry(self.d, dict(e, status="migrated"))
+        A.save_entry(self.d, dict(e, status="migrated"), 1000.0)
         remote = FakeRemote(self.st)
         self.assertEqual(A.migrate_local_queue(self.r.path, remote, NOW, inbox=case_context().inbox, leases=case_context().leases), [])
         self.assertEqual((self.refs, remote.submitted), ([], []))

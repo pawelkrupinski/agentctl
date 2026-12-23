@@ -1,7 +1,6 @@
 # agentctl, part `pressure`: the laptop's memory pressure and busy cores: sysctl's level, swap growth, ps' busy cores, the pressure report
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
-from agentctl.clock import epoch_now
 import os
 from typing import Any, Optional
 from agentctl.psparse import PsRow
@@ -56,10 +55,9 @@ def swap_growth(mb: float | None, now_: float) -> tuple[float | None, float]:
     return mb - first[1], now_ - first[0]
 
 
-def pressure_reading(machine: GovernedMachine, now_: Optional[float] = None) -> dict[str, Any]:
+def pressure_reading(machine: GovernedMachine, now_: float) -> dict[str, Any]:
     """{free_pct, level, load1, cores, runq, runq5, swap_mb, swap_growth_mb, swap_span}: this machine now, None where
     unreadable."""
-    now_ = epoch_now() if now_ is None else now_
     # its CPU is the cores processes use (gov_busy_cores), never the load average, which counts threads waiting (46 on
     # 18 cores while 5.2 were busy, 2026-11-19)
     queues = machine.load_averages()
@@ -113,21 +111,21 @@ def pressure_summary(r: dict[str, Any]) -> str:
     return f"memory {q(r.get('free_pct'))}% free, level {lvl}, busy {q(r.get('load1'), '{:.1f}')}/{r['cores']} cores{queue}, {swap}"
 
 
-def pressure_report(machine: GovernedMachine):
+def pressure_report(machine: GovernedMachine, now_: float):
     """(why or None, summary) of this machine now: the tests' $AGENTCTL_LAPTOP_PRESSURE stands for both."""
     if knob_laptop_pressure() is not None:
         why = laptop_pressure(None)
         return why, why or "none (test)"
-    r = pressure_reading(machine)
+    r = pressure_reading(machine, now_)
     return laptop_pressure(r), pressure_summary(r)
 
 
-def gov_machine(machine: GovernedMachine) -> dict[str, Any]:
+def gov_machine(machine: GovernedMachine, now_: float) -> dict[str, Any]:
     """{free, pressure, load1, cores, queues (1- and 5-min load), busy (gov_busy_cores), ram_gb, laptop}: live memory
     and CPU, and why the laptop is under pressure (laptop_pressure without the load: each class has its own)."""
     load1, _cpu, pressure, _swap = machine.sample()
     try:
-        laptop = laptop_pressure(None if knob_laptop_pressure() is not None else pressure_reading(machine), load=False)
+        laptop = laptop_pressure(None if knob_laptop_pressure() is not None else pressure_reading(machine, now_), load=False)
     except Exception:
         laptop = None
     return {"free": machine.free_gb(), "pressure": pressure, "load1": load1, "cores": machine.cores(),

@@ -63,7 +63,7 @@ def measure_lane_free(q: dict[str, Any] | None = None) -> tuple[bool, str]:
 
 
 def gov_route(job: str | None, cls: str = "agent", mem: float | None = None, kind: str = "job", q: dict[str, Any] | None = None, *,
-              machine: GovernedMachine) -> tuple[str, str]:
+              machine: GovernedMachine, now_: float) -> tuple[str, str]:
     """("ci" | "local", why) for a job about to ask the governor: ci when it would be held now and the lane is free."""
     if cls == "red":
         return "local", "a red fix is never held"
@@ -73,7 +73,7 @@ def gov_route(job: str | None, cls: str = "agent", mem: float | None = None, kin
     if ahead:
         held = f"{len(ahead)} waiter(s) ahead of it"
     else:
-        ok, held, _ = gov_fits(cls, mem, gov_tickets(), gov_machine(machine), kind, cores)
+        ok, held, _ = gov_fits(cls, mem, gov_tickets(), gov_machine(machine, now_), kind, cores)
         if ok:
             return "local", f"the governor admits it now ({cores:g} cores)"
     free, lane = measure_lane_free(q)
