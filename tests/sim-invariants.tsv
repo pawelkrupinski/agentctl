@@ -11,7 +11,7 @@ I6	20	b41ee6d05f3d	0	no change lost (every item one of the queue's, LANDED is on
 I7	20	d1e56d85d895	0	exactly one agentctl.landing record per decided change
 I8	16	3630bc83ac7d	0	a change that no longer applies was told at queue time and never checked meanwhile
 I9	17	73f6821c29f8	0	no full recheck for a file overlap with a change open when it was queued
-I10	24	7c9ffce597c8	0	no change held behind a queued one for generated files alone
+I10	25	e959f5c5c818	0	no change held behind a queued one for generated files alone
 I11	16	a4d2d3f2e0b7	0	no unverified combined tree reaches main
 Ib	18	f4ba9037b59c	0	every queued or checked change past its deadline has a recorded hold
 Ic	18	f4ba9037b59c	0	no change past its deadline is silent in `land status`
@@ -21,7 +21,7 @@ IW	15	9086c794c485	0	a red fix of an open gate red the store names never waits f
 IK	7	9086c794c485	0	a tools-only change failing only as the open gate red fails never waits for green past N ticks
 IR	13	f395939c0588	0	the queue never lands on a red gate a production commit naming no run of the open red
 IH	12	f920f974b979	0	two holders reading no hold at once make exactly one hold, both report it and both moves are said
-IT	13	7c9ffce597c8	0	no overlap hold outlives its TTL while its holder is not in flight
+IT	14	e959f5c5c818	0	no overlap hold outlives its TTL while its holder is not in flight
 IE	9	1e6777832257	0	never two escalation fixers of one kind, nor more than the cap in all
 IO	9	1e6777832257	0	an owner-only escalation kind never dispatches
 IG	9	1e6777832257	0	every dispatched escalation ends cleared or handed to the owner within its budget
