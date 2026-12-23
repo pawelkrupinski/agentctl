@@ -38,6 +38,11 @@ PIN_STALE = 24 * 3600
 PIN_META = "pinned_recording"
 
 
+def saved_pins() -> dict[str, Any]:
+    """The local cache's pins record (pinned-recording.json), {} when there is none."""
+    return read_record(pinned_path()) or {}
+
+
 def pinned_path():
     return os.path.join(os.path.dirname(reds_dir()), "pinned-recording.json")
 
@@ -49,17 +54,29 @@ def pin_release_tag(repo: str | None):
     return tags[0] if tags else None
 
 
+HERMETIC_ASSET = re.compile(r"hermetic-(\w+)\.txt")
+
+
 def read_pins(o_r: str, tag: str) -> dict[str, str]:
     """{country code: pinned recording run} from the release's hermetic-<code>.txt assets."""
-    rel = api(o_r, "GET", f"releases/tags/{urllib.parse.quote(tag)}")
+    assets = hermetic_assets(api(o_r, "GET", f"releases/tags/{urllib.parse.quote(tag)}"))
+    return pins_from_assets([(code, forge_release_asset(o_r, tag, name)) for code, name in assets])
+
+
+def hermetic_assets(release: dict[str, Any] | None) -> list[tuple[str, str]]:
+    """[(country code, asset name)] of a release's hermetic-<code>.txt assets (none for a release the forge did not answer)."""
+    named = [(HERMETIC_ASSET.fullmatch(a.get("name") or ""), a.get("name")) for a in (release or {}).get("assets") or []]
+    return [(m.group(1), name) for m, name in named if m]
+
+
+def pins_from_assets(contents: list[tuple[str, bytes]]) -> dict[str, str]:
+    """{country code: pinned run} from each asset's (code, content): the first word of its first line when it is a run
+    number; an asset whose first word is not one pins nothing."""
     pins = {}
-    for a in (rel or {}).get("assets") or []:
-        m = re.fullmatch(r"hermetic-(\w+)\.txt", a.get("name") or "")
-        if not m:
-            continue
-        first = (forge_release_asset(o_r, tag, a["name"]).decode(errors="replace").splitlines() or [""])[0].split()
+    for code, content in contents:
+        first = (content.decode(errors="replace").splitlines() or [""])[0].split()
         if first and first[0].isdigit():
-            pins[m.group(1)] = first[0]
+            pins[code] = first[0]
     return pins
 
 
@@ -74,10 +91,15 @@ def stored_pins(st: MetaRows) -> dict[str, Any] | None:
     return rec if isinstance(rec, dict) and rec.get("pins") else None
 
 
+def stored_payload(rec: dict[str, Any]) -> str:
+    """The JSON the store keeps (PIN_META) of pins record `rec`: when, which repo and release, the pins."""
+    return json.dumps({k: rec[k] for k in ("at", "repo", "tag", "pins")})
+
+
 def store_pins(rec: dict[str, Any], st: MetaRows):
     """The pins into the store (PIN_META) for the reconciler; the local cache marks them stored. Never fatal."""
     try:
-        st.meta_set(PIN_META, json.dumps({k: rec[k] for k in ("at", "repo", "tag", "pins")}))
+        st.meta_set(PIN_META, stored_payload(rec))
     except (Exception, SystemExit) as e:
         print_error(f"pinned recording: not stored ({str(e).replace('agentctl: ', '')[:160]})")
         return rec
@@ -93,19 +115,39 @@ def refresh_pinned_recording(o_r: str, repo: str | None, st: MetaRows, ran_at: d
     store; pins read but not yet stored (the store did not answer) are stored at the next call. ran_at: the process's
     throttles (Caches.ran_at), "pins" when a re-read was last tried."""
     t = now_
-    rec = read_record(pinned_path()) or {}
-    if (role or host_role()) == "server":
+    rec = saved_pins()
+    if holds_server_role(role):
         return _server_pins(st, rec)
-    if rec.get("pins") and not rec.get("stored"):
-        rec = store_pins(rec, st)
-    if not force and _pins_fresh(rec, t, ran_at.get("pins", 0.0)):
+    rec = _store_unsaved(rec, st)
+    if pins_fresh(rec, t, ran_at.get("pins", 0.0), force):
         return rec
     ran_at["pins"] = t
+    return _try_reread(o_r, repo, st, rec, t)
+
+
+def holds_server_role(role: str | None) -> bool:
+    """Whether this process is the reconciler's server: `role`, else the host's."""
+    return (role or host_role()) == "server"
+
+
+def _store_unsaved(rec: dict[str, Any], st: MetaRows) -> dict[str, Any]:
+    """`rec` stored when it holds pins the store has not yet had (the store did not answer last time)."""
+    return store_pins(rec, st) if rec.get("pins") and not rec.get("stored") else rec
+
+
+def _try_reread(o_r: str, repo: str | None, st: MetaRows, rec: dict[str, Any], t: float):
+    """The pins re-read, never fatal: `rec` as it was when the read fails."""
     try:
         return _reread_pins(o_r, repo, st, rec, t)
     except (Exception, SystemExit) as e:
         print_error(f"pinned recording: not re-read ({str(e)[:160]})")
     return rec
+
+
+def pins_fresh(rec: dict[str, Any], t: float, tried: float, force: bool) -> bool:
+    """Whether the pins need no re-read: not `force`d, and read lately (PIN_REFRESH) or tried lately (PIN_RETRY: `tried`,
+    when last tried)."""
+    return not force and _pins_fresh(rec, t, tried)
 
 
 def _pins_fresh(rec: dict[str, Any], t: float, tried: float):
@@ -135,23 +177,33 @@ def _reread_pins(o_r: str, repo: str | None, st: MetaRows, rec: dict[str, Any], 
 
 def pins_status(rec: dict[str, Any] | None, now_: float):
     """`status`'s line for the pins: which, from which release, and how old (STALE past PIN_STALE)."""
-    read: dict[str, Any] = (read_record(pinned_path()) if rec is None else rec) or {}
+    return pins_line(saved_pins() if rec is None else rec, now_)
+
+
+def pins_line(read: dict[str, Any], now_: float) -> str:
+    """The pins record `read` as `status`'s line: which pins, from which release, how old (STALE past PIN_STALE)."""
     if not read.get("pins"):
         return "pins: unread (the laptop's processor reads them from the release and stores them)"
     age = now_ - float(read.get("at") or 0)
-    runs = "/".join(sorted(set(read["pins"].values()), key=lambda x: int(x) if x.isdigit() else 0))
-    line = f"pins: {runs} ({read.get('tag')}), read {fmt_age(age)} ago"
+    line = f"pins: {'/'.join(pin_runs(read['pins']))} ({read.get('tag')}), read {fmt_age(age)} ago"
     if age > PIN_STALE:
         line += "  STALE: the laptop's processor re-reads them hourly (owner's token); until then these stand"
     return line
 
 
+def pin_runs(pins: dict[str, str]) -> list[str]:
+    """The recordings of the pinned countries, deduplicated, in run order."""
+    return sorted(set(pins.values()), key=lambda x: int(x) if x.isdigit() else 0)
+
+
 def pinned_runs() -> list[str]:
     """The recordings main's convergence replays by default (one per pinned country, deduplicated), or []."""
-    if knob_pinned_recording():
-        return [knob_pinned_recording()]
-    pins = (read_record(pinned_path()) or {}).get("pins") or {}
-    return sorted(set(pins.values()), key=lambda x: int(x) if x.isdigit() else 0)
+    return pinned_run_list(knob_pinned_recording(), saved_pins().get("pins") or {})
+
+
+def pinned_run_list(override: str, pins: dict[str, str]) -> list[str]:
+    """The recordings to replay: the override ($AGENTCTL_PINNED_RECORDING) alone when set, else the pinned ones."""
+    return [override] if override else pin_runs(pins)
 
 
 def pinned_recording():

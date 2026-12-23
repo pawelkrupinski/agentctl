@@ -13,7 +13,7 @@ from agentctl.statemachines import ARCHIVE, MACHINES, StateSpec
 from agentctl.redknobs import (
     RED_FIX_DECIDE, knob_red_decided_revert_max, knob_red_fix_decide, knob_red_fix_giveup, knob_red_fix_next_run)
 from agentctl.timefmt import ts
-from agentctl.allowedpaths import allowed_path
+from agentctl.allowedpaths import allowed_dir
 from agentctl.causes import red_move_cause
 from agentctl.redrecord import lease_is_live, red_lease, red_names, red_what
 from agentctl.leases import lease_meta
@@ -92,14 +92,18 @@ def red_fix_giveup(d: dict[str, Any]) -> float:
     """How long red data d's fix may wait in fix-pending unproven: RED_FIX_GIVEUP; for a landed fix of a red outside
     the gate (its workflow's next run proves it) one RED_FIX_DECIDE past its verify deadline (red_verify_plan) when its
     workflow has a schedule, else RED_FIX_NEXT_RUN."""
+    return fix_giveup(d, knob_red_fix_giveup(), knob_red_fix_decide(), knob_red_fix_next_run())
+
+
+def fix_giveup(d: dict[str, Any], giveup: float, decide: float, next_run: float) -> float:
+    """red_fix_giveup over the three knobs' values (RED_FIX_GIVEUP, RED_FIX_DECIDE, RED_FIX_NEXT_RUN)."""
     f = d.get("fix") or {}
-    if red_waits_for_its_run(d):
-        if f.get("verify_by"):
-            since = float(f.get("verify_since") or f.get("at") or 0)
-            return max(knob_red_fix_giveup(),
-                       float(f["verify_by"]) - since + knob_red_fix_decide())
-        return knob_red_fix_next_run()
-    return knob_red_fix_giveup()
+    if not red_waits_for_its_run(d):
+        return giveup
+    if not f.get("verify_by"):
+        return next_run
+    since = float(f.get("verify_since") or f.get("at") or 0)
+    return max(giveup, float(f["verify_by"]) - since + decide)
 
 
 def red_waits_for_its_run(d: dict[str, Any]) -> bool:
@@ -127,12 +131,16 @@ DECIDED_REVERT = re.compile(r"^\W*revert\s+([0-9a-f]{7,40})\b", re.I)
 def decided_revert(d: dict[str, Any], t: float) -> str | None:
     """The commit the owner decided red d is fixed by reverting, once that decision is RED_DECIDED_REVERT_MAX old (t:
     now) and agentctl has not reverted it yet; else None."""
-    dec = red_decision(d) or {}
+    return decided_revert_sha(d, red_decision(d) or {}, t, knob_red_decided_revert_max())
+
+
+def decided_revert_sha(d: dict[str, Any], dec: dict[str, Any], t: float, revert_max: float) -> str | None:
+    """The commit red d's owner decision `dec` says to revert, once `revert_max` s old at `t`, while d is a gate red
+    not yet reverted; else None."""
     m = DECIDED_REVERT.match(str(dec.get("answer") or ""))
     if not m or not d.get("gate") or d.get("reverted") or d.get("early"):  # an early red: no verdict to revert on
         return None
-    age = t - float(dec.get("at") or 0)
-    return m.group(1) if age >= knob_red_decided_revert_max() else None
+    return m.group(1) if t - float(dec.get("at") or 0) >= revert_max else None
 
 
 def red_tier(d: dict[str, Any], culprit: object, t: float) -> str:
@@ -142,9 +150,14 @@ def red_tier(d: dict[str, Any], culprit: object, t: float) -> str:
 def red_decided_tier(d: Any, t: float) -> str | None:
     """The tier a decision already made fixes -- the crash-loop breaker's `deep`, a decided revert, the blame's verdict
     (a decided culprit: `blame`; a determined one: its lander revived once) -- or None while the ladder below decides."""
+    return decided_tier(d, decided_revert(d, t))
+
+
+def decided_tier(d: Any, revert_sha: str | None) -> str | None:
+    """red_decided_tier over the decided revert's commit (None: no decided revert)."""
     if (d.get("crash_loop") or {}).get("stage") == "deep":  # the crash-loop breaker moved it up (red_crash_loop)
         return "deep"
-    if decided_revert(d, t):
+    if revert_sha:
         return "revert"
     # THE DECISION RULE (blame.py, blame_decision): while its culprit is decided the red waits (tier `blame`); a
     # determined culprit is reverted and its lander revived (tier `lander`, once); only an undetermined one goes up the
@@ -252,12 +265,10 @@ def red_fix_proven(store: Any, d: dict[str, Any], fix: dict[str, Any] | None) ->
 def red_keep_holder(row: Any, text: str) -> None:
     """Tell a red's live holder something, its lease kept (RED-NOTE.md in its worktree)."""
     wt = lease_meta(row).get("worktree")
-    if wt and os.path.isdir(wt) and allowed_path(wt):
-        try:
-            with open(os.path.join(wt, "RED-NOTE.md"), "a") as f:
+    if allowed_dir(wt):
+        with suppress(FileNotFoundError):  # the worktree went between the check and the write
+            with open(os.path.join(str(wt), "RED-NOTE.md"), "a") as f:
                 f.write(f"{text} (agentctl red, {ts()}); remove this file with your worktree.\n")
-        except FileNotFoundError:  # the worktree went between the check and the write
-            pass
 
 
 def red_stop_holder(store: Any, key: str, why: str, outcome: str, force: bool = False) -> str | None:
@@ -265,24 +276,38 @@ def red_stop_holder(store: Any, key: str, why: str, outcome: str, force: bool = 
     tier `lander`, blame.py) is spared unless force: the revert is the red's fix, and the lander's work -- its change
     re-applied with its fix -- goes on after it; only a refuted revert (the culprit was wrong) stops it."""
     row = store.get(red_lease(key))
-    if not lease_is_live(row, store.clock()):
-        return None
-    if lease_meta(row).get("tier") == "lander" and not force:
+    now = store.clock()
+    if not stoppable(row, now, force):
         return None
     store.revoke(red_lease(key), outcome)
-    if lease_meta(row).get("kind") == "owned":  # a family owner's: its next beat drops the lease; never a STOP in its
-        return row["holder"]                    # one permanent worktree, which would stop every later turn too
-    if any(lease_is_live(r, store.clock()) and r["holder"] == row["holder"] for r in store.list("red/")):
-        return None  # it still holds other reds of its run: only this lease goes, never its work
-    write_red_stop(lease_meta(row).get("worktree"), why)
-    return row["holder"]
+    told, stop_file = stop_outcome(row, store.list("red/"), now)
+    if stop_file:
+        write_red_stop(lease_meta(row).get("worktree"), why)
+    return told
+
+
+def stoppable(row: Any, now: float, force: bool) -> bool:
+    """Whether the red's lease `row` is live and may be stopped: a REVIVED LANDER's (tier `lander`) only when forced."""
+    return lease_is_live(row, now) and (force or lease_meta(row).get("tier") != "lander")
+
+
+def stop_outcome(row: Any, leases: list[Any], now: float) -> tuple[str | None, bool]:
+    """(the holder told to stop or None, whether its worktree gets a STOP file) once the red's lease `row` is revoked.
+    A family owner's: its next beat drops the lease, and never a STOP in its one permanent worktree (it would stop
+    every later turn too). A holder still holding other live reds of its run (`leases`, read after the revoke): only
+    this lease goes, never its work."""
+    if lease_meta(row).get("kind") == "owned":
+        return row["holder"], False
+    if any(lease_is_live(r, now) and r["holder"] == row["holder"] for r in leases):
+        return None, False
+    return row["holder"], True
 
 
 def write_red_stop(wt: Any, why: str) -> None:
     """RED-STOP.md in the holder's worktree wt (when it is an allowed, existing one): the STOP its session reads."""
-    if wt and os.path.isdir(wt) and allowed_path(wt):
+    if allowed_dir(wt):
         with suppress(OSError):
-            with open(os.path.join(wt, "RED-STOP.md"), "w") as f:
+            with open(os.path.join(str(wt), "RED-STOP.md"), "w") as f:
                 f.write(f"STOP: {why} (agentctl red, {ts()}); remove this file with your worktree.\n")
 
 

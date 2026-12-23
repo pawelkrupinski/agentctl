@@ -57,8 +57,14 @@ def revert_scan(repo: str, since: str | None, main: str, now_: float) -> list[di
     r = git(repo, "log", "--no-merges", f"--max-count={REVERT_SCAN_MAX}", f"--format={fmt}", *rng, check=False)
     if r.returncode != 0:
         return None
+    return parse_revert_log(r.stdout)
+
+
+def parse_revert_log(stdout: str) -> list[dict[str, Any]]:
+    """The commits of revert_scan's `git log` output (records split by \\x1e, fields by \\x1f), oldest first; a record
+    with fewer than six fields is skipped."""
     out = []
-    for chunk in r.stdout.split("\x1e")[1:]:
+    for chunk in stdout.split("\x1e")[1:]:
         p = chunk.split("\x1f")
         if len(p) < 6:
             continue
@@ -82,12 +88,29 @@ def revert_landings(repo: str, c: dict[str, Any], idx: dict[Any, Any]) -> list[l
     """The landings commit c reverts: [(record or None, [{sha, subject}])], one per landing (None: no landing record --
     the owner's commit, or one older than the records). A reverted commit that is itself a revert is a RELAND, never a
     notice."""
-    groups = {}
-    for ref in dict.fromkeys(c["reverts"]):
-        full, body = revert_resolve(repo, ref)
-        if not full or REVERT_LINE.search(body or ""):
+    resolved = [revert_commit(repo, ref) for ref in dict.fromkeys(c["reverts"])]
+    return group_landings(idx, resolved)
+
+
+def revert_commit(repo: str, ref: str) -> tuple[str, dict[str, Any]] | None:
+    """(full sha, commit key) of the commit a revert names, or None when this clone lacks it or it is a revert itself."""
+    full, body = revert_resolve(repo, ref)
+    return (full, commit_key(repo, full)) if full and not is_revert_message(body) else None
+
+
+def is_revert_message(body: str | None) -> bool:
+    """Whether a commit message says it reverts another commit: reverting such a commit is a RELAND, never a notice."""
+    return bool(REVERT_LINE.search(body or ""))
+
+
+def group_landings(idx: dict[Any, Any], commits: list[tuple[str, dict[str, Any]] | None]) -> list[list[Any]]:
+    """The reverted commits (`revert_commit`'s answers, None skipped) grouped by the landing that brought each in:
+    [(record or None, [{sha, subject}])], in the order the landings first appear."""
+    groups: dict[Any, list[Any]] = {}
+    for found in commits:
+        if found is None:
             continue
-        key = commit_key(repo, full)
+        full, key = found
         rec = lander_of_commit(idx, key)
         g = groups.setdefault((rec or {}).get("change"), [rec, []])
         g[1].append({"sha": full, "subject": key.get("subject") or ""})
@@ -203,17 +226,26 @@ class RevertTick:
                                 f" -- told {lander_name(rec.get('lander')) if rec and rec.get('lander') else 'the owner'}")
 
 
+def remote_main(repo: str) -> str:
+    """The sha of origin's main in `repo` ('' when there is no repo or no such ref)."""
+    return git(repo, "rev-parse", "-q", "--verify", f"refs/remotes/{remote()}/main", check=False).stdout.strip() if repo else ""
+
+
+def scan_due(main: str, cursor: str | None) -> bool:
+    """Whether main has commits the scan has not read: it resolved, and the cursor is not already there."""
+    return bool(main) and main != cursor
+
+
 def tick_reverts(repo: str, st: MetaItemStore, now_: float | None = None, o_r: str | None = None):
     """The reconciler's step: main's new commits scanned (re-lands close notices, reverts open them), then each notice
     past its deadline moved (open -> escalated, once, to the owner; escalated -> expired, quietly). Its lines."""
     t = now_ if now_ is not None else st.clock()
     o_r = o_r or RED_PRIMARY
-    main = git(repo, "rev-parse", "-q", "--verify", f"refs/remotes/{remote()}/main", check=False).stdout.strip() \
-        if repo else ""
+    main = remote_main(repo)
     cur_key = f"revert_scan:{o_r}"
     cur = st.meta_get(cur_key) or None
     tick = RevertTick(repo, st, t, o_r)
-    if main and main != cur:
+    if scan_due(main, cur):
         tick.read(main, cur_key, cur)
     return tick.out + revert_deadlines(st, t)
 
