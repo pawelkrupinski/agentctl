@@ -25,7 +25,7 @@ def land_cancel_command(a: argparse.Namespace, repo: str, d: str, st: Any) -> in
     return cancel_stranded(a.entry, repo, st, who)
 
 
-def _refused_or(eid: str, verdict: tuple[str, str], cancel: Any) -> int:
+def _refused_or(eid: str, verdict: tuple[str, str], cancel: Callable[[str], object]) -> int:
     """`cancel(authority)` when the cancel is allowed (and said), else the refusal said: exit 1."""
     by, why_not = verdict
     if why_not:
@@ -36,7 +36,7 @@ def _refused_or(eid: str, verdict: tuple[str, str], cancel: Any) -> int:
     return 0
 
 
-def _cancel_single_open_change(entry: str, st: Any, who: Canceller, cancel: Callable[[str, str], Any]) -> int:
+def _cancel_single_open_change(entry: str, st: Any, who: Canceller, cancel: Callable[[str, str], object]) -> int:
     """The one open change whose id holds `entry`, `cancel(its id, authority)` when allowed; else the miss or refusal said: exit 1."""
     ids = [r["id"] for r in change_rows(st) if entry in r["id"]]
     if len(ids) != 1:
