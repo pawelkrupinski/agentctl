@@ -8,9 +8,6 @@
 #   scanned python-files: how many files the measure read (its vacuity floor)
 # A row may only fall (update records it, no trailer); a row or a limit rises only in a commit carrying its kind's trailer: a key kept on purpose is a dated row
 # of the design exemptions table (its kind's trailer above on the commit adding it).
-fanout	lib/agentctl/cliprobesstore.py	10
-fanout	lib/agentctl/escalationsession.py	10
-fanout	lib/agentctl/orphanwork.py	10
 limit	abbreviation	0
 limit	databag	9
 limit	datafanout	15
