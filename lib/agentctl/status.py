@@ -114,7 +114,9 @@ def status_cached(machine: MachineProbe, memos: StatusMemos, clock: TimeSource) 
         now = clock.time()
         if model.get("data") is None or now - model.get("at", 0.0) >= STATUS_CACHE:
             model["data"] = status_data(None, now, keep=True, machine=machine, memos=memos, clock=clock)
-            model["at"] = now
+            # stamped when it is done, read again after our own write: the assembly waits out a slow source's bound
+            # (8-16 s, past STATUS_CACHE), and stamped at its start each tab queued on the lock would assemble again
+            model["at"] = clock.time()
         return model["data"]
 
 

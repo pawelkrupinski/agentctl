@@ -265,6 +265,30 @@ class DataTest(Base):
         self.assertIn("line", d["header"])
 
 
+class CachedTest(Base):
+    def test_a_slow_assembly_is_served_again_to_the_tab_queued_behind_it(self):
+        """17ba0386 stamped the assembled model with the time read BEFORE status_data, which waits out a slow source's
+        bound (8 s, 16 s for agents) against STATUS_CACHE (5 s): a model older than the cache on arrival, so each tab
+        queued on the lock assembled it again. Stamped when it is done, the next tab is served it."""
+        from fake_clock import FakeClock
+        clock, builds, saved = FakeClock(T), [], A.status_data
+
+        def slow(*a, **k):
+            builds.append(clock.time())
+            clock.advance(8)
+            return {"built": len(builds)}
+        A.status_data = slow
+        try:
+            memos = case_context().caches.status
+            first = A.status_cached(None, memos, clock)
+            again = A.status_cached(None, memos, clock)
+        finally:
+            A.status_data = saved
+        self.assertEqual(first, {"built": 1})
+        self.assertEqual(again, {"built": 1})
+        self.assertEqual(builds, [T])
+
+
 class AgentDetailTest(Base):
     """The agents' details: one agent's slow worktree degrades its own row only; HEAD-keyed cache; HEAD without git."""
     def repo(self, name, commits=2):
