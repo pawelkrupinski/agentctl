@@ -6,9 +6,9 @@
 # offline log merged in); the backfill itself runs there (Store.backfill).
 
 import argparse
-import re
 from typing import Any, Callable
 
+from agentctl.timefmt import parse_seconds
 from agentctl.timeline import analyze, as_json, find_items, history_lines, render_text, render_tsv, top_sinks
 from agentctl.checkrows import change_rows_lines, rows_lines, rows_report
 from agentctl.eventtrace import EventQuery, traces
@@ -27,10 +27,7 @@ HISTORY_MAX = 5  # items one `history` prints at most
 
 def parse_since(text: str) -> float:
     """Seconds of `7d`, `36h`, `90m`, `3600`."""
-    m = re.fullmatch(r"\s*(\d+(?:\.\d+)?)\s*([smhd]?)\s*", str(text))
-    if not m:
-        raise argparse.ArgumentTypeError(f"not a duration: {text!r} (7d, 36h, 90m)")
-    return float(m.group(1)) * {"": 1, "s": 1, "m": 60, "h": 3600, "d": 86400}[m.group(2)]
+    return parse_seconds(text, {"": 1, "s": 1, "m": 60, "h": 3600, "d": 86400}, "7d, 36h, 90m")
 
 
 def item_trace(store: Any, typ: str, iid: str, now: float, pending: list[dict[str, Any]]) -> Any:

@@ -60,9 +60,14 @@ def age_since(since: Any, now: float) -> str:
     return f"{d}d {h}h" if d else f"{h}h {m}m" if h else f"{m}m"
 
 
+def parse_seconds(text: object, units: dict[str, int], examples: str) -> float:
+    """Seconds of a number with an optional unit suffix (`units` maps the suffix, "" for none, to seconds)."""
+    m = re.fullmatch(rf"\s*(\d+(?:\.\d+)?)\s*([{''.join(u for u in units if u)}]?)\s*", str(text))
+    if not m:
+        raise argparse.ArgumentTypeError(f"not a duration: {text!r} ({examples})")
+    return float(m.group(1)) * units[m.group(2)]
+
+
 def parse_duration(text: object) -> float:
     """Seconds of `90`, `90s`, `30m`, `3h`."""
-    m = re.fullmatch(r"\s*(\d+(?:\.\d+)?)\s*([smh]?)\s*", str(text))
-    if not m:
-        raise argparse.ArgumentTypeError(f"not a duration: {text!r} (90, 90s, 30m, 3h)")
-    return float(m.group(1)) * {"": 1, "s": 1, "m": 60, "h": 3600}[m.group(2)]
+    return parse_seconds(text, {"": 1, "s": 1, "m": 60, "h": 3600}, "90, 90s, 30m, 3h")
