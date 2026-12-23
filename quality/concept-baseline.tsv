@@ -8,7 +8,7 @@
 # A pair right as it stands is a dated row of the concept exceptions table. Self-tests, fixtures and vendored code are not read.
 
 limit	concepts-total	0
-concepts-total	py	40
+concepts-total	py	38
 # where the members are (never judged: re-recorded by every update the total allows)
 concepts	lib/agentctl/checkinputs.py	1
 concepts	lib/agentctl/cliops.py	2
@@ -16,7 +16,6 @@ concepts	lib/agentctl/driftredstats.py	1
 concepts	lib/agentctl/fixeroutcome.py	1
 concepts	lib/agentctl/gatecycle.py	2
 concepts	lib/agentctl/gatepublish.py	1
-concepts	lib/agentctl/landcancel.py	2
 concepts	lib/agentctl/landdryprecheck.py	1
 concepts	lib/agentctl/landloop.py	2
 concepts	lib/agentctl/landsync.py	2

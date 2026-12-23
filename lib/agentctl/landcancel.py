@@ -1,7 +1,7 @@
 # agentctl, part `landcancel`: `land cancel`: withdrawing a queued change, through the store or this checkout's records
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
-from typing import Any
+from typing import Any, Callable
 from agentctl.timefmt import argparse
 from agentctl.core import host_role
 from agentctl.paths import claude_session_id
@@ -36,23 +36,22 @@ def _refused_or(eid: str, verdict: tuple[str, str], cancel: Any) -> int:
     return 0
 
 
-def cancel_through_store(entry: str, st: Any, who: Canceller, why: str | None = None) -> int:
-    hits = [r["id"] for r in change_rows(st) if entry in r["id"]]
-    if len(hits) != 1:
-        print(f"no single open change matches {entry!r}: `agentctl land status`")
-        return 1
-    item = st.item("change", hits[0]) or {}
-    data = item.get("data") or {}
-    return _refused_or(hits[0], cancel_refusal(who, hits[0], item.get("state") or "", data),
-                       lambda by: st.cancel_change(hits[0], why=why, by=by))
-
-
-def cancel_stranded(entry: str, repo: str, st: Any, who: Canceller) -> int:
-    """An open change item no entry of this checkout carries (stranded), cancelled through its item alone."""
+def _cancel_single_open_change(entry: str, st: Any, who: Canceller, cancel: Callable[[str, str], Any]) -> int:
+    """The one open change whose id holds `entry`, `cancel(its id, authority)` when allowed; else the miss or refusal said: exit 1."""
     ids = [r["id"] for r in change_rows(st) if entry in r["id"]]
     if len(ids) != 1:
         print(f"no single open change matches {entry!r}: `agentctl land status`")
         return 1
-    item = st.item("change", ids[0]) or {}
-    return _refused_or(ids[0], cancel_refusal(who, ids[0], item.get("state") or "", item.get("data") or {}),
-                       lambda by: cancel_submitted(st, ids[0], repo=repo, by=by))
+    eid = ids[0]
+    item = st.item("change", eid) or {}
+    return _refused_or(eid, cancel_refusal(who, eid, item.get("state") or "", item.get("data") or {}),
+                       lambda by: cancel(eid, by))
+
+
+def cancel_through_store(entry: str, st: Any, who: Canceller, why: str | None = None) -> int:
+    return _cancel_single_open_change(entry, st, who, lambda eid, by: st.cancel_change(eid, why=why, by=by))
+
+
+def cancel_stranded(entry: str, repo: str, st: Any, who: Canceller) -> int:
+    """An open change item no entry of this checkout carries (stranded), cancelled through its item alone."""
+    return _cancel_single_open_change(entry, st, who, lambda eid, by: cancel_submitted(st, eid, repo=repo, by=by))
