@@ -159,6 +159,14 @@ class SelfCiTest(unittest.TestCase):
         self.assertIn("never rerun", detail)
         self.assertEqual(seen, [77])
 
+    def test_a_red_run_with_no_id_and_no_kept_diagnosis_reads_as_no_diagnosis(self):
+        """3b2c8128 split kept_diagnosis out of red_why and dropped `read_record(path) or {}`: with no selfci-why.json
+        and a run naming neither databaseId nor number (run_id None) the kept record stayed None and .get raised."""
+        path = A.state_root("selfci-why.json")
+        if os.path.exists(path):
+            os.unlink(path)
+        self.assertEqual(A.kept_diagnosis(None, lambda rid: None), "")
+
     def test_the_watchdog_registers_it(self):
         self.assertIn("WA", A.INVARIANTS)
 
