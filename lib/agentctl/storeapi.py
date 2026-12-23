@@ -320,7 +320,6 @@ def store_server(api: StoreAPI, host: str, port: int, socket_timeout: float = ST
     srv.socket.close()  # the one the constructor made, never bound
     srv.socket = listen_socket
     srv.server_address = listen_socket.getsockname()
-    srv.server_name, srv.server_port = srv.server_address[:2]
     return srv
 
 
