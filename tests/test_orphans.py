@@ -157,6 +157,18 @@ class OrphanTest(RedBase):
         self.assertIn("its last change 20261030-120000-repo-wt-dropped-1 was cancelled", c["text"])
         self.assertEqual(A.orphan_duty(A.CurrentStore(A.process_store, A.epoch_now), self.r.path, False, A.epoch_now(), inbox=case_context().inbox), [])
 
+    def test_a_cancel_bars_a_re_submit_however_old_it_is(self):
+        """2026-12-23 review: the bounded read looked for a worktree's last change over 14 days only, so a worktree cancelled
+        15 days ago read as never submitted and got its one submit again. The worktree filter bounds the read by itself."""
+        wt, _sha = self.worktree_commit("repo-wt-old-cancel", "dropped long ago")
+        st = A.process_store(A.epoch_now)
+        it = st.put_item("change", "20261030-120000-repo-wt-old-cancel-1", "queued", {"worktree": wt, "head": _sha})
+        st.transition("change", it["id"], "cancelled", it["version"], event={"cause": "agent"})
+        later = A.process_store(lambda: A.epoch_now() + 15 * 86400)
+        last = A.worktree_change_items(wt, later)["last"]
+        self.assertIsNotNone(last)
+        self.assertEqual("cancelled", last["state"])
+
     def test_a_superseded_worktree_is_no_orphan_and_closes_itself_when_its_successor_lands(self):
         """2026-10-30: movies-wt-ci-1/2/3 and -review were carried into ci-5 with real conflict resolution (no patch-id,
         no content twin) and escalated UNLANDED ORPHAN until removed by hand. Marked SUPERSEDED BY ci-5: the condition

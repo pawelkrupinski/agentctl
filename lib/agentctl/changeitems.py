@@ -7,9 +7,6 @@ from agentctl.itemfind import find_items, open_or_recent
 from agentctl.ports import Item, ItemStore
 from agentctl.statemachines import open_items
 
-LAST_CHANGE_WINDOW = 14 * 86400  # s back a worktree's newest change is looked for (a cancel older than it no longer bars a re-submit)
-
-
 # AN ORPHAN IS SUBMITTED ONLY WHEN NOTHING ELSE CARRIES IT (ISSUE 20261030T165514-e5f431). At 15:50:59Z maintain
 # re-submitted ~/projects/movies-wt-review with no session behind it: its commits were checked only against
 # origin/main, while the open change movies-wt-ci-5 already carried them -- a duplicate in the shared queue. Now, before
@@ -20,10 +17,10 @@ LAST_CHANGE_WINDOW = 14 * 86400  # s back a worktree's newest change is looked f
 # one submit (design §11 I9) -- turning every orphan into a condition (option c) would leave real finished work, the
 # common case, waiting on the owner.
 def worktree_change_items(wt: str, store: ItemStore) -> dict[str, Any]:
-    """{"open": [the open change items], "last": this worktree's newest change item (any state, within the window) or None}."""
+    """{"open": [the open change items], "last": this worktree's newest change item (any state, any age) or None}."""
     try:
         opened = open_items(store, "change")
-        theirs = find_items(store, "change", since=store.clock() - LAST_CHANGE_WINDOW, worktree=os.path.basename(wt.rstrip("/")))
+        theirs = find_items(store, "change", worktree=os.path.basename(wt.rstrip("/")))  # the worktree bounds it: no window, so a cancel of any age bars a re-submit
     except (Exception, SystemExit):
         return {"open": [], "last": None}
     rw = os.path.realpath(wt)
