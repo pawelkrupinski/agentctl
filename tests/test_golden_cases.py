@@ -153,6 +153,44 @@ class TheCallTableTest(unittest.TestCase):
             return bool(attr) and (head in literals | words | set(sys.modules) or f"{head}." in literals or f".{attr}" in literals)
         self.assertEqual(sorted(n for n in READ | STREAM | EFFECT if not named(n)), [])
 
+    # What a READ's own body may never call: a store mutation, a file or directory written or removed, a process
+    # killed, a wait, an owner told -- the calls that make a function an effect whatever it returns.
+    WRITES = frozenset({
+        "transition", "put_item", "update_item", "submit", "meta_set", "set_meta", "acquire", "renew", "revoke",
+        "close_offer", "take_delivery", "write_json", "write_json_file", "write_text", "makedirs", "unlink", "remove",
+        "rename", "killpg", "sleep", "fix_cache_put", "red_open", "blame_probe_stop", "gh_tally"})
+    # READ rows whose body calls one of WRITES, each with why it stays a read (anything else there is an EFFECT row).
+    READ_THAT_WRITES = {
+        "waiting_state": "makedirs(exist_ok) of its own state directory: idempotent, nothing reads its absence",
+        "forge_env": "gh_tally counts gh processes for the budget page; no decision reads the tally",
+        "run_sigs": "removes its own unread-cache file it then rebuilds (runsigs.py, the classifier lane's)",
+    }
+
+    def test_no_read_row_writes_the_world(self):
+        """2026-12-23 (review-agentctl): eight READ rows were functions that write -- revert_deadlines (store
+        transitions, an owner escalation), red_targets (red_open), blame_probe_result (kills the probe), gov_capacity
+        (capacity.json), await_verdict (take_delivery, sleeps), fix_reaches_red (fix_cache_put), fetch_takes_verdicts
+        (artifact downloads), judge_against_baseline (a whole baseline run, through baseline_failures). A READ is not
+        digested, so a split calling one twice, or on a path that never called it, kept every digest. Scanned: every
+        top-level function of lib/agentctl/*.py a READ row names; direct calls only (judge_against_baseline's run is
+        one call down: classified by hand)."""
+        defs = {}
+        for path in glob.glob(os.path.join(HERE, "..", "lib", "agentctl", "*.py")):
+            for node in ast.parse(open(path).read()).body:
+                if isinstance(node, ast.FunctionDef):
+                    defs[node.name] = node
+        self.assertGreater(len(defs), 1000)
+        scanned = READ & set(defs)
+        self.assertGreater(len(scanned), 100, "a READ row should name a lib/agentctl function")
+
+        def called(node):
+            return {c.func.attr if isinstance(c.func, ast.Attribute) else getattr(c.func, "id", "")
+                    for c in ast.walk(node) if isinstance(c, ast.Call)}
+        writing = {name: sorted(called(defs[name]) & self.WRITES) for name in sorted(scanned)}
+        self.assertEqual({n: w for n, w in writing.items() if w and n not in self.READ_THAT_WRITES}, {})
+        self.assertEqual(sorted(n for n in self.READ_THAT_WRITES if not writing.get(n)), [], "a stale allowance")
+        self.assertIn("judge_against_baseline", EFFECT)
+
 
 
 class StaleCaseTest(unittest.TestCase):
