@@ -3,7 +3,7 @@
 
 from contextlib import suppress
 from typing import Any
-from agentctl.timefmt import parse_time, ts
+from agentctl.timefmt import parse_time
 from agentctl.core import attempt, git
 from agentctl.trailers import commit_trailer_values
 from agentctl.waitingdir import ChangeRecords, waiting_state
@@ -40,10 +40,15 @@ def entry_fixes(repo: str, e: QueueEntry, store: ItemStore, *, runs: RunsReader,
 
 
 def _recent_entry(e: Any, now: float) -> Any:
-    """Queue entry e is open, or landed in the last 7 days (an unreadable stamp: not recent)."""
-    return attempt(lambda: e.get("status") in FIX_OPEN or (e.get("status") == "landed" and now - parse_time(
-        e.get("landed_at") or e.get("updated") or e.get("created") or ts()).timestamp() < 7 * 86400), False,
-        catch=(ValueError, TypeError))
+    """Queue entry e is open, or landed in the last 7 days (an unreadable stamp: not recent; no stamp at all: landed just now)."""
+    return attempt(lambda: e.get("status") in FIX_OPEN or (e.get("status") == "landed" and _landed_age(e, now) < 7 * 86400), False,
+                   catch=(ValueError, TypeError))
+
+
+def _landed_age(e: Any, now: float) -> float:
+    """Seconds since entry e landed, by its newest stamp (none: 0)."""
+    stamp = e.get("landed_at") or e.get("updated") or e.get("created")
+    return now - parse_time(stamp).timestamp() if stamp else 0
 
 
 def _open_untrailered(e: Any, fx: Any) -> Any:
@@ -91,6 +96,14 @@ class KeyedReds:
         self.runs.setdefault(k, set()).update(map(str, it["data"].get("runs") or []))
         self.aside.setdefault(k, set()).update(_set_aside_of(it["data"]))
 
+    def sorted_runs(self) -> dict[Any, list[str]]:
+        """Every run seen per red key, sorted."""
+        return {k: sorted(v) for k, v in self.runs.items()}
+
+    def sorted_aside(self) -> dict[Any, list[Any]]:
+        """The fixes set aside per red key, sorted; a key with none left out."""
+        return {k: sorted(v) for k, v in self.aside.items() if v}
+
 
 def _patch_ids(repo: Any, shas: Any) -> Any:
     """{sha: patch-id} of the shas whose patch can be read (a sha whose patch cannot be read is matched by sha alone)."""
@@ -104,14 +117,19 @@ def _patch_ids(repo: Any, shas: Any) -> Any:
 
 def _landed_times(repo: Any, entries: Any) -> Any:
     """{sha: commit time} of the landed entries' shas that carry no landed_at."""
-    landed_at = {}
-    for e in entries:
-        sha = e.get("landed_sha")
-        if sha and not e.get("landed_at") and repo:
-            r = git(repo, "log", "-1", "--format=%ct", sha, check=False)
-            if r.returncode == 0 and r.stdout.strip().isdigit():
-                landed_at[sha] = float(r.stdout.strip())
-    return landed_at
+    times = {sha: _commit_time(repo, sha) for sha in (unstamped_shas(entries) if repo else [])}
+    return {sha: t for sha, t in times.items() if t is not None}
+
+
+def unstamped_shas(entries: Any) -> list[str]:
+    """The landed shas of the entries that carry no landed_at."""
+    return [e["landed_sha"] for e in entries if e.get("landed_sha") and not e.get("landed_at")]
+
+
+def _commit_time(repo: str, sha: str) -> float | None:
+    """The commit time of sha; None when git failed or printed no digits."""
+    r = git(repo, "log", "-1", "--format=%ct", sha, check=False)
+    return float(r.stdout.strip()) if r.returncode == 0 and r.stdout.strip().isdigit() else None
 
 
 def red_fix_facts(repo: str, store: ItemStore, now: float, *, runs: RunsReader, trailer_fixes: dict[Any, Any], inbox: InboxSink) -> dict[str, Any]:
@@ -125,12 +143,12 @@ def red_fix_facts(repo: str, store: ItemStore, now: float, *, runs: RunsReader, 
     # THE FIXES' CONTENT (simplification-2026-10-31 item 3): the patch-id of every fix commit a red could take and of
     # every fix it refuted or set aside, so a rebased copy of a refuted fix -- another sha, the same change -- counts no
     # more than the original (red_fix_of). A sha whose patch cannot be read is matched by sha alone.
-    shas = {e.get("landed_sha") for e in entries if e.get("landed_sha")} | {row[0] for row in landed}
+    shas = {e["landed_sha"] for e in entries if e.get("landed_sha")} | {row[0] for row in landed}
     _each_red(store, lambda it: shas.update(_set_aside_of(it["data"])))
     patches = _patch_ids(repo, shas)
     landed_at = _landed_times(repo, entries)
-    return {"entries": entries, "untrailered": untrailered, "landed": landed, "key_runs": {k: sorted(v) for k, v in keyed.runs.items()},
-            "key_aside": {k: sorted(v) for k, v in keyed.aside.items() if v}, "landed_at": landed_at,
+    return {"entries": entries, "untrailered": untrailered, "landed": landed, "key_runs": keyed.sorted_runs(),
+            "key_aside": keyed.sorted_aside(), "landed_at": landed_at,
             "patches": patches, "repo": repo, "queue_unread": queue_unread}
 
 
@@ -160,7 +178,12 @@ def _newer_undecided(r: Any, own: Any, base: Any) -> Any:
 def _reaching_commit(repo: Any, base: Any, head: Any, d: Any, *, runs: RunsReader) -> Any:
     """The first commit since base up to head that reaches red d's failing job (fix_reaches_red), else None."""
     got = git(repo, "rev-list", "--max-count=50", f"{base}..{head}", check=False)
-    return next((sha for sha in (got.stdout.split() if got.returncode == 0 else []) if fix_reaches_red(repo, sha, d, runs=runs)), None)
+    return next((sha for sha in listed_shas(got.returncode, got.stdout) if fix_reaches_red(repo, sha, d, runs=runs)), None)
+
+
+def listed_shas(returncode: int, stdout: str) -> list[str]:
+    """The shas `git rev-list` printed; none when it failed."""
+    return stdout.split() if returncode == 0 else []
 
 
 def red_run_on_way(d: dict[str, Any], snap: Any, repo: Any, *, runs: Any) -> Any:
@@ -168,14 +191,21 @@ def red_run_on_way(d: dict[str, Any], snap: Any, repo: Any, *, runs: Any) -> Any
     that run's head that reaches its failing job (fix_reaches_red) -- a fix landed with no Fixes-Red, which that run
     will prove or refute. None when there is none (or the clone cannot tell)."""
     own = d.get("last_run") or {}
-    base = own.get("headSha")
-    if not repo or not base or not snap:
-        return None
-    for r in _workflow_runs(snap, d.get("workflow")):
-        sha = _reaching_commit(repo, base, r["headSha"], d, runs=runs) if _newer_undecided(r, own, base) else None
+    for r in (candidate_runs(d, snap) if repo else []):
+        sha = _reaching_commit(repo, own["headSha"], r["headSha"], d, runs=runs)
         if sha:
             return r, sha
     return None
+
+
+def candidate_runs(d: dict[str, Any], snap: Any) -> list[Any]:
+    """The runs on main of red d's workflow that are undecided and newer than its failing run (_newer_undecided); none when the
+    failing run's head or the snapshot is unknown."""
+    own = d.get("last_run") or {}
+    base = own.get("headSha")
+    if not base or not snap:
+        return []
+    return [r for r in _workflow_runs(snap, d.get("workflow")) if _newer_undecided(r, own, base)]
 
 
 def fixes_of(repo: str, commits: list[str], store: ItemStore, *, runs: RunsReader, inbox: InboxSink) -> set[str]:

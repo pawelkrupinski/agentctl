@@ -38,12 +38,16 @@ def record_alive(rec: Any) -> bool:
 def ps_rows(cols: tuple[str, ...], pids: tuple[int, ...] = (), wide: bool = False) -> list[PsRow]:
     """THE PROCESS TABLE: every process (or the `pids` asked for) with the ps `cols` (psparse.COLUMNS), parsed once.
     `wide` stops ps cutting a command line at the terminal's width. No rows when ps cannot run."""
-    argv = ["ps", *(["-ww"] if wide else []), "-o", ",".join(f"{c}=" for c in cols),
-            *(["-p", ",".join(map(str, pids))] if pids else ["-A"])]
     try:
-        return parse_ps(run_cmd(argv).stdout, cols)
+        return parse_ps(run_cmd(ps_argv(cols, pids, wide)).stdout, cols)
     except (OSError, subprocess.SubprocessError):
         return []
+
+
+def ps_argv(cols: tuple[str, ...], pids: tuple[int, ...], wide: bool) -> list[str]:
+    """The ps command line printing `cols` for `pids` (every process when none), cut at no terminal width when `wide`."""
+    return ["ps", *(["-ww"] if wide else []), "-o", ",".join(f"{c}=" for c in cols),
+            *(["-p", ",".join(map(str, pids))] if pids else ["-A"])]
 
 
 def ps() -> list[tuple[int, int, str, str]]:
@@ -84,15 +88,21 @@ def _process_cwds(pids: Any) -> dict[int, str]:
 
 def _lsof_cwds(pids: list[int]) -> dict[int, str]:
     """{pid: cwd} through ONE `lsof -a -p <pids> -d cwd` per 200 pids (always pid-scoped): a host with neither /proc nor libproc."""
-    res = {}
+    res: dict[int, str] = {}
     for i in range(0, len(pids), 200):
-        r = run_cmd(["lsof", "-nP", "-a", "-p", ",".join(map(str, pids[i:i + 200])), "-d", "cwd", "-Fpn"])
-        pid = None
-        for line in r.stdout.splitlines():
-            if line.startswith("p"):
-                pid = int(line[1:])
-            elif line.startswith("n") and pid:
-                res[pid] = line[1:]
+        res.update(lsof_cwds(run_cmd(["lsof", "-nP", "-a", "-p", ",".join(map(str, pids[i:i + 200])), "-d", "cwd", "-Fpn"]).stdout))
+    return res
+
+
+def lsof_cwds(stdout: str) -> dict[int, str]:
+    """{pid: cwd} of `lsof -Fpn` output: a `p<pid>` line, then its `n<path>` line."""
+    res = {}
+    pid = None
+    for line in stdout.splitlines():
+        if line.startswith("p"):
+            pid = int(line[1:])
+        elif line.startswith("n") and pid:
+            res[pid] = line[1:]
     return res
 
 
@@ -119,7 +129,12 @@ SYSTEM_CMD = ("/System/", "/Applications/", "/usr/libexec/", "/Library/", "/usr/
 def cwd_candidates() -> list[int]:
     """Pids worth asking for a cwd: everything but GUI apps and system daemons (Finder, Preview...). NEVER every process:
     lsof walking all cwds touches ~/Desktop, ~/Documents... and macOS charges those to our Python (TCC prompts)."""
-    return [pid for pid, _pp, _e, cmd in ps() if not cmd.startswith(SYSTEM_CMD) and pid != os.getpid()]
+    return candidate_pids(ps(), os.getpid())
+
+
+def candidate_pids(table: list[tuple[int, int, str, str]], own_pid: int) -> list[int]:
+    """The pids of the process `table` rows that are no system command and not `own_pid`."""
+    return [pid for pid, _pp, _e, cmd in table if not cmd.startswith(SYSTEM_CMD) and pid != own_pid]
 
 
 def process_cwds() -> dict[int, str]:

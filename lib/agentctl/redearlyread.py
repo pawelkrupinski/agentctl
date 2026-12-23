@@ -56,8 +56,12 @@ def early_running(r: Run) -> bool:
 def early_runs(snap: dict[str, Any] | None) -> list[tuple[str, Run, bool]]:
     """(workflow, run, gate) of every run on main the snapshot shows in progress: the gate's first, at most
     EARLY_MAX_RUNS."""
-    out = [(name, r, gate) for name, runs, gate in snap_runs(snap) for r in runs if early_running(r)]
-    return out[:int(knob_early_max_runs())]
+    return running_runs(snap)[:int(knob_early_max_runs())]
+
+
+def running_runs(snap: dict[str, Any] | None) -> list[tuple[str, Run, bool]]:
+    """(workflow, run, gate) of every run on main the snapshot shows in progress, the gate's first."""
+    return [(name, r, gate) for name, runs, gate in snap_runs(snap) for r in runs if early_running(r)]
 
 
 def snap_run(snap: dict[str, Any] | None, workflow: str | None, rid: Any) -> Run | None:
@@ -142,12 +146,10 @@ class EarlyReader:
         """The run's failed jobs so far as red units, by THE classifier: only the test-shaped ones (infra and unclear
         wait for the run's verdict; a `verdict complete` report is none)."""
         lines, _number, per_job = self.explain(o_r, run, 6)
-        sigs = [{"job": j, "kind": k, "line": l or ""} for j, k, l in per_job if k == "test"]
+        sigs = test_sigs(per_job)
         if not sigs:
             return []
-        early = {"run": run.get("databaseId"), "number": run.get("number"), "attempt": run.get("attempt"),
-                 "seen_at": t}
-        early["brief"] = early_brief(early, [str(x) for x in lines][:EARLY_TAIL])
+        early = early_stamp(run, t, lines)
         return [dict(u, early=early, names=sorted(u["names"]))
                 for u in red_units(o_r, name, run, runs, sigs, gate, [0])]
 
@@ -156,11 +158,27 @@ class EarlyReader:
         lists = {name: runs for name, runs, _gate in snap_runs(snap)}
         units = [u for name, run, gate in early_runs(snap)
                  for u in self.run_units(o_r, name, run, gate, lists.get(name) or [], t)]
-        early_of = {u["run"].get("databaseId"): u["early"] for u in units}
-        obs: dict[str, Any] = dict(red_obs_of_units(units))
-        for ob in obs.values():
-            ob["early"] = early_of.get(ob["run"].get("databaseId"))
-        return obs
+        return with_early(dict(red_obs_of_units(units)), {u["run"].get("databaseId"): u["early"] for u in units})
+
+
+def test_sigs(per_job: list[tuple[Any, Any, Any]]) -> list[dict[str, Any]]:
+    """The test-shaped failures of the explained jobs `per_job` (job, kind, line) as signatures."""
+    return [{"job": j, "kind": k, "line": l or ""} for j, k, l in per_job if k == "test"]
+
+
+def early_stamp(run: Run, t: float, lines: list[Any]) -> dict[str, Any]:
+    """The `early` record of a red read from in-progress `run` at t: which run and attempt, and the fixer's brief (the first
+    EARLY_TAIL of the explanation's `lines`)."""
+    early = {"run": run.get("databaseId"), "number": run.get("number"), "attempt": run.get("attempt"), "seen_at": t}
+    early["brief"] = early_brief(early, [str(x) for x in lines][:EARLY_TAIL])
+    return early
+
+
+def with_early(obs: dict[str, Any], early_of: dict[Any, Any]) -> dict[str, Any]:
+    """The observations `obs`, each carrying the `early` record of its run (early_of, by run id; none for a run it lacks)."""
+    for ob in obs.values():
+        ob["early"] = early_of.get(ob["run"].get("databaseId"))
+    return obs
 
 
 def early_brief(e: dict[str, Any], tail: list[str]) -> str:
@@ -188,34 +206,35 @@ def early_observed(store: Any, o_r: str, snap: dict[str, Any] | None, t: float, 
     except (Exception, SystemExit) as e:
         print_error(f"red tick: could not read the in-progress runs ({str(e)[:160]}): no early red this tick")
         return obs
-    return {**{k: ob for k, ob in seen.items() if k not in active or active[k]["data"].get("early")}, **obs}
+    return {**attachable(seen, active), **obs}
+
+
+def attachable(seen: dict[str, Any], active: dict[str, Any]) -> dict[str, Any]:
+    """The early observations `seen` that may attach: of a key no red is active for, or of a red that is itself early."""
+    return {k: ob for k, ob in seen.items() if k not in active or active[k]["data"].get("early")}
 
 
 def early_fate(d: dict[str, Any], snap: dict[str, Any] | None) -> tuple[str, str]:
     """What becomes of early red d that this tick does not observe: (keep | withdraw | settle, why)."""
     e = d.get("early") or {}
     run = snap_run(snap, d.get("workflow"), e.get("run"))
+    newest = int(snap_latest(snap, d.get("workflow")).get("databaseId") or 0)
+    attempt = int(read_json_file(early_dir(f"{e.get('run')}.json")).get("attempt") or 1)
+    return fate_of(e, run, newest, attempt)
+
+
+def fate_of(e: dict[str, Any], run: Run | None, newest: int, attempt: int) -> tuple[str, str]:
+    """(keep | withdraw | settle, why) for early red record `e` whose run is `run` in the snapshot (None: gone from its lists),
+    `newest` the id of the workflow's newest decided run, `attempt` the attempt the reader last read of the run."""
     num = f"#{e.get('number')}"
-    if run is None:
-        return early_fate_gone(d, snap, e)
-    if run.get("status") != "completed":
-        return early_fate_running(e)
+    if run is None:  # gone from the lists: withdrawn once a newer run of the workflow decided, else kept
+        if newest > int(e.get("run") or 0):
+            return "withdraw", f"its run {num} is gone from main's runs and a newer one decided"
+        return "keep", ""
+    if run.get("status") != "completed":  # still in progress, the failure no longer read: a rerun attempt clearing it?
+        if attempt > int(e.get("attempt") or 1):
+            return "withdraw", f"a rerun (attempt {attempt}) of {num} is clearing it"
+        return "withdraw", f"run {num} no longer shows the failure"
     if run.get("conclusion") not in RED_CONCLUSIONS:
         return "withdraw", f"run {num} ended {run.get('conclusion')} (cancelled, superseded or green)"
     return "settle", f"run {num} failed: its early red stands as the run's verdict"
-
-
-def early_fate_gone(d: dict[str, Any], snap: dict[str, Any] | None, e: dict[str, Any]) -> tuple[str, str]:
-    """Its run no longer in the snapshot's lists: withdrawn once a newer run of the workflow decided, else kept."""
-    last = snap_latest(snap, d.get("workflow"))
-    if int(last.get("databaseId") or 0) > int(e.get("run") or 0):
-        return "withdraw", f"its run #{e.get('number')} is gone from main's runs and a newer one decided"
-    return "keep", ""
-
-
-def early_fate_running(e: dict[str, Any]) -> tuple[str, str]:
-    """Its run still in progress, the failure no longer read: a rerun attempt clearing it (the reader's attempt)."""
-    attempt = int(read_json_file(early_dir(f"{e.get('run')}.json")).get("attempt") or 1)
-    if attempt > int(e.get("attempt") or 1):
-        return "withdraw", f"a rerun (attempt {attempt}) of #{e.get('number')} is clearing it"
-    return "withdraw", f"run #{e.get('number')} no longer shows the failure"

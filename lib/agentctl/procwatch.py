@@ -23,10 +23,10 @@
 # known memory CEILING is judged against it (CEILINGS: a JVM's -Xmx, a mongod's cache, a VM's guest memory), and growth must reach
 # WP_GROWTH_PCT or WP_GROWTH_MB over the window: 1% of a big long-lived server is its noise.
 
+import datetime as dt
 import glob
 import os
 import re
-import time
 from typing import Any, Callable, Optional, Sequence
 from agentctl.procs import all_cwds
 from agentctl.statefile import note_failure, read_record, read_text_or, write_json
@@ -128,6 +128,11 @@ def vm_memory_kb(home: str) -> Optional[int]:
     Desktop: VM_MEMORY_CONFIGS), or None. A VM process names no instance, so the largest bounds them all."""
     found = [_configured_kb(path, line, bare) for pattern, line, bare in VM_MEMORY_CONFIGS
              for path in glob.glob(os.path.join(home, pattern))]
+    return largest_kb(found)
+
+
+def largest_kb(found: list[Optional[int]]) -> Optional[int]:
+    """The largest of the memories found (a config that held none, or 0, is left out), or None."""
     return max((kb for kb in found if kb), default=None)
 
 
@@ -183,7 +188,12 @@ def no_ceiling(pid: int, name: str) -> Optional[tuple[int, str]]:
 
 def wp_rss_gb(name: str) -> float:
     """The RSS limit in GB of the process called `name`: its `name=GB` entry of AGENTCTL_WP_RSS_BY_NAME, else WP_RSS_GB."""
-    for entry in knob_wp_rss_by_name().split(","):
+    return rss_gb_named(knob_wp_rss_by_name(), name)
+
+
+def rss_gb_named(by_name: str, name: str) -> float:
+    """The `name=GB` entry of `by_name` (comma-separated; an entry with no number is skipped) for `name`, else WP_RSS_GB."""
+    for entry in by_name.split(","):
         key, _, gb = entry.partition("=")
         try:
             if key.strip() == name:
@@ -195,6 +205,11 @@ def wp_rss_gb(name: str) -> float:
 
 def _limits(p: dict[str, Any], ticket: Optional[dict[str, Any]]) -> tuple[float, str, float]:
     """(RSS KB past which process record `p` may not grow, what that limit is, the %CPU it may hold)."""
+    return limits_of(p, ticket, wp_rss_gb(p["name"]))
+
+
+def limits_of(p: dict[str, Any], ticket: Optional[dict[str, Any]], named_gb: float) -> tuple[float, str, float]:
+    """_limits of record `p`, with `named_gb` the RSS limit in GB its name gets when it has no ceiling of its own."""
     gb = 1024 * 1024
     ceiling = p.get("ceiling")
     if ceiling and VM_PROCESS.match(p["name"]):
@@ -202,7 +217,7 @@ def _limits(p: dict[str, Any], ticket: Optional[dict[str, Any]]) -> tuple[float,
     elif ceiling:
         rss, said = ceiling[0] * (1 + WP_CEILING_MARGIN) + WP_CEILING_HEADROOM_GB * gb, f"past {ceiling[1]} + margin"
     else:
-        rss, said = wp_rss_gb(p["name"]) * gb, f"past {wp_rss_gb(p['name']):g} GB"
+        rss, said = named_gb * gb, f"past {named_gb:g} GB"
     cpu = WP_CPU_PCT
     if ticket:
         charged = float(ticket.get("mem") or 0) * gb
@@ -223,8 +238,13 @@ def _growing(rss: list[list[float]]) -> bool:
 
 def _process_finding(p: dict[str, Any], now_: float, ticket: Optional[dict[str, Any]]) -> Optional[str]:
     """Why kept process record `p` is a runaway now, or None."""
-    rss = p["rss"]
     limit, past, _cpu = _limits(p, ticket)
+    return runaway_words(p, now_, limit, past)
+
+
+def runaway_words(p: dict[str, Any], now_: float, limit: float, past: str) -> Optional[str]:
+    """Why kept process record `p` is a runaway at now_ given its RSS `limit` (`past`: what that limit is), or None."""
+    rss = p["rss"]
     big = rss[-1][1] > limit and _growing(rss)
     hot = p.get("hot_since") is not None and now_ - p["hot_since"] >= WP_CPU_MIN * 60
     if not (big or hot):
@@ -243,7 +263,7 @@ def _growth_words(p: dict[str, Any], limit: float, past: str) -> str:
     """How kept process record `p` grew past `limit`: its footprint (a VM) or RSS, from when, for how long."""
     rss = p["rss"]
     measure = "footprint" if VM_PROCESS.match(p["name"]) else "RSS"
-    return (f"{measure} {_gigabytes(rss[-1][1])} (from {_gigabytes(rss[0][1])} at {time.strftime('%H:%MZ', time.gmtime(rss[0][0]))}), "
+    return (f"{measure} {_gigabytes(rss[-1][1])} (from {_gigabytes(rss[0][1])} at {dt.datetime.fromtimestamp(rss[0][0], dt.timezone.utc).strftime('%H:%MZ')}), "
             f"{past} ({_gigabytes(limit)}), growing for {(rss[-1][0] - rss[0][0]) / 60:.0f} min")
 
 
@@ -258,15 +278,24 @@ def _process_sample(state: dict[str, Any], row: ProcRow, now_: float, ticket: Op
     """Process pid's kept record moved on by one sample (a new one when the pid now runs another command)."""
     pid, _ppid, rss, cpu, name = row
     key = str(pid)
-    p: dict[str, Any] | None = state.get(key) if (state.get(key) or {}).get("name") == name else None
-    p = p or {"name": name, "rss": [], "hot_since": None}
+    p = record_of(state.get(key), name)
     if "ceiling" not in p and ceiling_kind(name):
         p["ceiling"] = ceiling_of(pid, name)
     p["rss"] = _keep_rss(p["rss"], rss, now_)
     p["cpu"] = cpu
-    p["hot_since"] = (now_ if p["hot_since"] is None else p["hot_since"]) if cpu > _limits(p, ticket)[2] else None
+    p["hot_since"] = hot_since_of(p["hot_since"], now_, cpu > _limits(p, ticket)[2])
     state[key] = p
     return p
+
+
+def record_of(kept: Optional[dict[str, Any]], name: str) -> dict[str, Any]:
+    """The kept record of a process, or a new one when there is none or the pid now runs another command (`name`)."""
+    return kept if kept and kept.get("name") == name else {"name": name, "rss": [], "hot_since": None}
+
+
+def hot_since_of(since: Optional[float], now_: float, hot: bool) -> Optional[float]:
+    """When the process went hot: the time it did (kept while it stays hot), now when it just did, none when it is not."""
+    return (now_ if since is None else since) if hot else None
 
 
 def process_watch(rows: list[ProcRow], state: dict[str, Any], now_: float, tickets: Optional[list[dict[str, Any]]] = None,
@@ -326,9 +355,14 @@ def inv_wp(machine: MachineProbe, now_: float, state_path: Optional[str] = None,
         write_json(path, state)
     except OSError as e:
         note_failure("process watch state not written", e)
+    return wp_verdict(found, lambda pid, name: process_fix(pid, name, cwd_of))
+
+
+def wp_verdict(found: list[tuple[int, str, str]], fix_of: Callable[[int, str], str]) -> tuple[bool, str]:
+    """WP's verdict and line for the runaways `found` (the first five told, each with its fix_of(pid, name))."""
     if not found:
         return True, "no runaway process"
-    return False, "; ".join(f"{name} pid {pid}: {why} -- {process_fix(pid, name, cwd_of)}" for pid, name, why in found[:5])
+    return False, "; ".join(f"{name} pid {pid}: {why} -- {fix_of(pid, name)}" for pid, name, why in found[:5])
 
 
 def inv_wp_live(machine: MachineProbe, now_: float) -> tuple[bool, str]:

@@ -214,16 +214,23 @@ def _run_step_failures(d: dict[str, Any], rid: Any, runs: Any) -> dict[str, list
 
 def _run_step_record(d: dict[str, Any], rid: Any, *, runs: Any) -> dict[str, list[str]] | None:
     """The failed steps of run rid by job: kept (reds/runsteps/<run id>.json: a finished run's steps never change), else
-    read once through gh and kept; None when they cannot be read."""
+    read once through gh and kept; None when the red has no run or they cannot be read."""
+    if not rid:
+        return None
     path = reds_dir("runsteps", f"{rid}.json")
     rec: Any = read_record(path)
     if rec is None:
         rec = _run_step_failures(d, rid, runs)
-        if rec is not None:
-            with suppress(OSError):
-                os.makedirs(os.path.dirname(path), exist_ok=True)
-                write_json(path, rec)
+        _keep_step_record(path, rec)
     return rec  # type: ignore[no-any-return]
+
+
+def _keep_step_record(path: str, rec: dict[str, list[str]] | None) -> None:
+    """Keep run steps `rec` at `path` (a record that could not be read is not kept; a write that fails is skipped)."""
+    if rec is not None:
+        with suppress(OSError):
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            write_json(path, rec)
 
 
 def red_failed_steps(d: dict[str, Any], *, runs: RunsReader) -> list[str]:
@@ -232,11 +239,14 @@ def red_failed_steps(d: dict[str, Any], *, runs: RunsReader) -> list[str]:
     if d.get("steps"):
         return sorted(map(str, d["steps"]))
     rid = (d.get("last_run") or {}).get("databaseId")
-    rec = _run_step_record(d, rid, runs=runs) if rid else None
+    return steps_in_jobs(_run_step_record(d, rid, runs=runs), red_job_names(d))
+
+
+def steps_in_jobs(rec: dict[str, list[str]] | None, job_names: list[str]) -> list[str]:
+    """The failed steps (sorted, each once) of the jobs `job_names` in a run's steps `rec` by job; [] when `rec` could not be read."""
     if rec is None:
         return []
-    names = set(red_job_names(d))
-    return sorted({s for j in names for s in rec.get(j) or []})
+    return sorted({s for j in set(job_names) for s in rec.get(j) or []})
 
 
 def red_workflow_file(repo: str, sha: str, d: dict[str, Any], files: list[str]) -> tuple[str, str] | None:

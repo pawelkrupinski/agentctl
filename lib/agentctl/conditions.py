@@ -264,7 +264,7 @@ def open_condition(kind: str, text: str, probe: Any, on_recover: Any, key: str |
     st = store
     key = key or condition_key(kind, probe)
     cur = condition_item_of(st, key)
-    if not cur and condition_pending(st, key, condition_grace(kind) if grace is None else grace, st.clock()):
+    if _inside_grace(st, cur, key, kind, grace):
         return None
     extra, text, ids = _opened_text(text, effect, cur, write_entry, command, exit_code, cwd, tail, key, inbox)
     t = st.clock()
@@ -272,6 +272,12 @@ def open_condition(kind: str, text: str, probe: Any, on_recover: Any, key: str |
     if cur:
         return _refreshed(st, cur, probe, new, text, t)
     return _put_condition(st, key, kind, text, probe, new, ids, command, cwd, t)
+
+
+def _inside_grace(st: Any, cur: Any, key: str, kind: str, grace: float | None) -> bool:
+    """Whether a failure with no open condition yet is still inside its grace (`grace`, or its kind's): its sighting is marked."""
+    kind_grace = condition_grace(kind)
+    return not cur and condition_pending(st, key, kind_grace if grace is None else grace, st.clock())
 
 
 def open_conditions(store: Any) -> Any:
@@ -340,10 +346,14 @@ def probed_here(c: Any) -> Any:
     """A condition's probe runs on the host role that opened it (its `host`; before it was recorded: the server's):
     the laptop's watchdog, tunnel or token conditions read the laptop -- on ci-runner a W5 probe found no plist and
     closed, `route -n get default` never answered, and the laptop's inbox entries were acked in the server's."""
-    if c["probe"]["kind"] == "token" and host_role() == "sync":
-        return True  # the processor's socket is the laptop's: a token condition the server opened (2026-11-02:
-        # token-movies stayed open for good, ci-runner has no socket) is cleared by the laptop's probe
-    return c.get("host", "server") == host_role()
+    return probes_on(c["probe"]["kind"], c.get("host", "server"), host_role())
+
+
+def probes_on(kind: str, opened_on: str, here: str) -> bool:
+    """Whether the host role `here` probes a condition of probe `kind` opened on role `opened_on`: the role that opened it, and
+    the laptop (`sync`) also a token condition (the processor's socket is the laptop's: a token condition the server opened
+    stayed open for good on 2026-11-02, ci-runner has no socket)."""
+    return (kind == "token" and here == "sync") or opened_on == here
 
 
 def recovery_recheck(kind: str, store: Any, registry: ConditionRegistry, inbox: InboxSink) -> None:

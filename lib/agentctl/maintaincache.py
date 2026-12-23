@@ -44,6 +44,21 @@ def _fixer_running(red_dir: str) -> bool:
     return any(r and not r.get("ended") for r in records)
 
 
+def is_older(mtime: float | None, cutoff: float) -> bool:
+    """Whether `mtime` (None: unreadable) is before `cutoff`."""
+    return mtime is not None and mtime < cutoff
+
+
+def is_expired_file(mtime: float | None, is_dir: bool, cutoff: float) -> bool:
+    """Whether a file (not a directory) last touched at `mtime` (None: unreadable) is older than `cutoff`."""
+    return not is_dir and is_older(mtime, cutoff)
+
+
+def is_red_run_dir(name: str, is_link: bool, is_dir: bool) -> bool:
+    """Whether an entry of reds/ is a red run's directory: a real directory named by the run's number."""
+    return is_dir and not is_link and name.isdigit()
+
+
 class CacheExpiry:
     """One pass over the state root: a method per kind of entry (the files by pattern, the red runs' dirs, the internal-tree
     tags), each dropping what is older than the cutoff -- or, dry, only naming it."""
@@ -71,8 +86,7 @@ class CacheExpiry:
     def files(self) -> None:
         patterns = [(os.path.join(self.root, sub), pat) for sub, pats in CACHE_EXPIRE_FILES for pat in pats]
         for p in (p for d, pat in patterns for p in glob.glob(os.path.join(glob.escape(d), pat))):
-            m = _lstat_mtime(p)
-            if m is not None and not os.path.isdir(p) and m < self.cutoff:
+            if is_expired_file(_lstat_mtime(p), os.path.isdir(p), self.cutoff):
                 self.drop(p, f"older than {self.days:g} days")
 
     def entry_files(self) -> None:
@@ -83,11 +97,12 @@ class CacheExpiry:
 
     def red_dirs(self) -> None:
         for p in glob.glob(os.path.join(glob.escape(os.path.join(self.root, "reds")), "[0-9]*")):
-            if os.path.islink(p) or not os.path.isdir(p) or not os.path.basename(p).isdigit():
-                continue
-            newest = _newest_mtime(p)
-            if newest is not None and newest < self.cutoff and not _fixer_running(p):
+            if is_red_run_dir(os.path.basename(p), os.path.islink(p), os.path.isdir(p)) and self._idle(p):
                 self.drop(p, f"red run dir, untouched for {self.days:g} days, no fixer running")
+
+    def _idle(self, p: str) -> bool:
+        """Whether the red run directory p is untouched since the cutoff and has no fixer running."""
+        return is_older(_newest_mtime(p), self.cutoff) and not _fixer_running(p)
 
     def tree_tags(self) -> None:
         for p in glob.glob(os.path.join(glob.escape(os.path.join(self.root, "internal-trees")), "*.json")):
