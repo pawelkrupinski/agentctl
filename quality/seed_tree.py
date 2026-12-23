@@ -15,13 +15,14 @@ LIB = os.path.join("lib", "agentctl")
 # datafanout need a table of their own: a unit test of the library's holds them).
 WANTED = ("cognitive", "cyclomatic", "inner-defs", "method-lines", "file-lines", "copies", "cycle", "suffix", "abbreviation",
           "effect", "state", "import-io", "mixed", "optional-boolean", "thread-local", "fanout", "pyright-other",
-          "INBOX LOCATOR REFUSED", "NAMING REFUSED")
+          "INBOX LOCATOR REFUSED", "NAMING REFUSED", "CONCEPT DUPLICATION")
 REGISTRY = """setting\tdesign-rules\tquality/design-rules.tsv
 setting\tdesign-exemptions\tquality/design-exemptions.tsv
 setting\tquality-exceptions\tquality/quality-exceptions.tsv
 setting\tdesign-baseline\tquality/py-design-baseline.tsv
 setting\tquality-baseline\tquality/py-quality-baseline.tsv
 setting\tbaselines-dir\tquality
+setting\tconcept-baseline\tquality/concept-baseline.tsv
 setting\tpython-roots\tlib/agentctl
 setting\tpython-library\tlib
 setting\tpython-test-markers\t_test.py /tests/

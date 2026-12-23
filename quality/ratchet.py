@@ -21,6 +21,8 @@ A WRAPPER over the shared ratchets library (vendor/ratchets, released at a tag; 
                                             datafanout, unplaced, dircycle -- a rise needs `Naming:` / `Design:` /
                                             `Coupling:` (design-unadmitted none) or a quality/design-exemptions.tsv row
   python3 -m ratchets.trailers lint         over each range: trailers placed in the final block, known keys
+  python3 -m ratchets.concept_gate          quality/concept-baseline.tsv: one concept written twice with other names, a total
+                                            that only falls (no trailer admits a rise)
   python3 -m ratchets.py_types              quality/types-baseline.tsv: strict pyright's annotation debt (`Typing:` for a
                                             rise; `pyright-other` has no row, ever)
 and agentctl's own gate, which the library has no equivalent of:
@@ -50,7 +52,8 @@ def gates(command, ranges, root):
     out = [("tables", [*python, "-m", "ratchets.tables", "check", *scope]),
            ("quality", [*python, "-m", "ratchets.py_quality", command, *scope]),
            ("design", [*python, "-m", "ratchets.design_check", command, *scope]),
-           ("types", [*python, "-m", "ratchets.py_types", command, *scope])]
+           ("types", [*python, "-m", "ratchets.py_types", command, *scope]),
+           ("concepts", [*python, "-m", "ratchets.concept_gate", command, *scope])]
     if command == "check":
         out.append(("agentctl design", [*python, os.path.join(HERE, "design.py"), "check", "--root", root, *scope]))
     if command == "check" and ranges:

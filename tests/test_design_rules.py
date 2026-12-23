@@ -134,8 +134,8 @@ class WiringTest(unittest.TestCase):
         return [name for name, _ in ratchet.gates(command, list(ranges), ROOT)]
 
     def test_check_runs_every_gate_and_the_trailer_lint_only_over_a_range(self):
-        self.assertEqual(["tables", "quality", "design", "types", "agentctl design"], self.names("check"))
-        self.assertEqual(["tables", "quality", "design", "types", "agentctl design", "trailers"], self.names("check", ["a..b"]))
+        self.assertEqual(["tables", "quality", "design", "types", "concepts", "agentctl design"], self.names("check"))
+        self.assertEqual(["tables", "quality", "design", "types", "concepts", "agentctl design", "trailers"], self.names("check", ["a..b"]))
 
     def test_a_hooks_repository_variables_never_reach_a_gate_or_the_scratch_repository(self):
         """2026-12-20: the pre-push hook runs the selftest with GIT_DIR naming the PUSHING repository: the scratch `git add -A`
@@ -158,8 +158,8 @@ class WiringTest(unittest.TestCase):
             self.assertEqual("", staged, "the other repository's index is untouched")
             self.assertTrue(os.path.isdir(os.path.join(scratch, ".git")))
 
-    def test_update_writes_the_three_baselines_and_runs_no_refusal_only_gate(self):
-        self.assertEqual(["tables", "quality", "design", "types"], self.names("update"))
+    def test_update_writes_the_baselines_and_runs_no_refusal_only_gate(self):
+        self.assertEqual(["tables", "quality", "design", "types", "concepts"], self.names("update"))
 
     def test_the_library_gates_run_from_the_vendored_package(self):
         env = ratchets_library.environment(ROOT, {})
