@@ -13,7 +13,7 @@ manifest the devtools (devtools/partlist.py) and the tests' view of the package 
 MODULES = ("answer", "exceptionescapes", "sbtcacheprune", "dockerprune", "procrunner", "dockercli",
            "conditionregistry", "escalationtable", "psparse", "govpool", "statefile", "sbtcachefiles", "selfcode",
            "statemachines", "itemfilter", "exceptionitems", "storecalls", "clock", "filelock", "ids", "timefmt",
-           "livepage", "holdgraph", "configfile", "knobread", "watchknobs", "tickknobs", "storeknobs", "storeauth",
+           "livepage", "holdgraph", "configfile", "knobread", "watchknobs", "tickknobs", "storeknobs", "storeauth", "systemdsocket",
            "redknobs", "blameknobs", "queueknobs", "govknobs", "sbtcacheupkeep", "dockerupkeep", "fixerknobs", "cpu",
            "core", "texthash", "percentile", "tokenerrors", "landedtwin", "ghtally", "workflows", "verdict",
            "claudefiles", "treeplace", "allowedpaths", "libproc", "prepushdir", "prepushsweep", "procs", "machine",

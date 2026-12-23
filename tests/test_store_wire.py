@@ -108,7 +108,7 @@ class StoreInheritedSocketTest(unittest.TestCase):
         listener.bind(("127.0.0.1", 0))
         listener.listen(128)
         port = listener.getsockname()[1]
-        srv = A.store_server(bare_api(), "127.0.0.1", 1, listen_fd=os.dup(listener.fileno()))  # port 1: never bound
+        srv = A.store_server(bare_api(), "127.0.0.1", 1, listen_socket=socket.socket(fileno=os.dup(listener.fileno())))  # port 1: never bound
         listener.close()
         threading.Thread(target=srv.serve_forever, daemon=True).start()
         try:
@@ -129,7 +129,7 @@ class StoreInheritedSocketTest(unittest.TestCase):
         port = listener.getsockname()[1]
         early = socket.create_connection(("127.0.0.1", port), timeout=5)
         early.sendall(b"GET /v1/state HTTP/1.0\r\n\r\n")
-        srv = A.store_server(bare_api(), "127.0.0.1", 1, listen_fd=os.dup(listener.fileno()))
+        srv = A.store_server(bare_api(), "127.0.0.1", 1, listen_socket=socket.socket(fileno=os.dup(listener.fileno())))
         threading.Thread(target=srv.serve_forever, daemon=True).start()
         try:
             self.assertTrue(early.recv(64).startswith(b"HTTP/1."))
