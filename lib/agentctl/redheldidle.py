@@ -72,7 +72,7 @@ def red_holder_idle(store: Any, row: dict[str, Any], t: float, *, inbox: InboxSi
     return red_owned_idle(store, row, t, inbox=inbox) if LeaseKinds.is_owned(row) else None
 
 
-def fix_progress(it: Any, d: dict[str, Any]) -> str | None:
+def fix_progress(it: dict[str, Any] | None, d: dict[str, Any]) -> str | None:
     """What shows a joined red worked on by a fix: one pending or recorded on it, or the red already ended; else None."""
     if it and (it["state"] == "fix-pending" or is_terminal("red", it["state"]) or d.get("fix")):
         return f"fix {(d.get('fix') or {}).get('entry') or it['state']}"

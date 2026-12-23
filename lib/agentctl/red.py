@@ -153,7 +153,7 @@ def red_decided_tier(d: Any, t: float) -> str | None:
     return decided_tier(d, decided_revert(d, t))
 
 
-def decided_tier(d: Any, revert_sha: str | None) -> str | None:
+def decided_tier(d: dict[str, Any], revert_sha: str | None) -> str | None:
     """red_decided_tier over the decided revert's commit (None: no decided revert)."""
     if (d.get("crash_loop") or {}).get("stage") == "deep":  # the crash-loop breaker moved it up (red_crash_loop)
         return "deep"
@@ -286,12 +286,12 @@ def red_stop_holder(store: Any, key: str, why: str, outcome: str, force: bool = 
     return told
 
 
-def stoppable(row: Any, now: float, force: bool) -> bool:
+def stoppable(row: dict[str, Any] | None, now: float, force: bool) -> bool:
     """Whether the red's lease `row` is live and may be stopped: a REVIVED LANDER's (tier `lander`) only when forced."""
     return lease_is_live(row, now) and (force or lease_meta(row).get("tier") != "lander")
 
 
-def stop_outcome(row: Any, leases: list[Any], now: float) -> tuple[str | None, bool]:
+def stop_outcome(row: dict[str, Any], leases: list[dict[str, Any]], now: float) -> tuple[str | None, bool]:
     """(the holder told to stop or None, whether its worktree gets a STOP file) once the red's lease `row` is revoked.
     A family owner's: its next beat drops the lease, and never a STOP in its one permanent worktree (it would stop
     every later turn too). A holder still holding other live reds of its run (`leases`, read after the revoke): only
