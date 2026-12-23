@@ -334,7 +334,7 @@ class WriteSnapshotTest(unittest.TestCase):
         case.put("HOLD_SHOWN", ("hold", "waiting"))
         case.fake("hold_row", lambda rng, h: {"h": h})
         case.fake("land_hold", lambda rng, st, t: "LH")
-        case.fake("owner_asks", lambda rng, st: ["ask"])
+        case.fake("owner_asks", lambda rng, st, t: ["ask"])
         rows = [{"worktree": f"/w{i}", "state": r.choice(["waiting", "queued"])} for i in range(r.randint(0, 3))]
         case.fake("change_rows", lambda rng, st: rows)
         case.fake("state_update", lambda rng, **kw: None)
@@ -342,7 +342,7 @@ class WriteSnapshotTest(unittest.TestCase):
         def item(i):
             data = r.choice([None, {}, {"worktree": "/w"}, {"worktree": "/w", "hold": {"why": "because"}}, {"hold": {}}])
             return {"id": f"i{i}", "state": r.choice(["open", "done", "hold", "waiting", "dead"]), "deadline": r.choice([None, 5]), "level": r.choice([None, 1]), "data": data}
-        st = Probe(case, "st", items=lambda rng, typ: [item(i) for i in range(rng.randint(0, 3))])
+        st = Probe(case, "st", items=lambda rng, typ, states=None: [item(i) for i in range(rng.randint(0, 3))])
         return ("/d", st)
 
     def test_write_snapshot(self):

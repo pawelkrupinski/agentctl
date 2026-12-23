@@ -247,7 +247,7 @@ class RedFixReadTest(unittest.TestCase):
             case.fake("fix_cache", lambda rng, sha: ("path", {v: rng.choice([{"ok": True}, {"ok": False, "why": "w"}, {"ok": False}])
                                                               for v in ["1", "2", "3"] if rng.random() < 0.3}))
             case.fake("fix_changed", lambda rng, repo, sha: ["p"])
-            case.fake("fix_red_verdict", lambda rng, repo, sha, d: rng.choice([{"ok": True}, {"ok": False, "why": "no"}]))
+            case.fake("fix_red_verdict", lambda rng, repo, sha, d, changed: rng.choice([{"ok": True}, {"ok": False, "why": "no"}]))
             case.fake("fix_cache_put", lambda rng, *a: None)
             case.fake("fix_not_counted_tell", lambda rng, *a, inbox=None: None)
             items = [{"data": {"key": f"k{i}", "runs": r.sample(["1", "2", "3", 4], r.randint(0, 3)),
@@ -421,11 +421,11 @@ class SmallOnesTest(unittest.TestCase):
                         "item": r.choice([None, "i1", "i2"]), "count": r.choice([None, 2]), "surfaced": r.choice([None, 0]), "first_at": r.choice([None, 1])}
                        for i in range(r.randint(0, 6))]
             case.fake("inbox_entries", lambda rng: entries)
-            case.fake("alert_route", lambda rng, e: (rng.choice(["a", "info"]), rng.choice(["i1", "i2", "i3"])))
+            case.fake("alert_route", lambda rng, e, st, t: (rng.choice(["a", "info"]), rng.choice(["i1", "i2", "i3"])))
             case.fake("write_json", lambda rng, path, rec: None)
             case.fake("alert_ack", lambda rng, d, eid: None)
             case.fake("alert_index_save", lambda rng, d, idx: None)
-            return ("dir",)
+            return ("dir", NOW)
         check(self, A, "alert_migrate", build, lambda A: A.alert_migrate, 3000)
 
     def test_watch_look(self):

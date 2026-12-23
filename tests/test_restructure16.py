@@ -522,7 +522,7 @@ class StatusPageStartTest(unittest.TestCase):
             env["AGENTCTL_STATUS_PAGE"] = r.choice(["off", "NO", "on", "0"])
         raw(case, os, "environ", env)
         case.fake("port_open", lambda rng, port, timeout=0.5: rng.random() < 0.4)
-        case.fake("status_page_server", lambda rng, host, port: raising(rng, 0.3, Probe(case, "srv"), rng.choice([OSError, ValueError])))
+        case.fake("status_page_server", lambda rng, host, port, clock: raising(rng, 0.3, Probe(case, "srv"), rng.choice([OSError, ValueError])))
         case.fake("print_error", lambda rng, m: None)
         case.fake("write_json", lambda rng, p, d: raising(rng, 0.2, None, OSError))
         case.fake("status_page_file", lambda rng: "/state/status-page.json")

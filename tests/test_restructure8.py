@@ -412,10 +412,10 @@ class LiveStreamTest(unittest.TestCase):
                 info["stop"] = rng.choice([None, "end_turn", "tool_use"])
             info["last_ts"] = rng.choice(["t1", "t2"])
         case.fake("live_track", track)
-        case.fake("live_registry", lambda rng: raising(rng, 0.2, {"a1": {"id": "a1", "transcript": "/t/y.jsonl", "state": rng.choice(["x", "y"])}},
+        case.fake("live_registry", lambda rng, now: raising(rng, 0.2, {"a1": {"id": "a1", "transcript": "/t/y.jsonl", "state": rng.choice(["x", "y"])}},
                                                         rng.choice([RuntimeError, SystemExit])))
         case.fake("mtime", lambda rng, path: rng.choice([None, 3.0, 400.0]))
-        case.fake("live_state", lambda rng, e, info: rng.choice([("working", "w"), ("done", "d"), ("working", "w"), ("failed", "f")]))
+        case.fake("live_state", lambda rng, e, info, now: rng.choice([("working", "w"), ("done", "d"), ("working", "w"), ("failed", "f")]))
 
         class Tail:
             def __init__(self, path, start):

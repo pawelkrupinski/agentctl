@@ -328,7 +328,7 @@ class ReconcileAlertsTest(unittest.TestCase):
         case.fake("inbox_dir", lambda rng: "/inbox")
         case.fake("alert_index_path", lambda rng, d: "/inbox/idx.json")
         case.fake("alert_lock", lambda rng, d: Quiet())
-        case.fake("alert_index", lambda rng, d: idx)
+        case.fake("alert_index", lambda rng, d, now: idx)
         case.fake("env_number", lambda rng, name, default: rng.choice([default, 0, 10 ** 9]))
 
         def read(rng, p):
@@ -346,13 +346,13 @@ class ReconcileAlertsTest(unittest.TestCase):
                 raise RuntimeError("cannot tell " * 10)
             return (rng.choice([None, "cleared"]), rng.choice([None, "owner", "fixer", "author"]))
         case.fake("alert_probe", probe)
-        case.fake("alert_close", lambda rng, d, ix, item, why: ix["items"].pop(item, None))
+        case.fake("alert_close", lambda rng, d, ix, item, why, now: ix["items"].pop(item, None))
         case.fake("write_json", lambda rng, p, e: None)
         case.fake("alert_unack", lambda rng, d, eid: None)
         case.fake("alert_index_save", lambda rng, d, ix: None)
         case.fake("print_error", lambda rng, s: None)
         holder = {"case": case, "idx": idx}
-        return (holder, Probe(case, "store"), r.choice([False, True]))
+        return (holder, Probe(case, "store", clock=lambda rng: t), r.choice([False, True]))
 
     def test_reconcile_alerts(self):
         def run(A):

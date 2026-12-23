@@ -10,7 +10,7 @@ ONLY THE CASE'S OWN THREAD IS THE CASE (2026-11-26, tests #289 / #285): a call t
 earlier test left running in the worker, reading a knob or the clock -- is not recorded and draws nothing; it reaches
 the real collaborator (a Probe's: None). Recorded, it moved park_duty's and refresh_pinned_recording's digests in one
 suite run in many."""
-import dataclasses, functools, hashlib, inspect, json, os, random, sys, threading
+import dataclasses, functools, hashlib, inspect, json, os, random, re, sys, threading
 from unittest import mock
 from harness import _CASE_CONTEXT as harness_context, WiredMachine, case_context  # noqa: E402
 
@@ -169,6 +169,18 @@ class Case:
             setattr(obj, attr, value)
 
 
+class StaleCase(AssertionError):
+    """The function under test raised a call-signature TypeError (2026-12-23): a fake taking fewer arguments than the code
+    now passes, or the case calling the function without an argument it now requires. Recorded, such a case pins
+    the TypeError and nothing else: reconcile_alerts, alert_migrate, alert_route, status_agents, status_worktree,
+    write_snapshot, status_page_start and live_stream had pinned it for 25-100% of their cases after their callees grew
+    a clock or a memo. A TypeError the code catches itself is not seen here."""
+
+
+SIGNATURE_MISMATCH = re.compile(r"positional arguments? but|missing \d+ required (positional|keyword-only) argument|"
+                                r"unexpected keyword argument|takes no arguments")
+
+
 def takes_inbox(fn):
     try:
         return "inbox" in inspect.signature(fn).parameters
@@ -184,13 +196,17 @@ def outcome(A, seed, build, fn_of):
         args = build(case)
         # the case's inbox is its context's too: a call handed `case_context().inbox` writes through the case's fake
         harness_context[:] = [dataclasses.replace(case_context(), inbox=case.inbox)]
+        stale = None
         try:
             fn = fn_of(A)
             if takes_inbox(fn):  # it writes the inbox: the case's writer (CaseInbox)
                 fn = functools.partial(fn, inbox=case.inbox)
             result = ["ok", stable(fn(*args))]
-        except Exception as e:  # an exception IS an outcome
+        except Exception as e:  # an exception IS an outcome -- but a call that does not fit its callee is a stale case
             result = ["raised", type(e).__name__, str(e)[:80]]
+            stale = e if isinstance(e, TypeError) and SIGNATURE_MISMATCH.search(str(e)) else None
+        if stale is not None:
+            raise StaleCase(f"seed {seed}: {stale}: a fake, or the call under test, no longer fits its signature") from stale
         return json.dumps([case.log, result], sort_keys=True)
     finally:
         harness_context[:] = context

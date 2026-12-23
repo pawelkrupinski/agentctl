@@ -76,7 +76,7 @@ class AlertRouteTest(unittest.TestCase):
             rec["item_type"], rec["item_id"] = "red", "r9"
         cond = maybe(r, {"opened_at": r.choice([NOW - 5000, NOW - 10, None, NOW - 4000]), "text": "t"}, 0.5)
         args = (rec, st, NOW + r.choice([0, 100, 4000]), red, cond)
-        return args[:r.choice([1, 5, 5, 5])]
+        return args[:r.choice([3, 5, 5, 5])]  # rec, st and t, or every argument
 
     def test_alert_route(self):
         check(self, "alert_route", self.build, lambda A: A.alert_route, 6000)
@@ -102,7 +102,7 @@ class StatusAgentsTest(unittest.TestCase):
                 for i in range(r.randint(0, 5))]
         case.fake("lease_is_live", lambda rng, row, t: rng.random() < 0.7)
         case.fake("status_fixer_records", lambda rng, t: recs)
-        case.fake("status_enrich_all", lambda rng, agents: agents)
+        case.fake("status_enrich_all", lambda rng, agents, clock: agents)  # the memos are the context's: no call data
         case.fake("live_annotate", lambda rng, out, t: raising(rng, 0.2, list(reversed(out)), lambda m: RuntimeError(m * 100)))
         case.fake("print_error", lambda rng, m: None)
         case.put("STATUS_AGENTS_MAX", r.choice([2, 16]))
@@ -133,7 +133,7 @@ class StatusWorktreeTest(unittest.TestCase):
         reads = {wt: thread()} if r.random() < 0.3 else {}
         case.fake("status_head", lambda rng, w: head)
         case.put("threading", types.SimpleNamespace(Thread=thread, Lock=__import__("threading").Lock))
-        return (wt, r.choice([0.5, 3.0, 12.0]), case.A.StatusMemos(worktrees=worktrees, worktree_reads=reads))
+        return (wt, r.choice([0.5, 3.0, 12.0]), case.A.StatusMemos(worktrees=worktrees, worktree_reads=reads), case.A.time.time)
 
     def test_status_worktree(self):
         check(self, "status_worktree", self.build, lambda A: A.status_worktree, 4000)

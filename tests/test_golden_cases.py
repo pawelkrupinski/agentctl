@@ -4,7 +4,7 @@ import os, sys, threading, unittest
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from test_agentctl import A  # noqa: E402
-from golden_cases import digest  # noqa: E402
+from golden_cases import StaleCase, digest  # noqa: E402
 
 
 class ForeignThreadTest(unittest.TestCase):
@@ -40,6 +40,23 @@ class ForeignThreadTest(unittest.TestCase):
             return None
         digest(A, "stray", self.build, lambda A: go, n=3)
         self.assertEqual(got, [A.PARK_DIGEST_DAYS] * 3)
+
+
+
+class StaleCaseTest(unittest.TestCase):
+    """A case whose fake no longer fits the call is refused, not recorded (2026-12-23: eight goldens pinned only that)."""
+
+    @staticmethod
+    def build(case):
+        case.fake("read_record", lambda rng, path: rng.randint(0, 9))
+        return ()
+
+    def test_a_fake_taking_too_few_arguments_is_refused(self):
+        with self.assertRaises(StaleCase):
+            digest(A, "stale", self.build, lambda A: lambda: A.read_record("/a", "a default the fake does not take"), n=1)
+
+    def test_any_other_type_error_is_an_outcome(self):
+        digest(A, "type", self.build, lambda A: lambda: A.read_record("/a") + "text", n=3)
 
 
 if __name__ == "__main__":
