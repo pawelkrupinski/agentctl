@@ -120,7 +120,7 @@ def foreign_loops_on(run_id: Any) -> list[int]:
     return polling_pids(ps(), run_id, (os.getpid(), os.getppid()))
 
 
-def polling_pids(table: list[tuple[int, int, str, str]], run_id: Any, own: tuple[int, ...]) -> list[int]:
+def polling_pids(table: list[tuple[int, int, str, str]], run_id: int | str, own: tuple[int, ...]) -> list[int]:
     """The pids of the process `table` rows (not `own`, not agentctl's) whose sleep loop polls run `run_id`."""
     return [pid for pid, _ppid, _etime, cmd in table
             if pid not in own and "agentctl" not in cmd
