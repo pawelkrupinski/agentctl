@@ -12,8 +12,7 @@ from agentctl.redfixread import FIX_OPEN, red_unrelated
 from agentctl.fixchange import fixes_named
 from agentctl.redfixcheck import fix_check, fix_reaches_red, landed_fix_commits
 from agentctl.ports import InboxSink, ItemStore, QueueEntry, RunsReader
-from agentctl.itemfind import open_or_recent
-from agentctl.lander import LANDER_KEEP
+from agentctl.itemfind import open_or_kept
 
 
 def commit_fixes(repo: str, sha: str, store: Any, *, runs: RunsReader, inbox: InboxSink) -> set[str]:
@@ -72,7 +71,7 @@ def _queue_facts(repo: Any, store: Any, now: float, *, runs: RunsReader, trailer
 def _each_red(store: Any, visit: Any) -> None:
     """visit(item) for each red item of the store (an unreadable store: those read so far)."""
     with suppress(Exception):
-        for it in (open_or_recent(store, "red", store.clock() - LANDER_KEEP, ("key", "runs", "refuted", "unverified")) if store is not None else []):  # the fixes in play are that recent
+        for it in (open_or_kept(store, "red", ("key", "runs", "refuted", "unverified")) if store is not None else []):  # the fixes in play are that recent
             visit(it)
 
 

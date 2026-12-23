@@ -4,7 +4,7 @@
 import enum
 from contextlib import AbstractContextManager
 import subprocess
-from typing import Any, Callable, Collection, Protocol, Sequence
+from typing import Any, Callable, Collection, Mapping, Protocol, Sequence
 from agentctl.machine import GovernedMachine as GovernedMachine  # re-exported: the machine port, read here with the others (defined beside MachineProbe: pressure comes before ports)
 
 Run = dict[str, Any]  # a workflow run as gh lists it (RUN_FIELDS)
@@ -58,9 +58,7 @@ class ItemStore(Protocol):
 
     def items(self, typ: str, states: Collection[str] | None = None) -> list[Item]: ...
 
-    def items_where(self, typ: str, states: Collection[str] | None = None, since: float | None = None,
-                    worktree: str | None = None, head: str | None = None, id_part: str | None = None,
-                    data_keys: Collection[str] | None = None) -> list[Item]: ...
+    def items_where(self, typ: str, states: Collection[str] | None = None, where: Mapping[str, Any] | None = None) -> list[Item]: ...
 
     def put_item(self, typ: str, iid: str, state: str, data: dict[str, Any] | None = None) -> Item | None: ...
 

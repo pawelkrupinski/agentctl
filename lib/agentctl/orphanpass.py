@@ -3,7 +3,8 @@
 
 import os
 from typing import Any
-from agentctl.superseded import superseded_duty, worktree_change_items
+from agentctl.superseded import superseded_duty
+from agentctl.changeitems import worktree_change_items
 from agentctl.park import park_duty
 from agentctl.orphanledger import Orphan, OrphanLedger
 from agentctl.orphanlands import land_entries_once

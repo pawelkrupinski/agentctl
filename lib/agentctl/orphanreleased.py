@@ -5,7 +5,8 @@ import os
 from typing import Any, Optional
 from agentctl.repos import movies_repo_path
 from agentctl.sessionpaths import session_worktrees
-from agentctl.superseded import superseded_mark, worktree_change_items
+from agentctl.superseded import superseded_mark
+from agentctl.changeitems import worktree_change_items
 from agentctl.park import parked_mark
 from agentctl.orphanrefusal import orphan_refusal
 from agentctl.orphanbusy import live_lease_worktrees

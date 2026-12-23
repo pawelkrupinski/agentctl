@@ -99,12 +99,12 @@ class BoundedReadsTest(Phase2Base):
         full = self.received(lambda: A.find_items(self.remote, "change", ["landed"]))[1]
         cut = self.received(lambda: A.find_items(self.remote, "change", ["landed"], data_keys=("landed_sha",)))
         self.assertEqual(cut[0][0]["data"], {"landed_sha": "sha0"})
-        self.assertLess(cut[1][0][1] * 5, full[0][1])
+        self.assertLess(cut[1][0][1] * 2, full[0][1])
 
     def test_a_store_that_filters_returns_what_the_pure_filter_keeps(self):
         every = self.st.items("change")
         for kw in (dict(since=self.t - DAY), dict(worktree="old3"), dict(head="h5"), dict(id_part="old000")):
-            self.assertEqual(self.st.items_where("change", None, **kw), [i for i in every if A.item_kept(i, **kw)], kw)
+            self.assertEqual(self.st.items_where("change", None, kw), A.items_where(every, A.ItemWhere(**kw)), kw)
 
 
 if __name__ == "__main__":

@@ -8,8 +8,8 @@ from agentctl.queueknobs import knob_lander_landed_every
 from agentctl.core import git_ok, print_error, remote
 from agentctl.repos import RED_PRIMARY
 from agentctl.ports import ItemStore
-from agentctl.itemfind import find_items, open_or_recent
-from agentctl.lander import LANDER_KEEP, commit_key, commit_keys
+from agentctl.itemfind import find_items, open_or_kept
+from agentctl.lander import commit_key, commit_keys
 
 
 LANDING_KEYS = ("lander", "commit_keys", "change", "landed_commits", "worktree", "branch", "repo")  # what _landing_row reads of an item's data
@@ -19,7 +19,7 @@ def _record_items(store: Any, typ: str) -> Any:
     """The store's items of a type still open or kept within LANDER_KEEP (the records the index serves), none when it
     cannot be read (said, never fatal)."""
     try:
-        return open_or_recent(store, typ, store.clock() - LANDER_KEEP, LANDING_KEYS)
+        return open_or_kept(store, typ, LANDING_KEYS)
     except (Exception, SystemExit) as e:
         print_error(f"blame: could not read the {typ} items ({str(e)[:120]})")
         return []

@@ -2,7 +2,7 @@
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
 from agentctl.statemachines import machine_state
-from agentctl.itemfind import open_or_recent
+from agentctl.changeitems import land_ref_changes
 from agentctl.ids import entry_id_age
 from agentctl.queueknobs import knob_land_ref_sweep, knob_land_ref_unknown_age
 from agentctl.core import git, print_error, remote
@@ -76,7 +76,7 @@ def _change_items(store: ItemStore, t: float) -> dict[str, Item] | None:
     than it reads as unknown there, and deleted as that: the same ref deleted, only its note differs); None (said) when
     the store is unreachable: decide nothing this tick."""
     try:
-        return {it["id"]: it for it in open_or_recent(store, "change", t - knob_land_ref_unknown_age())}
+        return land_ref_changes(store, t - knob_land_ref_unknown_age())
     except Exception as ex:
         print_error(f"land refs: store unreadable ({ex}); no ref deleted")
         return None
