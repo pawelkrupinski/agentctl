@@ -198,7 +198,7 @@ mixed	lib/agentctl/redfixbetween.py:run_workflows	2026-12-23	IO loop, no pure co
 mixed	lib/agentctl/redfixbetween.py:fix_between	2026-12-23	IO loop, no pure core: reads the commits between a red run's head and the next passing head and answers the one touching the failure or CI for this red	6
 mixed	lib/agentctl/redepisode.py:red_episode_names	2026-12-23	read, guard, effect chain: reads the snapshot's gate rows and the red's workflow and answers the names of the gate runs in its red streak failing alike	3
 mixed	lib/agentctl/redepisode.py:RedEpisode.run_sigs_of	2026-12-23	lazy reads: reads a streak run's signatures from the cache, else the forge, else its re-read, in the fallback order, each only when the one before is unusable	4
-mixed	lib/agentctl/redepisode.py:RedEpisode.reference_sigs	2026-12-23	read, guard, effect chain: answers the newest red run's signatures and why they could not be read, from the cache then the forge, printing a failure	5
+mixed	lib/agentctl/redepisode.py:RedEpisode.reference_sigs	2026-12-23	read, guard, effect chain: answers the newest red run's signatures and why they could not be read, through run_sigs and, when that raises, the cached record, printing the failure and noting the unread episode	5
 mixed	lib/agentctl/redepisode.py:RedEpisode.of_run	2026-12-23	IO loop, no pure core: walks the streak's runs and keeps those failing as the newest red run does in any of its failing jobs	4
 mixed	lib/agentctl/redepisode.py:RedEpisode.failing	2026-12-23	IO loop, no pure core: walks the streak runs but the reference and keeps the names whose signatures hold the job with that line	6
 mixed	lib/agentctl/redenforce.py:red_enforce	2026-12-23	IO loop, no pure core: offers every open red with no live holder again, running the orphan pass and _enforce_unheld for each unheld one	3
@@ -262,7 +262,7 @@ mixed	lib/agentctl/queuesubmit.py:land_refs_supported	2026-12-23	read, guard, ef
 mixed	lib/agentctl/queuesubmit.py:_land_ref_unneeded	2026-12-23	read, guard, effect chain: answers whether a land ref may go: None when a change either source holds open or an unknown one not yet old enough, else why	6
 mixed	lib/agentctl/queuestall.py:probe_check_runner_wait	2026-12-23	leaf probe: asks the API whether any job of the run still waits for a runner past the bound	3
 mixed	lib/agentctl/queueslots.py:check_tree_slot	2026-12-23	IO loop, no pure core: tries each check tree slot of the pool, a red fix first, acquiring the lease of a free one and answering its index	3
-mixed	lib/agentctl/queueslots.py:check_tree	2026-12-23	read, guard, effect chain: creates or reuses the detached check worktree at the sha, marks it internal and checks it is writable	4
+mixed	lib/agentctl/queueslots.py:check_tree	2026-12-23	read, guard, effect chain: creates or reuses the detached check worktree at the sha, seeding a new tree's sbt cache or resetting and cleaning an existing one, and marks it internal	4
 mixed	lib/agentctl/queuerepo.py:waiting_repo	2026-12-23	read, guard, effect chain: answers the clone a waiting or land queue command acts on: --repo, else the checkout it runs in, via git	3
 mixed	lib/agentctl/queuerecheck.py:verdict_kept	2026-12-23	read, guard, effect chain: reads the change's paths without generated files and the overlap with main's move and answers whether its verdict stays on main	7
 mixed	lib/agentctl/queuerecheck.py:recheck_reason	2026-12-23	read, guard, effect chain: reads what main moved by and answers why the change must be fully checked again from the build files, deleted reads and overlap, else None	9
@@ -281,7 +281,7 @@ mixed	lib/agentctl/queuequeuedhold.py:QueuedHold.queued_hold	2026-12-23	read, gu
 mixed	lib/agentctl/queuepushtree.py:in_push_tree	2026-12-23	read, guard, effect chain: runs the push in the change's own check tree or the push tree whose lease is free, else answers busy, releasing the slot	3
 mixed	lib/agentctl/queuepushtree.py:check_tree_for_push	2026-12-23	read, guard, effect chain: makes the tree the change was checked in or the push tree at the change's tip when it is missing, checking the commit is known	3
 mixed	lib/agentctl/queuepushstep.py:push_checked	2026-12-23	read, guard, effect chain: pushes a checked entry unless its push is held before an open batch, noting the hold or the lapsed deadline	3
-mixed	lib/agentctl/queuepushrun.py:ChangePush._push_env	2026-12-23	leaf: builds the push environment from the tool env and the entry's data, with its path join	3
+mixed	lib/agentctl/queuepushrun.py:ChangePush._push_env	2026-12-23	leaf: builds the push environment from the tool environment, adding the remote run to take and the checks to skip from the entry's data	3
 mixed	lib/agentctl/queuepushrun.py:ChangePush._landed	2026-12-23	read, guard, effect chain: after the push marks the gate dirty, records the queue verdict and starts the watch of the landed sha	3
 mixed	lib/agentctl/queuepush.py:tick_changes	2026-12-23	IO loop, no pure core: one tick over the change items: derives the classified queue and batch holds and runs ChangePass over each entry, collecting the lines	4
 mixed	lib/agentctl/queuenewest.py:newest_entries	2026-12-23	IO loop, no pure core: groups the pending entries by worktree and branch, keeps the newest of each and supersedes the older ones	6
@@ -302,7 +302,7 @@ mixed	lib/agentctl/queuefailure.py:head_failure_jobs	2026-12-23	read, guard, eff
 mixed	lib/agentctl/queuefailure.py:gate_failure_keys	2026-12-23	IO loop, no pure core: walks main's red gate runs and collects each failure key with where it fails, printing an unreadable run	5
 mixed	lib/agentctl/queuefailure.py:failed_gate_runs	2026-12-23	leaf read: reads each gate workflow's newest decided run and keeps those that did not pass, none for an ungated repo	3
 mixed	lib/agentctl/queueenter.py:enqueue	2026-12-23	read, guard, effect chain: rebases and guards the squash, then submits the change as a queued entry, printing QUEUED and starting the processor and fast precheck	3
-mixed	lib/agentctl/queuediff.py:_push_change	2026-12-23	read, guard, effect chain: pushes the change from check tree i after fetching main and rebasing, reading the gate wait made for the tree first	3
+mixed	lib/agentctl/queuediff.py:_push_change	2026-12-23	read, guard, effect chain: pushes the change from check tree i: takes the landing lock, fetches main, rebases the change onto it and pushes through the gate wait made for the tree, answering busy or the status	3
 mixed	lib/agentctl/queuecommand.py:queue_command	2026-12-23	read, guard, effect chain: dispatches the land queue's status, hold, release and cancel commands and the processor's children for the resolved repo	6
 mixed	lib/agentctl/queuecmd.py:cmd_queue_analyze	2026-12-23	IO loop, no pure core: builds and ships the store's queue event lines, a first run being the backfill, then reports over the stored lines	4
 mixed	lib/agentctl/queuechangewaits.py:queued_waiting_on_changes	2026-12-23	read, guard, effect chain: answers whether a queued change waits for its stack parent or an older change it overlaps, with the lines and its hold	4
@@ -329,7 +329,7 @@ mixed	lib/agentctl/processorloop.py:ProcessorLoop.run	2026-12-23	IO loop, no pur
 mixed	lib/agentctl/processorlink.py:offer_token	2026-12-23	read, guard, effect chain: hands this process's store token to the repo's waiting processor over its socket when it listens	3
 mixed	lib/agentctl/processorlink.py:TokenDrop.take	2026-12-23	read, guard, effect chain: accepts one connection on the token socket, reads the token and checks its shape, then stores it and replies, printing a refusal	7
 mixed	lib/agentctl/processorlink.py:TokenDrop.serve	2026-12-23	IO loop, no pure core: selects on the token socket with a timeout and takes a hand-off until closed	4
-mixed	lib/agentctl/processorlink.py:TokenDrop.open	2026-12-23	read, guard, effect chain: creates the 0600 token socket directory and socket, listens and starts the serving thread	3
+mixed	lib/agentctl/processorlink.py:TokenDrop.open	2026-12-23	read, guard, effect chain: creates the 0700 token socket directory and the 0600 socket, listens and starts the serving thread	3
 mixed	lib/agentctl/processorlink.py:TokenDrop.close	2026-12-23	read, guard, effect chain: closes the socket, unlinks it and joins the serving thread so no token lands after close returns	4
 mixed	lib/agentctl/processorawait.py:_await_entry	2026-12-23	IO loop, no pure core: polls the change's store item with backoff until decided or the waiting timeout, restarting the waiting processor when it died	5
 mixed	lib/agentctl/pressure.py:swap_growth	2026-12-23	read, guard, effect chain: appends the swap sample to the governor's file and answers the growth since the oldest sample in the window and its span	6
@@ -424,7 +424,7 @@ mixed	lib/agentctl/worktreelife.py:WorktreeGuard.__exit__	2026-12-23	read, guard
 mixed	lib/agentctl/worktreefree.py:worktree_holders	2026-12-23	leaf probe: reads the process table and each process's cwd and keeps those inside the worktree, minus this process and its parents	4
 mixed	lib/agentctl/worktreefree.py:stop_session_holders	2026-12-23	IO loop, no pure core: walks the holder processes and signals SIGTERM to each one that belongs to this Claude session and is not a never-signal command	5
 mixed	lib/agentctl/worktreefree.py:process_session	2026-12-23	leaf probe: reads one process's environment file under proc or via ps and extracts its CLAUDE_CODE_SESSION_ID, None when unreadable	5
-mixed	lib/agentctl/worktreefree.py:free_worktree	2026-12-23	IO loop, no pure core: stops this session's holders, then polls the worktree until nothing holds it or the wait runs out, running git commands in between	4
+mixed	lib/agentctl/worktreefree.py:free_worktree	2026-12-23	IO loop, no pure core: stops the worktree's sbt-warm server and this session's holder processes, then polls the worktree every half second until nothing holds it or the wait runs out	4
 mixed	lib/agentctl/worktreeclose.py:own_ancestry	2026-12-23	IO loop, no pure core: climbs from this pid through the process table's parents and collects each ancestor pid	3
 mixed	lib/agentctl/worktreeclose.py:WorktreeClosing.unused	2026-12-23	read, guard, effect chain: reads other processes in the tree and git status, answering whether no other process is inside and the tree is clean	5
 mixed	lib/agentctl/worktreeclose.py:WorktreeClosing.removed	2026-12-23	read, guard, effect chain: removes the worktree and branch unless git refuses, logging the deletion with the reason the branch counted as merged	6
@@ -454,7 +454,7 @@ mixed	lib/agentctl/watchclaim.py:WatchClaim.wait_theirs	2026-12-23	IO loop, no p
 mixed	lib/agentctl/watchclaim.py:WatchClaim.renew	2026-12-23	read, guard, effect chain: reads the item, checks it is still ours and extends its lease on the store, printing an error when the update fails	3
 mixed	lib/agentctl/watchclaim.py:WatchClaim.look	2026-12-23	read, guard, effect chain: starts or reads the watch item and answers mine, theirs or decided, renewing the lease; an unanswered store gives None and an empty item	7
 mixed	lib/agentctl/watchclaim.py:WatchClaim.finish	2026-12-23	read, guard, effect chain: writes an ok or red verdict through finish_watch and releases the claim for any other outcome, printing a failed write	4
-mixed	lib/agentctl/waitloop.py:Waiter.poll_owned	2026-12-23	read, guard, effect chain: runs one waiter's check and writes its state file with a timestamp; the check is the injected reader	3
+mixed	lib/agentctl/waitloop.py:Waiter.poll_owned	2026-12-23	read, guard, effect chain: runs one waiter's check, turning an exception into a not-done text, and writes the verdict file with a timestamp once it is done; the check is the injected reader	3
 mixed	lib/agentctl/waitloop.py:WaitLoop.run	2026-12-23	IO loop, no pure core: attaches, polls owned and attached waiters, pauses and restarts on changed code until every waiter has a verdict, exiting 0, 1 or 2	6
 mixed	lib/agentctl/waitloop.py:WaitLoop.poll_owned	2026-12-23	IO loop, no pure core: walks the waiters this process owns and runs each one's check when its backoff is due, announcing a change	4
 mixed	lib/agentctl/waitloop.py:WaitLoop.pause	2026-12-23	leaf sleep: sleeps until the next poll but never past the deadline, with the attached-waiter read interval as the cap	3
@@ -478,7 +478,7 @@ mixed	lib/agentctl/vendordrift.py:probe_vendor_drift	2026-12-23	leaf probe: runs
 mixed	lib/agentctl/vendordrift.py:AutoSync.state	2026-12-23	read, guard, effect chain: reads the auto-sync's result file and the running flag and returns idle, running, done or failed with the signature judged	4
 mixed	lib/agentctl/vaultretry.py:cmd_vault_retry	2026-12-23	command entry: refuses unless the red may prompt, marks the red tried first whatever the unlock then says, runs the one secrets unlock prompt and prints its verdict	3
 mixed	lib/agentctl/uplink.py:clear_network_note	2026-12-23	leaf: reads the status line's state and clears the NETWORK note when one is set; one read and one write	3
-mixed	lib/agentctl/upkeeppass.py:run_upkeep	2026-12-23	IO loop, no pure core: runs the upkeep sweeps in order (fixer trees, prepush, test temp, sbt cache, docker) and appends their lines to upkeep.log	7
+mixed	lib/agentctl/upkeeppass.py:run_upkeep	2026-12-23	IO loop, no pure core: runs the upkeep sweeps in order (a cleanup child process, fixer trees, sbt cache, docker, dead pre-push trees, test temp) and appends their lines to upkeep.log	7
 mixed	lib/agentctl/upkeepfixers.py:close_finished_fixer_trees	2026-12-23	IO loop, no pure core: walks the ended fixer records whose red is closed and closes each worktree that is merged, clean and unused	10
 mixed	lib/agentctl/upkeep.py:maybe_upkeep	2026-12-23	read, guard, effect chain: runs upkeep at most every UPKEEP_EVERY seconds or within ten minutes when disk is low, probing the invariants and recording the run time	4
 mixed	lib/agentctl/tunnelwatch.py:TunnelCycle.run	2026-12-23	read, guard, effect chain: checks how long the store was silent and whether the tunnel fails, then heals it or clears the network note, writing the state file	3
@@ -490,13 +490,13 @@ mixed	lib/agentctl/treereview.py:delete_removed_branch	2026-12-23	read, guard, e
 mixed	lib/agentctl/treereview.py:delete_measured_branch	2026-12-23	read, guard, effect chain: re-reads the remote branch sha and deletes a finished measure branch only if it did not move since planning, logging it	3
 mixed	lib/agentctl/treereview.py:TreeReview.verdict	2026-12-23	read, guard, effect chain: reads a linked worktree's git state and asks the by-git, flagged and in-use checks in turn, returning the first action found	4
 mixed	lib/agentctl/treereview.py:TreeReview.by_git	2026-12-23	read, guard, effect chain: reads the tree's own git state, dirty first and then merged into main, and times and prints a failed read	6
-mixed	lib/agentctl/treerebase.py:rebase_in_tree	2026-12-23	read, guard, effect chain: applies an entry's commits onto a base in the tree through apply_entry, returning the head or aborting on a conflict and adding its files	4
+mixed	lib/agentctl/treerebase.py:rebase_in_tree	2026-12-23	read, guard, effect chain: checks the tree out at the base and applies an entry's commits through apply_entry, returning the head, the conflict files added to the list on a conflict, or the landed-via text when main already has it	4
 mixed	lib/agentctl/treerebase.py:generated_round	2026-12-23	read, guard, effect chain: when a push's rebase left generated files only a new base owes, reads them and answers how and which files, through regen_owed	6
 mixed	lib/agentctl/trailers.py:held_commit	2026-12-23	IO loop, no pure core: walks the commits, reading each message's trailers until one carries a Hold: trailer, and answers that sha and reason	4
 mixed	lib/agentctl/trailers.py:do_not_land	2026-12-23	read, guard, effect chain: matches the branch name, then each commit's message for a throwaway subject or trailer, and answers why the work must never reach main	5
 mixed	lib/agentctl/tools.py:vault_state	2026-12-23	leaf probe: runs secrets status through the process runner and maps its answer to unlocked, locked or unknown with the reason; never unlocks	4
 mixed	lib/agentctl/tools.py:export_lines	2026-12-23	leaf read: lists the export lines of the tools directory when it exists; one directory check and one read	4
-mixed	lib/agentctl/tools.py:cmd_state	2026-12-23	read, guard, effect chain: reads the tool state file or scratch copy, prints it and reports a missing or edited state through print_error	5
+mixed	lib/agentctl/tools.py:cmd_state	2026-12-23	read, guard, effect chain: creates the topic's state file in scratch from the template when it is missing, applies the set and add edits, rewrites it and prints it, noting a creation through print_error	5
 mixed	lib/agentctl/tools.py:cmd_env	2026-12-23	read, guard, effect chain: builds the tool environment, checks the vault state, sbt and java and prints the environment checks	5
 mixed	lib/agentctl/tools.py:check_java	2026-12-23	leaf probe: looks java up on the tool path and runs it with -version through the process runner, returning the report and problems	3
 mixed	lib/agentctl/tokensocket.py:token_request	2026-12-23	IO loop, no pure core: connects to the processor's socket, sends the request and receives chunks until the answer ends, within the timeout	4
