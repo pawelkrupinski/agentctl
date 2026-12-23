@@ -11,7 +11,7 @@ import collections
 from typing import Any, Callable, Iterable
 from agentctl.eventtrace import ItemTrace, ends_item
 from agentctl.timefmt import iso_at, iso_epoch
-from agentctl.timeline import dist, hum
+from agentctl.timeline import dist, hum, state_time_row
 
 EVENT_SEGMENT, EVENT_LEAD, EVENT_DEPTH = "agentctl.queue_segment", "agentctl.change_lead", "agentctl.queue_depth"
 QUEUE_RECORDS = (EVENT_SEGMENT, EVENT_LEAD, EVENT_DEPTH)
@@ -105,7 +105,7 @@ def queue_lines(rep: dict[str, Any]) -> list[str]:
     if rep["depth"]:
         out.append(f"queue now ({rep['depth']['at']}): {rep['depth']['depth']} live change(s), oldest {hum(rep['depth']['oldest_s'])}")
     out.append("time per state: state  n  p50  p90  max  total-h")
-    out += [f"  {k}  {d['n']}  {hum(d['p50'])}  {hum(d['p90'])}  {hum(d['max'])}  {d['total'] / 3600:.1f}" for k, d in rep["states"].items()]
+    out += [state_time_row(k, d, f"{d['total'] / 3600:.1f}") for k, d in rep["states"].items()]
     out.append("waiting by cause: state: cause  n  p50  p90  total-h")
     out += [f"  {k}  {d['n']}  {hum(d['p50'])}  {hum(d['p90'])}  {d['total'] / 3600:.1f}" for k, d in rep["waiting_by_cause"].items()]
     return out

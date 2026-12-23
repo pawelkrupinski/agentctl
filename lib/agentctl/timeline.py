@@ -127,14 +127,18 @@ def hum(s: float) -> str:
     return f"{s:.0f}s" if s < 90 else f"{s / 60:.1f}m" if s < 5400 else f"{s / 3600:.1f}h" if s < 172800 else f"{s / 86400:.1f}d"
 
 
+def state_time_row(state: str, stats: dict[str, Any], total: str) -> str:
+    """One `time per state` row of a report: the state, its n, p50, p90 and max, and `total` as the caller prints it."""
+    return f"  {state}  {stats['n']}  {hum(stats['p50'])}  {hum(stats['p90'])}  {hum(stats['max'])}  {total}"
+
+
 def render_text(rep: dict[str, Any]) -> str:
     """The report as text tables."""
     cov = rep["coverage"]
     lines = [f"{rep['items']} items; attribution coverage: {cov['own']:.0%} own, {cov['own_or_exact']:.0%} own or "
              f"exact-derived, {cov['with_derived']:.0%} with inferred ({hum(cov['seconds'])} of state time)", "",
              "time per state:  state  n  p50  p90  max  total"]
-    lines += [f"  {k}  {d['n']}  {hum(d['p50'])}  {hum(d['p90'])}  {hum(d['max'])}  {hum(d['total'])}"
-              for k, d in rep["states"].items()]
+    lines += [state_time_row(k, d, hum(d["total"])) for k, d in rep["states"].items()]
     lines += ["", "waiting by cause:"] + [f"  {k}  {d['n']}  p50 {hum(d['p50'])}  total {hum(d['total'])}"
                                           for k, d in list(rep["waiting_by_cause"].items())[:15]]
     lines += ["", "refusals:"] + [f"  {r['n']}  {r['cause']}  e.g. {r['example']}" for r in rep["refusals"]]
