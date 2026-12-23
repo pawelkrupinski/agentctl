@@ -105,7 +105,13 @@ def fix_show_many(repo: str, sha: str, paths: list[str]) -> dict[str, str]:
                            .encode(), capture_output=True, timeout=120)
     except (OSError, subprocess.TimeoutExpired):
         return {}
-    out, buf, i = {}, r.stdout, 0
+    return blobs_of(paths, r.stdout)
+
+
+def blobs_of(paths: list[str], buf: bytes) -> dict[str, str]:
+    """{path: text} read from `git cat-file --batch`'s answer `buf` to the requests for `paths`, in order (a path the
+    commit lacks, or one that is no blob: left out)."""
+    out, i = {}, 0
     for p in paths:
         nl = buf.find(b"\n", i)
         if nl < 0:
@@ -237,13 +243,17 @@ def red_workflow_file(repo: str, sha: str, d: dict[str, Any], files: list[str]) 
     """(path, text) of red d's workflow file in the tree of commit sha (files: that tree's paths), or None."""
     want = str(d.get("workflow") or "")
     for f in files:
-        if not FIX_WORKFLOW_FILE.match(f):
-            continue
-        txt = fix_show(repo, sha, f) or ""
-        m = re.search(r"^name:\s*['\"]?([^'\"\n]+)", txt, re.M)
-        if (m and m.group(1).strip() == want) or os.path.basename(f) == want:
-            return f, txt
+        if FIX_WORKFLOW_FILE.match(f):
+            txt = fix_show(repo, sha, f)
+            if names_workflow(f, txt or "", want):
+                return f, txt or ""
     return None
+
+
+def names_workflow(path: str, text: str, want: str) -> bool:
+    """Whether the workflow file at `path` (its `text`) is the workflow called `want`: by its `name:` or its file name."""
+    m = re.search(r"^name:\s*['\"]?([^'\"\n]+)", text, re.M)
+    return bool((m and m.group(1).strip() == want) or os.path.basename(path) == want)
 
 
 def red_failing_jobs(text: str, d: dict[str, Any]) -> list[str]:
@@ -251,6 +261,11 @@ def red_failing_jobs(text: str, d: dict[str, Any]) -> list[str]:
     heads = {re.split(r" / | \(", n, maxsplit=1)[0].strip().lower() for n in red_job_names(d)}
     return [body for k, (body, nm) in fix_workflow_jobs(text).items()
             if k.lower() in heads or re.sub(r"\$\{\{.*?\}\}", "", nm).strip().lower() in heads] if heads else []
+
+
+def read_files(want_next: list[tuple[str | None, bool]], bodies: dict[str, str]) -> list[tuple[str, str, bool]]:
+    """(path, text, data) of each (path, data) wanted that `bodies` holds, unless it is huge."""
+    return [(p, bodies[p], data) for p, data in want_next if p and bodies.get(p) and len(bodies[p]) < 400_000]
 
 
 class JobReads:
@@ -277,8 +292,7 @@ class JobReads:
 
     def read_next(self, want_next: Any) -> Any:
         """(path, text, data) of each file wanted that the commit holds, unless it is huge."""
-        bodies = fix_show_many(self.repo, self.sha, [p for p, _ in want_next if p])
-        return [(p, bodies[p], data) for p, data in want_next if bodies.get(p) and len(bodies[p]) < 400_000]
+        return read_files(want_next, fix_show_many(self.repo, self.sha, [p for p, _ in want_next if p]))
 
     def scan(self, src: Any, t: Any, data: Any) -> Any:
         """The paths text t (of file src; data: reached through a self-test a runner found) names, into reads; the

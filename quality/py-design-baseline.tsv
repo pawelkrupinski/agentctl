@@ -1307,13 +1307,13 @@ mixed	lib/agentctl/redfixheld.py:_store_holder	4
 mixed	lib/agentctl/redfixheld.py:red_fix_held	6
 mixed	lib/agentctl/redfixinvariant.py:inv_wr	3
 mixed	lib/agentctl/redfixinvariant.py:red_fix_liveness	8
-mixed	lib/agentctl/redfixread.py:JobReads.read_next	5
+mixed	lib/agentctl/redfixread.py:JobReads.read_next	3
 mixed	lib/agentctl/redfixread.py:JobReads.walk	6
 mixed	lib/agentctl/redfixread.py:_run_step_record	3
-mixed	lib/agentctl/redfixread.py:fix_show_many	8
+mixed	lib/agentctl/redfixread.py:fix_show_many	4
 mixed	lib/agentctl/redfixread.py:red_failed_steps	6
 mixed	lib/agentctl/redfixread.py:red_unrelated	3
-mixed	lib/agentctl/redfixread.py:red_workflow_file	5
+mixed	lib/agentctl/redfixread.py:red_workflow_file	4
 mixed	lib/agentctl/redfixstall.py:change_progress	3
 mixed	lib/agentctl/redfixstall.py:red_fix_stall	3
 mixed	lib/agentctl/redfixstall.py:red_fix_stalls	5

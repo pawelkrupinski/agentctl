@@ -297,5 +297,25 @@ class SelfCiPureTest(unittest.TestCase):
         self.assertFalse(A.listing_lacks_pin(None, "b" * 12))
 
 
+class RedFixReadPureTest(unittest.TestCase):
+    def test_blobs_of_reads_each_requested_blob_in_order_and_skips_missing_and_non_blobs(self):
+        buf = (b"abc blob 5\nhello\n" + b"abc:missing missing\n" + b"abc:dir tree 3\nxyz\n" + b"abc blob 2\n\xff\xfe\n")
+        got = A.blobs_of(["a.txt", "gone", "dir", "b.bin"], buf)
+        self.assertEqual(got, {"a.txt": "hello", "b.bin": "\ufffd\ufffd"})
+        self.assertEqual(A.blobs_of(["a"], b""), {})  # no answer at all: nothing, never an error
+
+    def test_names_workflow_by_its_name_line_or_its_file_name(self):
+        self.assertTrue(A.names_workflow(".github/workflows/ci.yml", "name: 'Main Pipeline'\non: push\n", "Main Pipeline"))
+        self.assertTrue(A.names_workflow(".github/workflows/tests.yml", "on: push\n", "tests.yml"))
+        self.assertFalse(A.names_workflow(".github/workflows/ci.yml", "name: Other\n", "Main Pipeline"))
+        self.assertFalse(A.names_workflow(".github/workflows/ci.yml", "", "Main Pipeline"))
+        self.assertFalse(A.names_workflow(".github/workflows/ci.yml", "jobs:\n  name: Main Pipeline\n", "Main Pipeline"))  # only a top-level name
+
+    def test_read_files_keeps_the_wanted_files_the_commit_holds_unless_huge(self):
+        want = [("a", False), (None, True), ("b", True), ("big", False), ("empty", False)]
+        bodies = {"a": "A", "big": "x" * 400_000, "empty": "", "other": "O"}
+        self.assertEqual(A.read_files(want, bodies), [("a", "A", False)])
+
+
 if __name__ == "__main__":
     unittest.main()
