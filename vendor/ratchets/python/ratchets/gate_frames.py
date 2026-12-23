@@ -8,7 +8,7 @@ import re
 from typing import Mapping, Sequence, Tuple
 
 from ratchets import baseline_ratchet, config, design_check, file_quality, frame_text, js_quality, jvm_gate, py_quality
-from ratchets import py_types, quality_languages, shell_gate
+from ratchets import concept_gate, py_types, quality_languages, shell_gate
 
 # what a gate's `spec_for` may put in each `@NAME@` part of its hint, as patterns
 FILLERS: Mapping[str, Sequence[str]] = {
@@ -24,8 +24,8 @@ def frame_of(spec: baseline_ratchet.Spec, *hints: str) -> frame_text.Frame:
 
 
 def frames() -> Tuple[frame_text.Frame, ...]:
-    """Every gate's frame: the design rules, Python quality (its strict hint too), types, shell, each file-level language,
-    JS/TS quality and both JVM measures."""
+    """Every gate's frame: the design rules, Python quality (its strict hint too), types, shell, concept duplication, each
+    file-level language, JS/TS quality and both JVM measures."""
     registry = config.Config()
     language = quality_languages.language_row
     return (
@@ -33,6 +33,7 @@ def frames() -> Tuple[frame_text.Frame, ...]:
         frame_of(py_quality.spec_for(registry), py_quality.HINT, py_quality.STRICT_HINT),
         frame_of(py_types.spec_for(registry), py_types.HINT),
         frame_of(shell_gate.spec_for(registry), shell_gate.HINT),
+        frame_of(concept_gate.spec_for(registry, lambda: concept_gate.V0390_LANGUAGES), concept_gate.HINT),
         *(frame_of(file_quality.spec_for(registry, language(name, "")), file_quality.HINT) for name in quality_languages.FILE_LANGUAGES),
         frame_of(js_quality.spec_for(registry, language("js", ""), ()), js_quality.HINT),
         *(frame_of(jvm_gate.spec_for(registry, name, title, ()), jvm_gate.HINT) for name, title in jvm_gate.MEASURES),

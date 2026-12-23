@@ -98,6 +98,12 @@ SETTINGS: Dict[str, str] = {
     "jvm-coupling-rows": "target/self/coupling-rows.tsv",  # the coupling rows `sbt measureSelf` wrote (jvm_gate)
     "jvm-coupling-baseline": "quality/baselines/jvm-coupling.tsv",  # the JVM coupling gate's frozen rows
     "jvm-coupling-exceptions": "",               # the JVM coupling gate's exemptions table (overlap.py: a key both it and the baseline hold is refused, the baseline never takes one): none by default
+    "concept-baseline": "",                      # the concept duplication gate's frozen rows (concept_gate): none = the gate is off (opt-in)
+    "concept-exceptions": "",                    # the concept gate's exception table (dated rows keep a set of files on purpose): none by default
+    "concept-languages": "py",                   # space-separated languages the concept gate reads: py js scala
+    "concept-js-roots": "",                      # space-separated path prefixes of the tracked JS/TS/Svelte the concept gate reads (js)
+    "concept-scala-units": "target/self/concept-units.json",  # the units ratchets.quality.ConceptUnits wrote over the production Scala (scala)
+    "concept-skip": r"(^|/)(tests?|__tests__|fixtures?|node_modules|dist|build|vendor|\.yarn)/|(^|/)test[-_][^/]*$|_test\.py$|\.(test|spec)\.[cm]?[jt]sx?$|\.d\.ts$|\.min\.js$",  # a regex over a path: a match is not read
     "lizard-version": "",                        # the one lizard version the swift and kotlin measures run under (empty: any)
 }
 DESIGN_LANGUAGES = ("scala", "py", "js", "swift", "kotlin")
