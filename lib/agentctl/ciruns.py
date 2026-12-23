@@ -26,6 +26,7 @@ def workflow_newest_main_runs(o_r: str, wfile: str, runs: RunsReader, fresh_for:
     """The newest 30 runs on main of workflow file wfile, read at most every `fresh_for` s; a read that raises `catch`
     is said once as "<label>: could not list <file>" and answers what was last listed ([] when nothing was)."""
     try:
+        # listing: the workflow's own newest 30; a run it left out is unseen here (each caller says what that decides)
         return runs.main_runs(o_r, wfile, 30, fresh_for=fresh_for)
     except catch as e:
         print_error(f"{label}: could not list {wfile} ({str(e)[:120]})")
