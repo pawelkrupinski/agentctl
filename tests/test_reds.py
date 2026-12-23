@@ -9,7 +9,7 @@ made structural and tested here:
   - every state self-clears through the same observation that opened it.
 Plus the audit items: #7 (every workflow's newest decided run), #8 (stuck undecided runs are reds), #15 (the author
 from the change item, never an inherited environment)."""
-import json, os, signal, subprocess, sys, time, types, unittest
+import contextlib, io, json, os, signal, subprocess, sys, time, types, unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -1908,6 +1908,31 @@ class BackgroundSessionTest(RedsBase):
             A.bg_transcript = saved
         self.assertEqual(seen, [(None, "sess-1")])  # the lease took it while the record still named nothing
         self.assertEqual((A.read_record(path)["session"], leases.meta_due), ("sess-1", False))
+
+    def test_each_release_ask_logs_the_time_of_that_ask(self):
+        # a store that never answers is asked again a poll apart: each "could not release" line carries ITS ask's time,
+        # not the first ask's (the clock was read once before the loop)
+        path = os.path.join(self.tmp.name, "fixer.json")
+        A.write_json(path, {"run": 21, "workflow": "Main", "worktree": self.tmp.name, "log": "l", "kind": "test"})
+        now = [1_000_000.0]
+
+        class Dark:
+            def clock(dark):
+                return now[0]
+
+            def release(dark, *args, **kwargs):
+                raise A.StoreUnavailable("down")
+
+        def sleep(seconds):
+            now[0] += 60
+
+        leases = A.FixerLeases(Dark(), A.FixerRecord(path), {}, sleep, A.epoch_now)
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            leases._release(("n", 1, "s"), "v", ["t"])
+        stamps = [line.split()[0] for line in buf.getvalue().splitlines() if "could not release" in line]
+        self.assertEqual(len(stamps), A.RED_RELEASE_ASKS)
+        self.assertEqual(len(set(stamps)), A.RED_RELEASE_ASKS, stamps)
 
     def test_the_verdict_is_the_sessions_final_answer_and_the_session_is_left_listed(self):
         os.environ["FAKE_CLAUDE_RESULT"] = "GAVE UP: cannot reproduce"

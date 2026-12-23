@@ -111,9 +111,9 @@ class FixerLeases:
 
     def _release(self, lease: Any, verdict: Any, tail: Any) -> None:
         """Release one lease with the verdict: a store that does not answer is asked again, a poll apart."""
-        now = self.st.clock()
         n_, e_, s_ = lease
         for left in range(RED_RELEASE_ASKS, 0, -1):
+            now = self.st.clock()  # per ask: the asks are a poll apart, each line says when ITS ask failed
             try:
                 self.st.release(n_, e_, s_, outcome=verdict_cut(verdict), notes="\n".join(tail[-8:]))
                 return
