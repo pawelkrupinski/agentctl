@@ -192,7 +192,6 @@ mixed	lib/agentctl/redfixcandidates.py:FixCandidates.verdicts	2026-12-23	IO loop
 mixed	lib/agentctl/redfixcandidates.py:FixCandidates.untrailered	2026-12-23	IO loop, no pure core: walks queued changes editing the red's own workflow file and links each through red_change_link without a trailer	4
 mixed	lib/agentctl/redfixcandidates.py:FixCandidates.queued_fix	2026-12-23	read, guard, effect chain: answers whether a queued entry is a fix of this red, using its landed time against the run that opened it	5
 mixed	lib/agentctl/redfixcandidates.py:FixCandidates.queued	2026-12-23	IO loop, no pure core: walks the queue's changes naming one of the red's runs, open or landed since it opened, newest first	5
-mixed	lib/agentctl/redfixcandidates.py:FixCandidates.landed_at	2026-12-23	time formatting: answers when a landed entry landed, from its commit time when the entry names none, parsing the stored stamp	4
 mixed	lib/agentctl/redfixcandidates.py:FixCandidates.landed	2026-12-23	IO loop, no pure core: walks the Fixes-Red commits landed on main since the red opened and keeps the ones reaching it, newest first	5
 mixed	lib/agentctl/redfixcandidates.py:FixCandidates.its_own	2026-12-23	leaf: keeps the named shas that reach this red's failing job through fix_reaches_red	6
 mixed	lib/agentctl/redfixbetween.py:run_workflows	2026-12-23	IO loop, no pure core: globs the cached run signature records and maps each known run number or id to its workflow	5
@@ -383,7 +382,7 @@ mixed	lib/agentctl/ownerclaim.py:owner_claim_heartbeat	2026-12-23	read, guard, e
 mixed	lib/agentctl/owner.py:owner_spawn	2026-12-23	read, guard, effect chain: starts or restarts the family's owner, keeping its worktree and notebook and handing over the taken leases	5
 mixed	lib/agentctl/owned.py:owner_records	2026-12-23	IO loop, no pure core: globs the owner record files and adds alive from whether each lock is held and its path	3
 mixed	lib/agentctl/owned.py:Owned.release	2026-12-23	read, guard, effect chain: releases the lock, restores the old signal handlers and unlinks the record unless it is kept	3
-mixed	lib/agentctl/owned.py:Owned.acquire	2026-12-23	read, guard, effect chain: tries the file lock, reads the previous record, installs signal handlers and writes its own record with pid and time	5
+mixed	lib/agentctl/owned.py:Owned.acquire	2026-12-23	read, guard, effect chain: tries the file lock, reads the previous record, installs signal handlers and writes its own record with pid and time	4
 mixed	lib/agentctl/overlapcheck.py:tell_conflict	2026-12-23	read, guard, effect chain: tells the change's author once of its conflict with an older change on its item, the entry and the log	4
 mixed	lib/agentctl/overlapcheck.py:pair_resolvable	2026-12-23	IO loop, no pure core: checks each conflicting file of two changes' heads in git and keeps those the backlog batch's assembly resolves	10
 mixed	lib/agentctl/overlapcheck.py:overlap_of	2026-12-23	read, guard, effect chain: answers per pair the files both change, those they conflict in and those the batch resolves, via held_and_conflicting	5
