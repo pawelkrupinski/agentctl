@@ -4,7 +4,7 @@
 import argparse
 import os
 import sys
-from typing import Any, Iterable
+from typing import Any, Callable, Iterable
 import re
 from agentctl.queueknobs import knob_max_foreign
 from agentctl.fixerknobs import knob_allow
@@ -177,22 +177,22 @@ def coherent_edit(repo: str, mb: str, head: str, path: str, commit: str, files: 
     return any(undone_in_other_file(repo, mb, head, q, commit, gone) for q in theirs if q not in skip and q in pushed)
 
 
-def baseline_paths(repo: str, head: str) -> set[str]:
-    """The ratchet baselines head's registry (`ratchets.tsv`, the file the ratchet gates read) names: its
-    `setting <name>-baseline <path>` rows. No registry at head = no baseline."""
-    registry = git(repo, "show", f"{head}:ratchets.tsv", check=False).stdout
+def registry_text(repo: str, head: str) -> str:
+    """head's ratchet registry (`ratchets.tsv`, the file the ratchet gates read); empty when head has none."""
+    return git(repo, "show", f"{head}:ratchets.tsv", check=False).stdout
+
+
+def baseline_paths(registry: str) -> set[str]:
+    """The ratchet baselines the registry names: its `setting <name>-baseline <path>` rows."""
     rows = [ln.split("\t") for ln in registry.splitlines() if ln and not ln.startswith("#")]
     return {r[2] for r in rows if len(r) >= 3 and r[0] == "setting" and r[1].endswith("-baseline")}
 
 
-def only_baseline_rows_removed(repo: str, mb: str, head: str, path: str, baselines: set[str]) -> bool:
-    """True when `path` is a ratchet baseline the push only takes rows out of: baseline rows only fall (a fall is the
-    ratchet working), so returning to an older version by losing rows undoes nobody. Adding a row back is a rise."""
-    if path not in baselines:
-        return False
-    added = [ln for ln in git(repo, "diff", "--no-renames", "-U0", mb, head, "--", path).splitlines()
-             if ln.startswith("+") and not ln.startswith("+++")]
-    return not added
+def baseline_falls(reverts: list[Any], baselines: set[str], rows_added: Callable[[str], Any]) -> set[str]:
+    """The reverted paths that are ratchet baselines the push only takes rows out of (`rows_added(path)` is empty):
+    baseline rows only fall (a fall is the ratchet working), so returning to an older version by losing rows undoes
+    nobody. Adding a row back is a rise."""
+    return {p for p, _c in reverts if p in baselines and not rows_added(p)}
 
 
 def allowed(path: str, globs: Iterable[str]):
@@ -241,9 +241,8 @@ def foreign_reverts_of(repo: str, base: str, mb: str, head: str, files: Any, all
     exempt = reverted_commits(repo, mb, head) | renamed_away(repo, mb, head)
     reverts = [(p, c) for p, c in foreign_reverts(repo, base, head, files) if p not in exempt]
     reverts = [(p, c) for p, c in reverts if not coherent_edit(repo, mb, head, p, c, files, reverts)]
-    baselines = baseline_paths(repo, head)
-    reverts = [(p, c) for p, c in reverts if not only_baseline_rows_removed(repo, mb, head, p, baselines)]
-    return [(p, c) for p, c in reverts if not (allow and allowed(p, allow))]
+    falls = baseline_falls(reverts, baseline_paths(registry_text(repo, head)), lambda p: diff_lines(repo, mb, head, p)[1])
+    return [(p, c) for p, c in reverts if p not in falls and not (allow and allowed(p, allow))]
 
 
 def check_range(repo: str, base: str, head: str, allow: list[str], max_foreign: int):
