@@ -137,6 +137,32 @@ class DriftKeyTest(unittest.TestCase):
                          (None, "      (no flipped listing named in takes (uk)'s log: keyed by its first error line)"))
 
 
+class JobLogDecisionsTest(unittest.TestCase):
+    """The pure decisions drift_key, job_log_lines and failed_jobs_log read through, with no gh behind them."""
+
+    def test_a_drift_log_is_keyed_by_its_listings_or_says_it_names_none(self):
+        log = "takes\tStep\t## uk flips: 1\ntakes\tStep\t      Odeon | Some Film: none [seed 1]\n"
+        self.assertEqual(A.drift_key_of_log(log, "takes (uk)"), ("flips: uk:odeon|some film: none", None))
+        self.assertEqual(A.drift_key_of_log("nothing\n", "takes (uk)"),
+                         (None, "      (no flipped listing named in takes (uk)'s log: keyed by its first error line)"))
+
+    def test_a_whole_log_gives_its_annotations_first_else_its_relevant_lines(self):
+        annotated = "a\n::error title=Boom::it broke\nb\n"
+        self.assertEqual(A.whole_log_lines(annotated, "j", 5), (["::error title=Boom::it broke"], True))
+        lines, was_annotated = A.whole_log_lines("a\nb\n", "j", 5)
+        self.assertFalse(was_annotated)
+        self.assertIsInstance(lines, list)
+        self.assertEqual(A.whole_log_lines("", "j", 5)[1], False)
+
+    def test_each_failed_job_takes_its_name_s_lines_once_and_the_rest_are_unmatched(self):
+        by_job = {"a": ["a1"], "b": ["b1"], "c": ["c1", "c2"]}
+        jobs = [{"name": "a"}, {"name": "a"}, {"name": "b"}, {}]
+        per_job, rest = A.lines_per_failed_job(jobs, by_job)
+        self.assertEqual([(j.get("name"), lines) for j, lines in per_job], [("a", ["a1"]), ("a", []), ("b", ["b1"]), (None, [])])
+        self.assertEqual(rest, ["c1", "c2"])
+        self.assertEqual(by_job, {"a": ["a1"], "b": ["b1"], "c": ["c1", "c2"]}, "the caller's map is left as it was")
+
+
 class JobSliceTest(unittest.TestCase):
     def test_the_failed_steps_window_of_the_rest_log_is_cut_out_as_gh_prints_it(self):
         Gh(self, done(0, rest_text(("07:00:01", "setup line"), ("07:01:30", "boom"), ("07:04:59", "last"))))

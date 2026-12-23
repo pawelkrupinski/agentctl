@@ -7,7 +7,9 @@ from agentctl.classify import (
     UNKNOWN_LOG, WEAK, JobVerdict, RUNNER_LOST_LOG, classify_job, log_verdict_version)
 from agentctl.joblog import (
     ANNOTATION, DRIFT_LINE, FLIP_HEADER, FLIP_KEY_MAX, FLIP_ROW, FLIP_TAKES, choose_job_lines, drift_key,
-    failed_jobs_log, flip_key_line, flip_listings, job_log_lines, relevant_lines, step_window_lines)
+    failed_jobs_log, flip_key_line, flip_listings, job_log_lines, relevant_lines, step_window_lines,
+    drift_key_of_log, is_drift_job, whole_log_lines, report_job_lines, lines_per_failed_job,
+    annotation_lines)
 from agentctl.ciwhy import VERDICT_COMPLETE_JOB, job_is_phantom, job_is_verdict_report, jobs_no_verdict
 from agentctl.runexplain import run_failed_attempt, run_failed_jobs
 
@@ -21,7 +23,11 @@ def verdict_rules() -> list[str]:
             inspect.getsource(job_is_phantom), SETUP_STEP.pattern, INFRA_LOG.pattern, UNKNOWN_LOG.pattern,
             KEY_REFUSED_LOG.pattern, STEP_TIMED_OUT, inspect.getsource(relevant_lines), inspect.getsource(job_log_lines),
             inspect.getsource(choose_job_lines), inspect.getsource(flip_listings),
-            inspect.getsource(flip_key_line), inspect.getsource(drift_key), DRIFT_LINE.pattern, FLIP_HEADER.pattern,
+            inspect.getsource(flip_key_line), inspect.getsource(drift_key), inspect.getsource(is_drift_job),
+            inspect.getsource(drift_key_of_log),
+            inspect.getsource(whole_log_lines), inspect.getsource(report_job_lines),
+            inspect.getsource(annotation_lines),
+            inspect.getsource(lines_per_failed_job), DRIFT_LINE.pattern, FLIP_HEADER.pattern,
             FLIP_ROW.pattern, FLIP_TAKES.pattern, str(FLIP_KEY_MAX), STRONG.pattern, WEAK.pattern, NOISE.pattern,
             ANNOTATION.pattern, NOT_A_FAILURE.pattern, CREDENTIAL_STEP.pattern, RUNNER_FAILED.pattern,
             inspect.getsource(failed_jobs_log), inspect.getsource(step_window_lines), inspect.getsource(run_failed_jobs),

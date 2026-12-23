@@ -6,18 +6,20 @@ import datetime as dt
 import json
 import urllib.request
 from typing import Any, Optional
+import re
 from agentctl.storeknobs import knob_githubstatus_url
 from agentctl.core import print_error
 from agentctl.workflows import STEP_TIMED_OUT, workflow_jobs
-from agentctl.classify import CAPACITY_KIND, RUNNER_LOST_KIND, RUNNER_LOST_LOG, SETUP_STEP, classify_job, job_log_verdict
+from agentctl.classify import (
+    CAPACITY_KIND, RUNNER_LOST_KIND, RUNNER_LOST_LOG, SETUP_STEP, classify_job, job_log_verdict)
 from agentctl.runqueue import queue_full
 from agentctl.paths import tilde
+from agentctl.forgeapi import GH_CLI
 from agentctl.forge import RED_CONCLUSIONS, gh_json, runner_queue
 from agentctl.joblog import (
-    MAX_JOB_LOG_FETCHES, choose_job_lines, drift_key, failed_jobs_log, failed_steps, hook_lines, job_annotations, job_log_lines,
-    log_entries, raw_tails, relevant_lines)
+    MAX_JOB_LOG_FETCHES, choose_job_lines, drift_key, failed_jobs_log, failed_steps, job_annotations,
+    job_log_lines, log_entries, raw_tails, read_job_log, relevant_lines)
 from agentctl.ciwhy import commit_line, job_is_verdict_report, jobs_no_verdict, timed_out_jobs
-from agentctl.forgeapi import GH_CLI
 
 
 RUN_VIEW_FIELDS = "jobs,headSha,url,number,status,conclusion,workflowName,workflowDatabaseId,attempt,createdAt,updatedAt"
@@ -373,3 +375,25 @@ class RunExplanation:
             return ("NO RUNNER (GitHub's hosted pool never gave the job a runner, no step ran: nothing was tested, no red, no "
                     "fixer -- the red tick reruns the job once, runnercapacity.py)")
         return f"INFRA-SHAPED ({rerun})" if self.kinds else "no failed job listed"
+
+
+HOOK_BLOCK = re.compile(r"blocked by:|pre-push\S* .*FAILED|\u2717|\u2716|^\s*(FAIL\b|\u2500\u2500 FAIL)|\bexpected:|\bactual:")
+
+
+def hook_lines(o_r: str, run_id: int | str, job: dict[str, Any] | str, tail: int) -> list[str]:
+    """A precommit-check run's own verdict: the hook's `blocked by:` line and the failing checks' lines (its `FAIL`
+    headers, `✗` rows, expected/actual), not the last lines of a passing subtest further down the log."""
+    jid = job.get("databaseId") if isinstance(job, dict) else None  # a name alone has no log to read
+    if not jid:
+        return []
+    log, _error = read_job_log(o_r, run_id, jid)
+    return hook_verdict_lines(log, tail) if log else []
+
+
+def hook_verdict_lines(log: str, tail: int) -> list[str]:
+    """The hook's verdict lines of a precommit-check log (none when it holds no `blocked by:` or `pre-push ... FAILED`)."""
+    clean = [l for _job, l in log_entries(log)]
+    if not any("blocked by:" in l or re.search(r"pre-push\S* .*FAILED", l) for l in clean):
+        return []
+    hits = [l[:300] for l in clean if HOOK_BLOCK.search(l)]
+    return hits[:tail * 4]

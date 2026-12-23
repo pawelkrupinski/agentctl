@@ -7,9 +7,11 @@ from agentctl.procrunner import process_runner
 from agentctl.ports import Job
 from agentctl.timefmt import iso_epoch
 from agentctl.workflows import STEP_TIMED_OUT
-from agentctl.classify import ANSI, LOG_TS, NOISE, NOT_A_FAILURE, RUNNER_LOST_LOG, RUNNER_LOST_MARK, STRONG, WEAK
-from agentctl.forge import forge_argv, gh_json
+from agentctl.classify import ANSI, LOG_TS, NOISE, NOT_A_FAILURE, STRONG, WEAK
+from agentctl.forge import forge_argv
 from agentctl.forgeapi import forge_env
+from agentctl.classify import RUNNER_LOST_LOG, RUNNER_LOST_MARK
+from agentctl.forge import gh_json
 
 
 # A STEP'S SCRIPT IS NO OUTPUT (2026-11-04): the runner echoes each `run:` step's script (cyan bold, `36;1m`) inside a
@@ -166,15 +168,25 @@ def failure_line(returncode: int, *streams: str) -> str:
 def drift_key(o_r: str, job: Job, first_line: str | None):
     """(key line, note) of a failed takes-drift job: the flipped listings' key line, or (None, why) when the job is no
     drift row, or its log was not read ("LOG UNREADABLE": never cached, read again) or names no listing (fallback)."""
-    if not (job.get("databaseId") and first_line and DRIFT_LINE.search(first_line)):
+    if not is_drift_job(job, first_line):
         return None, None
     try:
-        found = flip_listings(fetch_job_log_api(o_r, job["databaseId"]))
+        log = fetch_job_log_api(o_r, job["databaseId"])
     except Exception as e:
         return None, (f"      (LOG UNREADABLE: {job['name']}'s flipped listings: {str(e)[:160]}; keyed by its seed line "
                       "like any drift row until they are read, read again next time)")
+    return drift_key_of_log(log, job["name"])
+
+
+def is_drift_job(job: Job, first_line: str | None) -> bool:
+    return bool(job.get("databaseId") and first_line and DRIFT_LINE.search(first_line))  # an id to read, a drift first line
+
+
+def drift_key_of_log(log: str, job_name: str):
+    """(key line, note) of a drift job's whole log: the flipped listings' key line, or (None, why) when it names none."""
+    found = flip_listings(log)
     if not found:
-        return None, f"      (no flipped listing named in {job['name']}'s log: keyed by its first error line)"
+        return None, f"      (no flipped listing named in {job_name}'s log: keyed by its first error line)"
     return flip_key_line(found), None
 
 
@@ -322,13 +334,19 @@ def failed_jobs_log(o_r: str, run_id: int | str, jobs: list[Job], attempt: int |
     none) read through REST instead (above). notes, a list: each job's shortfall is appended."""
     by_job, gh_err = _failed_log_by_job(o_r, run_id, attempt)
     log = _FailedLog(o_r, notes, gh_err is None)
-    for j in jobs:
-        log.add(j, by_job.pop(j.get("name", ""), []))
-    for rest in by_job.values():
-        log.out += rest
+    per_job, unmatched = lines_per_failed_job(jobs, by_job)
+    for j, mine in per_job:
+        log.add(j, mine)
+    log.out += unmatched
     if not log.read_any and gh_err is not None:
         raise gh_err
     return "\n".join(log.out) + ("\n" if log.out else "")
+
+
+def lines_per_failed_job(jobs: list[Job], by_job: dict[str, list[str]]):
+    """([(job, gh's lines of it)], the lines of no job in `jobs`): a name's lines go to its first job only."""
+    rest = dict(by_job)
+    return [(j, rest.pop(j.get("name", ""), [])) for j in jobs], [line for lines in rest.values() for line in lines]
 
 
 def fetch_job_log(o_r: str, run_id: int | str, job_id: int | str):
@@ -343,7 +361,7 @@ ANNOTATION = re.compile(r"::error\b[^:]*::")
 MAX_JOB_LOG_FETCHES = 5
 
 
-def _annotation_lines(clean: Any, tail: Any) -> Any:
+def annotation_lines(clean: Any, tail: Any) -> Any:
     """A job log's `::error` annotations (its step timeout first), at most `tail`; None when it has none."""
     notes = [l[:300] for l in clean if ANNOTATION.search(l)]
     timed = [l[:300] for l in clean if STEP_TIMED_OUT in l]  # past the failed step's slice, in the reap step's
@@ -356,24 +374,39 @@ def job_log_lines(o_r: str, run_id: int | str, job: Job | str, tail: int, unread
     """Relevant lines from a job's WHOLE log. The per-step slices (what --log-failed prints) are shifted by a
     few lines from the stored log, so a failed step's slice can hold only its neighbours' checkout/cache lines while
     its `::error` annotation and output sit just past it (run 1988, takes (united-kingdom)). `::error` annotations
-    first, else the strong/weak markers. `unread`, a list: a failed read's error is appended to it. `annotated`, a
-    list: True is appended when the lines are the job's annotations (or its step timeout), False otherwise."""
+    first, else the strong/weak markers. `unread` hears a failed read's error, `annotated` whether the lines are annotations."""
     if not isinstance(job, dict) or not (jid := job.get("databaseId")):
         return []
-    try:
-        log = fetch_job_log(o_r, run_id, jid)
-    except Exception as e:
+    log, error = read_job_log(o_r, run_id, jid)
+    return report_job_lines(log, error, job.get("name", "?"), tail, unread, annotated)
+
+
+def report_job_lines(log: str | None, error: str | None, name: str, tail: int, unread: list[str] | None, annotated: list[bool] | None) -> list[str]:
+    """A read job log's lines (a read `error` goes to `unread`); `annotated` hears whether they are annotations."""
+    if error is not None:
         if unread is not None:
-            unread.append(str(e))
+            unread.append(error)
         return []
-    clean = [l for _job, l in log_entries(log)]
-    lines = _annotation_lines(clean, tail)
+    lines, was_annotated = whole_log_lines(log, name, tail)
     if annotated is not None:
-        annotated.append(lines is not None)
+        annotated.append(was_annotated)
+    return lines
+
+
+def read_job_log(o_r: str, run_id: int | str, job_id: int | str) -> tuple[str | None, str | None]:  # (log, None) or (None, why)
+    try:
+        return fetch_job_log(o_r, run_id, job_id), None
+    except Exception as e:
+        return None, str(e)
+
+
+def whole_log_lines(log: str | None, name: str, tail: int) -> tuple[list[str], bool]:
+    """(relevant lines, whether they are the log's annotations or step timeout) of a job's whole log."""
+    clean = [l for _job, l in log_entries(log)]
+    lines = annotation_lines(clean, tail)
     if lines is not None:
-        return lines
-    name = job.get("name", "?")
-    return relevant_lines("\n".join(f"{name}\t-\t{l}" for l in clean), tail).get(name, [])
+        return lines, True
+    return relevant_lines("\n".join(f"{name}\t-\t{l}" for l in clean), tail).get(name, []), False
 
 
 def choose_job_lines(slice_lines: list[str], slice_strong: bool, whole: list[str], whole_annotated: bool):
@@ -388,36 +421,6 @@ def choose_job_lines(slice_lines: list[str], slice_strong: bool, whole: list[str
     if whole_annotated and whole:
         return whole
     return slice_lines or whole
-
-
-HOOK_BLOCK = re.compile(r"blocked by:|pre-push\S* .*FAILED|\u2717|\u2716|^\s*(FAIL\b|\u2500\u2500 FAIL)|\bexpected:|\bactual:")
-
-
-def fetch_job_log_quietly(o_r: str, run_id: int | str, job_id: int | str) -> str | None:
-    """fetch_job_log, None when it could not be read."""
-    try:
-        return fetch_job_log(o_r, run_id, job_id)
-    except Exception:
-        return None
-
-
-def hook_lines(o_r: str, run_id: int | str, job: Job | str, tail: int) -> list[str]:
-    """A precommit-check run's own verdict: the hook's `blocked by:` line and the failing checks' lines (its `FAIL`
-    headers, `✗` rows, expected/actual), not the last lines of a passing subtest further down the log."""
-    jid = job.get("databaseId") if isinstance(job, dict) else None  # a name alone has no log to read
-    if not jid:
-        return []
-    log = fetch_job_log_quietly(o_r, run_id, jid)
-    return hook_verdict_lines(log, tail) if log else []
-
-
-def hook_verdict_lines(log: str, tail: int) -> list[str]:
-    """The hook's verdict lines of a precommit-check log (none when it holds no `blocked by:` or `pre-push ... FAILED`)."""
-    clean = [l for _job, l in log_entries(log)]
-    if not any("blocked by:" in l or re.search(r"pre-push\S* .*FAILED", l) for l in clean):
-        return []
-    hits = [l[:300] for l in clean if HOOK_BLOCK.search(l)]
-    return hits[:tail * 4]
 
 
 def _job_lines(o_r: Any, run_id: Any, jd: Any, per: Any, tail: Any, may_fetch: Any) -> Any:
