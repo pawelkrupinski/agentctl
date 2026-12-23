@@ -38,7 +38,7 @@ def lander_spawn(store: ItemStore, o_r: str, repo: str, off: dict[str, Any], too
     it_id = off["item"].split(":", 1)[1]
     g = blame_culprit(b)
     who, _why = blame_decision(b)
-    rv = b.get("revert") or blame_revert(o_r, repo, u, b)
+    rv = b.get("revert") or blame_revert(o_r, repo, u, b, store.clock())
     b["revert"] = rv
     line = _revert_line(pic, g, who, rv, u)
     _announce_revert(store, off, took, u, line, bool(rv.get("ok")) and who != "owner", inbox=inbox)
@@ -82,7 +82,7 @@ def reland_disproven(store: ItemStore, o_r: str, repo: str, off: dict[str, Any],
         return b
     if it_ and not _claim_reland(store, it_, b):
         return b
-    rl = blame_reland(o_r, repo, pic, b)
+    rl = blame_reland(o_r, repo, pic, b, store.clock())
     if it_:
         _record_reland(store, it_, b, rl)
     line = f"RED RELAND: {red_what(pic)}: blame DISPROVEN: {rl['msg']}"

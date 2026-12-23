@@ -3,7 +3,7 @@
 
 import os
 from typing import Any, NamedTuple, Optional
-from agentctl.timefmt import ts
+from agentctl.timefmt import iso_at
 from agentctl.statemachines import change_event
 from agentctl.queueslots import release_checker_lease, set_change
 from agentctl.waitingcancel import cancel_entry_remote, cancel_text, stop_checker
@@ -48,7 +48,7 @@ def cancel_entry(st: Any, d: str, e: dict[str, Any], by: str, why: Optional[str]
     lease released, and the `change-cancelled` record to its lander."""
     line = cancel_text(e["id"], by, why)
     set_change(st, d, e, "cancelled", cause="agent", event=change_event(e, line, code=0, record="change-cancelled"),
-               why=f"cancelled by {by} through `agentctl land cancel`" + (f": {why}" if why else ""), decided=ts())
+               why=f"cancelled by {by} through `agentctl land cancel`" + (f": {why}" if why else ""), decided=iso_at(st.clock()))
     cancel_entry_remote(st, e, "its queue entry was cancelled")
     stop_checker(e)
     release_checker_lease(st, e["id"])

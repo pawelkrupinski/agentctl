@@ -2,7 +2,7 @@
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
 from typing import Any
-from agentctl.timefmt import ts
+from agentctl.timefmt import iso_at
 from agentctl.paths import tilde
 from agentctl.lander import lander_name
 from agentctl.redrecord import red_what
@@ -14,7 +14,7 @@ def record_revived(store: Any, off: Any, b: Any, brief: dict[str, Any], wt: Any)
     it = store.item("red", off["item"].split(":", 1)[1])
     if it:
         store.update_item("red", it["id"], it["version"], {"blame": dict(
-            b, revived={"at": ts(), "how": brief["mode"], "worktree": wt})})
+            b, revived={"at": iso_at(store.clock()), "how": brief["mode"], "worktree": wt})})
 
 
 def announce_revived(inbox: InboxSink, u: Any, lander: Any, brief: dict[str, Any], wt: Any) -> str:

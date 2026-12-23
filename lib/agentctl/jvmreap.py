@@ -187,10 +187,10 @@ def sbt_stuck_reasons(pid: int, cwd: str, cpu: float, clients: dict[str, Any], s
     return reasons + _no_cpu_reasons(idle_min, cwd, clients, ppid, kept, swap_free_mb, limits)
 
 
-def thread_dump(pid: int, cwd: str) -> str:
+def thread_dump(pid: int, cwd: str, now: float) -> str:
     d = state_root("sbt-dumps")
     os.makedirs(d, exist_ok=True)
-    path = os.path.join(d, f"{pid}-{stamp('file')}.txt")
+    path = os.path.join(d, f"{pid}-{stamp('file', now)}.txt")
     try:
         r = process_runner().run(["jcmd", str(pid), "Thread.print"], capture_output=True, text=True, timeout=60)
         with open(path, "w") as f:
@@ -447,9 +447,9 @@ def term_grace() -> float:
     return float(jvm_knob("TERM_GRACE_SECONDS", 10))
 
 
-def _end_jvm(pid: int, rule: str, args: str, grace: float) -> str | None:
+def _end_jvm(pid: int, rule: str, args: str, grace: float, now: float) -> str | None:
     """SIGTERM (after a thread dump for an sbt server), SIGKILL after `grace` s; the line saying how, None if it was gone."""
-    dump = f"; thread dump {thread_dump(pid, '')}" if "sbt-launch" in args or "xsbt.boot" in args else ""
+    dump = f"; thread dump {thread_dump(pid, '', now)}" if "sbt-launch" in args or "xsbt.boot" in args else ""
     how = end_process(pid, grace)
     return f"killed jvm pid {pid} ({how}) rule={rule}{dump}: {args[:150]}" if how else None
 
@@ -460,7 +460,7 @@ def _jvm_line(cand: tuple[Any, ...]) -> str:
     return f"jvm       pid={pid} ppid={ppid} rule={rule} age={int(age // 3600)}h{int(age % 3600 // 60)}m cpu={pct:.1f}%-of-a-core cmd=[{short}]"
 
 
-def jvm_reap(cands: list[tuple[Any, ...]], kill: bool, procs: Any, machine: MachineProbe) -> list[str]:
+def jvm_reap(cands: list[tuple[Any, ...]], kill: bool, procs: Any, machine: MachineProbe, now: float) -> list[str]:
     """List the candidates; with kill, end them under the guards (idle duplicate, alive, not this group, no agent's
     work), sbt servers after a thread dump, TERM then KILL. Returns the lines printed."""
     grace = term_grace()
@@ -476,7 +476,7 @@ def jvm_reap(cands: list[tuple[Any, ...]], kill: bool, procs: Any, machine: Mach
             print(f"skip jvm pid {pid} ({rule}): {why}")
             reap_log(f"skip jvm pid {pid} ({rule}): {why}")
             continue
-        line = _end_jvm(pid, rule, args, grace)
+        line = _end_jvm(pid, rule, args, grace, now)
         if line:
             print(line)
             reap_log(line)

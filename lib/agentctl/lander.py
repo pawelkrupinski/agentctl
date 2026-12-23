@@ -5,7 +5,7 @@ import os
 from typing import Any
 from agentctl.statemachines import ARCHIVE, MACHINES, StateSpec
 from agentctl.ids import stamp
-from agentctl.timefmt import ts
+from agentctl.timefmt import iso_at
 from agentctl.redknobs import knob_red_fixer
 from agentctl.core import branch_of, print_error, git
 from agentctl.onmain import patch_ids
@@ -23,13 +23,13 @@ MACHINES["lander"] = {
 }
 
 
-def lander_record(repo: str) -> dict[str, Any]:
+def lander_record(repo: str, now: float) -> dict[str, Any]:
     """Who runs this `agentctl land`: {session, agent, transcript, session_cwd, worktree, branch, cwd, host, at,
     claude_pid, repo}. Read from this process's own environment -- land runs in the lander's session -- never from a
     daemon's."""
     sid = claude_session_id()
     rec: dict[str, Any] = {"session": sid, "worktree": repo, "branch": branch_of(repo), "cwd": os.getcwd(), "host": os.uname().nodename,
-           "at": ts(), "claude_pid": claude_pid()}
+           "at": iso_at(now), "claude_pid": claude_pid()}
     try:
         rec["repo"] = slug(repo)
     except (Exception, SystemExit):
@@ -74,9 +74,10 @@ def lander_note_direct(store: ItemStore, repo: str, head: str, keys: list[dict[s
     """A direct land's record (`agentctl land` with no queue): a `lander` item, best effort -- a store that does not
     answer costs the record, never the landing."""
     try:
-        cid = f"direct-{stamp('entry')}-{os.path.basename(repo)}-{head[:10]}"
+        now = store.clock()
+        cid = f"direct-{stamp('entry', now)}-{os.path.basename(repo)}-{head[:10]}"
         with no_vault():
-            lander_put(store, cid, lander_record(repo), keys or [], landed_sha=head)
+            lander_put(store, cid, lander_record(repo, now), keys or [], landed_sha=head)
         return cid
     except (Exception, SystemExit) as e:
         print_error(f"lander: not recorded ({str(e)[:160]})")

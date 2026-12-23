@@ -2,7 +2,7 @@
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
 from agentctl.statemachines import ARCHIVE, IllegalTransition, MACHINES, StaleVersion, StateSpec, TerminalState, archived_ends
-from agentctl.timefmt import ts
+from agentctl.timefmt import iso_at
 from agentctl.core import git, remote
 from agentctl.agewords import fmt_age
 from agentctl.gitrepo import is_ancestor
@@ -160,7 +160,7 @@ def revert_open(st: ItemStore, c: dict[str, Any], rec: dict[str, Any] | None, re
 
 def revert_close(st: ItemStore, it: Item, how: str, by: str):
     try:
-        st.transition("revert", it["id"], "reworked", it["version"], data={"reworked_by": by, "how": how, "closed_at": ts()},
+        st.transition("revert", it["id"], "reworked", it["version"], data={"reworked_by": by, "how": how, "closed_at": iso_at(st.clock())},
                       event={"cause": "agent", "text": f"revert {it['id']}: reworked ({how})", "severity": "info"})
         return True
     except (StaleVersion, TerminalState, IllegalTransition):

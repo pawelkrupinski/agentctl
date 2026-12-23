@@ -2,7 +2,7 @@
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
 from typing import Any
-from agentctl.timefmt import ts
+from agentctl.timefmt import iso_at
 from agentctl.redknobs import knob_red_decided_revert_max
 from agentctl.agewords import fmt_age
 from agentctl.red import DECIDED_REVERT
@@ -23,5 +23,5 @@ def spawn_revert(store: Any, o_r: str, repo: str, off: dict[str, Any], took: dic
     it_id = off["item"].split(":", 1)[1]
     it = store.item("red", it_id)
     if it:
-        store.update_item("red", it_id, it["version"], {"reverted": {"at": ts(), "culprit": pic.get("culprit"), "ok": ok}})
+        store.update_item("red", it_id, it["version"], {"reverted": {"at": iso_at(store.clock()), "culprit": pic.get("culprit"), "ok": ok}})
     return ok, f"RED REVERT: {pic['workflow']} #{u['run'].get('number')}: {msg}"

@@ -3,7 +3,7 @@
 
 import os
 from typing import Any
-from agentctl.timefmt import ts
+from agentctl.timefmt import iso_at
 from agentctl.core import git, remote
 from agentctl.machine import MachineProbe
 from agentctl.waitingdir import ChangeRecords
@@ -34,5 +34,5 @@ def local_entry_checks(st: Any, repo: Any, d: Any, e: Any, tree: Any, base: Any,
     except GovTimeout as ex:  # an infra failure of the laptop, re-queued by the caller (INFRA_CHECK_FAILURE)
         return False, f"TIMEOUT 0s {ex}", "locally (never admitted)"
     with open(os.path.join(d, "checks.log"), "a") as f:
-        f.write(f"=== {ts()} {e['id']} {base[:10]}..{head[:10]} {mode} rc {rc}\n{out}\n")
+        f.write(f"=== {iso_at(clock.time())} {e['id']} {base[:10]}..{head[:10]} {mode} rc {rc}\n{out}\n")
     return (None if rc is None else rc == 0), out, f"locally, check tree {os.path.basename(tree)}"

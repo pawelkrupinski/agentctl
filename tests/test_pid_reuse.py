@@ -34,7 +34,7 @@ class PidReuseTest(unittest.TestCase):
         w.rec = {"log": "/x/y.log", "why": "w"}
         w.own = types.SimpleNamespace(name="n", epoch=1, secret="s", holder=None, triple=lambda: ("n", 1, "s"))
         w.held, w.wt, w.record = [], "/wt", types.SimpleNamespace(path="/x/record.json", save=lambda: None)
-        w.st = types.SimpleNamespace(get=lambda n: (_ for _ in ()).throw(A.StoreUnavailable("down")))
+        w.st = types.SimpleNamespace(clock=lambda: 1_000_000.0, get=lambda n: (_ for _ in ()).throw(A.StoreUnavailable("down")))
         w.register()
         self.assertEqual(w.meta["process_start"], A.process_start(os.getpid()))
 

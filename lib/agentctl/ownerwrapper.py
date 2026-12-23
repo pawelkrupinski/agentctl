@@ -31,7 +31,7 @@ class OwnerWrapper:
         self.leases = OwnerLeases(st, fam, hb, rec, me=me, wt=wt)
         self.end = OwnerTurnEnd(fam, self.turn, self.leases, cli=cli, wt=wt, now=st.clock, inbox=inbox)
         self.start = OwnerTurnStart(st, fam, self.turn, self.leases, cli=cli, env=env, wt=wt, now=st.clock)
-        self.down = OwnerWindDown(fam, self.turn, self.leases, self.end, me=me, wt=wt)
+        self.down = OwnerWindDown(fam, self.turn, self.leases, self.end, me=me, wt=wt, now=st.clock)
 
     def run(self) -> None:
         """The wrapper's life: the session it adopts, the passes until a stop, the wind-down."""

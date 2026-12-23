@@ -3,7 +3,7 @@
 
 import os
 from typing import Any
-from agentctl.timefmt import ts
+from agentctl.timefmt import iso_at
 from agentctl.core import host_role
 from agentctl.procs import safe_cwd
 from agentctl.waitingdir import ChangeRecords, drop_entry, waiting_state
@@ -14,7 +14,7 @@ from agentctl.ports import InboxSink, LeaseSet
 
 def _migrate_landed(st: Any, d: Any, e: Any, via: Any, now: float) -> str:
     """Entry e's commits are on main (via): it is LANDED, here and in the store. The line saying so."""
-    e.update(status="landed", landed_sha=via, decided=ts(), why="its commits are on main (by content)")
+    e.update(status="landed", landed_sha=via, decided=iso_at(now), why="its commits are on main (by content)")
     ChangeRecords(None, d, clock=lambda: now).save(e)  # the laptop's outbox
     close_item_landed(st, e["id"], "its commits are on main (by content)", via)
     return f"{e['id']}: its commits are on main (by content): landed"

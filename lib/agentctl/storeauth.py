@@ -4,7 +4,7 @@
 import os
 import re
 from typing import TypedDict
-from agentctl.timefmt import ts
+from agentctl.timefmt import iso_at
 from agentctl.statefile import load_record, write_json
 from agentctl.storeknobs import knob_store_secret
 
@@ -76,7 +76,7 @@ def store_tokens_save(reg: dict[str, StoreTokenRecord]) -> None:
     write_json(store_tokens_path(), reg, mode=0o600, sort_keys=True)
 
 
-def store_token_issue(user: str, name: str = "") -> tuple[str, str]:
+def store_token_issue(user: str, name: str, now: float) -> tuple[str, str]:
     if not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", user or ""):
         raise SystemExit(f"agentctl store token: {user!r} is not a user name (letters, digits, _ and -)")
     secret = store_secret(create=True)
@@ -84,16 +84,16 @@ def store_token_issue(user: str, name: str = "") -> tuple[str, str]:
     import secrets as _secrets
     tid = _secrets.token_hex(6)
     reg = store_tokens_load()
-    reg[tid] = {"user": user, "name": name or "", "issued": ts()}
+    reg[tid] = {"user": user, "name": name or "", "issued": iso_at(now)}
     store_tokens_save(reg)
     return tid, f"ast.{tid}.{user}.{store_token_mac(secret, tid, user)}"
 
 
-def store_token_revoke(tid: str) -> StoreTokenRecord:
+def store_token_revoke(tid: str, now: float) -> StoreTokenRecord:
     reg = store_tokens_load()
     if tid not in reg:
         raise SystemExit(f"agentctl store token: no token {tid}")
-    reg[tid]["revoked"] = ts()
+    reg[tid]["revoked"] = iso_at(now)
     store_tokens_save(reg)
     return reg[tid]
 

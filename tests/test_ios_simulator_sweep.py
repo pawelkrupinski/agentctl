@@ -90,7 +90,7 @@ class IosSimulatorSweepTest(unittest.TestCase):
         calls = []
         saved = {k: getattr(A, k) for k in ("cmd_orphans", "orphan_duty", "write_beat", "cmd_sweep", "expire_cache",
                                             "ios_simulator_sweep")}
-        A.cmd_orphans = lambda a, machine: 0
+        A.cmd_orphans = lambda a, machine, now: 0
         A.orphan_duty = lambda store, dry_run=False, inbox=None: []
         A.write_beat = lambda name: None
         A.cmd_sweep = lambda a, st, machine, looks, runs: 0

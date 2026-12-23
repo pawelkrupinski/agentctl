@@ -4,7 +4,7 @@
 import os
 from typing import Any
 from agentctl.statemachines import change_event
-from agentctl.timefmt import ts
+from agentctl.timefmt import iso_at
 from agentctl.core import remote
 from agentctl.waitingdir import wlog
 from agentctl.queueslots import set_change
@@ -36,6 +36,6 @@ def queue_join(st: ItemStore, repo: str, d: str, e: dict[str, Any], tree: str, h
     e.update(tip=head, commits=commits, fixes=sorted(fixes_of(repo, commits, st, runs=runs, inbox=inbox)))
     line = note_waiting(st, d, os.path.join(d, f"check-{e['id']}"), head, e["id"]) + (f": {why}" if why else "")
     # policy: red-gate
-    set_change(st, d, e, "waiting", cause="gate-red", event=change_event(e, line, code=None, final=False), decided=ts())
+    set_change(st, d, e, "waiting", cause="gate-red", event=change_event(e, line, code=None, final=False), decided=iso_at(st.clock()))
     wlog(d, f"{e['id']}: {line}")
     return 0

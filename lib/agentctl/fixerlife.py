@@ -28,4 +28,4 @@ def red_fixer(a: Any, st: Any, *, inbox: InboxSink) -> int:
         return 0
     leases.register()
     session.start()
-    return FixerOutcome(record, leases, inbox).finish(session.verdict)
+    return FixerOutcome(record, leases, inbox, st.clock).finish(session.verdict)

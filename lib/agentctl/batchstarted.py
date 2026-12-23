@@ -2,7 +2,7 @@
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
 from typing import Any, Callable
-from agentctl.timefmt import ts
+from agentctl.timefmt import iso_at
 from agentctl.waitingdir import ChangeRecords
 from agentctl.batchitem import batch_move, batch_row
 from agentctl.leases import lease_live
@@ -69,6 +69,7 @@ def batch_checking_started(tick: BatchTick, asm: Any) -> list[str]:
 
 def member_checking(st: Any, d: str, it: Any, e: Any, n: Any, tip: str, depth: Any) -> None:
     """Entry e is checking in batch `it` (`n` members at `tip`); a conflict the assembly resolved is told to its author."""
+    now = iso_at(st.clock())
     verify: dict[str, Any] = {"verify": True, "rounds": e.get("rounds", 0) + (e.get("status") == "checked")} if depth == "verify" else {}
     resolved = "; ".join(f"{m['file']} ({', '.join(m['hunks'])})" for m in e.get("autoresolved") or [])
     set_change(st, d, e, "checking", cause="batch", data={"autoresolved": resolved or None},
@@ -77,7 +78,7 @@ def member_checking(st: Any, d: str, it: Any, e: Any, n: Any, tip: str, depth: A
                               + (f"; its conflict AUTO-RESOLVED in the batch, the batch's full check its "
                                  f"verification: {resolved}" if resolved else ""),
                       **({"audience": {"worktree": e.get("worktree")}} if resolved else {})},
-               backlog_batch=it["id"], batch_ids=batch_ids_with(e, it["id"]), since=ts(), round_since=ts(), **verify)
+               backlog_batch=it["id"], batch_ids=batch_ids_with(e, it["id"]), since=now, round_since=now, **verify)
 
 
 def batch_executor_alive(tick: BatchTick, fail: Callable[[dict[str, Any], str], dict[str, Any]]) -> list[str]:

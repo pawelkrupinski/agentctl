@@ -4,7 +4,7 @@
 import os
 from typing import Any, Optional
 from agentctl.statefile import note_failure, write_json
-from agentctl.timefmt import ts
+
 from agentctl.storeknobs import knob_internal_trees_dir
 from agentctl.core import HOME, git, remote
 from agentctl.allowedpaths import allowed_path
@@ -28,7 +28,7 @@ def mark_internal(path: str) -> Any:
         import hashlib
         p = os.path.realpath(path)
         os.makedirs(internal_trees_dir(), exist_ok=True)
-        write_json(internal_trees_dir(hashlib.sha1(p.encode()).hexdigest() + ".json"), {"path": p, "at": ts()})
+        write_json(internal_trees_dir(hashlib.sha1(p.encode()).hexdigest() + ".json"), {"path": p})
     except OSError as e:
         note_failure("worktree registry not written", e)
     return path

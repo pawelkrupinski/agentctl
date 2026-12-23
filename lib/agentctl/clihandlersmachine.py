@@ -21,7 +21,7 @@ def machine_handlers(store: Any, machine: MachineProbe, clock: Any, runner: Proc
                      runs: RunsReader, leases: LeaseSet) -> dict[str, Handler]:
     """The commands of the machine family, by name, the store, machine probe and CI reader bound in where a command
     reads them (`maintain`, which tells the inbox too, is plain_handlers'; `sweep` lists branches' runs)."""
-    return {"reap": lambda a: cmd_orphans(argparse.Namespace(kill=not a.dry_run, safe=True), machine),
-            "orphans": lambda a: cmd_orphans(a, machine), "dispatch": partial(cmd_dispatch, clock=clock),
+    return {"reap": lambda a: cmd_orphans(argparse.Namespace(kill=not a.dry_run, safe=True), machine, clock.time()),
+            "orphans": lambda a: cmd_orphans(a, machine, clock.time()), "dispatch": partial(cmd_dispatch, clock=clock),
             **gov_handlers(machine, leases, clock), "suite": lambda a: cmd_suite(a, runner),
             "cleanup": cmd_cleanup, "sweep": with_store(partial(cmd_sweep, machine=machine, looks=looks, runs=runs), store)}

@@ -3,7 +3,7 @@
 
 import os
 from typing import Any, Callable, Optional
-from agentctl.timefmt import ts
+from agentctl.timefmt import iso_at
 from agentctl.core import git, remote
 from agentctl.owned import Owned
 from agentctl.onmain import landed_state
@@ -22,7 +22,7 @@ def push_tip(st: Any, repo: str, d: str, it: dict[str, Any], tree: str, tip: str
     bid = it["id"]
     rc, out = run_watched(push_argv(remote(), tip), tree, env, os.path.join(d, f"push-{tip[:10]}"), "push", **push_bounds(), leases=leases)
     with open(os.path.join(d, "checks.log"), "a") as f:
-        f.write(f"=== push {ts()} {tip[:10]} rc {rc}\n{out}\n")
+        f.write(f"=== push {iso_at(st.clock())} {tip[:10]} rc {rc}\n{out}\n")
     git(repo, "fetch", "--quiet", remote(), "main", check=False)
     if landed_state(repo, f"refs/remotes/{remote()}/main", tip).landed:  # unknown: the push's rc decides below
         return None

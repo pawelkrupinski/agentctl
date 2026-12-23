@@ -2304,7 +2304,7 @@ class StopCheckerTest(unittest.TestCase):
             for pid in (dead.pid, os.getpid()):
                 A.read_record = lambda path, pid=pid: {"pid": pid}
                 os.kill = lambda p, sig: (killed.append(p), real_kill(p, sig))
-                A.cancel_entry(types.SimpleNamespace(revoke=lambda *a: False), "/nowhere", {"id": "e-1"}, "its own worktree")
+                A.cancel_entry(types.SimpleNamespace(revoke=lambda *a: False, clock=lambda: 1_000_000.0), "/nowhere", {"id": "e-1"}, "its own worktree")
         finally:
             os.kill = real_kill
             for n, v in saved.items():

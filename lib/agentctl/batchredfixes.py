@@ -4,7 +4,7 @@
 from contextlib import suppress
 from typing import Any
 from agentctl.statemachines import StaleVersion, machine_state
-from agentctl.timefmt import ts
+from agentctl.timefmt import iso_at
 from agentctl.ports import InboxSink, RunsReader, TimeSource
 from agentctl.queueslots import set_change
 from agentctl.changekind import classify_change, facts_for, kind_text
@@ -38,7 +38,7 @@ def release_red_fixes(repo: Any, d: Any, st: Any, reds: Any, waiting: Any, t: fl
         set_change(st, d, e, "queued", cause="gate-red", data={"wait_rule": None},
                    event={"text": f"{e['id']}: {text} -- a fix of an open red ({kind_text(k)}) "
                                   "is checked alone and first, never a batch member", "severity": "info"},
-                   waiting_released=ts())
+                   waiting_released=iso_at(t))
         out.append(e["id"])
     return out
 

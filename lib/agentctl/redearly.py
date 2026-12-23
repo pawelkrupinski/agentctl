@@ -4,7 +4,7 @@
 import os
 from typing import Any
 from agentctl.statefile import note_failure
-from agentctl.timefmt import ts
+from agentctl.timefmt import iso_at
 from agentctl.allowedpaths import allowed_path
 from agentctl.ports import InboxSink
 from agentctl.redrecord import lease_is_live, red_lease, red_what
@@ -78,6 +78,6 @@ def early_tell(store: Any, d: dict[str, Any], text: str) -> None:
         return
     try:
         with open(os.path.join(wt, "RED-INBOX.md"), "a") as f:
-            f.write(f"{ts()} RED EARLY {red_what(d)} (red {d['key']}): {text}\n")
+            f.write(f"{iso_at(store.clock())} RED EARLY {red_what(d)} (red {d['key']}): {text}\n")
     except OSError as e:
         note_failure("RED-INBOX.md note not written", e)

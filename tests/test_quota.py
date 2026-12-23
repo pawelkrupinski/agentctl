@@ -41,7 +41,7 @@ class QuotaTest(unittest.TestCase):
         self.assertIsNone(A.block_invalid(self.st, self.st.item("red", "q1"), m, t))  # no owner cause, no command needed
         self.assertIsNone(self.st.item("red", "k1")["data"].get("block"))  # an invalid key is no wait
         sent, saved = [], A.red_verify_dispatch
-        A.red_verify_dispatch = lambda o_r, repo, wf, sha: sent.append(wf) or f"dispatched {wf}"
+        A.red_verify_dispatch = lambda o_r, repo, wf, sha, run_id, now: sent.append(wf) or f"dispatched {wf}"
         try:
             self.t[0] = t + 300
             A.red_quota_waits(self.st, "o/movies", None, self.t[0], inbox=case_context().inbox)          # the window has not reset yet

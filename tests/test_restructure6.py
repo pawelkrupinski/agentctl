@@ -241,7 +241,7 @@ class JvmReapTest(unittest.TestCase):
             case.fake("jvm_knob", lambda rng, name, default: rng.choice([default, "0.6", "5"]))
             case.fake("pid_alive", lambda rng, pid: alive.setdefault((pid, len(sig)), rng.random() < 0.6) if rng.random() < 0.3 else rng.random() < 0.6)
             case.fake("agent_work", lambda rng, pid, procs: maybe(rng, f"pid 3 ({'c' * 70})", 0.3))
-            case.fake("thread_dump", lambda rng, pid, cwd: f"/dump/{pid}")
+            case.fake("thread_dump", lambda rng, pid, cwd, now: f"/dump/{pid}")
             case.fake("reap_log", lambda rng, line: None)
 
             def getpgid(rng, pid):
@@ -269,7 +269,7 @@ class JvmReapTest(unittest.TestCase):
             def run(cands, kill, procs, busy):
                 buf = io.StringIO()
                 with contextlib.redirect_stdout(buf):
-                    out = A.jvm_reap(cands, kill, procs, A.FixedMachine(busy))
+                    out = A.jvm_reap(cands, kill, procs, A.FixedMachine(busy), 1_000_000.0)
                 return out, buf.getvalue()
             return run
         check(self, "jvm_reap", build, call, 5000)

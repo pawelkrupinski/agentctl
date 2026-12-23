@@ -2,7 +2,7 @@
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
 from agentctl.statemachines import ARCHIVE, MACHINES, StaleVersion, StateSpec, TerminalState
-from agentctl.timefmt import ts
+from agentctl.timefmt import iso_at
 from agentctl.blameknobs import knob_issue_escalate_gap
 from agentctl.texthash import hashlib_sha1
 from agentctl.procs import safe_cwd
@@ -23,7 +23,7 @@ def issue_open(st: ItemStore, text: object, by: str, now: float, cwd: Optional[s
     """A new open issue, filed at `now`; returns the item."""
     text = str(text or "").strip()[:ISSUE_TEXT_MAX]
     iid = f"{dt.datetime.fromtimestamp(now, dt.timezone.utc):%Y%m%dT%H%M%S}-{hashlib_sha1(f'{by}|{text}|{now}')[:6]}"
-    opened = st.put_item("issue", iid, "open", {"text": text, "by": by, "at": ts(), "cwd": cwd,
+    opened = st.put_item("issue", iid, "open", {"text": text, "by": by, "at": iso_at(now), "cwd": cwd,
                                                 "session": claude_session_id()})
     assert opened is not None, "put_item answers the item it wrote"
     return opened
@@ -34,7 +34,7 @@ def issue_close(st: ItemStore, iid: str, note: str, by: str) -> Item | None:
     if not it:
         return None
     if it["state"] != "closed":
-        st.transition("issue", iid, "closed", it["version"], data={"closed_by": by, "note": note, "closed_at": ts()},
+        st.transition("issue", iid, "closed", it["version"], data={"closed_by": by, "note": note, "closed_at": iso_at(st.clock())},
                       event={"cause": "agent", "text": f"issue {iid} closed by {by}: {note}"[:400]})
     return st.item("issue", iid)
 

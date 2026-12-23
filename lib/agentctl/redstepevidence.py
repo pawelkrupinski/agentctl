@@ -3,7 +3,7 @@
 
 from typing import Any
 from agentctl.statemachines import is_terminal
-from agentctl.timefmt import ts
+from agentctl.timefmt import iso_at
 from agentctl.redretired import red_retired
 from agentctl.redrecord import red_what
 from agentctl.red import red_close, red_move, red_stop_holder
@@ -65,7 +65,7 @@ class RedEvidence:
                 f"#{run.get('number')}")
         red_move(i.store, i.it, "fix-pending", line, data={"way_awaited": run.get("number"), "fix": {
             "status": "verify", "at": i.t, "entry": None, "sha": "", "awaiting": run.get("number"),
-            "verify_dispatched": ts(), "verify": f"awaiting #{run.get('number')}, which contains {sha[:10]}"}})
+            "verify_dispatched": iso_at(i.t), "verify": f"awaiting #{run.get('number')}, which contains {sha[:10]}"}})
         return [line]
 
     def missing_data(self) -> Any:

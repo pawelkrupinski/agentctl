@@ -1,7 +1,7 @@
 # agentctl, part `ownerturnstart`: a family owner's turn begun: the session of a dead wrapper adopted, or `claude --bg` started on the turn's prompt for the reds it holds
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
-from agentctl.timefmt import ts
+from agentctl.timefmt import iso_at
 from agentctl.claudefiles import bg_transcript
 from agentctl.agewords import fmt_age
 from agentctl.fixerdispatchblock import interactive_mode
@@ -43,7 +43,7 @@ class OwnerTurnStart:
         turn.turn = max(turn.turn, 1)
         turn.rec.update(bg_id=adopt["id"], turn=turn.turn)
         turn.state(True, t0)
-        print(f"{ts()} RED OWNER {self.fam}: adopted its session {adopt['id']}, still at work (turn {turn.turn})",
+        print(f"{iso_at(self.now())} RED OWNER {self.fam}: adopted its session {adopt['id']}, still at work (turn {turn.turn})",
               flush=True)
 
     def between_turns(self, now: Any) -> str | None:
@@ -70,7 +70,7 @@ class OwnerTurnStart:
         resume = owner_resume_target(rec)
         if resume == rec.get("session"):
             return
-        print(f"{ts()} RED OWNER {self.fam}: session {str(rec.get('session'))[:8]} holds no conversation: "
+        print(f"{iso_at(self.now())} RED OWNER {self.fam}: session {str(rec.get('session'))[:8]} holds no conversation: "
               + (f"resuming {resume[:8]}, the last one that does" if resume else "a fresh session"), flush=True)
         rec.update(session=resume, transcript=bg_transcript(resume) if resume else None)
         turn.first, turn.resumed = turn.first or not resume, turn.resumed and bool(resume)

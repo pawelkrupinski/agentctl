@@ -5,7 +5,7 @@ import os
 from typing import Any
 import re
 from agentctl.statemachines import machine_state
-from agentctl.timefmt import ts
+from agentctl.timefmt import iso_at
 from agentctl.core import git, remote
 from agentctl.redoffer import red_offer
 
@@ -23,9 +23,9 @@ def landed_revert(repo: Any, rv: dict[str, Any], ch: str) -> str | None:
     return None
 
 
-def withdrawn_blame(b: dict[str, Any], ch: str, rv: dict[str, Any], why: str) -> dict[str, Any]:
+def withdrawn_blame(b: dict[str, Any], ch: str, rv: dict[str, Any], why: str, now: float) -> dict[str, Any]:
     """The blame once withdrawn: undetermined (the normal fixer flow), the dead revert kept under `withdrawn`."""
-    w = {"change": ch, "revert": rv, "revived": b.get("revived"), "why": why, "at": ts()}
+    w = {"change": ch, "revert": rv, "revived": b.get("revived"), "why": why, "at": iso_at(now)}
     nb = {k: v for k, v in b.items() if k not in ("culprit", "revert", "revived", "parent", "evidence", "reland_due")}
     nb.update(state="undetermined", why=f"withdrawn: {why}", withdrawn=w)
     return nb

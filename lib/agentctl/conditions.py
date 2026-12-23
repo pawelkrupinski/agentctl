@@ -6,7 +6,7 @@ from agentctl.conditionregistry import (
     Check, ConditionBypass, ConditionRegistry, PROBE_EVERY, RECOVER_ACTION_NAMES, probe_kind)
 from agentctl.statefile import read_record
 from agentctl.statemachines import StaleVersion, TerminalState
-from agentctl.timefmt import iso_at, ts
+from agentctl.timefmt import iso_at
 from agentctl.blameknobs import knob_condition_pending_lapse, knob_unknown_grace
 from agentctl.core import SHORT, git, host_role, print_error, remote
 from agentctl.repos import movies_repo_path
@@ -234,7 +234,7 @@ def _put_condition(st: Any, key: str, kind: str, text: Any, probe: Any, new: Any
         n += 1
         iid = f"{key}.{n}"
     data = {"key": key, "kind": kind, "text": text, "probe": {"kind": probe.kind, "args": probe.args},
-            "until": probe_words(probe.kind, probe.args), "on_recover": new, "opened": ts(), "opened_at": t,
+            "until": probe_words(probe.kind, probe.args), "on_recover": new, "opened": iso_at(t), "opened_at": t,
             "inbox": ids, "last_checked": t, "last_result": probe.last_result(), "fails": 0,
             "next_check": t + PROBE_EVERY.get(probe.kind, 60), "command": command, "cwd": cwd, "host": host_role()}
     return condition_dict(st.put_item("condition", iid, "open", data))
@@ -321,6 +321,7 @@ def close_condition(cond: Any, result: Any, store: Any, registry: ConditionRegis
     """The probe passed (result: its ProbeResult, or a reason string for a manual close): the item moves to closed (a
     compare-and-set: one closer), its inbox entries are acked, its on_recover actions run, one RECOVERED note."""
     st = store
+    now = st.clock()
     result = _close_result(cond, result)
     it = st.item("condition", cond["id"])
     if not it or it["state"] != "open":
@@ -329,7 +330,7 @@ def close_condition(cond: Any, result: Any, store: Any, registry: ConditionRegis
     reason = str(result.detail)
     try:
         st.transition("condition", it["id"], "closed", it["version"],
-                      data={"closed": ts(), "closed_by": reason},
+                      data={"closed": iso_at(now), "closed_by": reason},
                       event={"cause": "probe", "text": f"{cond.get('kind')} closed: {reason[:200]}", "refs": {"key": cond.get("key")}})
     except (StaleVersion, TerminalState):
         return None  # another closer won

@@ -2,7 +2,7 @@
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
 from typing import Any
-from agentctl.timefmt import ts
+from agentctl.timefmt import iso_at
 from agentctl.waitingdir import ChangeRecords, wlog
 from agentctl.queueslots import set_change
 from agentctl.queue import VERIFY_MODE
@@ -10,7 +10,7 @@ from agentctl.queue import VERIFY_MODE
 
 def mark_checking(st: Any, d: str, e: dict[str, Any]) -> None:
     if e.get("status") != "checking":
-        set_change(st, d, e, "checking", cause="check-running", event={"text": f"{e['id']}: checking"}, since=ts())
+        set_change(st, d, e, "checking", cause="check-running", event={"text": f"{e['id']}: checking"}, since=iso_at(st.clock()))
 
 
 def mark_tip(st: Any, d: str, e: dict[str, Any], head: str) -> None:

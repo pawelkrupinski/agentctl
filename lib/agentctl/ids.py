@@ -6,8 +6,6 @@ import datetime as dt
 import time
 from typing import Literal
 
-from agentctl.clock import epoch_now
-
 StampKind = Literal["entry", "file", "event"]
 
 # entry: queue entries, change items and clone `.broken-` names (sort by time, then by what follows); file: a dump's
@@ -16,13 +14,13 @@ STAMP_FORMATS: dict[str, str] = {"entry": "%Y%m%d-%H%M%S", "file": "%Y%m%dT%H%M%
 ENTRY_STAMP_LEN = 15  # len("YYYYMMDD-HHMMSS")
 
 
-def stamp(kind: StampKind, at: float | None = None) -> str:
-    """The UTC time `at` (the process clock's now) in the kind's format. UTC, never the machine's local time: the laptop
+def stamp(kind: StampKind, at: float) -> str:
+    """The UTC time `at` (the unit's `now`) in the kind's format. UTC, never the machine's local time: the laptop
     (CET) and ci-runner (UTC) minted ids for one queue in two time zones, so a laptop id sorted an hour after the
     ci-runner id of the same instant. Ids minted before this are local-time ones: among the items alive at the switch a
     laptop id sorts up to the UTC offset late (a listing order only: the queue's FIFO is each entry's `seq`, and
     entry_stamp_age's 24 h bound shrugs off the offset)."""
-    return dt.datetime.fromtimestamp(epoch_now() if at is None else at, dt.timezone.utc).strftime(STAMP_FORMATS[kind])
+    return dt.datetime.fromtimestamp(at, dt.timezone.utc).strftime(STAMP_FORMATS[kind])
 
 
 def entry_stamp_epoch(eid: str) -> float | None:

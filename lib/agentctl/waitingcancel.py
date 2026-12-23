@@ -5,7 +5,7 @@ import os
 from typing import Any
 from agentctl.statefile import note_failure, read_record
 from agentctl.statemachines import change_event, machine_state
-from agentctl.timefmt import ts
+from agentctl.timefmt import iso_at
 from agentctl.core import SHORT, print_error
 from agentctl.repos import server_repo, slug
 from agentctl.jvmreap import signal
@@ -43,7 +43,7 @@ def supersede(st: ItemStore, d: str, e: dict[str, Any], by: str, why: str) -> No
     """The entry gives way to `by` (a newer entry of the same worktree and branch, or one carrying the same change): its
     checker, if running, is stopped; said in the inbox."""
     line = f"SUPERSEDED {e['id']} by {by}: {why}"
-    set_change(st, d, e, "superseded", cause="superseded", event=change_event(e, line, code=0), superseded_by=by, why=why, decided=ts())
+    set_change(st, d, e, "superseded", cause="superseded", event=change_event(e, line, code=0), superseded_by=by, why=why, decided=iso_at(st.clock()))
     cancel_entry_remote(st, e, f"its queue entry was superseded by {by}")
     stop_checker(e)
     wlog(d, line)
@@ -91,6 +91,6 @@ def cancel_submitted(st: Any, eid: str, how: str = "cancel", repo: str | None = 
         return {"id": eid, "status": "cancelled"}
     e = hits[0]
     set_change(st, d, e, "cancelled", cause="agent", event={"text": line, "refs": refs}, why=recorded,
-               decided=ts())
+               decided=iso_at(st.clock()))
     cancel_entry_remote(st, e, f"its queue entry was {how}led")
     return {"id": eid, "status": "cancelled"}

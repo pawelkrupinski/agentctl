@@ -7,7 +7,7 @@ from typing import Any
 from agentctl.procrunner import process_runner
 from agentctl.escalationtable import re
 from agentctl.statefile import write_json
-from agentctl.timefmt import ts
+from agentctl.timefmt import iso_at
 from agentctl.redknobs import knob_drift_ci
 from agentctl.blameknobs import knob_blame_probe_wall
 from agentctl.core import remote
@@ -137,6 +137,6 @@ def cmd_red_probe(a: Any, clock: Any, runner: Any) -> Any:
             v = {"verdict": "none", "evidence": f"no probe of kind {a.kind}"}
     except (Exception, SystemExit) as e:
         v = {"verdict": "none", "evidence": f"{type(e).__name__}: {str(e)[:200]}"}
-    write_json(a.out, {**v, "at": ts(), "commit": a.commit, "kind": a.kind})
+    write_json(a.out, {**v, "at": iso_at(clock.time()), "commit": a.commit, "kind": a.kind})
     print(f"{v['verdict']}: {v.get('evidence')}")
     return 0

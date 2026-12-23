@@ -6,7 +6,7 @@ from argparse import Namespace
 from typing import Any, Callable
 from agentctl.filelock import fcntl
 from agentctl.ids import stamp
-from agentctl.timefmt import ts
+from agentctl.timefmt import iso_at
 from agentctl.core import branch_of, remote
 from agentctl.waitingdir import ChangeRecords, waiting_state
 from agentctl.waiting import note_waiting, waiting_commits
@@ -25,10 +25,11 @@ def join(st: ItemStore, repo: str, log_path: str, a: Namespace, head: str, fixes
     with open(os.path.join(d, "seq.lock"), "a+") as seq_lock:  # a seq of its own, beside a land queueing meanwhile
         fcntl.flock(seq_lock, fcntl.LOCK_EX)
         seq = ChangeRecords(st, d).draw_seq()
-        eid = f"{stamp('entry')}-{os.path.basename(repo)}-{seq}"
+        now = st.clock()
+        eid = f"{stamp('entry', now)}-{os.path.basename(repo)}-{seq}"
         supersede_older_waiting(st, d, repo, branch, eid)
         e: dict[str, Any] = {"id": eid, "seq": seq, "worktree": repo, "branch": branch, "head": head, "commits": commits,
-             "fixes": sorted(fixes(commits)), "status": "waiting", "created": ts(), "tip": head,
+             "fixes": sorted(fixes(commits)), "status": "waiting", "created": iso_at(now), "tip": head,
              "follow": bool(getattr(a, "follow", False))}
         ChangeRecords(st, d).save(e)
     print(note_waiting(st, d, log_path, head, e["id"]), flush=True)

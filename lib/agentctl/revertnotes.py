@@ -6,7 +6,7 @@ import os
 from contextlib import suppress
 from typing import Any, Sequence
 from agentctl.statemachines import StaleVersion
-from agentctl.timefmt import ts
+from agentctl.timefmt import iso_at
 from agentctl.allowedpaths import allowed_path
 from agentctl.agewords import fmt_age
 from agentctl.paths import tilde
@@ -42,15 +42,16 @@ def note_closed_reply(st: ItemStore, it: Item, reply: dict[str, Any]) -> tuple[I
 def revert_ack(st: ItemStore, ref: str, how: str, note: str | None, by: str) -> tuple[Item | None, str]:
     """Acknowledge the notice whose id starts with ref. (item or None, message). A notice closed already (acked by
     its orchestrator, re-landed) says by whom, when and how, and keeps this reply's note beside its own."""
+    now = st.clock()
     every = [i for i in find_items(st, "revert", id_part=ref) if i["id"].startswith(ref)]
     hits = [i for i in every if i["state"] in REVERT_OPEN] or every
     if len(hits) != 1:
         return None, f"revert {ref}: {'no notice' if not hits else f'{len(hits)} notices'} with that id"
     it = hits[0]
     if it["state"] not in REVERT_OPEN:
-        return note_closed_reply(st, it, {"by": by, "how": how, "note": note, "at": ts()})
+        return note_closed_reply(st, it, {"by": by, "how": how, "note": note, "at": iso_at(now)})
     st.transition("revert", it["id"], "acked", it["version"],
-                  data={"acked_by": by, "how": how, "note": note, "closed_at": ts()},
+                  data={"acked_by": by, "how": how, "note": note, "closed_at": iso_at(now)},
                   event={"cause": "agent", "text": f"revert {it['id']} acknowledged by {by}: {how}" + (f" ({note})" if note else ""),
                          "severity": "info"})
     return st.item("revert", it["id"]), f"revert {it['id']}: acknowledged ({how})"
@@ -81,15 +82,16 @@ def revert_brief(i: Item) -> dict[str, Any]:
                                      "closed_at", "reworked_by", "replies")}}
 
 
-def revert_note_text(iid: str, d: dict[str, Any]) -> str:
+def revert_note_text(iid: str, d: dict[str, Any], now: float) -> str:
     lv, _ov, tail = revert_texts(iid, d)
-    return f"# {ts()} {lv}\n\n" + "\n".join(f"    {x}" for x in tail) + "\n\n"
+    return f"# {iso_at(now)} {lv}\n\n" + "\n".join(f"    {x}" for x in tail) + "\n\n"
 
 
 def revert_notes(st: ItemStore) -> list[str]:
     """The laptop's step: REVERTED.md in each told lander's worktree that is on this machine (once per notice), kept
     out of commits by the clone's info/exclude. Its lines."""
     out: list[str] = []
+    now = st.clock()
     for it in st.items("revert", REVERT_OPEN):
         d = it["data"] or {}
         wt = d.get("worktree")
@@ -98,8 +100,8 @@ def revert_notes(st: ItemStore) -> list[str]:
         try:
             worktree_exclude(wt, [REVERT_NOTE])
             with open(os.path.join(wt, REVERT_NOTE), "a") as f:
-                f.write(revert_note_text(it["id"], d))
-            st.update_item("revert", it["id"], it["version"], {"noted": ts()})
+                f.write(revert_note_text(it["id"], d, now))
+            st.update_item("revert", it["id"], it["version"], {"noted": iso_at(now)})
             out.append(f"revert {it['id']}: noted in {tilde(wt)}/{REVERT_NOTE}")
         except (OSError, StaleVersion) as e:
             out.append(f"revert {it['id']}: note not written ({str(e)[:120]})")

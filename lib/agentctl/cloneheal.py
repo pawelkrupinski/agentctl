@@ -20,13 +20,13 @@ from agentctl.clonefiles import (
     write_worktree_admin)
 
 
-def _clone_server_repo(repo: str) -> None:
+def _clone_server_repo(repo: str, now: float) -> None:
     """Make the server's clone at repo from $AGENTCTL_MOVIES_REMOTE, whatever is there kept aside."""
     url = knob_movies_remote()
     if not url:
         raise SystemExit(f"agentctl tick: no clone at {repo} and no $AGENTCTL_MOVIES_REMOTE to clone it from")
-    tmp = clone_into_temp(repo, url)
-    make_room(repo, broken_path(repo))  # something that is no clone: kept aside, never overwritten
+    tmp = clone_into_temp(repo, url, now)
+    make_room(repo, broken_path(repo, now))  # something that is no clone: kept aside, never overwritten
     move_path(tmp, repo)
 
 
@@ -44,7 +44,7 @@ def ensure_server_clone(given: str | None, store: Any, registry: ConditionRegist
     if has_git_dir(repo):
         _verify_server_clone(repo, store, registry, ran_at, inbox=inbox)
     else:
-        _clone_server_repo(repo)
+        _clone_server_repo(repo, store.clock())
     return repo
 
 
@@ -145,7 +145,8 @@ def repair_clone(repo: str, why: str, store: ItemStore, registry: ConditionRegis
     if not _clone_repairing.acquire(blocking=False):
         return None
     try:
-        ran_at[f"clone repair {os.path.realpath(repo)}"] = store.clock()  # the process's throttles (Caches.ran_at)
+        now = store.clock()
+        ran_at[f"clone repair {os.path.realpath(repo)}"] = now  # the process's throttles (Caches.ran_at)
         url = knob_movies_remote()
         if not url:
             raise SystemExit(f"agentctl: cannot repair {repo}: no $AGENTCTL_MOVIES_REMOTE")
@@ -155,8 +156,8 @@ def repair_clone(repo: str, why: str, store: ItemStore, registry: ConditionRegis
         except (Exception, SystemExit) as e:
             print_error(f"clone repair: the CLONE condition could not be opened ({str(e)[:160]})")
         print_error(f"clone repair: {repo} is broken ({why.splitlines()[0][:200]}): cloning {url} afresh")
-        tmp = clone_into_temp(repo, url)
-        broken = broken_path(repo)
+        tmp = clone_into_temp(repo, url, now)
+        broken = broken_path(repo, now)
         with clone_exclusive(repo) as held:
             if not held:
                 remove_tree(tmp)

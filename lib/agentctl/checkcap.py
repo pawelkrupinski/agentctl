@@ -4,7 +4,7 @@
 import os
 from typing import Any
 from agentctl.statefile import write_json
-from agentctl.timefmt import ts
+from agentctl.timefmt import iso_at
 from agentctl.govknobs import knob_max_checks
 from agentctl.percentile import pct
 from agentctl.govbudget import CHECKS_DEFAULT_CAP, cap_state, check_runs, checks_dir, gov_max_checks
@@ -93,6 +93,6 @@ def maybe_adjust_cap(ram_gb: float, now: float, *, inbox: InboxSink):
     write_json(os.path.join(checks_dir(), "cap.json"), st, indent=None)
     line = f"CHECK CAP {cap} -> {new}: {why}"
     with open(os.path.join(checks_dir(), "adjust.log"), "a") as f:
-        f.write(f"{ts()} {line}\n")
+        f.write(f"{iso_at(now)} {line}\n")
     inbox.write("checks", line, [line], [], 0)
     return line

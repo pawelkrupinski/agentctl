@@ -121,7 +121,7 @@ class CacheExpiryTest(unittest.TestCase):
         saved = {k: getattr(A, k) for k in ("cmd_orphans", "orphan_duty", "write_beat", "cmd_sweep")}
         saved_root = os.environ.get("AGENTCTL_STATE_ROOT")
         os.environ["AGENTCTL_STATE_ROOT"] = self.root
-        A.cmd_orphans = lambda a, machine: 0
+        A.cmd_orphans = lambda a, machine, now: 0
         A.orphan_duty = lambda store, dry_run=False, inbox=None: []
         A.write_beat = lambda name: None
         A.cmd_sweep = lambda a, st, machine, looks, runs: 0

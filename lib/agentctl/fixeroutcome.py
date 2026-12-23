@@ -1,8 +1,8 @@
 # agentctl, part `fixeroutcome`: a dispatched fixer's verdict (the session's final answer), told to the inbox, its leases released with it
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
-from typing import Any
-from agentctl.timefmt import ts
+from typing import Any, Callable
+from agentctl.timefmt import iso_at
 from agentctl.verdict import VerdictKind, parse_verdict, verdict_kind
 from agentctl.claudefiles import bg_transcript, fixer_verdict
 from agentctl.ports import InboxSink
@@ -36,8 +36,8 @@ def fixer_quiet(verdict: Any) -> bool:
 class FixerOutcome:
     """The end of one fixer run: its verdict told, its leases released with it, its worktree retired or kept."""
 
-    def __init__(self, record: Any, leases: Any, inbox: InboxSink) -> None:
-        self.record, self.leases, self.inbox = record, leases, inbox
+    def __init__(self, record: Any, leases: Any, inbox: InboxSink, now: Callable[[], float]) -> None:
+        self.record, self.leases, self.inbox, self.now = record, leases, inbox, now
         self.rec, self.wt, self.num = record.rec, leases.wt, leases.num
 
     def session_verdict(self, stopped: Any, text: Any) -> Any:
@@ -62,7 +62,7 @@ class FixerOutcome:
         self.leases.flush_meta()
         self.leases.release_all(verdict, tail)
         rc = 0 if verdict_kind(verdict) == VerdictKind.LANDED else 1
-        rec.update(ended=ts(), rc=rc, verdict=verdict)
+        rec.update(ended=iso_at(self.now()), rc=rc, verdict=verdict)
         self.record.save()
         if not rec.get("orphan"):  # an orphan's tree is its author's, never litter
             end_fixer_tree(self.wt, bool(rc), verdict[:200])  # a give-up or a stop: archived and retired

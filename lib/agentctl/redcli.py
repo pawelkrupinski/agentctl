@@ -6,7 +6,7 @@
 import json
 import os
 from typing import Any
-from agentctl.timefmt import ts
+from agentctl.timefmt import iso_at, ts
 from agentctl.paths import reds_dir
 from agentctl.fixerdispatchblock import dispatch_blocker
 from agentctl.worktrees import claimant
@@ -27,7 +27,7 @@ def red_cmd_auto(a: Any, st: Any, o_r: Any) -> Any:
     off = reds_dir("DISPATCH_OFF")
     os.makedirs(reds_dir(), exist_ok=True)
     if a.state == "off":
-        open(off, "w").write(ts() + "\n")
+        open(off, "w").write(iso_at(st.clock()) + "\n")
     elif a.state == "on" and os.path.exists(off):
         os.unlink(off)
     b = dispatch_blocker()

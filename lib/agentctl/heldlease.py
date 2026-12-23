@@ -1,7 +1,7 @@
 # agentctl, part `heldlease`: ONE FIXER LIFECYCLE's lease keeping: a lease a wrapper holds (HeldLease), the progress it is judged by (TurnProgress), why a lease reads lost (lease_loss)
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
-from agentctl.timefmt import ts
+from agentctl.timefmt import iso_at, ts
 from agentctl.store import StoreAuthFailed
 from agentctl.redrecord import lease_is_live
 from agentctl.leases import lease_meta
@@ -87,7 +87,7 @@ class HeldLease:
             got = lease_retake(st, self.name, self.epoch, self.holder, self.ttl, progress)
             if got:
                 self.epoch, self.secret, self.retaken = got["epoch"], got["secret"], self.retaken + 1
-                print(f"{ts()} {self.name} had lapsed (asleep or out of the store's reach): taken again", flush=True)
+                print(f"{iso_at(now)} {self.name} had lapsed (asleep or out of the store's reach): taken again", flush=True)
                 return None
             kind, why = "lost", "taken by another holder after it lapsed"
         return kind, why

@@ -3,7 +3,7 @@
 
 import os
 from typing import Any
-from agentctl.timefmt import ts
+from agentctl.timefmt import iso_at
 from agentctl.core import git, remote, spawn_tool
 from agentctl.trailers import held_commit
 from agentctl.paths import recovery_dir, tilde
@@ -59,6 +59,6 @@ def reland_worktree(cond: object, a: dict[str, Any], store: ItemStore) -> str:
         return f"not landed again: {e}"
     os.makedirs(recovery_dir(), exist_ok=True)
     with open(recovery_dir("reland.log"), "a") as f:
-        f.write(f"=== {ts()} re-land of {wt} from {tree}\n")
+        f.write(f"=== {iso_at(store.clock())} re-land of {wt} from {tree}\n")
     spawn_tool(["land"], recovery_dir("reland.log"), cwd=tree, env={**os.environ, "AGENTCTL_NO_SECRETS": "1"})
     return f"landing {tilde(wt)} again from a throwaway tree {tilde(tree)} (attempt {a.get('attempt')})"

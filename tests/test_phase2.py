@@ -1313,9 +1313,9 @@ class StoreTokensTest(Phase2Base):
         super().tearDown()
 
     def test_issued_tokens_decide_what_a_login_may_call_and_a_revoke_counts_at_once(self):
-        tid, pawel = A.store_token_issue("pawel", "laptop")
-        _, metrics = A.store_token_issue("ci-metrics", "scrape")
-        _, other = A.store_token_issue("someone")
+        tid, pawel = A.store_token_issue("pawel", "laptop", 1_000_000.0)
+        _, metrics = A.store_token_issue("ci-metrics", "scrape", 1_000_000.0)
+        _, other = A.store_token_issue("someone", "", 1_000_000.0)
         self.assertEqual(os.stat(A.store_secret_path()).st_mode & 0o777, 0o600)
         self.assertEqual(os.stat(A.store_tokens_path()).st_mode & 0o777, 0o600)
         self.assertTrue(A.TOKEN_SHAPE.fullmatch(pawel))  # the processor's socket carries it
@@ -1329,7 +1329,7 @@ class StoreTokensTest(Phase2Base):
         self.assertEqual(self.get("/v1/state", forged)[0], 403)
         renamed = ".".join(["ast", tid, "someone", pawel.rsplit(".", 1)[1]])  # pawel's mac under another login
         self.assertEqual(self.get("/v1/state", renamed)[0], 403)
-        A.store_token_revoke(tid)
+        A.store_token_revoke(tid, 1_000_000.0)
         self.assertEqual(self.get("/v1/state", pawel)[0], 403)
 
     def test_the_cli_issues_lists_and_revokes(self):
@@ -1348,10 +1348,10 @@ class StoreTokensTest(Phase2Base):
             A.main(["store", "token", "revoke", tid])
         self.assertIsNone(A.store_token_user(tok))
         with self.assertRaises(SystemExit):
-            A.store_token_issue("no spaces please")
+            A.store_token_issue("no spaces please", "", 1_000_000.0)
 
     def test_the_laptop_sends_the_store_token_never_a_gh_token(self):
-        _, pawel = A.store_token_issue("pawel")
+        _, pawel = A.store_token_issue("pawel", "", 1_000_000.0)
         saved = {k: os.environ.get(k) for k in ("GH_TOKEN",)}
         try:
             os.environ.update(GH_TOKEN="gho_the_owners", AGENTCTL_STORE_TOKEN=pawel)

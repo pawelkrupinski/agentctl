@@ -5,7 +5,7 @@ import os
 import contextlib
 import datetime as dt
 import argparse
-from agentctl.timefmt import ts
+from agentctl.timefmt import iso_at
 from agentctl.govknobs import SBT_STALL_MIN, knob_sbt_reap
 from agentctl.core import HOME
 from agentctl.paths import state_root
@@ -35,8 +35,9 @@ SWEEP_REPOS = [os.path.join(HOME, "projects", "movies")]
 
 
 def cmd_sweep(a: argparse.Namespace, store: ItemStore, machine: MachineProbe, *, looks: MainLooks, runs: RunsReader):
+    now = store.clock()
     repos = [os.path.abspath(os.path.expanduser(r)) for r in (a.repo or SWEEP_REPOS)]
-    out = [f"agentctl sweep {ts()}{' (DRY RUN)' if a.dry_run else ''}: unmerged and idle > {a.idle_days} d is listed, "
+    out = [f"agentctl sweep {iso_at(now)}{' (DRY RUN)' if a.dry_run else ''}: unmerged and idle > {a.idle_days} d is listed, "
            "never deleted; remote branches proven merged into main are deleted (standing OK)"]
     rc = 0
     for repo in repos:
@@ -48,7 +49,7 @@ def cmd_sweep(a: argparse.Namespace, store: ItemStore, machine: MachineProbe, *,
     reaped = io.StringIO()
     if knob_sbt_reap() != "0":  # the tests never reap this machine's servers
         with contextlib.redirect_stdout(reaped):
-            cmd_orphans(argparse.Namespace(kill=not a.dry_run, sbt_only=True), machine)
+            cmd_orphans(argparse.Namespace(kill=not a.dry_run, sbt_only=True), machine, now)
     out.append("== sbt servers (a gone worktree, an orphaned serving command, a running command with no CPU for "
                f"{SBT_STALL_MIN} min){'' if not a.dry_run else ': not reaped (DRY RUN)'}")
     out += ["  " + l for l in reaped.getvalue().splitlines()]

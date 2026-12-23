@@ -5,7 +5,7 @@ from typing import Any
 import datetime as dt
 import argparse
 from agentctl.statefile import read_record, write_json
-from agentctl.timefmt import ts
+from agentctl.timefmt import iso_at
 from agentctl.tickknobs import MAINTAIN_SWEEP_HOUR, knob_sweep_hour
 from agentctl.machine import MachineProbe
 from agentctl.paths import state_root
@@ -24,7 +24,7 @@ def sweep_section(a: Any, store: Any, machine: MachineProbe, *, looks: MainLooks
         print("== sweep (daily)")
         rc = cmd_sweep(argparse.Namespace(repo=None, idle_days=SWEEP_IDLE_DAYS, dry_run=a.dry_run, no_report=a.dry_run), store, machine, looks=looks, runs=runs)
         if not a.dry_run:
-            write_json(path, {**st, "sweep": today, "sweep_rc": rc, "sweep_at": ts()})
+            write_json(path, {**st, "sweep": today, "sweep_rc": rc, "sweep_at": iso_at(store.clock())})
     else:
         print(f"== sweep: done today ({st.get('sweep_at')})" if st.get("sweep") == today else
               f"== sweep: from {MAINTAIN_SWEEP_HOUR:02d}:00")

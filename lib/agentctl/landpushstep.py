@@ -3,7 +3,7 @@
 
 from typing import Any
 from agentctl.ports import LeaseSet, RunsReader
-from agentctl.timefmt import ts
+from agentctl.timefmt import iso_at
 from agentctl.core import print_error, remote
 from agentctl.gating import mark_gate_dirty
 from agentctl.landpatterns import LAND_RETRIES
@@ -20,5 +20,5 @@ def land_push(repo: str, main_ref: Any, log_path: Any, a: Any, clock: Any, store
     if rc == 0:
         mark_gate_dirty()
     with open(log_path, "a") as f:
-        f.write(f"=== attempt {attempt + 1} {ts()} {head}\n{out}\n")
+        f.write(f"=== attempt {attempt + 1} {iso_at(clock.time())} {head}\n{out}\n")
     return push_verdict(repo, head, main_ref, log_path, a, clock, store, attempt, rc, out, missing_row_said=missing_row_said, never_green_at=never_green_at, retired=retired, runs=runs)

@@ -7,7 +7,7 @@ import sys
 from agentctl.ports import ItemStore
 from agentctl.procrunner import process_runner
 from agentctl.selfcode import TOOL_PATH
-from agentctl.timefmt import ts
+from agentctl.timefmt import iso_at
 from agentctl.core import print_error
 from agentctl.paths import state_root
 from agentctl.testtmp import TEST_TMP_MAX_AGE, sweep_dead_prepush, sweep_test_temp
@@ -48,7 +48,7 @@ def run_upkeep(store: ItemStore, sbt_cache: SbtCacheFactory = disk_sbt_cache, do
         os.makedirs(state_root(), exist_ok=True)
         with open(state_root("upkeep.log"), "a") as f:
             for x in lines:
-                f.write(f"{ts()} {x}\n")
+                f.write(f"{iso_at(store.clock())} {x}\n")
     except OSError as e:
         print_error(f"upkeep log not written ({str(e)[:160]})")
     return lines

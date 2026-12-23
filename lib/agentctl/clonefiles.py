@@ -42,9 +42,9 @@ def remove_tree(path: str) -> None:
     shutil.rmtree(path, ignore_errors=True)
 
 
-def broken_path(repo: str) -> str:
-    """Where a broken copy of repo is kept: `<repo>.broken-<stamp>`."""
-    return f"{repo}.broken-{stamp('entry')}"
+def broken_path(repo: str, now: float) -> str:
+    """Where a broken copy of repo is kept: `<repo>.broken-<stamp of now>`."""
+    return f"{repo}.broken-{stamp('entry', now)}"
 
 
 def broken_copies(repo: str) -> list[str]:

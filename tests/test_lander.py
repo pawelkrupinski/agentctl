@@ -42,7 +42,7 @@ class LanderRecordTest(Base):
         self.assertTrue(os.path.exists(idle))
         self.assertEqual(A.lander_transcript(sid, A.epoch_now()), (sub, "abc123"))
         os.environ["CLAUDE_CODE_SESSION_ID"] = sid
-        rec = A.lander_record(self.r.path)
+        rec = A.lander_record(self.r.path, 1_000_000.0)
         self.assertEqual((rec["session"], rec["agent"], rec["transcript"], rec["session_cwd"]), (sid, "abc123", sub, "/wt"))
         self.assertEqual(rec["worktree"], self.r.path)
         self.assertEqual(rec["branch"], "main")
@@ -54,7 +54,7 @@ class LanderRecordTest(Base):
         q = self.transcript("sess-3.jsonl", [{"cwd": "/w"}], age=3600)
         self.assertEqual(A.lander_transcript("sess-3", A.epoch_now()), (q, None))
         os.environ.pop("CLAUDE_CODE_SESSION_ID", None)
-        rec = A.lander_record(self.r.path)
+        rec = A.lander_record(self.r.path, 1_000_000.0)
         self.assertIsNone(rec["session"])
         self.assertNotIn("transcript", rec)
 

@@ -4,7 +4,7 @@
 from functools import partial
 from typing import Any, Optional
 import re
-from agentctl.timefmt import ts
+from agentctl.timefmt import iso_at
 from agentctl.core import branch_of, git, remote
 from agentctl.paths import tilde
 from agentctl.conditions import open_condition, run_probe
@@ -29,7 +29,7 @@ def orphan_escalate(store: Any, repo: str, wt: str, name: str, commits: Any, key
             "hand it to an agent, park it (`agentctl park <worktree> --reason ...`), or drop it")
     c = open_condition("UNLANDED_ORPHAN", text, run_probe(partial(probe_orphan_landed, store=store), {"worktree": wt, "key": key, "repo": repo}),
                        [], key=re.sub(r"[^\w.-]+", "_", f"orphan-{name}"), command="maintain", cwd=wt, store=store, inbox=inbox)
-    rec["escalated"] = ts() if c else None
+    rec["escalated"] = iso_at(store.clock()) if c else None
     return [f"orphan {name}: escalated UNLANDED ORPHAN" if c else f"orphan {name}: cleared"]
 
 

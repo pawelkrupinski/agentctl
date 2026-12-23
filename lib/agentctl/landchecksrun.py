@@ -3,7 +3,7 @@
 
 import os
 from typing import Any
-from agentctl.timefmt import ts
+from agentctl.timefmt import iso_at
 from agentctl.core import print_error, remote
 from agentctl.machine import MachineProbe
 from agentctl.landcleared import clear_local_red
@@ -39,7 +39,7 @@ def check_hook(repo: str, hook: str, head: str, mode: str, cls: str, log_path: s
               flush=True)
         return 1, None
     with open(log_path, "a") as f:
-        f.write(f"=== check {attempt} {ts()} {head}\n{out}\n")
+        f.write(f"=== check {attempt} {iso_at(clock.time())} {head}\n{out}\n")
     if rc is None:
         return stalled("checks (scripts/hooks/pre-push --range)", out, log_path), None
     if rc != 0:

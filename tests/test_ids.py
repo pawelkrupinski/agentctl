@@ -33,15 +33,15 @@ class IdStampTest(unittest.TestCase):
     def test_a_direct_land_record_id_carries_the_utc_stamp(self):
         got = []
         with LocalZone(), mock.patch.object(A, "epoch_now", lambda: EPOCH), mock.patch.object(A, "lander_put", lambda *a, **k: got.append(a)), \
-                mock.patch.object(A, "lander_record", lambda repo: {}), mock.patch.object(A, "no_vault", mock.MagicMock()):
-            cid = A.lander_note_direct(None, "/r/movies", "a" * 40, [])
+                mock.patch.object(A, "lander_record", lambda repo, now: {}), mock.patch.object(A, "no_vault", mock.MagicMock()):
+            cid = A.lander_note_direct(NS(clock=lambda: EPOCH), "/r/movies", "a" * 40, [])
         self.assertEqual(cid, f"direct-{UTC_ENTRY}-movies-aaaaaaaaaa")
 
     def test_a_thread_dump_file_name_carries_the_utc_stamp(self):
         runner = NS(run=lambda *a, **k: NS(returncode=0, stdout="dump", stderr=""))
         with LocalZone(), mock.patch.object(A, "epoch_now", lambda: EPOCH), mock.patch.object(A, "process_runner", lambda: runner), \
                 mock.patch.object(A, "state_root", lambda *p: os.path.join(os.environ["HOME"], "dumps")):
-            path = A.thread_dump(77, "/w")
+            path = A.thread_dump(77, "/w", EPOCH)
         self.assertEqual(os.path.basename(path), f"77-{UTC_FILE}.txt")
 
     def test_an_entry_id_age_reads_its_stamp_as_utc(self):

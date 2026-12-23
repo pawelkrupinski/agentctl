@@ -22,7 +22,6 @@ SCANNED = [os.path.join(ROOT_DIR, "lib", "agentctl"), os.path.join(ROOT_DIR, "de
 ROOTS = {
     ("lib/agentctl/clock.py", "epoch_now"): "the definition: the process's clock read",
     ("lib/agentctl/timefmt.py", "now"): "the ambient stamp ts()/now(), read by ~120 call sites that stamp record texts",
-    ("lib/agentctl/ids.py", "stamp"): "the id/file-name stamp: 7 callers (changequeue, clonefiles, jvmreap, lander, landjoin, landsubmit, serverclone) hold no clock",
     ("lib/agentctl/gating.py", "read_registry_api"): "the module-level registry cache's TTL (_gating_rows): an owned-state lane moves the cache, then the clock goes in",
     ("lib/agentctl/gating.py", "api_workflow_names"): "same cache (_gating_rows)",
 }

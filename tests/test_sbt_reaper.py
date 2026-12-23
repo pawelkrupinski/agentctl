@@ -125,7 +125,7 @@ class SbtReaperTest(unittest.TestCase):
         out = io.StringIO()
         try:
             with contextlib.redirect_stdout(out):
-                A.cmd_orphans(argparse.Namespace(kill=False, safe=True, sbt_only=True), machine)
+                A.cmd_orphans(argparse.Namespace(kill=False, safe=True, sbt_only=True), machine, 1_000_000.0)
         finally:
             os.environ["AGENTCTL_SBT_REAP"] = "0"
             for k, v in saved.items():

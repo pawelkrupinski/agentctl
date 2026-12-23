@@ -21,20 +21,20 @@ def cmd_store(a: Any, *, clock: Callable[[], float], runs: CiRuns, link_reads: d
     """`agentctl store serve --listen ADDR:PORT --allow-user U... --metrics-user U...` (ci-runner);
     `agentctl store use URL` (the laptop: which store its sync and agents use)."""
     if a.scmd == "token":
-        return store_token_command(a)
+        return store_token_command(a, clock())
     if a.scmd == "use":
         return store_use_command(a, clock)
     return store_serve_command(a, clock=clock, runs=runs, link_reads=link_reads, looks=looks)
 
 
-def store_token_command(a: Any) -> int:
+def store_token_command(a: Any, now: float) -> int:
     """`agentctl store token issue|revoke|list`: the store's tokens, the issued one printed on stdout."""
     if a.tcmd == "issue":
-        tid, tok = store_token_issue(a.user, a.name)
+        tid, tok = store_token_issue(a.user, a.name, now)
         print_error(f"store token {tid} for {a.user} issued (revoke: agentctl store token revoke {tid})")
         print(tok)
     elif a.tcmd == "revoke":
-        rec = store_token_revoke(a.id)
+        rec = store_token_revoke(a.id, now)
         print(f"revoked {a.id} ({rec.get('user')} {rec.get('name') or ''})".rstrip())
     else:
         for tid, rec in sorted(store_tokens_load().items(), key=lambda x: x[1].get("issued", "")):

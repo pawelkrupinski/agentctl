@@ -25,6 +25,6 @@ def change_fields(repo: str, main_ref: str, head: str, a: Namespace | None, stor
             "session": claude_session_id(),
             "base": git(repo, "rev-parse", main_ref).strip(), "host": os.uname().nodename,
             # THE LANDER (lander.py): who landed it, and each commit's keys to find it on main after the rebase
-            "lander": lander_record(repo), "commit_keys": commit_keys(repo, main_ref, head),
+            "lander": lander_record(repo, store.clock()), "commit_keys": commit_keys(repo, main_ref, head),
             # FIX REPLAY (redland.py): agentctl's own replays of the push, for the server's check
             "replays": replay_proofs_of(repo, head, fix_replay_proofs) or None}

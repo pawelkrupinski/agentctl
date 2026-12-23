@@ -7,7 +7,7 @@ import datetime as dt
 import os
 import re
 from agentctl.statefile import read_record, write_json
-from agentctl.timefmt import ts
+from agentctl.timefmt import iso_at, ts
 from agentctl.tickknobs import knob_park_digest_days
 from agentctl.core import attempt, git
 from agentctl.landedchange import change_state
@@ -100,13 +100,13 @@ def release_parked(wt: str, m: dict[str, Any], repo: str, store: ItemStore, t: f
     name = os.path.basename(wt)
     if not os.path.isdir(wt):
         if not dry_run:
-            m.update(state="released", why="its worktree is gone", decided=ts())
+            m.update(state="released", why="its worktree is gone", decided=iso_at(t))
         return f"parked {name}: released (its worktree is gone)"
     why = park_release_why(m, m.get("repo") or repo, store, t)
     if not why:
         return None
     if not dry_run:
-        m.update(state="released", why=why, decided=ts())
+        m.update(state="released", why=why, decided=iso_at(t))
         drop_orphan_records(wt)
         inbox.write("maintain", f"UNPARKED {tilde(wt)}: {why}; the orphan rules apply again "
                                 f"(parked: {m['reason']})", [], [], 0, cwd=wt)
@@ -259,7 +259,8 @@ def cmd_park(a: argparse.Namespace, store: ItemStore) -> int:
     until = _park_until(a, repo, store)
     if until is None:
         return 2
-    marks[wt] = {"reason": a.reason, "until": until, "at": store.clock(), "parked": ts(), "state": "parked", "repo": repo}
+    now = store.clock()
+    marks[wt] = {"reason": a.reason, "until": until, "at": now, "parked": iso_at(now), "state": "parked", "repo": repo}
     write_json(parked_path(), marks)
     print(f"PARKED {tilde(wt)} {park_until_text(marks[wt])}: {a.reason} -- no orphan escalation")
     return 0

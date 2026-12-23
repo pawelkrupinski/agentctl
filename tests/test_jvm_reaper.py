@@ -104,7 +104,7 @@ class JvmRulesTest(unittest.TestCase):
         os.environ["TERM_GRACE_SECONDS"] = "1"
         try:
             with contextlib.redirect_stdout(io.StringIO()):
-                A.kill_orphan("fixture", p.pid, [("fixture", p.pid, "1:00", "stale", "x")], [], {})
+                A.kill_orphan("fixture", p.pid, [("fixture", p.pid, "1:00", "stale", "x")], [], {}, 1_000_000.0)
             p.wait(timeout=10)
         finally:
             A.reap_log = saved[0]
@@ -123,7 +123,7 @@ class JvmRulesTest(unittest.TestCase):
         out = io.StringIO()
         try:
             with contextlib.redirect_stdout(out):
-                A.cmd_orphans(argparse.Namespace(kill=False, safe=True), machine)
+                A.cmd_orphans(argparse.Namespace(kill=False, safe=True), machine, 1_000_000.0)
         finally:
             A.owner_orphans, A.sbt_serving = saved
         self.assertIn("jvm       pid=99999 ppid=1 rule=orphan", out.getvalue())
@@ -134,7 +134,7 @@ class MaintainTest(unittest.TestCase):
     def test_the_sweep_runs_once_a_day_from_its_hour(self):
         runs, saved = [], (A.cmd_orphans, A.cmd_sweep, A.HOME)
         tmp = tempfile.mkdtemp()
-        A.cmd_orphans = lambda a, machine: runs.append(("reap", a.kill, a.safe)) or 0
+        A.cmd_orphans = lambda a, machine, now: runs.append(("reap", a.kill, a.safe)) or 0
         A.cmd_sweep = lambda a, st, machine, **_ports: runs.append(("sweep", a.dry_run)) or 0
         A.HOME = tmp
         os.environ["AGENTCTL_SWEEP_HOUR"] = "0"

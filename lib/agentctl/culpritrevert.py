@@ -2,7 +2,7 @@
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
 from typing import Any
-from agentctl.timefmt import ts
+from agentctl.timefmt import iso_at
 from agentctl.core import NO_SIGN, git, remote
 from agentctl.paths import reds_dir
 from agentctl.fixerenv import fixer_env
@@ -20,7 +20,7 @@ def blame_culprit(b: dict[str, Any] | None) -> dict[str, Any] | None:
     return b["groups"][b["culprit"]] if b.get("culprit") is not None and b.get("groups") else None
 
 
-def blame_revert(o_r: str, repo: str, u: dict[str, Any], b: dict[str, Any]) -> dict[str, Any]:
+def blame_revert(o_r: str, repo: str, u: dict[str, Any], b: dict[str, Any], now: float) -> dict[str, Any]:
     """ONE `git revert` of the culprit's commits (newest first, one commit) with `Reverts-Change:` and `Fixes-Red:`,
     landed by a detached `agentctl land` (a gate fix: it lands while main is red, through the normal hook). Returns
     {ok, msg, worktree, at}; a revert that does not apply is aborted (ok False)."""
@@ -28,7 +28,7 @@ def blame_revert(o_r: str, repo: str, u: dict[str, Any], b: dict[str, Any]) -> d
     if g is None:
         raise ValueError("blame_revert: no confirmed culprit to revert")
     num = u["run"].get("number")
-    rec = {"at": ts(), "commits": g["commits"], "change": g.get("change")}
+    rec = {"at": iso_at(now), "commits": g["commits"], "change": g.get("change")}
     if red_owner_only(u.get("repo") or o_r):
         return {**rec, "ok": False, "msg": f"no revert in {u.get('repo') or o_r}: its pushes are the owner's"}
     wt, why = fresh_worktree(repo, "revert", num)
@@ -89,7 +89,7 @@ def reland_message(body: str, b: dict[str, Any], workflow: str, line: str, files
             "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\n")
 
 
-def blame_reland(o_r: str, repo: str, pic: dict[str, Any], b: dict[str, Any]) -> dict[str, Any]:
+def blame_reland(o_r: str, repo: str, pic: dict[str, Any], b: dict[str, Any], now: float) -> dict[str, Any]:
     """A DISPROVEN BLAME UNDOES ITSELF (2026-12-21, the owner): its revert's own run failed with the red's key, so the
     culprit was wrong -- the revert is reverted (`git revert`, no other change: `Rework-Of:` and `Relands-Change:`),
     landed by `agentctl land` (no Fixes-Red: a production change, it lands at the next green). No foreign-file cap is
@@ -99,19 +99,19 @@ def blame_reland(o_r: str, repo: str, pic: dict[str, Any], b: dict[str, Any]) ->
     rv = revert_landed(b)
     num = (pic.get("run") or {}).get("number")
     if not rv:
-        return {"ok": False, "at": ts(), "msg": "no landed revert to undo"}
+        return {"ok": False, "at": iso_at(now), "msg": "no landed revert to undo"}
     wt, why = fresh_worktree(repo, "reland", num)
     if not wt:
-        return {"ok": False, "at": ts(), "msg": why}
+        return {"ok": False, "at": iso_at(now), "msg": why}
     r = git(wt, *NO_SIGN, "revert", "--no-edit", rv, check=False)
     if r.returncode != 0:
         git(wt, "revert", "--abort", check=False)
-        return {"ok": False, "at": ts(), "worktree": wt, "msg": f"the revert {rv[:10]} cannot be undone ({(r.stderr or r.stdout).strip()[:160]})"}
+        return {"ok": False, "at": iso_at(now), "worktree": wt, "msg": f"the revert {rv[:10]} cannot be undone ({(r.stderr or r.stdout).strip()[:160]})"}
     files = git(wt, "show", "--name-only", "--format=", "HEAD").split()
     body = git(wt, "log", "-1", "--format=%B").strip()
     msg = reland_message(body, b, str(pic.get("workflow")), str(pic.get("line") or ""), files)
     git(wt, *NO_SIGN, "commit", "--amend", "-q", "-m", msg)
     pid = spawn_land(wt, fixer_env(o_r, num), reds_dir(f"reland-{num}.log"))
-    return {"ok": True, "at": ts(), "worktree": wt, "files": len(files),
+    return {"ok": True, "at": iso_at(now), "worktree": wt, "files": len(files),
             "msg": f"relanding {blame_change_name(blame_culprit(b) or {})} (reverting {rv[:10]}, {len(files)} file(s)) "
                    f"from {wt} (pid {pid})"}

@@ -5,7 +5,7 @@ import os
 import subprocess
 import re
 from agentctl.procrunner import process_runner
-from agentctl.timefmt import ts
+from agentctl.timefmt import iso_at
 from agentctl.core import git, print_error
 from agentctl.waitingdir import wlog
 from agentctl.landrun import run_watched, tool_env
@@ -40,7 +40,7 @@ def local_batch_check(repo: str, d: str, tree: str, base: str, tip: str, rng_bas
             slot.done(rc, out)
         sbt_stop(tree)
         with open(os.path.join(d, "checks.log"), "a") as f:
-            f.write(f"=== {ts()} {base[:10]}..{tip[:10]} attempt {attempt} rc {rc}\n{out}\n")
+            f.write(f"=== {iso_at(clock.time())} {base[:10]}..{tip[:10]} attempt {attempt} rc {rc}\n{out}\n")
         if rc is None or rc == 75 or STALL_SIGNAL.search(out or ""):
             wlog(d, f"the check of {tip[:10]} STALLED (attempt {attempt})")
             continue

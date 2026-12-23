@@ -13,7 +13,7 @@ from agentctl.ports import InboxSink
 
 def reap_section(a: Any, store: Any, machine: MachineProbe) -> None:
     print("== reap")
-    cmd_orphans(argparse.Namespace(kill=not a.dry_run, safe=True), machine)
+    cmd_orphans(argparse.Namespace(kill=not a.dry_run, safe=True), machine, store.clock())
 
 
 def logs_section(a: Any, store: Any, machine: MachineProbe) -> None:

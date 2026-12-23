@@ -6,7 +6,7 @@ from typing import Any, NotRequired, TypedDict
 from agentctl.statefile import read_record, write_json
 from agentctl.statemachines import machine_state
 from agentctl.changeitems import worktree_change_items
-from agentctl.timefmt import ts
+from agentctl.timefmt import iso_at
 from agentctl.core import PROTECTED_BRANCHES, attempt, git
 from agentctl.procs import process_cwds
 from agentctl.deletions import log_deletion
@@ -211,6 +211,7 @@ def _drop_branch(repo: Any, branch: Any, head: Any, why: Any) -> Any:
 
 def _supersede_one(repo: Any, store: Any, wt: Any, m: Any, dry_run: Any, did: Any, *, inbox: InboxSink) -> Any:
     """One open or landed mark's pass (see superseded_duty): what it did is appended to `did`; True when the mark changed."""
+    now = store.clock()
     name = os.path.basename(wt)
     try:
         state, why = successor_state(m, repo, store)
@@ -221,17 +222,17 @@ def _supersede_one(repo: Any, store: Any, wt: Any, m: Any, dry_run: Any, did: An
         did.append(f"superseded {name} by {m['by']}: {state} ({why})")
         return False
     if state == "lapsed":
-        m.update(state="lapsed", why=why, decided=ts())
+        m.update(state="lapsed", why=why, decided=iso_at(now))
         did.append(f"superseded {name}: the mark lapsed ({why}); the orphan rules apply again")
         return True
     if state != "landed":
         return False
     changed = m.get("state") != "landed"
     if changed:
-        m.update(state="landed", why=why, decided=ts())
+        m.update(state="landed", why=why, decided=iso_at(now))
     closed, line = close_superseded(repo, wt, f"by {m['by']}, which landed ({why})")
     if closed:
-        m.update(state="closed", closed=ts(), why=why)
+        m.update(state="closed", closed=iso_at(now), why=why)
         did.append(f"superseded {name}: {m['by']} landed ({why}): {line}")
         inbox.write("maintain", f"CLOSED {tilde(wt)}: superseded by {m['by']}, which landed ({why})",
                     [], [line], 0, cwd=wt)

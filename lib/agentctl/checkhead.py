@@ -2,7 +2,7 @@
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
 from typing import Any
-from agentctl.timefmt import ts
+from agentctl.timefmt import iso_at
 from agentctl.core import remote
 from agentctl.waitingdir import ChangeRecords
 from agentctl.conflicts import conflict_cause, conflict_paths
@@ -22,7 +22,7 @@ def round_head(st: Any, d: str, e: dict[str, Any], repo: str, i: int, base: str,
         cancel_entry_remote(st, e, "superseded by a new round of its checks")
     e.pop("remote", None)
     e.pop("remote_run", None)
-    e["round_since"] = ts()
+    e["round_since"] = iso_at(st.clock())
     ChangeRecords(st, d).save(e)
     tree = check_tree(repo, i, base)
     conflicts: list[Any] = []

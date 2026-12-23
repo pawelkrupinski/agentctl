@@ -5,7 +5,7 @@ import os
 from contextlib import suppress
 from typing import Any, Mapping, Sequence
 from agentctl.statefile import read_record, write_json
-from agentctl.timefmt import ts
+from agentctl.timefmt import iso_at
 from agentctl.procs import process_start
 from agentctl.owners import owner_dir, owner_lease, owner_record_path
 from agentctl.ownerleases import owner_hand
@@ -35,7 +35,7 @@ def owner_spawn(store: LeaseRows, o_r: str, repo: str, fam: str, off: Mapping[st
     restarted = bool(rec.get("started"))
     # A RESTART CONTINUES (2026-11-03): the turn count, the session (rec["session"], resumed or adopted by the wrapper),
     # the worktree and the notebook go on; the last spell's end is kept for the resumed session's first prompt
-    rec.update(family=fam, worktree=wt, notebook=nb, repo=repo, o_r=o_r, started=ts(), ended=None, verdict=None,
+    rec.update(family=fam, worktree=wt, notebook=nb, repo=repo, o_r=o_r, started=iso_at(store.clock()), ended=None, verdict=None,
                last_end=rec.get("verdict") or rec.get("last_end"), turn=int(rec.get("turn") or 0), bg_id=None,
                pid=None, in_turn=False, progress_at=None,
                restarts=int(rec.get("restarts", -1)) + 1, log=os.path.join(owner_dir(fam), "owner.log"))

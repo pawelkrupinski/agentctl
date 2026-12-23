@@ -2,7 +2,7 @@
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
 from typing import Any
-from agentctl.timefmt import ts
+from agentctl.timefmt import iso_at
 from agentctl.core import git
 from agentctl.trailers import commit_trailer_values
 from agentctl.waitingdir import ChangeRecords
@@ -95,7 +95,7 @@ def note_waiting(st: ItemStore, d: str, log_path: str, head: str, eid: str):
     the waiting entries, it among them, saved yet or not)."""
     n = len({x["id"] for x in ChangeRecords(st, d).waiting()} | {eid})
     with open(log_path, "a") as f:
-        f.write(f"=== waiting {ts()} {head} as {eid} ({n} waiting)\n")
+        f.write(f"=== waiting {iso_at(st.clock())} {head} as {eid} ({n} waiting)\n")
     return f"WAITING {head} (entry {eid}, {n} waiting)"
 
 

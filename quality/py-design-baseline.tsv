@@ -426,7 +426,6 @@ mixed	lib/agentctl/blameverdict.py:blame_probe_result	5
 mixed	lib/agentctl/blameverdict.py:blame_probe_stop	7
 mixed	lib/agentctl/blameverdict.py:blame_refuted	5
 mixed	lib/agentctl/blamewithdrawn.py:landed_revert	5
-mixed	lib/agentctl/blamewithdrawn.py:withdrawn_blame	3
 mixed	lib/agentctl/blameworktree.py:_blame_drop_branch	4
 mixed	lib/agentctl/blameworktree.py:_cancelled	3
 mixed	lib/agentctl/blameworktree.py:_revert_worktree_blocker	5
@@ -461,8 +460,7 @@ mixed	lib/agentctl/changekind.py:queue_facts	7
 mixed	lib/agentctl/changekind.py:red_fix_in_flight	5
 mixed	lib/agentctl/changelap.py:lap_change_deadline	3
 mixed	lib/agentctl/changelap.py:regen_hold_overdue	3
-mixed	lib/agentctl/changequeue.py:conflict_bounced	7
-mixed	lib/agentctl/changequeue.py:queue_change	4
+mixed	lib/agentctl/changequeue.py:queue_change	3
 mixed	lib/agentctl/changequeue.py:supersede_older	3
 mixed	lib/agentctl/changesubmit.py:check_submission	6
 mixed	lib/agentctl/changesubmit.py:submit_change	4
@@ -658,9 +656,7 @@ mixed	lib/agentctl/fixerlandwatch.py:fixer_watched	4
 mixed	lib/agentctl/fixerlandwatch.py:fixers_land_watch	5
 mixed	lib/agentctl/fixerlandwatch.py:watched_fixer_records	3
 mixed	lib/agentctl/fixerlaunch.py:FixerLaunch.command	6
-mixed	lib/agentctl/fixerleases.py:FixerLeases._release	4
 mixed	lib/agentctl/fixerleases.py:FixerLeases.register	4
-mixed	lib/agentctl/fixerleases.py:FixerLeases.take	4
 mixed	lib/agentctl/fixeroutcome.py:FixerOutcome.finish	5
 mixed	lib/agentctl/fixerprompt.py:fixer_preamble	4
 mixed	lib/agentctl/fixerrecords.py:_newest_live_record_of	3
@@ -780,7 +776,6 @@ mixed	lib/agentctl/govwait.py:GovWait.verdict	4
 mixed	lib/agentctl/govwaiters.py:gov_waiter_alive	6
 mixed	lib/agentctl/govwaiters.py:live_waiter	5
 mixed	lib/agentctl/govwaiters.py:waiter_process_alive	3
-mixed	lib/agentctl/heldlease.py:HeldLease.check	4
 mixed	lib/agentctl/holdforgreen.py:gate_fix_in_flight	5
 mixed	lib/agentctl/holdforgreen.py:gate_fix_landed_since	4
 mixed	lib/agentctl/hostsleep.py:_sleep_log_text	3
@@ -1449,9 +1444,7 @@ mixed	lib/agentctl/repos.py:red_repo_clone	6
 mixed	lib/agentctl/repos.py:repo_path_for	6
 mixed	lib/agentctl/repos.py:slug	4
 mixed	lib/agentctl/revertnotes.py:cmd_revert	3
-mixed	lib/agentctl/revertnotes.py:revert_ack	7
 mixed	lib/agentctl/revertnotes.py:revert_notes	7
-mixed	lib/agentctl/reverts.py:RevertTick.close_reworked	4
 mixed	lib/agentctl/reverts.py:RevertTick.open_reverts	4
 mixed	lib/agentctl/reverts.py:RevertTick.read	6
 mixed	lib/agentctl/reverts.py:revert_landings	3

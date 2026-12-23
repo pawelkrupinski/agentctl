@@ -3,7 +3,7 @@
 
 import os
 from typing import Any, Optional
-from agentctl.timefmt import parse_time, ts
+from agentctl.timefmt import iso_at, parse_time
 from agentctl.fixerknobs import knob_orphan_fixers, knob_orphan_idle
 from agentctl.orphanlands import orphan_land_entry
 from agentctl.orphaninfra import ORPHAN_INFRA_BACKOFF, ORPHAN_REAL_FAILURE, orphan_infra, store_answers
@@ -24,7 +24,7 @@ class OrphanFollowUp:
 
     def escalate(self, o: Orphan, what: str, verdict: Optional[str]) -> None:
         """No action taken (what says why): UNLANDED ORPHAN, to a person."""
-        o.rec["actions"].append({"at": ts(), "what": what})
+        o.rec["actions"].append({"at": iso_at(self.store.clock()), "what": what})
         self.ledger.did += orphan_escalate(self.store, self.repo, o.wt, o.name, o.commits, o.key, o.rec, verdict, inbox=self.inbox)
 
     def after_action(self, o: Orphan, now: float) -> None:
@@ -66,16 +66,17 @@ class OrphanFollowUp:
             self._fixer(o, rw, real)
             return
         if rw in self.ledger.fixers and o.rec["actions"][-1]["what"] != "fixer":
-            o.rec["actions"].append({"at": ts(), "what": "fixer (ended unlanded)", "msg": self.ledger.fixers[rw].get("msg")})
+            o.rec["actions"].append({"at": iso_at(self.store.clock()), "what": "fixer (ended unlanded)", "msg": self.ledger.fixers[rw].get("msg")})
         self.ledger.did += orphan_escalate(self.store, self.repo, o.wt, o.name, o.commits, o.key, o.rec, real, inbox=self.inbox)
 
     def _fixer(self, o: Orphan, rw: str, real: str) -> None:
+        now = self.store.clock()
         if self.ledger.fixer_sent or len(orphan_fixers_alive()) >= knob_orphan_fixers():
             self.ledger.did.append(f"orphan {o.name}: a fixer waits for a free slot ({real[:80]})")
             return
         _ok, line = orphan_dispatch(self.repo, o.wt, o.name, real)
         orphan_fixer_told(o.wt, o.name, real, inbox=self.inbox)
-        o.rec["actions"].append({"at": ts(), "what": "fixer", "msg": line})
-        self.ledger.fixers[rw] = {"at": ts(), "key": o.key, "msg": line, "verdict": real[:300]}
+        o.rec["actions"].append({"at": iso_at(now), "what": "fixer", "msg": line})
+        self.ledger.fixers[rw] = {"at": iso_at(now), "key": o.key, "msg": line, "verdict": real[:300]}
         self.ledger.fixers_changed = self.ledger.fixer_sent = True
         self.ledger.did.append(f"orphan {o.name}: fixer dispatched ({real[:120]}): {line}")

@@ -1,7 +1,7 @@
 # agentctl, part `ownerturnend`: a family owner's turn watched and ended: its session read poll by poll, its progress judged, its verdict told and its reds released
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
-from agentctl.timefmt import ts
+from agentctl.timefmt import iso_at
 from agentctl.verdict import VerdictKind, verdict_kind
 from agentctl.claudefiles import bg_transcript, fixer_verdict
 from agentctl.agewords import fmt_age
@@ -43,7 +43,7 @@ class OwnerTurnEnd:
         if fixer_verdict(text):
             self.turn.names = self.leases.held()
             self.end("", text)
-            print(f"{ts()} RED OWNER {self.fam}: turn {handed.get('turn')}, handed over, ended: its verdict to its reds",
+            print(f"{iso_at(self.now())} RED OWNER {self.fam}: turn {handed.get('turn')}, handed over, ended: its verdict to its reds",
                   flush=True)
 
     def watch(self, now: Any) -> Any:

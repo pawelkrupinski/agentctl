@@ -1,7 +1,7 @@
 # agentctl, part `maintain`: `agentctl maintain`: the periodic pass -- the iOS simulators' sweep, the caches' expiry, the orphans' duty
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
-from agentctl.timefmt import ts
+from agentctl.timefmt import iso_at
 from agentctl.notifier import notify
 from agentctl.launchd import launch_agents_dir
 from agentctl.beats import beat_age, write_beat
@@ -42,7 +42,7 @@ def cmd_maintain(a: Any, store: Any, machine: MachineProbe, inbox: InboxSink, *,
     once a day, at the first pass from 09:00 local, the sweep. --dry-run lists and kills nothing."""
     if isinstance(sys.stdout, io.TextIOWrapper):  # its log shows each step as it happens
         sys.stdout.reconfigure(line_buffering=True)
-    print(f"== agentctl maintain {ts()}{' (DRY RUN)' if a.dry_run else ''}")
+    print(f"== agentctl maintain {iso_at(store.clock())}{' (DRY RUN)' if a.dry_run else ''}")
     if not a.dry_run:
         _watchdog_watch(a)
     for section in maintain_sections(inbox, looks=looks, runs=runs):

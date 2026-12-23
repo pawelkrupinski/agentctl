@@ -6,7 +6,7 @@ import os
 from typing import Any, Optional, Protocol
 import re
 from agentctl.statefile import json_object
-from agentctl.timefmt import ts
+from agentctl.timefmt import iso_at
 from agentctl.leasetable import LeaseLost
 from agentctl.procs import socket_host
 from agentctl.redrecord import lease_is_live
@@ -83,7 +83,7 @@ class LeaseHold:
     def note(self, step: str) -> None:
         """Say in this lease what its holder is doing now (waiters print it)."""
         if self.lease:
-            self.store.note(self.name, self.lease["epoch"], self.lease["secret"], f"{step} since {ts()}")
+            self.store.note(self.name, self.lease["epoch"], self.lease["secret"], f"{step} since {iso_at(self.store.clock())}")
 
     def release(self) -> None:
         self.leases.leave(self)

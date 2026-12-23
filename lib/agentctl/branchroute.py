@@ -5,7 +5,7 @@ import os
 import datetime as dt
 from agentctl.statefile import read_record, write_json
 from agentctl.classify import NO_RED_KINDS
-from agentctl.timefmt import ts
+from agentctl.timefmt import iso_at
 from agentctl.inbox import INBOX_TAIL
 from agentctl.runowners import owner_text
 from agentctl.runexplain import explain_run_jobs
@@ -43,12 +43,12 @@ def branch_red_unrouted(e: BranchEntry, t: float) -> bool:
     except ValueError:
         done = t
     if t - done > BRANCH_ROUTE_MAX_AGE and not e.get("reopened"):
-        write_json(routed_path(r["databaseId"]), {"at": ts(), "routed": False, "why": "older than the route window"})
+        write_json(routed_path(r["databaseId"]), {"at": iso_at(t), "routed": False, "why": "older than the route window"})
         return False
     return True
 
 
-def route_branch_red(o_r: str, e: BranchEntry, *, inbox: InboxSink) -> str:
+def route_branch_red(o_r: str, e: BranchEntry, t: float, *, inbox: InboxSink) -> str:
     """Write the inbox entry of one failed branch run, ci-why's first error lines under it, its signatures saved."""
     r = e["run"]
     try:
@@ -57,7 +57,7 @@ def route_branch_red(o_r: str, e: BranchEntry, *, inbox: InboxSink) -> str:
     except (Exception, SystemExit) as ex:
         lines, per_job = [f"  (could not read the run: {str(ex)[:160]})"], []
     kinds = {p[1] for p in per_job} - NO_RED_KINDS
-    rec = {"at": ts(), "routed": True, "infra": bool(kinds) and kinds <= {"infra"},
+    rec = {"at": iso_at(t), "routed": True, "infra": bool(kinds) and kinds <= {"infra"},
            "blocks_promoting": e.get("newer_recording") if "test" in kinds else None}
     write_json(routed_path(r["databaseId"]), rec)
     line = branch_red_line(e)
@@ -69,6 +69,6 @@ def route_branch_red(o_r: str, e: BranchEntry, *, inbox: InboxSink) -> str:
 def route_branch_reds(o_r: str, snap: Snapshot | None, t: float, *, inbox: InboxSink) -> list[str]:
     """ONE inbox entry per failed branch run (BRANCH RED) whose branch still exists, with ci-why's first error lines;
     signatures saved, so a PREDICTS MAIN RED run is a red unit. Returns the lines written."""
-    return [route_branch_red(o_r, e, inbox=inbox) for e in (snap or {}).get("branches") or [] if branch_red_unrouted(e, t)]
+    return [route_branch_red(o_r, e, t, inbox=inbox) for e in (snap or {}).get("branches") or [] if branch_red_unrouted(e, t)]
 
 

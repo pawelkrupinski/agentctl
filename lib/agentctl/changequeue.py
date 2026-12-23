@@ -7,7 +7,7 @@ from collections.abc import Iterable
 from typing import Any
 from agentctl.ids import stamp
 from agentctl.ports import ItemStore, QueueEntry
-from agentctl.timefmt import iso_epoch, now, ts
+from agentctl.timefmt import iso_at, iso_epoch
 from agentctl.waitingdir import ChangeRecords, entry_queued_since
 from agentctl.conflicts import CONFLICT_PLACE_KEPT
 from agentctl.queuerecheck import same_change_source
@@ -32,7 +32,7 @@ def conflict_bounced(every: Iterable[QueueEntry], e: QueueEntry, now_: float | N
     at = _conflict_rejected_at(last)
     if at is None:
         return None
-    return last if (now_ or now().timestamp()) - at <= CONFLICT_PLACE_KEPT else None
+    return last if now_ - at <= CONFLICT_PLACE_KEPT else None
 
 
 def supersede_older(st: Any, d: Any, e: Any) -> None:
@@ -54,9 +54,10 @@ def queue_change(st: ItemStore, d: str, fields: dict[str, Any], entry_id: str | 
         if known:  # a submission answered again: the change it made
             return known, max(len(recs.queued()) - 1, 0)
         seq = recs.draw_seq()
-        eid = entry_id or f"{stamp('entry')}-{os.path.basename(fields['worktree'])}-{seq}"
-        e = {**fields, "id": eid, "seq": seq, "drawn": seq, "status": "queued", "created": ts()}
-        bounced = conflict_bounced(recs.every(), e)
+        now = st.clock()
+        eid = entry_id or f"{stamp('entry', now)}-{os.path.basename(fields['worktree'])}-{seq}"
+        e = {**fields, "id": eid, "seq": seq, "drawn": seq, "status": "queued", "created": iso_at(now)}
+        bounced = conflict_bounced(recs.every(), e, now)
         if bounced:  # A RESOLVED CONFLICT KEEPS ITS PLACE -- and its queue age (the store item's submitted_at)
             e.update(seq=bounced["seq"], requeued_from=bounced["id"],
                      queued_since=entry_queued_since(bounced) or entry_queued_since(e))

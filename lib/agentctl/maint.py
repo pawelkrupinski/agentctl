@@ -288,15 +288,15 @@ def _say_none_found(found: list[FoundRow], owners: list[tuple[Any, ...]]) -> Non
 
 
 def _reap_jvms_or_say(jvms: list[Any], found: list[FoundRow], owners: list[tuple[Any, ...]], a: argparse.Namespace,
-                      procs: list[ProcRow], machine: MachineProbe) -> None:
+                      procs: list[ProcRow], machine: MachineProbe, now: float) -> None:
     """The stale JVMs reaped (listed, and terminated with --kill); else `no orphans` when nothing at all was found."""
     if jvms:
-        jvm_reap(jvms, a.kill, procs, machine)
+        jvm_reap(jvms, a.kill, procs, machine, now)
     else:
         _say_none_found(found, owners)
 
 
-def cmd_orphans(a: argparse.Namespace, machine: MachineProbe) -> int:
+def cmd_orphans(a: argparse.Namespace, machine: MachineProbe, now: float) -> int:
     sbt_only = getattr(a, "sbt_only", False)  # the daily sweep: stuck sbt servers only
     owners = _owner_rows(a, sbt_only)
     procs = [(r.pid, r.ppid, r.etime, r.args) for r in machine.process_rows(("pid", "ppid", "etime", "command"))]
@@ -305,8 +305,8 @@ def cmd_orphans(a: argparse.Namespace, machine: MachineProbe) -> int:
     found = _found_orphans(sbt_only, procs, cwds, me, machine)
     jvms = _stale_jvm_rows(sbt_only, found, machine)
     _say_owners(owners)
-    reap_found(a.kill, found, procs, cwds)
-    _reap_jvms_or_say(jvms, found, owners, a, procs, machine)
+    reap_found(a.kill, found, procs, cwds, now)
+    _reap_jvms_or_say(jvms, found, owners, a, procs, machine, now)
     return 0
 
 
@@ -320,11 +320,11 @@ def _say_found(found: list[FoundRow]) -> None:
         print(f"{kind:9} pid {pid:<6} up {etime:>11}  {why}\n          {what}")
 
 
-def reap_found(kill: Any, found: Any, procs: Any, cwds: Any) -> Any:
+def reap_found(kill: Any, found: Any, procs: Any, cwds: Any, now: float) -> Any:
     """The orphans found, listed; terminated with --kill."""
     _say_found(found)
     for kind, pid, *_ in kill_targets(kill, found):
-        kill_orphan(kind, pid, found, procs, cwds)
+        kill_orphan(kind, pid, found, procs, cwds, now)
 
 
 def safe_owner_rows(owners: list[tuple[Any, ...]]) -> list[tuple[Any, ...]]:
@@ -423,10 +423,10 @@ def is_java_sbt(kind: str, pid: int, procs: list[ProcRow]) -> bool:
     return kind == "sbt" and "java" in (next((c for p, _pp, _e, c in procs if p == pid), "").split(" ", 1)[0])
 
 
-def _dump_java_sbt(kind: str, pid: int, procs: list[ProcRow], cwds: dict[int, str]) -> None:
+def _dump_java_sbt(kind: str, pid: int, procs: list[ProcRow], cwds: dict[int, str], now: float) -> None:
     """An sbt server's thread dump, taken before it is terminated."""
     if is_java_sbt(kind, pid, procs):
-        print(f"thread dump of sbt server pid {pid}: {thread_dump(pid, cwds.get(pid, ''))}")
+        print(f"thread dump of sbt server pid {pid}: {thread_dump(pid, cwds.get(pid, ''), now)}")
 
 
 def _terminate_children(pid: int) -> list[str]:
@@ -442,9 +442,9 @@ def killed_line(kind: str, pid: int, how: object, kids: list[str]) -> str:
     return (f"killed {kind} pid {pid} ({how})" if how else f"{kind} pid {pid} was gone") + (f" (+children {kids})" if kids else "")
 
 
-def kill_orphan(kind: Any, pid: Any, found: Any, procs: Any, cwds: Any) -> Any:
+def kill_orphan(kind: Any, pid: Any, found: Any, procs: Any, cwds: Any, now: float) -> Any:
     """One orphan terminated with its children (an sbt server's thread dump taken first), logged."""
-    _dump_java_sbt(kind, pid, procs, cwds)
+    _dump_java_sbt(kind, pid, procs, cwds, now)
     kids = _terminate_children(pid)
     line = killed_line(kind, pid, end_process(pid, term_grace()), kids)
     print(line)

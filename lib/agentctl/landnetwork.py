@@ -3,7 +3,7 @@
 
 import argparse
 from typing import Any
-from agentctl.timefmt import ts
+from agentctl.timefmt import iso_at
 from agentctl.core import remote
 from agentctl.networksignatures import network_failure
 from agentctl.repos import batching
@@ -22,7 +22,7 @@ def network_requeue(repo: str, head: str, out: str, log_path: str, clock: TimeSo
     sig = network_failure(out)
     why = f"{NETWORK_REASON} ({sig}), on the change and on plain {remote()}/main"
     with open(log_path, "a") as f:
-        f.write(f"=== infra {ts()} {head}: {why}\n")
+        f.write(f"=== infra {iso_at(clock.time())} {head}: {why}\n")
     if not batching(repo):
         return refused(store, repo, out, log_path, f"the pre-push checks failed on the network, not on the change ({why}); "
                        "land again once the remote answers", clock=clock, missing_row_said=missing_row_said, never_green_at=never_green_at, retired=retired, runs=runs)

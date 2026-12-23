@@ -94,13 +94,13 @@ def run_clone(cmd: list[str], what: str) -> "subprocess.CompletedProcess[str]":
     return got["r"]
 
 
-def clone_into_temp(repo: str, url: str) -> str:
+def clone_into_temp(repo: str, url: str, now: float) -> str:
     """A fresh, verified clone of url in a temp directory beside repo (never repo itself). Returns its path; raises
     SystemExit (the temp directory removed) when the clone or its verification fails."""
     import shutil
     parent, base = os.path.split(os.path.abspath(repo))
     os.makedirs(parent, exist_ok=True)
-    tmp = os.path.join(parent, f".{base}{CLONE_TMP}{os.getpid()}-{stamp('event')}")
+    tmp = os.path.join(parent, f".{base}{CLONE_TMP}{os.getpid()}-{stamp('event', now)}")
     try:
         r = run_clone(["git", "clone", "--quiet", "--origin", remote(), url, tmp], f"cloning {url} into {tmp}")
     except subprocess.TimeoutExpired as x:

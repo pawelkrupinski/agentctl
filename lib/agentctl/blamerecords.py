@@ -28,7 +28,7 @@ def blame_withdraw(store: ItemStore, it: Item, why: str, repo: str | None = None
     landed = landed_revert(repo, rv, ch)
     if landed:
         return False, landed
-    nb = withdrawn_blame(b, ch, rv, why)
+    nb = withdrawn_blame(b, ch, rv, why, store.clock())
     red_stop_holder(store, d["key"], f"the blame of {ch} was withdrawn: {why}", "blame withdrawn", force=True)
     dropped = blame_drop_revert_worktree(repo, rv.get("worktree"), ch, why, store) if rv.get("worktree") else "no revert worktree"
     line = (f"RED BLAME WITHDRAWN: {red_what(d)}: {blame_change_name(g)} is not the culprit ({why}); its revert never "

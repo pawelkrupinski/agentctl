@@ -5,7 +5,7 @@ import os
 from contextlib import suppress
 from typing import Any
 from agentctl.statefile import read_record, write_json
-from agentctl.timefmt import ts
+from agentctl.timefmt import iso_at
 from agentctl.fixerknobs import knob_fixer_unlanded_escalate, knob_fixer_unlanded_nudge
 from agentctl.core import remote
 from agentctl.paths import tilde
@@ -62,7 +62,7 @@ class FixerLandWatch:
 
     def _nudge(self, count: Any, mins: Any, shas: Any) -> Any:
         with open(os.path.join(self.wt, "RED-NUDGE.md"), "w") as f:
-            f.write(f"LAND NOW (agentctl, {ts()}): {count} commit(s) here are not on {remote()}/main, the oldest "
+            f.write(f"LAND NOW (agentctl, {iso_at(self.t)}): {count} commit(s) here are not on {remote()}/main, the oldest "
                     f"{mins} min old ({shas}). Land each verified step with `~/bin/agentctl land` (Fixes-Red lands on "
                     f"red); if one is not ready, say why in `agentctl red claim {self.rec.get('run')} --note`. Delete this "
                     "file once they are queued.\n")

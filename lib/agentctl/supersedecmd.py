@@ -5,7 +5,7 @@ import argparse
 import os
 from typing import Any
 from agentctl.statefile import write_json
-from agentctl.timefmt import ts
+from agentctl.timefmt import iso_at
 from agentctl.core import git, remote
 from agentctl.paths import tilde
 from agentctl.onmain import landed_state
@@ -91,7 +91,8 @@ def _mark_superseded(marks: Any, wt: Any, by: Any, store: Any) -> Any:
     if succ and os.path.realpath(succ) == wt:
         print("supersede: a worktree cannot supersede itself")
         return 2
-    marks[wt] = {"by": name, "change": change, "worktree": succ, "head": head, "at": store.clock(), "marked": ts(),
+    now = store.clock()
+    marks[wt] = {"by": name, "change": change, "worktree": succ, "head": head, "at": now, "marked": iso_at(now),
                  "state": "open", "repo": repo}
     write_json(superseded_path(), marks)
     print(f"SUPERSEDED BY {name}: {tilde(wt)} -- no orphan escalation; it closes itself once {name} lands")

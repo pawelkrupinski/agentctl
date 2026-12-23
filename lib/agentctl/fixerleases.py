@@ -1,7 +1,7 @@
 # agentctl, part `fixerleases`: the leases a dispatched fixer's wrapper holds: taken, named in their meta, released with the verdict
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
-from agentctl.timefmt import ts
+from agentctl.timefmt import iso_at, ts
 from agentctl.fixerknobs import knob_bg_poll
 from agentctl.procs import process_start, socket_host
 from agentctl.store import StoreAuthFailed, StoreUnavailable
@@ -43,7 +43,7 @@ class FixerLeases:
             took = self.st.acquire(name, f"laptop:fixer:red-fixer-{self.num}", RED_FIXER_TTL, RED_FIXER_MAX,
                                    progress="start", meta={"kind": "fixer", "worktree": self.wt, "gate": False})
             if "held" in took:
-                rec.update(pid=os.getpid(), ended=ts(), rc=0, verdict=f"DUPLICATE: {took['held']['holder']} is on it")
+                rec.update(pid=os.getpid(), ended=iso_at(self.st.clock()), rc=0, verdict=f"DUPLICATE: {took['held']['holder']} is on it")
                 self.record.save()
                 print(f"RED FIXER {rec['workflow']} #{self.num}: DUPLICATE")
                 return False
@@ -70,7 +70,7 @@ class FixerLeases:
                 self.st.note(*own.triple(), f"dispatched: {rec.get('why')}")
                 self.meta_due = not fixer_meta_sent(self.st, self.triples(), self.meta)
         except StoreUnavailable as e:  # its lease unread: the meta is sent at the polls below
-            print(f"{ts()} the store did not answer ({e}): the leases' meta is sent again", flush=True)
+            print(f"{iso_at(self.st.clock())} the store did not answer ({e}): the leases' meta is sent again", flush=True)
             self.meta_due = True
         rec.update(pid=me, process_start=process_start(me), session=session, lease=own.name, epoch=own.epoch)
         self.record.save()
@@ -111,16 +111,17 @@ class FixerLeases:
 
     def _release(self, lease: Any, verdict: Any, tail: Any) -> None:
         """Release one lease with the verdict: a store that does not answer is asked again, a poll apart."""
+        now = self.st.clock()
         n_, e_, s_ = lease
         for left in range(RED_RELEASE_ASKS, 0, -1):
             try:
                 self.st.release(n_, e_, s_, outcome=verdict_cut(verdict), notes="\n".join(tail[-8:]))
                 return
             except StoreAuthFailed as e:  # refused, not unanswered: the laptop's tick revokes it (red_reap_orphans)
-                print(f"{ts()} could not release {n_} ({e}): the tick revokes it", flush=True)
+                print(f"{iso_at(now)} could not release {n_} ({e}): the tick revokes it", flush=True)
                 return
             except StoreUnavailable as e:  # never answered: the lease lapses by its TTL, and the red is offered again
-                print(f"{ts()} could not release {n_} ({e}){'' if left > 1 else ': it lapses by its TTL'}", flush=True)
+                print(f"{iso_at(now)} could not release {n_} ({e}){'' if left > 1 else ': it lapses by its TTL'}", flush=True)
                 self.sleep(self.poll)  # wall: waits on and times real processes and threads
 
 

@@ -6,7 +6,7 @@ import subprocess
 from typing import Any, Sequence
 from agentctl.procrunner import process_runner
 from agentctl.statemachines import StaleVersion, change_event, change_state_of, machine_state, open_items
-from agentctl.timefmt import ts
+from agentctl.timefmt import iso_at
 from agentctl.govknobs import knob_check_lease_ttl, knob_check_trees
 from agentctl.core import git, print_error
 from agentctl.causes import checked_cause, reject_cause, reject_class
@@ -200,5 +200,5 @@ def queue_verdict(st: ItemStore, d: str, e: QueueEntry, status: str, verdict: st
     # entry alone
     set_change(st, d, e, status, event=change_event(e, verdict, tail, code),
                cause=checked_cause(cause), detail=detail,
-               data={"rechecks": e["rechecks"]} if e.get("rechecks") else None, decided=ts(), why=verdict, **fields)
+               data={"rechecks": e["rechecks"]} if e.get("rechecks") else None, decided=iso_at(st.clock()), why=verdict, **fields)
     wlog(d, f"{e['id']}: {verdict.splitlines()[0]}")
