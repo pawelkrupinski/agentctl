@@ -1,6 +1,6 @@
 """RESTRUCTURE ROUND 8: each function split into named stages keeps its behaviour. The digests (fixtures/
 restructure8-digests.json, recorded from the code BEFORE the split with `R4_RECORD=1`) cover thousands of seeded cases
-each, collaborators faked (golden_cases.py): every call, its order and the result. The clock is the case's own."""
+each, collaborators faked (golden_cases.py): every effect, its order and the result. The clock is the case's own."""
 import builtins, contextlib, glob as glob_module, inspect, io, os, shutil, sys, tempfile, types, unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -539,17 +539,20 @@ class DryRunTest(unittest.TestCase):
                                      sample=Named(case, "slot.sample", lambda rng: None))
 
         class Held:
+            def __init__(self, busy):
+                self.busy = busy  # drawn by check_slot's own call
+
             def __repr__(self):
                 return "<held>"
 
             def __enter__(self):
-                if case.rng.random() < 0.1:
+                if self.busy:
                     raise A.GovTimeout("the machine is busy")
                 return slot
 
             def __exit__(self, *exc):
                 return False
-        case.fake("check_slot", lambda rng, repo, label, cls, inbox=None: Held())
+        case.fake("check_slot", lambda rng, repo, label, cls, inbox=None: Held(rng.random() < 0.1))
         case.fake("run_watched", lambda rng, *a, **k: (rng.choice([0, 0, 1, 1, None]), rng.choice(self.OUTS)))
         args = ("/repo", "/repo/scripts/hooks/pre-push", "h" * 40, "/log", "before the lock", Probe(case, "clock"), Probe(case, "store"),
                 r.choice(["--range", "--checks-only"]), r.choice([False, 0, 1, 2, 3]), r.choice(["check", "red"]), r.choice([None, "a"]),

@@ -36,6 +36,14 @@ Push in small, coherent steps (a regression must be easy to bisect and revert); 
 - **The suite**: `~/bin/agentctl suite [pattern]` from the worktree (= `python3 tests/run.py`), the touched modules
   while working and the full suite before every push, from a non-git cwd with `AGENTCTL_RED_FIXER`, `FIXER_RECORD` and
   `AGENT_NAME` unset. The pre-push hook runs it again on exactly the pushed commit.
+- **The golden cases** (`tests/golden_cases.py`, the `tests/test_restructure*.py` suites, digests in
+  `tests/fixtures/restructure*-digests.json`): a function over thousands of seeded cases, its collaborators faked. A
+  fake's answer is keyed on (seed, call, arguments), never on the draw order, and the digest is the EFFECTS (in order,
+  with arguments and answers) plus the result: every faked or logged call is classified once in `tests/golden_calls.py`
+  (read, stream or effect; an unclassified one is refused, and when unsure it is an effect). So a split that only adds,
+  drops, repeats or moves a pure read keeps every digest: such a move is no reason to revert or re-record. A digest
+  that moves means an effect or a result moved: find which before re-recording (`R4_RECORD=1`, the suite's pattern),
+  and say in the commit what moved and why it is intended.
 - **Coverage before refactoring**: measure the code you are about to move or split (branch coverage, coverage.py in
   `~/.cache/agentctl-quality/venv`; a run: `COVERAGE_PROCESS_START=<rc with parallel = True> <venv>/bin/python
   tests/run.py`, then `coverage combine && coverage report`). Thin code gets characterisation tests first; a state

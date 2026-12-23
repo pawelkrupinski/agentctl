@@ -1,6 +1,6 @@
 """RESTRUCTURE ROUND 10: each function split into named stages keeps its behaviour. The digests (fixtures/
 restructure10-digests.json, recorded from the code BEFORE the split with `R4_RECORD=1`) cover thousands of seeded cases
-each, collaborators faked (golden_cases.py): every call, its order and the result."""
+each, collaborators faked (golden_cases.py): every effect, its order and the result."""
 import builtins, contextlib, io, os, sys, types, unittest
 from functools import partial
 

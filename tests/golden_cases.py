@@ -1,18 +1,31 @@
-"""GOLDEN CASES (restructure round 4): a function run over thousands of seeded cases with its collaborators faked, every
-call and the result digested. A restructure that changes ANY call, its order or its result changes the digest.
+"""GOLDEN CASES (restructure round 4): a function run over thousands of seeded cases with its collaborators faked, its
+EFFECTS and its result digested. A restructure that changes an effect, its order, its arguments or the result changes
+the digest; one that only reads differently does not.
 
   case = Case(seed); case.fake("name", lambda rng, *a, **k: value) ... ; digest(fn, case, args)
 
-The fakes patch the name in every module binding it (tests' view `A`), and are restored afterwards. A fake returns what
-its generator draws from the case's own random stream, so the same calls in the same order see the same values.
+The fakes patch the name in every module binding it (tests' view `A`), and are restored afterwards.
+
+ANSWERS ARE KEYED ON THE CALL, NOT THE DRAW ORDER (2026-12-23): a fake's generator draws from a stream seeded by the
+case's seed, the call's name and its arguments (golden_cases.keyed) -- and, for a stream or an effect, how many times
+this very call came before -- never from one stream shared by every call. Before, one seeded stream answered every
+call in order, so a pure read added, dropped or moved shifted every later answer: c525e356 measured sbt_stuck_reasons
+differing in 825 of 5,000 seeds, and splits that moved no rule were reverted for it. The case's own `case.rng` is that
+one stream while the case BUILDS its scenario; inside a recorded fake a draw from it is the call's stream; anywhere
+else while the function runs a draw is refused (OffKeyDraw).
+
+THE DIGEST IS THE EFFECTS AND THE RESULT: every call a case logs is classified once in golden_calls.py -- read,
+stream or effect -- and only the effects (with their arguments and answers, in order) and the function's result or
+exception are hashed. A name in no set is refused (Unclassified).
 
 ONLY THE CASE'S OWN THREAD IS THE CASE (2026-11-26, tests #289 / #285): a call to a faked name from another thread -- one an
 earlier test left running in the worker, reading a knob or the clock -- is not recorded and draws nothing; it reaches
 the real collaborator (a Probe's: None). Recorded, it moved park_duty's and refresh_pinned_recording's digests in one
 suite run in many."""
-import dataclasses, functools, hashlib, inspect, json, os, random, re, sys, threading
+import dataclasses, fcntl, functools, hashlib, inspect, json, os, random, re, sys, threading
 from unittest import mock
 from harness import _CASE_CONTEXT as harness_context, WiredMachine, case_context  # noqa: E402
+from golden_calls import EFFECT, READ, STREAM  # noqa: E402
 
 
 # The memos digests were recorded WITH, as call data (they moved to caches.py before this rule): every other memo is not
@@ -91,9 +104,49 @@ class CaseInbox:
         return "<inbox>"
 
 
+class OffKeyDraw(AssertionError):
+    """A draw from the case's stream while the function runs, outside every recorded fake: an answer that would depend on
+    how many draws came before it."""
+
+
+class CaseRandom(random.Random):
+    """The case's random stream. While the case BUILDS (its scenario: the arguments, the scripted state) it is one seeded
+    stream; while a recorded fake answers it is THAT CALL'S stream (`keyed`), so a generator drawing from a closure's `r`
+    draws what its own `rng` would; anywhere else while the function runs a draw is refused (`OffKeyDraw`)."""
+
+    def __init__(self, seed):
+        self.streams, self.running, self.off_key = [], False, []
+        super().__init__(seed)
+
+    def _stream(self, what):
+        if self.streams:
+            return self.streams[-1]
+        if self.running:
+            self.off_key.append(what)
+            raise OffKeyDraw(what)
+        return None
+
+    def random(self):
+        stream = self._stream("random")
+        return stream.random() if stream else super().random()
+
+    def getrandbits(self, k):
+        stream = self._stream("getrandbits")
+        return stream.getrandbits(k) if stream else super().getrandbits(k)
+
+
+def keyed(seed, name, args, kwargs, occurrence=0):
+    """The stream a call's answer is drawn from: a function of the case's seed, the call's name and its arguments (and,
+    for a stream or an effect, how many times this very call came before), never of other calls -- a read added,
+    dropped, repeated or moved draws nothing from any other call's answer."""
+    key = f"{seed}|{name}|{args}|{kwargs}|{occurrence}".encode()
+    return random.Random(int.from_bytes(hashlib.sha256(key).digest()[:16], "big"))
+
+
 class Case:
     def __init__(self, A, seed):
-        self.A, self.rng, self.log, self.saved, self.attrs = A, random.Random(seed), [], {}, []
+        self.A, self.seed, self.rng, self.log, self.saved, self.attrs = A, seed, CaseRandom(seed), [], {}, []
+        self.occurrences, self.unclassified = {}, set()
         self.thread = threading.get_ident()
         self.inbox = CaseInbox(case_context().inbox.write, case_context().inbox)
 
@@ -131,14 +184,38 @@ class Case:
             if issubclass(type(k.get("machine")), probe):
                 del k["machine"]
             a = tuple(x for x in a if not issubclass(type(x), probe))
+            shown_a, shown_k = stable(a), stable(k)
+            stream = keyed(self.seed, name, shown_a, shown_k, self.occurrence(name, shown_a, shown_k))
+            self.rng.streams.append(stream)
             try:
-                value = gen(self.rng, *a, **k)
+                value = gen(stream, *a, **k)
             except Exception as e:
-                self.log.append([name, stable(a), stable(k), "raised " + type(e).__name__])
+                self.log.append([name, shown_a, shown_k, "raised " + type(e).__name__])
                 raise
-            self.log.append([name, stable(a), stable(k), stable(value)])
+            finally:
+                self.rng.streams.pop()
+            self.log.append([name, shown_a, shown_k, stable(value)])
             return value
         return fake
+
+    def occurrence(self, name, args, kwargs):
+        """0 for a read (the same question, the same answer); the n-th same call of a stream or an effect: n. A name
+        the table does not know is noted (and refused after the run: the code under test may catch what is raised
+        here) and keyed as an effect."""
+        try:
+            if kind_of(name) == "read":
+                return 0
+        except Unclassified:
+            self.unclassified.add(name)
+        key = (name, args, kwargs)
+        self.occurrences[key] = self.occurrences.get(key, 0) + 1
+        return self.occurrences[key] - 1
+
+    def keyed(self, name, *args):
+        """The stream for an unrecorded fake's own draws (a fake whose arguments hold closures logs itself): keyed on its
+        name and the arguments it names, like a recorded fake's."""
+        shown = stable(args)
+        return keyed(self.seed, name, shown, "", self.occurrence(name, shown, ""))
 
     def fake(self, name, gen):
         if name == "inbox_write":  # the writer is a parameter now: the case's inbox records it under its old name
@@ -169,6 +246,23 @@ class Case:
             setattr(obj, attr, value)
 
 
+class Unclassified(AssertionError):
+    """A call the call table (golden_calls.py) does not classify: read, stream or effect is decided there first."""
+
+
+def kind_of(name):
+    for kind, names in (("read", READ), ("stream", STREAM), ("effect", EFFECT)):
+        if name in names:
+            return kind
+    raise Unclassified(f"{name!r} is in no set of tests/golden_calls.py: classify it (read, stream or effect)")
+
+
+def effects(log):
+    """The digested part of a case's log: its effects, in order (a read or a stream answers the code; what the code did
+    with the answers is in its effects and its result)."""
+    return [entry for entry in log if kind_of(entry[0]) == "effect"]
+
+
 class StaleCase(AssertionError):
     """The function under test raised a call-signature TypeError (2026-12-23): a fake taking fewer arguments than the code
     now passes, or the case calling the function without an argument it now requires. Recorded, such a case pins
@@ -196,6 +290,7 @@ def outcome(A, seed, build, fn_of):
         args = build(case)
         # the case's inbox is its context's too: a call handed `case_context().inbox` writes through the case's fake
         harness_context[:] = [dataclasses.replace(case_context(), inbox=case.inbox)]
+        case.rng.running = True
         stale = None
         try:
             fn = fn_of(A)
@@ -205,9 +300,15 @@ def outcome(A, seed, build, fn_of):
         except Exception as e:  # an exception IS an outcome -- but a call that does not fit its callee is a stale case
             result = ["raised", type(e).__name__, str(e)[:80]]
             stale = e if isinstance(e, TypeError) and SIGNATURE_MISMATCH.search(str(e)) else None
+        finally:
+            case.rng.running = False
         if stale is not None:
             raise StaleCase(f"seed {seed}: {stale}: a fake, or the call under test, no longer fits its signature") from stale
-        return json.dumps([case.log, result], sort_keys=True)
+        if case.unclassified:
+            raise Unclassified(f"{sorted(case.unclassified)}: in no set of tests/golden_calls.py (read, stream or effect)")
+        if case.rng.off_key:  # checked here: inside the run the function under test may have caught it
+            raise OffKeyDraw(f"seed {seed}: {len(case.rng.off_key)} draw(s) outside every recorded fake")
+        return json.dumps([effects(case.log), result], sort_keys=True)
     finally:
         harness_context[:] = context
         case.restore()
@@ -223,16 +324,19 @@ def digest(A, name, build, fn_of, n=1500):
 
 
 def recorded_digests(path=DIGESTS):
-    return json.loads(open(path).read()) if os.path.exists(path) else {}
+    text = open(path).read() if os.path.exists(path) else ""
+    return json.loads(text) if text.strip() else {}
 
 
 def check(test, A, name, build, fn_of, n=1500, digests=DIGESTS):
     got = digest(A, name, build, fn_of, n)
-    if os.environ.get("R4_RECORD"):
-        d = recorded_digests(digests)
-        d[name] = got
-        with open(digests, "w") as f:
-            json.dump(d, f, indent=1, sort_keys=True)
+    if os.environ.get("R4_RECORD"):  # under a lock: the suite's workers record one file's digests side by side
+        with open(digests, "a") as lock:  # the file itself: rewritten in place below, never replaced
+            fcntl.flock(lock, fcntl.LOCK_EX)
+            d = recorded_digests(digests)
+            d[name] = got
+            with open(digests, "w") as f:
+                json.dump(d, f, indent=1, sort_keys=True)
         return
     test.assertEqual(recorded_digests(digests).get(name), got, f"{name}: behaviour moved")
 

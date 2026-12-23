@@ -1,6 +1,6 @@
 """RESTRUCTURE ROUND 16: the 24 functions cut into named steps keep their behaviour. The digests (fixtures/
 restructure16-digests.json, recorded from the code BEFORE the cut -- 01e78e1's parent -- with `R4_RECORD=1`) cover
-thousands of seeded cases each, collaborators faked (golden_cases.py): every call, its order and the result.
+thousands of seeded cases each, collaborators faked (golden_cases.py): every effect, its order and the result.
 Every case is bounded."""
 import builtins, contextlib, io, json, os, subprocess, sys, threading, unittest, urllib.error, urllib.request
 from functools import partial
@@ -64,12 +64,6 @@ def unrecorded(case, name, fn):
     """The agentctl name replaced by fn, its call logged by fn itself (its arguments hold closures), restored afterwards."""
     case.saved.setdefault(name, getattr(A, name))
     setattr(A, name, fn)
-
-
-def pure(case, name, fn):
-    """A read-only collaborator (an env var, a record read, `git cat-file`): its answer a function of its arguments alone,
-    its calls not logged -- a refactor may read it once instead of twice, or later; what it writes and returns may not move."""
-    unrecorded(case, name, fn)
 
 
 class Slot(contextlib.AbstractContextManager):
@@ -367,10 +361,10 @@ class LaptopRoleTest(unittest.TestCase):
         case.fake("laptop_role_holder", lambda rng: "me")
         case.fake("role_host", lambda rng: "host")
         case.fake("machine_id", lambda rng: "mid")
-        pure(case, "env_number", lambda n, d: d)
-        pure(case, "laptop_role_path", lambda: "/state/laptop-role.json")
+        case.fake("env_number", lambda rng, n, d: d)
+        case.fake("laptop_role_path", lambda rng: "/state/laptop-role.json")
         mine = r.choice([None, {}, {"epoch": 1}, {"epoch": 2, "secret": "z"}])
-        pure(case, "read_record", lambda p: mine)
+        case.fake("read_record", lambda rng, p: mine)
         case.fake("write_json", lambda rng, p, d: None)
 
         def acquire(rng, name, me, ttl, mx, progress=None, meta=None):
@@ -476,7 +470,7 @@ class SyncStepsTest(unittest.TestCase):
         def run_bounded(name, fn, bound, threads):
             case.log.append(["run_bounded", name, bound])
             fn()
-            return case.rng.random() < 0.8
+            return case.keyed("run_bounded", name, bound).random() < 0.8
         unrecorded(case, "run_bounded", run_bounded)
         case.fake("print_error", lambda rng, m: None)
         case.fake("env_number", lambda rng, n, d: rng.choice([0, d]))
@@ -574,13 +568,13 @@ class RunLocalRecheckTest(unittest.TestCase):
         checks = {f"c{i}": {"first_main": r.choice([None, "", "f1", "f2", "f3"]), "lines": ["l"]} for i in range(r.randint(0, 3))}
         case.fake("local_red", lambda rng: {"checks": checks})
         case.fake("precheck_hook", lambda rng, repo: rng.choice([None, "/repo/hooks/pp", "/repo/hooks/pp"]))
-        pure(case, "git_ok", lambda repo, *a: a[-1].startswith(("f1", "f3")))
+        case.fake("git_ok", lambda rng, repo, *a: a[-1].startswith(("f1", "f3")))
         case.fake("git", lambda rng, repo, *a, **k: proc(rng, "", rng.choice([0, 0, 1])) if "check" in k else f"sha{rng.randint(0, 5)}\n")
         case.fake("remote", lambda rng: "origin")
         case.fake("waiting_state", lambda rng, repo: ("/d", "/clone", None))
         case.fake("worktrees", lambda rng, repo: [{"worktree": "/repo"}] + [{"worktree": f"/clone-wt-recheck-{rng.randint(1, 3)}"}
                                                                           for _ in range(rng.randint(0, 3))])
-        pure(case, "pid_alive", lambda pid: pid % 2 == 0)
+        case.fake("pid_alive", lambda rng, pid: pid % 2 == 0)
         case.fake("mark_internal", lambda rng, t: t)
         case.fake("reds_dir", lambda rng, *a: "/reds/" + "/".join(a))
         case.fake("print_error", lambda rng, m: None)

@@ -1,6 +1,6 @@
 """RESTRUCTURE ROUND 12: each function split into named stages keeps its behaviour. The digests (fixtures/
 restructure12-digests.json, recorded from the code BEFORE the split with `R4_RECORD=1`) cover thousands of seeded cases
-each, collaborators faked (golden_cases.py): every call, its order and the result. Every case is bounded."""
+each, collaborators faked (golden_cases.py): every effect, its order and the result. Every case is bounded."""
 import contextlib, io, os, sys, types, unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -305,7 +305,7 @@ class FixReplayRefusalTest(unittest.TestCase):
         case.fake("red_workflow_policy", lambda rng, repo, wf: {"replay": rng.choice(["", None, "bt run {run}", "sbt t", "x {run} y"])})
         case.fake("no_vault", lambda rng: Quiet())
         down = r.random() < 0.1
-        state = types.SimpleNamespace(items=lambda typ: raising(case.rng, 1.0 if down else 0, items, r.choice([RuntimeError, SystemExit])))
+        state = types.SimpleNamespace(items=case.recorded("state.items", lambda rng, typ: raising(rng, 1.0 if down else 0, items, rng.choice([RuntimeError, SystemExit]))))
         proofs = r.choice([None, [], [{"cmd": c, "base": r.choice(["FAIL", "PASS", "TIMEOUT"]), "head": r.choice(["FAIL", "PASS"])} for c in r.sample(cmds, r.randint(1, 3))]])
         return ("/repo", ["c1"], state, proofs)
 

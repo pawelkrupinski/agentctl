@@ -1,6 +1,6 @@
 """RESTRUCTURE ROUND 15: each function split into named stages keeps its behaviour. The digests (fixtures/
 restructure15-digests.json, recorded from the code BEFORE the split with `R4_RECORD=1`) cover thousands of seeded cases
-each, collaborators faked (golden_cases.py): every call, its order and the result. Every case is bounded."""
+each, collaborators faked (golden_cases.py): every effect, its order and the result. Every case is bounded."""
 import io, json, os, sys, types, unittest
 from functools import partial
 from types import SimpleNamespace as NS
@@ -51,8 +51,8 @@ class ExplorerTickTest(unittest.TestCase):
                    items=lambda rng, typ, states: opened,
                    item=lambda rng, typ, iid: maybe(rng, stored[iid], 0.2),
                    transition=lambda rng, *a: raising(rng, 0.1, None, SystemExit))
-        filer = lambda o_r, repo, new, t: raising(r, 0.1, r.choice([None, "/wt/e", ""]))  # noqa: E731
-        fetch = r.choice([None, lambda o_r, tag, asset: raising(r, 0.1, "raw", SystemExit)])
+        filer = case.recorded("filer", lambda rng, o_r, repo, new, t: raising(rng, 0.1, rng.choice([None, "/wt/e", ""])))
+        fetch = r.choice([None, case.recorded("fetch", lambda rng, o_r, tag, asset: raising(rng, 0.1, "raw", SystemExit))])
         return (case_log_wrap(case, "o/r", "/repo", st, NOW, r.random() < 0.3, fetch, filer))
 
     def test_explorer_tick(self):

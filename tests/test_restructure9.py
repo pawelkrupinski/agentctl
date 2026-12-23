@@ -1,6 +1,6 @@
 """RESTRUCTURE ROUND 9: each function split into named stages keeps its behaviour. The digests (fixtures/
 restructure9-digests.json, recorded from the code BEFORE the split with `R4_RECORD=1`) cover thousands of seeded cases
-each, collaborators faked (golden_cases.py): every call, its order and the result. The clock is the case's own, and
+each, collaborators faked (golden_cases.py): every effect, its order and the result. The clock is the case's own, and
 every case is bounded (a loop's clock moves with each sleep)."""
 import datetime as dt, glob as glob_module, json, os, sys, types, unittest
 from functools import partial

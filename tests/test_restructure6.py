@@ -1,6 +1,6 @@
 """RESTRUCTURE ROUND 6: each function split into named stages keeps its behaviour. The digests (fixtures/
 restructure6-digests.json, recorded from the code BEFORE the split with `R4_RECORD=1`) cover thousands of seeded cases
-each, collaborators faked (golden_cases.py): every call, its order and the result."""
+each, collaborators faked (golden_cases.py): every effect, its order and the result."""
 import os, sys, types, unittest
 from functools import partial
 
@@ -22,13 +22,14 @@ def maybe(rng, value, p=0.5):
 
 
 def clock(case, now=1_795_000_000.0):
-    """time.time / time.monotonic of the case: monotonic climbs by a random step per read."""
+    """time.time / time.monotonic of the case: monotonic climbs by a random step per read (a stream: its n-th read draws
+    its own step)."""
     ticks = [100.0]
 
-    def monotonic():
-        ticks[0] += case.rng.choice([0, 0, 1, 20, 40])
+    def monotonic(rng):
+        ticks[0] += rng.choice([0, 0, 1, 20, 40])
         return ticks[0]
-    case.put("time", types.SimpleNamespace(time=lambda: now, monotonic=monotonic, sleep=lambda s: None))
+    case.put("time", types.SimpleNamespace(time=lambda: now, monotonic=case.recorded("time.monotonic", monotonic), sleep=lambda s: None))
 
 
 def proc(rng, code=0, out="", err=""):
@@ -201,7 +202,7 @@ class JvmReapTest(unittest.TestCase):
             cwd = {p: r.choice(["/a", "/b", "/a.part", "/g"]) for p in range(1, 10) if r.random() < 0.7}
             kept = {d for d in ("/a", "/b") if r.random() < 0.3}
             ports = {p for p in range(1, 10) if r.random() < 0.15}
-            isdir = lambda d: d in r.choice([("/a", "/b"), ("/a",), ("/b", "/a.part"), ()])  # noqa: E731
+            isdir = case.recorded("isdir", lambda rng, d: d in rng.choice([("/a", "/b"), ("/a",), ("/b", "/a.part"), ()]))
             return (rows, cwd, kept, ports, r.choice([0, 5]), isdir)
         check(self, "jvm_candidates", build, lambda A: A.jvm_candidates, 6000)
 
@@ -243,16 +244,17 @@ class JvmReapTest(unittest.TestCase):
             case.fake("thread_dump", lambda rng, pid, cwd: f"/dump/{pid}")
             case.fake("reap_log", lambda rng, line: None)
 
-            def getpgid(pid):
-                v = r.choice([0, 1, 2, "gone"])
+            def getpgid(rng, pid):
+                v = rng.choice([0, 1, 2, "gone"])
                 if v == "gone":
                     raise OSError("no")
                 return v
 
-            def kill(pid, s):
+            def kill(rng, pid, s):
                 sig.append((pid, s))
-                if r.random() < 0.15:
+                if rng.random() < 0.15:
                     raise ProcessLookupError()
+            getpgid, kill = case.recorded("os.getpgid", getpgid), case.recorded("os.kill", kill)
             case.put("os", types.SimpleNamespace(getpgid=lambda pid: 0 if pid == 0 else getpgid(pid), kill=kill, path=os.path))
             case.put("time", types.SimpleNamespace(sleep=lambda s: None, time=lambda: 1.0))
             cands = [(r.choice([5, 6, 7, 8]), 1, r.choice([4000, 90000]), 10.0, r.choice([1.0, 55.5]), r.choice(["orphan", "hog", "dup-sbt-server", "dup-sbt-gone-dir"]),

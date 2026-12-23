@@ -1,6 +1,6 @@
 """RESTRUCTURE ROUND 7: each function split into named stages keeps its behaviour. The digests (fixtures/
 restructure7-digests.json, recorded from the code BEFORE the split with `R4_RECORD=1`) cover thousands of seeded cases
-each, collaborators faked (golden_cases.py): every call, its order and the result. (redblock's three are round 6's.)"""
+each, collaborators faked (golden_cases.py): every effect, its order and the result. (redblock's three are round 6's.)"""
 import contextlib, io, os, sys, types, unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -185,10 +185,11 @@ class BlameRecordsTest(unittest.TestCase):
             st = Probe(case, "store", item=lambda rng, kind, iid: maybe(rng, {"id": "i1", "version": 3, "state": rng.choice(["open", "cleared"])}, 0.7))
             real = os.path.isdir
             os.path.isdir = lambda p: p != "/m/gone" and (p == "/m/repo" or real(p))
+            why, repo = r.choice(["wrong", "stale"]), r.choice([None, "/m/repo", "/m/gone"])
 
             def run():
                 try:
-                    return A.blame_withdraw(st, it, r.choice(["wrong", "stale"]), r.choice([None, "/m/repo", "/m/gone"]), inbox=case_context().inbox)
+                    return A.blame_withdraw(st, it, why, repo, inbox=case_context().inbox)
                 finally:
                     os.path.isdir = real
             return (run,)
