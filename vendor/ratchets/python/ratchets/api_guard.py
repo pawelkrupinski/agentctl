@@ -163,6 +163,11 @@ def breaking_part(version: Version) -> Version:
     return (version[0], 0, 0) if version[0] > 0 else (0, version[1], 0)
 
 
+def names(section: str, name: str) -> bool:
+    """Whether the section says `name` as a whole identifier (`of` is not named by `surface`)."""
+    return re.search(rf"(?<![\w$]){re.escape(name)}(?![\w$])", section) is not None
+
+
 def announced(base_changelog: str, head_changelog: str, lost: Sequence[str] = ()) -> Optional[str]:
     """None when the changelog announces a break (a newer breaking part and a `BREAKING:` line in the newest section), else why not."""
     before, after = newest_version(base_changelog), newest_version(head_changelog)
@@ -177,7 +182,7 @@ def announced(base_changelog: str, head_changelog: str, lost: Sequence[str] = ()
     section = section[:next_heading.start()] if next_heading else section
     if not re.search(r"^\s*-?\s*BREAKING:", section, re.M):
         return f"the v{'.'.join(map(str, after))} section has no line starting `BREAKING:`"
-    unnamed = sorted({broken_name(line) for line in lost if broken_name(line) not in section})
+    unnamed = sorted({broken_name(line) for line in lost if not names(section, broken_name(line))})
     if unnamed:
         return f"the v{'.'.join(map(str, after))} section does not name {', '.join(unnamed)}"
     return None

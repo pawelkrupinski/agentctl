@@ -195,6 +195,9 @@ def names_key(line: str, key: Tuple[str, str]) -> bool:
     return re.search(rf"(?<![\w./:-]){re.escape(kind)} {re.escape(name)}(?![\w./-])(?!:\S)", line) is not None
 
 
+COULD_NOT_JUDGE = 2  # a gate's exit for "could not measure": never a row's effect, whatever line it printed
+
+
 def unexplained(mismatch: Mismatch, keys: Set[Tuple[str, str]]) -> List[str]:
     """`unexplained_by` with the library's gate frames."""
     return unexplained_by(mismatch, keys, gate_frames.frames())
@@ -207,8 +210,11 @@ def unexplained_by(mismatch: Mismatch, keys: Set[Tuple[str, str]], frames: Seque
     changes = line_changes(mismatch.before.lines, mismatch.after.lines)
     framed = framed_lines(mismatch, keys, frames)
     out = [f"{c}  (names no declared key)" for c in changes if c not in framed and not any(names_key(c, k) for k in keys)]
-    if mismatch.before.code != mismatch.after.code and not changes:
-        out.append(f"exit {mismatch.before.code} -> {mismatch.after.code} with no differing line to explain it")
+    before, after = mismatch.before.code, mismatch.after.code
+    if before != after and COULD_NOT_JUDGE in (before, after):
+        out.append(f"exit {before} -> {after}: a judge that could not judge ({COULD_NOT_JUDGE}) is no declared difference")
+    elif before != after and not changes:
+        out.append(f"exit {before} -> {after} with no differing line to explain it")
     return out
 
 
