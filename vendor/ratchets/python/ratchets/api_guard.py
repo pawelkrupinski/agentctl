@@ -18,7 +18,7 @@ WHY. On 2026-12-20 v0.6.0 changed `gate_run.judge`'s `scanned` argument from an 
 (v0.6.1); a consumer's gate crashed on the version bump. Nothing in the library said the signature had moved.
 
 THE RULE, against REV (the commit CI judges from): a line of REV's snapshot that is gone or changed in the tree's snapshot is a BREAK
-(an added line is not). A break needs the README changelog to move to a newer version whose part that signals a break moved (the
+(an added line is not). A Python function line that only gained optional parameters (a default each) is no break. A break needs the README changelog to move to a newer version whose part that signals a break moved (the
 minor while the major is 0, the major after), and that version's section to carry a line starting `BREAKING:` that names it.
 
 WHY THE JVM SURFACE. v0.30.0 moved `Coupling.BaselineHeader` to `CouplingBaseline` and `ExemptionSlack.controllerSeams`/`required` to
@@ -30,6 +30,7 @@ than the floor)."""
 from __future__ import annotations
 
 import argparse
+import ast
 import hashlib
 import importlib
 import inspect
@@ -37,7 +38,7 @@ import os
 import pkgutil
 import re
 import sys
-from typing import Callable, Dict, List, Optional, Sequence, Tuple
+from typing import Callable, Dict, FrozenSet, List, Optional, Sequence, Tuple
 
 import ratchets
 from ratchets import tool_git
@@ -140,16 +141,78 @@ def snapshot_of(python: Sequence[str], jvm: Sequence[str]) -> str:
     return "".join(f"{line}\n" for line in sorted(set(python) | set(jvm)))
 
 
+def parameters_of(line: str) -> Optional[ast.arguments]:
+    """The parameters and return annotation of a `py ...(<signature>)` line, None for a line that is no function."""
+    found = re.match(r"^py [\w.]+(\(.*)$", line)
+    if not found:
+        return None
+    try:
+        function = ast.parse(f"def f{found.group(1)}: pass").body[0]
+    except SyntaxError:
+        return None
+    return function.args if isinstance(function, ast.FunctionDef) else None
+
+
+def dumped(nodes: Sequence[Optional[ast.AST]]) -> List[str]:
+    return [ast.dump(node) if node else "" for node in nodes]
+
+
+def keyword_parameters(arguments: ast.arguments) -> Dict[str, str]:
+    """Each keyword-only parameter (as written) with its default ("" for none)."""
+    return dict(zip(dumped(arguments.kwonlyargs), dumped(arguments.kw_defaults)))
+
+
+def positional_extends(old: ast.arguments, new: ast.arguments) -> bool:
+    """`new`'s positional parameters are `old`'s, as written and with their defaults, then ones that all have a default."""
+    old_positional, new_positional = old.posonlyargs + old.args, new.posonlyargs + new.args
+    added = len(new_positional) - len(old_positional)
+    return (added >= 0 and len(new.defaults) >= added and len(new.posonlyargs) == len(old.posonlyargs)
+            and dumped(new_positional[:len(old_positional)]) == dumped(old_positional)
+            and dumped(new.defaults[:len(new.defaults) - added]) == dumped(old.defaults))
+
+
+def keyword_extends(old: ast.arguments, new: ast.arguments) -> bool:
+    """`new` keeps each of `old`'s keyword-only parameters as written and adds only ones with a default."""
+    before, after = keyword_parameters(old), keyword_parameters(new)
+    return all(after.get(arg) == default for arg, default in before.items()) and all(
+        default for arg, default in after.items() if arg not in before)
+
+
+def only_gains_optional(base: str, head: str) -> bool:
+    """Whether the Python function line `head` is `base` with parameters added that all have a default (a call that worked still does).
+    Positional parameters are only added after the old ones, keyword-only ones anywhere; the return annotation is the same."""
+    old, new = parameters_of(base), parameters_of(head)
+    if old is None or new is None or old.vararg or old.kwarg or base.rsplit(")", 1)[1] != head.rsplit(")", 1)[1]:
+        return False
+    return positional_extends(old, new) and keyword_extends(old, new)
+
+
 def broken(base: str, head: str) -> List[str]:
-    """The lines of `base` that `head` no longer holds exactly (removed or changed)."""
-    kept = set(head.splitlines())
-    return [line for line in base.splitlines() if line not in kept]
+    """The lines of `base` that `head` no longer holds exactly (removed or changed), but for a Python function `head` only extends with
+    optional parameters."""
+    head_lines = head.splitlines()
+    kept = set(head_lines)
+    return [line for line in base.splitlines()
+            if line not in kept and not any(only_gains_optional(line, other) for other in head_lines if other.split("(")[0] == line.split("(")[0])]
 
 
-def broken_name(line: str) -> str:
-    """The name a changelog must mention for a lost line: its last dotted part (`main` and `<init>` name their owner instead)."""
+def shared_names(snapshot: str) -> FrozenSet[str]:
+    """The last dotted parts that more than one Python line of the snapshot carries (`spec_for` of nine modules)."""
+    seen: Dict[str, int] = {}
+    for line in snapshot.splitlines():
+        found = re.match(r"^py ([\w.]+)", line)
+        if found:
+            seen[found.group(1).split(".")[-1]] = seen.get(found.group(1).split(".")[-1], 0) + 1
+    return frozenset(name for name, count in seen.items() if count > 1)
+
+
+def broken_name(line: str, shared: FrozenSet[str] = frozenset()) -> str:
+    """The name a changelog must mention for a lost line: its last dotted part (`main` and `<init>` name their owner instead). A Python
+    function whose last part more than one line carries (`shared`) is named with its dotted path, so another module's `spec_for` does not name it."""
     found = NAME.match(line)
     parts = found.group(1).split(".") if found else [line]
+    if line.startswith("py ") and parts[-1] in shared:
+        return ".".join(parts)
     return parts[-2] if parts[-1] in ("main", "<init>") and len(parts) > 1 else parts[-1]
 
 
@@ -168,7 +231,7 @@ def names(section: str, name: str) -> bool:
     return re.search(rf"(?<![\w$]){re.escape(name)}(?![\w$])", section) is not None
 
 
-def announced(base_changelog: str, head_changelog: str, lost: Sequence[str] = ()) -> Optional[str]:
+def announced(base_changelog: str, head_changelog: str, lost: Sequence[str] = (), shared: FrozenSet[str] = frozenset()) -> Optional[str]:
     """None when the changelog announces a break (a newer breaking part and a `BREAKING:` line in the newest section), else why not."""
     before, after = newest_version(base_changelog), newest_version(head_changelog)
     if before is None or after is None:
@@ -182,7 +245,7 @@ def announced(base_changelog: str, head_changelog: str, lost: Sequence[str] = ()
     section = section[:next_heading.start()] if next_heading else section
     if not re.search(r"^\s*-?\s*BREAKING:", section, re.M):
         return f"the v{'.'.join(map(str, after))} section has no line starting `BREAKING:`"
-    unnamed = sorted({broken_name(line) for line in lost if not names(section, broken_name(line))})
+    unnamed = sorted({broken_name(line, shared) for line in lost if not names(section, broken_name(line, shared))})
     if unnamed:
         return f"the v{'.'.join(map(str, after))} section does not name {', '.join(unnamed)}"
     return None
@@ -196,7 +259,7 @@ def verdict(base: Optional[Dict[str, str]], head: Dict[str, str], tree: str) -> 
         problems.append(f"{SNAPSHOT} is not what the tree's API is: run `python3 -m ratchets.api_guard update` and commit it")
     if base is not None and base.get(SNAPSHOT):
         lost = broken(base[SNAPSHOT], tree)
-        why = announced(base[CHANGELOG], head[CHANGELOG], lost) if lost else None
+        why = announced(base[CHANGELOG], head[CHANGELOG], lost, shared_names(base[SNAPSHOT])) if lost else None
         if why:
             problems.append(f"the API broke without an announcement ({why}):\n" + "\n".join(f"  - {line}" for line in lost))
     return problems
