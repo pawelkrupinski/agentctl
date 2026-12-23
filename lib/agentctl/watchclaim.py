@@ -2,7 +2,7 @@
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
 import os
-from typing import Any, Sequence, TypeGuard
+from typing import Any, Callable, Sequence, TypeGuard
 from agentctl.statemachines import StaleVersion
 from agentctl.watchknobs import knob_watch_follow_lease, knob_watch_poll, knob_watch_timeout
 from agentctl.core import print_error
@@ -84,15 +84,10 @@ class WatchClaim:
         return how, it
 
     def renew(self) -> None:
-        try:
-            st = self.store
-            it = st.item("watch", self.sha)
-            # only its OWN claim: one that lapsed (a laptop asleep) and was taken over is the new follower's now --
-            # renewing it would take it back from under that one, and the tick would leave both watching
-            if self.mine(it):
-                st.update_item("watch", self.sha, it["version"], self.lease(self.clock.time()))
-        except (Exception, SystemExit) as e:  # renewed at the next look; a lapse lets the tick evaluate it meanwhile
-            print_error(f"watch {self.sha[:10]}: could not renew its claim ({str(e)[:120]})")
+        # only its OWN claim: one that lapsed (a laptop asleep) and was taken over is the new follower's now --
+        # renewing it would take it back from under that one, and the tick would leave both watching
+        # (renewed at the next look; a lapse lets the tick evaluate it meanwhile)
+        self._update_own_claim(lambda: self.lease(self.clock.time()), "renew its claim")
 
     def mine(self, it: Item | None) -> TypeGuard[Item]:
         return bool(it) and watch_outcome(it) not in ("ok", "red") and (it.get("data") or {}).get("followed_by") == self.me
@@ -100,13 +95,19 @@ class WatchClaim:
     def release(self) -> None:
         """Its own claim given up (never another follower's): the tick carries a `watching` item on to its own deadline;
         an `unknown` one waits for the next follower."""
+        # it lapses by itself when this fails
+        self._update_own_claim(lambda: {"followed_by": None, "followed_until": 0}, "give its claim up")
+
+    def _update_own_claim(self, fields: Callable[[], dict[str, Any]], failure: str) -> None:
+        """Writes `fields()` onto the item when the claim is still ours; a failure is printed as "could not
+        <failure>", never raised (the callers' claims lapse by themselves)."""
         try:
             st = self.store
             it = st.item("watch", self.sha)
             if self.mine(it):
-                st.update_item("watch", self.sha, it["version"], {"followed_by": None, "followed_until": 0})
-        except (Exception, SystemExit) as e:  # it lapses by itself
-            print_error(f"watch {self.sha[:10]}: could not give its claim up ({str(e)[:120]})")
+                st.update_item("watch", self.sha, it["version"], fields())
+        except (Exception, SystemExit) as e:
+            print_error(f"watch {self.sha[:10]}: could not {failure} ({str(e)[:120]})")
 
     def finish(self, state: str, line: str, red_runs: Sequence[tuple[str, int | None]] = ()) -> None:
         """ok / red: the verdict on the item (finish_watch, told: this follower printed it). Anything else (unknown,
