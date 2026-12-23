@@ -23,6 +23,7 @@ CHECK_COVERAGE: dict[str, str] = {
     "hook:identitydrift": "main:identity-takes takes-drift rows",
     "hook:e2ecorpus": "main:ci e2e rows",
     "hook:jsquality": "none", "hook:pyquality": "none", "hook:mobilequality": "none", "hook:configquality": "none",
+    "hook:concepts": "none",
     "hook:nosync": "none", "hook:shellgate": "none", "hook:shellcheck": "none", "hook:stampcarry": "none",
     "hook:catalogue": "none", "hook:docrefs": "none", "hook:allowlists": "none", "hook:puremove": "none", "hook:newchecks": "none",
     "hook:schedules": "none", "hook:dashboards": "none", "hook:metricalerts": "none", "hook:judgements": "none",
