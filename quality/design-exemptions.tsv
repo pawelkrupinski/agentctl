@@ -1502,7 +1502,7 @@ effect	lib/agentctl/landprecheck.py:files	2026-12-23	precheck logs: globs old pr
 effect	lib/agentctl/landpushstep.py:files	2026-12-23	push step log: appends the push's output to the landing log; one append in land_push	1
 effect	lib/agentctl/landrefusals.py	2026-12-23	land start refusal: reads PREPUSH_SKIP from the environment to refuse a land that skips checks; one environment read	1
 effect	lib/agentctl/landrefusals.py:files	2026-12-23	land start refusal: tests whether --repo names an existing directory before the land starts; one directory test in land_start_refusal	1
-effect	lib/agentctl/landrun.py	2026-12-23	land run: reads the monotonic clock for the stall bound and spawns the watched command, its group ender and its exit watchers as child processes; the clock and process touches are the run's scheme	2
+effect	lib/agentctl/landrun.py	2026-12-23	land run: reads the monotonic clock for the stall bound and spawns the watched command as its one child process and ends its process group with killpg; the clock and process touches are the run's scheme	2
 effect	lib/agentctl/landrun.py:files	2026-12-23	land run, all IO: writes the command's output file, reads it back and removes it, and tests the SDKMAN directories for the tool environment; five file touches in two functions	5
 effect	lib/agentctl/landsync.py:files	2026-12-23	leaf test: asks whether the rebase-merge or rebase-apply directory git names exists; one directory test in rebase_in_progress	1
 effect	lib/agentctl/landwatch.py:files	2026-12-23	leaf test: tests whether the watch's recorded repo directory exists before asking its slug; one directory test in watch_clone	1
@@ -1543,7 +1543,7 @@ effect	lib/agentctl/processorlink.py:network	2026-12-23	processor link: creates 
 effect	lib/agentctl/procs.py	2026-12-23	process table: runs ps for process start times and rows and reads the host name; the child-process calls are the module's job	1
 effect	lib/agentctl/procs.py:files	2026-12-23	process table: tests whether /proc/self exists to choose between reading cwds from /proc, libproc or lsof; one directory test in all_cwds	1
 effect	lib/agentctl/procs.py:network	2026-12-23	process table: asks the socket module for the host name; one call in socket_host	1
-effect	lib/agentctl/procwatch.py:files	2026-12-23	process watch: globs the VM memory files and the stale agentctl temp files for the invariants and tests a temp directory; four touches in two functions	5
+effect	lib/agentctl/procwatch.py:files	2026-12-23	process watch: globs the VM memory files, the stale agentctl temp roots and the movies worktrees, stats a temp root's age and tests each worktree for build output; five touches in three functions	5
 effect	lib/agentctl/queue.py:files	2026-12-23	queue hook reading: opens the hook script to read which modes it supports and which it selects; two reads in two functions	2
 effect	lib/agentctl/queuechangewaits.py:files	2026-12-23	leaf test: tests whether the held change's worktree directory exists to word its retry hold; one directory test in retry_hold	1
 effect	lib/agentctl/queuefollow.py:files	2026-12-23	queue follow: opens the fast precheck's log for writing before starting it; one write in start_fast_precheck	1
@@ -1586,7 +1586,7 @@ effect	lib/agentctl/serverclone.py	2026-12-23	server clone: runs git clone as a 
 effect	lib/agentctl/serverclone.py:files	2026-12-23	server clone, all IO: globs the clone temp directories, removes dead ones and creates the parent before cloning into a temp; four touches in three functions	4
 effect	lib/agentctl/sessionpaths.py:files	2026-12-23	session paths, all IO: globs the Claude project transcripts, stats them, reads their tails and makes the cache directory; five touches in three functions	6
 effect	lib/agentctl/sessionroll.py:files	2026-12-23	session roll: opens a transcript to tail its entries and tests a worktree directory before listing its lines; two touches in two functions	2
-effect	lib/agentctl/statefile.py:files	2026-12-23	state files, all IO: reads records and texts, writes JSON atomically through a temp file, unlinks and stats files and reads tails; the module's whole job, nine touches across eight functions	9
+effect	lib/agentctl/statefile.py:files	2026-12-23	state files, all IO: reads records and texts, writes JSON atomically through a temp file, unlinks and stats files and reads tails; the module's whole job, nine touches across seven functions	9
 effect	lib/agentctl/stats.py:files	2026-12-23	leaf test: tests whether the repo directory exists before listing its changed paths; one directory test in change_paths	1
 effect	lib/agentctl/stats.py:network	2026-12-23	stats client: posts jsonlines to the stats server and queries it over HTTP; four urllib calls in three functions	4
 effect	lib/agentctl/status.py	2026-12-23	status sources: reads the monotonic clock to time each source's read and the store probe's latency and formats the local time of the answers; clock reads in four functions, a lock guards the sources	1
