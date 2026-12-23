@@ -188,12 +188,15 @@ class RemoteStore(RemoteCalls):  # type: ignore[misc,valid-type]
         tries = int(knob_store_retries()) if self.retries is None else self.retries
         t0, failed, boot = self.clock(), 0, ""
         while True:
+            known = self.boot  # the store process this attempt goes to, as far as this client knows when sending it
             try:
                 return self._call_once(method, path, body, timeout, request, boot)
             except _StoreTransient as e:
                 self.sleep(self._pause_or_give_up(e, safe, failed, self.clock() - t0, tries))
                 failed += 1
-                boot = "" if e.unsent or e.answered else self.boot  # a repeat of a request that may have run names its store
+                # every repeat after an attempt that may have run names that attempt's store, whatever failed since (a
+                # refused connection while it restarts says nothing about the write it may have landed)
+                boot = boot or ("" if e.unsent or e.answered else known)
 
     def _pause_or_give_up(self, e: _StoreTransient, safe: bool, failed: int, waited: float, tries: int) -> float:
         """The pause before attempt `failed` + 1 of a call (retry_pause), said each pass; StoreUnavailable: give up."""

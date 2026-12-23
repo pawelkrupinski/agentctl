@@ -381,6 +381,25 @@ class RetryTest(Phase2Base):
         self.assertIn("RESTARTED", str(refused.exception))
         self.assertEqual(self.st.next_seq("k"), 2)  # the write ran once
 
+    def test_a_repeat_after_a_refused_connection_still_names_the_boot_its_write_may_have_reached(self):
+        """5df79bd2 named the boot on a repeat only when the LAST attempt may have reached the store: a write that
+        landed and lost its answer, then a refused connection while the store restarted (unsent), went out a third time
+        naming no boot -- and the restarted store ran it again. The boot of the attempt that may have run sticks."""
+        r = A.RemoteStore("http://127.0.0.1:9", "tok", clock=lambda: 0.0, retries=5, sleep=lambda s: None)
+        r.replays.set()
+        r.boot = "b1"
+        sent = []
+        fates = [A.remotestore._StoreTransient("lost", unsent=False), A.remotestore._StoreTransient("refused", unsent=True)]
+
+        def once(method, path, body=None, timeout=None, request="", boot=""):
+            sent.append(boot)
+            if fates:
+                raise fates.pop(0)
+            return {"result": 1}
+        r._call_once = once
+        r.call("POST", "/v1/store/next_seq", {"args": ["k"], "kwargs": {}})
+        self.assertEqual(sent, ["", "b1", "b1"])
+
     def test_a_first_write_after_a_restart_is_not_refused(self):
         """Only a REPEAT names the boot it saw: a fresh call to the restarted store runs."""
         self.assertEqual(self.remote.next_seq("k"), 1)
