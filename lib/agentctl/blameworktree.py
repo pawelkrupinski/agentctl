@@ -5,12 +5,14 @@ import os
 from agentctl.statemachines import machine_state, open_items
 from agentctl.core import HOME, PROTECTED_BRANCHES, git, print_error, remote
 from agentctl.procs import process_cwds
+from agentctl.treereview import busy_pids
 from agentctl.deletions import log_deletion
 from agentctl.worktrees import worktrees
 from agentctl.worktreeclose import own_ancestry
 from agentctl.blamerefusal import REVERTS_CHANGE
 from agentctl.waitingcancel import cancel_submitted
 from agentctl.ports import ItemStore
+from typing import Any
 
 
 def blame_only_reverts(repo: str, wt: str, change: str | None = None) -> list[str] | None:
@@ -30,14 +32,26 @@ def blame_only_reverts(repo: str, wt: str, change: str | None = None) -> list[st
 
 def _revert_worktree_blocker(repo: str, rw: str, change: str | None) -> str | None:
     """Why blame's revert worktree rw must stay (said after `kept: `), else None: it holds other commits, is in use, or is dirty."""
-    if blame_only_reverts(repo, rw, change) is None:
+    only_reverts = blame_only_reverts(repo, rw, change) is not None
+    busy = pids_outside(busy_pids(process_cwds(), rw), own_ancestry())
+    dirty = git(rw, "status", "--porcelain", "--untracked-files=no", check=False)
+    return blocker_reason(only_reverts, busy, dirty.returncode, dirty.stdout)
+
+
+def pids_outside(pids: list[int], mine: Any) -> list[int]:
+    """The pids that are not this process's own ancestry (`mine`)."""
+    return [p for p in pids if p not in mine]
+
+
+def blocker_reason(only_reverts: bool, busy: list[int], status_returncode: int, status_out: str) -> str | None:
+    """Why blame's revert worktree must stay: it holds commits that are not blame's revert, a process is in it (`busy`
+    pids outside this process's own ancestry), or `git status` says it is dirty (or could not say); else None. The
+    first that holds is said."""
+    if not only_reverts:
         return "it holds commits that are not blame's revert"
-    mine = own_ancestry()
-    busy = [p for p, c in process_cwds().items() if p not in mine and (c == rw or c.startswith(rw + "/"))]
     if busy:
         return f"in use by pid {busy[:3]}"
-    dirty = git(rw, "status", "--porcelain", "--untracked-files=no", check=False)
-    return "uncommitted changes" if dirty.returncode or dirty.stdout.strip() else None
+    return "uncommitted changes" if status_returncode or status_out.strip() else None
 
 
 def _blame_drop_branch(root: str, branch: str, head: str, why: str) -> str:
@@ -71,32 +85,46 @@ def blame_drop_revert_worktree(repo: str, wt: str | None, change: str | None, wh
     return msg + (f"; cancelled {', '.join(cancelled)}" if cancelled else "")
 
 
+def _cancel_change(st: ItemStore, cid: str, why: str) -> None:
+    """Cancel queued change cid: the remote store cancels itself; a local one goes through cancel_submitted."""
+    cancel_change = getattr(st, "cancel_change", None)
+    if cancel_change:
+        cancel_change(cid, why=why)
+    else:
+        cancel_submitted(st, cid, why=why)
+
+
 def _cancelled(st: ItemStore, cid: str, why: str) -> bool:
     """Cancel queued change cid; False (logged) when that failed."""
     try:
-        cancel_change = getattr(st, "cancel_change", None)  # the remote store cancels itself; a local one goes through cancel_submitted
-        if cancel_change:
-            cancel_change(cid, why=why)
-        else:
-            cancel_submitted(st, cid, why=why)
+        _cancel_change(st, cid, why)
         return True
     except (Exception, SystemExit) as e:
         print_error(f"could not cancel {cid} ({why}): {str(e)[:120]}")
         return False
 
 
+def _open_changes(st: ItemStore) -> list[Any]:
+    """The open change items of the store; none when it cannot be read."""
+    try:
+        return open_items(st, "change")
+    except (Exception, SystemExit):
+        return []
+
+
+def submitted_from(items: list[Any], rw: str) -> list[str]:
+    """The ids of the open (non-terminal) change items submitted from the worktree rw."""
+    return [it["id"] for it in items
+            if not machine_state("change", it["state"]).terminal
+            and os.path.realpath(str((it.get("data") or {}).get("worktree") or "")) == rw]
+
+
 def blame_cancel_changes_of(wt: str, why: str, st: ItemStore) -> list[str]:
     """Cancel every open queued change submitted from `wt`; returns their ids."""
-    rw = os.path.realpath(wt)
-    out: list[str] = []
-    try:
-        items = open_items(st, "change")
-    except (Exception, SystemExit):
-        return out
-    for it in items:
-        if machine_state("change", it["state"]).terminal or \
-                os.path.realpath(str((it.get("data") or {}).get("worktree") or "")) != rw:
-            continue
-        if _cancelled(st, it["id"], why):
-            out.append(it["id"])
-    return out
+    ids = submitted_from(_open_changes(st), os.path.realpath(wt))
+    return cancelled_ids([(cid, _cancelled(st, cid, why)) for cid in ids])
+
+
+def cancelled_ids(outcomes: list[tuple[str, bool]]) -> list[str]:
+    """The ids among (id, cancelled) outcomes that were cancelled."""
+    return [cid for cid, done in outcomes if done]

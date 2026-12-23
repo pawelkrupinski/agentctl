@@ -66,12 +66,20 @@ def clone_side(repo: str, what: str) -> str:
     return os.path.join(parent, f".{base}.{what}")
 
 
+def suspect_record(heals: bool, error: str) -> dict[str, str] | None:
+    """The record that marks a clone suspect: a git `error` that looks like corruption (CORRUPT_GIT) on a clone that heals
+    (`heals`, heal_enabled); None otherwise."""
+    if heals and CORRUPT_GIT.search(error or ""):
+        return {"error": (error or "").strip()[-2000:]}
+    return None
+
+
 def note_clone_suspect(repo: str, error: str) -> Any:
     """A git error on the clone that looks like corruption: the clone health step looks at it next tick."""
-    if heal_enabled(repo) and CORRUPT_GIT.search(error or ""):
-        write_json(clone_side(repo, "suspect.json"), {"error": (error or "").strip()[-2000:]})
-        return True
-    return False
+    record = suspect_record(heal_enabled(repo), error)
+    if record:
+        write_json(clone_side(repo, "suspect.json"), record)
+    return record is not None
 
 
 # A head of main a clone lacks is fetched at most once per this many seconds (red_main_current, MainContainment).
@@ -80,14 +88,21 @@ RED_MAIN_REFETCH = 300
 
 def fetch_main(repo: str) -> Any:
     """git fetch <the forge remote> main in repo: (ok, git's stderr). A corruption signature marks the clone suspect."""
-    r = git(repo, "fetch", "--quiet", remote(), "main", check=False)
+    forge = remote()
+    r = git(repo, "fetch", "--quiet", forge, "main", check=False)
     out = (r.stderr or "").strip()
-    if r.returncode == 0 and git_ok(repo, "rev-parse", "--verify", "-q", f"{remote()}/main"):
+    resolves = git_ok(repo, "rev-parse", "--verify", "-q", f"{forge}/main")
+    if r.returncode == 0 and resolves:
         return True, out
-    if not out:
-        out = f"exit {r.returncode}" + ("" if r.returncode else f"; {remote()}/main does not resolve")
+    out = out or fetch_failure(r.returncode, forge)
     note_clone_suspect(repo, out)
     return False, out
+
+
+def fetch_failure(returncode: int, remote_name: str) -> str:
+    """What to say of a fetch of main that failed with no stderr: its exit code, or that `<remote>/main` does not resolve
+    after an exit 0."""
+    return f"exit {returncode}" + ("" if returncode else f"; {remote_name}/main does not resolve")
 
 
 @contextlib.contextmanager

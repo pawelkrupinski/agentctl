@@ -74,21 +74,28 @@ def run_clone(cmd: list[str], what: str) -> "subprocess.CompletedProcess[str]":
     every = knob_clone_keepalive()
     started = stopwatch()
     got: dict[str, Any] = {}
-
-    def work():  # subprocess.run (bounded, waited for): the keepalives go on in this thread meanwhile
-        try:
-            got["r"] = process_runner().run(cmd, capture_output=True, text=True, stdin=subprocess.DEVNULL, timeout=bound,
-                                      env=dict(os.environ, GIT_TERMINAL_PROMPT="0"))
-        except (subprocess.TimeoutExpired, OSError) as x:
-            got["x"] = x
-    t = threading.Thread(target=work, name="clone", daemon=True)
+    t = threading.Thread(target=_run_clone_process, args=(cmd, bound, got), name="clone", daemon=True)
     clone_keepalive(what, started)
     t.start()
-    while True:
-        t.join(every)
-        if not t.is_alive():
-            break
+    t.join(every)
+    while t.is_alive():
         clone_keepalive(what, started)
+        t.join(every)
+    return clone_outcome(got)
+
+
+def _run_clone_process(cmd: list[str], bound: float, got: dict[str, Any]) -> None:
+    """The clone run bounded and waited for (subprocess.run), its answer or its failure left in `got`: the keepalives go
+    on in the caller's thread meanwhile."""
+    try:
+        got["r"] = process_runner().run(cmd, capture_output=True, text=True, stdin=subprocess.DEVNULL, timeout=bound,
+                                        env=dict(os.environ, GIT_TERMINAL_PROMPT="0"))
+    except (subprocess.TimeoutExpired, OSError) as x:
+        got["x"] = x
+
+
+def clone_outcome(got: dict[str, Any]) -> "subprocess.CompletedProcess[str]":
+    """The finished clone's answer (`got`'s "r"), or its failure (its "x") raised."""
     if "x" in got:
         raise got["x"]
     return got["r"]
@@ -102,18 +109,34 @@ def clone_into_temp(repo: str, url: str, now: float) -> str:
     os.makedirs(parent, exist_ok=True)
     tmp = os.path.join(parent, f".{base}{CLONE_TMP}{os.getpid()}-{stamp('event', now)}")
     try:
+        _clone_and_verify(url, tmp)
+    except SystemExit:
+        shutil.rmtree(tmp, ignore_errors=True)
+        raise
+    return tmp
+
+
+def _clone_and_verify(url: str, tmp: str) -> None:
+    """url cloned into tmp and verified; SystemExit says why when either fails (tmp left for the caller to remove)."""
+    try:
         r = run_clone(["git", "clone", "--quiet", "--origin", remote(), url, tmp], f"cloning {url} into {tmp}")
     except subprocess.TimeoutExpired as x:
-        shutil.rmtree(tmp, ignore_errors=True)
         raise SystemExit(f"agentctl tick: git clone {url} timed out after {x.timeout:.0f} s")
-    if r.returncode != 0:
-        shutil.rmtree(tmp, ignore_errors=True)
-        raise SystemExit(f"agentctl tick: git clone {url} failed: {r.stderr.strip()[:300]}")
+    require_cloned(url, r)
     ok, detail = clone_verify(tmp)
+    require_verified(url, ok, detail)
+
+
+def require_cloned(url: str, r: "subprocess.CompletedProcess[str]") -> None:
+    """SystemExit naming git's stderr when the clone exited non-zero."""
+    if r.returncode != 0:
+        raise SystemExit(f"agentctl tick: git clone {url} failed: {r.stderr.strip()[:300]}")
+
+
+def require_verified(url: str, ok: bool, detail: str) -> None:
+    """SystemExit with clone_verify's detail when the fresh clone does not verify."""
     if not ok:
-        shutil.rmtree(tmp, ignore_errors=True)
         raise SystemExit(f"agentctl tick: the fresh clone of {url} does not verify: {detail}")
-    return tmp
 
 
 def server_clone_remote(repo: str) -> None:

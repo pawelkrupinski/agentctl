@@ -224,7 +224,7 @@ effect	lib/agentctl/sdnotify.py	1
 effect	lib/agentctl/sdnotify.py:network	1
 effect	lib/agentctl/selfcode.py:files	3
 effect	lib/agentctl/serverclone.py	1
-effect	lib/agentctl/serverclone.py:files	6
+effect	lib/agentctl/serverclone.py:files	4
 effect	lib/agentctl/sessionpaths.py:files	6
 effect	lib/agentctl/sessionroll.py:files	2
 effect	lib/agentctl/statefile.py:files	9
@@ -404,9 +404,6 @@ mixed	lib/agentctl/blameverdict.py:blame_probe_stop	7
 mixed	lib/agentctl/blameverdict.py:blame_refuted	5
 mixed	lib/agentctl/blamewithdrawn.py:landed_revert	5
 mixed	lib/agentctl/blameworktree.py:_blame_drop_branch	4
-mixed	lib/agentctl/blameworktree.py:_cancelled	3
-mixed	lib/agentctl/blameworktree.py:_revert_worktree_blocker	5
-mixed	lib/agentctl/blameworktree.py:blame_cancel_changes_of	5
 mixed	lib/agentctl/blameworktree.py:blame_drop_revert_worktree	4
 mixed	lib/agentctl/blameworktree.py:blame_only_reverts	4
 mixed	lib/agentctl/branches.py:branch_state	8
@@ -513,9 +510,7 @@ mixed	lib/agentctl/cloneheal.py:repair_clone	4
 mixed	lib/agentctl/clones.py:_clone_of_existing	3
 mixed	lib/agentctl/clones.py:clone_exclusive	5
 mixed	lib/agentctl/clones.py:clone_shared	3
-mixed	lib/agentctl/clones.py:fetch_main	5
 mixed	lib/agentctl/clones.py:main_clone	6
-mixed	lib/agentctl/clones.py:note_clone_suspect	3
 mixed	lib/agentctl/coderestart.py:code_rev	4
 mixed	lib/agentctl/coderestart.py:restart_gate	5
 mixed	lib/agentctl/coderestart.py:start_rev	3
@@ -880,11 +875,6 @@ mixed	lib/agentctl/live.py:live_globs	3
 mixed	lib/agentctl/live.py:live_meta	3
 mixed	lib/agentctl/live.py:live_state	4
 mixed	lib/agentctl/live.py:live_tail_info	6
-mixed	lib/agentctl/livestream.py:LiveStream.__init__	4
-mixed	lib/agentctl/livestream.py:LiveStream._state	4
-mixed	lib/agentctl/livestream.py:LiveStream.step	5
-mixed	lib/agentctl/livestream.py:LiveTail._follow	3
-mixed	lib/agentctl/livestream.py:LiveTail.poll	3
 mixed	lib/agentctl/livestream.py:live_stream	5
 mixed	lib/agentctl/localbaselineout.py:write_baseline_out	4
 mixed	lib/agentctl/localleftovers.py:release_local_leftovers	4
@@ -1309,8 +1299,7 @@ mixed	lib/agentctl/redquotawaits.py:redispatch_quota_waits	4
 mixed	lib/agentctl/redrecord.py:red_active_of	4
 mixed	lib/agentctl/redrekey.py:merge_rekeyed	3
 mixed	lib/agentctl/redrekey.py:red_merge_rekeyed	4
-mixed	lib/agentctl/redrepos.py:red_families	3
-mixed	lib/agentctl/redrepos.py:red_family	9
+mixed	lib/agentctl/redrepos.py:red_family	5
 mixed	lib/agentctl/redretired.py:RetiredRun.stale	3
 mixed	lib/agentctl/redretired.py:RetiredRun.why	5
 mixed	lib/agentctl/redretired.py:_workflow_listing	3
@@ -1426,11 +1415,6 @@ mixed	lib/agentctl/runverdict.py:_takes_ended	5
 mixed	lib/agentctl/runverdict.py:fetch_takes_verdicts	3
 mixed	lib/agentctl/runverdict.py:file_verdict	5
 mixed	lib/agentctl/runverdict.py:run_verdict	3
-mixed	lib/agentctl/sbtorphans.py:missing_tree_paths	3
-mixed	lib/agentctl/sbtorphans.py:save_sbt_cpu	6
-mixed	lib/agentctl/sbtorphans.py:sbt_directory_reasons	7
-mixed	lib/agentctl/sbtorphans.py:sbt_orphans	5
-mixed	lib/agentctl/sbtorphans.py:sbt_view	6
 mixed	lib/agentctl/sdnotify.py:sd_notify	3
 mixed	lib/agentctl/selfci.py:cached	4
 mixed	lib/agentctl/selfci.py:inv_wa	4
@@ -1440,9 +1424,7 @@ mixed	lib/agentctl/selfcode.py:code_version	3
 mixed	lib/agentctl/serverbatchsteps.py:batch_steps	3
 mixed	lib/agentctl/serverchangesteps.py:change_steps	3
 mixed	lib/agentctl/serverclone.py:clean_clone_tmps	5
-mixed	lib/agentctl/serverclone.py:clone_into_temp	4
 mixed	lib/agentctl/serverclone.py:clone_verify	3
-mixed	lib/agentctl/serverclone.py:run_clone	4
 mixed	lib/agentctl/serverclone.py:server_clone_remote	3
 mixed	lib/agentctl/serverhousesteps.py:event_steps	3
 mixed	lib/agentctl/serverprocessor.py:server_processor	3

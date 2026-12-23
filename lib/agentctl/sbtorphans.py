@@ -3,7 +3,7 @@
 
 import os
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, Collection
 from agentctl.escalationtable import re
 from agentctl.statefile import note_failure, read_record, write_json
 from agentctl.govknobs import knob_sbt_reap
@@ -13,12 +13,22 @@ from agentctl.paths import state_root
 from agentctl.jvmreap import awake_now, is_sbt, sbt_serving, sbt_stuck_reasons, swap_free_mb, tree_cpu
 
 
+SbtProcess = tuple[int, int, str, str]  # (pid, ppid, etime, command line), as maint lists the processes
+
+
+def tree_paths(text: str) -> list[str]:
+    """The project and worktree directories (~/projects/<x>, ~/bitcashier/<x>) a command line names."""
+    return re.findall(rf"{re.escape(HOME)}/(?:projects|bitcashier)/[\w.-]+", text)
+
+
+def absent_paths(exists: dict[str, bool]) -> list[str]:
+    """The paths (the keys of `exists`, each with whether it exists) that do not exist, sorted."""
+    return sorted(p for p, there in exists.items() if not there)
+
+
 def missing_tree_paths(text: str) -> list[str]:
-    gone: set[str] = set()
-    for p in re.findall(rf"{re.escape(HOME)}/(?:projects|bitcashier)/[\w.-]+", text):
-        if not os.path.exists(p):
-            gone.add(p)
-    return sorted(gone)
+    """The project and worktree directories a command line names that are gone."""
+    return absent_paths({p: os.path.exists(p) for p in tree_paths(text)})
 
 
 def ps_cpu_tree(machine: MachineProbe) -> Any:
@@ -44,15 +54,24 @@ class SbtView:
     swap_free: Any
 
 
-def sbt_view(procs: Any, cwds: Any, cpu_state: Any, machine: MachineProbe) -> Any:
-    procs_cpu, children = ps_cpu_tree(machine)
+def sbtn_clients(procs: list[SbtProcess], cwds: dict[int, str]) -> dict[str, list[int]]:
+    """{directory: [pids of the sbtn clients running in it]}."""
     clients: dict[str, list[int]] = {}
     for pid, _ppid, _etime, cmd in procs:
         if "sbtn" in cmd.split(" ", 1)[0] and cwds.get(pid):
             clients.setdefault(cwds[pid], []).append(pid)
-    kept = {cwds[p] for p, _pp, _e, c in procs if "sbt-warm --keep" in c and cwds.get(p)}
-    return SbtView(procs_cpu, children, clients, sbt_serving(), cpu_state, awake_now(), kept,
-                   swap_free_mb() if sbt_reaping() else None)
+    return clients
+
+
+def kept_servers(procs: list[SbtProcess], cwds: dict[int, str]) -> set[str]:
+    """The directories of the sbt servers kept on purpose (`sbt-warm --keep`)."""
+    return {cwds[p] for p, _pp, _e, c in procs if "sbt-warm --keep" in c and cwds.get(p)}
+
+
+def sbt_view(procs: Any, cwds: Any, cpu_state: Any, machine: MachineProbe) -> Any:
+    procs_cpu, children = ps_cpu_tree(machine)
+    return SbtView(procs_cpu, children, sbtn_clients(procs, cwds), sbt_serving(), cpu_state, awake_now(),
+                   kept_servers(procs, cwds), swap_free_mb() if sbt_reaping() else None)
 
 
 def sbt_reaping() -> Any:
@@ -63,23 +82,36 @@ def sbt_orphans(procs: Any, cwds: Any, me: Any, machine: MachineProbe) -> Any:
     """Stuck sbt servers, and sbt processes whose directory is gone, no longer a checkout or whose worktree is missing."""
     cpu_path = state_root("sbt-cpu.json")
     view = sbt_view(procs, cwds, read_record(cpu_path, {}), machine)
-    found, live = [], set()
-    for pid, ppid, etime, cmd in procs:
-        if pid in me or not is_sbt(cmd):
-            continue
-        cwd = cwds.get(pid, "")
-        if sbt_server(cmd):
-            live.add(str(pid))
-        reasons = sbt_reasons(pid, ppid, cmd, cwd, view)
-        if reasons:
-            found.append(("sbt", pid, etime, "; ".join(reasons), f"{cwd}: {cmd[:120]}"))
-    save_sbt_cpu(cpu_path, view.cpu_state, live)
-    return found
+    sbt_procs = sbt_candidates(procs, me)
+    judged = [(row, sbt_reasons(row[0], row[1], row[3], cwds.get(row[0], ""), view)) for row in sbt_procs]
+    save_sbt_cpu(cpu_path, view.cpu_state, live_servers(sbt_procs, sbt_reaping()))
+    return orphan_rows(judged, cwds)
+
+
+def sbt_candidates(procs: list[SbtProcess], me: Collection[int]) -> list[SbtProcess]:
+    """The sbt processes among `procs` (pid, ppid, etime, cmd) that are not the caller's own (`me`)."""
+    return [row for row in procs if row[0] not in me and is_sbt(row[3])]
+
+
+def live_servers(sbt_procs: list[SbtProcess], reaping: bool) -> set[str]:
+    """The pids (as strings) of the sbt JVMs the reaper judges; none in the tests' no-reap run."""
+    return {str(pid) for pid, _ppid, _etime, cmd in sbt_procs if reaping and is_sbt_jvm(cmd)}
+
+
+def orphan_rows(judged: list[tuple[SbtProcess, list[str]]], cwds: dict[int, str]) -> list[tuple[str, int, str, str, str]]:
+    """The reaper's rows ("sbt", pid, etime, reasons, where) for the sbt processes judged with reasons (row, reasons)."""
+    return [("sbt", pid, etime, "; ".join(reasons), f"{cwds.get(pid, '')}: {cmd[:120]}")
+            for (pid, _ppid, etime, cmd), reasons in judged if reasons]
+
+
+def is_sbt_jvm(cmd: str) -> bool:
+    """The command line is a JVM (not an sbt client)."""
+    return "java" in cmd.split(" ", 1)[0]
 
 
 def sbt_server(cmd: Any) -> Any:
     """The process is an sbt JVM the reaper judges (not an sbt client, nor the tests' no-reap run)."""
-    return "java" in cmd.split(" ", 1)[0] and sbt_reaping()
+    return is_sbt_jvm(cmd) and sbt_reaping()
 
 
 def sbt_reasons(pid: Any, ppid: Any, cmd: Any, cwd: Any, view: Any) -> Any:
@@ -91,21 +123,38 @@ def sbt_reasons(pid: Any, ppid: Any, cmd: Any, cwd: Any, view: Any) -> Any:
 
 def save_sbt_cpu(path: Any, cpu_state: Any, live: Any) -> Any:
     """The cpu state of the servers still live (the tests' no-reap run, with none, leaves the real state alone)."""
-    if not live and knob_sbt_reap() == "0":
-        return
+    cpu = live_cpu(cpu_state, live, knob_sbt_reap())
+    if cpu is not None:
+        _write_sbt_cpu(path, cpu)
+
+
+def live_cpu(cpu_state: dict[str, Any], live: set[str], reap: str) -> dict[str, Any] | None:
+    """The cpu state to keep: that of the `live` servers; None in the tests' no-reap run (`reap` "0") with none live."""
+    if not live and reap == "0":
+        return None
+    return {k: v for k, v in cpu_state.items() if k in live}
+
+
+def _write_sbt_cpu(path: str, cpu: dict[str, Any]) -> None:
+    """The cpu state written; a failure is noted, never raised."""
     try:
-        write_json(path, {k: v for k, v in cpu_state.items() if k in live}, indent=None)
+        write_json(path, cpu, indent=None)
     except OSError as e:
         note_failure("sbt cpu state not written", e)
 
 
 def sbt_directory_reasons(cwd: Any, cmd: Any) -> Any:
+    return directory_reasons(cwd, os.path.isdir(cwd), os.path.exists(os.path.join(cwd, ".git")), missing_tree_paths(cmd))
+
+
+def directory_reasons(cwd: str, is_dir: bool, is_checkout: bool, gone: list[str]) -> list[str]:
+    """Why an sbt process's directory is no place for it: the cwd is gone, or no longer a git checkout (under
+    ~/projects), or its command line names worktrees that are missing (`gone`)."""
     reasons = []
-    if cwd and not os.path.isdir(cwd):
+    if cwd and not is_dir:
         reasons.append(f"cwd gone: {cwd}")
-    elif cwd and not os.path.exists(os.path.join(cwd, ".git")) and cwd.startswith(HOME + "/projects"):
+    elif cwd and not is_checkout and cwd.startswith(HOME + "/projects"):
         reasons.append(f"cwd {cwd} is no longer a git checkout")
-    gone = missing_tree_paths(cmd)
     if gone:
         reasons.append(f"worktree missing: {', '.join(gone)}")
     return reasons

@@ -156,8 +156,13 @@ def verify_dispatchable(repo: Optional[str], workflow: Any) -> bool:
 # not read (red_outside_gate; the owner, 2026-11-07: every non-gating red to ONE agent).
 
 
+def families_path(configured: str) -> str:
+    """The red families' config file: the one $AGENTCTL_RED_FAMILIES names, else red-families.json beside agentctl."""
+    return configured or os.path.join(os.path.dirname(TOOL_PATH), "red-families.json")
+
+
 def red_families() -> list[dict[str, Any]]:
-    path = knob_red_families() or os.path.join(os.path.dirname(TOOL_PATH), "red-families.json")
+    path = families_path(knob_red_families())
     try:
         m = os.path.getmtime(path)
     except OSError:
@@ -217,14 +222,24 @@ def family_match(fam: dict[str, Any], d: dict[str, Any], jobs: list[str]) -> Fam
     return FamilyMatch.YES if fam.get("kinds") and not (fam.get("workflows") or fam["_jobs"]) else FamilyMatch.NO
 
 
+def red_jobs(d: dict[str, Any]) -> list[str]:
+    """The names of the jobs a red names: its `jobs` and its `job`."""
+    return [str(j) for j in (d.get("jobs") or []) + [d.get("job")] if j]
+
+
+def repo_family(conf: dict[str, Any] | None) -> str | None:
+    """The family another watched repo's red-repos.json entry puts every red of it in, or None."""
+    return (conf or {}).get("family") or None
+
+
 def red_family(d: dict[str, Any] | None) -> str | None:
     """The family of a red (its data, its picture, a fixer record: workflow, job, jobs), or None."""
     if not d:
         return None
     o_r = red_repo_of(d)
     if o_r != RED_PRIMARY:  # ANOTHER WATCHED REPO: its red-repos.json family, every red of it (red-families.json's
-        return (red_repo_conf(o_r) or {}).get("family") or None  # families are the primary's)
-    jobs = [str(j) for j in (d.get("jobs") or []) + [d.get("job")] if j]
+        return repo_family(red_repo_conf(o_r))  # families are the primary's)
+    jobs = red_jobs(d)
     return next((fam["name"] for fam in red_families() if _family_applies(fam, d, jobs)), None)  # the first that applies
 
 

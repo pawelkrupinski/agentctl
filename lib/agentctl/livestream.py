@@ -54,6 +54,12 @@ LIVE_KEEP = ("type", "subtype", "timestamp", "uuid", "isMeta", "isSidechain", "i
              "operation", "attachment", "agentId", "toolUseID")
 
 
+INFO_KEYS = ("stop", "last_ts", "api_error")
+
+
+REGISTRY_REFRESH = 5  # s between re-reads of the agent's registry entry
+
+
 live_streams = threading.BoundedSemaphore(LIVE_STREAMS)
 
 
@@ -172,23 +178,34 @@ class LiveTail:
             return [], None, False
         f, reset = self._follow(st)
         pos = self.offset + len(self.buf) + self.skip
-        if os.fstat(f.fileno()).st_size < pos:
-            self._restart()
-            reset, pos = reset or "truncated", 0
+        reset, pos = self._after_truncation(f, pos, reset)
         f.seek(pos)
         out = self._lines(f.read(self.chunk))
         return out, reset, pos + self.chunk <= os.fstat(f.fileno()).st_size
+
+    def _after_truncation(self, f: IO[bytes], pos: int, reset: str | None) -> tuple[str | None, int]:
+        """(reset, where to read from) once the file is shorter than what was read: from 0, and "truncated" unless it was
+        reported rotated already."""
+        if os.fstat(f.fileno()).st_size < pos:
+            self._restart()
+            return reset or "truncated", 0
+        return reset, pos
 
     def _follow(self, st: Any) -> tuple[IO[bytes], str | None]:
         """The open file (st: its stat now), opened on the first look; a file replaced by another is opened again from 0
         ("rotated"). With the reset to report, or None."""
         if self.f is None:
             return self._open(), None
+        return self._rotated(st)
+
+    def _rotated(self, st: os.stat_result | None) -> tuple[IO[bytes], str | None]:
+        """The open file, or the file at the path opened again from 0 ("rotated") when another replaced it (st: its stat now)."""
         if st is not None and (st.st_dev, st.st_ino) != self.ino:
             self.close()
             f = self._open()
             self._restart()
             return f, "rotated"
+        assert self.f is not None
         return self.f, None
 
     def _lines(self, data: Any) -> Any:
@@ -263,32 +280,43 @@ class LiveStream:
         self.e: dict[str, Any] = e
         self.write, self.ping, self.memos, self.clock = write, ping, memos, clock
         self.tail = LiveTail(e["transcript"], start)
-        self.info = _blank_info()
-        if start:
-            self.info.update({k: v for k, v in live_tail_info(e["transcript"], memos.tails).items() if k in ("stop", "last_ts", "api_error")})
+        self.info = self._known_info(start)
         write(b"retry: 3000\n\n" + sse_frame("meta", {"id": e["id"], "kind": e.get("kind"), "label": e.get("label"),
                                                       "transcript": e["transcript"], "from": start}))
         self.last_out = self.refreshed = clock.time()
         self.synced, self.said = False, None
+
+    def _known_info(self, start: Any) -> dict[str, Any]:
+        """What the transcript's tail already says of the agent: a stream that starts past byte 0 knows its stop, last
+        timestamp and API error from there; one that starts at 0 learns them as it reads."""
+        info = _blank_info()
+        if start:
+            info.update(info_fields(live_tail_info(self.e["transcript"], self.memos.tails)))
+        return info
 
     def step(self) -> Any:
         """One look at the transcript: its new lines as frames, `synced` once the history is sent, the state when it
         changed, a ping when nothing was sent for `ping` seconds. True when a full chunk was read (look again at once)."""
         now = self.clock.time()
         lines, reset, more = self.tail.poll()
-        frames = self._entries(lines, reset)
-        if not more and not self.synced:
-            self.synced = True
-            frames.append(sse_frame("synced", {"offset": self.tail.offset}, self.tail.offset))
-        if self.synced and (frames or now - self.refreshed >= 5 or self.said is None):
-            frames += self._state(now)
-        if frames:
-            self.write(b"".join(frames))
-            self.last_out = now
-        elif now - self.last_out >= self.ping:
-            self.write(b": ping\n\n")
+        frames = self._entries(lines, reset) + self._synced_frames(more)
+        frames += self._state_frames(frames, now)
+        sent = outgoing(frames, now - self.last_out, self.ping)
+        if sent is not None:
+            self.write(sent)
             self.last_out = now
         return more
+
+    def _synced_frames(self, more: bool) -> list[bytes]:
+        """The `synced` frame, once, when the history is all sent (a poll that did not fill its chunk)."""
+        if more or self.synced:
+            return []
+        self.synced = True
+        return [sse_frame("synced", {"offset": self.tail.offset}, self.tail.offset)]
+
+    def _state_frames(self, frames: list[bytes], now: float) -> list[bytes]:
+        """The `state` frame when it is due (state_due): the registry entry re-read every 5 s."""
+        return self._state(now) if state_due(self.synced, bool(frames), now - self.refreshed, self.said) else []
 
     def _entries(self, lines: Any, reset: Any) -> Any:
         """The frames of one poll: a reset, then an entry per line (an over-long one as `oversize`)."""
@@ -309,13 +337,45 @@ class LiveStream:
 
     def _state(self, now: float) -> Any:
         """The `state` frame when the agent's state changed since it was last said (the registry entry re-read every 5 s)."""
-        if now - self.refreshed >= 5:
+        self._refresh_entry(now)
+        self.refreshed = now
+        self.info["mtime"] = transcript_mtime(mtime(self.e["transcript"]), wall_epoch())
+        st = live_state(self.e, self.info, now)
+        said, self.said = self.said, st
+        return state_frames(st, said, self.info.get("last_ts"))
+
+    def _refresh_entry(self, now: float) -> None:
+        """The agent's registry entry re-read once it is REGISTRY_REFRESH s old (a failed read keeps the old one)."""
+        if now - self.refreshed >= REGISTRY_REFRESH:
             with suppress(Exception, SystemExit):
                 self.e = live_registry(self.memos, now).get(self.e["id"], self.e)
-        self.refreshed = now
-        self.info["mtime"] = mtime(self.e["transcript"]) or wall_epoch()
-        st = live_state(self.e, self.info, now)
-        if st == self.said:
-            return []
-        self.said = st
-        return [sse_frame("state", {"state": st[0], "why": st[1], "last_ts": self.info.get("last_ts")})]
+
+
+def info_fields(tail_info: dict[str, Any]) -> dict[str, Any]:
+    """The part of what a transcript's tail says of the agent that a stream keeps (INFO_KEYS)."""
+    return {k: v for k, v in tail_info.items() if k in INFO_KEYS}
+
+
+def state_due(synced: bool, has_frames: bool, since_refresh: float, said: object) -> bool:
+    """Whether a step says the agent's state: once the history is sent, with new frames, 5 s after it was last looked at,
+    or when none was said yet."""
+    return synced and (has_frames or since_refresh >= REGISTRY_REFRESH or said is None)
+
+
+def transcript_mtime(stamp: float | None, now: float) -> float:
+    """When the transcript was last written (`stamp`), else `now`."""
+    return stamp or now
+
+
+def state_frames(state: tuple[str, str], said: object, last_ts: object) -> list[bytes]:
+    """The `state` frame of `state` (state, why), unless it is what was said last."""
+    if state == said:
+        return []
+    return [sse_frame("state", {"state": state[0], "why": state[1], "last_ts": last_ts})]
+
+
+def outgoing(frames: list[bytes], silent_for: float, ping: float) -> bytes | None:
+    """What a step writes: its frames, else a keep-alive comment once nothing was sent for `ping` s, else nothing."""
+    if frames:
+        return b"".join(frames)
+    return b": ping\n\n" if silent_for >= ping else None
