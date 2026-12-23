@@ -43,14 +43,13 @@ def waiting_state(repo: str) -> tuple[str, str, str]:
 
 def waiting_entries(d: str, open_only: bool = True) -> list[dict[str, Any]]:
     """THE LAPTOP'S OUTBOX, read (ChangeRecords with no local store): its entry files, in seq order."""
-    out = []
-    for p in sorted(glob.glob(os.path.join(d, "entries", "*.json"))):
-        e = read_record(p)
-        if e is None:
-            continue
-        if not open_only or e.get("status") == "waiting":
-            out.append(e)
-    return sorted(out, key=lambda e: (e.get("seq") is None, e.get("seq") or 0))  # an entry with no seq: last
+    entries = in_seq_order([read_record(p) for p in sorted(glob.glob(os.path.join(d, "entries", "*.json")))])
+    return [e for e in entries if e.get("status") == "waiting"] if open_only else entries
+
+
+def in_seq_order(records: list[dict[str, Any] | None]) -> list[dict[str, Any]]:
+    """The records (None for an unreadable one) that are entries, in seq order (an entry with no seq last)."""
+    return sorted((e for e in records if e is not None), key=lambda e: (e.get("seq") is None, e.get("seq") or 0))
 
 
 # AN ENTRY IS OPEN ONLY IN AN OPEN CHANGE STATE (docs/design/one-change-model.md, rule 4): any other status -- a
@@ -69,12 +68,22 @@ def save_entry(d: str, e: dict[str, Any], at: float) -> None:
     disk's status and verdict stand."""
     p = os.path.join(d, "entries", f"{e['id']}.json")
     disk = read_record(p) or {}
-    if disk.get("status") and entry_final(disk.get("status")) and not entry_final(e.get("status")):
-        e.update({k: disk[k] for k in ("status", "why", "decided", "superseded_by", "landed_sha") if k in disk})
+    keep_disk_decision(e, disk)
     write_json(p, e)
-    if e.get("status") and e.get("status") != disk.get("status"):  # its status moved: an event (filelog.py)
+    if status_moved(e, disk):  # its status moved: an event (filelog.py)
         note_event("entry", str(e["id"]), disk.get("status"), str(e["status"]),
                    entry_cause(str(e["status"]), str(e.get("why") or "")), at=at, detail=e.get("why"))
+
+
+def keep_disk_decision(e: dict[str, Any], disk: dict[str, Any]) -> None:
+    """Entry e takes the decision `disk` (the file's entry) already holds when e is not final and the disk's is."""
+    if disk.get("status") and entry_final(disk.get("status")) and not entry_final(e.get("status")):
+        e.update({k: disk[k] for k in ("status", "why", "decided", "superseded_by", "landed_sha") if k in disk})
+
+
+def status_moved(e: dict[str, Any], disk: dict[str, Any]) -> bool:
+    """Whether entry e says a status the file's entry `disk` does not."""
+    return bool(e.get("status")) and e.get("status") != disk.get("status")
 
 
 # THE ITEM IS THE CHANGE (docs/design/one-change-model.md): every entry the queue writes is its change item's data too,
@@ -152,28 +161,26 @@ class ChangeRecords:
         its events are its history."""
         if self.store is None:
             return waiting_entries(self.d, open_only=False)
-        out = [change_record_of(it) for it in self.store.items("change") if (it.get("data") or {}).get(RECORD_KEY)]
-        return sorted(out, key=lambda e: (e.get("seq") is None, e.get("seq") or 0))
+        return in_seq_order([carried_entry(it) for it in self.store.items("change")])
 
     def open(self) -> list[dict[str, Any]]:
         """The changes in an open state (ENTRY_OPEN): queued, checking, checked, pushing or waiting."""
-        return [e for e in self.every() if not entry_final(e.get("status"))]
+        return in_states(self.every(), ENTRY_OPEN)
 
     def waiting(self) -> list[dict[str, Any]]:
         """The changes waiting for main to turn green."""
-        return [e for e in self.every() if e.get("status") == "waiting"]
+        return in_states(self.every(), ("waiting",))
 
     def queued(self) -> list[dict[str, Any]]:
         """The changes in the land queue: queued, checking, checked or pushing."""
-        return [e for e in self.every() if e.get("status") in QUEUED]
+        return in_states(self.every(), QUEUED)
 
     def get(self, eid: str) -> dict[str, Any] | None:
         """Change eid as its entry; None when the queue has no record of it."""
         if self.store is None:
             rec: dict[str, Any] | None = read_record(os.path.join(self.d, "entries", f"{eid}.json"))
             return rec
-        it = self.store.item("change", eid)
-        return change_record_of(it) if it and (it.get("data") or {}).get(RECORD_KEY) else None
+        return carried_entry(self.store.item("change", eid))
 
     def draw_seq(self) -> int:
         """The next change number (THE COUNTER NEVER GOES BACK: an entry that took a bounced entry's place keeps an old
@@ -182,9 +189,13 @@ class ChangeRecords:
         if self.store is None:
             return drawn_max(waiting_entries(self.d, open_only=False)) + 1
         key = change_seq_key(self.d)
+        self._start_counter(key)
+        return int(self.store.next_seq(key))
+
+    def _start_counter(self, key: str) -> None:
+        """The store's counter `key` started above every number the queue's records hold, once."""
         if self.store.meta_get(key) is None:
             self.store.meta_set(key, drawn_max(self.every()))
-        return int(self.store.next_seq(key))
 
 
 DECISION_KEYS = ("why", "landed_sha", "superseded_by")  # what a decided item says of its decision (queueslots._item_data)
@@ -201,6 +212,16 @@ def take_decision(e: dict[str, Any], cur: dict[str, Any]) -> None:
 def change_record_of(it: dict[str, Any]) -> dict[str, Any]:
     """Change item it as its queue entry: its record, its state as the status."""
     return {**it["data"][RECORD_KEY], "id": it["id"], "status": it["state"]}
+
+
+def in_states(entries: list[dict[str, Any]], states: tuple[str, ...]) -> list[dict[str, Any]]:
+    """The entries whose status is one of `states`."""
+    return [e for e in entries if e.get("status") in states]
+
+
+def carried_entry(it: dict[str, Any] | None) -> dict[str, Any] | None:
+    """Change item it as its queue entry; None for no item, or one that carries no record (a change decided before its item did)."""
+    return change_record_of(it) if it and (it.get("data") or {}).get(RECORD_KEY) else None
 
 
 def drawn_max(entries: list[dict[str, Any]]) -> int:

@@ -77,8 +77,8 @@ MUTATIONS = {
         "a fixer that gave up leaves its worktree behind, not archived and retired"),
     "RedFixerUnlandedTest": (
         "lib/agentctl/worktreelife.py",
-        "if state and not state.unmerged:",
-        "if state:",
+        "return state is not None and not state.unmerged",
+        "return state is not None",
         "a give-up's worktree holding unlanded commits is retired with them"),
     "RedFixerContinuesTest": (
         "lib/agentctl/fixerworktree.py",

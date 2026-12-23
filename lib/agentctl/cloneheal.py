@@ -63,13 +63,22 @@ def probe_clone_health(a: dict[str, Any], holding: CloneHold = CloneHold.NOT_HEL
         if not ok:
             return False, detail
         r = git(repo, "fetch", "--quiet", remote(), "main", check=False)
-        err_ = (r.stderr or "").strip()
-        if r.returncode != 0:
-            if CORRUPT_GIT.search(err_):
-                return False, f"git fetch {remote()} main: {err_[-240:]}"
-            raise CannotTell(f"git fetch {remote()} main: {err_[-240:]}")
+        corrupt = fetch_corruption(r.returncode, r.stderr, remote())
+        if corrupt:
+            return False, corrupt
         ok, detail = clone_verify(repo)
         return ok, ("fetched and verified: " if ok else "") + detail
+
+
+def fetch_corruption(returncode: int, stderr: str | None, remote_name: str) -> str | None:
+    """What a failed fetch says when it carries a corruption signature (the clone is broken), None for a fetch that worked;
+    CannotTell for one failing otherwise (the network, GitHub)."""
+    err_ = (stderr or "").strip()
+    if returncode == 0:
+        return None
+    if CORRUPT_GIT.search(err_):
+        return f"git fetch {remote_name} main: {err_[-240:]}"
+    raise CannotTell(f"git fetch {remote_name} main: {err_[-240:]}")
 
 
 def _relink_worktree(repo: Any, old: Any, name: Any, main_sha: Any) -> Any:
@@ -95,6 +104,22 @@ def relink_worktrees(repo: str, broken: str) -> list[str]:
             git(repo, "fetch", "--quiet", "--no-tags", broken, f"+refs/heads/{b}:refs/heads/{b}", check=False)
     trees = [_relink_worktree(repo, old, name, main_sha) for old, name in worktree_admins(broken)]
     return [t for t in trees if t]
+
+
+def relinked_or_none(repo: str, broken: str) -> list[str]:
+    """relink_worktrees, whose failure is said and no reason to stop the repair (check_tree makes the trees again)."""
+    try:
+        return relink_worktrees(repo, broken)
+    except (Exception, SystemExit) as e:
+        print_error(f"clone repair: re-linking the worktrees failed ({str(e)[:160]}); check_tree makes them again")
+        return []
+
+
+def repaired_line(repo: str, broken: str, trees: list[str], gone: list[str]) -> str:
+    """What a repair did: the broken copy kept aside, the worktrees re-linked, the older broken copies removed."""
+    return (f"clone repair: {repo} re-cloned and swapped in; the broken copy is {broken}"
+            + (f"; {len(trees)} worktree(s) re-linked" if trees else "")
+            + (f"; removed {', '.join(os.path.basename(g) for g in gone)}" if gone else ""))
 
 
 def prune_broken(repo: str, keep: str) -> list[str]:
@@ -141,16 +166,10 @@ def repair_clone(repo: str, why: str, store: ItemStore, registry: ConditionRegis
                 return None
             move_path(repo, broken)
             move_path(tmp, repo)
-            try:
-                trees = relink_worktrees(repo, broken)
-            except (Exception, SystemExit) as e:
-                trees = []
-                print_error(f"clone repair: re-linking the worktrees failed ({str(e)[:160]}); check_tree makes them again")
+            trees = relinked_or_none(repo, broken)
         gone = prune_broken(repo, broken)
         clear_suspect(repo)
-        line = (f"clone repair: {repo} re-cloned and swapped in; the broken copy is {broken}"
-                + (f"; {len(trees)} worktree(s) re-linked" if trees else "")
-                + (f"; removed {', '.join(os.path.basename(g) for g in gone)}" if gone else ""))
+        line = repaired_line(repo, broken, trees, gone)
         print_error(line)
         recovery_recheck("clone_health", store, registry, inbox=inbox)
         return line

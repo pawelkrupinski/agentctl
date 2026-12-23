@@ -30,7 +30,7 @@ from agentctl.escalationtable import (
 from agentctl.statefile import json_object
 from agentctl.statemachines import StaleVersion, update_fresh
 from agentctl.filelog import file_event, note_events
-from agentctl.ports import InboxSink
+from agentctl.ports import InboxSink, LeaseRows
 
 LEASE_PREFIX = "escalation/"
 OFFER_KIND = "escalation"
@@ -178,13 +178,8 @@ def end_try(store: Any, t: float, launcher: EscalationLauncher, row: dict[str, A
     cid, kind, session = m["condition"], m["kind"], m.get("session")
     if session:
         launcher.stop(session)
-    # its tree is no one's now: the diff is archived, the tree and its branch go
-    retired = launcher.retire(m["worktree"], f"{outcome}: {why}") if m.get("worktree") else ""
-    retired = f"; {retired}" if retired else ""
-    if row.get("holder"):
-        store.release(row["name"], row["epoch"], row["secret"], outcome=f"{outcome}: {why}")
-    else:
-        store.set_meta(row["name"], row["epoch"], row["secret"], {"ended": f"{outcome}: {why}"})
+    retired = retire_note(launcher, m, f"{outcome}: {why}")
+    close_lease(store, row, f"{outcome}: {why}")
     item, frm = item_of(kind, cid), "working" if m.get("taken") else "dispatched"
     if outcome == "CLEARED":
         say(item, frm, "cleared", "probe", t, f"try {m.get('try')}: {why}")
@@ -195,6 +190,20 @@ def end_try(store: Any, t: float, launcher: EscalationLauncher, row: dict[str, A
     say(item, frm, "offered", "work-ended", t, f"try {m.get('try')} failed: {outcome}: {why}")
     return (f"escalation {kind} ({m.get('key')}): try {m.get('try')} FAILED ({outcome}: {why}); "
             f"next not before {int(float((rec or {}).get('next_after') or t) - t) // 60} min{retired}")
+
+
+def retire_note(launcher: EscalationLauncher, m: dict[str, Any], ended: str) -> str:
+    """Its tree is no one's now: the diff is archived, the tree and its branch go; `; <what it said>` or nothing."""
+    retired = launcher.retire(m["worktree"], ended) if m.get("worktree") else ""
+    return f"; {retired}" if retired else ""
+
+
+def close_lease(store: LeaseRows, row: dict[str, Any], ended: str) -> None:
+    """A try's lease released, or marked ended when it lapsed (no holder)."""
+    if row.get("holder"):
+        store.release(row["name"], row["epoch"], row["secret"], outcome=ended)
+    else:
+        store.set_meta(row["name"], row["epoch"], row["secret"], {"ended": ended})
 
 
 def failed_try(rec: dict[str, Any], tried: dict[str, Any], t: float) -> dict[str, Any]:
@@ -216,21 +225,27 @@ def offer_escalations(store: Any, t: float, conditions: dict[str, Any], *, inbox
     offers = {o["item"]: o for o in store.offers(OFFER_KIND)}
     for item, off in offers.items():
         cid = item.split(":", 1)[1]
-        it = conditions.get(cid)
-        if it is None:
-            store.close_offer(item, "cleared")
+        why = stale_offer_reason(conditions.get(cid))
+        if why:
+            store.close_offer(item, why)
+        if why == "cleared":
             say(item_of(off["tier"], cid), (off.get("picture") or {}).get("state") or "offered", "cleared", "probe", t,
                 "its condition closed before a fixer took it")
             acts.append(f"escalation {off['tier']}: cleared while offered")
-        elif escalation_route(it["data"]).mode != TO_AGENT:
-            store.close_offer(item, "owner-only")
-        elif fixer_at_work(it["data"]):
-            store.close_offer(item, "red-fixer")
     for cid, it in conditions.items():
         line = offer_one(store, t, it, offers.get(escalation_offer_item(cid)), inbox=inbox)
         if line:
             acts.append(line)
     return acts
+
+
+def stale_offer_reason(it: Optional[dict[str, Any]]) -> Optional[str]:
+    """Why the offer of condition `it` (None: the condition closed) is closed now: cleared, owner-only or red-fixer; None: it stands."""
+    if it is None:
+        return "cleared"
+    if escalation_route(it["data"]).mode != TO_AGENT:
+        return "owner-only"
+    return "red-fixer" if fixer_at_work(it["data"]) else None
 
 
 def offer_one(store: Any, t: float, it: dict[str, Any], offer: Optional[dict[str, Any]], *, inbox: InboxSink) -> Optional[str]:
@@ -275,10 +290,7 @@ def give_to_owner(store: Any, t: float, it: dict[str, Any], route: EscalationRou
     """The tries are spent: ONE owner entry saying what was tried, under the condition's own alert item (it closes
     with the condition), the offer closed, never dispatched again this spell."""
     d, cid = it.get("data") or {}, it["id"]
-    tried = "; ".join(f"try {x.get('try')}: {x.get('outcome')} ({x.get('worktree') or 'no worktree'})"
-                      for x in rec.get("tries") or [])
-    line = (f"ESCALATION GAVE UP: {kind} {d.get('key')}: WAITING ON YOU: {route.tries} agent tries did not clear it "
-            f"-- {tried}. The condition: {str(d.get('text'))[:300]}")
+    line = gave_up_line(kind, d, route, rec)
     inbox.write("escalation", line, [line], [], 1, item=f"condition:{d.get('key')}")
     if offer:
         store.close_offer(offer["item"], "owner")
@@ -286,6 +298,14 @@ def give_to_owner(store: Any, t: float, it: dict[str, Any], route: EscalationRou
     say(item_of(kind, cid), rec.get("state") or "offered", "owner", "timeout", t,
         f"{route.tries} tries spent, handed to the owner")
     return line
+
+
+def gave_up_line(kind: str, d: dict[str, Any], route: EscalationRoute, rec: dict[str, Any]) -> str:
+    """The owner entry for a condition whose agent tries are spent: what each try did, and the condition's text."""
+    tried = "; ".join(f"try {x.get('try')}: {x.get('outcome')} ({x.get('worktree') or 'no worktree'})"
+                      for x in rec.get("tries") or [])
+    return (f"ESCALATION GAVE UP: {kind} {d.get('key')}: WAITING ON YOU: {route.tries} agent tries did not clear it "
+            f"-- {tried}. The condition: {str(d.get('text'))[:300]}")
 
 
 # ---------------------------------------------------------------- dispatching

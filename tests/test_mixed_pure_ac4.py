@@ -140,5 +140,162 @@ class WorktreeLifePureTest(unittest.TestCase):
         self.assertFalse(A.retirable(None))
 
 
+class WaitingDirPureTest(unittest.TestCase):
+    def test_in_seq_order_drops_unreadable_records_and_puts_an_entry_without_seq_last(self):
+        records = [{"id": "c", "seq": 3}, None, {"id": "n"}, {"id": "a", "seq": 1}, {"id": "z", "seq": 0}]
+        self.assertEqual([e["id"] for e in A.in_seq_order(records)], ["z", "a", "c", "n"])
+        self.assertEqual(A.in_seq_order([None]), [])
+
+    def test_in_states_keeps_the_entries_in_those_states_only(self):
+        entries = [{"id": 1, "status": "waiting"}, {"id": 2, "status": "queued"}, {"id": 3}, {"id": 4, "status": "landed"}]
+        self.assertEqual([e["id"] for e in A.in_states(entries, ("waiting",))], [1])
+        self.assertEqual([e["id"] for e in A.in_states(entries, A.QUEUED)], [2])
+        self.assertEqual([e["id"] for e in A.in_states(entries, A.ENTRY_OPEN)], [e["id"] for e in entries if e.get("status") in A.ENTRY_OPEN])
+
+    def test_carried_entry_needs_an_item_whose_data_carries_a_record(self):
+        carried = {"id": "7", "state": "queued", "data": {A.RECORD_KEY: {"seq": 4, "branch": "b"}}}
+        self.assertEqual(A.carried_entry(carried), {"seq": 4, "branch": "b", "id": "7", "status": "queued"})
+        self.assertIsNone(A.carried_entry({"id": "8", "state": "landed", "data": {"seq": 2}}))
+        self.assertIsNone(A.carried_entry({"id": "8", "state": "landed", "data": None}))
+        self.assertIsNone(A.carried_entry(None))
+
+    def test_keep_disk_decision_copies_a_final_disk_status_over_a_non_final_one_only(self):
+        e = {"id": "1", "status": "queued"}
+        A.keep_disk_decision(e, {"status": "landed", "why": "w", "landed_sha": "abc", "noise": 1})
+        self.assertEqual(e, {"id": "1", "status": "landed", "why": "w", "landed_sha": "abc"})
+        decided = {"id": "1", "status": "cancelled"}
+        A.keep_disk_decision(decided, {"status": "landed"})  # both final: the writer's stands
+        self.assertEqual(decided["status"], "cancelled")
+        open_entry = {"id": "1", "status": "queued"}
+        A.keep_disk_decision(open_entry, {"status": "checking"})
+        self.assertEqual(open_entry["status"], "queued")
+        A.keep_disk_decision(open_entry, {})
+        self.assertEqual(open_entry["status"], "queued")
+
+    def test_status_moved_is_a_status_the_file_does_not_say(self):
+        self.assertTrue(A.status_moved({"status": "landed"}, {"status": "queued"}))
+        self.assertTrue(A.status_moved({"status": "queued"}, {}))
+        self.assertFalse(A.status_moved({"status": "queued"}, {"status": "queued"}))
+        self.assertFalse(A.status_moved({}, {"status": "queued"}))
+
+
+class RemoteStorePureTest(unittest.TestCase):
+    def test_machine_of_names_the_laptop_for_the_sync_role_on_macos_only(self):
+        self.assertEqual(A.machine_of("sync", "darwin"), "laptop")
+        self.assertIsNone(A.machine_of("sync", "linux"))
+        self.assertIsNone(A.machine_of("server", "darwin"))
+
+    def test_unreachable_line_names_the_tunnel_only_for_the_default_store(self):
+        err = OSError("x" * 300)
+        default = A.unreachable_line("http://localhost:3014", True, err)
+        self.assertIn("through the laptop's ssh tunnel to ci-runner's store", default)
+        self.assertIn("did not answer: " + "x" * 200 + ";", default)
+        other = A.unreachable_line("http://store:1", False, err)
+        self.assertNotIn("tunnel to ci-runner", other)
+        self.assertTrue(other.startswith("agentctl: STORE UNREACHABLE: http://store:1 did not answer"))
+
+
+class EscalationsPureTest(unittest.TestCase):
+    AGENT_KIND = {"kind": "INVARIANT", "key": "invariant-W1", "text": "an unlanded change"}
+
+    def test_stale_offer_reason_is_cleared_owner_only_or_red_fixer_else_none(self):
+        self.assertEqual(A.stale_offer_reason(None), "cleared")
+        self.assertEqual(A.escalation_route(self.AGENT_KIND).mode, A.TO_AGENT)  # the fixture's kind goes to an agent
+        self.assertIsNone(A.stale_offer_reason({"data": self.AGENT_KIND}))
+        self.assertEqual(A.stale_offer_reason({"data": {"kind": "NO SUCH KIND", "key": "k"}}), "owner-only")
+        covered = dict(self.AGENT_KIND, text=f"{A.FIXER_AT_WORK} an unlanded change")
+        self.assertEqual(A.stale_offer_reason({"data": covered}), "red-fixer")
+
+    def test_gave_up_line_lists_each_try_and_cuts_the_condition_text(self):
+        route = A.EscalationRoute(A.TO_AGENT, "why", tries=2)
+        rec = {"tries": [{"try": 1, "outcome": "ENDED: x", "worktree": "/w/1"}, {"try": 2, "outcome": "TIMED OUT: y"}]}
+        line = A.gave_up_line("STALLED", {"key": "k", "text": "t" * 400}, route, rec)
+        self.assertEqual(line, "ESCALATION GAVE UP: STALLED k: WAITING ON YOU: 2 agent tries did not clear it "
+                               f"-- try 1: ENDED: x (/w/1); try 2: TIMED OUT: y (no worktree). The condition: {'t' * 300}")
+
+
+class WorktreesPureTest(unittest.TestCase):
+    def test_listed_worktrees_reads_porcelain_blocks_with_valueless_keys_true(self):
+        text = "worktree /r\nHEAD abc\nbranch refs/heads/main\n\nworktree /r-wt-a\nHEAD def\ndetached\n"
+        self.assertEqual(A.listed_worktrees(text), [{"worktree": "/r", "HEAD": "abc", "branch": "refs/heads/main"},
+                                                    {"worktree": "/r-wt-a", "HEAD": "def", "detached": True}])
+        self.assertEqual(A.listed_worktrees(""), [])
+
+    def test_merge_proof_names_an_ancestor_or_patch_equivalent_landing_and_nothing_else(self):
+        self.assertEqual(A.merge_proof("ancestor", 3, "origin"), "ancestor of origin/main")
+        self.assertEqual(A.merge_proof("patch-equivalent", 3, "origin"),
+                         "all 3 commit(s) patch-equivalent on origin/main (by patch-id or changed lines)")
+        self.assertIsNone(A.merge_proof(None, 3, "origin"))
+        self.assertIsNone(A.merge_proof("unknown", 0, "origin"))
+
+    def test_excludes_to_add_skips_the_names_the_file_lists_as_whole_words(self):
+        self.assertEqual(A.excludes_to_add("a\nb\n", ["a", "c", "ab"]), ["c", "ab"])
+        self.assertEqual(A.excludes_to_add("", ["a"]), ["a"])
+
+
+class CloneHealPureTest(unittest.TestCase):
+    def test_fetch_corruption_says_corrupt_cannot_tell_or_nothing(self):
+        self.assertIsNone(A.fetch_corruption(0, "warning: ignored", "origin"))
+        bad = A.fetch_corruption(128, "fatal: loose object abc is corrupt\n", "origin")
+        self.assertEqual(bad, "git fetch origin main: fatal: loose object abc is corrupt")
+        with self.assertRaises(A.CannotTell) as net:
+            A.fetch_corruption(128, "fatal: unable to access: Could not resolve host\n", "origin")
+        self.assertEqual(str(net.exception), "git fetch origin main: fatal: unable to access: Could not resolve host")
+        with self.assertRaises(A.CannotTell):
+            A.fetch_corruption(1, None, "origin")
+
+    def test_repaired_line_says_the_broken_copy_the_relinked_trees_and_the_removed_copies(self):
+        self.assertEqual(A.repaired_line("/r", "/r.broken-1", [], []), "clone repair: /r re-cloned and swapped in; the broken copy is /r.broken-1")
+        self.assertEqual(A.repaired_line("/r", "/r.broken-1", ["/t1", "/t2"], ["/x/r.broken-0"]),
+                         "clone repair: /r re-cloned and swapped in; the broken copy is /r.broken-1; 2 worktree(s) re-linked; removed r.broken-0")
+
+
+class SelfCiPureTest(unittest.TestCase):
+    @staticmethod
+    def run_of(number, conclusion, sha, created="2026-12-23T00:00:00Z"):
+        return {"number": number, "status": "completed" if conclusion else "queued", "conclusion": conclusion, "headSha": sha * 12, "createdAt": created,
+                "updatedAt": created}
+
+    def test_red_problem_is_wrong_only_past_its_bound(self):
+        runs = [self.run_of(5, "failure", "a", "2026-12-23T00:00:00Z"), self.run_of(4, "success", "b")]
+        began = A.iso_epoch("2026-12-23T00:00:00Z")
+        words, age = A.red_problem(runs, began + 100, 3600)
+        self.assertEqual((words, age), (None, 100))
+        words, age = A.red_problem(runs, began + 7200, 3600, "why")
+        self.assertIn("has been red on main for", words)
+        self.assertIn("-- why; fix the test, never rerun it", words)
+        self.assertEqual(age, 7200)
+
+    def test_unpinned_problem_waits_for_its_bound_and_needs_a_pin(self):
+        green, pinned = self.run_of(9, "success", "a"), self.run_of(8, "success", "b")
+        done = A.iso_epoch("2026-12-23T00:00:00Z")
+        self.assertIsNone(A.unpinned_problem([green, pinned], "b" * 12, done + 10, 600))
+        line = A.unpinned_problem([green, pinned], "b" * 12, done + 700, 600)
+        self.assertIn("has not followed the green run #9", line)
+        self.assertIsNone(A.unpinned_problem([green, pinned], None, done + 700, 600))
+
+    def test_undecided_problem_counts_the_leading_runs_that_decided_nothing(self):
+        queued, success = self.run_of(9, None, "a"), self.run_of(8, "success", "b")
+        began = A.iso_epoch("2026-12-23T00:00:00Z")
+        self.assertIsNone(A.undecided_problem([queued, success], began + 10, 600))
+        self.assertIn("CI is stuck or queued", A.undecided_problem([queued, success], began + 700, 600))
+        self.assertIsNone(A.undecided_problem([success], began + 7000, 600))
+
+    def test_other_problems_judges_each_face_by_its_own_bound(self):
+        queued, green = self.run_of(9, None, "a"), self.run_of(8, "success", "b")
+        began = A.iso_epoch("2026-12-23T00:00:00Z")
+        limits = A.WaLimits(red_max=1, unpinned_max=10 ** 9, undecided_max=600)
+        self.assertEqual(len(A.other_problems([queued, green], "b" * 12, began + 700, limits)), 1)
+        self.assertEqual(A.other_problems([queued, green], "b" * 12, began + 10, limits), [])
+
+    def test_listing_lacks_pin_only_when_both_are_read_and_no_run_names_the_pin(self):
+        runs = [self.run_of(1, "success", "a")]
+        self.assertTrue(A.listing_lacks_pin(runs, "b" * 12))
+        self.assertFalse(A.listing_lacks_pin(runs, "a" * 12))
+        self.assertFalse(A.listing_lacks_pin(runs, None))
+        self.assertFalse(A.listing_lacks_pin([], "b" * 12))
+        self.assertFalse(A.listing_lacks_pin(None, "b" * 12))
+
+
 if __name__ == "__main__":
     unittest.main()

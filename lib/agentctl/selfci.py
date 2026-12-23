@@ -13,7 +13,7 @@
 from functools import partial
 import os
 import re
-from typing import Any, Callable
+from typing import Any, Callable, NamedTuple
 from agentctl.answer import CannotTell
 from agentctl.statefile import read_record, write_json
 from agentctl.timefmt import iso_epoch
@@ -31,6 +31,18 @@ SELF_REPO = "pawelkrupinski/agentctl"
 DECIDED = ("success", "failure", "timed_out", "startup_failure")
 WA_SSH_EVERY = 1800        # s the ssh fallback's reading is kept at least (each new ssh auth may cost the owner a Touch ID)
 PIN_LINK = "/var/lib/agentctl-src/current"  # the export the auto-pin runs: a link to the directory named by the full rev
+
+
+class WaLimits(NamedTuple):
+    """WA's three bounds in seconds, read once per check (wa_limits): red for red_max, a green run left unpinned for
+    unpinned_max, no decided run for the head for undecided_max."""
+    red_max: float
+    unpinned_max: float
+    undecided_max: float
+
+
+def wa_limits() -> WaLimits:
+    return WaLimits(knob_wa_red_max(), knob_wa_unpinned_max(), knob_wa_undecided_max())
 
 
 def read_runs(*, runs: Any) -> list[dict[str, Any]]:
@@ -97,13 +109,13 @@ def cached(path: str, now_: float, read: Callable[[], Any], every: float) -> Any
     return value
 
 
-def red_problem(runs: list[dict[str, Any]], now_: float, why: str = "") -> tuple[str | None, float | None]:
+def red_problem(runs: list[dict[str, Any]], now_: float, red_max: float, why: str = "") -> tuple[str | None, float | None]:
     """(what is wrong, how long the streak has been red) of tests.yml's runs: wrong only past WA_RED_MAX."""
     red = red_since(runs)
     if not red:
         return None, None
     age = now_ - red[0]
-    if age <= knob_wa_red_max():
+    if age <= red_max:
         return None, age
     return (f"agentctl's tests.yml has been red on main for {fmt_age(age)} (run #{red[1].get('number')} "
             f"{red[1].get('conclusion')} at {str(red[1].get('headSha'))[:7]}): ci-runner's auto-pin holds on a red run, "
@@ -127,41 +139,50 @@ def newest_unpinned_green(runs: list[dict[str, Any]], pin_rev: str) -> dict[str,
     return None
 
 
-def unpinned_problem(runs: list[dict[str, Any]], pin_rev: str | None, now_: float) -> str | None:
-    """The newest green run left unpinned for over WA_UNPINNED_MAX: the auto-pin is stuck."""
+def unpinned_problem(runs: list[dict[str, Any]], pin_rev: str | None, now_: float, unpinned_max: float) -> str | None:
+    """The newest green run left unpinned for over WA_UNPINNED_MAX (`unpinned_max`): the auto-pin is stuck."""
     green = newest_unpinned_green(runs, pin_rev) if pin_rev else None
     done = iso_epoch((green or {}).get("updatedAt") or (green or {}).get("createdAt"))
-    if green is None or done is None or now_ - done <= knob_wa_unpinned_max():
+    if green is None or done is None or now_ - done <= unpinned_max:
         return None
     return (f"ci-runner's pin {str(pin_rev)[:7]} has not followed the green run #{green.get('number')} at "
             f"{str(green.get('headSha'))[:7]} for {fmt_age(now_ - done)}: the auto-pin is stuck")
 
 
-def undecided_problem(runs: list[dict[str, Any]], now_: float) -> str | None:
-    """Main's head has had no decided run for over WA_UNDECIDED_MAX (the leading runs are queued, running, cancelled)."""
+def undecided_problem(runs: list[dict[str, Any]], now_: float, undecided_max: float) -> str | None:
+    """Main's head has had no decided run for over WA_UNDECIDED_MAX (`undecided_max`; the leading runs are queued, running, cancelled)."""
     leading = []
     for r in runs:
         if decided(r):
             break
         leading.append(r)
     began = iso_epoch(leading[-1].get("createdAt")) if leading else None
-    if began is None or now_ - began <= knob_wa_undecided_max():
+    if began is None or now_ - began <= undecided_max:
         return None
     return f"no tests.yml run has decided for main's head in {fmt_age(now_ - began)}: CI is stuck or queued"
 
 
-def red_why(runs: list[dict[str, Any]], now_: float, failure: Callable[[Any], str | None] | None) -> str:
-    """The diagnosis of the red streak's newest run (read once per run, kept), once the streak is past WA_RED_MAX."""
+def red_why(runs: list[dict[str, Any]], now_: float, failure: Callable[[Any], str | None] | None, red_max: float) -> str:
+    """The diagnosis of the red streak's newest run (read once per run, kept), once the streak is past WA_RED_MAX (`red_max`)."""
     red = red_since(runs)
-    if not red or now_ - red[0] <= knob_wa_red_max():
+    if not red or now_ - red[0] <= red_max:
         return ""
-    run_id = red[1].get("databaseId") or red[1].get("number")
+    return kept_diagnosis(red[1].get("databaseId") or red[1].get("number"), failure)
+
+
+def kept_diagnosis(run_id: str | int | None, failure: Callable[[Any], str | None] | None) -> str:
+    """The diagnosis of run `run_id`'s failure, read once and kept in the state dir until another run is red."""
     path = state_root("selfci-why.json")
-    kept = read_record(path) or {}
-    if kept.get("run") != run_id:
-        kept = {"run": run_id, "why": diagnosis((failure or (lambda rid: read_failure(SELF_REPO, rid)))(run_id))}
+    kept = read_record(path)
+    if (kept or {}).get("run") != run_id:
+        kept = {"run": run_id, "why": diagnosis((failure or read_self_failure)(run_id))}
         write_json(path, kept)
     return str(kept.get("why") or "")
+
+
+def read_self_failure(run_id: str | int | None) -> str | None:
+    """The failure text of one of agentctl's own CI runs."""
+    return read_failure(SELF_REPO, run_id)
 
 
 def readings(now_: float, runs: Callable[[], Any] | None, pin: Callable[[], str | None] | None, *, ci_runs: CiRuns) -> tuple[Any, str | None]:
@@ -172,11 +193,16 @@ def readings(now_: float, runs: Callable[[], Any] | None, pin: Callable[[], str 
         pin_rev = cached(state_root("selfci-pin.json"), now_, pin or read_pin_over_ssh, max(every, WA_SSH_EVERY))
     read_listing = runs or partial(read_runs, runs=ci_runs)
     listing = cached(state_root("selfci-runs.json"), now_, read_listing, every)
-    if pin_rev and listing and not any(pins(pin_rev, r.get("headSha")) for r in listing):
+    if listing_lacks_pin(listing, pin_rev):
         # the pin is read afresh, the listing is kept: a pin no kept run names followed a run newer than the listing
         # (2026-12-02: #423 green and pinned within a minute, #422 called unpinned for 2 h) -- read the runs again
         listing = cached(state_root("selfci-runs.json"), now_, read_listing, 0)
     return listing, pin_rev
+
+
+def listing_lacks_pin(listing: list[dict[str, Any]] | None, pin_rev: str | None) -> bool:
+    """Whether a pin is read and a listing is kept, but no run of the listing names the pin."""
+    return bool(pin_rev and listing and not any(pins(pin_rev, r.get("headSha")) for r in listing))
 
 
 def holding_words(red_age: float | None, pin_rev: str | None, lag: int | None) -> str:
@@ -203,17 +229,19 @@ def inv_wa(clock: Any, st: Any, runs: Callable[[], Any] | None = None, pin: Call
     runs_now, pin_rev = readings(now_, runs, pin, ci_runs=ci_runs)
     if runs_now is None:
         raise CannotTell(f"cannot read {SELF_REPO}'s tests.yml runs")
-    red_words, red_age = red_problem(runs_now, now_, red_why(runs_now, now_, failure))
-    others = other_problems(runs_now, pin_rev, now_)
+    limits = wa_limits()
+    red_words, red_age = red_problem(runs_now, now_, limits.red_max, red_why(runs_now, now_, failure, limits.red_max))
+    others = other_problems(runs_now, pin_rev, now_, limits)
     if red_words or others:
         return False, wa_violation(red_words, others, cover(red_age or 0.0, now_))
     lag = (behind or commits_behind)(pin_rev) if pin_rev else None
     return True, holding_words(red_age, pin_rev, lag)
 
 
-def other_problems(runs: list[dict[str, Any]], pin_rev: str | None, now_: float) -> list[str]:
+def other_problems(runs: list[dict[str, Any]], pin_rev: str | None, now_: float, limits: WaLimits) -> list[str]:
     """WA's faces with no red: the pin stuck behind a green run, no decided run for the head."""
-    return [p for p in (unpinned_problem(runs, pin_rev, now_), undecided_problem(runs, now_)) if p]
+    return [p for p in (unpinned_problem(runs, pin_rev, now_, limits.unpinned_max),
+                        undecided_problem(runs, now_, limits.undecided_max)) if p]
 
 
 def wa_violation(red_words: str | None, others: list[str], cover: str) -> str:

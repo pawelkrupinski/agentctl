@@ -60,16 +60,26 @@ def worktree_exclude(wt: str, names: Any) -> None:
     excl = os.path.join(wt if not os.path.isabs(common) else "", common, "info", "exclude")
     os.makedirs(os.path.dirname(excl), exist_ok=True)
     have = open(excl).read() if os.path.exists(excl) else ""
-    add = [p for p in names if p not in have.split()]
+    add = excludes_to_add(have, names)
     if add:
         with open(excl, "a") as f:
             f.write("\n".join(add) + "\n")
 
 
+def excludes_to_add(have: str, names: list[str]) -> list[str]:
+    """The names the exclude file's text `have` does not list yet."""
+    return [p for p in names if p not in have.split()]
+
+
 def worktrees(repo: str) -> list[dict[str, Any]]:
+    return [w for w in listed_worktrees(git(repo, "worktree", "list", "--porcelain")) if allowed_worktree(w)]
+
+
+def listed_worktrees(porcelain: str) -> list[dict[str, Any]]:
+    """`git worktree list --porcelain`'s blocks as {key: value} (a key without a value: True), in order."""
     wts: list[dict[str, Any]] = []
     cur: dict[str, Any] = {}
-    for line in git(repo, "worktree", "list", "--porcelain").splitlines() + [""]:
+    for line in porcelain.splitlines() + [""]:
         if not line:
             if cur:
                 wts.append(cur)
@@ -77,7 +87,12 @@ def worktrees(repo: str) -> list[dict[str, Any]]:
             continue
         k, _, v = line.partition(" ")
         cur[k] = v if v else True
-    return [w for w in wts if not isinstance(w.get("worktree"), str) or allowed_path(w["worktree"])]
+    return wts
+
+
+def allowed_worktree(w: dict[str, Any]) -> bool:
+    """Whether a listed worktree is one agentctl may touch (allowed_path); one with no path is kept."""
+    return not isinstance(w.get("worktree"), str) or allowed_path(w["worktree"])
 
 
 def gitdir_activity(repo: str, wt_path: str) -> Optional[float]:
@@ -91,11 +106,17 @@ def gitdir_activity(repo: str, wt_path: str) -> Optional[float]:
 
 def merged_reason(repo: str, head: str, main: str) -> Optional[str]:
     state = landed_state(repo, main, head)
-    if state.how == "ancestor":
-        return f"ancestor of {remote()}/main"
-    if state.how == "patch-equivalent":
-        return f"all {len(state.commits)} commit(s) patch-equivalent on {remote()}/main (by patch-id or changed lines)"
-    return None  # not landed, or unknown (git cannot compare): no proof of a merge
+    return merge_proof(state.how, len(state.commits), remote())
+
+
+def merge_proof(how: str | None, commits: int, remote_name: str) -> Optional[str]:
+    """What proves a head merged -- how the landing state says it landed -- or None: not landed, or unknown (git cannot
+    compare), no proof of a merge."""
+    if how == "ancestor":
+        return f"ancestor of {remote_name}/main"
+    if how == "patch-equivalent":
+        return f"all {commits} commit(s) patch-equivalent on {remote_name}/main (by patch-id or changed lines)"
+    return None
 
 
 CACHE_TREES = os.path.join(HOME, ".cache") + "/"  # tool-owned trees (e.g. kinowo-identity measure-local): reused, not litter

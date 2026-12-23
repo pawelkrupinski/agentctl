@@ -27,7 +27,12 @@ def contact_machine() -> str | None:
     laptop's agentctl (the sync role on macOS: its holders are `laptop:...`), else None. ($AGENTCTL_MACHINE is the
     tests' fixed machine, JSON: machine.machine_probe; it once named this too, so every test's store call spoke for a
     machine named by that JSON.)"""
-    return "laptop" if host_role() == "sync" and sys.platform == "darwin" else None
+    return machine_of(host_role(), sys.platform)
+
+
+def machine_of(role: str, platform: str) -> str | None:
+    """`laptop` for the sync role on macOS (the laptop's agentctl), else None."""
+    return "laptop" if role == "sync" and platform == "darwin" else None
 
 
 class _StoreTransient(Exception):
@@ -268,8 +273,13 @@ def store_unreachable_text(e: BaseException) -> str:
     """ONE LINE for a command the store did not answer in its bound: which store, through what, and the next step
     (2026-11-26: `status` and `land status` hung past 90 s on a tunnel whose ssh was up and whose link was saturated)."""
     url = store_url() or default_store_url()
+    return unreachable_line(url, url == default_store_url(), e)
+
+
+def unreachable_line(url: str, is_default: bool, e: BaseException) -> str:
+    """The unreachable-store line for the store at `url`; is_default: it is ci-runner's through the laptop's tunnel."""
     via = (" through the laptop's ssh tunnel to ci-runner's store (launchd net.bitcashier.forgejo-tunnel)"
-           if url == default_store_url() else "")
+           if is_default else "")
     return (f"agentctl: STORE UNREACHABLE: {url}{via} did not answer: {str(e)[:200]}; `agentctl env --check` says "
             f"whether the tunnel is up but unresponsive")
 
