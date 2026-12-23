@@ -173,11 +173,18 @@ def red_why(runs: list[dict[str, Any]], now_: float, failure: Callable[[Any], st
 def kept_diagnosis(run_id: str | int | None, failure: Callable[[Any], str | None] | None) -> str:
     """The diagnosis of run `run_id`'s failure, read once and kept in the state dir until another run is red."""
     path = state_root("selfci-why.json")
-    kept = read_record(path) or {}
-    if kept.get("run") != run_id:
+    kept = kept_for(read_record(path), run_id)
+    if kept is None:
         kept = {"run": run_id, "why": diagnosis((failure or read_self_failure)(run_id))}
         write_json(path, kept)
     return str(kept.get("why") or "")
+
+
+def kept_for(record: dict[str, Any] | None, run_id: str | int | None) -> dict[str, Any] | None:
+    """The kept diagnosis when it is run `run_id`'s, None when it is another run's: diagnose afresh. No record is a run
+    of no id's (none kept yet, and a run naming no id has nothing to diagnose afresh either)."""
+    kept = record or {}
+    return kept if kept.get("run") == run_id else None
 
 
 def read_self_failure(run_id: str | int | None) -> str | None:

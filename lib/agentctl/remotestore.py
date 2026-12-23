@@ -44,6 +44,15 @@ class _StoreTransient(Exception):
         self.unsent, self.answered = unsent, answered
 
 
+def repeat_boot(named: str, e: _StoreTransient, known: str) -> str:
+    """The store process a call's next attempt names (X-Agentctl-Boot): once an attempt may have run (neither unsent
+    nor answered), the boot known when it was sent, for every later repeat whatever failed since -- a refused
+    connection while the store restarts says nothing about the write it may have landed."""
+    if named:
+        return named
+    return "" if e.unsent or e.answered else known
+
+
 def retry_pause(failed: int, waited: float, resend: bool, *, tries: int, patience: float | None,
                 base: float) -> float | None:
     """The pause before sending a store call again after its attempt number `failed` (from 0) failed, `waited` s into
@@ -194,9 +203,7 @@ class RemoteStore(RemoteCalls):  # type: ignore[misc,valid-type]
             except _StoreTransient as e:
                 self.sleep(self._pause_or_give_up(e, safe, failed, self.clock() - t0, tries))
                 failed += 1
-                # every repeat after an attempt that may have run names that attempt's store, whatever failed since (a
-                # refused connection while it restarts says nothing about the write it may have landed)
-                boot = boot or ("" if e.unsent or e.answered else known)
+                boot = repeat_boot(boot, e, known)
 
     def _pause_or_give_up(self, e: _StoreTransient, safe: bool, failed: int, waited: float, tries: int) -> float:
         """The pause before attempt `failed` + 1 of a call (retry_pause), said each pass; StoreUnavailable: give up."""
