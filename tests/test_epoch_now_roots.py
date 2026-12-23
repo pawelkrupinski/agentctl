@@ -25,10 +25,6 @@ ROOTS = {
     ("lib/agentctl/ids.py", "stamp"): "the id/file-name stamp: 7 callers (changequeue, clonefiles, jvmreap, lander, landjoin, landsubmit, serverclone) hold no clock",
     ("lib/agentctl/gating.py", "read_registry_api"): "the module-level registry cache's TTL (_gating_rows): an owned-state lane moves the cache, then the clock goes in",
     ("lib/agentctl/gating.py", "api_workflow_names"): "same cache (_gating_rows)",
-    ("lib/agentctl/workflowdispatch.py", "post_dispatch"): "the dispatch dedupe window: 6 red-tick callers of red_verify_dispatch hold t but not as an argument",
-    ("lib/agentctl/dispatchrecords.py", "record_dispatch"): "the dispatch record's epoch: runowners' matchers hold no clock",
-    ("lib/agentctl/dispatchrecords.py", "dispatch_stamp"): "same records (runowners)",
-    ("lib/agentctl/dispatchrecords.py", "unmatched_lately"): "same records (runowners)",
 }
 
 

@@ -37,7 +37,7 @@ def waits_pin_fix(waits: dict[str, str], t: float) -> dict[str, Any]:
 
 
 def red_waits_pin_step(store: Any, it: dict[str, Any], f: dict[str, Any], o_r: str, repo: Any, t: float, *, pins: LibraryPins,
-                       dispatch: Callable[[str, Any, Any, str, Any], str]) -> list[str]:
+                       dispatch: Callable[[str, Any, Any, str, Any, float], str]) -> list[str]:
     """A fix-pending red waiting on its library pin (RED_WAITS_PIN), read once this tick: the consumer's pin from origin/main
     against the fixing commit. Satisfied: its failing workflow is dispatched on main (as a fixer's landed fix is) and the red
     waits in fix-pending (verify) for that run, which clears it normally. Waiting: its status line says where the pin stands,
@@ -47,7 +47,7 @@ def red_waits_pin_step(store: Any, it: dict[str, Any], f: dict[str, Any], o_r: s
     wait = pin_wait(o_r, library, pin, commit, pins.contains(library, commit, pin.commit) if pin else Containment.UNKNOWN)
     if wait.state is not PinState.SATISFIED:
         return red_pin_waiting(store, it, f, wait.state, wait.line, t)
-    ran = dispatch(o_r, repo, d.get("workflow"), commit, (d.get("last_run") or {}).get("databaseId"))
+    ran = dispatch(o_r, repo, d.get("workflow"), commit, (d.get("last_run") or {}).get("databaseId"), t)
     line = f"{red_what(d)}: {wait.line}; {ran}"
     red_move(store, it, "fix-pending", line, data={"fix": {"entry": None, "status": "verify", "at": t, "sha": "", "verify_since": t,
                                                            "verify": ran, "claimed": wait.line, "waited_on_pin": commit}})

@@ -77,7 +77,7 @@ def redispatch_quota_waits(store: RedStore, o_r: str, repo: str | None, t: float
         since = float((m.get("probe") or {}).get("args", {}).get("since") or t)
         last = float(m.get("dispatched_at") or since)
         if t >= next_quota_reset(last) + 300:
-            msg = red_verify_dispatch(o_r, repo, m["redispatch"], "quota-reset")
+            msg = red_verify_dispatch(o_r, repo, m["redispatch"], "quota-reset", None, t)
             out.append(f"{m['redispatch']} after {m.get('cause')}'s reset (re-checks the key): {msg}")
             store.set_meta(row["name"], row["epoch"], row["secret"], {"dispatched_at": t})
     return out

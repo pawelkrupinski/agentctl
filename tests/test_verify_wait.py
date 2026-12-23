@@ -148,7 +148,7 @@ class ScheduledFixWaitsForItsSlotTest(VerifyWaitBase):
         out = self.step("2026-11-19T05:00:00Z")  # past RED_FIX_RUN_START: where #200 was dispatched
         self.assertEqual((self.posts, out, self.item()["level"]), ([], [], 0))
         self.assertIn("says verify_dispatch no: never dispatched to verify",
-                      A.red_verify_dispatch(A.RED_PRIMARY, self.r.path, "Record scrape fixtures", self.sha))
+                      A.red_verify_dispatch(A.RED_PRIMARY, self.r.path, "Record scrape fixtures", self.sha, None, 1_000_000.0))
         self.assertEqual(self.posts, [])
 
     def test_with_no_row_a_scheduled_workflow_is_dispatched_to_verify_as_its_fix_lands(self):

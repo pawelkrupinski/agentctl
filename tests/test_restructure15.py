@@ -283,7 +283,7 @@ class RedDiagnosisStepTest(unittest.TestCase):
         names = ["1", "2", 3]
         case.fake("red_names", lambda rng, d: names)
         case.fake("red_what", lambda rng, d: "WHAT")
-        case.fake("red_verify_dispatch", lambda rng, *a: rng.choice(["dispatched run", "not dispatchable"]))
+        case.fake("red_verify_dispatch", lambda rng, *a, **k: rng.choice(["dispatched run", "not dispatchable"]))
         case.fake("red_keep_holder", lambda rng, row, text: None)
         changes = [{"id": f"c{i}", "entered_at": r.choice([NOW - 10, NOW - 99999, None]),
                     "data": r.choice([None, {"diagnoses": [r.choice([1, "2", 9])], "landed_sha": r.choice([None, "sha"]), "tip": "tip"}, {}])}

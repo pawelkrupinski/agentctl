@@ -1020,7 +1020,7 @@ class FixTest(ReOfferBase):
         A.record_dispatch = lambda **kw: None
         A.pinned_runs = lambda: newest_pins
         try:
-            line = A.red_verify_dispatch("pawelkrupinski/movies", self.r.path, "Verify scrape recording", "f" * 40, 70)
+            line = A.red_verify_dispatch("pawelkrupinski/movies", self.r.path, "Verify scrape recording", "f" * 40, 70, 1_000_000.0)
         finally:
             A.api, A.record_dispatch, A.pinned_runs = saved
         return posted, line
@@ -1055,7 +1055,7 @@ class FixTest(ReOfferBase):
         self.put("run-70.json", {"displayTitle": "Verify scrape recording recording=4242", "number": 23,
                                  "status": "completed", "conclusion": "failure", "jobs": []})
         try:
-            lines = [A.red_verify_dispatch("pawelkrupinski/movies", self.r.path, "Verify scrape recording", sha, 70)
+            lines = [A.red_verify_dispatch("pawelkrupinski/movies", self.r.path, "Verify scrape recording", sha, 70, 1_000_000.0)
                      for sha in ("a" * 40, "b" * 40)]
         finally:
             A.api, A.pinned_runs = saved

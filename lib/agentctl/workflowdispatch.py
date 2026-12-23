@@ -6,7 +6,6 @@ import os
 import sys
 from typing import Any
 from agentctl.govpool import json
-from agentctl.clock import epoch_now
 from agentctl.core import remote
 from agentctl.workflows import workflow_file_of
 from agentctl.workflowcron import workflow_crons
@@ -17,7 +16,7 @@ from agentctl.dispatchrecords import record_dispatch, send_once
 from agentctl.dispatchinputs import verify_inputs
 
 
-def red_verify_dispatch(o_r: str, repo: str | None, workflow: str | None, sha: str, run_id: int | str | None = None) -> str:
+def red_verify_dispatch(o_r: str, repo: str | None, workflow: str | None, sha: str, run_id: int | str | None, now: float) -> str:
     """The red's workflow dispatched on main to verify a landed fix (no wait: the next tick reads its run), with the
     failing run's own inputs (run_id's) so the verifying run repeats it. Archive recording #823 (2026-10-29): dispatched
     with no inputs, its required `runs` input made Forgejo refuse it (HTTP 400), so no run could ever verify the red."""
@@ -33,7 +32,8 @@ def red_verify_dispatch(o_r: str, repo: str | None, workflow: str | None, sha: s
     if inputs is None:
         return (f"FIX UNVERIFIED: {workflow} would replay the failing run's own recording and no newer one exists: "
                 f"only a new recording or the next scheduled run can prove it")
-    refused = post_dispatch(o_r, path, str(workflow), inputs, sha=sha, purpose=f"verify the fix {sha[:10]}", agent="red verify")
+    refused = post_dispatch(o_r, path, str(workflow), inputs, sha=sha, purpose=f"verify the fix {sha[:10]}", agent="red verify",
+                            now=now)
     if refused:
         return f"FIX UNVERIFIED: could not dispatch {workflow} ({refused})"
     return f"dispatched {workflow} on main to verify {sha[:10]}" + (f" with {json.dumps(inputs)}" if inputs else "")
@@ -42,10 +42,10 @@ def red_verify_dispatch(o_r: str, repo: str | None, workflow: str | None, sha: s
 DISPATCH_DEDUPE_WINDOW = 300  # seconds: one tick's callers (dispatchrecords.send_once)
 
 
-def post_dispatch(o_r: str, path: str, workflow: str, inputs: dict[str, Any], *, sha: str, purpose: str, agent: str) -> str | None:
+def post_dispatch(o_r: str, path: str, workflow: str, inputs: dict[str, Any], *, sha: str, purpose: str, agent: str,
+                  now: float) -> str | None:
     """workflow's file `path` dispatched on main with inputs, and the dispatch recorded; None when sent, else the
     refusal's text (a red's verify and a missing-data red's new recording are both sent here)."""
-    now = epoch_now()  # read once: the dedupe window's start and the record's key
     key = dispatch_record_key(agent, path, now, sha, inputs)
 
     def send() -> str | None:
@@ -53,7 +53,7 @@ def post_dispatch(o_r: str, path: str, workflow: str, inputs: dict[str, Any], *,
             api(o_r, "POST", f"actions/workflows/{os.path.basename(path)}/dispatches", body={"ref": "main", "inputs": inputs})
         except (Exception, SystemExit) as e:
             return http_error_text(e)[:240]
-        record_sent(key, workflow, sha, agent, inputs, purpose)  # sent: whatever the record does, it is no refusal
+        record_sent(key, workflow, sha, agent, inputs, purpose, now)  # sent: whatever the record does, it is no refusal
         return None
 
     return send_once(workflow, inputs, now - DISPATCH_DEDUPE_WINDOW, send)
@@ -66,13 +66,13 @@ def dispatch_record_key(agent: str, path: str, now: float, sha: str, inputs: dic
     return f"{agent.replace(' ', '-')}-{os.path.basename(path)}-{int(now)}-{digest}"
 
 
-def record_sent(key: str, workflow: str, sha: str, agent: str, inputs: dict[str, Any], purpose: str) -> None:
+def record_sent(key: str, workflow: str, sha: str, agent: str, inputs: dict[str, Any], purpose: str, now: float) -> None:
     """The owner record of a dispatch already sent, written again once when it fails (the same key: idempotent); a record
     that cannot be written is said on stderr, never taken for a dispatch that was not sent."""
     for attempt in (1, 2):
         try:
             record_dispatch(branch="main", workflow=workflow, sha=sha, agent=agent, pid=os.getpid(), inputs=inputs,
-                            purpose=purpose, key=key)
+                            purpose=purpose, key=key, now=now)
             return
         except (Exception, SystemExit) as e:
             if attempt == 2:

@@ -387,7 +387,7 @@ class RedOpenTest(unittest.TestCase):
             r = case.rng
             case.fake("red_names", lambda rng, d: [1, "2", None])
             case.fake("red_what", lambda rng, d: "R")
-            case.fake("red_verify_dispatch", lambda rng, *a: rng.choice(["dispatched x", "none: no", "dispatched y"]))
+            case.fake("red_verify_dispatch", lambda rng, *a, **k: rng.choice(["dispatched x", "none: no", "dispatched y"]))
             case.fake("red_keep_holder", lambda rng, row, text: None)
             case.fake("parse_time", lambda rng, s: Stamp(float(s)))
             changes = [{"id": f"c{i}", "entered_at": r.choice([0, 500, 9000]), "data": maybe(r, {"diagnoses": r.choice([[1], ["2"], [3], None]),

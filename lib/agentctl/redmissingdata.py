@@ -5,7 +5,7 @@ import os
 import re
 from datetime import datetime, timezone
 from typing import Any, Callable
-from agentctl.timefmt import ts
+from agentctl.timefmt import iso_at
 from agentctl.core import remote
 from agentctl.workflows import workflow_file_of
 from agentctl.redknobs import knob_missing_data_debounce
@@ -57,7 +57,7 @@ def wait_reason(target: str, in_flight: dict[str, Any] | None, last_at: float | 
 def _park(i: RedStepItem, line: str, verify: str) -> list[str]:
     i.store.close_offer(f"red:{i.it['id']}", "fix-pending")
     red_move(i.store, i.it, "fix-pending", line,
-             data={"fix": {"status": "verify", "at": i.t, "entry": None, "sha": "", "verify_dispatched": ts(), "verify": verify}})
+             data={"fix": {"status": "verify", "at": i.t, "entry": None, "sha": "", "verify_dispatched": iso_at(i.t), "verify": verify}})
     return [line]
 
 
@@ -86,7 +86,7 @@ def _send_recording(i: RedStepItem, target: str, path: str) -> list[str] | None:
     """Dispatch `target` (file `path`) on main and park the red awaiting its verify; None when the forge refused."""
     inputs = {"pin-hermetic": "true" if pin_window(i.t) else "false"}
     refused = post_dispatch(i.o_r, path, target, inputs, sha="", agent="red missing data",
-                            purpose=f"a fresh recording for {red_what(i.d)}, which lacked data")
+                            purpose=f"a fresh recording for {red_what(i.d)}, which lacked data", now=i.t)
     if refused:
         return None
     i.store.meta_set(f"missing-data-record:{target}", i.t)

@@ -18,13 +18,12 @@ class PostDispatchTest(unittest.TestCase):
         self.addCleanup(lambda: os.environ.pop("AGENTCTL_DISPATCH_DIR", None) if saved_env is None
                         else os.environ.__setitem__("AGENTCTL_DISPATCH_DIR", saved_env))
         self.posts: list[dict] = []
-        saved = {n: getattr(A, n) for n in ("api", "epoch_now")}
+        saved = {n: getattr(A, n) for n in ("api",)}
         A.api = lambda o_r, method, path, body=None, **kw: self.posts.append(body)
-        A.epoch_now = lambda: 1_000_000.5
         self.addCleanup(lambda: [setattr(A, n, v) for n, v in saved.items()])
 
     def send(self, inputs, sha="a" * 40):
-        return A.post_dispatch("o/r", ".github/workflows/w.yml", "W", inputs, sha=sha, purpose="p", agent="red verify")
+        return A.post_dispatch("o/r", ".github/workflows/w.yml", "W", inputs, sha=sha, purpose="p", agent="red verify", now=1_000_000.5)
 
     def test_two_dispatches_of_one_second_with_different_inputs_keep_both_records(self):
         self.assertIsNone(self.send({"recording": "1"}))

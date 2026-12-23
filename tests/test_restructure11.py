@@ -384,7 +384,6 @@ class OwnerOfTest(unittest.TestCase):
         case.fake("commit_on_main", lambda rng, repo, base: rng.choice([A.Landed.UNKNOWN, A.Landed.LANDED, A.Landed.NOT_LANDED, A.Landed.NOT_LANDED]))
         case.fake("worktree_holding", lambda rng, repo, sha: rng.choice([None, "/w/hold"]))
         case.fake("owner_text", lambda rng, rc, short=False: "who")
-        case.fake("ts", lambda rng: "T")
         case.fake("dispatches_dir", lambda rng, name: "/d/" + name)
         case.patch(os.path, "exists", lambda rng, p: rng.random() < 0.5)
         case.fake("write_json", lambda rng, path, data: None)

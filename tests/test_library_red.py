@@ -194,7 +194,7 @@ class LibraryRedFlow(RedsBase):
         return self.only()
 
     def step(self, it, pins, dispatched):
-        def dispatch(o_r, repo, workflow, sha, run_id):
+        def dispatch(o_r, repo, workflow, sha, run_id, now):
             dispatched.append((workflow, sha))
             return f"dispatched {workflow} on main"
         return A.red_waits_pin_step(self.st, it, it["data"]["fix"], A.RED_PRIMARY, self.r.path, self.t[0], pins=pins, dispatch=dispatch)

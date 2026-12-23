@@ -2,7 +2,7 @@
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
 from typing import Any
-from agentctl.timefmt import ts
+from agentctl.timefmt import iso_at
 from agentctl.workflows import LOCAL_FLOW
 from agentctl.agewords import fmt_age
 from agentctl.redrepos import verify_dispatchable
@@ -51,13 +51,13 @@ class VerifyDeadline:
         if not self.dispatch_due() or red_verify_run_on_way(case.o_r, case.repo, case.f, runs=case.runs):
             return None
         d, f, sha = case.d, case.f, case.sha
-        line = red_verify_dispatch(case.o_r, case.repo, d.get("workflow"), sha, (d.get("last_run") or {}).get("databaseId"))
+        line = red_verify_dispatch(case.o_r, case.repo, d.get("workflow"), sha, (d.get("last_run") or {}).get("databaseId"), case.t)
         if line.startswith("FIX UNVERIFIED: no workflow file"):  # NO RUN CAN EVER PROVE IT: offered now, never parked
             return case.unverifiable(f"its fix {sha[:10]}: {line[len('FIX UNVERIFIED: '):][:160]}")
         if line.startswith("FIX UNVERIFIED:"):  # the failing run's inputs cannot be dispatched again: said so, and the
             line += (f"; the newest decided {d.get('workflow')} run on main containing {sha[:10]} decides it "  # next
                      f"(offered again if none by {red_fix_giveup(d) // 3600} h after it landed)")  # natural run decides
-        case.store.update_item("red", case.it["id"], case.it["version"], {"fix": {**f, "verify_dispatched": ts(), "verify": line}})
+        case.store.update_item("red", case.it["id"], case.it["version"], {"fix": {**f, "verify_dispatched": iso_at(case.t), "verify": line}})
         return [line]
 
     def give_up(self) -> Any:

@@ -79,12 +79,13 @@ def remote_check_pushed(repo: str, e: Any, base: str, head: str | None, mode: An
     r = check_branch_push(repo, head, branch, clock.sleep)
     if r.returncode != 0:
         return None, (None, check_push_failure(branch, r.stderr, host_role()))
+    pushed_at = clock.time()
     rem = {"branch": branch, "head": e.get("head"), "base": base, "tip": head, "mode": mode, "run": None,
-           "pushed_at": clock.time(), "status": None}
+           "pushed_at": pushed_at, "status": None}
     save_remote(d, e, rem, st)
     try:
         record_dispatch(branch=branch, workflow=REMOTE_WORKFLOW, worktree=e.get("worktree"), sha=head,
-                        agent="land queue", pid=os.getpid(), purpose=f"pre-commit check of queue entry {e['id']}")
+                        agent="land queue", pid=os.getpid(), purpose=f"pre-commit check of queue entry {e['id']}", now=pushed_at)
     except (Exception, SystemExit) as ex:
         print_error(f"remote check of {e['id']}: owner not recorded ({str(ex)[:120]})")
     return rem, None

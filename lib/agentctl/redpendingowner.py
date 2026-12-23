@@ -2,7 +2,7 @@
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
 from agentctl.redpendingcase import PendingCase
-from agentctl.timefmt import ts
+from agentctl.timefmt import iso_at
 from agentctl.agewords import fmt_age
 from agentctl.workflowdispatch import red_verify_dispatch
 from agentctl.red import red_move
@@ -47,8 +47,8 @@ class OwnerFix:
         if case.obs is not None and after and d["key"] in case.obs:
             return self.verify_refuted()
         if not d.get("gate") and not f.get("verify_dispatched"):
-            line = red_verify_dispatch(case.o_r, case.repo, d.get("workflow"), "", (d.get("last_run") or {}).get("databaseId"))
-            case.store.update_item("red", it["id"], it["version"], {"fix": {**f, "verify_dispatched": ts(), "verify": line}})
+            line = red_verify_dispatch(case.o_r, case.repo, d.get("workflow"), "", (d.get("last_run") or {}).get("databaseId"), case.t)
+            case.store.update_item("red", it["id"], it["version"], {"fix": {**f, "verify_dispatched": iso_at(case.t), "verify": line}})
             if line.startswith("dispatched"):
                 return [line]
             case.reload()

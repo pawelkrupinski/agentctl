@@ -93,7 +93,7 @@ def rematch_gone_owner(repo: str | None, branch: str, run: Run, rec: dict[str, A
         return None
     # another worktree, or the same one outliving its agent's process: the worktree owns it now
     new = {"branch": branch, "run_id": rid, "workflow": run.get("workflowName"), "worktree": wt, "sha": base,
-           "purpose": f"re-matched: its owner {owner_text(rec)} is gone", "source": "matched", **dispatch_stamp()}
+           "purpose": f"re-matched: its owner {owner_text(rec)} is gone", "source": "matched", **dispatch_stamp(looks.clock())}
     replace_dispatch(branch, rid, new)
     return new
 
@@ -112,23 +112,23 @@ def holder_of_branch(repo: str | None, store: ItemStore | None, branch: str, bas
     return wt, how
 
 
-def match_unrecorded(repo: str | None, store: ItemStore | None, branch: str, run: Run) -> dict[str, Any] | None:
+def match_unrecorded(repo: str | None, store: ItemStore | None, branch: str, run: Run, now: float) -> dict[str, Any] | None:
     """The owner record of a branch run nobody recorded: matched after the fact and recorded, else an `unmatched` mark
     (None; not tried again for OWNER_REMATCH)."""
     rid = run.get("databaseId")
     key = dispatch_key(branch)
     old = dispatch_by_key(key)
-    if unmatched_lately(old, OWNER_REMATCH):
+    if unmatched_lately(old, OWNER_REMATCH, now):
         return None
     base = branch_base(branch, run)
     wt, how = holder_of_branch(repo, store, branch, base)
     if not wt:
         save_dispatch({"branch": branch, "run_id": rid, "workflow": run.get("workflowName"), "source": "unmatched",
-                       **dispatch_stamp()}, key)
+                       **dispatch_stamp(now)}, key)
         return None
     return save_dispatch({"branch": branch, "run_id": rid, "workflow": run.get("workflowName"), "worktree": wt,
                           "sha": base, "purpose": f"matched by branch name ({how})", "source": "matched",
-                          **dispatch_stamp()}, key)
+                          **dispatch_stamp(now)}, key)
 
 
 def owner_of(repo: str | None, store: ItemStore | None, branch: str, run: Run, *, looks: MainLooks) -> dict[str, Any] | None:
@@ -136,7 +136,7 @@ def owner_of(repo: str | None, store: ItemStore | None, branch: str, run: Run, *
     rec = dispatch_for(branch, run.get("databaseId"))
     if rec and owner_gone(rec):  # its worktree removed / pid dead: a live worktree holding its commit takes it over
         return rematch_gone_owner(repo, branch, run, rec, looks=looks) or rec  # nobody holds it: orphan_why closes it, naming the gone owner
-    return rec or match_unrecorded(repo, store, branch, run)
+    return rec or match_unrecorded(repo, store, branch, run, looks.clock())
 
 
 def owner_gone(rec: dict[str, Any] | None):

@@ -28,9 +28,10 @@ def dispatch_run(a: Any, o_r: str, inputs: Any, clock: Any) -> int:
     sys.stderr.write(r.stderr)
     if r.returncode != 0:
         return r.returncode
+    now = clock.time()
     rec = record_dispatch(branch=a.ref, run_id=None, workflow=a.workflow,
-                          purpose=a.purpose, inputs=inputs,
-                          key=None if a.ref != "main" else f"main-{re.sub(r'[^A-Za-z0-9._-]', '_', a.workflow)}-{int(clock.time())}")
+                          purpose=a.purpose, inputs=inputs, now=now,
+                          key=None if a.ref != "main" else f"main-{re.sub(r'[^A-Za-z0-9._-]', '_', a.workflow)}-{int(now)}")
     rid = dispatched_run_id(o_r, a, t0)
     if rid:
         rec = save_dispatch(dict(rec, run_id=rid), None if a.ref != "main" else dispatch_key(None, rid))

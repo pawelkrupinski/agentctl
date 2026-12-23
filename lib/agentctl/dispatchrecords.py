@@ -7,8 +7,7 @@ import re
 from collections.abc import Collection
 from typing import Any, Callable
 from agentctl.statefile import read_record, write_json
-from agentctl.clock import epoch_now
-from agentctl.timefmt import ts
+from agentctl.timefmt import iso_at
 from agentctl.core import PROTECTED_BRANCHES
 from agentctl.procs import process_start, safe_cwd
 from agentctl.paths import claude_session_id, dispatches_dir
@@ -65,8 +64,8 @@ def _claude_pid() -> Any:
 def record_dispatch(branch: str | None = None, run_id: int | str | None = None, workflow: str | None = None, purpose: str = "",
                     inputs: dict[str, Any] | None = None, worktree: str | None = None, sha: str | None = None,
                     agent: str | None = None, pid: int | None = None, key: str | None = None,
-                    source: str = "registered") -> dict[str, Any]:
-    """The owner record of a dispatch made from here: who (agent name, Claude session, pid) and where (worktree)."""
+                    source: str = "registered", *, now: float) -> dict[str, Any]:
+    """The owner record of a dispatch made from here, at `now`: who (agent name, Claude session, pid) and where (worktree)."""
     if not branch and not run_id:
         raise SystemExit("agentctl: a dispatch is recorded by its branch or its run id")
     wt = worktree or worktree_of(safe_cwd())
@@ -75,7 +74,7 @@ def record_dispatch(branch: str | None = None, run_id: int | str | None = None, 
                           "workflow": workflow, "purpose": purpose, "inputs": inputs, "worktree": wt, "sha": sha,
                           "session": claude_session_id(),
                           "agent": agent or agent_name(), "pid": pid,
-                          "process_start": process_start(pid) if pid else None, "at": ts(), "epoch": epoch_now(),
+                          "process_start": process_start(pid) if pid else None, "at": iso_at(now), "epoch": now,
                           "source": source}, key)
 
 
@@ -139,11 +138,11 @@ def replace_dispatch(branch: str, run_id: Any, rec: dict[str, Any]) -> None:
     _write_dispatch(dispatch_key(branch), rec)
 
 
-def dispatch_stamp() -> dict[str, Any]:
+def dispatch_stamp(now: float) -> dict[str, Any]:
     """When a record is written: its time and its epoch."""
-    return {"at": ts(), "epoch": epoch_now()}
+    return {"at": iso_at(now), "epoch": now}
 
 
-def unmatched_lately(rec: dict[str, Any], within: float) -> bool:
-    """Whether rec says its branch was tried and left unmatched less than `within` s ago."""
-    return rec.get("source") == "unmatched" and epoch_now() - float(rec.get("epoch") or 0) < within
+def unmatched_lately(rec: dict[str, Any], within: float, now: float) -> bool:
+    """Whether rec says its branch was tried and left unmatched less than `within` s before `now`."""
+    return rec.get("source") == "unmatched" and now - float(rec.get("epoch") or 0) < within

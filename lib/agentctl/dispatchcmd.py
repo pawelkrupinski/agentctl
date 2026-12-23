@@ -42,7 +42,8 @@ def cmd_dispatch(a: Namespace, clock: TimeSource) -> int:
         return dispatch_list()
     inputs = parse_fields(a.field)
     if a.dcmd == "record":
-        rec = record_dispatch(branch=a.branch, run_id=a.run, workflow=a.workflow, purpose=a.purpose, inputs=inputs or None)
+        rec = record_dispatch(branch=a.branch, run_id=a.run, workflow=a.workflow, purpose=a.purpose, inputs=inputs or None,
+                              now=clock.time())
         print(f"dispatch: recorded {rec.get('branch') or ''} run {rec.get('run_id') or '?'} → owner {owner_text(rec)}")
         return 0
     return dispatch_run(a, o_r, inputs, clock)

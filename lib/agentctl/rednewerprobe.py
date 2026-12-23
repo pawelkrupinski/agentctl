@@ -3,7 +3,7 @@
 
 from typing import Any
 from agentctl.answer import CannotTell
-from agentctl.timefmt import parse_time, ts
+from agentctl.timefmt import iso_at, parse_time
 from agentctl.redknobs import knob_red_old_run
 from agentctl.core import SHORT, remote
 from agentctl.workflows import workflow_file_of
@@ -73,12 +73,12 @@ def red_resolve_old(store: Any, it: dict[str, Any], age: float, o_r: Any, repo: 
     d = it["data"]
     path, txt = workflow_file_of(repo, f"{remote()}/main", d.get("workflow")) if repo else (None, "")
     if path and "workflow_dispatch" in txt:
-        line = red_verify_dispatch(o_r, repo, d.get("workflow"), "", (d.get("last_run") or {}).get("databaseId"))
+        line = red_verify_dispatch(o_r, repo, d.get("workflow"), "", (d.get("last_run") or {}).get("databaseId"), t)
         if line.startswith("dispatched"):
             store.close_offer(f"red:{it['id']}", "old run")
             red_move(store, it, "fix-pending", f"{red_what(d)}: its newest run is {fmt_age(age)} old: {line}",
                      data={"old_checked": True, "fix": {"status": "verify", "at": t, "entry": None, "sha": "",
-                                                        "verify_dispatched": ts(), "verify": line}})
+                                                        "verify_dispatched": iso_at(t), "verify": line}})
             return [f"old red {red_what(d)}: {line}"]
         why = line
     else:

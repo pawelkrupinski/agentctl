@@ -23,7 +23,7 @@ def _dispatch_diagnoses(landed: list[Any], done: dict[str, Any], d: dict[str, An
         if c["id"] in done:
             continue
         sha = (c.get("data") or {}).get("landed_sha") or (c.get("data") or {}).get("tip") or ""
-        line = red_verify_dispatch(o_r, repo, d.get("workflow"), sha, (d.get("last_run") or {}).get("databaseId"))
+        line = red_verify_dispatch(o_r, repo, d.get("workflow"), sha, (d.get("last_run") or {}).get("databaseId"), t)
         done[c["id"]] = {"at": t, "dispatch": line}
         red_keep_holder(row, f"your diagnostics {c['id']} landed: {line}; its verdict comes here")
         did.append(f"{red_what(d)}: diagnostics {c['id']}: {line}")

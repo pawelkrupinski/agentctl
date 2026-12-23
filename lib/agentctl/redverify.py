@@ -53,7 +53,7 @@ def red_main_verify(store: Any, it: Any, repo: Any, o_r: Any, t: Any, *, inbox: 
     reach = next((x for x in shas if fix_reaches_red(repo, x, d, runs=runs)), None)
     if not reach:
         return []
-    line = red_verify_dispatch(o_r, repo, d.get("workflow"), main, (d.get("last_run") or {}).get("databaseId"))
+    line = red_verify_dispatch(o_r, repo, d.get("workflow"), main, (d.get("last_run") or {}).get("databaseId"), t)
     store.update_item("red", it["id"], it["version"], {"main_verify": {"at": t, "main": main, "reach": reach,
                                                                        "verify": line}})
     out = f"{red_what(d)}: main moved since its run ({len(shas)} commit(s), {reach[:10]} reaching its job): {line}"

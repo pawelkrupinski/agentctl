@@ -120,7 +120,7 @@ class RedMainVerifyTest(unittest.TestCase):
             return proc(rng, rng.choice([0, 0, 1]), " ".join(rng.sample(["s1", "s2", "s3"], rng.randint(0, 3))))
         case.fake("git", git)
         case.fake("fix_reaches_red", lambda rng, repo, x, d: rng.random() < 0.4)
-        case.fake("red_verify_dispatch", lambda rng, o_r, repo, wf, main, run: "dispatched " + str(main))
+        case.fake("red_verify_dispatch", lambda rng, o_r, repo, wf, main, run, now: "dispatched " + str(main))
         case.fake("red_what", lambda rng, d: "RED " + str(d.get("key")))
         case.fake("inbox_write", lambda rng, *a, **k: None)
         return (Probe(case, "st"), an_item(r), r.choice(["/repo"] * 9 + ["", None]), "o/r", NOW)
