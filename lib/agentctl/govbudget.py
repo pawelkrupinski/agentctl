@@ -55,8 +55,13 @@ def checks_cap(ram_gb: float) -> int:
 
 
 def slot_holders(cap: int | None = None) -> list[str]:
+    return _check_holders(gov_tickets())
+
+
+def _check_holders(tickets: list[dict[str, Any]]) -> list[str]:
+    """A line per check-class ticket: who holds a slot."""
     return [f"pid {t.get('pid')} {t.get('label')} since {t.get('since')} ({t.get('class')})"
-            for t in gov_tickets() if t.get("kind") == "check"]
+            for t in tickets if t.get("kind") == "check"]
 
 
 def check_runs(now: float, days: int = 7) -> list[dict[str, Any]]:

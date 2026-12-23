@@ -133,7 +133,12 @@ def stale_changes(name_status: str, stale_paths: List[str]) -> List[Tuple[str, s
 def digest_moved(repo: str, fork: str, onto: str, status: str, file: str) -> bool:
     """Whether the change of `file` moves a digest: one added, removed or moved does (the digest keys each file by its path),
     as does a resource; a Scala file changed only in comments or whitespace does not."""
-    return status != "M" or not file.endswith(CODE_FILES) or code_changed(repo, fork, onto, file)
+    return not _only_a_code_edit(status, file) or code_changed(repo, fork, onto, file)
+
+
+def _only_a_code_edit(status: str, file: str) -> bool:
+    """A code file modified in place: the one change whose digest effect depends on what the edit touched."""
+    return status == "M" and file.endswith(CODE_FILES)
 
 
 def code_changed(repo: str, fork: str, onto: str, file: str) -> bool:

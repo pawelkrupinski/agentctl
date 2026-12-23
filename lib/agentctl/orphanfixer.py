@@ -18,7 +18,11 @@ def orphan_fixers_path() -> str:
 
 
 def orphan_fixers_alive() -> list[dict[str, Any]]:
-    return [r for r in fixer_records() if r.get("orphan") and r.get("alive")]
+    return _orphans_alive(fixer_records())
+
+
+def _orphans_alive(records: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    return [r for r in records if r.get("orphan") and r.get("alive")]
 
 
 def orphan_dispatch(repo: str, wt: str, name: str, verdict: Optional[str], now: float) -> tuple[bool, str]:

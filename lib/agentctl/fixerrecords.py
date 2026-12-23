@@ -51,7 +51,11 @@ def fixer_records(max_age: float | None = None, now_: float | None = None) -> li
 
 def _newest_live_record_of(sid: str) -> str | None:
     """The path of the newest unended fixer record naming session `sid`, or None."""
-    mine = [r for r in fixer_records() if r.get("session") == sid and not r.get("ended")]
+    return _newest_live_path(fixer_records(), sid)
+
+
+def _newest_live_path(records: list[dict[str, Any]], sid: str) -> str | None:
+    mine = [r for r in records if r.get("session") == sid and not r.get("ended")]
     return str(max(mine, key=lambda r: r.get("started") or "")["path"]) if mine else None
 
 

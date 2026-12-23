@@ -189,8 +189,11 @@ def bg_ended(ent: dict[str, Any] | None) -> bool:
 
 def bg_waiting(ent: dict[str, Any] | None) -> bool:
     """The row is a turn over with its process alive (claude's spare keeps it): what it waits for is the transcript's."""
-    pid = (ent or {}).get("pid")
-    return bool(ent) and (ent.get("state") or ent.get("status")) in BG_WAITING_STATES and process_alive(pid)
+    return _waiting_state(ent) and process_alive((ent or {}).get("pid"))
+
+
+def _waiting_state(ent: dict[str, Any] | None) -> bool:
+    return bool(ent) and (ent.get("state") or ent.get("status")) in BG_WAITING_STATES
 
 
 def _quiet_long_enough(path: str | None, now: float | None) -> bool:

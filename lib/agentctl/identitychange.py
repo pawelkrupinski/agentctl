@@ -13,7 +13,11 @@ from agentctl.redland import fetch_entry_commits
 
 def shared_paths(repo: str, older: QueueEntry, younger: QueueEntry) -> list[str]:
     """The files both heads change, sorted."""
-    return sorted(set(change_paths_of(repo, older) or []) & set(change_paths_of(repo, younger) or []))
+    return _common_paths(change_paths_of(repo, older), change_paths_of(repo, younger))
+
+
+def _common_paths(older: list[str] | None, younger: list[str] | None) -> list[str]:
+    return sorted(set(older or []) & set(younger or []))
 
 
 def change_paths_of(repo: str, e: QueueEntry, commits: list[str] | None = None) -> list[str] | None:

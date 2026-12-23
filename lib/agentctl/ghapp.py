@@ -57,8 +57,11 @@ def ghapp_config(role: str) -> tuple[str, str] | None:
 
 
 def ghapp_lander_repos():
-    return [r.strip() for r in knob_github_lander_repos().split(",")
-            if r.strip()]
+    return _repo_names(knob_github_lander_repos())
+
+
+def _repo_names(csv: str) -> list[str]:
+    return [r.strip() for r in csv.split(",") if r.strip()]
 
 
 def ghapp_role(o_r: str) -> str:

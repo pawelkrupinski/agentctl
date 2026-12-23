@@ -110,7 +110,11 @@ HOOK_COMMAND = re.compile(r"(^|[\s/])hooks/pre-push(\s|$)")
 
 def group_runs_hook(pgid: int) -> bool:
     """Whether a live process of group `pgid` is a git pre-push hook (`.../hooks/pre-push <remote> <url>`)."""
-    return any(r.pgid == int(pgid) and HOOK_COMMAND.search(r.args) for r in ps_rows(("pgid", "command")))
+    return _hook_in_group(pgid, ps_rows(("pgid", "command")))
+
+
+def _hook_in_group(pgid: int, rows: Any) -> bool:
+    return any(r.pgid == int(pgid) and HOOK_COMMAND.search(r.args) for r in rows)
 
 
 def _group_gone_on(p: Any, sig: Any) -> Any:

@@ -13,7 +13,11 @@ from typing import Any, Callable
 
 def in_turn_of(ent: Any, transcript: Any) -> bool:
     """The wrapper's turn's session is still at work (its last `claude agents` row, and its transcript, not over)."""
-    return bool(ent and ent.get("id") and not bg_turn_over(ent, transcript))
+    return _has_id(ent) and not bg_turn_over(ent, transcript)
+
+
+def _has_id(ent: Any) -> bool:
+    return bool(ent and ent.get("id"))
 
 
 class OwnerWindDown:

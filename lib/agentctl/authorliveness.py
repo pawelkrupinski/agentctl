@@ -23,7 +23,11 @@ def lander_session_lives(lander: dict[str, Any] | None) -> bool:
 
 def _agent_pids() -> list[int]:
     """The pids of agent processes (claude, agentctl land/watch/wait, the hook) other than this one."""
-    return [pid for pid, _pp, _e, cmd in ps() if pid != os.getpid()
+    return _agent_pids_of(ps(), os.getpid())
+
+
+def _agent_pids_of(rows: Any, own_pid: int) -> list[int]:
+    return [pid for pid, _pp, _e, cmd in rows if pid != own_pid
             and (AGENT_WORK.search(cmd or "") or re.search(r"agentctl (watch|wait)\b", cmd or ""))]
 
 

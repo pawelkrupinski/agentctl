@@ -49,7 +49,12 @@ def _write_flips_asset(path: Any, rows: Any) -> Any:
 
 def _stray_changes(wt: Any) -> Any:
     """The worktree's changed paths other than the backlog and the seeds the filing script may touch."""
-    return [x for x in git(wt, "status", "--porcelain").splitlines() if x[3:] not in (EXPLORER_BACKLOG, EXPLORER_SEEDS)]
+    return _unfiled(git(wt, "status", "--porcelain").splitlines())
+
+
+def _unfiled(status_lines: list[str]) -> list[str]:
+    """The `git status --porcelain` lines of paths other than the backlog and the seeds."""
+    return [x for x in status_lines if x[3:] not in (EXPLORER_BACKLOG, EXPLORER_SEEDS)]
 
 
 def _explorer_header(rows: Any) -> Any:

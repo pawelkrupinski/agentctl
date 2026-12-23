@@ -21,7 +21,11 @@ def owner_leases_path(fam: str):
 
 def family_owned(fam: str):
     """A configured family with a long-lived owner (red-families.json `"owner": true`)."""
-    return any(f["name"] == fam and f.get("owner") for f in red_families())
+    return _has_owner(fam, red_families())
+
+
+def _has_owner(fam: str, families: Any) -> bool:
+    return any(f["name"] == fam and f.get("owner") for f in families)
 
 
 def owner_leases(fam: str):

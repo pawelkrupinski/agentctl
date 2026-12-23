@@ -16,7 +16,11 @@ def gate_red_runs() -> list[tuple[str, dict[str, Any]]]:
 
 def gate_red_now_label():
     """'convergence #2473' for the gate's red workflow(s) in the snapshot, else None."""
-    return ", ".join(f"{short_flow(n)} #{dd.get('number')}" for n, dd in gate_red_runs()) or None
+    return _label_of(gate_red_runs())
+
+
+def _label_of(runs: Any) -> str | None:
+    return ", ".join(f"{short_flow(n)} #{dd.get('number')}" for n, dd in runs) or None
 
 
 def gate_own_red_label(d: dict[str, Any]) -> str | None:

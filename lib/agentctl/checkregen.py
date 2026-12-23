@@ -13,7 +13,12 @@ from agentctl.waitingdir import wlog
 
 def regen_commands(tree: Any, files: Any) -> Any:
     """The regen commands of the generated files the check tree kept main's rows of."""
-    return sorted({" ".join(g["regen"]) for g in (generated_entry(tree, f) for f in files) if g and g.get("regen")})
+    return _regen_lines([generated_entry(tree, f) for f in files])
+
+
+def _regen_lines(entries: Any) -> Any:
+    """The sorted, distinct regen commands of the entries that have one."""
+    return sorted({" ".join(g["regen"]) for g in entries if g and g.get("regen")})
 
 
 def provisional_hint(tree: str, e: QueueEntry) -> str:
