@@ -209,6 +209,11 @@ def overlap_candidate(o: QueueEntry, e: QueueEntry, stacks: dict[str, QueueEntry
     return o["id"] not in let_go and not dependency_between(o, e, stacks)
 
 
+def _first_hold(first: Any, o: Any, ordered: Any) -> Any:
+    """The hold found first: kept once found, else entry o's ordered overlap when it has one."""
+    return first or ((o, ordered, None) if ordered else None)
+
+
 class OverlapScan:
     """overlap_hold's walk over the older entries: what it has found so far (`first`), and the entry's backlog batching
     (`together`, read once, when an overlap with a queued entry first asks)."""
@@ -254,8 +259,7 @@ class OverlapScan:
     def note_ordered(self, o: Any, theirs: Any) -> None:
         """ONLY A VOIDED CHECK HOLDS: entry o, in flight, shares only files whose order matters: they meet in the next batch."""
         ordered = ordered_overlap(self.repo, theirs, self.mine) if o.get("status") in IN_FLIGHT else []
-        if ordered:
-            self.first = self.first or (o, ordered, None)
+        self.first = _first_hold(self.first, o, ordered)
 
     def batched_together(self, o: Any) -> bool:
         """Both the change and queued entry o are taken by the next backlog batch."""

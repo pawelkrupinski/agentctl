@@ -27,8 +27,12 @@ def commit_known(repo: str, rev: str | None) -> bool:
 def commit_files(repo: str, sha: str) -> list[str] | None:
     """The paths commit `sha` changes (a merge's and a root commit's too: `-m --root`), None when this clone cannot read it
     (a commit it lacks: never raises). ONE reader of a commit's files."""
-    r = git(repo, "diff-tree", "--no-commit-id", "--name-only", "-r", "--root", "-m", sha, check=False)
-    return [p for p in r.stdout.splitlines() if p] if r.returncode == 0 else None
+    return listed_paths(git(repo, "diff-tree", "--no-commit-id", "--name-only", "-r", "--root", "-m", sha, check=False))
+
+
+def listed_paths(run: subprocess.CompletedProcess[str]) -> list[str] | None:
+    """The paths a `git ... --name-only` run listed, None when it failed."""
+    return [p for p in run.stdout.splitlines() if p] if run.returncode == 0 else None
 
 
 def commit_message(repo: str, sha: str) -> str:

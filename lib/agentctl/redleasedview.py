@@ -21,6 +21,11 @@ def red_lease_lapses(row: dict[str, Any], d: dict[str, Any], t: float) -> float:
     return float(row.get("expires_at") or t)
 
 
+def _owner_family_of(m: dict[str, Any]) -> str | None:
+    """The family of an owned lease that names no worktree of its own, else None."""
+    return m.get("family") if not m.get("worktree") and m.get("kind") == "owned" else None
+
+
 class LeasedView:
     """How one leased red reads (`d`: its data, `t`: now, `rec`: the recurring note, `hhmm`: a time of day): (text, short)."""
 
@@ -39,10 +44,9 @@ class LeasedView:
                 f"{who.replace('movies-wt-', '').replace('red-fixer-', 'fixer ')} leased ({os.path.basename(wt)})")
 
     def lease_worktree(self, m: dict[str, Any]) -> str:
-        wt = m.get("worktree")
-        if not wt and m.get("kind") == "owned" and m.get("family"):  # an owner's red: the owner's ONE worktree
-            wt = (read_record(owner_record_path(m["family"])) or {}).get("worktree")
-        return tilde(str(wt or "?"))
+        family = _owner_family_of(m)  # an owner's red names no worktree: the owner's ONE worktree
+        owner = read_record(owner_record_path(family)) if family else None
+        return tilde(str(m.get("worktree") or (owner or {}).get("worktree") or "?"))
 
     def lease_family(self, m: dict[str, Any]) -> str:
         prim = str(m.get("primary") or "").split("/")[-1]  # a sibling's primary red; an owner's red has none

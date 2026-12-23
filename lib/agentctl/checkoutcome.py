@@ -4,6 +4,7 @@
 import re
 from typing import Any
 from agentctl.core import git
+from agentctl.gitrepo import listed_paths
 from agentctl.networksignatures import network_failure
 from agentctl.classify import GHOST_RUN_MARK, RUNNER_LOST_MARK, names_failing_test, network_only
 from agentctl.waitingdir import wlog
@@ -118,8 +119,8 @@ def failure_notes(e: dict[str, Any], timed_out: bool) -> str:
 def own_paths(tree: Any, base: str, e: dict[str, Any]) -> set[str] | None:
     """The paths the change's own commits touch (its head against its merge base with the main checked on), None
     when unread."""
-    r = git(tree, "diff", "--name-only", "--no-renames", f"{base}...{e.get('head')}", check=False)
-    return {p for p in r.stdout.splitlines() if p} if r.returncode == 0 else None
+    paths = listed_paths(git(tree, "diff", "--name-only", "--no-renames", f"{base}...{e.get('head')}", check=False))
+    return None if paths is None else set(paths)
 
 
 def reject_unrun(st: Any, d: str, e: dict[str, Any], base: str, out: str, where: str, what: list[str]) -> None:

@@ -205,9 +205,11 @@ def on_ci_runner() -> bool:
 
 def host_role() -> str:
     """"server" on ci-runner (AGENTCTL_HOST=ci-runner, or AGENTCTL_ROLE=server), else "sync". There is no third role."""
-    if knob_role() == "server" or knob_host() == "ci-runner":
-        return "server"
-    return "sync"
+    return "server" if _is_server(knob_role(), knob_host()) else "sync"
+
+
+def _is_server(role: str | None, host: str | None) -> bool:
+    return role == "server" or host == "ci-runner"
 
 
 def dir_exists(path: str | None) -> bool:

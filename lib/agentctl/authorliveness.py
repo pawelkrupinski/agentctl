@@ -16,9 +16,13 @@ from agentctl.inboxdir import inbox_entries
 
 def lander_session_lives(lander: dict[str, Any] | None) -> bool:
     """A lander record's Claude session still runs on this machine (its recorded claude pid alive here)."""
+    return _could_run_here(lander, os.uname().nodename) and process_alive((lander or {})["claude_pid"])
+
+
+def _could_run_here(lander: dict[str, Any] | None, nodename: str) -> bool:
+    """The lander record names a claude pid and no other host than `nodename`."""
     lander = lander or {}
-    here = lander.get("host") in (None, os.uname().nodename)
-    return bool(here and lander.get("claude_pid") and process_alive(lander["claude_pid"]))
+    return bool(lander.get("host") in (None, nodename) and lander.get("claude_pid"))
 
 
 def _agent_pids() -> list[int]:

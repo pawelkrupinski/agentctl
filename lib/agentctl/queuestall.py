@@ -96,6 +96,14 @@ def runner_waiting_jobs(jobs: Any, now: float) -> list[str]:
 
 def probe_check_runner_wait(a: dict[str, Any], now: Callable[[], float]) -> tuple[bool, str]:
     """No job of run a['run'] waits for a runner past the bound any more (a runner took it, or the run ended); `now` the clock."""
-    jobs = (api(a["o_r"], "GET", f"actions/runs/{a['run']}/jobs", {"per_page": 100}) or {}).get("jobs") or []
-    waiting = runner_waiting_jobs(jobs, now())
-    return not waiting, f"run {a['run']}: " + (f"{', '.join(waiting)} still queued for a runner" if waiting else "no job waits for a runner")
+    reply = api(a["o_r"], "GET", f"actions/runs/{a['run']}/jobs", {"per_page": 100})
+    return _runner_wait_verdict(a["run"], runner_waiting_jobs(_jobs_of(reply), now()))
+
+
+def _jobs_of(reply: dict[str, Any] | None) -> list[dict[str, Any]]:
+    return (reply or {}).get("jobs") or []
+
+
+def _runner_wait_verdict(run: Any, waiting: list[str]) -> tuple[bool, str]:
+    """(nothing waits, the line saying which jobs still wait for a runner)."""
+    return not waiting, f"run {run}: " + (f"{', '.join(waiting)} still queued for a runner" if waiting else "no job waits for a runner")

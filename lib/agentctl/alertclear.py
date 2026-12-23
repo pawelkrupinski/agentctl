@@ -70,6 +70,10 @@ def alert_gate_decided_after(gate: list[dict[str, Any]], at: float) -> bool:
     return True
 
 
+def _network_open(conditions: Any) -> bool:
+    return any(c.get("kind") == "NETWORK" for c in conditions)
+
+
 class AlertClearing:
     """The condition an alert names, probed from its kind and verdict: one `applies_*` / probe pair per condition (a red,
     an orphan's worktree, a watch's gate, the network, a held batch), the first that applies deciding."""
@@ -123,7 +127,7 @@ class AlertClearing:
         if self.t - self.at < knob_alert_network_grace():
             return None
         conds = alert_context_get(self.pass_memo, "conditions", lambda: open_conditions(self.st))
-        return None if any(c.get("kind") == "NETWORK" for c in conds) else "the network is back (no NETWORK condition open)"
+        return None if _network_open(conds) else "the network is back (no NETWORK condition open)"
 
     def applies_held(self) -> bool:
         return self.verdict.startswith("HELD:") or self.item.startswith("batch:")

@@ -66,5 +66,8 @@ def shutil_which(name: str) -> str | None:
 def interactive_mode() -> str:
     """The permission mode interactive sessions start in (~/.claude/settings.json's permissions.defaultMode)."""
     p = knob_claude_settings() or os.path.join(HOME, ".claude", "settings.json")
-    rec = read_record(p) or {}
-    return (rec.get("permissions") or {}).get("defaultMode") or "default"
+    return _default_mode(read_record(p))
+
+
+def _default_mode(settings: dict[str, Any] | None) -> str:
+    return ((settings or {}).get("permissions") or {}).get("defaultMode") or "default"

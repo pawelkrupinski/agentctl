@@ -11,10 +11,18 @@ def init_path(lib):
 
 def module_list(lib):
     """MODULES of lib/__init__.py, literally evaluated (the one reader: the devtools and the tests ask it)."""
-    for node in ast.parse(open(init_path(lib)).read()).body:
+    modules = _modules_assigned(ast.parse(open(init_path(lib)).read()))
+    if modules is None:
+        raise SystemExit(f"{init_path(lib)}: no MODULES list")
+    return modules
+
+
+def _modules_assigned(tree):
+    """The literal MODULES list the tree assigns at its top level, None when it assigns none."""
+    for node in tree.body:
         if isinstance(node, ast.Assign) and [getattr(t, "id", None) for t in node.targets] == ["MODULES"]:
             return list(ast.literal_eval(node.value))
-    raise SystemExit(f"{init_path(lib)}: no MODULES list")
+    return None
 
 
 def part_path(lib, part):
@@ -47,7 +55,10 @@ def write_modules(lib, names):
 
 def module_imports(lib, module):
     """The modules a module imports at its top level (`from agentctl.<m> import ...`)."""
-    tree = ast.parse(open(part_path(lib, module)).read())
+    return _agentctl_imports(ast.parse(open(part_path(lib, module)).read()))
+
+
+def _agentctl_imports(tree):
     return {n.module.split(".")[1] for n in tree.body
             if isinstance(n, ast.ImportFrom) and (n.module or "").startswith("agentctl.")}
 

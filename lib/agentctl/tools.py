@@ -163,9 +163,14 @@ def cmd_state(a: argparse.Namespace, now: float) -> int:
     return 0
 
 
+def _java_binary(env: Any) -> str | None:
+    """The java of JAVA_HOME, else the one on env's PATH."""
+    return os.path.join(env["JAVA_HOME"], "bin", "java") if env.get("JAVA_HOME") else which_in(env, "java")
+
+
 def check_java(env: Any) -> tuple[list[str], list[str]]:
     """(report, problems) of the java check: a java that runs `-version`."""
-    java = os.path.join(env["JAVA_HOME"], "bin", "java") if env.get("JAVA_HOME") else which_in(env, "java")
+    java = _java_binary(env)
     jv = process_runner().run([java, "-version"], capture_output=True, text=True, timeout=30) if java else None
     return java_verdict(java, jv.returncode if jv else None, (jv.stderr or jv.stdout) if jv else "")
 
