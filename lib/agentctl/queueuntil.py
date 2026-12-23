@@ -5,6 +5,7 @@ import os
 import re
 from typing import Any
 from agentctl.statemachines import change_state_of, machine_state
+from agentctl.itemfind import find_items
 from agentctl.queueknobs import knob_free_wait
 from agentctl.core import attempt, git, remote
 from agentctl.paths import claude_session_id
@@ -37,7 +38,8 @@ def own_change_item(repo: str, head: str, store: ItemStore) -> Item | None:
 
     def ours(x: dict[str, Any]) -> bool:
         return x.get("head") == head and os.path.realpath(x.get("worktree") or "") == rp
-    mine = [it for it in store.items("change") if ours(it.get("data") or {})]
+    mine = [it for it in find_items(store, "change", head=head, worktree=os.path.basename(repo.rstrip("/")))
+            if ours(it.get("data") or {})]
     known = {it["id"] for it in mine}
     mine += _unitemed_entries(repo, known, ours, store)
     open_ = [it for it in mine if not machine_state("change", it["state"]).terminal]

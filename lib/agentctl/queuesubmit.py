@@ -2,6 +2,7 @@
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
 from agentctl.statemachines import machine_state
+from agentctl.itemfind import open_or_recent
 from agentctl.ids import entry_id_age
 from agentctl.queueknobs import knob_land_ref_sweep, knob_land_ref_unknown_age
 from agentctl.core import git, print_error, remote
@@ -70,10 +71,12 @@ def _land_ref_unneeded(eid: str, every: dict[str, dict[str, Any]], items: dict[s
     return f": unknown to entries and store, {int(age // 3600)} h old"
 
 
-def _change_items(store: ItemStore) -> dict[str, Item] | None:
-    """{id: item} of the store's changes; None (said) when the store is unreachable: decide nothing this tick."""
+def _change_items(store: ItemStore, t: float) -> dict[str, Item] | None:
+    """{id: item} of the store's open changes and those that moved within the unknown-ref age (a decided change older
+    than it reads as unknown there, and deleted as that: the same ref deleted, only its note differs); None (said) when
+    the store is unreachable: decide nothing this tick."""
     try:
-        return {it["id"]: it for it in store.items("change")}
+        return {it["id"]: it for it in open_or_recent(store, "change", t - knob_land_ref_unknown_age())}
     except Exception as ex:
         print_error(f"land refs: store unreadable ({ex}); no ref deleted")
         return None
@@ -98,7 +101,7 @@ def sweep_land_refs(repo: str, d: str, store: ItemStore, ran_at: dict[str, float
     if r.returncode != 0:
         return []
     every = {e["id"]: e for e in ChangeRecords(store, d).every()}
-    items = _change_items(store)
+    items = _change_items(store, t)
     if items is None:
         return []
     did: list[str] = []

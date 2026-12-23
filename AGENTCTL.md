@@ -3954,6 +3954,14 @@ store token, the role (`ROLE`, `HOST`), and the tests' hooks.
   ci-runner's Python 3.13 default 5) and lets a silent connection go after 120 s. WU now says only that the self-heal
   is not acting (no kick for 5 min while the store is silent): the processor's tunnel probe is not running. The
   readers of open items ask the store for the open states only (`open_items`), never every decided change.
+  **BOUNDED STORE READS** (2026-12-23, after a night at 44-70 KB/s): no regular caller reads a whole kind (`items("change")`
+  19.9 MB, `items("red")` 5.1 MB, the whole feed ~130 MB). A caller asks for the open states (`open_items`), or `find_items`
+  (`itemfind.py`, store call `items_where`, API 5: a window `since`, a `worktree` base name, a `head`, an `id_part`, and
+  `data_keys`, the fields of each item's data it reads), or an event cursor / `item_events`; a store before API 5 answers
+  from the whole kind with the same pure filter (`itemfilter.py`). `tests/test_bounded_store_reads.py` counts each
+  module's whole-kind `.items(x)` and `.events(after=0)` reads against `ALLOWED` (a rare report, the server's own
+  database, an older store's fallback; each with its why), which only falls; `tests/test_bounded_reads_wire.py` holds each
+  converted caller's pass under a few KB over the wire. A tick snapshot read 25.9 MB, now 1.6 KB.
 - **`version skew` (StoreLacksCall).** ci-runner's store is pinned behind the laptop's ~/bin (agentctl's tests.yml
   red) and lacks a call the client makes (a 404 naming it). The call is not sent again for 10 min
   (`store-lacking.json` under the state root); what it carried (the offline event log) stays for a store that has it.

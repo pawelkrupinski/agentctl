@@ -298,8 +298,8 @@ def red_settled_runs(store: ItemStore) -> dict[tuple[Any, str], Item]:
     """{(key, run id): its verified spell} for the runs red_callable_evidence settled. Such a run stays its workflow's
     newest on main for good (the workflow runs only when called): observed again, it opens no new spell, and it reads
     as verified, never "offering" (Report run timings #38 read "offering" in the status line after its FIX OK)."""
-    return {(it["data"].get("key"), str(it["data"]["settled_run"])): it for it in store.items("red")
-            if it["state"] == "verified" and it["data"].get("settled_run") is not None}
+    return {(it["data"].get("key"), str(it["data"]["settled_run"])): it for it in store.items("red", ["verified"])
+            if it["data"].get("settled_run") is not None}
 
 
 def fix_failed_said(d: dict[str, Any], sha: str, last: dict[str, Any], *, inbox: InboxSink) -> str:

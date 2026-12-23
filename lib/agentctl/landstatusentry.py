@@ -3,6 +3,7 @@
 
 from typing import Any
 from agentctl.statemachines import machine_state
+from agentctl.itemfind import find_items
 from agentctl.timefmt import hhmmz
 from agentctl.agewords import fmt_age
 from agentctl.checksummary import remote_check_lines
@@ -51,7 +52,7 @@ def land_status_entry(st: Any, entry: str, t: float) -> int:
     decided: its state, worktree and head, then its verdict (LANDED <sha> / NOT LANDED: <why>) or what it waits on.
     A VERDICT IS DURABLE (queueuntil.py): an agent whose wait died reads it here after the fact. 1 when none or several
     match."""
-    hits = _matching_changes(st.items("change"), entry)
+    hits = _matching_changes(find_items(st, "change", id_part=entry), entry)
     if len(hits) != 1:
         print(f"no single change matches {entry!r}" + (f": {', '.join(it['id'] for it in hits[:8])}" if hits else "")
               + " (`agentctl land status` lists the open ones)")

@@ -77,8 +77,8 @@ class MachinesTest(unittest.TestCase):
         src = code_source()
         writes = [m.start() for m in re.finditer(r"UPDATE items SET state", src)]
         self.assertEqual(len(writes), 1)
-        body = src[src.index("    def transition(self, "):]
-        self.assertIn("UPDATE items SET state", body[:body.index("\n    def ", 10)])
+        before = src[:writes[0]]  # the method holding the one write is `transition` (modules' order is no part of it)
+        self.assertTrue(before[before.rindex("\n    def "):].startswith("\n    def transition(self, "))
 
 
 class DeadlineTickTest(unittest.TestCase):

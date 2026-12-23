@@ -3,7 +3,7 @@
 
 from typing import Any, Iterator
 from agentctl.ports import ItemStore
-from agentctl.statemachines import is_terminal
+from agentctl.statemachines import open_items
 from agentctl.core import remote
 from agentctl.repos import red_repo_conf, red_repo_of
 from agentctl.storetoken import no_vault
@@ -62,7 +62,7 @@ def _open_reds(store: Any) -> list[dict[str, Any]] | None:
     THE LAPTOP'S LAND NEEDS NO VAULT: never `secrets` for this read (no token: no refusal)."""
     try:
         with no_vault():
-            return [it for it in store.items("red") if it["data"].get("key") and not is_terminal("red", it["state"])]
+            return [it for it in open_items(store, "red") if it["data"].get("key")]
     except (Exception, SystemExit):
         return None
 

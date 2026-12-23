@@ -3,7 +3,7 @@
 
 from typing import Any
 import os
-from agentctl.statemachines import machine_state
+from agentctl.statemachines import open_items
 from agentctl.queueknobs import knob_batch_retry_max
 from agentctl.core import remote
 from agentctl.repos import repo_of_waiting
@@ -67,8 +67,7 @@ def current_batch(st: ItemStore, d: str, any_key: bool = False) -> Item | None:
     status` reads ci-runner's store, whose batch is keyed by ci-runner's waiting dir (var_lib_agentctl_movies_.git),
     never the laptop's (2026-10-30: batch #4 checked for an hour while `land status` showed no batch at all)."""
     key = batch_key(d)
-    open_ = [it for it in st.items("batch") if (any_key or it["id"].startswith(key + "#"))
-             and not machine_state("batch", it["state"]).terminal]
+    open_ = [it for it in open_items(st, "batch") if any_key or it["id"].startswith(key + "#")]
     return max(open_, key=lambda it: int(it["id"].rsplit("#", 1)[1])) if open_ else None
 
 

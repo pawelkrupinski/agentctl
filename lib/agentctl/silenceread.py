@@ -2,6 +2,7 @@
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
 from typing import Any
+from agentctl.statemachines import open_items
 
 
 SILENCE_DEFAULT = 2 * 3600  # s a silence lasts unless --for says otherwise: the owner's "silence it for 2h while it's fixed"
@@ -35,7 +36,7 @@ def silenced_items(st: Any, now: float) -> frozenset[str]:
     silenced = silenced_keys(st, now)
     if not silenced:
         return frozenset()
-    names = {f"{typ}:{it['id']}" for typ in ("red", "scheduled_health", "condition") for it in st.items(typ)
+    names = {f"{typ}:{it['id']}" for typ in ("red", "scheduled_health", "condition") for it in open_items(st, typ)
              if it["data"].get("key") in silenced}
     return frozenset(names | {f"condition:{n.split(':', 1)[1].split('.')[0]}" for n in names
                               if n.startswith("condition:invariant-")})

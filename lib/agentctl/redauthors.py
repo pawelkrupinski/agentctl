@@ -10,6 +10,8 @@ from agentctl.runowners import worktree_holding
 from agentctl.gitrepo import commit_known
 from agentctl.authorliveness import author_liveness
 from agentctl.ports import ItemStore, RedUnit
+from agentctl.itemfind import find_items
+from agentctl.lander import LANDER_KEEP
 
 
 def _green_older_than(runs: Any, rid: Any) -> Any:
@@ -43,7 +45,8 @@ def landed_heads(store: Any) -> dict[str, dict[str, Any]]:
     submission (audit #15: the author comes from the change item, never from an inherited environment)."""
     out = {}
     try:
-        for it in store.items("change"):
+        for it in find_items(store, "change", ["landed"], since=store.clock() - LANDER_KEEP,
+                              data_keys=("landed_sha", "worktree", "session")):  # blame reads landings that recent
             data = it.get("data") or {}
             if data.get("landed_sha"):
                 out[data["landed_sha"]] = {"worktree": data.get("worktree"), "session": data.get("session")}

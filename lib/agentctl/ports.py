@@ -58,6 +58,10 @@ class ItemStore(Protocol):
 
     def items(self, typ: str, states: Collection[str] | None = None) -> list[Item]: ...
 
+    def items_where(self, typ: str, states: Collection[str] | None = None, since: float | None = None,
+                    worktree: str | None = None, head: str | None = None, id_part: str | None = None,
+                    data_keys: Collection[str] | None = None) -> list[Item]: ...
+
     def put_item(self, typ: str, iid: str, state: str, data: dict[str, Any] | None = None) -> Item | None: ...
 
     def transition(self, typ: str, iid: str, to: str, expect_version: int, data: dict[str, Any] | None = None,

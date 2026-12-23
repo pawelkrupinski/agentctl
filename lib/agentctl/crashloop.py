@@ -23,7 +23,7 @@ from typing import Any, Callable, Iterable, Optional
 
 from agentctl.answer import Answer
 from agentctl.escalationtable import CRASH_LOOP_KIND, OWNER_SIGNALS, crash_loop_key
-from agentctl.statemachines import machine_state
+from agentctl.statemachines import machine_state, open_items
 from agentctl.timefmt import iso_epoch
 from agentctl.redknobs import CRASH_LOOP_LAUNCHES, CRASH_LOOP_QUICK, knob_crash_loop_launches, knob_crash_loop_quick
 from agentctl.conditions import open_condition, run_probe
@@ -114,8 +114,8 @@ def subject_launches(store: Any, subject: str, sleeps: SleepSource) -> Optional[
 def subjects(store: Any) -> Iterable[str]:
     """Every live subject a fixer launches for: the open reds, and the open conditions an escalation fixer works on (but
     a CRASH_LOOP condition itself: its own fixer's tries end at the owner)."""
-    for it in store.items("red"):
-        if not machine_state("red", it["state"]).terminal and (it["data"].get("history") or []):
+    for it in open_items(store, "red"):
+        if it["data"].get("history") or []:
             yield f"red:{it['id']}"
     for it in store.items("condition", ["open"]):
         if it["data"].get("kind") != CRASH_LOOP_KIND and (it["data"].get("escalation") or {}).get("tries"):

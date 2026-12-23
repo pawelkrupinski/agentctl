@@ -1,7 +1,10 @@
 # agentctl, part `redfixfollow`: following a red's fix after it was queued: the changes submitted after it on its lane and what became of them
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
+import os
 from typing import Any
+from agentctl.itemfind import find_items
+from agentctl.statemachines import open_states
 from agentctl.ids import entry_stamp_epoch
 from agentctl.core import remote
 from agentctl.fixchange import CHANGE_ENDED, red_change
@@ -33,7 +36,7 @@ def red_later_changes(store: Any, ch: dict[str, Any]) -> list[Any]:
     if not wt or since is None:
         return []
     try:
-        items = list(store.items("change"))
+        items = find_items(store, "change", open_states("change"), worktree=os.path.basename(str(wt).rstrip("/")))
     except Exception:
         return []
     later = sorted(((change_submitted_at(o) or 0.0, o) for o in items if red_same_lane(o, ch, wt)), key=lambda x: x[0])

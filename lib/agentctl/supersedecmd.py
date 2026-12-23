@@ -11,6 +11,7 @@ from agentctl.paths import tilde
 from agentctl.onmain import landed_state
 from agentctl.superseded import superseded_marks, superseded_path
 from agentctl.ports import ItemStore
+from agentctl.itemfind import find_items
 
 
 def _successor_worktree(path: Any, by: Any) -> Any:
@@ -28,7 +29,8 @@ def _successor_worktree(path: Any, by: Any) -> Any:
 
 
 def _successor_change(by: Any, store: Any) -> Any:
-    its = [i for i in store.items("change") if i["id"] == by] or [i for i in store.items("change") if by in i["id"]]
+    found = find_items(store, "change", id_part=by)
+    its = [i for i in found if i["id"] == by] or found
     if len(its) != 1:
         raise ValueError(f"--by {by}: no worktree of that name, and {'no' if not its else len(its)} change ids match it")
     it = its[0]

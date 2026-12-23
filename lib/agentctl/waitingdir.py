@@ -7,7 +7,7 @@ import re
 from contextlib import suppress
 from typing import Any, Callable
 from agentctl.statefile import read_record, write_json
-from agentctl.statemachines import change_state_of, machine_state, open_states
+from agentctl.statemachines import change_state_of, machine_state, open_items, open_states
 from agentctl.timefmt import parse_time, ts
 from agentctl.core import git
 from agentctl.causes import entry_cause
@@ -163,17 +163,24 @@ class ChangeRecords:
             return waiting_entries(self.d, open_only=False)
         return in_seq_order([carried_entry(it) for it in self.store.items("change")])
 
+    def _open_entries(self) -> list[dict[str, Any]]:
+        """The entries `open`, `waiting` and `queued` judge: the outbox's, or the open change items' records alone (the
+        store filters them: `every` reads the whole kind, 3838 items, for the callers that need it)."""
+        if self.store is None:
+            return self.every()
+        return in_seq_order([carried_entry(it) for it in open_items(self.store, "change")])
+
     def open(self) -> list[dict[str, Any]]:
         """The changes in an open state (ENTRY_OPEN): queued, checking, checked, pushing or waiting."""
-        return in_states(self.every(), ENTRY_OPEN)
+        return in_states(self._open_entries(), ENTRY_OPEN)
 
     def waiting(self) -> list[dict[str, Any]]:
         """The changes waiting for main to turn green."""
-        return in_states(self.every(), ("waiting",))
+        return in_states(self._open_entries(), ("waiting",))
 
     def queued(self) -> list[dict[str, Any]]:
         """The changes in the land queue: queued, checking, checked or pushing."""
-        return in_states(self.every(), QUEUED)
+        return in_states(self._open_entries(), QUEUED)
 
     def get(self, eid: str) -> dict[str, Any] | None:
         """Change eid as its entry; None when the queue has no record of it."""

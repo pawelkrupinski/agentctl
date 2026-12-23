@@ -2,7 +2,7 @@
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
 import os
-from agentctl.statemachines import machine_state
+from agentctl.statemachines import machine_state, open_items
 from agentctl.core import HOME, PROTECTED_BRANCHES, git, print_error, remote
 from agentctl.procs import process_cwds
 from agentctl.deletions import log_deletion
@@ -90,7 +90,7 @@ def blame_cancel_changes_of(wt: str, why: str, st: ItemStore) -> list[str]:
     rw = os.path.realpath(wt)
     out: list[str] = []
     try:
-        items = st.items("change")
+        items = open_items(st, "change")
     except (Exception, SystemExit):
         return out
     for it in items:

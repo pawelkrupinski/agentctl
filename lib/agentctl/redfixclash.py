@@ -4,7 +4,7 @@
 import os
 from dataclasses import dataclass, field
 from typing import Any
-from agentctl.statemachines import is_terminal
+from agentctl.statemachines import open_items
 from agentctl.fixchange import fixes_named, red_change, red_fix_fresh
 from agentctl.leases import lease_meta
 from agentctl.paths import tilde
@@ -151,7 +151,7 @@ def mine_of(body: dict[str, Any]) -> Mine:
 
 def named_reds(st: Any, fixes: set[str]) -> list[dict[str, Any]]:
     """The open red items answering to any of the names a change fixes (one listing of the store's reds)."""
-    return [it for it in st.items("red") if not is_terminal("red", it["state"]) and _names(it["data"]) & fixes]
+    return [it for it in open_items(st, "red") if _names(it["data"]) & fixes]
 
 
 def fix_clash(st: Any, body: dict[str, Any]) -> None:

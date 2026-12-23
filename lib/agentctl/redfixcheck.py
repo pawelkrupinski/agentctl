@@ -17,6 +17,8 @@ from agentctl.redrecord import red_names, red_what
 from agentctl.gitrepo import commit_files, commit_known
 from agentctl.paths import reds_dir
 from agentctl.ports import InboxSink, ItemStore, RunsReader
+from agentctl.itemfind import open_or_recent
+from agentctl.lander import LANDER_KEEP
 
 
 def landed_fix_commits(store: ItemStore, repo: str | None, *, runs: RunsReader, inbox: InboxSink) -> list[tuple[str, float, set[str], str]]:
@@ -221,7 +223,7 @@ def fix_check(repo: str | None, sha: str, values: Iterable[str], store: ItemStor
     if not todo:
         return ok, bad
     # SystemExit: NoToken (the laptop's land with no token: the server checks again)
-    items = attempt(lambda: [it for it in store.items("red") if it["data"].get("key")], [], catch=(Exception, SystemExit))
+    items = attempt(lambda: [it for it in open_or_recent(store, "red", store.clock() - LANDER_KEEP) if it["data"].get("key")], [], catch=(Exception, SystemExit))
     judged = FixValues(repo, sha, items, ok, bad, runs=runs, inbox=inbox)
     for v in todo:
         judged.judge(v)

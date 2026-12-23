@@ -10,6 +10,8 @@ from agentctl.trailers import fixes_red_in_message
 from agentctl.lander import blame_change_key
 from agentctl.culpritrevert import blame_culprit
 from agentctl.ports import ItemStore
+from agentctl.itemfind import open_or_recent
+from agentctl.lander import LANDER_KEEP
 
 
 # -- a withdrawn or refuted revert never lands again (2026-11-01: blame's wrong revert of ...-retained-input for #629 was
@@ -89,7 +91,7 @@ def blame_records(store: ItemStore) -> Records:
     revert stands (a change blamed AGAIN for a newer red is reverted for that red: never refused)."""
     ledger = BlameLedger()
     try:
-        items = store.items("red")
+        items = open_or_recent(store, "red", store.clock() - LANDER_KEEP, ("blame", "fix"))  # a blame older than a landing record's keep is no refusal
     except (Exception, SystemExit):
         return ledger.dead, ledger.live
     for it in items:

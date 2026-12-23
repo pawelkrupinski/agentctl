@@ -4,7 +4,7 @@
 from typing import Any
 from agentctl.ports import MetaItemStore, RunsReader
 from agentctl.redfixcheck import LinkReadsCache
-from agentctl.statemachines import MACHINES, machine_state, open_items
+from agentctl.statemachines import MACHINES, open_items
 from agentctl.tickknobs import knob_tick
 from agentctl.core import print_error
 from agentctl.cistate import state_read
@@ -73,5 +73,5 @@ def unreaped_leases(st: Any, t: float, two: float) -> int:
 
 def items_past_deadline(st: Any, t: float, two: float) -> int:
     """How many non-terminal items are past their state's deadline by more than `two` s."""
-    return sum(1 for typ in MACHINES for it in st.items(typ)
-               if not machine_state(typ, it["state"]).terminal and it["deadline"] < t - two)
+    return sum(1 for typ in MACHINES for it in open_items(st, typ)
+               if it["deadline"] < t - two)

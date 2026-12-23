@@ -14,6 +14,7 @@ from agentctl.landedchange import change_state
 from agentctl.superseded import change_chain_end
 from agentctl.paths import recovery_dir, tilde
 from agentctl.ports import InboxSink, Item, ItemStore
+from agentctl.itemfind import find_items
 
 
 PARK_DIGEST_EVERY = 7 * 86400
@@ -176,7 +177,7 @@ def parked_summary(marks: dict[str, dict[str, Any]]) -> list[str]:
 
 def matching_changes(x: str, store: ItemStore) -> list[Item]:
     """The change items whose id is x, else those whose id contains it."""
-    items: list[Item] = attempt(lambda: store.items("change"), [], catch=(Exception, SystemExit))
+    items: list[Item] = attempt(lambda: find_items(store, "change", id_part=x), [], catch=(Exception, SystemExit))
     return [i for i in items if i["id"] == x] or [i for i in items if x in i["id"]]
 
 

@@ -14,6 +14,7 @@ from agentctl.store import StoreUnavailable
 from agentctl.worktrees import claimant, worktree_exclude
 from agentctl.lander import lander_name
 from agentctl.ports import Item, ItemStore
+from agentctl.itemfind import find_items
 
 
 REVERT_OPEN = ("open", "escalated")
@@ -41,7 +42,7 @@ def note_closed_reply(st: ItemStore, it: Item, reply: dict[str, Any]) -> tuple[I
 def revert_ack(st: ItemStore, ref: str, how: str, note: str | None, by: str) -> tuple[Item | None, str]:
     """Acknowledge the notice whose id starts with ref. (item or None, message). A notice closed already (acked by
     its orchestrator, re-landed) says by whom, when and how, and keeps this reply's note beside its own."""
-    every = [i for i in st.items("revert") if i["id"].startswith(ref)]
+    every = [i for i in find_items(st, "revert", id_part=ref) if i["id"].startswith(ref)]
     hits = [i for i in every if i["state"] in REVERT_OPEN] or every
     if len(hits) != 1:
         return None, f"revert {ref}: {'no notice' if not hits else f'{len(hits)} notices'} with that id"

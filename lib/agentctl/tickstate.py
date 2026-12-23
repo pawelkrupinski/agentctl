@@ -3,7 +3,7 @@
 
 from typing import Any
 from agentctl.selfcode import code_version
-from agentctl.statemachines import MACHINES, machine_state
+from agentctl.statemachines import MACHINES, open_items
 from agentctl.landhold import hold_row, land_hold
 from agentctl.cistate import state_update
 from agentctl.coderestart import start_rev
@@ -16,7 +16,7 @@ from agentctl.revertnotes import revert_brief
 
 def _open_items(st: Any, typ: str) -> list[Any]:
     """The store's items of machine `typ` not yet terminal."""
-    return [i for i in st.items(typ) if typ in MACHINES and not machine_state(typ, i["state"]).terminal]
+    return open_items(st, typ) if typ in MACHINES else []
 
 
 def _brief(i: Any, silences: dict[str, Any] | None = None) -> dict[str, Any]:

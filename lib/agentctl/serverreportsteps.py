@@ -4,7 +4,7 @@
 from functools import partial
 from typing import Any
 from typing import Callable, Sequence
-from agentctl.statemachines import StaleVersion, TerminalState, machine_state
+from agentctl.statemachines import StaleVersion, TerminalState, machine_state, open_items
 from agentctl.clock import Clock
 from agentctl.repos import slug
 from agentctl.waitingdir import logged, wlog
@@ -49,7 +49,7 @@ def tick_quiet_deadlines(st: ItemStore, now_: float | None = None) -> list[str]:
     t = now_ if now_ is not None else st.clock()
     did: list[str] = []
     for typ in QUIET_DEADLINE_TYPES:
-        for it in st.items(typ):
+        for it in open_items(st, typ):
             line = _expire(st, typ, it, t)
             if line:
                 did.append(line)

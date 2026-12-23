@@ -3,9 +3,10 @@
 
 import re
 from typing import Any, overload
-from agentctl.statemachines import is_terminal, machine_state, open_items
+from agentctl.statemachines import machine_state, open_items
 from agentctl.repos import RED_PRIMARY, red_job_names, red_repo_of, red_repo_short
 from agentctl.ports import Item, ItemStore
+from agentctl.itemfind import find_items
 from agentctl.workflows import LOCAL_FLOW
 from agentctl.classify import norm_line
 from agentctl.redrepos import red_is_other, red_repo_key
@@ -54,18 +55,18 @@ RED_RECURRING = 3            # landed fixes the same failure outlived: `recurrin
 def red_of_key(store: Any, key: str) -> Any:
     """The red item of key now: its open spell, else its newest closed one. A store that does not answer raises
     (review 2026-11-26: it read as "no such red", and a wait on that red was ended as if the red were gone)."""
-    items = store.items("red")
-    for it in items:
-        if it["data"].get("key") == key and not is_terminal("red", it["state"]):
+    for it in open_items(store, "red"):
+        if it["data"].get("key") == key:
             return it
-    return red_closed_of(store, key, items)
+    return red_closed_of(store, key)
 
 
-def red_closed_of(store: Any, key: str, items: list[dict[str, Any]] | None = None) -> Any:
+def red_closed_of(store: Any, key: str) -> Any:
     """The newest closed (terminal) red item of a red key or id -- `key`, `key.2`, ... -- or None. The spells are read
-    from ONE listing (items, when the caller has it), never one store read each (review 2026-11-26, B 19)."""
+    from ONE listing, the store keeping the reds whose id holds the key (never one store read each, review 2026-11-26,
+    B 19, nor every red: 2026-12-23, 5.1 MB)."""
     base = re.sub(r"\.\d+$", "", key)
-    spells = {it["id"]: it for it in (store.items("red") if items is None else items)}
+    spells = {it["id"]: it for it in find_items(store, "red", id_part=base)}
     last, n = None, 1
     while n < 200:
         it = spells.get(base if n == 1 else f"{base}.{n}")

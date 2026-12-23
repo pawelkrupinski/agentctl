@@ -13,7 +13,8 @@ from functools import partial
 from typing import Any, Callable, Optional
 
 from agentctl.answer import Answer
-from agentctl.statemachines import machine_state
+from agentctl.statemachines import machine_state, open_items
+from agentctl.itemfind import open_or_recent
 from agentctl.queueknobs import QUEUE_STALL_AFTER, knob_queue_stall_after
 from agentctl.conditions import open_condition, run_probe
 from agentctl.agewords import fmt_age
@@ -63,7 +64,8 @@ def queue_stall(changes: list[dict[str, Any]], reds: list[dict[str, Any]], now: 
 
 def probe_queue_moving(_a: dict[str, Any], store: Any, now: Callable[[], float]) -> tuple[bool, str]:
     """The queue is moving: no change is open, or one moved within the bound (now: the tick's clock)."""
-    stall = queue_stall(store.items("change"), store.items("red"), now(), knob_queue_stall_after())
+    t, after = now(), knob_queue_stall_after()
+    stall = queue_stall(open_or_recent(store, "change", t - after), open_items(store, "red"), t, after)  # the open ones and any that moved within `after`: all queue_stall reads
     return stall is None, stall or "a change moved (or none is open)"
 
 

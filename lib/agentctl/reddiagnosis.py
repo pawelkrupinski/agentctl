@@ -5,6 +5,7 @@ from typing import Any
 from agentctl.timefmt import parse_time
 from agentctl.workflowdispatch import red_verify_dispatch
 from agentctl.redrecord import red_names, red_what, snap_latest
+from agentctl.itemfind import find_items
 from agentctl.red import red_keep_holder
 
 
@@ -61,7 +62,7 @@ def _landed_diagnoses(store: Any, d: dict[str, Any]) -> list[Any] | None:
     names = {str(x) for x in red_names(d) if x is not None}
     try:
         since = float(d.get("opened_at") or 0) - 3600
-        return [c for c in store.items("change", ["landed"]) if _diagnoses_red(c, names, since)]
+        return [c for c in find_items(store, "change", ["landed"], since=since) if _diagnoses_red(c, names, since)]
     except Exception:  # an unread store decides nothing
         return None
 

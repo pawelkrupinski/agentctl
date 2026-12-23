@@ -12,6 +12,7 @@ from agentctl.statemachines import (
     ARCHIVE, CHANGE_EXIT_VERDICT, IllegalTransition, MACHINES, StaleVersion, StateSpec, TerminalState, change_exit_event,
     check_move, level_after, machine_state)
 from agentctl.clock import stopwatch
+from agentctl.itemfilter import item_kept, item_shown
 from agentctl.leasetable import LeaseLost
 from agentctl.offers import OfferTable
 from agentctl.core import print_error
@@ -128,6 +129,15 @@ class Store(OfferTable):
         finally:
             c.close()
         return [r for r in rows if r is not None and (states is None or r["state"] in states)]
+
+    def items_where(self, typ: str, states: Collection[str] | None = None, since: float | None = None,
+                    worktree: str | None = None, head: str | None = None, id_part: str | None = None,
+                    data_keys: list[str] | None = None):
+        """The items of typ (in `states`, when given) that pass itemfilter.item_kept: a BOUNDED read for a caller that
+        needs a worktree's, a head's, a window's or one id's items, never the whole kind (2026-12-23: `items("change")`
+        was 19.9 MB, `items("red")` 5.1 MB through the laptop's tunnel)."""
+        return [item_shown(it, data_keys) for it in self.items(typ, states)
+                if item_kept(it, since=since, worktree=worktree, head=head, id_part=id_part)]
 
     def put_item(self, typ: str, iid: str, state: str, data: Mapping[str, Any] | None = None):
         """Create the item in `state` (version 1); an existing item is left as it is. Returns the item."""

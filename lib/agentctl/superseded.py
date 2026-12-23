@@ -4,7 +4,8 @@
 import os
 from typing import Any, NotRequired, TypedDict
 from agentctl.statefile import read_record, write_json
-from agentctl.statemachines import machine_state
+from agentctl.statemachines import machine_state, open_items
+from agentctl.itemfind import find_items
 from agentctl.timefmt import ts
 from agentctl.core import PROTECTED_BRANCHES, attempt, git
 from agentctl.procs import process_cwds
@@ -248,14 +249,17 @@ def superseded_duty(repo: str, store: ItemStore, dry_run: bool = False, *, inbox
 # re-submitted: a person cancelled it, so UNLANDED ORPHAN goes to a person at once. Any other orphan still gets its
 # one submit (design §11 I9) -- turning every orphan into a condition (option c) would leave real finished work, the
 # common case, waiting on the owner.
+LAST_CHANGE_WINDOW = 14 * 86400  # s back a worktree's newest change is looked for (a cancel older than it no longer bars a re-submit)
+
+
 def worktree_change_items(wt: str, store: ItemStore) -> dict[str, Any]:
     """{"open": [the open change items], "last": this worktree's newest change item (any state) or None}."""
     try:
-        items = store.items("change")
+        opened = open_items(store, "change")
+        theirs = find_items(store, "change", since=store.clock() - LAST_CHANGE_WINDOW, worktree=os.path.basename(wt.rstrip("/")))
     except (Exception, SystemExit):
         return {"open": [], "last": None}
     rw = os.path.realpath(wt)
-    mine = sorted((i for i in items if os.path.realpath(str((i.get("data") or {}).get("worktree") or "")) == rw),
+    mine = sorted((i for i in theirs if os.path.realpath(str((i.get("data") or {}).get("worktree") or "")) == rw),
                   key=lambda i: i["id"])
-    return {"open": [i for i in items if not machine_state("change", i["state"]).terminal],
-            "last": mine[-1] if mine else None}
+    return {"open": opened, "last": mine[-1] if mine else None}
