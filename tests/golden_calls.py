@@ -4,8 +4,8 @@
   over values). Its answer is a function of the case's seed, its name and its arguments alone, and its calls are not
   digested: a restructure may read it once instead of twice, earlier or later, and the digest holds.
 - STREAM: a read whose answer moves from one call to the next by nature (a tail polled for new lines, a child
-  polled for its exit, a client asked whether it went away): its n-th call with the same arguments is keyed on n as
-  well, so a poll loop sees time pass. Not digested either.
+  polled for its exit, a client asked whether it went away, the tunnel probed again after a kick): its n-th call
+  with the same arguments is keyed on n as well, so a poll loop sees time pass. Not digested either.
 - EFFECT: changes the world, or is not known not to (writes, kills, sends, prints, spawns, store mutations, a git
   or shell command of any kind, a lock taken). Digested in order, with its arguments and its answer; keyed on its
   arguments and its occurrence.
@@ -71,8 +71,8 @@ READ = frozenset({
 })
 
 STREAM = frozenset({
-    "closed", "is_alive", "p.poll", "stalled", "tail.poll", "time.monotonic", "w0.poll_attached", "w0.poll_owned",
-    "w1.poll_attached", "w1.poll_owned", "w2.poll_attached", "w2.poll_owned"
+    "closed", "is_alive", "p.poll", "stalled", "tail.poll", "time.monotonic", "tunnel_probe", "w0.poll_attached",
+    "w0.poll_owned", "w1.poll_attached", "w1.poll_owned", "w2.poll_attached", "w2.poll_owned"
 })
 
 EFFECT = frozenset({
