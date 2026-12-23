@@ -177,6 +177,24 @@ def coherent_edit(repo: str, mb: str, head: str, path: str, commit: str, files: 
     return any(undone_in_other_file(repo, mb, head, q, commit, gone) for q in theirs if q not in skip and q in pushed)
 
 
+def baseline_paths(repo: str, head: str) -> set[str]:
+    """The ratchet baselines head's registry (`ratchets.tsv`, the file the ratchet gates read) names: its
+    `setting <name>-baseline <path>` rows. No registry at head = no baseline."""
+    registry = git(repo, "show", f"{head}:ratchets.tsv", check=False).stdout
+    rows = [ln.split("\t") for ln in registry.splitlines() if ln and not ln.startswith("#")]
+    return {r[2] for r in rows if len(r) >= 3 and r[0] == "setting" and r[1].endswith("-baseline")}
+
+
+def only_baseline_rows_removed(repo: str, mb: str, head: str, path: str, baselines: set[str]) -> bool:
+    """True when `path` is a ratchet baseline the push only takes rows out of: baseline rows only fall (a fall is the
+    ratchet working), so returning to an older version by losing rows undoes nobody. Adding a row back is a rise."""
+    if path not in baselines:
+        return False
+    added = [ln for ln in git(repo, "diff", "--no-renames", "-U0", mb, head, "--", path).splitlines()
+             if ln.startswith("+") and not ln.startswith("+++")]
+    return not added
+
+
 def allowed(path: str, globs: Iterable[str]):
     return any(fnmatch.fnmatch(path, g) or path.startswith(g.rstrip("/") + "/") for g in globs)
 
@@ -223,6 +241,8 @@ def foreign_reverts_of(repo: str, base: str, mb: str, head: str, files: Any, all
     exempt = reverted_commits(repo, mb, head) | renamed_away(repo, mb, head)
     reverts = [(p, c) for p, c in foreign_reverts(repo, base, head, files) if p not in exempt]
     reverts = [(p, c) for p, c in reverts if not coherent_edit(repo, mb, head, p, c, files, reverts)]
+    baselines = baseline_paths(repo, head)
+    reverts = [(p, c) for p, c in reverts if not only_baseline_rows_removed(repo, mb, head, p, baselines)]
     return [(p, c) for p, c in reverts if not (allow and allowed(p, allow))]
 
 
