@@ -5,11 +5,12 @@ import os
 from typing import Any
 from agentctl.timefmt import parse_time
 from agentctl.redknobs import knob_red_verify_slack
-from agentctl.core import print_error, remote
+from agentctl.core import remote
 from agentctl.percentile import pct
 from agentctl.workflows import workflow_file_of
 from agentctl.workflowcron import cron_next, scheduler_run_at, workflow_crons
 from agentctl.ports import Run, RunsReader
+from agentctl.ciruns import workflow_newest_main_runs
 from agentctl.forge import is_cancelled, stuck_durations
 from agentctl.onmain import Landed, contains_local
 
@@ -22,12 +23,8 @@ VERIFY_RUNS_TTL = 5 * 60
 
 def workflow_main_runs(o_r: str, wfile: str, runs: RunsReader) -> list[Run]:
     """The newest 30 runs on main of workflow file wfile (read at most every VERIFY_RUNS_TTL); [] when unread."""
-    try:
-        # listing: a fix is verified by a run CONTAINING it, the newest 30 read; none there keeps it pending, never refuted
-        return runs.main_runs(o_r, wfile, 30, fresh_for=VERIFY_RUNS_TTL)
-    except (Exception, SystemExit) as e:
-        print_error(f"red verify: could not list {wfile} ({str(e)[:120]})")
-        return runs.last_listed(o_r, wfile, 30) or []
+    # listing: a fix is verified by a run CONTAINING it, the newest 30 read; none there keeps it pending, never refuted
+    return workflow_newest_main_runs(o_r, wfile, runs, VERIFY_RUNS_TTL, label="red verify", catch=(Exception, SystemExit))
 
 
 def red_verify_plan(o_r: str, repo: str | None, workflow: str | None, after: float, *,

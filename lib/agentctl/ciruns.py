@@ -6,7 +6,7 @@ import re
 from typing import Any, Callable
 from agentctl.core import print_error
 from agentctl.forge import RUN_FIELDS, WorkflowNames, gh_json
-from agentctl.ports import Job, Run
+from agentctl.ports import Job, Run, RunsReader
 
 
 
@@ -19,6 +19,17 @@ from agentctl.ports import Job, Run
 # an outside red's newest run and the outside list each read a workflow's runs on main their own way, and raised (or
 # said an error) on it. Every one now reads through CiRuns.main_runs.
 WORKFLOW_NOT_ON_MAIN = re.compile(r"HTTP 404: workflow \S+ not found on the default branch")
+
+
+def workflow_newest_main_runs(o_r: str, wfile: str, runs: RunsReader, fresh_for: float, *, label: str,
+                              catch: tuple[type[BaseException], ...]) -> list[Run]:
+    """The newest 30 runs on main of workflow file wfile, read at most every `fresh_for` s; a read that raises `catch`
+    is said once as "<label>: could not list <file>" and answers what was last listed ([] when nothing was)."""
+    try:
+        return runs.main_runs(o_r, wfile, 30, fresh_for=fresh_for)
+    except catch as e:
+        print_error(f"{label}: could not list {wfile} ({str(e)[:120]})")
+        return runs.last_listed(o_r, wfile, 30) or []
 
 
 class MainRuns:

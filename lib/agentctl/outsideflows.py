@@ -3,7 +3,7 @@
 
 import re
 from typing import Any
-from agentctl.ciruns import CiRuns
+from agentctl.ciruns import CiRuns, workflow_newest_main_runs
 from agentctl.core import print_error, git, remote
 from agentctl.forge import RED_CONCLUSIONS
 from agentctl.repos import scan_repo_for
@@ -96,12 +96,9 @@ def main_scheduled_flows(o_r: str) -> dict[str, str]:
 
 def _own_runs(o_r: Any, wfile: str, runs: Any) -> Any:
     """The workflow file's own newest 30 runs on main, listed at most every OUTSIDE_FLOW_RECHECK ([] when the list fails)."""
-    try:
-        # listing: the workflow's own newest 30, read because the cross-workflow 200 left it out
-        return runs.main_runs(o_r, wfile, 30, fresh_for=OUTSIDE_FLOW_RECHECK)
-    except Exception as e:  # this workflow unread this time: the others stand
-        print_error(f"outside the gate: could not list {wfile} ({str(e)[:120]})")
-        return runs.last_listed(o_r, wfile, 30) or []
+    # listing: the workflow's own newest 30, read because the cross-workflow 200 left it out; this workflow unread this
+    # time: the others stand
+    return workflow_newest_main_runs(o_r, wfile, runs, OUTSIDE_FLOW_RECHECK, label="outside the gate", catch=(Exception,))
 
 
 def _outside_runs(o_r: Any, gated: set[str], *, runs: Any) -> dict[str, list[Any]]:
