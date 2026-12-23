@@ -93,7 +93,7 @@ class FixerSessionRun:
         self.verdict = self.wrapper_stop(ent) or self.keeper.stop_reason(ent, self.env)
         return self.verdict is None
 
-    def wrapper_stop(self, ent: Any) -> Any:
+    def wrapper_stop(self, ent: dict[str, Any] | None) -> str | None:
         """Why the wrapper itself stops the session: it never claimed (unclaimed_stop), or ran out of time or was stopped by file."""
         return self.unclaimed_stop(ent) or self.limit_stop()
 
@@ -188,7 +188,7 @@ def session_over(turn_over: bool, missing: int) -> bool:
     return bool(turn_over) or missing >= 3
 
 
-def adoptable(ent: Any, rec: dict[str, Any]) -> bool:
+def adoptable(ent: dict[str, Any] | None, rec: dict[str, Any]) -> bool:
     """Whether the listing `ent` names a session the record has not yet adopted a transcript for."""
     return bool(ent and ent.get("sessionId") and not rec.get("transcript"))
 

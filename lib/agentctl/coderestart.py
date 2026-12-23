@@ -5,7 +5,7 @@ import os
 import subprocess
 import sys
 from typing import Any, Sequence
-from agentctl.procrunner import process_runner
+from agentctl.procrunner import ProcessRunner, process_runner
 from agentctl.owned import Owned
 import re
 from agentctl.selfcode import TOOL_PATH, code_files, code_version
@@ -48,22 +48,23 @@ def start_rev(memo: dict[str, Any]):
 def smoke_check(path: str) -> tuple[bool, str]:
     """(ok, why): the code compiles (the entry and its package's parts) and `--selftest` (import, parser, fixture
     reads) passes, in a process of its own."""
-    failure = _compile_failure(path) or _selftest_failure(path)
+    runner = process_runner()
+    failure = _compile_failure(runner, path) or _selftest_failure(runner, path)
     return (False, failure) if failure else (True, "")
 
 
-def _compile_failure(path: str) -> str | None:
+def _compile_failure(runner: ProcessRunner, path: str) -> str | None:
     """Why the entry and its package's parts do not compile (py_compile's last line), else None."""
-    r = process_runner().run([sys.executable, "-m", "py_compile"] + [p for _r, p in code_files(path)], capture_output=True,
-                       text=True, timeout=60)
+    r = runner.run([sys.executable, "-m", "py_compile"] + [p for _r, p in code_files(path)], capture_output=True, text=True,
+                   timeout=60)
     return failure_text("py_compile", r.returncode, r.stderr)
 
 
-def _selftest_failure(path: str) -> str | None:
+def _selftest_failure(runner: ProcessRunner, path: str) -> str | None:
     """Why `--selftest` does not pass (timed out, or its last line of output), else None."""
     try:
-        r = process_runner().run([sys.executable, path, "--selftest"], capture_output=True, text=True, timeout=120,
-                           stdin=subprocess.DEVNULL)
+        r = runner.run([sys.executable, path, "--selftest"], capture_output=True, text=True, timeout=120,
+                       stdin=subprocess.DEVNULL)
     except subprocess.TimeoutExpired:
         return "--selftest timed out"
     return failure_text("--selftest", r.returncode, r.stdout + r.stderr)

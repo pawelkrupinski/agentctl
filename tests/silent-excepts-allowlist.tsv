@@ -11,9 +11,8 @@ lib/agentctl/govbudget.py	check_runs	ValueError	a torn or foreign line / field o
 lib/agentctl/govusage.py	gov_usage	ValueError	a torn or foreign line / field of a log or state text is skipped; the rest still count
 lib/agentctl/hostsleep.py	sleep_intervals	ValueError	a torn or foreign line / field of a log or state text is skipped; the rest still count
 lib/agentctl/landrun.py	_end_group	subprocess.TimeoutExpired	the group did not end in time: the caller escalates to the kill that follows
-lib/agentctl/landertranscript.py	_tail_lines	ValueError	a torn or foreign line / field of a log or state text is skipped; the rest still count
-lib/agentctl/landertranscript.py	transcript_cwd	ValueError, AttributeError	a malformed line, field or entry is skipped; the rest still count
-lib/agentctl/landertranscript.py	transcript_cwd	FileNotFoundError, TypeError	no transcript (or no path) to read a cwd from: the answer is None
+lib/agentctl/landertranscript.py	json_entries	ValueError	a torn or foreign line / field of a log or state text is skipped; the rest still count
+lib/agentctl/landertranscript.py	first_cwd	ValueError, AttributeError	a malformed line, field or entry is skipped; the rest still count
 lib/agentctl/live.py	live_tail_info	ValueError	a torn or foreign line / field of a log or state text is skipped; the rest still count
 lib/agentctl/owned.py	Owned._signals	ValueError	a torn or foreign line / field of a log or state text is skipped; the rest still count
 lib/agentctl/ownerkeep.py	OwnerLeases.release_heartbeat	StoreUnavailable	the store cannot be reached: the release / cancel is retried by the next tick, and the lease expires on its own

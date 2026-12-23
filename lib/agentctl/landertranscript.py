@@ -4,7 +4,7 @@
 import os
 from contextlib import suppress
 from itertools import islice
-from typing import Any
+from typing import Any, Generator
 from agentctl.escalationtable import re
 from agentctl.govpool import json
 from agentctl.statefile import mtime, note_failure
@@ -134,7 +134,8 @@ def written_lately(t: float, stamp: float) -> bool:
     return t - stamp <= LANDER_TRANSCRIPT_WINDOW
 
 
-def _path_land_keys(p: str, stamp: float, ancestry: Any, wt: str | None, worktree: str | None) -> Any:
+def _path_land_keys(p: str, stamp: float, ancestry: list[str], wt: str | None,
+                    worktree: str | None) -> Generator[tuple[tuple[int, str, float], str], None, None]:
     """((tier, timestamp, mtime), transcript) of every land call in the transcript at p, last written at `stamp`."""
     for at, cmd in land_calls(p):
         yield (_land_tier(cmd, ancestry, wt, worktree), at, stamp), p
