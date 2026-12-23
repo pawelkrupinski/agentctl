@@ -72,7 +72,7 @@ MODULES = ("answer", "exceptionescapes", "sbtcacheprune", "dockerprune", "procru
            "blameworktree", "blamerecords", "fixeridentity", "fixerprompt", "escalationsession", "fixerlaunch",
            "ownerturnprompt", "revertnotes", "reverts", "exceptionverdict", "exceptioncli", "clihandlersreview",
            "processorawait", "reddiagnosis", "rednewerprobe", "upkeep", "tokenrecovery", "orphanlands", "alertprobe",
-           "alerts", "eventprojection", "inboxwait", "cliprocess", "cliwiring", "syncplumbing", "syncwatches",
+           "alertrecords", "alerts", "eventprojection", "inboxwait", "cliprocess", "cliwiring", "syncplumbing", "syncwatches",
            "librarypin", "redblockvalid", "redblock", "redblocklease", "redquotawaits", "redvault", "redwaits",
            "librarypingit", "redpendingcase", "redpendingproof", "redpendingowner", "redpendingdeadline",
            "redharness", "redaskroute", "redwaitpin", "redownerblock", "redcrash", "crashloop", "redleasedefect",
