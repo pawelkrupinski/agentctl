@@ -82,6 +82,15 @@ class Probe:
             raise AttributeError(attr)
         return self._case.recorded(f"{self._name}.{attr}", self._gens.get(attr, lambda rng, *a, **k: None))
 
+    def items_where(self, typ, states=None, where=None):
+        """A store's bounded read (API 5) over the case's own recorded `items`: the store's own predicate, so a fake
+        shares the logic and the digests keep the `items` call they were recorded with."""
+        if "items_where" in self._gens:
+            return self._case.recorded(f"{self._name}.items_where", self._gens["items_where"])(typ, states, where)
+        from agentctl.itemfilter import ItemWhere, items_where as select
+        every = self.items(typ) if states is None else self.items(typ, states)  # the call the case's fake was written for
+        return select(every, ItemWhere.of(where or {}))
+
     def __repr__(self):
         return f"<{self._name}>"
 
