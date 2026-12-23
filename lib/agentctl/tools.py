@@ -39,8 +39,15 @@ def vault_state(ns: str) -> str:
         return "unknown: no `secrets` command"
     except subprocess.TimeoutExpired:
         return "unknown: `secrets status` timed out"
-    out = r.stdout.strip()
-    return out if out in ("unlocked", "locked") else ("locked" if "locked" in out and "unlocked" not in out else f"unknown: {out or r.stderr.strip()[:80]}")
+    return vault_status(r.stdout, r.stderr)
+
+
+def vault_status(stdout: str, stderr: str) -> str:
+    """`secrets status`'s answer as 'unlocked', 'locked' (a line that says locked and not unlocked) or 'unknown: <why>'."""
+    out = stdout.strip()
+    if out in ("unlocked", "locked"):
+        return out
+    return "locked" if "locked" in out and "unlocked" not in out else f"unknown: {out or stderr.strip()[:80]}"
 
 
 def locked_line(ns: str) -> str:
@@ -48,14 +55,18 @@ def locked_line(ns: str) -> str:
 
 
 def export_lines() -> list[str]:
+    jh = f"{HOME}/.sdkman/candidates/java/current"
+    return exports_of([b for b in SDKMAN_BINS if os.path.isdir(b)], jh if os.path.isdir(jh) else None)
+
+
+def exports_of(bins: list[str], java_home: str | None) -> list[str]:
+    """The `env --print` lines: PATH with the sdkman `bins` that exist, JAVA_HOME when there is one, AGENTCTL_ENV."""
     lines: list[str] = []
-    bins = [b for b in SDKMAN_BINS if os.path.isdir(b)]
     if bins:
         lines.append(f'export PATH="{":".join(bins)}:$PATH"')
-    jh = f"{HOME}/.sdkman/candidates/java/current"
-    if os.path.isdir(jh):
-        lines.append(f'export JAVA_HOME="{jh}"')
-    lines.append(f'export AGENTCTL_ENV=1')
+    if java_home:
+        lines.append(f'export JAVA_HOME="{java_home}"')
+    lines.append('export AGENTCTL_ENV=1')
     return lines
 
 
@@ -72,15 +83,20 @@ def vault_not_needed() -> bool:
 def env_print(ns: str) -> int:
     """`env --print`: the export lines, then the vault's one line on stderr when it stops this session."""
     print("\n".join(export_lines()))
-    st = vault_state(ns)
-    if st == "locked" and vault_not_needed():
-        print(f"vault {ns} locked, not needed: this fixer's credentials are in its environment (a secret its fix "
-              f"needs, `secrets run {ns} ...`, asks then)", file=sys.stderr)
-        return 0
-    if st != "unlocked":
-        print(locked_line(ns) if st == "locked" else f"vault {ns} {st}", file=sys.stderr)
-        return 1
-    return 0
+    said, code = vault_report(ns, vault_state(ns), vault_not_needed())
+    if said:
+        print(said, file=sys.stderr)
+    return code
+
+
+def vault_report(ns: str, state: str, not_needed: bool) -> tuple[str | None, int]:
+    """(the line to say on stderr, the exit code) for vault `ns` in `state`; `not_needed`: a fixer holding its credentials."""
+    if state == "locked" and not_needed:
+        return (f"vault {ns} locked, not needed: this fixer's credentials are in its environment (a secret its fix "
+                f"needs, `secrets run {ns} ...`, asks then)"), 0
+    if state != "unlocked":
+        return (locked_line(ns) if state == "locked" else f"vault {ns} {state}"), 1
+    return None, 0
 
 
 def cmd_env(a: argparse.Namespace) -> int:
@@ -121,6 +137,14 @@ def set_field(text: str, field: str, value: str, append: bool) -> str:
     return text[: m.start()] + f"{field}: {new}" + text[m.end():]
 
 
+def edited_state(text: str, specs: list[tuple[str, bool]], stamp: str) -> str:
+    """The state note `text` with each `field=value` spec set (appended to, when its flag is set) and `updated:` restamped."""
+    for spec, append in specs:
+        field, _, value = spec.partition("=")
+        text = set_field(text, field.strip(), value, append)
+    return re.sub(r"^updated:.*$", f"updated: {stamp}", text, count=1, flags=re.M)
+
+
 def cmd_state(a: argparse.Namespace) -> int:
     path = os.path.join(scratch(), f"state-{a.topic}.md")
     if not os.path.exists(path):
@@ -129,11 +153,8 @@ def cmd_state(a: argparse.Namespace) -> int:
         print_error(f"created {path}")
     text = open(path).read()
     specs = [(s, False) for s in a.set or []] + [(s, True) for s in a.add or []]
-    for spec, append in specs:
-        field, _, value = spec.partition("=")
-        text = set_field(text, field.strip(), value, append)
     if specs:
-        text = re.sub(r"^updated:.*$", f"updated: {ts()}", text, count=1, flags=re.M)
+        text = edited_state(text, specs, ts())
         with open(path, "w") as f:
             f.write(text)
     print(f"# {path}")
@@ -145,6 +166,12 @@ def check_java(env: Any) -> tuple[list[str], list[str]]:
     """(report, problems) of the java check: a java that runs `-version`."""
     java = os.path.join(env["JAVA_HOME"], "bin", "java") if env.get("JAVA_HOME") else which_in(env, "java")
     jv = process_runner().run([java, "-version"], capture_output=True, text=True, timeout=30) if java else None
-    if jv and jv.returncode == 0:
-        return [f"java: {(jv.stderr or jv.stdout).splitlines()[0]}"], []
+    return java_verdict(java, jv.returncode if jv else None, (jv.stderr or jv.stdout) if jv else "")
+
+
+def java_verdict(java: str | None, returncode: int | None, output: str) -> tuple[list[str], list[str]]:
+    """(report, problems) of the java check for `java` (None: none on PATH) whose `-version` exited `returncode` (None: not
+    run) printing `output`."""
+    if returncode == 0:
+        return [f"java: {output.splitlines()[0]}"], []
     return [], [f"java: no java that runs ({java or 'none on PATH'})"]

@@ -180,5 +180,185 @@ class MaintainCachePureTest(unittest.TestCase):
         self.assertFalse(A.is_red_run_dir("baseline", False, True))
 
 
+class MachineAndLaptopRolePureTest(unittest.TestCase):
+    def test_fixed_fields_are_the_json_object_and_none_when_it_is_anything_else(self):
+        self.assertEqual(A.fixed_fields('{"cores": 4}'), {"cores": 4})
+        self.assertEqual(A.fixed_fields("{broken"), {})
+        self.assertEqual(A.fixed_fields("[1, 2]"), {})
+        self.assertEqual(A.fixed_fields(""), {})
+
+    def test_listed_pids_leave_out_a_word_that_is_no_number(self):
+        self.assertEqual(A.listed_pids("12\n7 x\n-3\n12"), {12, 7})
+        self.assertEqual(A.listed_pids(""), set())
+
+    def test_status_text_names_the_standby_holder_else_this_machine_since_when_else_free(self):
+        row = {"holder": "laptop:a"}
+        self.assertEqual(A.status_text("STANDBY: b holds it", row, "h, m", "2026-12-23 10:00Z"), "STANDBY: b holds it")
+        self.assertEqual(A.status_text(None, row, "mbp, m1", "2026-12-23 10:00Z"),
+                         "laptop role held by this machine (mbp, m1) since 2026-12-23 10:00Z")
+        self.assertEqual(A.status_text(None, {}, "h, m", "x"), "laptop role: free (the next sync pass takes it)")
+        self.assertEqual(A.status_text(None, None, "h, m", "x"), "laptop role: free (the next sync pass takes it)")
+
+    def test_take_outcome_is_taken_with_exit_0_or_says_who_holds_it_with_exit_1(self):
+        self.assertEqual(A.take_outcome(True, {"holder": "x"}, "mbp (m1)"), ("TAKEN: laptop role held by mbp (m1)", 0))
+        text, code = A.take_outcome(False, {"holder": "laptop:other", "expires_at": 1}, "mbp (m1)")
+        self.assertEqual(code, 1)
+        self.assertTrue(text.startswith("NOT TAKEN: "))
+        self.assertEqual(A.take_outcome(False, None, "mbp (m1)")[1], 1)
+
+
+class WaitingMergePureTest(unittest.TestCase):
+    def test_left_after_drops_the_commits_that_were_dropped_and_keeps_the_order(self):
+        self.assertEqual(A.left_after(["a", "b", "c"], [("b", "v"), ("x", None)]), ["a", "c"])
+        self.assertEqual(A.left_after(["a"], [("a", None)]), [])
+        self.assertEqual(A.left_after([], [("a", None)]), [])
+
+    def test_dropped_line_says_how_each_commit_is_on_main(self):
+        line = A.dropped_line("e1", [("c" * 40, "v" * 40), ("d" * 40, None)], "origin")
+        self.assertEqual(line, "e1: 2 commit(s) already on origin/main, dropped: " + "c" * 10 + " (via " + "v" * 10 + "), " + "d" * 10 + " (via an empty pick)")
+
+    def test_last_via_is_the_last_carrier_that_has_one(self):
+        self.assertEqual(A.last_via([("a", "v1"), ("b", "v2"), ("c", None)]), "v2")
+        self.assertIsNone(A.last_via([("a", None)]))
+        self.assertIsNone(A.last_via([]))
+
+
+class ToolsPureTest(unittest.TestCase):
+    def test_vault_status_is_what_secrets_said_or_locked_by_its_words_or_unknown_with_why(self):
+        self.assertEqual(A.vault_status("unlocked\n", ""), "unlocked")
+        self.assertEqual(A.vault_status("locked", ""), "locked")
+        self.assertEqual(A.vault_status("the vault is locked", ""), "locked")
+        self.assertEqual(A.vault_status("the vault is not unlocked, locked out", ""), "unknown: the vault is not unlocked, locked out")
+        self.assertEqual(A.vault_status("", " boom \n"), "unknown: boom")
+        self.assertEqual(A.vault_status("", ""), "unknown: ")
+
+    def test_exports_of_lists_only_what_exists(self):
+        self.assertEqual(A.exports_of([], None), ["export AGENTCTL_ENV=1"])
+        self.assertEqual(A.exports_of(["/a", "/b"], "/jdk"),
+                         ['export PATH="/a:/b:$PATH"', 'export JAVA_HOME="/jdk"', "export AGENTCTL_ENV=1"])
+
+    def test_vault_report_is_quiet_when_unlocked_and_exits_1_for_a_vault_that_stops_the_session(self):
+        self.assertEqual(A.vault_report("ns", "unlocked", False), (None, 0))
+        said, code = A.vault_report("ns", "locked", True)
+        self.assertEqual(code, 0)
+        self.assertIn("locked, not needed", said)
+        self.assertEqual(A.vault_report("ns", "locked", False), ("vault ns locked: ask the user to run `! secrets unlock ns`", 1))
+        self.assertEqual(A.vault_report("ns", "unknown: x", True), ("vault ns unknown: x", 1))
+
+    def test_edited_state_sets_and_appends_fields_and_restamps(self):
+        text = "# State: t\nupdated: old\nnotes: a\nnext step:\n"
+        out = A.edited_state(text, [("notes=b", True), ("next step=go", False), ("new=1", False)], "NOW")
+        self.assertEqual(out, "# State: t\nupdated: NOW\nnotes: a, b\nnext step: go\nnew: 1\n")
+
+    def test_java_verdict_reports_the_first_line_of_a_java_that_runs(self):
+        self.assertEqual(A.java_verdict("/j", 0, 'openjdk version "21"\nmore'), (['java: openjdk version "21"'], []))
+        self.assertEqual(A.java_verdict("/j", 1, ""), ([], ["java: no java that runs (/j)"]))
+        self.assertEqual(A.java_verdict(None, None, ""), ([], ["java: no java that runs (none on PATH)"]))
+
+
+class QualityToolsPureTest(unittest.TestCase):
+    def load(self):
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("quality_tools", os.path.join(os.path.dirname(HERE), "quality", "tools.py"))
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        return mod
+
+    def test_relocked_keeps_the_header_and_follows_each_pin_with_its_hashes(self):
+        qt = self.load()
+        text = "# header\n# more\nfoo==1.0 \\\n    --hash=sha256:old\nbar-baz==2.1\n"
+        self.assertEqual(qt.lock_pins(text), [("foo", "1.0"), ("bar-baz", "2.1")])
+        out = qt.relocked(text, {("foo", "1.0"): ["a1", "b2"], ("bar-baz", "2.1"): ["c3"]})
+        self.assertEqual(out, "# header\n# more\nfoo==1.0 \\\n    --hash=sha256:a1 \\\n    --hash=sha256:b2\n"
+                              "bar-baz==2.1 \\\n    --hash=sha256:c3\n")
+
+
+class SupersededAndSessionRollPureTest(unittest.TestCase):
+    def test_pids_in_a_worktree_are_those_in_it_or_below_and_not_a_sibling_by_prefix(self):
+        cwds = {1: "/w/a", 2: "/w/a/sub", 3: "/w/ab", 4: "/other"}
+        self.assertEqual(A.pids_in("/w/a", cwds), [1, 2])
+
+    def test_dirty_reason_counts_the_changes_and_blames_a_failed_status(self):
+        self.assertIsNone(A.dirty_reason(0, "  \n"))
+        self.assertEqual(A.dirty_reason(0, " M a\n?? b\n"), "kept: the tree is not clean (2 changed/untracked)")
+        self.assertEqual(A.dirty_reason(128, ""), "kept: the tree is not clean (0 changed/untracked)")
+
+    def test_a_branch_is_deletable_unless_unnamed_protected_or_out_in_another_worktree(self):
+        out = {"refs/heads/other", None}
+        self.assertTrue(A.deletable_branch("feature", out))
+        self.assertFalse(A.deletable_branch(None, out))
+        self.assertFalse(A.deletable_branch("", out))
+        self.assertFalse(A.deletable_branch("main", out))
+        self.assertFalse(A.deletable_branch("other", out))
+
+    def test_read_enough_of_a_transcript_is_all_of_it_or_an_entry_with_usage(self):
+        usage = {"type": "assistant", "message": {"usage": {"input_tokens": 1}}}
+        self.assertTrue(A.read_enough([], 100, 100))
+        self.assertTrue(A.read_enough([usage], 10, 100))
+        self.assertFalse(A.read_enough([{"type": "user"}], 10, 100))
+
+    def test_last_context_sums_the_input_tokens_of_the_last_turn_with_usage(self):
+        def turn(i, c, w):
+            return {"type": "assistant", "message": {"usage": {"input_tokens": i, "cache_read_input_tokens": c, "cache_creation_input_tokens": w}}}
+        self.assertEqual(A.last_context([turn(1, 1, 1), turn(10, 20, 30), {"type": "user"}]), 60)
+        self.assertEqual(A.last_context([turn(1, 1, 1), {"type": "assistant", "isSidechain": True, "message": {"usage": {"input_tokens": 9}}}]), 3)
+        self.assertIsNone(A.last_context([{"type": "user"}]))
+        self.assertIsNone(A.last_context([]))
+
+    def test_answers_of_are_the_last_n_answers_each_cut_to_its_end(self):
+        def say(t):
+            return {"type": "assistant", "message": {"content": [{"type": "text", "text": t}]}}
+        entries = [say("one"), {"type": "user", "message": {"content": "q"}}, say("two  "), say("three")]
+        self.assertEqual(A.answers_of(entries, 2, 10), ["two", "three"])
+        self.assertEqual(A.answers_of(entries, 3, 3), ["one", "two", "ree"])
+        self.assertEqual(A.answers_of([], 3, 3), [])
+
+    def test_worktree_report_tells_the_branch_head_and_the_first_fifteen_dirty_files(self):
+        status = "".join(f" M f{i}\n" for i in range(20)) + "\n"
+        lines = A.worktree_report("~/w", "abc123 subject\n", "", status)
+        self.assertEqual(lines[0], "worktree: ~/w, branch (detached), HEAD abc123 subject")
+        self.assertEqual(lines[1], "dirty files (20):")
+        self.assertEqual(len(lines), 2 + 15)
+        self.assertEqual(A.worktree_report("~/w", "h s", "main\n", ""), ["worktree: ~/w, branch main, HEAD h s", "dirty files: none"])
+
+
+class RunVerdictPureTest(unittest.TestCase):
+    def test_takes_artifacts_are_the_identity_takes_ones(self):
+        arts = [{"name": "identity-takes-pl"}, {"name": "logs"}, {}, {"name": "identity-takes-de"}]
+        self.assertEqual(A.takes_artifacts(arts), ["identity-takes-pl", "identity-takes-de"])
+
+    def test_takes_header_says_all_green_or_which_rows_failed(self):
+        self.assertEqual(A.takes_header("run o/r#1", [1, 2], []), "run o/r#1: takes rows ended (2): all green")
+        self.assertEqual(A.takes_header("run o/r#1", [1, 2], ["a", "b"]), "run o/r#1: takes rows ended (2): failed: a, b")
+
+    def test_verdict_lines_are_indented_per_artifact_in_name_order(self):
+        self.assertEqual(A.verdict_lines({"b": "x\ny", "a": "z"}), ["  [a] z", "  [b] x", "  [b] y"])
+        self.assertEqual(A.verdict_lines({}), [])
+
+    def test_a_measure_run_is_done_when_it_completed_or_all_its_takes_rows_did(self):
+        done, running = {"status": "completed"}, {"status": "in_progress"}
+        self.assertTrue(A.takes_ended(done, []))
+        self.assertTrue(A.takes_ended(running, [{"status": "completed"}, {"status": "completed"}]))
+        self.assertFalse(A.takes_ended(running, [{"status": "completed"}, {"status": "in_progress"}]))
+        self.assertFalse(A.takes_ended(running, []))
+
+    def test_completed_run_is_green_for_success_skipped_neutral_and_names_the_failed_jobs(self):
+        d = {"conclusion": "failure", "jobs": [{"name": "a", "conclusion": "failure"}, {"name": "b", "conclusion": "success"},
+                                               {"name": "c", "conclusion": "timed_out"}]}
+        line, ok, failed = A.completed_run("run o/r#1", d)
+        self.assertEqual((line, ok, [j["name"] for j in failed]), ("run o/r#1: failure; failed: a, c", False, ["a", "c"]))
+        self.assertEqual(A.completed_run("h", {"conclusion": "neutral"}), ("h: neutral", True, []))
+        self.assertEqual(A.completed_run("h", {}), ("h: unknown", False, []))
+
+    def test_polling_pids_are_other_programs_sleep_loops_on_this_run_only(self):
+        table = [(1, 0, "", "sh -c while sleep 5; do gh run view 77; done"),
+                 (2, 0, "", "agentctl wait sleep run view 77"),
+                 (3, 0, "", "sh -c sleep 5; gh run view 770"),
+                 (4, 0, "", "gh run view 77"),
+                 (5, 0, "", "sh -c sleep 5; curl runs/77"),
+                 (6, 0, "", "sh -c sleep 5; gh run view 77")]
+        self.assertEqual(A.polling_pids(table, 77, (6,)), [1, 5])
+
+
 if __name__ == "__main__":
     unittest.main()

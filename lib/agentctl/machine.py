@@ -220,6 +220,11 @@ def macos_memory(memsize: str, vm_stat: str, level: str, swapusage: str) -> dict
     return out
 
 
+def listed_pids(stdout: str) -> set[int]:
+    """The pids `lsof -t` printed (a word that is no number is left out)."""
+    return {int(x) for x in stdout.split() if x.isdigit()}
+
+
 def meminfo_pressure(mi: Mapping[str, int]) -> dict[str, Any]:
     """pressure_memory()'s fields (free_pct, swap_mb) a Linux /proc/meminfo dict gives, those it has."""
     got: dict[str, Any] = {}
@@ -310,7 +315,7 @@ class HostMachine(MachineProbe):
         found: set[int] = set()
         for port in ports:
             r = run_cmd(["lsof", "-nP", "-a", "-p", ",".join(map(str, pids)), f"-iTCP:{port}", "-sTCP:LISTEN", "-t"])
-            found |= {int(x) for x in r.stdout.split() if x.isdigit()}
+            found |= listed_pids(r.stdout)
         return found
 
     def file_table(self) -> Optional[tuple[int, int]]:
@@ -334,6 +339,15 @@ class HostMachine(MachineProbe):
         return "/tmp", os.path.join(HOME, "projects")
 
 
+def fixed_fields(text: str) -> dict[str, Any]:
+    """The fields a FixedMachine's JSON file holds: none when it is not JSON or not an object."""
+    try:
+        got = json.loads(text)
+    except ValueError:
+        return {}
+    return got if isinstance(got, dict) else {}
+
+
 class FixedMachine(MachineProbe):
     """A FIXED MACHINE: the tests' one seam (tests/harness.py pins an idle 12-core 36 GB machine, so no test depends on
     the runner it runs on -- 2026-10-31: GitHub's 4-core hosted runner, with its own load and RAM, failed a dozen
@@ -351,11 +365,7 @@ class FixedMachine(MachineProbe):
     def fields(self) -> dict[str, Any]:
         if self.path is None:
             return self._fields
-        try:
-            got = json.loads(read_text_or(self.path, "{}"))
-        except ValueError:
-            return {}
-        return got if isinstance(got, dict) else {}
+        return fixed_fields(read_text_or(self.path, "{}"))
 
     def update(self, **fields: Any) -> "FixedMachine":
         """The fields changed in place (a test's machine as it changes); returns itself."""
@@ -397,16 +407,19 @@ class FixedMachine(MachineProbe):
         return None if kb is None else int(kb)
 
     def process_cwds(self) -> dict[int, str]:
-        return {int(pid): str(cwd) for pid, cwd in (self.fields().get("cwds") or {}).items()}
+        fields = self.fields()
+        return {int(pid): str(cwd) for pid, cwd in (fields.get("cwds") or {}).items()}
 
     def cwds_of(self, pids: Sequence[int]) -> dict[int, str]:
         return self.process_cwds() if pids else {}  # the fixture's table, whichever pids are asked
 
     def kept_roots(self, pids: Sequence[int]) -> set[str]:
-        return {str(root) for root in self.fields().get("kept_roots") or ()}
+        fields = self.fields()
+        return {str(root) for root in fields.get("kept_roots") or ()}
 
     def listening_pids(self, ports: Sequence[str], pids: Sequence[int]) -> set[int]:
-        return {int(pid) for pid in self.fields().get("listeners") or ()}
+        fields = self.fields()
+        return {int(pid) for pid in fields.get("listeners") or ()}
 
     def file_table(self) -> Optional[tuple[int, int]]:
         table: Sequence[int] = self.fields().get("file_table") or ()

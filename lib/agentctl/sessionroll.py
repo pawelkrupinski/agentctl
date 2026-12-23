@@ -27,11 +27,16 @@ def tail_entries(path: Optional[str]) -> list[dict[str, Any]]:
             n = TAIL_CHUNK
             while True:
                 out = chunk_entries(f, size, n)
-                if n >= size or any(usage_of(e) for e in out):
+                if read_enough(out, n, size):
                     return out
                 n *= 2
     except (OSError, TypeError):
         return []
+
+
+def read_enough(entries: list[dict[str, Any]], n: int, size: int) -> bool:
+    """Whether the last `n` bytes of a `size`-byte transcript hold what the tail needs: all of it, or an entry with usage figures."""
+    return n >= size or any(usage_of(e) for e in entries)
 
 
 def chunk_entries(f: BinaryIO, size: int, n: int) -> list[dict[str, Any]]:
@@ -59,7 +64,12 @@ def usage_of(e: dict[str, Any]) -> Optional[dict[str, Any]]:
 def context_tokens(path: Optional[str]) -> Optional[int]:
     """The session's context at its last assistant turn: input + cache-read + cache-creation tokens. None when the
     transcript is missing, unreadable or carries no usage figures."""
-    for e in reversed(tail_entries(path)):
+    return last_context(tail_entries(path))
+
+
+def last_context(entries: list[dict[str, Any]]) -> Optional[int]:
+    """The context (input + cache-read + cache-creation tokens) at the last entry with usage figures, or None."""
+    for e in reversed(entries):
         u = usage_of(e)
         if u:
             return sum(int(u.get(k) or 0) for k in ("input_tokens", "cache_read_input_tokens",
@@ -69,7 +79,12 @@ def context_tokens(path: Optional[str]) -> Optional[int]:
 
 def last_answers(path: Optional[str], n: int = 3, cut: int = 600) -> list[str]:
     """The session's last `n` answers (its final messages), each its last `cut` characters."""
-    texts = [t for k, t in (turn_entry(e) for e in tail_entries(path)) if k == "answer"]
+    return answers_of(tail_entries(path), n, cut)
+
+
+def answers_of(entries: list[dict[str, Any]], n: int, cut: int) -> list[str]:
+    """The last `n` answers among the transcript `entries`, each its last `cut` characters."""
+    texts = [t for k, t in (turn_entry(e) for e in entries) if k == "answer"]
     return [t.strip()[-cut:] for t in texts[-n:]]
 
 
@@ -83,10 +98,15 @@ def worktree_lines(wt: Optional[str]) -> list[str]:
     """The worktree, its branch and HEAD, and its dirty files (at most 15)."""
     if not wt or not os.path.isdir(wt):
         return [f"worktree: {wt} (gone)"]
-    head = str(git(wt, "log", "-1", "--format=%h %s", check=False).stdout).strip()[:120]
-    branch = str(git(wt, "symbolic-ref", "--short", "-q", "HEAD", check=False).stdout).strip() or "(detached)"
-    dirty = [l for l in str(git(wt, "status", "--porcelain", check=False).stdout).splitlines() if l.strip()]
-    return ([f"worktree: {tilde(wt)}, branch {branch}, HEAD {head}",
+    return worktree_report(tilde(wt), str(git(wt, "log", "-1", "--format=%h %s", check=False).stdout),
+                           str(git(wt, "symbolic-ref", "--short", "-q", "HEAD", check=False).stdout),
+                           str(git(wt, "status", "--porcelain", check=False).stdout))
+
+
+def worktree_report(place: str, log: str, branch: str, status: str) -> list[str]:
+    """The handover's lines for a worktree at `place`, from the outputs of `git log -1`, `symbolic-ref` and `status --porcelain`."""
+    dirty = [l for l in status.splitlines() if l.strip()]
+    return ([f"worktree: {place}, branch {branch.strip() or '(detached)'}, HEAD {log.strip()[:120]}",
              f"dirty files ({len(dirty)}):" if dirty else "dirty files: none"] + [f"  {l}" for l in dirty[:15]])
 
 

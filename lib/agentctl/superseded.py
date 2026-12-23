@@ -173,20 +173,35 @@ def _kept_reason(repo: Any, wt: Any, trees: Any, me: Any) -> Any:
         return f"kept: {wt} is not a linked worktree of {repo}"
     if "locked" in me:
         return "kept: locked"
-    busy = attempt(lambda: [p for p, c in process_cwds().items() if c == wt or c.startswith(wt + "/")], [],
-                   catch=(Exception, SystemExit))
+    busy = attempt(lambda: pids_in(wt, process_cwds()), [], catch=(Exception, SystemExit))
     if busy:
         return f"kept: in use by pid {busy[:3]}"
     dirty = git(wt, "status", "--porcelain", "--untracked-files=all", check=False)
-    if dirty.returncode or dirty.stdout.strip():
-        return f"kept: the tree is not clean ({len(dirty.stdout.splitlines())} changed/untracked)"
+    return dirty_reason(dirty.returncode, dirty.stdout)
+
+
+def pids_in(wt: str, cwds: dict[int, str]) -> list[int]:
+    """The pids whose working directory is the worktree `wt` or below it."""
+    return [p for p, c in cwds.items() if c == wt or c.startswith(wt + "/")]
+
+
+def dirty_reason(returncode: int, status: str) -> str | None:
+    """Why a worktree whose `git status --porcelain` exited `returncode` printing `status` is not closed, or None when clean."""
+    if returncode or status.strip():
+        return f"kept: the tree is not clean ({len(status.splitlines())} changed/untracked)"
     return None
+
+
+def deletable_branch(branch: str | None, checked_out: set[Any]) -> bool:
+    """Whether the closed worktree's `branch` may be deleted: it is named, no protected one, and no other worktree has
+    it out (`checked_out`: the full refs the worktrees hold)."""
+    return bool(branch) and branch not in PROTECTED_BRANCHES and f"refs/heads/{branch}" not in checked_out
 
 
 def _drop_branch(repo: Any, branch: Any, head: Any, why: Any) -> Any:
     """` and branch <name> (<head>)` once the closed worktree's branch is deleted (never a protected one, nor one
     another worktree has out), else ''."""
-    if not branch or branch in PROTECTED_BRANCHES or f"refs/heads/{branch}" in {t.get("branch") for t in worktrees(repo)}:
+    if not deletable_branch(branch, {t.get("branch") for t in worktrees(repo)}):
         return ""
     if git(repo, "update-ref", "-d", f"refs/heads/{branch}", head, check=False).returncode != 0:
         return ""

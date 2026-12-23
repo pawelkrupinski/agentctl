@@ -86,15 +86,19 @@ def laptop_role_step(store: LeaseRows, *, inbox: InboxSink) -> bool:
 
 def _laptop_status(st: Any) -> Any:
     row = st.get(LAPTOP_ROLE_LEASE)
-    line = laptop_role_standby(st)
-    if line:
-        print(line)
-    elif row and row.get("holder"):
-        print(f"laptop role held by this machine ({role_host()}, {machine_id()}) since "
-              f"{day_hhmmz(lease_meta(row).get('since') or 0)}")
-    else:
-        print("laptop role: free (the next sync pass takes it)")
+    since = day_hhmmz(lease_meta(row).get("since") or 0)
+    print(status_text(laptop_role_standby(st), row, f"{role_host()}, {machine_id()}", since))
     return 0
+
+
+def status_text(standby: str | None, row: dict[str, Any] | None, this_machine: str, since: str) -> str:
+    """`laptop status`: the standby line when another machine holds the role, else whether this machine holds it (`since`: when
+    it took it) or the role is free."""
+    if standby:
+        return standby
+    if row and row.get("holder"):
+        return f"laptop role held by this machine ({this_machine}) since {since}"
+    return "laptop role: free (the next sync pass takes it)"
 
 
 def _laptop_take_declined(line: Any, yes: Any) -> Any:
@@ -118,8 +122,16 @@ def cmd_laptop(a: argparse.Namespace, st: LeaseRows):
     if _laptop_take_declined(line, a.yes):
         return 1
     held, row = laptop_role(st, take=bool(line))
-    print(f"TAKEN: laptop role held by {role_host()} ({machine_id()})" if held else f"NOT TAKEN: {laptop_role_line(row or {})}")
-    return 0 if held else 1
+    text, code = take_outcome(held, row, f"{role_host()} ({machine_id()})")
+    print(text)
+    return code
+
+
+def take_outcome(held: bool, row: dict[str, Any] | None, this_machine: str) -> tuple[str, int]:
+    """`laptop take`'s line and exit code: taken when this machine holds the role now, else who does."""
+    if held:
+        return f"TAKEN: laptop role held by {this_machine}", 0
+    return f"NOT TAKEN: {laptop_role_line(row or {})}", 1
 
 
 LAPTOP_HOLDER_CALLS = ("acquire", "take", "revoke")

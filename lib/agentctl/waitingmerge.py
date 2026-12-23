@@ -51,21 +51,35 @@ def record_provisional(d: Any, e: dict[str, Any], provisional: Any, conflict: An
 def dropped_on_main(wt: Any, dropped: Any, base: Any, first: bool) -> Any:
     """The dropped (commit, via) pairs that main (base's history) carries: via is an ancestor of base, or the commit was
     an empty pick of the entry's first commit."""
-    return [(c, v) for c, v in dropped
-            if (v and is_ancestor(wt, v, base)) or (not v and first)]
+    return [(c, v) for c, v in dropped if (is_ancestor(wt, v, base) if v else first)]
 
 
 def drop_landed(st: Any, d: Any, e: dict[str, Any], on_main: Any) -> Any:
     """The entry without its commits main carries (`dropped` keeps them); ('landed', via) when nothing is left of it."""
-    gone = {c for c, _v in on_main}
-    e["commits"] = [c for c in e["commits"] if c not in gone]
+    e["commits"] = left_after(e["commits"], on_main)
     e.setdefault("dropped", []).extend([[c, v] for c, v in on_main])
     ChangeRecords(st, d).save(e)
-    wlog(d, f"{e['id']}: {len(on_main)} commit(s) already on {remote()}/main, dropped: "
-            + ", ".join(f"{c[:10]} (via {v[:10] if v else 'an empty pick'})" for c, v in on_main))
+    wlog(d, dropped_line(e["id"], on_main, remote()))
     if not e["commits"]:
-        return "landed", next((v for _c, v in reversed(on_main) if v), None)
+        return "landed", last_via(on_main)
     return None
+
+
+def left_after(commits: list[str], dropped: list[tuple[str, str | None]]) -> list[str]:
+    """The commits of an entry that are not among the dropped (commit, via) pairs."""
+    gone = {c for c, _v in dropped}
+    return [c for c in commits if c not in gone]
+
+
+def dropped_line(entry_id: str, on_main: list[tuple[str, str | None]], remote_name: str) -> str:
+    """The log line saying which commits of the entry main already carries, and how (via: the commit that carries it)."""
+    return (f"{entry_id}: {len(on_main)} commit(s) already on {remote_name}/main, dropped: "
+            + ", ".join(f"{c[:10]} (via {v[:10] if v else 'an empty pick'})" for c, v in on_main))
+
+
+def last_via(dropped: list[tuple[str, str | None]]) -> str | None:
+    """The commit that carries the last of the dropped ones that have one, or None when none does."""
+    return next((v for _c, v in reversed(dropped) if v), None)
 
 
 def apply_entry(st: ItemStore, d: str, wt: str, e: dict[str, Any], base: str, regen: bool = True,
@@ -97,6 +111,6 @@ def _after_drops(st: ItemStore, d: str, wt: str, e: dict[str, Any], base: str, f
     landed = drop_landed(st, d, e, on_main) if on_main else None
     if landed:
         return landed
-    if not [c for c in e["commits"] if c not in {x for x, _v in dropped}]:  # all of it is on an earlier entry
-        return "duplicate", next((v for _c, v in reversed(dropped) if v), None)
+    if not left_after(e["commits"], dropped):  # all of it is on an earlier entry
+        return "duplicate", last_via(dropped)
     return "ok", None

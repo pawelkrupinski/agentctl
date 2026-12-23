@@ -48,15 +48,29 @@ def ensure(lock, run=subprocess.run):
 
 
 def relock(lock):
-    pins = re.findall(r"^([A-Za-z0-9_.-]+)==(\S+)", open(lock).read(), re.M)
-    head = [line for line in open(lock).read().splitlines() if line.startswith("#")]
-    out = head[:]
-    for name, version in pins:
-        data = json.load(urllib.request.urlopen(f"https://pypi.org/pypi/{name}/{version}/json", timeout=60))
-        hashes = sorted({u["digests"]["sha256"] for u in data["urls"]})
+    text = open(lock).read()
+    hashes = {pin: pypi_hashes(*pin) for pin in lock_pins(text)}
+    open(lock, "w").write(relocked(text, hashes))
+
+
+def pypi_hashes(name, version):
+    """The sha256 of every file PyPI has for name==version, sorted."""
+    data = json.load(urllib.request.urlopen(f"https://pypi.org/pypi/{name}/{version}/json", timeout=60))
+    return sorted({u["digests"]["sha256"] for u in data["urls"]})
+
+
+def lock_pins(text):
+    """[(name, version)] pinned by the lock's `name==version` lines."""
+    return re.findall(r"^([A-Za-z0-9_.-]+)==(\S+)", text, re.M)
+
+
+def relocked(text, hashes):
+    """The lock `text` with its comment header kept and each pin followed by its `hashes` ({(name, version): [sha256]})."""
+    out = [line for line in text.splitlines() if line.startswith("#")]
+    for (name, version), found in hashes.items():
         out.append(f"{name}=={version} \\")
-        out += [f"    --hash=sha256:{h} \\" for h in hashes[:-1]] + [f"    --hash=sha256:{hashes[-1]}"]
-    open(lock, "w").write("\n".join(out) + "\n")
+        out += [f"    --hash=sha256:{h} \\" for h in found[:-1]] + [f"    --hash=sha256:{found[-1]}"]
+    return "\n".join(out) + "\n"
 
 
 if __name__ == "__main__":
