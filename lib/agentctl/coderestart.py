@@ -48,18 +48,32 @@ def start_rev(memo: dict[str, Any]):
 def smoke_check(path: str) -> tuple[bool, str]:
     """(ok, why): the code compiles (the entry and its package's parts) and `--selftest` (import, parser, fixture
     reads) passes, in a process of its own."""
+    failure = _compile_failure(path) or _selftest_failure(path)
+    return (False, failure) if failure else (True, "")
+
+
+def _compile_failure(path: str) -> str | None:
+    """Why the entry and its package's parts do not compile (py_compile's last line), else None."""
     r = process_runner().run([sys.executable, "-m", "py_compile"] + [p for _r, p in code_files(path)], capture_output=True,
                        text=True, timeout=60)
-    if r.returncode:
-        return False, "py_compile: " + (r.stderr.strip().splitlines() or ["failed"])[-1][:160]
+    return failure_text("py_compile", r.returncode, r.stderr)
+
+
+def _selftest_failure(path: str) -> str | None:
+    """Why `--selftest` does not pass (timed out, or its last line of output), else None."""
     try:
         r = process_runner().run([sys.executable, path, "--selftest"], capture_output=True, text=True, timeout=120,
                            stdin=subprocess.DEVNULL)
     except subprocess.TimeoutExpired:
-        return False, "--selftest timed out"
-    if r.returncode:
-        return False, "--selftest: " + ((r.stdout + r.stderr).strip().splitlines() or ["failed"])[-1][:160]
-    return True, ""
+        return "--selftest timed out"
+    return failure_text("--selftest", r.returncode, r.stdout + r.stderr)
+
+
+def failure_text(step: str, returncode: int, output: str) -> str | None:
+    """`step: <the last line of its output>` (cut at 160) when the step exited non-zero, else None."""
+    if not returncode:
+        return None
+    return f"{step}: " + (output.strip().splitlines() or ["failed"])[-1][:160]
 
 
 def _file_holds(path: Any, data: Any) -> Any:
@@ -76,14 +90,19 @@ def _smoke_committed(head: Any, shown: Any, smoked: dict[str, Any], *, inbox: In
     refused with one inbox entry naming it."""
     import tempfile
     with tempfile.TemporaryDirectory() as t:
-        for rel, data in shown.items():
-            os.makedirs(os.path.dirname(os.path.join(t, rel)), exist_ok=True)
-            with open(os.path.join(t, rel), "wb") as f:
-                f.write(data)
+        _write_tree(t, shown)
         smoked[head] = smoke_check(os.path.join(t, "agentctl"))
     if not smoked[head][0]:
         line = f"CODE REFUSED: agentctl commit {head[:9]} fails its smoke check ({smoked[head][1]}); services keep running the old code"
         inbox.write("code", line, [line], [], 1)
+
+
+def _write_tree(root: str, files: dict[str, bytes]) -> None:
+    """The files (path below root -> bytes) written under root."""
+    for rel, data in files.items():
+        os.makedirs(os.path.dirname(os.path.join(root, rel)), exist_ok=True)
+        with open(os.path.join(root, rel), "wb") as f:
+            f.write(data)
 
 
 def restart_gate(smoked: dict[str, Any], *, inbox: InboxSink):
@@ -122,11 +141,11 @@ def restart_if_changed(memo: dict[str, Any], owned: Sequence[Owned] = (), argv: 
     The owned locks are released with their records kept: the new process takes them back."""
     every = knob_restart_check()
     now = wall_epoch()  # the re-exec check is paced by the real clock: the code on disk changes in real time
-    if now - memo.get("checked_at", 0.0) < every:
+    if not check_due(now, memo.get("checked_at", 0.0), every):
         return
     memo["checked_at"] = now
     now_code = code_version()
-    if not now_code or now_code == START_CODE:
+    if not code_changed(now_code):
         return
     ok, why = restart_gate(memo.setdefault("smoked", {}), inbox=inbox)
     if not ok:  # a dirty edit, or a commit that fails the smoke check: the old code keeps running
@@ -137,7 +156,22 @@ def restart_if_changed(memo: dict[str, Any], owned: Sequence[Owned] = (), argv: 
         o.release(keep_record=True)
     sys.stdout.flush()
     sys.stderr.flush()
-    # The owner's own command (land's watch resumes as `agentctl watch`, not as `land`), else this process's.
-    if argv is None:
-        argv = owned[0].argv if owned else sys.argv[1:]
-    os.execv(sys.executable, [sys.executable, TOOL_PATH] + list(argv))
+    os.execv(sys.executable, [sys.executable, TOOL_PATH] + restart_argv(argv, owned))
+
+
+def check_due(now: float, checked_at: float, every: float) -> bool:
+    """Whether the code on disk is looked at again: `every` s since it was last (checked_at)."""
+    return now - checked_at >= every
+
+
+def code_changed(now_code: str) -> bool:
+    """Whether the code on disk is code, and not the code this process started on."""
+    return bool(now_code) and now_code != START_CODE
+
+
+def restart_argv(argv: list[str] | None, owned: Sequence[Owned]) -> list[str]:
+    """The arguments to re-exec with: those given, else the first owner's command (land's watch resumes as `agentctl
+    watch`, not as `land`), else this process's."""
+    if argv is not None:
+        return list(argv)
+    return list(owned[0].argv) if owned else sys.argv[1:]

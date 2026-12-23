@@ -12,6 +12,7 @@ from agentctl.fixersession import bg_final_text, bg_row_brief, bg_session, bg_st
 from agentctl.redfixerclaim import bind_fixer_session
 import os
 import signal
+from enum import Enum
 from typing import Any
 
 
@@ -34,18 +35,13 @@ class FixerSessionRun:
         """Start the session and watch it; self.verdict says why when it did not start or was stopped."""
         rec = self.rec
         argv, self.env = self.launch.command()
-        if rec.get("session"):
-            bind_fixer_session(rec["session"], self.record.path)
+        bind_fixer_session(rec.get("session"), self.record.path)
         self.t0 = wall_epoch()
         self.keeper.renew_clock_starts()
-        launch = rec.get("launch_cwd") if rec.get("launch_cwd") and os.path.isdir(rec["launch_cwd"]) else self.wt
-        bid, why = bg_start(argv, launch, self.env)  # a revived lander: in its session's own cwd, where `--resume` finds it
+        # a revived lander: in its session's own cwd, where `--resume` finds it
+        bid, why = bg_start(argv, launch_cwd(rec.get("launch_cwd"), os.path.isdir(rec.get("launch_cwd") or ""), self.wt), self.env)
         if not bid:
-            self.verdict = f"NOT STARTED: `claude --bg` {why}"
-            if rec.get("lander"):  # said, never looped: the red's next dispatch is a fresh fixer (red_lease_ended)
-                line = (f"LAUNCH FAILED: {why[:400]} (reviving the lander of {rec['lander'].get('change')}, "
-                        f"{rec['workflow']} #{self.num})")
-                self.inbox.write("red fixer", line, [line], [], 1, cwd=self.wt)
+            self._not_started(why)
             return
         self.bid = bid
         rec.update(bg_id=bid, label=self.launch.label)
@@ -53,43 +49,61 @@ class FixerSessionRun:
         self.watch()
         bg_stop(self.cli, bid)  # done or stopped: the session ends (`claude agents --all` keeps it, `claude attach` reopens it)
 
+    def _not_started(self, why: str) -> None:
+        """`claude --bg` did not start: the verdict says so; a revived lander's red is told once, never looped (the red's
+        next dispatch is a fresh fixer, red_lease_ended)."""
+        self.verdict = f"NOT STARTED: `claude --bg` {why}"
+        lander = self.rec.get("lander")
+        if lander:
+            line = launch_failed_line(why, lander, self.rec["workflow"], self.num)
+            self.inbox.write("red fixer", line, [line], [], 1, cwd=self.wt)
+
     def cancelled(self, signum: Any, _frame: Any) -> Any:  # the wrapper is stopped: its session goes with it
         bg_stop(self.cli, self.bid)
         self.leases.release_cancelled()
         os._exit(143)
 
     def watch(self) -> None:
-        for sg in (signal.SIGTERM, signal.SIGHUP, signal.SIGINT):
-            signal.signal(sg, self.cancelled)
+        self._end_session_with_wrapper()
         self.keeper.progress_starts()
         try:
-            while self.verdict is None and self.step():
-                pass
+            self._poll_session()
         except Exception as ex:  # never a dead wrapper with a live session and its leases held
             self.verdict = f"STOPPED: the fixer's wrapper failed ({type(ex).__name__}: {str(ex)[:200]})"
 
+    def _end_session_with_wrapper(self) -> None:
+        """A stopped wrapper (SIGTERM, SIGHUP, SIGINT) takes its session with it (cancelled)."""
+        for sg in (signal.SIGTERM, signal.SIGHUP, signal.SIGINT):
+            signal.signal(sg, self.cancelled)
+
+    def _poll_session(self) -> None:
+        """Poll until the session's turn is over or the wrapper must stop it (self.verdict)."""
+        while self.step():
+            pass
+
     def step(self) -> bool:
-        """One poll: False when the session's turn is over (or it is gone from the list), else True with self.verdict
-        set when the wrapper must stop it."""
+        """One poll: False when the session's turn is over (or it is gone from the list) or the wrapper must stop it
+        (self.verdict set), else True."""
         self.sleep(self.poll)  # wall: waits on and times real processes and threads
         ent = bg_session(self.cli, self.bid)
         self.adopt_transcript(ent)
         self.missing = self.missing + 1 if ent is None else 0
-        if bg_turn_over(ent, self.rec.get("transcript")) or self.missing >= 3:  # finished its turn (done, stopped,
+        if session_over(bg_turn_over(ent, self.rec.get("transcript")), self.missing):  # finished its turn (done, stopped,
             return False  # blocked; or waiting with its verdict said, bg_turn_over), or gone from the list
-        self.verdict = self.unclaimed_stop(ent) or self.limit_stop() or self.keeper.stop_reason(ent, self.env)
-        return True
+        self.verdict = self.wrapper_stop(ent) or self.keeper.stop_reason(ent, self.env)
+        return self.verdict is None
+
+    def wrapper_stop(self, ent: Any) -> Any:
+        """Why the wrapper itself stops the session: it never claimed (unclaimed_stop), or ran out of time or was stopped by file."""
+        return self.unclaimed_stop(ent) or self.limit_stop()
 
     def adopt_transcript(self, ent: Any) -> None:
         """The session's id and transcript, once `claude agents` lists them: the record, the binding and the meta."""
-        rec = self.rec
-        if not (ent and ent.get("sessionId") and not rec.get("transcript")):
+        if not adoptable(ent, self.rec):
             return
         session, transcript = ent["sessionId"], bg_transcript(ent["sessionId"])
         self.leases.adopt_session(session, transcript, self.bid)
-        rec.update(session=session, transcript=transcript)
-        if transcript:
-            rec["log"] = transcript
+        self.rec.update(adopted_fields(session, transcript))
         self.record.save()
         bind_fixer_session(session, self.record.path)
 
@@ -97,25 +111,93 @@ class FixerSessionRun:
         """NEVER CLAIMED (2026-10-31): a session that in claim_within neither started its transcript nor ran its first
         `red claim` never got going -- ended with what `claude agents` says of it, never a silent "never got going".
         One that works but never ran `red claim` is said once, on its lease and the inbox."""
-        rec, claim_within = self.rec, knob_fixer_claim_within()
-        if wall_epoch() - self.t0 <= claim_within or self.record.note():
-            return None
-        if not rec.get("transcript"):
-            return (f"NOT STARTED: session {self.bid} never claimed in {fmt_age(claim_within)} (`claude agents`: "
-                    f"{bg_row_brief(ent)})")
-        if not self.unclaimed_told:
-            self.unclaimed_told = True
-            tail = " | ".join(l.strip() for l in bg_final_text(rec.get("transcript")).splitlines()[-3:] if l.strip())
-            line = (f"RED FIXER {rec['workflow']} #{self.num}: session {self.bid} has not claimed in "
-                    f"{fmt_age(claim_within)} (`claude agents`: {bg_row_brief(ent)}); its last words: {tail[:300]}")
-            self.inbox.write("red fixer", line, [line], [], 1, cwd=self.wt)
-            self.leases.note(line[:300])
-        return None
+        claim_within = knob_fixer_claim_within()
+        state = unclaimed_state(wall_epoch() - self.t0, claim_within, self.record.note(), bool(self.rec.get("transcript")),
+                                self.unclaimed_told)
+        brief = bg_row_brief(ent)
+        if state is Unclaimed.WORKING:
+            self._tell_unclaimed(brief, claim_within)
+        return never_claimed_text(state, self.bid, claim_within, brief)
+
+    def _tell_unclaimed(self, brief: str, claim_within: float) -> None:
+        """Say once, on the inbox and the lease, that a working session has not claimed its red."""
+        self.unclaimed_told = True
+        line = unclaimed_line(self.rec["workflow"], self.num, self.bid, claim_within, brief,
+                              last_words(bg_final_text(self.rec.get("transcript"))))
+        self.inbox.write("red fixer", line, [line], [], 1, cwd=self.wt)
+        self.leases.note(line[:300])
 
     def limit_stop(self) -> Any:
         """TIMED OUT past the wall time, or STOPPED by the worktree's RED-STOP.md."""
-        wall = knob_red_fixer_wall()
-        if wall_epoch() - self.t0 > wall:
-            return f"TIMED OUT after {int(wall // 60)} min (maximum wall time)"
+        return timed_out(wall_epoch() - self.t0, knob_red_fixer_wall()) or self.stopped_by_file()
+
+    def stopped_by_file(self) -> str | None:
+        """STOPPED: the first line of the worktree's RED-STOP.md, when it has one."""
         stop_file = os.path.join(self.wt, "RED-STOP.md")
         return "STOPPED: " + open(stop_file).readline().strip() if os.path.exists(stop_file) else None
+
+
+class Unclaimed(Enum):
+    """What a session's first claim window says: nothing, never started (no transcript), or working without a claim."""
+    NOTHING = "nothing"
+    NEVER_STARTED = "never started"
+    WORKING = "working"
+
+
+def unclaimed_state(elapsed: float, claim_within: float, noted: object, has_transcript: bool, told: bool) -> Unclaimed:
+    """Whether a session `elapsed` s old, that has `claim_within` s to claim, is overdue: within the window or noted
+    (its lease or record says what it does), nothing; no transcript, never started; a transcript, working unclaimed
+    (said once: `told`)."""
+    if elapsed <= claim_within or noted:
+        return Unclaimed.NOTHING
+    if not has_transcript:
+        return Unclaimed.NEVER_STARTED
+    return Unclaimed.NOTHING if told else Unclaimed.WORKING
+
+
+def never_claimed_text(state: Unclaimed, bid: object, claim_within: float, brief: str) -> str | None:
+    """The verdict that ends a session that never started, else None."""
+    if state is not Unclaimed.NEVER_STARTED:
+        return None
+    return f"NOT STARTED: session {bid} never claimed in {fmt_age(claim_within)} (`claude agents`: {brief})"
+
+
+def last_words(text: str) -> str:
+    """The last three non-blank lines of a session's final answer, joined with ` | `."""
+    return " | ".join(ln.strip() for ln in text.splitlines()[-3:] if ln.strip())
+
+
+def unclaimed_line(workflow: str, number: object, bid: object, claim_within: float, brief: str, tail: str) -> str:
+    """The inbox line of a working session that has not claimed its red: its last words, cut at 300."""
+    return (f"RED FIXER {workflow} #{number}: session {bid} has not claimed in {fmt_age(claim_within)} "
+            f"(`claude agents`: {brief}); its last words: {tail[:300]}")
+
+
+def launch_failed_line(why: str, lander: dict[str, Any], workflow: str, number: object) -> str:
+    """The inbox line of a revived lander whose `claude --bg` did not start."""
+    return f"LAUNCH FAILED: {why[:400]} (reviving the lander of {lander.get('change')}, {workflow} #{number})"
+
+
+def launch_cwd(configured: str | None, exists: bool, worktree: str) -> str:
+    """Where `claude --bg` starts: the record's launch_cwd when it is a directory, else the worktree."""
+    return configured if configured and exists else worktree
+
+
+def session_over(turn_over: bool, missing: int) -> bool:
+    """Whether the session needs no more polls: its turn is over, or `claude agents` has not listed it three times running."""
+    return bool(turn_over) or missing >= 3
+
+
+def adoptable(ent: Any, rec: dict[str, Any]) -> bool:
+    """Whether the listing `ent` names a session the record has not yet adopted a transcript for."""
+    return bool(ent and ent.get("sessionId") and not rec.get("transcript"))
+
+
+def adopted_fields(session: str, transcript: str | None) -> dict[str, Any]:
+    """The record fields an adopted session sets: its id and transcript, and its `log` when it has a transcript."""
+    return {"session": session, "transcript": transcript, **({"log": transcript} if transcript else {})}
+
+
+def timed_out(elapsed: float, wall: float) -> str | None:
+    """The verdict of a session that ran past its wall time (`wall` s), else None."""
+    return f"TIMED OUT after {int(wall // 60)} min (maximum wall time)" if elapsed > wall else None

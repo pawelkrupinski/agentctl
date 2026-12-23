@@ -2,6 +2,8 @@
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
 import os
+from contextlib import suppress
+from itertools import islice
 from typing import Any
 from agentctl.escalationtable import re
 from agentctl.govpool import json
@@ -23,6 +25,9 @@ from agentctl.procs import ps_rows
 LANDER_TRANSCRIPT_WINDOW = 600   # s: a transcript written this recently that ran `agentctl land` is the lander's
 
 
+TRANSCRIPT_CWD_LINES = 51  # the first lines of a transcript that may say where its session ran
+
+
 LAND_CALL = re.compile(r"agentctl land(?![ \t]+(status|hold|release|cancel|--help)\b)(?=[\s;&|)'\"]|$)")
 
 
@@ -35,7 +40,13 @@ def _tail_lines(path: str, size: int = 256 * 1024) -> list[dict[str, Any]]:
             data = f.read().decode(errors="replace")
     except OSError:
         return []
-    lines = data.splitlines()[1:] if n > size else data.splitlines()
+    return json_entries(data, n > size)
+
+
+def json_entries(data: str, cut: bool) -> list[dict[str, Any]]:
+    """The JSON entries of the transcript text `data`, one per line, a line that is not JSON skipped; `cut`: the text
+    starts mid-line, so its first line is dropped."""
+    lines = data.splitlines()[1:] if cut else data.splitlines()
     out: list[dict[str, Any]] = []
     for line in lines:
         try:
@@ -71,7 +82,12 @@ def _tool_command(block: Any) -> str | None:
 def land_calls(path: str) -> list[tuple[str, str]]:
     """[(timestamp, command)] of the Bash calls in a transcript's tail that run `agentctl land` (not land status etc.):
     a call, never a mention -- a subagent that only read about land is no lander (2026-11-17)."""
-    return [(str(d.get("timestamp") or ""), cmd) for d in _tail_lines(path) for cmd in _bash_commands(d) if LAND_CALL.search(cmd)]
+    return land_calls_in(_tail_lines(path))
+
+
+def land_calls_in(entries: list[dict[str, Any]]) -> list[tuple[str, str]]:
+    """[(timestamp, command)] of the Bash calls in transcript `entries` that run `agentctl land`."""
+    return [(str(d.get("timestamp") or ""), cmd) for d in entries for cmd in _bash_commands(d) if LAND_CALL.search(cmd)]
 
 
 def shell_args_text(args: str) -> str:
@@ -104,20 +120,30 @@ def _land_tier(cmd: str, ancestry: Any, wt: str | None, worktree: str | None) ->
     return 1 if wt and (wt in cmd or (worktree or "") in cmd) else 0
 
 
-def _land_keys(paths: Any, t: float, ancestry: Any, worktree: str | None) -> Any:
+def _land_keys(paths: Any, t: float, ancestry: Any, wt: str | None, worktree: str | None) -> Any:
     """((tier, timestamp, mtime), transcript) of every land call in the transcripts written in the last
-    LANDER_TRANSCRIPT_WINDOW s."""
-    wt = os.path.realpath(worktree) if worktree else None
+    LANDER_TRANSCRIPT_WINDOW s (`wt`: the land's worktree, resolved)."""
     for p in paths:
-        if t - mtime(p) > LANDER_TRANSCRIPT_WINDOW:
-            continue
-        for at, cmd in land_calls(p):
-            yield (_land_tier(cmd, ancestry, wt, worktree), at, mtime(p)), p
+        stamp = mtime(p)
+        if written_lately(t, stamp):
+            yield from _path_land_keys(p, stamp, ancestry, wt, worktree)
+
+
+def written_lately(t: float, stamp: float) -> bool:
+    """Whether a transcript last written at `stamp` is within LANDER_TRANSCRIPT_WINDOW s of t."""
+    return t - stamp <= LANDER_TRANSCRIPT_WINDOW
+
+
+def _path_land_keys(p: str, stamp: float, ancestry: Any, wt: str | None, worktree: str | None) -> Any:
+    """((tier, timestamp, mtime), transcript) of every land call in the transcript at p, last written at `stamp`."""
+    for at, cmd in land_calls(p):
+        yield (_land_tier(cmd, ancestry, wt, worktree), at, stamp), p
 
 
 def _newest_lander(paths: Any, t: float, ancestry: Any, worktree: str | None) -> str | None:
     """The transcript of the newest land call in the best tier (_land_tier); the first of equal ones."""
-    best = max(_land_keys(paths, t, ancestry, worktree), key=lambda key_path: key_path[0], default=None)
+    wt = os.path.realpath(worktree) if worktree else None
+    best = max(_land_keys(paths, t, ancestry, wt, worktree), key=lambda key_path: key_path[0], default=None)
     return best[1] if best else None
 
 
@@ -150,29 +176,39 @@ def lander_transcript(sid: str | None, now_: float | None = None, worktree: str 
     subs = glob.glob(os.path.join(root, "*", sid, "subagents", "agent-*.jsonl"))
     if ancestry is None:
         ancestry = _process_ancestry_of_claude()
-    pick = _newest_lander(subs + main, t, ancestry, worktree) or (main[0] if main else None)
+    return chosen_transcript(_newest_lander(subs + main, t, ancestry, worktree), main)
+
+
+def chosen_transcript(newest: str | None, main: list[str]) -> tuple[str | None, str | None]:
+    """(transcript path, subagent id): the transcript of the newest land call, else the session's own (`main`, its first
+    match); the subagent id when the pick is a subagent's (<sid>/subagents/agent-<id>.jsonl), else None."""
+    pick = newest or (main[0] if main else None)
     if not pick:
         return None, None
-    base = os.path.basename(pick)
-    agent = base[len("agent-"):-len(".jsonl")] if os.sep + "subagents" + os.sep in pick else None
+    agent = os.path.basename(pick)[len("agent-"):-len(".jsonl")] if os.sep + "subagents" + os.sep in pick else None
     return pick, agent
 
 
 def transcript_cwd(path: str) -> str | None:
     """The cwd a transcript's session ran in (its first entry that says), or None."""
+    lines: list[str] = []
     try:
-        with open(path, errors="replace") as f:
-            for i, line in enumerate(f):
-                if i > 50:
-                    break
-                try:
-                    cwd = json.loads(line).get("cwd")
-                except (ValueError, AttributeError):
-                    continue
-                if cwd:
-                    return cwd
-    except (FileNotFoundError, TypeError):
-        pass
+        with suppress(FileNotFoundError, TypeError):
+            with open(path, errors="replace") as f:
+                lines = list(islice(f, TRANSCRIPT_CWD_LINES))
     except OSError as e:
         note_failure("transcript unreadable", e)
+    return first_cwd(lines)
+
+
+def first_cwd(lines: list[str]) -> str | None:
+    """The first non-empty `cwd` among the JSON lines of a transcript, None when none says (a line that is not a JSON
+    object is skipped)."""
+    for line in lines:
+        try:
+            cwd = json.loads(line).get("cwd")
+        except (ValueError, AttributeError):
+            continue
+        if cwd:
+            return cwd
     return None
