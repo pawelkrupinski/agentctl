@@ -2,4 +2,4 @@
 artifact records it, so a page reading one knows which release measured it."""
 from __future__ import annotations
 
-VERSION = "0.37.4"
+VERSION = "0.38.0"

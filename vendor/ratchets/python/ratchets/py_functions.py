@@ -79,13 +79,10 @@ def cognitive(node: ast.AST, parent: Optional[ast.AST] = None, nesting: int = 0)
     total = 0
     for child in own_children(node):
         add, deepens = increment(child, node, nesting)
-        inner = nesting if is_elif_child(child, node) else nesting + (1 if deepens else 0)
+        is_elif_branch = isinstance(child, ast.If) and is_elif(child, node)
+        inner = nesting if is_elif_branch else nesting + (1 if deepens else 0)
         total += add + cognitive(child, node, inner)
     return total
-
-
-def is_elif_child(child: ast.AST, node: ast.AST) -> bool:
-    return isinstance(child, ast.If) and is_elif(child, node)
 
 
 def inner_defs(node: ast.AST) -> int:

@@ -102,10 +102,6 @@ def explain(m: Misplaced) -> str:
             " Co-Authored-By, no blank line between); git does not read it as a trailer")
 
 
-def message_of(sha: str, repo: tool_git.GitRepo) -> str:
-    return repo.message(sha)
-
-
 def misplaced_notes(rng: str, key: str, path: Optional[str], repo: tool_git.GitRepo) -> List[str]:
     """`<sha9>: found ...` for every `key:` line of a commit of `rng` (changing `path`, when given) that git does not
     read as a trailer: why a ratchet refusing for want of `key` saw none."""
