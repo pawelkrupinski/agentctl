@@ -174,8 +174,9 @@ class WorktreeGuard:
     def __exit__(self, *exc: object) -> Literal[False]:
         try:
             self.abort_left_in_progress()
-            if left_detached(self.branch, current_branch(self.repo)):
-                self.checkout_when_settled()
+            lost = lost_branch(self.branch, current_branch(self.repo))
+            if lost:
+                self.checkout_when_settled(lost)
         except Exception as e:  # a guard never hides the exit it guards
             print_error(f"agentctl: could not put {self.repo} back ({str(e)[:160]})")
         return False
@@ -192,12 +193,12 @@ class WorktreeGuard:
             git(self.repo, "am", "--abort", check=False)
         print_error(f"agentctl: aborted the {op} it left in progress in {self.repo}")
 
-    def checkout_when_settled(self) -> None:
-        """Check the branch out again, unless an operation is still in progress (its abort failed)."""
+    def checkout_when_settled(self, branch: str) -> None:
+        """Check `branch` out again, unless an operation is still in progress (its abort failed)."""
         if not git_in_progress(self.repo):
-            git(self.repo, "checkout", "-q", self.branch, check=False)
+            git(self.repo, "checkout", "-q", branch, check=False)
 
 
-def left_detached(before: str | None, now: str | None) -> bool:
-    """Whether a block that began on branch `before` left HEAD detached (`now` is no branch)."""
-    return bool(before) and now is None
+def lost_branch(before: str | None, now: str | None) -> str | None:
+    """The branch a block that began on `before` left for a detached HEAD (`now` is no branch), else None."""
+    return before if before and now is None else None

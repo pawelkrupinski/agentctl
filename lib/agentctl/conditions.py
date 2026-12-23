@@ -12,7 +12,7 @@ from agentctl.core import SHORT, git, host_role, print_error, remote
 from agentctl.repos import movies_repo_path
 from agentctl.gating import mark_gate_dirty
 from agentctl.cistate import ci_state_load
-from agentctl.ports import InboxSink, ItemStore
+from agentctl.ports import InboxSink, MetaItemStore
 import json
 import os
 import re
@@ -180,7 +180,7 @@ def condition_pending(st: Any, key: Any, grace: Any, t: Any) -> Any:
     return grace > 0 and _mark_sighting(st, key, grace, t)
 
 
-def _mark_sighting(st: ItemStore, key: str, grace: float, t: float) -> bool:
+def _mark_sighting(st: MetaItemStore, key: str, grace: float, t: float) -> bool:
     """Mark key's failure sighted at t in the store; whether it is still younger than grace. A mark that cannot be kept: not pending."""
     mk = f"condition_pending:{key}"
     try:

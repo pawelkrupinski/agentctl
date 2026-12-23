@@ -127,11 +127,12 @@ class WorktreeLifePureTest(unittest.TestCase):
         self.assertEqual(A.GIT_PATH_ARGS[:4], ("--git-path", "rebase-merge", "--git-path", "rebase-apply"))
         self.assertEqual(len(A.GIT_PATH_ARGS), 2 * len(A.GIT_IN_PROGRESS))
 
-    def test_left_detached_needs_a_branch_before_and_none_now(self):
-        self.assertTrue(A.left_detached("fix", None))
-        self.assertFalse(A.left_detached("fix", "fix"))
-        self.assertFalse(A.left_detached(None, None))
-        self.assertFalse(A.left_detached("", None))
+    def test_lost_branch_is_the_branch_before_when_none_is_checked_out_now(self):
+        self.assertEqual(A.lost_branch("fix", None), "fix")
+        self.assertIsNone(A.lost_branch("fix", "fix"))
+        self.assertIsNone(A.lost_branch("fix", "other"))
+        self.assertIsNone(A.lost_branch(None, None))
+        self.assertIsNone(A.lost_branch("", None))
 
     def test_retirable_is_a_linked_tree_without_commits_past_main(self):
         tree = A.TreeState("/r", "h", "b", "", False)
