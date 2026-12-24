@@ -182,7 +182,7 @@ class StepTest(unittest.TestCase):
         lines = disk_clean_lines(disk, LAPTOP, NOW, self.stamps, Stopwatch(0))
         self.assertEqual(disk.ran, [])
         self.assertTrue(any("skipped, the pass's" in x for x in lines))
-        self.assertIsNone(A.read_record(self.stamps))
+        self.assertEqual(A.read_record(self.stamps), {})
 
     def test_another_host_cleans_nothing_and_the_knob_turns_the_step_off(self):
         disk = InMemoryDisk([entry(f"{SESSIONS}/old", 9)], cleaner_frees={"brew": 1})

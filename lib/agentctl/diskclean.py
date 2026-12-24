@@ -122,6 +122,11 @@ def due_commands(rules: Sequence[CommandRule], last_run: dict[str, float], now: 
     return [r for r in rules if now - last_run.get(r.name, 0.0) >= r.every_hours * 3600]
 
 
+def stamped(stamps: dict[str, float], ran: Sequence[str], now: float) -> dict[str, float]:
+    """The cleaners' stamps after a pass: each that ran stamped `now`, the others as they were."""
+    return {**stamps, **{name: now for name in ran}}
+
+
 def age_rule_line(rule: AgeRule, deleted: Sequence[Entry], refused: int) -> str:
     """The upkeep's line for one age rule."""
     said = f"disk {rule.name}: {len(deleted)} entr{'y' if len(deleted) == 1 else 'ies'} older than {rule.max_age_days:g} days, " \

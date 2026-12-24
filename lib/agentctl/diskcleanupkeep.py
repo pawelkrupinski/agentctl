@@ -1,35 +1,19 @@
 # agentctl, part `diskcleanupkeep`: the upkeep's disk cleanup step: the host read once, the age rules applied, the due cleaners run within the pass's budget, their stamps kept, said in lines
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
-import os
-import sys
 from typing import Callable, Sequence
 from agentctl.clock import Stopwatch, stopwatch, wall_epoch
 from agentctl.diskclean import (COMMAND_TIMEOUT, DAY, AgeRule, CleanableDisk, CommandRule, Host, age_rule_line, age_rules,
-                                command_line, command_rules, due_commands, plan_age_rule)
-from agentctl.diskcleanfiles import DiskOnHost
-from agentctl.govknobs import knob_disk_clean, knob_disk_path
+                                command_line, command_rules, due_commands, plan_age_rule, stamped)
+from agentctl.diskcleanfiles import host_disk as host_disk, this_host  # host_disk: the upkeep's default disk, re-exported
+from agentctl.govknobs import knob_disk_clean
 from agentctl.paths import state_root
 from agentctl.procrunner import ProcessRunner
 from agentctl.statefile import read_record, write_json
-from agentctl.core import HOME
-from agentctl.storeknobs import knob_scratch
-from agentctl.testtmp import user_temp_dir
 
 DISK_CLEAN_BUDGET = 1500  # s one pass's cleaners may take in all: a cleaner is not started past it, and one started is bounded by what is left
 
 DiskFactory = Callable[[ProcessRunner], CleanableDisk]  # what the upkeep is handed to reach the disk: the real one, or a test's fake
-
-
-def host_disk(runner: ProcessRunner) -> CleanableDisk:
-    return DiskOnHost(runner, knob_disk_path() or HOME)
-
-
-def this_host() -> Host:
-    """This process's host facts, read once per pass; its own Claude scratchpad ($AGENTCTL_SCRATCH) is never deleted."""
-    scratch = knob_scratch()
-    keep = (os.path.dirname(os.path.normpath(scratch)),) if scratch else ()
-    return Host(sys.platform, HOME, os.getuid(), os.path.normpath(user_temp_dir()), keep)
 
 
 def clean_by_age(disk: CleanableDisk, rule: AgeRule, now: float, host: Host) -> str:
@@ -62,10 +46,9 @@ def run_cleaners(disk: CleanableDisk, due: Sequence[CommandRule], budget: Stopwa
 def disk_clean_lines(disk: CleanableDisk, host: Host, now: float, stamps_path: str, budget: Stopwatch) -> list[str]:
     """The step: every age rule of the host's table, then the cleaners due by their stamps (read once, written after)."""
     lines = [clean_by_age(disk, rule, now, host) for rule in age_rules(host)]
-    stamps: dict[str, float] = read_record(stamps_path) or {}
+    stamps: dict[str, float] = read_record(stamps_path, {})
     cleaner_lines, ran = run_cleaners(disk, due_commands(command_rules(host), stamps, now), budget)
-    if ran:
-        write_json(stamps_path, {**stamps, **{name: now for name in ran}})
+    write_json(stamps_path, stamped(stamps, ran, now))
     return lines + cleaner_lines
 
 

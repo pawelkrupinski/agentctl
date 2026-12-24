@@ -5,10 +5,15 @@ import os
 import shutil
 import stat
 import subprocess
+import sys
 from typing import Mapping, Sequence
-from agentctl.diskclean import NOT_FOUND, TIMED_OUT, CommandReply, Entry, is_child
+from agentctl.core import HOME
+from agentctl.diskclean import NOT_FOUND, TIMED_OUT, CommandReply, Entry, Host, is_child
+from agentctl.govknobs import knob_disk_path
 from agentctl.procrunner import ProcessRunner
 from agentctl.statefile import note_failure
+from agentctl.storeknobs import knob_scratch
+from agentctl.testtmp import user_temp_dir
 
 
 def _tree_facts(path: str, st: os.stat_result) -> tuple[int, float]:
@@ -95,3 +100,15 @@ class DiskOnHost:
         except subprocess.TimeoutExpired:
             return CommandReply(TIMED_OUT, "")
         return CommandReply(r.returncode, ((r.stderr or "") + (r.stdout or "")).strip()[-200:])
+
+
+def host_disk(runner: ProcessRunner) -> DiskOnHost:
+    """This host's disk, its free space read where the disk checks read it."""
+    return DiskOnHost(runner, knob_disk_path() or HOME)
+
+
+def this_host() -> Host:
+    """This process's host facts, read once per pass; its own Claude scratchpad ($AGENTCTL_SCRATCH) is never deleted."""
+    scratch = knob_scratch()
+    keep = (os.path.dirname(os.path.normpath(scratch)),) if scratch else ()
+    return Host(sys.platform, HOME, os.getuid(), os.path.normpath(user_temp_dir()), keep)
