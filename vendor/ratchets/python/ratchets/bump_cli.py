@@ -31,7 +31,7 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from typing import Callable, List, Mapping, Optional, Sequence, Tuple
 
-from ratchets import bump_paths, bump_plan, bump_table
+from ratchets import bump_paths, bump_plan, bump_run, bump_table
 from ratchets.bump_host import RunnerHost
 from ratchets.bump_plan import EXIT_STOPPED, EXIT_UNREAD
 from ratchets.bump_ports import Host
@@ -95,7 +95,8 @@ def owner_refusal(consumer: Consumer, caller: str) -> Optional[str]:
 
 
 def bump_all(host: Host, table: Table, requested: Optional[str], only: Sequence[str], land: bool, *, now: Callable[[], float],
-             say: Callable[[str], None], library_url: str, runs_root: str, owner: str = "", classes: Sequence[bump_paths.Rule] = ()) -> int:
+             say: Callable[[str], None], library_url: str, runs_root: str, owner: str = "", classes: Sequence[bump_paths.Rule] = (),
+             scratch_root: str = bump_run.SCRATCH_ROOT) -> int:
     """The whole command. `now` is read once, at the start: the run's folder name and every deadline."""
     started = now()
     try:
@@ -114,7 +115,8 @@ def bump_all(host: Host, table: Table, requested: Optional[str], only: Sequence[
         refused = owner_refusal(consumer, owner)
         if refused:
             return bump_plan.Row(consumer.name, "stopped", result=refused)
-        run = Run(tag, dict(commits), f"{runs_root}/{tag}-{int(started)}/{consumer.name}", library_url, started + consumer.timeout, land,
+        run = Run(tag, dict(commits), f"{runs_root}/{tag}-{int(started)}/{consumer.name}",
+                  f"{scratch_root}/{int(started)}-{table.consumers.index(consumer)}", library_url, started + consumer.timeout, land,
                   f"{runs_root}/locks", owner, tuple(classes))
         return Bump(host, consumer, run, now, say).go()
 

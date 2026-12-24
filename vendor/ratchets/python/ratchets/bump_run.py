@@ -15,6 +15,19 @@ from ratchets.bump_plan import COULD_NOT_TELL, Row, StepOutcome, fill_row, parit
 from ratchets.bump_ports import Host, Reply
 from ratchets.bump_table import Consumer
 
+# sun_path on macOS holds 104 bytes. sbt 2.1.3 binds its forked-test worker socket at
+# `<java.io.tmpdir>/.sbt-fork-ipc/fork-<random long>.sock` (WorkerExchange.newIpcSocketPath, used when XDG_RUNTIME_DIR is unset); a longer
+# path fails every forked testOnly with `java.net.SocketException: Unix domain path too long`.
+SOCKET_PATH_LIMIT = 104
+FORK_SOCKET_TAIL = "/.sbt-fork-ipc/fork-" + "0" * 20 + ".sock"  # a random long is at most 20 digits
+SCRATCH_ROOT = "/tmp/rb"  # short on purpose: a run's java.io.tmpdir is <SCRATCH_ROOT>/<epoch>-<consumer index>
+
+
+def fork_socket_length(scratch: str) -> int:
+    """Bytes of the longest forked-test socket path sbt binds under this java.io.tmpdir."""
+    return len((scratch + FORK_SOCKET_TAIL).encode())
+
+
 TIMED_OUT = 124  # tool_process's exit for a command ended by its bound
 SHORT = 60
 PIN_LIMIT, WORKTREE_LIMIT, COMMIT_LIMIT = 300, 600, 300
@@ -33,6 +46,7 @@ class Run:
     tag: str
     commits: Dict[str, str]
     folder: str
+    scratch: str  # the run's java.io.tmpdir and TMPDIR; short, see SOCKET_PATH_LIMIT
     library_url: str
     deadline: float
     land: bool
@@ -119,7 +133,7 @@ class Bump:
 
     def script(self, text: str, cwd: str, seconds: float) -> Reply:
         filled = fill_row(text, self.run.tag, self.run.folder, self.tree, self.consumer.expected)
-        return self.host.script(filled, cwd, seconds, f"{self.run.folder}/tmp")
+        return self.host.script(filled, cwd, seconds, self.run.scratch)
 
     def read_pin(self) -> "str | Row":
         reply = self.script(bump_plan.read_pin_command(self.consumer), self.consumer.repo, PIN_LIMIT)
@@ -129,7 +143,11 @@ class Bump:
     def start(self) -> Optional[Row]:
         """The run folder and the worktree; None when both are made."""
         name = self.consumer.name
-        made = self.host.make_folder(f"{self.run.folder}/tmp")
+        length = fork_socket_length(self.run.scratch)
+        if length > SOCKET_PATH_LIMIT:
+            return Row(name, "stopped", self.pin, result=f"scratch {self.run.scratch} would put sbt's fork socket at {length} bytes, over "
+                                                         f"{SOCKET_PATH_LIMIT} (Unix domain path too long)")
+        made = self.host.make_folder(self.run.scratch)
         if made.code != 0:
             return Row(name, "unread", self.pin, result=f"no run folder {self.run.folder}: {tail(made.text, 3)}")
         done = self.script(bump_plan.worktree_script(self.consumer, self.run.tag), self.consumer.repo, WORKTREE_LIMIT)

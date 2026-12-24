@@ -27,7 +27,7 @@ One row per fact, `<name><TAB><key><TAB><value>`; blank lines and `#` lines are 
                                   the caller says `--owner TEXT` (or RATCHETS_BUMP_OWNER=TEXT); no row, anyone may
 
 A command is run by `bash -c` in the worktree (the repository for `current`), `set -euo pipefail`, TMPDIR and the JVM's
-java.io.tmpdir in this run's folder."""
+java.io.tmpdir under a short /tmp root (bump_run.SCRATCH_ROOT: sbt's fork socket path must stay under 104 bytes)."""
 from __future__ import annotations
 
 from dataclasses import dataclass
