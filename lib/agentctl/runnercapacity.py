@@ -128,7 +128,11 @@ def lost_jobs_of(o_r: str, decided: dict[str, Any], name: str, kind: str, now: f
     """The jobs of a workflow's newest decided run that ended as `kind` (its cached signatures)."""
     if decided.get("conclusion") not in RED_CONCLUSIONS:
         return set()
-    return {s["job"] for s in run_sigs(o_r, decided, name, now) if s.get("kind") == kind}
+    return _jobs_of_kind(run_sigs(o_r, decided, name, now), kind)
+
+
+def _jobs_of_kind(sigs: Any, kind: str) -> set[str]:
+    return {s["job"] for s in sigs if s.get("kind") == kind}
 
 
 def capacity_pass(o_r: str, snap: dict[str, Any], now: float, *, runs: RunsReader, rerunner: JobRerunner, inbox: InboxSink) -> list[str]:

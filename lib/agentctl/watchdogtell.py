@@ -40,7 +40,16 @@ def new_episode(st: Dict[str, Any], wid: str, detail: str, t: float) -> bool:
 def tell_violation(st: Dict[str, Any], wid: str, detail: str, cond: object, heals: bool, t: float) -> None:
     """Notify invariant wid's violation as its condition opens -- not a self-healing one's (told once past its bound),
     not one whose red's fixer is at work (escalationtable.py RED-COVERED), and once per episode (new_episode)."""
-    if not cond and not heals and FIXER_AT_WORK not in detail and new_episode(st, wid, detail, t):
+    if _tellable(cond, heals, detail):
+        _tell_new_episode(st, wid, detail, t)
+
+
+def _tellable(cond: object, heals: bool, detail: str) -> bool:
+    return not cond and not heals and FIXER_AT_WORK not in detail
+
+
+def _tell_new_episode(st: Dict[str, Any], wid: str, detail: str, t: float) -> None:
+    if new_episode(st, wid, detail, t):
         notify(f"agentctl watchdog: {wid}", detail[:220])
 
 

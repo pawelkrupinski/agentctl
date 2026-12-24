@@ -349,8 +349,11 @@ def regen_owed(wt: str, base: str, moved: str, head: Optional[str]) -> List[str]
 
 def tracked(wt: str, globs: Sequence[str]) -> list[str]:
     """The tracked paths of wt's index matching globs."""
-    out = git(wt, "ls-files", "--", *globs, check=False).stdout.split()
-    return [p for p in out if any(fnmatch.fnmatch(p, g) for g in globs)]
+    return _matching_globs(git(wt, "ls-files", "--", *globs, check=False).stdout.split(), globs)
+
+
+def _matching_globs(paths: list[str], globs: Sequence[str]) -> list[str]:
+    return [p for p in paths if any(fnmatch.fnmatch(p, g) for g in globs)]
 
 
 def snapshots_both_changed(wt: str, commit: str, before: str) -> dict[str, dict[int, str]]:

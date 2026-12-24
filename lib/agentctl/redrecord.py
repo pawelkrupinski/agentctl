@@ -100,8 +100,11 @@ def red_key(workflow: str, job: str | None, line: str | None) -> str:
 
 def red_active_of(store: ItemStore, o_r: str) -> dict[str, dict[str, Any]]:
     """red_active, only o_r's reds: another watched repo's own, else the primary's (a red with no `repo`)."""
-    mine = o_r if red_is_other(o_r) else RED_PRIMARY
-    return {k: it for k, it in red_active(store).items() if red_repo_of(it["data"]) == mine}
+    return _of_repo(red_active(store), o_r if red_is_other(o_r) else RED_PRIMARY)
+
+
+def _of_repo(active: dict[str, dict[str, Any]], repo: str) -> dict[str, dict[str, Any]]:
+    return {k: it for k, it in active.items() if red_repo_of(it["data"]) == repo}
 
 
 def red_stored(store: ItemStore, red_id: str) -> Item:

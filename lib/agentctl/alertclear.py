@@ -52,7 +52,11 @@ def alert_red_named(d: dict[str, Any], verdict: str) -> bool:
 
 
 def alert_gate() -> list[Any]:
-    return ((read_record(state_path()) or {}).get("ci") or {}).get("gate") or []
+    return _gate_of(read_record(state_path()))
+
+
+def _gate_of(state: dict[str, Any] | None) -> list[Any]:
+    return ((state or {}).get("ci") or {}).get("gate") or []
 
 
 def alert_gate_decided_after(gate: list[dict[str, Any]], at: float) -> bool:

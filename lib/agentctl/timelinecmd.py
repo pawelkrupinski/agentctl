@@ -38,7 +38,10 @@ def item_trace(store: Any, typ: str, iid: str, now: float, pending: list[dict[st
 def traced(store: Any, hits: list[tuple[str, dict[str, Any]]], now: float) -> list[tuple[dict[str, Any], Any]]:
     """(item, its trace) of each hit that has events."""
     pending = undrained_rows()
-    shown = [(it, item_trace(store, typ, it["id"], now, pending)) for typ, it in hits]
+    return _with_trace([(it, item_trace(store, typ, it["id"], now, pending)) for typ, it in hits])
+
+
+def _with_trace(shown: list[tuple[dict[str, Any], Any]]) -> list[tuple[dict[str, Any], Any]]:
     return [(it, tr) for it, tr in shown if tr is not None]
 
 

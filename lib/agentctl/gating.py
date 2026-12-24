@@ -159,10 +159,14 @@ def _kept_names(o_r: str, files: Sequence[str], names: dict[str, str]) -> dict[s
         return names
 
 
+def _workflow_files(checks: Any) -> list[str]:
+    return [r["workflow"] for r in checks if r["kind"] == "workflow" and r["proven"] != "aggregate"]
+
+
 def gate_flows(o_r: str) -> list[tuple[str, str]]:
     """[(name, file)] of a gated repo's gate workflows: the registry's `workflow` rows, named as main names their files
     (gate_flow_names; the file itself when nothing names it)."""
-    files = [r["workflow"] for r in gating_checks(o_r) if r["kind"] == "workflow" and r["proven"] != "aggregate"]
+    files = _workflow_files(gating_checks(o_r))
     names = gate_flow_names(o_r, files)
     return [(names.get(f) or f, f) for f in files]
 

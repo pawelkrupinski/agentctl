@@ -36,7 +36,14 @@ def state_read() -> dict[str, Any]:
 def snapshot_gate_reds(ci: dict[str, Any] | None = None) -> list[dict[str, Any]]:
     """THE ONE READING of "the gate is red" from a CI snapshot (ci_state_refresh's; default the current state.json's
     `ci`): its gate rows whose newest decided run is red. A decided run is only ever success or red (gate_runs)."""
-    snapshot: dict[str, Any] = (state_read().get("ci") or {}) if ci is None else ci
+    return _red_rows(_ci_state() if ci is None else ci)
+
+
+def _ci_state() -> dict[str, Any]:
+    return state_read().get("ci") or {}
+
+
+def _red_rows(snapshot: dict[str, Any]) -> list[dict[str, Any]]:
     return [g for g in snapshot.get("gate") or [] if ((g.get("decided") or {}).get("conclusion") or "") in RED_CONCLUSIONS]
 
 
