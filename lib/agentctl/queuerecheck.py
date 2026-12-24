@@ -288,35 +288,25 @@ def _both_known(mine: Collection[str] | None, theirs: Collection[str] | None) ->
     return None if mine is None or theirs is None else set(mine) & set(theirs)
 
 
-def _no_plan_reason(modes: list[str]) -> str | None:
-    """Why the hook cannot say what its checks read (it answers no `--plan` or `--compile-plan`), or None."""
-    return None if "--plan" in modes and "--compile-plan" in modes else "the hook has no plan saying what its checks read"
-
-
-def _nothing_to_compare(landed_paths: list[str], change_paths: list[str]) -> bool:
-    """Whether either side changed no path."""
-    return not landed_paths or not change_paths
-
-
-def _first_overlap(reading: OverlapRead, modes: list[str]) -> str | None:
-    """Why the lint plan cannot be read, else the first mode's overlap in words, or None."""
-    return reading.read_plans() or next(filter(None, map(reading.overlap, modes)), None)
-
-
-def _overlap_in(hook: str | None, tree: str, modes: list[str], landed_paths: list[str], change_paths: list[str]) -> str | None:
-    """The overlap of what the two sides' checks read through the hook's plans, or None when there are no paths."""
-    if _nothing_to_compare(landed_paths, change_paths):
-        return None
-    return _first_overlap(OverlapRead(hook, tree, modes, change_paths, landed_paths), modes)
-
-
 def read_overlap(tree: str, landed_paths: list[str], change_paths: list[str]):
     """Why the change's checks must run again over what main changed meanwhile (landed_paths): a check both sides'
     paths select, in words -- or None when none is (its verdict is kept). MINIMAL RECHECKS, above; tree is checked out
     at the rebased tip."""
     hook = precheck_hook(tree)
     modes = hook_modes(hook)
-    return _no_plan_reason(modes) or _overlap_in(hook, tree, modes, landed_paths, change_paths)
+    if "--plan" not in modes or "--compile-plan" not in modes:
+        return "the hook has no plan saying what its checks read"
+    if not landed_paths or not change_paths:
+        return None
+    reading = OverlapRead(hook, tree, modes, change_paths, landed_paths)
+    unreadable = reading.read_plans()
+    if unreadable:
+        return unreadable
+    for mode in modes:
+        why = reading.overlap(mode)
+        if why:
+            return why
+    return None
 
 
 def patch_id_word(returncode: int, stdout: str) -> str | None:

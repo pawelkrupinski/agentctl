@@ -306,7 +306,11 @@ class OverlapScan:
 
     def run(self, entries: Any) -> Any:
         """The (older entry, shared files, conflicting files or None) the change waits for, or None."""
-        return next(filter(None, map(self.meet, self._candidates(entries))), None) or self.first
+        for o in self._candidates(entries):
+            found = self.meet(o)
+            if found:
+                return found
+        return self.first
 
     def _candidates(self, entries: Iterable[QueueEntry]) -> list[QueueEntry]:
         """The older entries (and those waiting for green) that may hold the change, oldest first."""

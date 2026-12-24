@@ -1,7 +1,6 @@
 # agentctl, part `checkpoll`: the remote check's poll of the forge: the run found, its jobs and progress, a ghost run, the verdict by jobs or by conclusion (remote_poll, remote_check_polled)
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
-import functools
 from typing import Any, Collection, Mapping, Sequence
 from agentctl.storeknobs import knob_remote_ghost
 from agentctl.core import print_error
@@ -18,30 +17,16 @@ from agentctl.dispatchrecords import save_dispatch
 REMOTE_LISTED_PAGES = 5  # pages of 100 of each status read before a ghost check says it cannot tell
 
 
-def _page_answer(o_r: str, status: str, rid: object, page: int) -> object:
-    """What one page of GitHub's listing of runs in this status says of rid: True it names it, False it does not and the
-    listing ends there, None it does not and more pages may."""
-    runs = workflow_runs_of(api(o_r, "GET", "actions/runs", {"status": status, "per_page": 100, "page": page}))
-    return _page_says(runs, rid)
-
-
-def _page_says(runs: Sequence[dict[str, Any]], rid: object) -> object:
-    """True when the page names run rid, False when it is the last page (under 100 runs), else None: read on."""
-    if names_run(runs, rid):
-        return True
-    return False if len(runs) < 100 else None
-
-
-def _answered(answer: object) -> bool:
-    """Whether a page's answer settles the listing (True or False)."""
-    return answer is not None
-
-
 def _status_lists(o_r: Any, status: Any, rid: Any) -> Any:
     """True: GitHub's listing of runs in this status names rid; False: it does not (paged to its end); None: more pages
     than REMOTE_LISTED_PAGES, so absent from what was read proves nothing (never a ghost)."""
-    answers = map(functools.partial(_page_answer, o_r, status, rid), range(1, REMOTE_LISTED_PAGES + 1))
-    return next(filter(_answered, answers), None)
+    for page in range(1, REMOTE_LISTED_PAGES + 1):
+        runs = workflow_runs_of(api(o_r, "GET", "actions/runs", {"status": status, "per_page": 100, "page": page}))
+        if names_run(runs, rid):
+            return True
+        if len(runs) < 100:
+            return False
+    return None
 
 
 # the statuses GitHub lists an undecided run under: a run waiting for a runner it has not assigned is `pending`, absent
@@ -67,21 +52,12 @@ def names_open_run(runs: Sequence[dict[str, Any]], rid: object) -> bool:
     return any(str(r.get("id")) == str(rid) and r.get("status") != "completed" for r in runs)
 
 
-def _status_may_list(o_r: str, rid: object, status: str) -> bool:
-    """Whether GitHub's listing of runs in this status may name rid (it does, or it could not be read to its end)."""
-    return _status_lists(o_r, status, rid) is not False
-
-
-def _undecided_listed(o_r: str, rid: object) -> bool:
-    """The newest page, or one of the status listings, may name run rid."""
-    return _newest_page_open(o_r, rid) or any(map(functools.partial(_status_may_list, o_r, rid), LISTED_UNDECIDED))
-
-
 def remote_run_listed(o_r: str, rid: object) -> bool:
     """GitHub's listings of undecided runs name run rid (what the runner scheduler reads: the status listings and the
     unfiltered newest page); True when they cannot be read (unsure: never a ghost)."""
     try:
-        return _undecided_listed(o_r, rid)
+        return _newest_page_open(o_r, rid) or any(_status_lists(o_r, status, rid) is not False
+                                                   for status in LISTED_UNDECIDED)
     except (Exception, SystemExit):
         return True
 
