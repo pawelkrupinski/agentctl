@@ -104,14 +104,19 @@ def _relink_worktree(repo: Any, old: Any, name: Any, main_sha: Any) -> Any:
     return tree
 
 
+def without_main(branches: list[str]) -> list[str]:
+    """The branches but `main` (the new clone has its own)."""
+    return [b for b in branches if b != "main"]
+
+
 def relink_worktrees(repo: str, broken: str) -> list[str]:
     """The broken clone's worktrees (the check and waiting trees) as worktrees of the new clone: their admin dirs made
     anew (the same paths: the clone's path did not change), HEAD on their branch when the new clone has it (carried
     over from the broken copy where readable), else detached at main, and their index rebuilt. Returns their paths."""
     main_sha = git(repo, "rev-parse", f"{remote()}/main").strip()
-    for b in git(broken, "for-each-ref", "--format=%(refname:short)", "refs/heads/", check=False).stdout.split():
-        if b != "main":
-            git(repo, "fetch", "--quiet", "--no-tags", broken, f"+refs/heads/{b}:refs/heads/{b}", check=False)
+    branches = git(broken, "for-each-ref", "--format=%(refname:short)", "refs/heads/", check=False).stdout.split()
+    for b in without_main(branches):
+        git(repo, "fetch", "--quiet", "--no-tags", broken, f"+refs/heads/{b}:refs/heads/{b}", check=False)
     trees = [_relink_worktree(repo, old, name, main_sha) for old, name in worktree_admins(broken)]
     return [t for t in trees if t]
 

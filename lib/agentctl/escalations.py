@@ -118,13 +118,14 @@ def moved_to(state: str, **fields: Any) -> Callable[[dict[str, Any]], dict[str, 
 def watch_fixers(store: Any, t: float, launcher: EscalationLauncher, conditions: dict[str, Any]) -> list[str]:
     """Every escalation lease: its condition closed -> CLEARED (the session stopped, the lease released); its session
     over, its wall time spent or its lease lapsed with the condition open -> a FAILED TRY; else renewed."""
-    acts = []
-    for row in store.list(LEASE_PREFIX):
-        seen = watched(row, t, launcher.host())
-        line = watch_one(store, t, launcher, conditions, row, *seen) if seen else None
-        if line:
-            acts.append(line)
-    return acts
+    lines = [_watch_row(store, t, launcher, conditions, row) for row in store.list(LEASE_PREFIX)]
+    return [line for line in lines if line]
+
+
+def _watch_row(store: Any, t: float, launcher: EscalationLauncher, conditions: dict[str, Any], row: dict[str, Any]) -> Optional[str]:
+    """What watching one escalation lease did (a line), None when this machine does not judge it or nothing happened."""
+    seen = watched(row, t, launcher.host())
+    return watch_one(store, t, launcher, conditions, row, *seen) if seen else None
 
 
 def watched(row: Optional[dict[str, Any]], t: float, host: str) -> Optional[tuple[dict[str, Any], bool]]:

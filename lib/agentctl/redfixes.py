@@ -2,7 +2,7 @@
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
 from contextlib import suppress
-from typing import Any
+from typing import Any, Iterable
 from agentctl.timefmt import parse_time
 from agentctl.core import attempt, git
 from agentctl.trailers import commit_trailer_values
@@ -117,8 +117,13 @@ def _patch_id_or_none(repo: str, sha: str) -> str | None:
 
 def _landed_times(repo: Any, entries: Any) -> Any:
     """{sha: commit time} of the landed entries' shas that carry no landed_at."""
-    times = {sha: _commit_time(repo, sha) for sha in (unstamped_shas(entries) if repo else [])}
+    times = {sha: _commit_time(repo, sha) for sha in shas_to_stamp(repo, entries)}
     return {sha: t for sha, t in times.items() if t is not None}
+
+
+def shas_to_stamp(repo: Any, entries: Any) -> list[str]:
+    """The landed entries' shas that carry no landed_at; none without a clone to read their times from."""
+    return unstamped_shas(entries) if repo else []
 
 
 def unstamped_shas(entries: list[dict[str, Any]]) -> list[str]:
@@ -191,11 +196,17 @@ def red_run_on_way(d: dict[str, Any], snap: Any, repo: Any, *, runs: Any) -> Any
     that run's head that reaches its failing job (fix_reaches_red) -- a fix landed with no Fixes-Red, which that run
     will prove or refute. None when there is none (or the clone cannot tell)."""
     own = d.get("last_run") or {}
-    for r in (candidate_runs(d, snap) if repo else []):
-        sha = _reaching_commit(repo, own["headSha"], r["headSha"], d, runs=runs)
-        if sha:
-            return r, sha
-    return None
+    return first_reached((r, _reaching_commit(repo, own["headSha"], r["headSha"], d, runs=runs)) for r in runs_to_search(d, snap, repo))
+
+
+def runs_to_search(d: dict[str, Any], snap: Any, repo: Any) -> list[dict[str, Any]]:
+    """The candidate runs of red d in snapshot snap; none without a clone to read their commits from."""
+    return candidate_runs(d, snap) if repo else []
+
+
+def first_reached(pairs: Iterable[tuple[dict[str, Any], Any]]) -> tuple[dict[str, Any], Any] | None:
+    """The first (run, sha) pair of `pairs` that holds a sha (the later pairs are never asked for), else None."""
+    return next(((r, sha) for r, sha in pairs if sha), None)
 
 
 def candidate_runs(d: dict[str, Any], snap: dict[str, Any] | None) -> list[dict[str, Any]]:

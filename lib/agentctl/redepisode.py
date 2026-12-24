@@ -121,11 +121,15 @@ class RedEpisode:
         return Episode(frozenset(self.failing(d["job"], d.get("line") or "")))
 
 
+def _snapshot_or_load(d: dict[str, Any], now: float, snap: Any) -> Any:
+    """The snapshot given, else the repo's CI state as saved."""
+    return ci_state_load(d.get("repo") or SHORT["movies"], now) if snap is None else snap
+
+
 def red_episode_names(d: dict[str, Any], now: float, snap: Any = None) -> set[str]:
     """The names (numbers and ids) of the gate runs, in the snapshot's red streak of red data d's workflow, failing as
     d does (RedEpisode.of_item, no forge read); empty for a red outside the gate or with no snapshot row."""
-    snap = ci_state_load(d.get("repo") or SHORT["movies"], now) if snap is None else snap
-    row = gate_row(d, snap)
+    row = gate_row(d, _snapshot_or_load(d, now, snap))
     if row is None:
         return set()
     return set(RedEpisode(d.get("repo") or SHORT["movies"], d["workflow"], row.get("runs"), now=now).of_item(d).names)

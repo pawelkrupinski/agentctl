@@ -51,12 +51,17 @@ def retire_file(o_r: str, sha: str, path: str, memo: dict[Any, Any], now: float)
     return _retire_get(("file", o_r, sha, path), None, read, memo, now)
 
 
+def is_not_found(e: Exception) -> bool:
+    """Whether gh's failure says the path does not exist (404)."""
+    return "404" in str(e) or "Not Found" in str(e)
+
+
 def _workflow_listing(o_r: Any, sha: Any) -> Any:
     """The workflow files' listing at sha ([] when the directory does not exist there)."""
     try:
         ls = gh_json(o_r, "api", f"repos/{o_r}/contents/.github/workflows?ref={sha}")
     except RuntimeError as e:
-        if "404" in str(e) or "Not Found" in str(e):
+        if is_not_found(e):
             return []
         raise
     return ls if isinstance(ls, list) else []

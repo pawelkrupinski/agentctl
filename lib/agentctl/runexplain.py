@@ -172,6 +172,11 @@ def job_report_lines(name: str, kind: str, why: str, jl: list[str], key_line: Op
     return lines + [f"      {l}" for l in jl] + [x for x in notes if x]
 
 
+def any_job_started(d: GhJson) -> bool:
+    """Whether a runner picked up any job of run d."""
+    return any(j.get("startedAt") for j in d.get("jobs") or [])
+
+
 def cancelled_jobs(jobs: Optional[list[GhJson]]) -> list[GhJson]:
     """The first MAX_JOB_LOG_FETCHES cancelled jobs of a run's job list."""
     return [j for j in jobs or [] if j.get("conclusion") == "cancelled"][:MAX_JOB_LOG_FETCHES]
@@ -298,12 +303,15 @@ class RunExplanation:
 
     def _hook_verdict(self, j: GhJson, jl: list[str], strong: bool) -> tuple[list[str], bool]:
         """A precommit-check job's hook verdict beats a passing subtest's tail."""
-        if self._reads_hook_log():
-            hl = hook_lines(self.o_r, self.rid, j, self.tail)
-            if hl:
-                self.fetched += 1
-                return hl, True
+        hl = self._hook_lines(j)
+        if hl:
+            self.fetched += 1
+            return hl, True
         return jl, strong
+
+    def _hook_lines(self, j: GhJson) -> list[str]:
+        """The hook's verdict lines of job j, none when this run is no precommit-check or the fetch cap is spent."""
+        return hook_lines(self.o_r, self.rid, j, self.tail) if self._reads_hook_log() else []
 
     def _skips_log_read(self, enough: bool) -> bool:
         """No log read when the lines at hand `enough`, or the fetch cap is spent."""
@@ -331,7 +339,10 @@ class RunExplanation:
         if self._skips_log_read(bool(jl) or setup):
             return jl
         self.fetched += 1
-        notes = job_annotations(self.o_r, j)
+        return self._runner_lost_notes(job_annotations(self.o_r, j))
+
+    def _runner_lost_notes(self, notes: list[str]) -> list[str]:
+        """`notes` as they stand, but -- the log unread -- only those saying the runner was lost."""
         return [n for n in notes if RUNNER_LOST_LOG.search(n)] if self.unread else notes
 
     def _classified(self, j: GhJson, jl: list[str], setup: bool) -> tuple[str, str, list[str]]:
@@ -377,12 +388,17 @@ class RunExplanation:
                 lines.append(f"      ({n}; read again next time)")
 
     def verdict(self, lines: list[str]) -> str:
-        if not self.kinds and self.d.get("status") not in (None, "completed"):  # undecided: running, or waiting for a
-            # runner slot
-            started = any(j.get("startedAt") for j in self.d.get("jobs") or [])
-            return (None if started else queue_full(self.o_r, self.num, runner_queue())) \
-                or f"undecided ({self.d.get('status')})"
+        if self._is_undecided():
+            return self._undecided_verdict()
         return self._decided(lines)
+
+    def _is_undecided(self) -> bool:
+        """No failed job read and the run still running, or waiting for a runner slot."""
+        return not self.kinds and self.d.get("status") not in (None, "completed")
+
+    def _undecided_verdict(self) -> str:
+        queued = None if any_job_started(self.d) else queue_full(self.o_r, self.num, runner_queue())
+        return queued or f"undecided ({self.d.get('status')})"
 
     def _decided(self, lines: list[str]) -> str:
         rerun = f"rerun: {tilde(GH_CLI)} run rerun {self.rid} --failed -R {self.o_r}"

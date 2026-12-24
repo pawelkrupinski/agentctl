@@ -142,11 +142,18 @@ def laptop_role_speaks(store: LeaseRows, role: str | None):
     row = store.get(LAPTOP_ROLE_LEASE)
     if not row:  # no role ever held (a fresh store, one machine, tests): nothing to refuse
         return None
+    held_by = f"{laptop_role_line(row).split(';')[0]}, and this client is"
+    return role_refusal(row, role, store.clock(), held_by)
+
+
+def role_refusal(row: dict[str, Any], role: str | None, now: float, held_by: str) -> str | None:
+    """Why a client naming `role` does not speak for the laptop whose role lease is `row` at time `now`, led by `held_by`
+    (who holds the role); None when it does (it holds the role, or the lease is free or lapsed)."""
     if role is None:
-        return f"{laptop_role_line(row).split(';')[0]}, and this client is an agentctl from before the laptop role"
-    if not row.get("holder") or float(row.get("expires_at") or 0) <= store.clock() or row["holder"] == role:
+        return f"{held_by} an agentctl from before the laptop role"
+    if not row.get("holder") or float(row.get("expires_at") or 0) <= now or row["holder"] == role:
         return None
-    return f"{laptop_role_line(row).split(';')[0]}, and this client is {role}"
+    return f"{held_by} {role}"
 
 
 def _call_holder(store: LeaseRows, method: str, body: dict[str, Any]):
