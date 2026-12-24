@@ -359,13 +359,6 @@ mixed	lib/agentctl/outsideflows.py:outside_gate	2026-12-23	IO loop, no pure core
 mixed	lib/agentctl/outsideflows.py:main_scheduled_flows	2026-12-23	leaf read: maps the workflows on origin/main that a cron or the external scheduler runs to their files	3
 mixed	lib/agentctl/outsideflows.py:_outside_runs	2026-12-23	IO loop, no pure core: groups main's newest 200 runs by workflow and reads the first pages of any workflow file's own runs missing	6
 mixed	lib/agentctl/outboxflush.py:outbox_pending	2026-12-23	leaf read: reads each outbox file as a record oldest first and leaves out one that reads as nothing	3
-mixed	lib/agentctl/orphanwork.py:holder_work	2026-12-23	lazy reads: answers whether a live lease's holder is at work, judged elsewhere, by the cached owner work or the fixer's wrapper and session, each only when needed	6
-mixed	lib/agentctl/orphanwork.py:fixer_work	2026-12-23	read, guard, effect chain: answers whether a dispatched fixer's lease is held by work: wrapper alive, session not ended, from the lease meta and bg listing	4
-mixed	lib/agentctl/orphanwork.py:_wrapper_verdict	2026-12-23	read, guard, effect chain: answers at work or why when the owner record shows the wrapper gone or never the lease's own, None while it lives	4
-mixed	lib/agentctl/orphanwork.py:_wrapper_gone	2026-12-23	read, guard, effect chain: answers why a dispatched fixer's wrapper is gone, its pid dead and its last words, or None	3
-mixed	lib/agentctl/orphanwork.py:_session_verdict	2026-12-23	read, guard, effect chain: answers at work or why when the background session is unreadable or over while the wrapper still holds the turn	5
-mixed	lib/agentctl/orphanwork.py:_session_ended	2026-12-23	read, guard, effect chain: answers why a dispatched fixer's bg session is over: gone or its turn ended with no progress past the orphan grace	4
-mixed	lib/agentctl/orphanwork.py:_judged_elsewhere	2026-12-23	leaf probe: answers why a laptop lease's holder is not this machine's to judge: its host or its worktree is not here	7
 mixed	lib/agentctl/orphantree.py:candidate_tree	2026-12-23	leaf probe: answers whether a worktree entry is somebody's work: not bare, not the repo itself, not agentctl's own or a tool's check tree	7
 mixed	lib/agentctl/orphansweep.py:sweep_gone_branch	2026-12-23	read, guard, effect chain: says what happens to a branch whose owner is gone, deleting a measure branch on the remote and logging the deletion	4
 mixed	lib/agentctl/orphansweep.py:orphan_branches	2026-12-23	IO loop, no pure core: walks the remote tracked branches whose owner is gone or whose runs finished and passes each to the sweep, collecting lines	7
