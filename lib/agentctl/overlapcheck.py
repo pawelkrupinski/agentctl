@@ -1,8 +1,8 @@
 # agentctl, part `overlapcheck`: overlapping changes are checked as one: which queued changes share files or conflict, the hold and the author's CONFLICTS notice
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
-from typing import Any, Callable, Optional
-from agentctl.ports import ItemStore, QueueEntry
+from typing import Any, Callable, Iterable, Optional, TypeGuard
+from agentctl.ports import Item, ItemStore, QueueEntry
 from agentctl.statemachines import StaleVersion, machine_state
 from agentctl.holdgraph import HOLDER_IN_FLIGHT, as_own, dependency_between
 from agentctl.core import git, remote
@@ -308,11 +308,11 @@ class OverlapScan:
         """The (older entry, shared files, conflicting files or None) the change waits for, or None."""
         return next(filter(None, map(self.meet, self._candidates(entries))), None) or self.first
 
-    def _candidates(self, entries: Any) -> list[Any]:
+    def _candidates(self, entries: Iterable[QueueEntry]) -> list[QueueEntry]:
         """The older entries (and those waiting for green) that may hold the change, oldest first."""
         return [o for o in sorted(self._with_waiting(entries), key=lambda x: x["seq"]) if overlap_candidate(o, self.e, self.stacks)]
 
-    def _with_waiting(self, entries: Any) -> list[Any]:
+    def _with_waiting(self, entries: Iterable[QueueEntry]) -> list[QueueEntry]:
         """The entries and those waiting for green."""
         ids = {x["id"] for x in entries}
         return list(entries) + [w for w in ChangeRecords(self.st, self.d).waiting() if w["id"] not in ids]
@@ -327,11 +327,11 @@ class OverlapScan:
             return self._ordered_only(o, theirs)
         return self._meet_shared(o, shared, conflict, resolvable)
 
-    def _ordered_only(self, o: Any, theirs: Any) -> None:
+    def _ordered_only(self, o: QueueEntry, theirs: QueueEntry) -> None:
         """Entry o shares no file with the change: only the order of its generated files may hold it."""
         self.note_ordered(o, theirs)
 
-    def _meet_shared(self, o: Any, shared: list[str], conflict: Any, resolvable: list[str]) -> Any:
+    def _meet_shared(self, o: QueueEntry, shared: list[str], conflict: list[str] | None, resolvable: list[str]) -> "OverlapHold | None":
         """The hold when entry o shares files and cannot be assembled with the change, else None."""
         if conflict is None and self._together_with(o):
             return None  # the next batch checks them as one (its assembly resolves the `resolvable`)
@@ -341,11 +341,11 @@ class OverlapScan:
         self._note_holding(o, shared)
         return None
 
-    def _together_with(self, o: Any) -> bool:
+    def _together_with(self, o: QueueEntry) -> bool:
         """Whether entry o is a member of the batch being selected or is batched with the change."""
         return o["id"] in self.members or self.batched_together(o)
 
-    def _note_holding(self, o: Any, shared: list[str]) -> None:
+    def _note_holding(self, o: QueueEntry, shared: list[str]) -> None:
         """Entry o merely holds the change (A WAITING CHANGE HOLDS NOTHING it assembles with: they meet in the batch)."""
         if o.get("status") != "waiting":
             self.first = self.first or (o, shared, None)
@@ -402,12 +402,12 @@ def conflict_text(e: Any, o: Any, conflict: Any, waits: bool, hunks: Any) -> str
                "`~/bin/agentctl land`" if o.get("branch") and e.get("worktree") else ""))
 
 
-def _item_open(it: Any) -> bool:
+def _item_open(it: Item | None) -> TypeGuard[Item]:
     """Whether the change's item exists and is not in a terminal state."""
     return bool(it) and not machine_state("change", it["state"]).terminal
 
 
-def _transition_told(st: Any, e: Any, it: Any, text: str) -> bool:
+def _transition_told(st: ItemStore, e: QueueEntry, it: Item, text: str) -> bool:
     """Records the telling as an event on the item; False when the item moved meanwhile."""
     try:
         st.transition("change", e["id"], it["state"], it["version"],
@@ -417,13 +417,13 @@ def _transition_told(st: Any, e: Any, it: Any, text: str) -> bool:
     return True
 
 
-def _told_on_item(st: Any, e: Any, text: str) -> bool:
+def _told_on_item(st: ItemStore, e: QueueEntry, text: str) -> bool:
     """Tells the change's item the conflict (a terminal or missing item needs no telling); False when the item moved meanwhile."""
     it = st.item("change", e["id"])
     return _transition_told(st, e, it, text) if _item_open(it) else True
 
 
-def _hunks_of(repo: Any, o: Any, e: Any, conflict: Any) -> list[str]:
+def _hunks_of(repo: str | None, o: QueueEntry, e: QueueEntry, conflict: list[str]) -> list[str]:
     """The conflicting hunks of the pair, when there is a repo to read them in."""
     return conflict_hunks(repo, o, e, conflict) if repo else []
 

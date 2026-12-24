@@ -444,7 +444,7 @@ def snapshots_both_changed(wt: str, commit: str, before: str) -> dict[str, dict[
     return _staged_only({f: both_sides_stages(wt, commit, before, f) for f in mine if _is_snapshot(wt, f, reg)})
 
 
-def _stage_reads(wt: Any, commit: str, before: str, f: str) -> dict[int, Any]:
+def _stage_reads(wt: str, commit: str, before: str, f: str) -> dict[int, Any]:
     """`git show` of file f at the commit's parent (1), the tree before the pick (2) and the commit (3)."""
     return {n: git(wt, "show", f"{ref}:{f}", check=False) for n, ref in ((1, f"{commit}^"), (2, before), (3, commit))}
 

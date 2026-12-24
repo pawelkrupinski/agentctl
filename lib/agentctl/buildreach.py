@@ -22,13 +22,13 @@ from agentctl.queue import SELECTION_PATHS
 BUILD_SHARED_DIRS = ("test", "data", "conf")
 
 
-def _in_build(p: Any, dirs: Any) -> Any:
+def _in_build(p: str, dirs: set[str]) -> bool:
     """Whether path p is the build's, or compiled by it: a root file but Markdown, a project directory's, a source."""
     return bool(("/" not in p and not p.endswith(".md")) or p.split("/", 1)[0] in dirs or p.split("/")[1:2] == ["src"]
                 or p.endswith((".scala", ".java")))
 
 
-def _build_files(tree: Any, tip: Any) -> Any:
+def _build_files(tree: str, tip: str) -> list[str]:
     """The files at tip the sbt build reads: project/ (but target directories) and the root .sbt files."""
     return build_file_names(git(tree, "ls-tree", "-r", "--name-only", tip, "--", "project", check=False).stdout,
                             git(tree, "ls-tree", "--name-only", tip, check=False).stdout)
@@ -76,12 +76,12 @@ def _outside_main_sources(paths: list[str]) -> list[str]:
     return [p for p in paths if "/src/main/" not in p]
 
 
-def _view_move(tree: str, tip: str, full_tip: str | None, change_paths: list[str], new: Any) -> Any:
+def _view_move(tree: str, tip: str, full_tip: str | None, change_paths: list[str], new: dict[str, list[str]] | None) -> str | None:
     """How the build's view moves for the change, or None when the change is out of the build's reach."""
     return None if out_of_build_reach(tree, tip, change_paths) else build_view_change(tree, full_tip, tip, change_paths, new)
 
 
-def _build_view_moves(tree: Any, tip: Any, full_tip: Any, change_paths: Any, builds: Any, new: Any) -> Any:
+def _build_view_moves(tree: str, tip: str, full_tip: str | None, change_paths: list[str], builds: list[str], new: dict[str, list[str]] | None) -> str | None:
     """How the build file's change moves the check the change passed, when its selection does not: a script, workflow or
     test reading the build file by name (production code names it in comments only), else the build's view moving -- unless
     the change is out of the build's reach."""
@@ -93,28 +93,28 @@ def _view_paths(build: list[str]) -> list[str]:
     return [p for p in build if BUILD_VIEW_PATHS.match(p)]
 
 
-def _selection_if(tree: str, tip: str, change_paths: list[str], builds: list[str]) -> Any:
+def _selection_if(tree: str, tip: str, change_paths: list[str], builds: list[str]) -> dict[str, list[str]] | None:
     """The change's selection at tip when a build view file moved, else None."""
     return selection_at(tree, tip, tip, change_paths) if builds else None
 
 
-def _view_moves_if(tree: str, tip: str, full_tip: str | None, change_paths: list[str], builds: list[str], new: Any) -> Any:
+def _view_moves_if(tree: str, tip: str, full_tip: str | None, change_paths: list[str], builds: list[str], new: dict[str, list[str]] | None) -> str | None:
     """How the build view files' change moves the check, when some changed; else None."""
     return _build_view_moves(tree, tip, full_tip, change_paths, builds, new) if builds else None
 
 
-def _build_moves(tree: str, tip: str, full_tip: str | None, change_paths: list[str], builds: list[str], new: Any) -> Any:
+def _build_moves(tree: str, tip: str, full_tip: str | None, change_paths: list[str], builds: list[str], new: dict[str, list[str]] | None) -> str | None:
     """What the build files' change moves: the selection's change, else the build view's."""
     return selection_change(tree, full_tip, tip, change_paths, new=new) \
         or _view_moves_if(tree, tip, full_tip, change_paths, builds, new)
 
 
-def _because_they_change(files: list[str], moves: Any) -> str | None:
+def _because_they_change(files: list[str], moves: str | None) -> str | None:
     """`they change <first file>, and <moves>` when moves is something, else None."""
     return f"they change {files[0]}, and {moves}" if moves else None
 
 
-def build_file_reason(tree: Any, tip: Any, full_tip: Any, change_paths: Any, build: Any) -> str | None:
+def build_file_reason(tree: str, tip: str, full_tip: str | None, change_paths: list[str], build: list[str]) -> str | None:
     """Why the build files main changed (`build`) force the change to be checked fully again -- they move what the change's
     paths select, or what the build file's view of them is -- or None."""
     builds = _view_paths(build)

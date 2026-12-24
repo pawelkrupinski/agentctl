@@ -325,7 +325,7 @@ queuepushstep	31
 queuepushtree	2
 queuequeuedhold	22
 queuerebase	7
-queuerecheck	34
+queuerecheck	16
 queueslots	6
 queuestall	3
 queuesubmit	5
