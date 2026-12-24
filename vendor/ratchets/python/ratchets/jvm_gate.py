@@ -27,6 +27,7 @@ from ratchets import gate_run
 from ratchets import overlap
 from ratchets import tool_git
 from ratchets.checkout import Checkout
+from ratchets import table_text
 
 NOT_KINDS = ("limit", "scanned")
 LIMIT_ROWS = {"ce": "new-package-ce"}  # a kind held to a `limit` row of another name (results.py's table: the coupling measure's)
@@ -48,7 +49,7 @@ def header(title: str, rows_setting: str) -> str:
 
 def kinds_of(text: str) -> Tuple[str, ...]:
     """Every kind the measure holds, a row or only a limit: the limits and the scanned counts are no kind, and no trailer admits a rise of one."""
-    cells = [line.split("\t") for line in text.splitlines() if line.strip() and not line.startswith("#")]
+    cells = table_text.data_cells(text)
     found = {row[1] if row[0] == "limit" and len(row) > 1 else row[0] for row in cells}
     return tuple(sorted(found.difference(NOT_KINDS)))
 

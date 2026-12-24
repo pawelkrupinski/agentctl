@@ -6,10 +6,12 @@ rows), whose rows the ratchet leaves to that table while the family stays within
 from __future__ import annotations
 
 import sys
-from typing import Callable, Dict, List, NamedTuple, Sequence, Tuple, Type
+from typing import Any, Callable, Dict, List, NamedTuple, Optional, Sequence, Tuple, Type
 
 from ratchets import families
 from ratchets.families import COMPONENTS, KINDS, Health, Limits, TypeDef, limits_of
+from ratchets.seams.tool_files import Files
+from ratchets.table_text import data_cells
 
 __all__ = ["COMPONENTS", "KINDS", "Health", "Limits", "limits_of"]  # what a quality report reads beside the rows
 
@@ -55,14 +57,17 @@ def contributors(h: Health) -> List[Tuple[TypeDef, int]]:
 
 
 def why_clones(h: Health) -> str:
-    largest = sorted(h.clones, key=lambda c: (-len(c.members), -c.tokens))[:2]
-    return f"{len(h.clones)} clones holding logic among {h.judged} judged members (" + \
-        ", ".join(f"{c.tokens} tokens x{len(c.members)}" for c in largest) + ")"
+    return _headline(f"{len(h.clones)} clones holding logic among {h.judged} judged members",
+                     lambda c: f"{c.tokens} tokens x{len(c.members)}", sorted(h.clones, key=lambda c: (-len(c.members), -c.tokens))[:2])
 
 
 def why_concepts(h: Health) -> str:
-    names = sorted(h.concepts, key=lambda c: (-len(c.members), c.name))[:4]
-    return f"{len(h.concepts)} helpers repeated across members (" + ", ".join(f"{c.name} x{len(c.members)}" for c in names) + ")"
+    return _headline(f"{len(h.concepts)} helpers repeated across members",
+                     lambda c: f"{c.name} x{len(c.members)}", sorted(h.concepts, key=lambda c: (-len(c.members), c.name))[:4])
+
+
+def _headline(count: str, show: Callable[[Any], str], largest: Sequence[Any]) -> str:
+    return f"{count} (" + ", ".join(show(item) for item in largest) + ")"
 
 
 def why_bypass(h: Health) -> str:
@@ -201,7 +206,7 @@ def language_of(key: str) -> str:
 def excepted(table_text: str) -> Dict[str, float]:
     """The roots the consumer's family-exceptions table keeps, each with its limit (its score when kept); the rows' dates, whys and
     trailers are the table's own check's."""
-    rows = [line.split("\t") for line in table_text.splitlines() if line.strip() and not line.startswith("#")]
+    rows = data_cells(table_text)
     return {cells[1]: float(cells[4]) for cells in rows if len(cells) >= 5 and cells[0] == "family" and is_number(cells[4])}
 
 
@@ -247,6 +252,13 @@ def summary(healths: Sequence[Health], top: int, language: str) -> List[str]:
     head = f"{language} families: {len(healths)} families, {len(ranked)} measured, {len(families.past(healths, limits))} past {limits.score}"
     return [head] + [f"{h.family.root.id}  score {h.score()}  members {h.members} (judged {h.judged}, production {h.production}, "
                      f"scenario {h.scenario})  " + " ".join(f"{k[7:]} {n}" for k, n in h.components()) for h in ranked[:top]]
+
+
+def emit(healths: Sequence[Health], files: Files, rows_path: Optional[str], top: int, language: str) -> None:
+    """A run's output: the ratchet's rows written to `rows_path` when one was asked for, then the summary printed."""
+    if rows_path:
+        files.write_text(rows_path, text_of(rows(healths, Limits())))
+    print("\n".join(summary(healths, top, language)))
 
 
 def guarded(tool: str, measure: Callable[[], int], errors: Tuple[Type[Exception], ...]) -> int:

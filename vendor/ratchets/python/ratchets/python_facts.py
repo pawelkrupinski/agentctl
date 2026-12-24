@@ -11,6 +11,7 @@ from typing import Dict, FrozenSet, List, Optional, Set, Tuple
 
 from ratchets import optional_booleans
 from ratchets import thread_locals
+from ratchets import pure_calls
 from ratchets import python_choices
 from ratchets.model import DataType, DispatchHead, Function, Module, Name
 
@@ -114,7 +115,7 @@ def effects(tree: ast.AST, names: Dict[str, str]) -> Dict[str, int]:
 
 
 def effects_of(nodes: List[ast.AST], names: Dict[str, str]) -> Dict[str, int]:
-    called: Set[int] = {id(n.func) for n in nodes if isinstance(n, ast.Call)}
+    called: Set[int] = {id(n.func) for n in nodes if isinstance(n, ast.Call) and not pure_calls.pure(dotted(n.func, names) or "", n)}
     out: Dict[str, int] = {}
     for node in chain_tops(nodes):
         kind = effect_at(node, names, called)

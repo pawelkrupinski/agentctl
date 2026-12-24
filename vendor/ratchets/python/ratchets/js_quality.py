@@ -31,6 +31,7 @@ from ratchets import tool_git
 from ratchets.checkout import Checkout
 from ratchets.js_tools import Toolchain
 from ratchets.quality_languages import LanguageRow
+from ratchets import table_text
 
 TRAILERS: Dict[str, Tuple[str, ...]] = {
     "Complexity": ("cognitive", "cyclomatic", "inner-defs"),
@@ -77,7 +78,7 @@ class Production(NamedTuple):
 
 def area_rows(areas_text: str) -> List[List[str]]:
     """The cells of an areas file's rows (`#` lines and blank ones skipped)."""
-    return [line.split("\t") for line in areas_text.splitlines() if line.strip() and not line.startswith("#")]
+    return table_text.data_cells(areas_text)
 
 
 def is_scoped(areas_text: str) -> bool:
@@ -101,8 +102,7 @@ def is_directory_key(key: str) -> bool:
 
 def production_paths(areas_text: str) -> Tuple[str, ...]:
     """The path prefixes of an areas file's rows (`name<TAB>kind<TAB>path path ...`, `#` lines skipped), each as a directory."""
-    lines = [line.split("\t") for line in areas_text.splitlines() if line.strip() and not line.startswith("#")]
-    return tuple(p.rstrip("/") + "/" for parts in lines for p in parts[2].split())
+    return tuple(p.rstrip("/") + "/" for parts in table_text.data_cells(areas_text) for p in parts[2].split())
 
 
 def unadmitted_of(registry: config.Config) -> Tuple[str, ...]:

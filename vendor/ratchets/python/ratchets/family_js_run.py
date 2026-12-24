@@ -153,9 +153,7 @@ def measure(node: Node, args: argparse.Namespace, files: Files, git: Tracked, wh
 def run(args: argparse.Namespace, files: Files, git: Tracked, toolchain: js_tools.Toolchain) -> int:
     with files.scratch("family-js-") as where:
         healths = measure(Node(toolchain, files, files.base), args, files, git, where)
-    if args.rows:
-        files.write_text(args.rows, family_rows.text_of(family_rows.rows(healths, families.Limits())))
-    print("\n".join(family_rows.summary(healths, args.top, "js")))
+    family_rows.emit(healths, files, args.rows, args.top, "js")
     return 0
 
 

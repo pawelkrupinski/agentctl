@@ -297,11 +297,32 @@ def is_path_edit(statement: ast.stmt) -> bool:
     return False
 
 
+def is_entry_test(test: ast.expr) -> bool:
+    """`__name__ == "__main__"`."""
+    return (isinstance(test, ast.Compare) and isinstance(test.left, ast.Name) and test.left.id == "__name__"
+            and [type(op) for op in test.ops] == [ast.Eq]
+            and [c.value for c in test.comparators if isinstance(c, ast.Constant)] == ["__main__"])
+
+
+def is_bare_call(statement: ast.stmt) -> bool:
+    """A call statement holding no logic but slices (of `sys.argv`)."""
+    return (isinstance(statement, ast.Expr) and isinstance(statement.value, ast.Call)
+            and not any(isinstance(n, LOGIC) and not isinstance(n, ast.Subscript) for n in ast.walk(statement.value)))
+
+
+def is_entry_guard(statement: ast.stmt) -> bool:
+    """`if __name__ == "__main__":` over bare calls alone (`sys.exit(main(sys.argv[1:]))`, `main()`): the script's entry, the
+    same line in every script. Any other statement in it makes it logic."""
+    return (isinstance(statement, ast.If) and not statement.orelse and is_entry_test(statement.test)
+            and all(is_bare_call(inner) for inner in statement.body))
+
+
 def is_bootstrap(statement: ast.stmt) -> bool:
-    """A script's header, no logic: an import, a def or class (units of their own), a `sys.path` edit, the docstring."""
+    """A script's header, no logic: an import, a def or class (units of their own), a `sys.path` edit, the docstring, the entry
+    guard."""
     if isinstance(statement, (ast.Import, ast.ImportFrom, ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
         return True
-    return is_path_edit(statement) or is_docstring(statement)
+    return is_path_edit(statement) or is_docstring(statement) or is_entry_guard(statement)
 
 
 def located_constants(tree: ast.Module) -> Set[int]:

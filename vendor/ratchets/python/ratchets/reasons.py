@@ -6,6 +6,7 @@ measured when kept (limit_verdict; the ratchet engine's Spec.exceptions, baselin
 from __future__ import annotations
 
 import re
+from ratchets import table_text
 from typing import Callable, Dict, List, Mapping, Optional, Set, Tuple
 
 REASON_MIN_CHARS, REASON_MIN_WORDS, ROLE_MAX_WORDS = 40, 6, 5
@@ -63,13 +64,12 @@ def reason_problems(pattern: str, why: str) -> List[str]:
 def table_limits(text: str) -> Dict[Tuple[str, str], Optional[float]]:
     """An exception table's rows (`#` lines skipped): each key's limit, its fifth column, None for a row with no number there."""
     out: Dict[Tuple[str, str], Optional[float]] = {}
-    for line in text.splitlines():
-        if line.strip() and not line.startswith("#"):
-            cells = (line.split("\t") + [""] * 5)[:5]
-            try:
-                out[(cells[0], cells[1])] = float(cells[4])
-            except ValueError:
-                out[(cells[0], cells[1])] = None
+    for row in table_text.data_cells(text):
+        cells = (row + [""] * 5)[:5]
+        try:
+            out[(cells[0], cells[1])] = float(cells[4])
+        except ValueError:
+            out[(cells[0], cells[1])] = None
     return out
 
 

@@ -29,6 +29,7 @@ from typing import Callable, Dict, List, Mapping, Optional, Sequence, Tuple
 
 from ratchets import config, exemptions, table_languages, tool_git, tool_process, trailers
 from ratchets.seams.tool_files import Files
+from ratchets import table_text
 
 Key = Tuple[str, str]
 IDENTIFIER_PATH = re.compile(r"^[A-Za-z_][\w$]*(\.[A-Za-z_][\w$]*)*$")
@@ -75,8 +76,7 @@ def row_problem(entry: config.TableConfig, number: int, line: str, seen: Dict[Ke
 def unreadable_rows(entry: config.TableConfig, text: str) -> List[str]:
     """Each line of `text` that is no row of the table, and each key written twice (`path:line: why`)."""
     seen: Dict[Key, int] = {}
-    lines = [(number, line) for number, line in enumerate(text.splitlines(), 1) if line.strip() and not line.startswith("#")]
-    found = [row_problem(entry, number, line, seen) for number, line in lines]
+    found = [row_problem(entry, number, line, seen) for number, line in table_text.data_lines(text)]
     return [problem for problem in found if problem is not None]
 
 

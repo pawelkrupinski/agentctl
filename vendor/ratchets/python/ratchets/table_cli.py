@@ -13,6 +13,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 SCRIPTS = os.path.dirname(HERE)
 from ratchets.seams import tool_files  # noqa: E402
 from ratchets import exemptions, tool_git
+from ratchets import table_text
 
 
 def main(name: str, doc: str, argv: Sequence[str], files: tool_files.Files,
@@ -60,9 +61,7 @@ def shape_problems(path: str, text: str, form: str, well_formed: Callable[[Seque
     `columns` columns or whose columns `well_formed` refuses (said as `form`), a key of one kind declared twice."""
     out: List[str] = []
     seen: set[tuple[str, str]] = set()
-    for n, line in enumerate(text.splitlines(), 1):
-        if not line.strip() or line.startswith("#"):
-            continue
+    for n, line in table_text.data_lines(text):
         cols = line.split("\t")
         if len(cols) != columns or not well_formed(cols):
             out.append(f"{path}:{n}: not `{form}`: {line!r}")

@@ -25,6 +25,7 @@ from ratchets import reasons as coupling_reasons
 from ratchets import tool_git
 from ratchets import trailers
 from ratchets.seams.tool_files import Files
+from ratchets import table_text
 
 Key = Tuple[str, str]
 Reason = Callable[[str, str], List[str]]  # (key, why) -> what is wrong with the why
@@ -32,10 +33,9 @@ Reason = Callable[[str, str], List[str]]  # (key, why) -> what is wrong with the
 
 def parse(text: str) -> Dict[Key, Tuple[str, str]]:
     out: Dict[Key, Tuple[str, str]] = {}
-    for line in text.splitlines():
-        if line.strip() and not line.startswith("#"):
-            cells = (line.split("\t") + ["", "", "", ""])[:4]
-            out[(cells[0], cells[1])] = (cells[2], cells[3])
+    for line in table_text.data_cells(text):
+        cells = (line + ["", "", "", ""])[:4]
+        out[(cells[0], cells[1])] = (cells[2], cells[3])
     return out
 
 

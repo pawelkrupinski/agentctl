@@ -64,7 +64,6 @@ mixed	lib/agentctl/redstatus.py:red_status	2026-12-23	read, guard, effect chain:
 mixed	lib/agentctl/redspawn.py:red_spawn	2026-12-23	read, guard, effect chain: starts what the tier says under the taken lease, the revert fallback or a headless fixer, with the blame note	4
 mixed	lib/agentctl/redspawn.py:_spawn_fixer	2026-12-23	read, guard, effect chain: dispatches a headless fixer for the tier, resuming the last attempt's session or investigating with a brief	3
 mixed	lib/agentctl/redseen.py:predict_units	2026-12-23	IO loop, no pure core: walks the branch reds that predict main red and builds their red units from the gate rows	4
-mixed	lib/agentctl/redrunview.py:red_view_of_units	2026-12-23	IO loop, no pure core: groups the units by workflow and run and builds each group's state, text, short form and cause from its red items	6
 mixed	lib/agentctl/redrununits.py:red_run_units	2026-12-23	read, guard, effect chain: resolves a run number or local into its units from the run's signatures, scanning the repo when needed	6
 mixed	lib/agentctl/redrootcheckout.py:unfileable_worktree	2026-12-23	read, guard, effect chain: reads a worktree's git state and refuses it as the source of an owner push when it is a repo's own clone, returning the code and lines	6
 mixed	lib/agentctl/redrootcheckout.py:root_checkout	2026-12-23	IO loop, no pure core: collects the known repos' paths and answers whether the worktree is a repo's own root checkout, printing an unknown repo	4
@@ -144,7 +143,6 @@ mixed	lib/agentctl/redgatelabels.py:gate_own_red_label	2026-12-23	leaf format: a
 mixed	lib/agentctl/redgate.py:red_open_flows	2026-12-23	leaf read: lists the workflows of a repo's open reds that are not its gate's, whose newest decided main run must also be read	5
 mixed	lib/agentctl/redgate.py:red_gate_snap	2026-12-23	read, guard, effect chain: reads another watched repo's gate runs once into its own snapshot, with the open-red workflows, at the current clock	6
 mixed	lib/agentctl/redfixview.py:FixPendingView.read	2026-12-23	read, guard, effect chain: reads a fix-pending red's fix, queue state and data and answers the view the tick judges	4
-mixed	lib/agentctl/redfixview.py:FixPendingView.fix_landed	2026-12-23	read, guard, effect chain: answers whether the fix landed from its run and nightly verification, awaiting a run or nightly when none decided it	3
 mixed	lib/agentctl/redfixstall.py:slow_stall	2026-12-23	leaf: answers why a change queued past WR_MAX with no checker running is stalled, from its progress and age in the item	3
 mixed	lib/agentctl/redfixstall.py:red_fix_stalls	2026-12-23	IO loop, no pure core: walks the open items classified as red fixes and collects the WR text for each that does not move	5
 mixed	lib/agentctl/redfixstall.py:red_fix_stall	2026-12-23	read, guard, effect chain: asks the held stall and then the slow stall for an open red fix change and answers why it does not move, else None	3
@@ -647,7 +645,6 @@ mixed	lib/agentctl/repos.py:repo_path_for	2026-12-23	read, guard, effect chain: 
 mixed	lib/agentctl/repos.py:red_repo_clone	2026-12-23	read, guard, effect chain: answers this machine's clone of a repo from its config when it is a git checkout, else a known clone, else None	6
 mixed	lib/agentctl/repos.py:red_repo	2026-12-23	leaf: answers the repo clone named by the red-repo knob or the default repo's path, and none for the dash	3
 mixed	lib/agentctl/repos.py:_red_repos_at	2026-12-23	lazy reads: reads and parses the watched-repos file once per mtime through an lru_cache, printing an unreadable file	3
-mixed	lib/agentctl/reportholders.py:ReportHolders.flake_lines	2026-12-23	IO loop, no pure core: walks the flaky reds and appends each with who is fixing it to the report lines	3
 mixed	lib/agentctl/reportholders.py:ReportHolders.__init__	2026-12-23	read, guard, effect chain: reads the main runs, gate rows, red units and outside runs once and predicts the units for the report holders	5
 mixed	lib/agentctl/remotestore.py:store_url	2026-12-23	lazy reads: takes the store URL from the knob, else the file `agentctl store use` wrote, else the role's default, reading each only when the one before is empty	3
 mixed	lib/agentctl/remotestore.py:_raise_http_error	2026-12-23	read, guard, effect chain: maps a failed HTTP answer to an exception, recording the missing call and the auth failure to the state file	6
@@ -663,7 +660,7 @@ mixed	lib/agentctl/redworkflowname.py:red_workflow_named	2026-12-23	read, guard,
 mixed	lib/agentctl/redwaits.py:red_waits_on_step	2026-12-23	read, guard, effect chain: resolves a fix-pending red waiting on another red's commit, moving it on when that landed or ended and else leaving it waiting	3
 mixed	lib/agentctl/redwaits.py:probe_quota_reset	2026-12-23	IO loop, no pure core: walks main's runs of the workflow created after the quota hit and answers whether one got past its first job	3
 mixed	lib/agentctl/redwaitpin.py:red_pin_waiting	2026-12-23	read, guard, effect chain: says quietly when the pin does not contain the fix yet and moves the red back after the pin was unreadable for the bound	3
-mixed	lib/agentctl/redverifyslot.py:red_verify_scheduled	2026-12-23	read, guard, effect chain: at a scheduled fix's deadline with no decided run containing it looks for a run on the way, else moves the red as unverifiable	5
+mixed	lib/agentctl/redverifyslot.py:red_verify_scheduled	2026-12-23	read, guard, effect chain: at a scheduled fix's deadline with no decided run containing it looks for a run on the way, else moves the red as unverifiable	4
 mixed	lib/agentctl/redverifyruns.py:red_verify_run_on_way	2026-12-23	IO loop, no pure core: walks the workflow's main runs for an undecided one created since the slot that will decide the scheduled fix	7
 distance	lib/agentctl	2026-12-22	flat package: one flat package of 756 modules (712 collaborators, 22 abstract, Ce 0, Ca 6 from devtools): the main-sequence distance does not describe a single flat package; splitting it is out of scope (owner 2026-12-22)	0.97
 state	lib/agentctl/laptoproleholder.py	2026-12-22	machine identity memo: _platform_id memoises the machine's IOPlatformUUID (an ioreg subprocess) for the process: the id never changes under a run and laptop_role_holder() asks for it on every sync-client request header, so passing it down would thread one constant through every RemoteStore call; no honest per-call-chain read exists	1
@@ -1206,7 +1203,6 @@ mixed	lib/agentctl/landrun.py:tool_env	2026-12-23	read, guard, effect chain: cop
 mixed	lib/agentctl/landstash.py:Stash.restore	2026-12-23	read, guard, effect chain: re-applies the saved stash with its index, then without when that fails, and reports the stash left for the owner; the first apply's result decides the second	6
 mixed	lib/agentctl/landstash.py:Stash.save	2026-12-23	IO loop, no pure core: pushes the stash then lists the stashes to find its commit sha by the message; the list read follows the git write	3
 mixed	lib/agentctl/landstatus.py:land_status_command	2026-12-23	read, guard, effect chain: reads the change rows (or the one entry) from the store, then the header, the rows and the tail, answering 3 when the store is unreachable; the store read gates the printing	4
-mixed	lib/agentctl/landstatusentry.py:land_status_entry	2026-12-23	read, guard, effect chain: finds the one matching change item in the store, then prints its state and the events read from the store; the match test gates the reads	4
 mixed	lib/agentctl/landstatusline.py:land_status_tail	2026-12-23	read, guard, effect chain: reads the laptop outbox's open entries and, on the sync host, prints those that nothing runs; the outbox read feeds the print	5
 mixed	lib/agentctl/landsteps.py:fix_replay_blocks	2026-12-23	read, guard, effect chain: reads the waiting commits and the fix-replay proofs from git and the store, and when a commit is refused prints the policy block; the proof read feeds the verdict	3
 mixed	lib/agentctl/landsteps.py:land_before_queue	2026-12-23	read, guard, effect chain: runs the repo's land-before-queue tool when executable on main and the branch, reads the new head it prints and reports a failure; the tool's output is parsed after the run	7

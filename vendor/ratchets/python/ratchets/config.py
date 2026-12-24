@@ -45,6 +45,7 @@ from dataclasses import dataclass, field
 from typing import Callable, Dict, List, Mapping, Optional, Tuple
 
 from ratchets.seams.tool_files import Files
+from ratchets import table_text
 
 FILE = "ratchets.tsv"
 ENV = "RATCHETS_CONFIG"
@@ -324,9 +325,7 @@ class Collected:
 
 def parse(text: str, source: str = FILE) -> Config:
     rows = Collected()
-    for number, line in enumerate(text.splitlines(), 1):
-        if not line.strip() or line.startswith("#"):
-            continue
+    for number, line in table_text.data_lines(text):
         try:
             rows.add(line.split("\t"))
         except (ValueError, KeyError) as e:

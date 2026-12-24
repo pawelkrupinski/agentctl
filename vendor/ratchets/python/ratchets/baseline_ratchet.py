@@ -40,6 +40,7 @@ from ratchets import tool_git
 from ratchets.seams.tool_files import Files
 from ratchets.git_renames import Renames
 from ratchets.renames import FAMILY_COMPONENTS, FAMILY_KINDS, Follows, moved_family, moved_from, moved_key, new_family_within_limit
+from ratchets import table_text
 
 __all__ = ["FAMILY_COMPONENTS", "FAMILY_KINDS", "Follows", "moved_family", "moved_from", "moved_key", "new_family_within_limit"]  # re-exported
 
@@ -100,9 +101,7 @@ def parse_rows(text: str, number: Callable[[str], N]) -> Dict[Tuple[str, str], N
     """`kind<TAB>key<TAB>value` rows, each value read by `number` (`float` here; the Scala ratchets' `int`), `#` lines
     and blank ones skipped; a malformed line is a ValueError naming it."""
     rows: Dict[Tuple[str, str], N] = {}
-    for n, line in enumerate(text.splitlines(), 1):
-        if not line.strip() or line.startswith("#"):
-            continue
+    for n, line in table_text.data_lines(text):
         parts = line.split("\t")
         try:
             if len(parts) != 3:

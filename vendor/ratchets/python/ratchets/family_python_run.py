@@ -77,9 +77,7 @@ def run(args: argparse.Namespace, files: Files, git: tool_git.Git) -> int:
         files.write_text(args.out, text)
         print(f"python families: {added} rows merged after {args.merge} into {args.out}")
         return 0
-    if args.rows:
-        files.write_text(args.rows, family_rows.text_of(family_rows.rows(healths, families.Limits())))
-    print("\n".join(family_rows.summary(healths, args.top, "python")))
+    family_rows.emit(healths, files, args.rows, args.top, "python")
     return 0
 
 

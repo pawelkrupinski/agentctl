@@ -18,6 +18,7 @@ import os
 from typing import Dict, FrozenSet, List, Optional, Set, Tuple
 
 from ratchets.seams.tool_files import Files
+from ratchets import table_text
 
 DEFAULTS = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))),
                         "defaults", "design-rules.defaults.tsv")
@@ -115,9 +116,7 @@ class Collected:
 
 
 def collect(rows: "Collected", text: str, table: str) -> None:
-    for number, line in enumerate(text.splitlines(), 1):
-        if not line.strip() or line.startswith("#"):
-            continue
+    for number, line in table_text.data_lines(text):
         cells = line.split("\t")
         try:
             rows.add(cells[0], cells)

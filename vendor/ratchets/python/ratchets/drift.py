@@ -25,6 +25,7 @@ from typing import Callable, Dict, List, Mapping, Optional, Sequence
 
 from ratchets import baseline_ratchet, config, tool_git, trailers
 from ratchets.seams.tool_files import Files
+from ratchets import table_text
 
 Values = Dict[str, Optional[float]]  # `<row text>` -> its value; a presence row's value None
 
@@ -44,7 +45,7 @@ def valued_rows(text: str) -> Values:
 
 def line_rows(text: str) -> Values:
     """Every non-comment line as a presence row."""
-    return {line: None for line in text.splitlines() if line.strip() and not line.startswith("#")}
+    return {line: None for _, line in table_text.data_lines(text)}
 
 
 def spec_family(spec: baseline_ratchet.Spec) -> Family:

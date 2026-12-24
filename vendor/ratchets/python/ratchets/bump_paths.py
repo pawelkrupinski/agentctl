@@ -9,6 +9,8 @@ from fnmatch import fnmatchcase
 import re
 from typing import List, Optional, Sequence, Tuple
 
+from ratchets import table_text
+
 RUN, INERT = "run", "inert"
 TREE_MARK = "--tree--"  # the line between the diff's paths and the tag's tree in `bump_host.library_changes`' output
 VERSION_MARK = "--version-diff--"  # the line before the zero-context diff of the version file, last in that output
@@ -36,9 +38,7 @@ class Judgement:
 def parse_rules(text: str) -> List[Rule]:
     """The table's rows; ValueError on a row without three cells, an unknown class or an empty reason, and on no row at all."""
     rules: List[Rule] = []
-    for number, line in enumerate(text.splitlines(), 1):
-        if not line.strip() or line.startswith("#"):
-            continue
+    for number, line in table_text.data_lines(text):
         cells = line.split("\t")
         if len(cells) != 3 or cells[0] not in (RUN, INERT) or not all(cell.strip() for cell in cells):
             raise ValueError(f"bump-classes line {number}: want `run|inert<TAB>pattern<TAB>reason`, got {line!r}")

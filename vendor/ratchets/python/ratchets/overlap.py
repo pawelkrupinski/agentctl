@@ -27,6 +27,7 @@ from ratchets import gate_run
 from ratchets import quality_languages
 from ratchets.checkout import Checkout
 from ratchets.seams.tool_files import Files
+from ratchets import table_text
 
 Key = Tuple[str, str]
 NOT_ROWS = ("limit", "floor", "scanned")  # a baseline's limit and vacuity rows name a kind, never a held key
@@ -41,7 +42,7 @@ REGISTRY_PAIRS = (  # (baseline setting, exception-table setting): every pair of
 
 def keys_of(text: str) -> Set[Key]:
     """The `(kind, key)` of every row of a baseline or an exception table (`#` and blank lines skipped, limit/floor/scanned rows no key)."""
-    cells = [line.split("\t") for line in text.splitlines() if line.strip() and not line.startswith("#")]
+    cells = table_text.data_cells(text)
     return {(row[0], row[1]) for row in cells if len(row) > 1 and row[0] not in NOT_ROWS}
 
 

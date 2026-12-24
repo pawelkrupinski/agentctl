@@ -27,6 +27,7 @@ import re
 from typing import Callable, Dict, List, Mapping, Optional, Sequence, Set, Tuple
 
 from ratchets import frame_text, gate_frames, reasons
+from ratchets import table_text
 
 ABSENT = "(file absent)"
 SIDES = ("-", "+")
@@ -142,9 +143,7 @@ def table_rows(text: str, name: str, width: int, shape: str, valid: Callable[[Li
     """A hand-written table's rows as (line number, cells), comments and blank lines skipped; ValueError names a row that is
     not `width` cells (`or_more`: or more) or that `valid` refuses."""
     out: List[Tuple[int, List[str]]] = []
-    for number, row in enumerate(text.splitlines(), 1):
-        if not row.strip() or row.startswith("#"):
-            continue
+    for number, row in table_text.data_lines(text):
         cells = row.split("\t")
         if (len(cells) < width if or_more else len(cells) != width) or not valid(cells):
             raise ValueError(f"{name}:{number}: want `{shape}`, got {row!r}")
