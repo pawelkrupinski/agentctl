@@ -86,12 +86,17 @@ def live_id_part(s: object) -> str:
     return re.sub(r"[^A-Za-z0-9_-]", "_", str(s))[:100]
 
 
+def meta_if_present(p: str, m: float | None) -> dict[str, Any]:
+    """The .meta.json at p when it has a modification time `m` (it exists), else {}."""
+    return read_json_file(p) if m else {}
+
+
 def live_meta(p: str, metas: dict[str, Any]) -> dict[str, Any]:
     """A subagent's .meta.json, read again when its mtime moved (metas: StatusMemos.metas)."""
     m = mtime(p)
     hit = metas.get(p)
     if not hit or hit[0] != m:
-        hit = metas[p] = (m, read_json_file(p) if m else {})
+        hit = metas[p] = (m, meta_if_present(p, m))
     meta: dict[str, Any] = hit[1]
     return meta
 

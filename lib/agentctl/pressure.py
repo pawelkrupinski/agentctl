@@ -55,6 +55,11 @@ def swap_growth(mb: float | None, now_: float) -> tuple[float | None, float]:
     return mb - first[1], now_ - first[0]
 
 
+def memory_fields(memory: dict[str, Any]) -> dict[str, Any]:
+    """The fields of a memory reading a pressure reading keeps."""
+    return {k: v for k, v in memory.items() if k in ("free_pct", "level", "swap_mb")}
+
+
 def pressure_reading(machine: GovernedMachine, now_: float) -> dict[str, Any]:
     """{free_pct, level, load1, cores, runq, runq5, swap_mb, swap_growth_mb, swap_span}: this machine now, None where
     unreadable."""
@@ -64,18 +69,22 @@ def pressure_reading(machine: GovernedMachine, now_: float) -> dict[str, Any]:
     r: dict[str, Any] = {"free_pct": None, "level": None, "swap_mb": None, "load1": gov_busy_cores(machine),
                          "cores": machine.cores(), "runq": queues[0] if queues else None,
                          "runq5": queues[1] if queues else None}  # the run queue sustained: the 5-min load (cpu_pressure)
-    r.update({k: v for k, v in machine.pressure_memory().items() if k in ("free_pct", "level", "swap_mb")})
+    r.update(memory_fields(machine.pressure_memory()))
     r["swap_growth_mb"], r["swap_span"] = swap_growth(r["swap_mb"], now_)
     return r
 
 
-def _memory_pressure(r: Any) -> Any:
+def _memory_pressure(r: dict[str, Any]) -> list[str]:
     """The reasons of a reading's free memory and kernel pressure level, as lines."""
+    return memory_reasons(r, knob_laptop_free_pct(), knob_laptop_pressure_level())
+
+
+def memory_reasons(r: dict[str, Any], free_pct: float, level: float) -> list[str]:
+    """The reasons of reading r's free memory (under `free_pct`) and kernel pressure level (`level` or more), as lines."""
     why = []
-    free_pct = knob_laptop_free_pct()
     if r.get("free_pct") is not None and r["free_pct"] < free_pct:
         why.append(f"memory {r['free_pct']}% free (holds under {free_pct:g}%)")
-    if r.get("level") is not None and r["level"] >= knob_laptop_pressure_level():
+    if r.get("level") is not None and r["level"] >= level:
         why.append(f"kernel memory pressure {PRESSURE_LEVELS.get(r['level'], '?')} (level {r['level']})")
     return why
 

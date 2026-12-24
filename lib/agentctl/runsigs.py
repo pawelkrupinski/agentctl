@@ -100,9 +100,7 @@ def classifier_version() -> str:
 
 def save_run_sigs(o_r: str, run: dict[str, Any], workflow: str | None, per_job: Any) -> list[dict[str, Any]]:
     """per_job: [(job, kind, first relevant line)] of a completed red run -> its signatures, cached on disk."""
-    sigs = []
-    for j, k, l in per_job:
-        sigs.append({"job": j, "kind": k, "line": (l or "")[:300], "sig": signature(workflow, j, l)})
+    sigs = [{"job": j, "kind": k, "line": (l or "")[:300], "sig": signature(workflow, j, l)} for j, k, l in per_job]
     rec = {"run": run.get("databaseId"), "number": run.get("number"), "workflow": workflow, "sigs": sigs,
            "headSha": run.get("headSha"), "classifier": classifier_version()}
     try:

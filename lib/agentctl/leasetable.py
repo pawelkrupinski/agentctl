@@ -49,6 +49,17 @@ def lease_machine(holder: str | None) -> str | None:
     return m if ":" in str(holder or "") and CONTACT_MACHINE.fullmatch(m) else None
 
 
+def pause_since(contact: str | float | None, now_: float, gap: float, pause_max: float) -> tuple[float, float | None]:
+    """(seconds paused, the instant the pause began) of a machine last in contact at `contact` (None: never) once `gap` has
+    passed, capped at `pause_max`; (0, None) while it is in contact."""
+    if contact is None:
+        return 0.0, None
+    since = float(contact) + gap
+    if now_ <= since:
+        return 0.0, None
+    return min(now_ - since, pause_max), since
+
+
 class LeaseTable:
     """The leases table (design §6), mixed into Store, which owns the database (its schema holds the table) and the
     clock: db() and clock come from it. Leases: a holder plus a TTL, renewed only on real progress (a new progress mark),
@@ -91,12 +102,7 @@ class LeaseTable:
         if not machine:
             return 0.0, None
         r = c.execute("SELECT v FROM meta WHERE k=?", (f"contact:{machine}",)).fetchone()
-        if not r:
-            return 0.0, None
-        since = float(r["v"]) + knob_contact_gap()
-        if now_ <= since:
-            return 0.0, None
-        return min(now_ - since, knob_contact_pause_max()), since
+        return pause_since(r["v"] if r else None, now_, knob_contact_gap(), knob_contact_pause_max())
 
     def _paused(self, c: sqlite3.Connection, row: Lease | None, now_: float | None = None) -> Lease | None:
         """The row as its paused clock reads it (A SILENT MACHINE'S LEASE CLOCKS PAUSE): a lease live when its

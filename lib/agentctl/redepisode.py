@@ -121,7 +121,7 @@ class RedEpisode:
         return Episode(frozenset(self.failing(d["job"], d.get("line") or "")))
 
 
-def _snapshot_or_load(d: dict[str, Any], now: float, snap: Any) -> Any:
+def _snapshot_or_load(d: dict[str, Any], now: float, snap: dict[str, Any] | None) -> dict[str, Any] | None:
     """The snapshot given, else the repo's CI state as saved."""
     return ci_state_load(d.get("repo") or SHORT["movies"], now) if snap is None else snap
 

@@ -121,7 +121,7 @@ def _landed_times(repo: Any, entries: Any) -> Any:
     return {sha: t for sha, t in times.items() if t is not None}
 
 
-def shas_to_stamp(repo: Any, entries: Any) -> list[str]:
+def shas_to_stamp(repo: str | None, entries: list[dict[str, Any]]) -> list[str]:
     """The landed entries' shas that carry no landed_at; none without a clone to read their times from."""
     return unstamped_shas(entries) if repo else []
 
@@ -199,7 +199,7 @@ def red_run_on_way(d: dict[str, Any], snap: Any, repo: Any, *, runs: Any) -> Any
     return first_reached((r, _reaching_commit(repo, own["headSha"], r["headSha"], d, runs=runs)) for r in runs_to_search(d, snap, repo))
 
 
-def runs_to_search(d: dict[str, Any], snap: Any, repo: Any) -> list[dict[str, Any]]:
+def runs_to_search(d: dict[str, Any], snap: dict[str, Any] | None, repo: str | None) -> list[dict[str, Any]]:
     """The candidate runs of red d in snapshot snap; none without a clone to read their commits from."""
     return candidate_runs(d, snap) if repo else []
 

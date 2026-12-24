@@ -248,13 +248,18 @@ def red_repos():
 def _red_repos_at(path: str, mtime: float | None) -> list[dict[str, Any]]:
     """The watched repos of the file at path as it stood at `mtime` (None: no file): a pure function of the file's content, so
     the one read is kept until the file changes; an unreadable file's answer (said once) is kept too."""
-    repos = red_repos_parse({"repos": RED_REPOS_DEFAULT})
-    if mtime is not None:
-        try:
-            repos = red_repos_parse(load_record(path))
-        except (OSError, ValueError) as e:
-            print_error(f"red repos: {path} unreadable ({str(e)[:200]}): only {RED_PRIMARY} is watched")
-    return repos
+    if mtime is None:
+        return red_repos_parse({"repos": RED_REPOS_DEFAULT})
+    return _red_repos_read(path)
+
+
+def _red_repos_read(path: str) -> list[dict[str, Any]]:
+    """The watched repos of the file at path; an unreadable file (said) watches only the primary one."""
+    try:
+        return red_repos_parse(load_record(path))
+    except (OSError, ValueError) as e:
+        print_error(f"red repos: {path} unreadable ({str(e)[:200]}): only {RED_PRIMARY} is watched")
+        return red_repos_parse({"repos": RED_REPOS_DEFAULT})
 
 
 def red_repo_conf(o_r: str) -> Optional[Dict[str, Any]]:

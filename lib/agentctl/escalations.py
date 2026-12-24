@@ -122,7 +122,7 @@ def watch_fixers(store: Any, t: float, launcher: EscalationLauncher, conditions:
     return [line for line in lines if line]
 
 
-def _watch_row(store: Any, t: float, launcher: EscalationLauncher, conditions: dict[str, Any], row: dict[str, Any]) -> Optional[str]:
+def _watch_row(store: object, t: float, launcher: EscalationLauncher, conditions: dict[str, Any], row: dict[str, Any]) -> Optional[str]:
     """What watching one escalation lease did (a line), None when this machine does not judge it or nothing happened."""
     seen = watched(row, t, launcher.host())
     return watch_one(store, t, launcher, conditions, row, *seen) if seen else None
