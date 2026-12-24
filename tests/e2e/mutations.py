@@ -41,8 +41,8 @@ MUTATIONS = {
         "history no longer falls back for a store that lacks trace_events"),
     "MissingCommitTest": (
         "lib/agentctl/gitrepo.py",
-        "    return [p for p in r.stdout.splitlines() if p] if r.returncode == 0 else None\n\n\ndef commit_message",
-        "    if r.returncode != 0:\n        raise RuntimeError(r.stderr)\n    return [p for p in r.stdout.splitlines() if p]\n\n\ndef commit_message",
+        "    return [p for p in run.stdout.splitlines() if p] if run.returncode == 0 else None\n\n\ndef commit_message",
+        "    if run.returncode != 0:\n        raise RuntimeError(run.stderr)\n    return [p for p in run.stdout.splitlines() if p]\n\n\ndef commit_message",
         "the red rule raises on a commit the clone lacks (the 2026-11-26 dead tick)"),
     "EscalationTest": (
         "lib/agentctl/conditiontick.py",
