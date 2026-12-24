@@ -9,89 +9,12 @@ from agentctl.procrunner import process_runner
 from agentctl.ports import QueueEntry
 from agentctl.core import print_error, git
 from agentctl.repos import batching, precheck_hook
-from agentctl.buildview import BUILD_VIEW_PATHS, build_view_change, read_build
-from agentctl.queue import (
-    SELECTION_PATHS, forces_full_recheck, hook_query, named_reader, range_paths, selection_at, selection_change)
+from agentctl.buildview import BUILD_VIEW_PATHS
+from agentctl.queue import SELECTION_PATHS, forces_full_recheck, hook_query, named_reader, range_paths
 from agentctl.generated import without_generated
 from agentctl.queueknobs import knob_queue
 from agentctl.textfiles import read_text
-
-
-# OUT OF THE BUILD'S REACH (the owner, 2026-11-21: "narrow the 27 'build' rechecks (about 24 min each)"; 26 of them in
-# 11-19..21 were BUILD-AWARE's view moving, every view holding e2e, worker and repochecks -- the `basic` lines every sbt
-# check runs -- 12 of those 26 changes to scripts, docs, workflows, infra or the mobile apps, 5 of them touching no file
-# the build compiles, reads or names). A change none of whose paths the build reaches -- none under an sbt project's directory, the build
-# itself (a root *.sbt, project/), the shared resources (test/, data/, conf/), and none the build's own files name --
-# (a root Markdown file -- CLAUDE.md -- is no input of the build) runs under the new build only the checks that read its files, which are the lint and script self-tests its paths
-# select; the verify round runs exactly those, over the combined tree, under the new build (with every test config
-# compiled). Every other check -- the basic lines, the area tests -- reads none of its files, and main's own landing
-# check ran them under the new build: the verify round, not the full one. A file the change has that names the build
-# file still forces the full round (named_reader, queue.py).
-BUILD_SHARED_DIRS = ("test", "data", "conf")
-
-
-def _in_build(p: Any, dirs: Any) -> Any:
-    """Whether path p is the build's, or compiled by it: a root file but Markdown, a project directory's, a source."""
-    return bool(("/" not in p and not p.endswith(".md")) or p.split("/", 1)[0] in dirs or p.split("/")[1:2] == ["src"]
-                or p.endswith((".scala", ".java")))
-
-
-def _build_files(tree: Any, tip: Any) -> Any:
-    """The files at tip the sbt build reads: project/ (but target directories) and the root .sbt files."""
-    return build_file_names(git(tree, "ls-tree", "-r", "--name-only", tip, "--", "project", check=False).stdout,
-                            git(tree, "ls-tree", "--name-only", tip, check=False).stdout)
-
-
-def build_file_names(project_listing: str, root_listing: str) -> list[str]:
-    """The sbt build's files of two `git ls-tree --name-only` listings: project/'s (no target directory's) and the root's .sbt."""
-    return [f for f in project_listing.split() if "/target/" not in f"/{f}"] + [f for f in root_listing.split() if f.endswith(".sbt")]
-
-
-def out_of_build_reach(tree: str, tip: str, paths: list[str]):
-    """Whether no path of the change is one the sbt build compiles or reads at tip (OUT OF THE BUILD'S REACH); False when
-    the build cannot be read."""
-    if not may_be_out_of_reach(read_build(tree, tip), paths):
-        return False
-    files = _build_files(tree, tip)
-    if not files:
-        return False
-    r = git(tree, "grep", "-l", "-F", *grep_names(paths), tip, "--", *files, check=False)
-    return r.returncode == 1  # 0: the build names one of them (it may read it); else unreadable
-
-
-def may_be_out_of_reach(build: dict[str, Any] | None, paths: list[str]) -> bool:
-    """False when the build cannot be read, there are no paths, or a path is one the build compiles: a root file but
-    Markdown (build.sbt, the Dockerfile ...) is the build's or read by it; source too."""
-    if build is None or not paths:
-        return False
-    dirs = (set(build["projects"]) - {"."}) | set(BUILD_SHARED_DIRS) | {"project"}
-    return not any(_in_build(p, dirs) for p in paths)
-
-
-def grep_names(paths: list[str]) -> list[str]:
-    """`-e <file name>` for each distinct file name of paths: git grep's patterns for the build files that name them."""
-    return [a for p in sorted({os.path.basename(p) for p in paths}) for a in ("-e", p)]
-
-
-def _build_view_moves(tree: Any, tip: Any, full_tip: Any, change_paths: Any, builds: Any, new: Any) -> Any:
-    """How the build file's change moves the check the change passed, when its selection does not: a script, workflow or
-    test reading the build file by name (production code names it in comments only), else the build's view moving -- unless
-    the change is out of the build's reach."""
-    named = named_reader(tree, tip, builds, [p for p in change_paths if "/src/main/" not in p])
-    if named:
-        return f"{named[1]} names {named[0]}"
-    return None if out_of_build_reach(tree, tip, change_paths) else build_view_change(tree, full_tip, tip, change_paths, new)
-
-
-def _build_file_reason(tree: Any, tip: Any, full_tip: Any, change_paths: Any, build: Any) -> str | None:
-    """Why the build files main changed (`build`) force the change to be checked fully again -- they move what the change's
-    paths select, or what the build file's view of them is -- or None."""
-    builds = [p for p in build if BUILD_VIEW_PATHS.match(p)]
-    new = selection_at(tree, tip, tip, change_paths) if builds else None
-    moves = selection_change(tree, full_tip, tip, change_paths, new=new)
-    if not moves and builds:
-        moves = _build_view_moves(tree, tip, full_tip, change_paths, builds, new)
-    return f"they change {(builds or build)[0]}, and {moves}" if moves else None
+from agentctl.buildreach import build_file_reason
 
 
 def _both_touch(tree: Any, landed_paths: Any, change_paths: Any) -> str | None:
@@ -102,15 +25,45 @@ def _both_touch(tree: Any, landed_paths: Any, change_paths: Any) -> str | None:
     return f"both touch {same[0]}" + (f" (+{len(same) - 1} more)" if len(same) > 1 else "")
 
 
+def _named_deletion(tree: str, tip: str, deleted: list[str], readers: list[str], whose: str) -> str | None:
+    """A file of `deleted` that a reader still names, in words (`whose` side deletes it), or None."""
+    hit = named_reader(tree, tip, deleted, readers)
+    return f"{whose} {hit[0]}, which {hit[1]} names" if hit else None
+
+
 def _deleted_read(tree: Any, base: Any, moved: Any, tip: Any, landed_paths: Any, change_paths: Any) -> str | None:
     """A file one side deletes that the other side's files still name, in words, or None."""
-    sides = ((range_paths(tree, base, moved, deleted=True), change_paths, "they delete"),
-             (range_paths(tree, moved, tip, deleted=True), landed_paths, "it deletes"))
-    for deleted, readers, whose in sides:
-        hit = named_reader(tree, tip, deleted, readers)
-        if hit:
-            return f"{whose} {hit[0]}, which {hit[1]} names"
-    return None
+    theirs, ours = range_paths(tree, base, moved, deleted=True), range_paths(tree, moved, tip, deleted=True)
+    return _named_deletion(tree, tip, theirs, change_paths, "they delete") \
+        or _named_deletion(tree, tip, ours, landed_paths, "it deletes")
+
+
+def _forcing_paths(landed_paths: list[str]) -> list[str]:
+    """The paths main landed that force a full recheck, sorted."""
+    return sorted(p for p in landed_paths if forces_full_recheck(p))
+
+
+def _forced_reason(build: list[str]) -> str | None:
+    """`they change <file>` for the first forcing path that is no selection nor build view path, else None."""
+    other = [p for p in build if p not in SELECTION_PATHS and not BUILD_VIEW_PATHS.match(p)]
+    return f"they change {other[0]}" if other else None
+
+
+def _build_reason_if(tree: str, tip: str, full_tip: str | None, change_paths: list[str], build: list[str]) -> str | None:
+    """Why the forcing build files force a full recheck, when there are any; else None."""
+    return build_file_reason(tree, tip, full_tip, change_paths, build) if build else None
+
+
+def _after_forced(tree: str, base: str, moved: str, tip: str, landed_paths: list[str], change_paths: list[str],
+                  full_tip: str | None, build: list[str]) -> str | None:
+    """Why the change must be fully checked again once no path forces it outright: the build files, a shared file, a read deleted file."""
+    return _build_reason_if(tree, tip, full_tip, change_paths, build) \
+        or _shared_or_deleted(tree, base, moved, tip, landed_paths, change_paths)
+
+
+def _shared_or_deleted(tree: str, base: str, moved: str, tip: str, landed_paths: list[str], change_paths: list[str]) -> str | None:
+    """Why a file both sides changed, or one deleted that the other side names, forces a full recheck, or None."""
+    return _both_touch(tree, landed_paths, change_paths) or _deleted_read(tree, base, moved, tip, landed_paths, change_paths)
 
 
 def recheck_reason(tree: str, base: str, moved: str, tip: str, change_paths: list[str], full_tip: str | None = None):
@@ -119,12 +72,8 @@ def recheck_reason(tree: str, base: str, moved: str, tip: str, change_paths: lis
     the full check passed, for SELECTION-AWARE."""
     n = len(git(tree, "rev-list", f"{base}..{moved}", check=False).stdout.split())
     landed_paths = range_paths(tree, base, moved)
-    build = sorted(p for p in landed_paths if forces_full_recheck(p))
-    other = [p for p in build if p not in SELECTION_PATHS and not BUILD_VIEW_PATHS.match(p)]
-    if other:
-        return n, f"they change {other[0]}"
-    why = _build_file_reason(tree, tip, full_tip, change_paths, build) if build else None
-    return n, why or _both_touch(tree, landed_paths, change_paths) or _deleted_read(tree, base, moved, tip, landed_paths, change_paths)
+    build = _forcing_paths(landed_paths)
+    return n, _forced_reason(build) or _after_forced(tree, base, moved, tip, landed_paths, change_paths, full_tip, build)
 
 
 # MINIMAL RECHECKS (the owner, 2026-11-20: "batch those as well ... so that rechecks are kept to a minimum"; that
@@ -307,16 +256,65 @@ class OverlapRead:
     def check_overlap(self, mode: str) -> str | None:
         mine = check_reads(self.hook, self.tree, mode, self.change_paths, self.standing, self.per_file)
         theirs = check_reads(self.hook, self.tree, mode, self.landed_paths, self.standing, self.per_file) if mine else set()
-        if mine is None or theirs is None:
-            return f"its {mode.lstrip('-')} cannot be read"
-        both = mine & theirs
-        if mode == "--lint-plan" and both and self.per_file_mode:
-            alone_change = hook_query(self.hook, self.tree, PER_FILE_MODE, self.change_paths)
-            alone_landed = hook_query(self.hook, self.tree, PER_FILE_MODE, self.landed_paths)
-            if alone_change is None or alone_landed is None:
-                return f"its {PER_FILE_MODE.lstrip('-')} cannot be read"
-            both -= set(alone_change) & set(alone_landed)  # PER-FILE LINTS: judged alone, a spec meets both sides only by a shared file or its code
+        both = _both_known(mine, theirs)
+        if both is None:
+            return _cannot_read(mode)
+        return self._meeting(mode, both)
+
+    def _meeting(self, mode: str, both: set[str]) -> str | None:
+        """The overlap of the checks both sides select by mode, less what per-file lints judge alone."""
+        if self._judged_alone(mode, both):
+            return self._without_alone(mode, both)
         return _reads_main(mode, both)
+
+    def _judged_alone(self, mode: str, both: set[str]) -> bool:
+        """Whether some lint specs of both sides may be judged each file alone."""
+        return mode == "--lint-plan" and bool(both) and self.per_file_mode
+
+    def _alone_both(self) -> set[str] | None:
+        """The per-file lints both sides select; None when either answer cannot be read."""
+        alone_change = hook_query(self.hook, self.tree, PER_FILE_MODE, self.change_paths)
+        alone_landed = hook_query(self.hook, self.tree, PER_FILE_MODE, self.landed_paths)
+        return _both_known(alone_change, alone_landed)
+
+    def _without_alone(self, mode: str, both: set[str]) -> str | None:
+        """PER-FILE LINTS: judged alone, a spec meets both sides only by a shared file or its code."""
+        alone = self._alone_both()
+        if alone is None:
+            return _cannot_read(PER_FILE_MODE)
+        return _reads_main(mode, both - alone)
+
+
+def _cannot_read(mode: str) -> str:
+    """The words for a dry-run mode's answer that cannot be read."""
+    return f"its {mode.lstrip('-')} cannot be read"
+
+
+def _both_known(mine: Collection[str] | None, theirs: Collection[str] | None) -> set[str] | None:
+    """The checks both answers hold; None when either answer is unreadable."""
+    return None if mine is None or theirs is None else set(mine) & set(theirs)
+
+
+def _no_plan_reason(modes: list[str]) -> str | None:
+    """Why the hook cannot say what its checks read (it answers no `--plan` or `--compile-plan`), or None."""
+    return None if "--plan" in modes and "--compile-plan" in modes else "the hook has no plan saying what its checks read"
+
+
+def _nothing_to_compare(landed_paths: list[str], change_paths: list[str]) -> bool:
+    """Whether either side changed no path."""
+    return not landed_paths or not change_paths
+
+
+def _first_overlap(reading: OverlapRead, modes: list[str]) -> str | None:
+    """Why the lint plan cannot be read, else the first mode's overlap in words, or None."""
+    return reading.read_plans() or next(filter(None, map(reading.overlap, modes)), None)
+
+
+def _overlap_in(hook: str | None, tree: str, modes: list[str], landed_paths: list[str], change_paths: list[str]) -> str | None:
+    """The overlap of what the two sides' checks read through the hook's plans, or None when there are no paths."""
+    if _nothing_to_compare(landed_paths, change_paths):
+        return None
+    return _first_overlap(OverlapRead(hook, tree, modes, change_paths, landed_paths), modes)
 
 
 def read_overlap(tree: str, landed_paths: list[str], change_paths: list[str]):
@@ -325,19 +323,7 @@ def read_overlap(tree: str, landed_paths: list[str], change_paths: list[str]):
     at the rebased tip."""
     hook = precheck_hook(tree)
     modes = hook_modes(hook)
-    if "--plan" not in modes or "--compile-plan" not in modes:
-        return "the hook has no plan saying what its checks read"
-    if not landed_paths or not change_paths:
-        return None
-    reading = OverlapRead(hook, tree, modes, change_paths, landed_paths)
-    unreadable = reading.read_plans()
-    if unreadable:
-        return unreadable
-    for mode in modes:
-        why = reading.overlap(mode)
-        if why:
-            return why
-    return None
+    return _no_plan_reason(modes) or _overlap_in(hook, tree, modes, landed_paths, change_paths)
 
 
 def patch_id_word(returncode: int, stdout: str) -> str | None:
@@ -345,21 +331,29 @@ def patch_id_word(returncode: int, stdout: str) -> str | None:
     return (stdout.split() or [""])[0] if returncode == 0 else None
 
 
+def _run_patch_id(tree: str, a: str, b: str, diff: str) -> str | None:
+    """The patch id of the diff of a..b as `git patch-id` prints it; None (told) when git cannot be run."""
+    try:
+        r = process_runner().run(["git", "patch-id", "--stable"], cwd=tree, input=diff, capture_output=True,
+                           text=True, timeout=60)
+    except (OSError, subprocess.TimeoutExpired) as e:  # an unreadable git is told: the recheck then runs in full
+        print_error(f"patch-id of {a[:10]}..{b[:10]}: unreadable ({str(e)[:160]})")
+        return None
+    return patch_id_word(r.returncode, r.stdout)
+
+
+def _patch_id_of(tree: str, a: str, b: str) -> str | None:
+    """The patch id of the diff a..b; None when the diff or its id cannot be read."""
+    diff = git(tree, "diff", "--no-renames", "--binary", a, b, check=False)
+    if diff.returncode != 0:
+        return None
+    return _run_patch_id(tree, a, b, diff.stdout)
+
+
 def own_diff_changed(tree: str, base: str, tip: str, moved: str, new_head: str):
     """Whether rebasing the change (base..tip) onto moved (moved..new_head) changed its own diff: their patch ids
     differ (MINIMAL RECHECKS: a generated row merged, a three-way pick). True when either cannot be read."""
-    def pid(a: str, b: str):
-        diff = git(tree, "diff", "--no-renames", "--binary", a, b, check=False)
-        if diff.returncode != 0:
-            return None
-        try:
-            r = process_runner().run(["git", "patch-id", "--stable"], cwd=tree, input=diff.stdout, capture_output=True,
-                               text=True, timeout=60)
-        except (OSError, subprocess.TimeoutExpired) as e:  # an unreadable git is told: the recheck then runs in full
-            print_error(f"patch-id of {a[:10]}..{b[:10]}: unreadable ({str(e)[:160]})")
-            return None
-        return patch_id_word(r.returncode, r.stdout)
-    old, new = pid(base, tip), pid(moved, new_head)
+    old, new = _patch_id_of(tree, base, tip), _patch_id_of(tree, moved, new_head)
     return old is None or new is None or old != new
 
 
@@ -373,21 +367,46 @@ def recheck_logged(e: QueueEntry, kind: str, why: object, main: str | None, at: 
             + [{"at": int(at), "kind": kind, "main": (main or "")[:10], "why": str(why)[:300]}])
 
 
+def _kept_on_main(repo: str, base: str, tip: str, main: str) -> bool:
+    """Whether the change checked at base keeps its verdict on main: something landed, no landed path forces a recheck, no
+    file is shared and no check reads what landed."""
+    landed, mine = range_paths(repo, base, main), range_paths(repo, base, tip)
+    return _landed_clear(repo, landed, mine) and read_overlap(repo, landed, mine) is None
+
+
+def _landed_clear(repo: str, landed: list[str], mine: list[str]) -> bool:
+    """Whether paths landed, none forces a full recheck and none is shared with the change (a regenerated file aside)."""
+    return _landed_unforced(landed) and not without_generated(repo, sorted(set(landed) & set(mine)))
+
+
+def _landed_unforced(landed: list[str]) -> bool:
+    """Whether some path landed and none of them forces a full recheck."""
+    return bool(landed) and not any(forces_full_recheck(p) for p in landed)
+
+
+def _memo_key(e: QueueEntry, main: str | None) -> tuple[str, str, str, str] | None:
+    """The memo key (entry id, tip, checked base, main) of a verdict checked at a base for the entry's tip, when all
+    three are known and main moved; else None."""
+    base, tip = e.get("checked_base"), e.get("tip")
+    return (e["id"], tip, base, main) if base and tip and main and base != main else None
+
+
+def _kept_known(repo: str, known: dict[tuple[str, str, str, str], bool], key: tuple[str, str, str, str]) -> bool:
+    """The memo's answer for key (entry id, tip, checked base, main), worked out and kept when it is new."""
+    if key not in known:
+        known[key] = _kept_on_main(repo, key[2], key[1], key[3])
+    return known[key]
+
+
 def verdict_kept(repo: str, e: QueueEntry, main: str | None, known: dict[tuple[str, str, str, str], bool]):
     """Whether checked change e would keep its verdict on main (MINIMAL RECHECKS) as the repo reads it now -- no
     shared file, no forcing path, no check reading what landed -- so it pushes alone rather than waiting for a push
     batch's verify round. Its push decides again, at its rebased tip (_push_change). `known`: the caller's memo,
     (entry id, tip, checked base, main) -> this answer."""
-    base, tip = e.get("checked_base"), e.get("tip")
-    if not base or not tip or not main or base == main:
+    key = _memo_key(e, main)
+    if key is None:
         return False
-    key = (e["id"], tip, base, main)
-    if key not in known:
-        landed, mine = range_paths(repo, base, main), range_paths(repo, base, tip)
-        known[key] = bool(landed) and not any(forces_full_recheck(p) for p in landed) \
-            and not without_generated(repo, sorted(set(landed) & set(mine))) \
-            and read_overlap(repo, landed, mine) is None
-    return known[key]
+    return _kept_known(repo, known, key)
 
 
 def same_change_source(e: QueueEntry, worktree: str | None, branch: str | None):
