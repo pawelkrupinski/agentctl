@@ -3854,7 +3854,7 @@ store token, the role (`ROLE`, `HOST`), and the tests' hooks.
 | `runners_page_cache` | `AGENTCTL_RUNNERS_PAGE_CACHE` | - | the runners page's last good copy (default ~/.cache/ci-runners-page/last-good.json) |
 | `sbt_cache_max_age_days` | `AGENTCTL_SBT_CACHE_MAX_AGE_DAYS` | `14` | days (by mtime) after which the upkeep deletes a file of the sbt cache |
 | `sbt_cache_max_gb` | `AGENTCTL_SBT_CACHE_MAX_GB` | `60` | GB the sbt cache may hold: past it the upkeep deletes the oldest files first |
-| `sbt_cache_paths` | `AGENTCTL_SBT_CACHE_PATHS` | `~/Library/Caches/sbt/v2:/Volumes/kinowo-cache/bitcashier/cache/sbt` | sbt 2's local build caches the upkeep prunes (their cas and ac trees), colon-separated, each to the same bounds: the default one and bitcashier's |
+| `sbt_cache_paths` | `AGENTCTL_SBT_CACHE_PATHS` | `~/Library/Caches/sbt/v2:/Volumes/kinowo-cache/bitcashier/cache/sbt` | sbt 2's local build caches the upkeep prunes (their cas and ac trees), colon-separated, each to the same bounds: the default one and bitcashier's (its gov-sbt's SBT_JOB_CACHE_DIRECTORY on the no-log volume, 184 GB unpruned on 2026-12-24) |
 | `sbt_idle_min` | `AGENTCTL_SBT_IDLE_MIN` | `120` | min a detached sbt server with no client may sit idle before the reaper ends it |
 | `sbt_idle_pressure_min` | `AGENTCTL_SBT_IDLE_PRESSURE_MIN` | `30` | that limit while swap free is under the floor |
 | `sbt_progress_cpu_per_min` | `AGENTCTL_SBT_PROGRESS_CPU_PER_MIN` | `1.0` | CPU s/min since the previous pass above which an sbt server counts as working |
