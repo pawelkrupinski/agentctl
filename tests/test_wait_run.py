@@ -168,7 +168,8 @@ class WaitRunTest(FakeForge):
         own = A.Owned("wait", key)
         holder = subprocess.Popen([sys.executable, "-c", "import fcntl, sys, time\n"
                                    "f = open(sys.argv[1], 'a+'); fcntl.flock(f, fcntl.LOCK_EX); print('held', flush=True); "
-                                   "time.sleep(1.5)", own.lockpath], stdout=subprocess.PIPE, text=True)
+                                   "sys.stdin.read()", own.lockpath],  # holds the lock until the test closes stdin: no timer a slow start can outlast
+                                  stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
         os.makedirs(os.path.dirname(own.lockpath), exist_ok=True)
         self.assertEqual(holder.stdout.readline().strip(), "held")
         with open(own.record, "w") as f:
@@ -176,10 +177,27 @@ class WaitRunTest(FakeForge):
         with open(own.lockpath[: -len(".lock")] + ".verdict", "w") as f:
             json.dump({"ok": True, "line": "run pawelkrupinski/movies#5: success (from the holder)"}, f)
         self.run_json(5, "in_progress")
+        # The holder keeps its lock until the waiter has made its attach decision (an event, never a timer a slow start
+        # outlasts: a waiter starting after a fixed hold found no owner and polled GitHub itself), then lets go so the
+        # waiter can read the verdict.
+        decided, real_acquire, done = threading.Event(), A.Waiter.acquire, []
+
+        def acquire_then_signal(waiter):
+            try:
+                return real_acquire(waiter)
+            finally:
+                decided.set()
+        A.Waiter.acquire = acquire_then_signal
+        worker = threading.Thread(target=lambda: done.append(self.tool("wait", "run", "5", "--repo", "movies", "--timeout", "30")))
         try:
-            rc, out, errs = self.tool("wait", "run", "5", "--repo", "movies", "--timeout", "10")
+            worker.start()
+            self.assertTrue(decided.wait(60), "the waiter never decided whether to attach")
         finally:
+            A.Waiter.acquire = real_acquire
+            holder.stdin.close()
             holder.wait()
+            worker.join(60)
+        rc, out, errs = done[0]
         self.assertIn("attached to existing waiter", errs)
         self.assertIn("(from the holder)", out)
         self.assertEqual(self.calls(), [])
