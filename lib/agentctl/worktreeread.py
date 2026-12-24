@@ -6,15 +6,10 @@ import os
 import subprocess
 import time
 from agentctl.procrunner import process_runner
+from agentctl.textfiles import read_text
 
 # what one background read of a worktree may fail with: its files, or git (the status page shows it as `git_error`)
 READ_ERRORS = (OSError, subprocess.SubprocessError)
-
-
-def read_text(path: str) -> str:
-    """The text of the file at path; OSError when it cannot be read."""
-    with open(path) as f:
-        return f.read()
 
 
 def read_text_if_file(path: str) -> str | None:

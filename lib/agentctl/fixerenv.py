@@ -8,6 +8,7 @@ from contextlib import suppress
 from agentctl.core import HOME, SHORT
 from agentctl.repos import repo_signs
 from agentctl.storetoken import no_vault, token, token_env_name
+from agentctl.knobread import environment_of
 
 
 # -- dispatch: a headless Claude Code fixer in a fresh worktree
@@ -17,7 +18,7 @@ SECRET_ENV = re.compile(r"TOKEN|SECRET|PASSWORD|PASSWD|API_KEY|PRIVATE|CREDENTIA
 def fixer_env(o_r: str, num: Any, wrapper_pid: int | None = None) -> dict[str, str]:
     """A clean environment for a dispatched fixer: no parent Claude session, no secret but the credential agentctl
     itself reads, never PREPUSH_SKIP."""
-    env = {k: v for k, v in os.environ.items()
+    env = {k: v for k, v in environment_of().items()
            if not k.startswith(("CLAUDE_CODE_", "CLAUDECODE")) and k not in ("CLAUDE_PID", "PREPUSH_SKIP", "AI_AGENT")
            and not SECRET_ENV.search(k)}
     with suppress(Exception, SystemExit):

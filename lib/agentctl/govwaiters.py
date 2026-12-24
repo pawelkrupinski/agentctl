@@ -1,7 +1,6 @@
 # agentctl, part `govwaiters`: the governor's waiters: each unit of work waiting its turn has a file of its own; the live ones in admission order
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
-import glob
 import os
 from typing import Any
 from agentctl.core import pid_alive
@@ -10,6 +9,7 @@ from agentctl.statefile import read_record, write_json, unlink_file, mtime
 from agentctl.procs import process_alive, process_start
 from agentctl.govtickets import gov_bump, gov_dir
 from agentctl.govclass import GOV_CLASSES
+from agentctl.textfiles import glob_paths
 
 
 GOV_UNREADABLE_MAX = 300.0  # s an unreadable waiter file is given (another process may be rewriting it) before it goes
@@ -66,7 +66,7 @@ def live_waiter(path: str, alive_at: dict[tuple[int, str], float]) -> Any:
 
 def gov_waiters(alive_at: dict[tuple[int, str], float]) -> list[Any]:
     """The live waiters, in admission order: (class priority, arrival); alive_at: the caller's liveness memo (gov_waiter_alive)."""
-    out = [rec for path in glob.glob(os.path.join(gov_dir(), "w-*.json")) if (rec := live_waiter(path, alive_at))]
+    out = [rec for path in glob_paths(os.path.join(gov_dir(), "w-*.json")) if (rec := live_waiter(path, alive_at))]
     return sorted(out, key=lambda r: (GOV_CLASSES.get(r.get("class"), 9), r.get("at", 0)))
 
 

@@ -1,7 +1,6 @@
 # agentctl, part `fixerrecords`: the dispatched fixers' records: each fixer's record and session, this process's own record, and its agent name.
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
-import glob
 import os
 import re
 from typing import Any
@@ -9,6 +8,8 @@ from agentctl.statefile import mtime, read_record
 from agentctl.clock import wall_epoch
 from agentctl.procs import record_alive
 from agentctl.paths import claude_session_id, reds_dir
+from agentctl.knobread import env_text
+from agentctl.textfiles import glob_paths
 
 
 def fixer_name(rec: dict[str, Any]) -> str:
@@ -30,7 +31,7 @@ def agent_name() -> str | None:
         if rec.get("run") is not None:
             return fixer_name({**rec, "path": own})
     if not claude_session_id():
-        return os.environ.get("AGENTCTL_AGENT_NAME") or None
+        return env_text("AGENTCTL_AGENT_NAME") or None
     return None
 
 
@@ -38,7 +39,7 @@ def fixer_records(max_age: float | None = None, now_: float | None = None) -> li
     """Every dispatched fixer's record, with its path and whether its process is alive; max_age: only the records
     written in the last max_age s before now_ (an old record is never opened, nor its pid checked)."""
     out = []
-    for p in glob.glob(reds_dir("*", "fixer*.json")):
+    for p in glob_paths(reds_dir("*", "fixer*.json")):
         if max_age is not None and (now_ if now_ is not None else wall_epoch()) - mtime(p) > max_age:
             continue
         r = read_record(p)
@@ -76,7 +77,7 @@ def own_fixer_record_path() -> str | None:
     and wrote its notes onto #2432's lease), so the environment's record counts only when its session is this one, or
     when no record names this session (a record not yet told its session id)."""
     sid = claude_session_id()
-    return _session_fixer_record(sid) if sid else os.environ.get("AGENTCTL_FIXER_RECORD") or None
+    return _session_fixer_record(sid) if sid else env_text("AGENTCTL_FIXER_RECORD") or None
 
 
 def fixer_session_path(sid: str) -> str:

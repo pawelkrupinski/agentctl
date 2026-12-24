@@ -2,16 +2,14 @@
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
 import json
-import os
 from contextlib import closing
 import sqlite3
-import time
 from typing import Any, Callable, Collection, Mapping, cast
 from agentctl.statefile import json_object
 from agentctl.statemachines import (
     ARCHIVE, CHANGE_EXIT_VERDICT, IllegalTransition, MACHINES, StaleVersion, StateSpec, TerminalState, change_exit_event,
     check_move, level_after, machine_state)
-from agentctl.clock import stopwatch
+from agentctl.clock import stopwatch, wall_sleep
 from agentctl.itemfilter import ItemWhere, items_where as select_items
 from agentctl.leasetable import LeaseLost
 from agentctl.offers import OfferTable
@@ -21,6 +19,7 @@ from agentctl.eventrows import insert_event, migrate_events, move_event, opened_
 from agentctl.backfill import (
     backfill_check_runs, backfill_store, check_run_rows, derived_rows, ensure_backfill_tables)
 from agentctl.paths import state_root
+from agentctl.textfiles import ensure_parent
 
 
 # ---------------------------------------------------------------- the store (design §3, §6; phase 1 step 1)
@@ -39,7 +38,7 @@ def wal_mode(c: sqlite3.Connection, bound: float = 30) -> None:
         except sqlite3.OperationalError as e:
             if "locked" not in str(e) or sw.expired():
                 raise
-            time.sleep(0.01)  # wall: another opener holds the switch for a moment
+            wall_sleep(0.01)  # wall: another opener holds the switch for a moment
 
 
 def event_row(r: sqlite3.Row) -> dict[str, Any]:
@@ -92,7 +91,7 @@ class Store(OfferTable):
         self.clock = clock
 
     def db(self) -> sqlite3.Connection:
-        os.makedirs(os.path.dirname(self.path), exist_ok=True)
+        ensure_parent(self.path)
         c = sqlite3.connect(self.path, timeout=30, isolation_level=None)
         c.row_factory = sqlite3.Row
         wal_mode(c)

@@ -2,9 +2,8 @@
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
 import os
-import time
 from typing import Any, Callable
-from agentctl.clock import wall_epoch
+from agentctl.clock import wall_epoch, wall_sleep
 from agentctl.watchknobs import knob_inbox_poll
 from agentctl.inboxentry import inbox_kind
 from agentctl.inbox import WAIT_KINDS_DEFAULT, entry_line
@@ -63,7 +62,7 @@ def inbox_wait(kinds: str | None = None, since_ack: bool = False, timeout: float
         if timeout and wall_epoch() - t0 >= timeout and not forever:
             print(f"inbox: no unread {','.join(sorted(want))} entry within {int(timeout)} s")
             return 2
-        time.sleep(poll)  # wall: waits on and times real processes and threads
+        wall_sleep(poll)  # wall: waits on and times real processes and threads
 
 
 def wanted_kinds(kinds: Any) -> set[str]:

@@ -2,10 +2,9 @@
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
 import os
-import time
 from typing import Any
 from agentctl.statefile import write_json
-from agentctl.clock import wall_epoch
+from agentctl.clock import wall_epoch, wall_sleep
 from agentctl.watchknobs import knob_kick_handoff_wait, knob_w5_max, knob_watchdog_sleep_gap
 from agentctl.core import attempt, pid_alive
 from agentctl.launchd import SERVICE_LABEL, launchctl
@@ -47,7 +46,7 @@ def kick_processor() -> str:
         if not (old_pid and old_pid != os.getpid() and pid_alive(old_pid)):
             if hand_token(path, held) is not None:
                 return "its token handed to the new processor"
-        time.sleep(0.5)  # wall: waits on and times real processes and threads
+        wall_sleep(0.5)  # wall: waits on and times real processes and threads
     return f"the new processor did not listen within {fmt_age(knob_kick_handoff_wait())}: its token is lost"
 
 

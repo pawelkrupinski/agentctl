@@ -65,3 +65,15 @@ def wall_epoch() -> float:
     or a git time, a bounded wait that sleeps in real time, the governor's cross-process order. The process's clock is
     not what the OS or a sleeping thread read."""
     return time.time()
+
+
+def wall_sleep(secs: float) -> None:
+    """Sleep `secs` of real time: for what waits on a child process, a socket or another opener (a fake Clock's sleep
+    moves its own time and waits for nothing real)."""
+    time.sleep(secs)
+
+
+def wall_monotonic() -> float:
+    """The monotonic wall's seconds: for what times a real read, a bounded wait or a child process, whatever the
+    injected clock says."""
+    return time.monotonic()

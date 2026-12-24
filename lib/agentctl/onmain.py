@@ -17,6 +17,7 @@ from agentctl.gitrepo import commit_known, is_ancestor
 from agentctl.clones import RED_MAIN_REFETCH, fetch_main
 from agentctl.forge import gh_json
 from agentctl.caches import MainLooks
+from agentctl.textfiles import mtime_of
 
 
 class Landed(Enum):
@@ -172,7 +173,7 @@ def last_fetch(repo: str) -> float:
     """When the clone last fetched (its FETCH_HEAD's mtime), 0 when never or unreadable."""
     path = git(repo, "rev-parse", "--git-path", "FETCH_HEAD", check=False).stdout.strip()
     try:
-        return os.path.getmtime(os.path.join(repo, path)) if path else 0.0
+        return mtime_of(os.path.join(repo, path)) if path else 0.0
     except OSError:  # never fetched: fetch now
         return 0.0
 

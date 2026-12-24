@@ -2,7 +2,7 @@
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
 from agentctl.caches import StatusMemos
-from agentctl.clock import wall_epoch
+from agentctl.clock import wall_epoch, wall_sleep
 from agentctl.ports import TimeSource
 from typing import IO, Any
 import json
@@ -11,7 +11,6 @@ import re
 import select
 import socket
 import threading
-import time
 from contextlib import suppress
 from agentctl.core import attempt
 from agentctl.statefile import mtime
@@ -268,7 +267,7 @@ def live_stream(e: Any, start: Any, write: Any, memos: StatusMemos, clock: TimeS
     try:
         while not closed() and wall_epoch() - t0 < max_secs:
             if not stream.step():
-                time.sleep(poll)  # wall: waits on and times real processes and threads
+                wall_sleep(poll)  # wall: waits on and times real processes and threads
     finally:
         stream.tail.close()
 

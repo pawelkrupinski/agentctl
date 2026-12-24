@@ -4,17 +4,17 @@
 from typing import Any
 from agentctl.statefile import read_record
 from agentctl.core import git
-import glob
 from agentctl.trailers import trailer_format, trailer_values
 from agentctl.paths import reds_dir
 from agentctl.blameopen import PATHISH
 from agentctl.runsigs import cause_of
+from agentctl.textfiles import glob_paths
 
 
 def run_workflows() -> dict[str, Any]:
     """{run number or id: workflow} of every run whose signatures are known."""
     out: dict[str, Any] = {}
-    for p in glob.glob(reds_dir("runsig", "*.json")):
+    for p in glob_paths(reds_dir("runsig", "*.json")):
         rec = read_record(p)
         if rec:
             for n in (rec.get("run"), rec.get("number")):

@@ -21,6 +21,7 @@ from agentctl.core import HOME, pid_alive, run_cmd
 from agentctl.allowedpaths import allowed_path
 from agentctl.machine import MachineProbe
 from agentctl.paths import state_root
+from agentctl.clock import wall_sleep
 
 
 # A RATE NEEDS A COMPARABLE SAMPLE: the laptop sleeps (1565 sleep/wakes since boot, pmset 2026-11-07), and wall time runs
@@ -434,7 +435,7 @@ def end_process(pid: int, grace: float) -> str | None:
         return None
     waited = 0.0
     while waited < grace and pid_alive(pid):
-        time.sleep(0.5)  # wall: waits on and times real processes and threads
+        wall_sleep(0.5)  # wall: waits on and times real processes and threads
         waited += 0.5
     if not pid_alive(pid):
         return f"SIGTERM, {waited:.0f}s"

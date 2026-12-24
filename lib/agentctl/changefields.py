@@ -11,6 +11,7 @@ from agentctl.landsteps import fix_replay_proofs as replay_proofs_of
 from argparse import Namespace
 from typing import Any
 from agentctl.ports import InboxSink, ItemStore, RunsReader
+from agentctl.knobread import claude_pid_env
 
 
 def change_fields(repo: str, main_ref: str, head: str, a: Namespace | None, store: ItemStore, *, fix_replay_proofs: dict[Any, Any], runs: RunsReader,
@@ -21,7 +22,7 @@ def change_fields(repo: str, main_ref: str, head: str, a: Namespace | None, stor
             "fixes": sorted(fixes_of(repo, commits, store, runs=runs, inbox=inbox)), "diagnoses": sorted(diagnoses_of(repo, commits)) or None,
             "keep_worktree": bool(getattr(a, "keep_worktree", False)),
             "no_batch": bool(getattr(a, "no_batch", False)),
-            "claude_pid": int(os.environ["CLAUDE_PID"]) if (os.environ.get("CLAUDE_PID") or "").isdigit() else None,
+            "claude_pid": claude_pid_env(),
             "session": claude_session_id(),
             "base": git(repo, "rev-parse", main_ref).strip(), "host": os.uname().nodename,
             # THE LANDER (lander.py): who landed it, and each commit's keys to find it on main after the rebase

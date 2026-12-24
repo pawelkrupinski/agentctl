@@ -12,6 +12,7 @@ from agentctl.govknobs import knob_awake_pid, knob_caffeinate, knob_sleep_log, k
 from agentctl.core import spawn_detached
 from agentctl.owners import OWNER_TTL
 from agentctl.ports import SleepSource
+from agentctl.textfiles import read_text
 
 
 # THE HOST SLEEPING IS NO CRASH (2026-11-01, core/movies main #2046 `fixer-crash-loop`: both family owners' wrappers froze
@@ -49,7 +50,7 @@ def _sleep_log_text() -> Any:
     try:
         path = knob_sleep_log()
         if path:
-            return open(path).read()
+            return read_text(path)
         return process_runner().run(["pmset", "-g", "log"], capture_output=True, text=True, timeout=30).stdout
     except (OSError, subprocess.SubprocessError):
         return ""

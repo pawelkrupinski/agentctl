@@ -9,6 +9,7 @@ from agentctl.gating import mark_gate_dirty
 from agentctl.landpatterns import LAND_RETRIES
 from agentctl.landrun import push_argv, push_bounds, run_watched, tool_env
 from agentctl.landverdict import push_verdict
+from agentctl.textfiles import append_text
 
 
 def land_push(repo: str, main_ref: Any, log_path: Any, a: Any, clock: Any, store: Any, attempt: Any, head: str, *, missing_row_said: set[str], never_green_at: dict[Any, Any], retired: dict[Any, Any], runs: RunsReader, leases: LeaseSet) -> Any:
@@ -19,6 +20,5 @@ def land_push(repo: str, main_ref: Any, log_path: Any, a: Any, clock: Any, store
     rc, out = run_watched(push_argv(remote(), head), repo, tool_env(), log_path, "push", **push_bounds(), leases=leases)
     if rc == 0:
         mark_gate_dirty()
-    with open(log_path, "a") as f:
-        f.write(f"=== attempt {attempt + 1} {iso_at(clock.time())} {head}\n{out}\n")
+    append_text(log_path, f"=== attempt {attempt + 1} {iso_at(clock.time())} {head}\n{out}\n")
     return push_verdict(repo, head, main_ref, log_path, a, clock, store, attempt, rc, out, missing_row_said=missing_row_said, never_green_at=never_green_at, retired=retired, runs=runs)

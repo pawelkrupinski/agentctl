@@ -10,6 +10,7 @@ from agentctl.paths import recovery_dir, tilde
 from agentctl.worktrees import mark_internal
 from agentctl.blamerefusal import blame_land_refusal
 from agentctl.ports import ItemStore
+from agentctl.knobread import environment_of
 
 
 # A RE-LAND NEVER TOUCHES THE AUTHOR'S WORKTREE (2026-11-06 22:51Z: orphan duty ran `agentctl land` IN
@@ -60,5 +61,5 @@ def reland_worktree(cond: object, a: dict[str, Any], store: ItemStore) -> str:
     os.makedirs(recovery_dir(), exist_ok=True)
     with open(recovery_dir("reland.log"), "a") as f:
         f.write(f"=== {iso_at(store.clock())} re-land of {wt} from {tree}\n")
-    spawn_tool(["land"], recovery_dir("reland.log"), cwd=tree, env={**os.environ, "AGENTCTL_NO_SECRETS": "1"})
+    spawn_tool(["land"], recovery_dir("reland.log"), cwd=tree, env={**environment_of(), "AGENTCTL_NO_SECRETS": "1"})
     return f"landing {tilde(wt)} again from a throwaway tree {tilde(tree)} (attempt {a.get('attempt')})"

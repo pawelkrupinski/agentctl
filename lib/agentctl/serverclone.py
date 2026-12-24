@@ -14,6 +14,7 @@ from agentctl.govknobs import knob_clone_keepalive
 from agentctl.core import git, pid_alive, remote
 from agentctl.sdnotify import SD_READY, sd_notify
 from agentctl.ids import stamp
+from agentctl.knobread import environment_of
 
 
 # THE SERVER CLONE IS ATOMIC (2026-10-29: the reconciler crash-looped at 11:33 mid-clone; the half clone's .git -- an
@@ -89,7 +90,7 @@ def _run_clone_process(cmd: list[str], bound: float, got: dict[str, Any]) -> Non
     on in the caller's thread meanwhile."""
     try:
         got["r"] = process_runner().run(cmd, capture_output=True, text=True, stdin=subprocess.DEVNULL, timeout=bound,
-                                        env=dict(os.environ, GIT_TERMINAL_PROMPT="0"))
+                                        env=dict(environment_of(), GIT_TERMINAL_PROMPT="0"))
     except (subprocess.TimeoutExpired, OSError) as x:
         got["x"] = x
 

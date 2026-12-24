@@ -9,8 +9,10 @@ from agentctl.escalationtable import re
 from agentctl.govpool import json
 from agentctl.statefile import mtime, note_failure
 from agentctl.clock import wall_epoch
-from agentctl.claudefiles import claude_projects_root, glob
+from agentctl.claudefiles import claude_projects_root
+from agentctl.textfiles import glob_paths
 from agentctl.procs import ps_rows
+from agentctl.knobread import claude_pid_env
 
 
 # ---------------------------------------------------------------- the lander (the owner, 2026-11-01: "remember which
@@ -150,8 +152,7 @@ def _newest_lander(paths: Any, t: float, ancestry: Any, worktree: str | None) ->
 
 def claude_pid() -> int | None:
     """The Claude process this land runs under ($CLAUDE_PID), None when unset or not a pid."""
-    pid = os.environ.get("CLAUDE_PID") or ""
-    return int(pid) if pid.isdigit() else None
+    return claude_pid_env()
 
 
 def _process_ancestry_of_claude() -> Any:
@@ -173,8 +174,8 @@ def lander_transcript(sid: str | None, now_: float | None = None, worktree: str 
         return None, None
     t = now_ if now_ is not None else wall_epoch()
     root = claude_projects_root()
-    main = glob.glob(os.path.join(root, "*", f"{sid}.jsonl"))
-    subs = glob.glob(os.path.join(root, "*", sid, "subagents", "agent-*.jsonl"))
+    main = glob_paths(os.path.join(root, "*", f"{sid}.jsonl"))
+    subs = glob_paths(os.path.join(root, "*", sid, "subagents", "agent-*.jsonl"))
     if ancestry is None:
         ancestry = _process_ancestry_of_claude()
     return chosen_transcript(_newest_lander(subs + main, t, ancestry, worktree), main)

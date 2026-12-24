@@ -13,6 +13,7 @@ from agentctl.blameknobs import knob_blame_probe_wall
 from agentctl.core import remote
 from agentctl.repos import slug
 from agentctl.redprobechecks import ProbeVerdict, probe_checks
+from agentctl.knobread import environment_of
 
 
 def drift_ci_path(repo: str) -> str:
@@ -34,7 +35,7 @@ def drift_overlay(repo: str, commit: str) -> str | None:
     "parent" runs on 73f1dcfcbb replayed seed 2 and proved nothing); with main's CI it replays the seed asked for."""
     import shutil, tempfile
     idx = os.path.join(tempfile.mkdtemp(prefix="agentctl-overlay-"), "index")
-    env = {**os.environ, "GIT_INDEX_FILE": idx}
+    env = {**environment_of(), "GIT_INDEX_FILE": idx}
 
     def g(*args: str) -> "subprocess.CompletedProcess[str]":
         return process_runner().run(["git", "-C", repo, *args], capture_output=True, text=True, env=env)

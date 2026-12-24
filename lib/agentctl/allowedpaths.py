@@ -5,6 +5,7 @@ import os
 from agentctl.core import HOME, print_error, process_cache
 from agentctl.fixerknobs import knob_allowed_roots
 from agentctl.govknobs import knob_wt_volume
+from agentctl.knobread import env_text
 
 
 # BACKGROUND CODE TOUCHES ONLY THESE ROOTS. A path learned from another process (its cwd) or from a git registry
@@ -13,7 +14,7 @@ from agentctl.govknobs import knob_wt_volume
 def allowed_roots() -> list[str]:
     h = HOME
     roots = [f"{h}/projects", f"{h}/bitcashier", f"{h}/.cache/agentctl", f"{h}/.cache", f"{h}/Library/Logs", "/tmp", "/private/tmp",
-             "/var/folders", "/private/var/folders", os.path.realpath(os.environ.get("TMPDIR") or "/tmp"),
+             "/var/folders", "/private/var/folders", os.path.realpath(env_text("TMPDIR", "/tmp")),
              # git lists the lane trees by their REAL paths: the no-log volume behind ~/projects/wt and ~/bin-wt
              f"{knob_wt_volume()}/worktrees", f"{knob_wt_volume()}/bin-wt"]
     return roots + _colon_list(knob_allowed_roots())

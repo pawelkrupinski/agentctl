@@ -14,6 +14,7 @@ from agentctl.queue import (
     SELECTION_PATHS, forces_full_recheck, hook_query, named_reader, range_paths, selection_at, selection_change)
 from agentctl.generated import without_generated
 from agentctl.queueknobs import knob_queue
+from agentctl.textfiles import read_text
 
 
 # OUT OF THE BUILD'S REACH (the owner, 2026-11-21: "narrow the 27 'build' rechecks (about 24 min each)"; 26 of them in
@@ -161,8 +162,7 @@ PER_FILE_CHECKS = frozenset({"shellcheck", "actionlint", "eslint"})
 def hook_text_modes(hook: str | None, flags: tuple[str, ...] = (PER_FILE_MODE,)) -> list[str]:
     """The flags the hook (a path) answers, of flags: a flag is never asked unless the hook has it."""
     try:
-        with open(hook or "") as f:
-            text = f.read()
+        text = read_text(hook or "")
     except OSError:
         return []
     return flags_answered(text, flags)

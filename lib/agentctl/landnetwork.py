@@ -12,6 +12,7 @@ from agentctl.changefields import change_fields
 from agentctl.landnotlanded import refused
 from agentctl.landinfra import requeue_as_infra
 from agentctl.ports import InboxSink, ItemStore, LeaseSet, RunsReader, TimeSource
+from agentctl.textfiles import append_text
 
 
 def network_requeue(repo: str, head: str, out: str, log_path: str, clock: TimeSource, store: ItemStore, a: argparse.Namespace | None = None, *,
@@ -21,8 +22,7 @@ def network_requeue(repo: str, head: str, out: str, log_path: str, clock: TimeSo
     infra re-queue (bounded by requeue_infra's STALLED condition). A repo without a queue: NOT LANDED, nothing recorded."""
     sig = network_failure(out)
     why = f"{NETWORK_REASON} ({sig}), on the change and on plain {remote()}/main"
-    with open(log_path, "a") as f:
-        f.write(f"=== infra {iso_at(clock.time())} {head}: {why}\n")
+    append_text(log_path, f"=== infra {iso_at(clock.time())} {head}: {why}\n")
     if not batching(repo):
         return refused(store, repo, out, log_path, f"the pre-push checks failed on the network, not on the change ({why}); "
                        "land again once the remote answers", clock=clock, missing_row_said=missing_row_said, never_green_at=never_green_at, retired=retired, runs=runs)

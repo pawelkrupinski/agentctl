@@ -2,9 +2,8 @@
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
 import os
-import time
 from typing import Any, Protocol
-from agentctl.clock import stopwatch, wall_epoch
+from agentctl.clock import stopwatch, wall_epoch, wall_sleep
 from agentctl.govtickets import gov_change_mark, gov_tickets, gov_wait_change
 from agentctl.leasetable import LeaseLost
 from agentctl.ports import GovernedMachine, TimeSource
@@ -76,7 +75,7 @@ class GovWait:
     def pause(self, head: Any, mark: Any) -> Any:
         if head:  # the head reads the machine every poll: memory and load free up with no event
             self.idle = knob_gov_poll()
-            time.sleep(self.idle)  # wall: waits on and times real processes and threads
+            wall_sleep(self.idle)  # wall: waits on and times real processes and threads
         else:
             gov_wait_change(mark, self.idle)
             self.idle = min(self.idle * 2, knob_gov_idle_max())
@@ -85,7 +84,7 @@ class GovWait:
         """The head, held on memory, freed some by evicting idle work (the freed memory shows in vm_stat)."""
         if head and on_mem and self.cls != "measure" and gov_evict(f"{self.cls} {self.label} ({why})", self.clock.time()):
             # wall: waits on and times real processes and threads
-            time.sleep(knob_gov_evict_settle())
+            wall_sleep(knob_gov_evict_settle())
             return True
         return False
 

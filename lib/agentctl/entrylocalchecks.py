@@ -12,6 +12,7 @@ from agentctl.queue import VERIFY_MODE
 from agentctl.goverrors import GovTimeout
 from agentctl.checkslot import check_slot
 from agentctl.ports import InboxSink, LeaseSet, TimeSource
+from agentctl.textfiles import append_text
 
 
 def local_entry_checks(st: Any, repo: Any, d: Any, e: Any, tree: Any, base: Any, head: Any, mode: Any, cls: Any, log_path: Any,
@@ -33,6 +34,5 @@ def local_entry_checks(st: Any, repo: Any, d: Any, e: Any, tree: Any, base: Any,
             slot.done(rc, out)
     except GovTimeout as ex:  # an infra failure of the laptop, re-queued by the caller (INFRA_CHECK_FAILURE)
         return False, f"TIMEOUT 0s {ex}", "locally (never admitted)"
-    with open(os.path.join(d, "checks.log"), "a") as f:
-        f.write(f"=== {iso_at(clock.time())} {e['id']} {base[:10]}..{head[:10]} {mode} rc {rc}\n{out}\n")
+    append_text(os.path.join(d, "checks.log"), f"=== {iso_at(clock.time())} {e['id']} {base[:10]}..{head[:10]} {mode} rc {rc}\n{out}\n")
     return (None if rc is None else rc == 0), out, f"locally, check tree {os.path.basename(tree)}"

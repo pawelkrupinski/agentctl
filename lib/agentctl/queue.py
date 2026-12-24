@@ -11,6 +11,7 @@ from agentctl.core import git, git_ok, print_error
 from agentctl.gitrepo import commit_known
 from agentctl.repos import precheck_hook
 from agentctl.landrun import tool_env
+from agentctl.textfiles import read_text
 
 
 # A PUSH, FETCH OR TUNNEL BLIP IS NO VERDICT ON THE CHANGE (audit #6, 2026-10-28: entry 67 "the push failed (pre-push
@@ -156,8 +157,7 @@ def hook_failure(flag: str, returncode: int, stderr: str | None) -> str:
 def verify_supported(hook: str | None) -> bool:
     """Whether the hook (a path) has the combined-tree verification mode."""
     try:
-        with open(hook or "") as f:
-            return VERIFY_MODE in f.read()
+        return VERIFY_MODE in read_text(hook or "")
     except OSError:
         return False
 
@@ -216,8 +216,7 @@ def with_shares(modes: dict[str, list[str]], shares: list[str] | None, local_tes
 def hook_mode_selections(hook: Any, tree: Any, paths: Any) -> Any:
     """{mode: words} of each dry-run mode the hook has, or None when the hook or a mode it has cannot be read."""
     try:
-        with open(hook or "") as f:
-            text = f.read()
+        text = read_text(hook or "")
     except OSError:
         return None
     out = {}

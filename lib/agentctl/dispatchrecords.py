@@ -13,6 +13,7 @@ from agentctl.procs import process_start, safe_cwd
 from agentctl.paths import claude_session_id, dispatches_dir
 from agentctl.fixerrecords import agent_name
 from agentctl.worktrees import worktree_of
+from agentctl.knobread import claude_pid_env
 
 
 # ---------------------------------------------------------------- branch runs: every dispatch has an owner, every branch red a route
@@ -61,8 +62,8 @@ def save_dispatch(rec: dict[str, Any], key: str | None = None) -> dict[str, Any]
 
 def _claude_pid() -> Any:
     """The Claude process that made the dispatch ($CLAUDE_PID), else this process's parent."""
-    cp = os.environ.get("CLAUDE_PID") or ""
-    return int(cp) if cp.isdigit() else os.getppid()
+    cp = claude_pid_env()
+    return os.getppid() if cp is None else cp
 
 
 def record_dispatch(branch: str | None = None, run_id: int | str | None = None, workflow: str | None = None, purpose: str = "",

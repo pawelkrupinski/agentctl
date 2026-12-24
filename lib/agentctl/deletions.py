@@ -6,12 +6,12 @@ from agentctl.timefmt import iso_at
 from agentctl.forge import forge_branch_sha, forge_delete_branch
 from agentctl.waitingdir import WAITING_BRANCH
 from agentctl.paths import scratch
+from agentctl.textfiles import append_text
 
 
 # ---------------------------------------------------------------- deletions
 def log_deletion(kind: str, repo: str, name: str, sha: str, why: str, now: float) -> None:
-    with open(os.path.join(scratch(), "agentctl-deleted.log"), "a") as f:
-        f.write(f"{iso_at(now)}\t{kind}\t{repo}\t{name}\t{sha}\t{why}\n")
+    append_text(os.path.join(scratch(), "agentctl-deleted.log"), f"{iso_at(now)}\t{kind}\t{repo}\t{name}\t{sha}\t{why}\n")
 
 
 SWEEP_KEEP_REMOTE = ("main", "master", WAITING_BRANCH)

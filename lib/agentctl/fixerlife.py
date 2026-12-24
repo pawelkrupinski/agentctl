@@ -10,8 +10,8 @@ from agentctl.fixersessionrun import FixerSessionRun
 from agentctl.fixeroutcome import FixerOutcome
 from agentctl.ports import InboxSink
 import os
-import time
 from typing import Any
+from agentctl.clock import wall_sleep
 
 
 def red_fixer(a: Any, st: Any, *, inbox: InboxSink) -> int:
@@ -20,9 +20,9 @@ def red_fixer(a: Any, st: Any, *, inbox: InboxSink) -> int:
     lease with the verdict from the session's final answer. ONE FIXER LIFECYCLE: its leases are kept as an owner's are
     (heldlease.py)."""
     record = FixerRecord(a.record)
-    leases = FixerLeases(st, record, os.environ, time.sleep, st.clock)  # wall: the wrappers wait on and time real processes
+    leases = FixerLeases(st, record, os.environ, wall_sleep, st.clock)  # wall: the wrappers wait on and time real processes
     launch = FixerLaunch(record, st, os.environ)
-    session = FixerSessionRun(record, leases, LeaseKeeper(leases), launch, time.sleep, inbox, st.clock)  # wall: as above
+    session = FixerSessionRun(record, leases, LeaseKeeper(leases), launch, wall_sleep, inbox, st.clock)  # wall: as above
     keep_awake()  # the laptop must not idle-sleep past the lease's TTL while the fixer holds it (host_slept)
     if not leases.take():
         return 0

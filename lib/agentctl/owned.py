@@ -2,7 +2,6 @@
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
 import contextlib
-import glob
 import os
 import re
 import signal
@@ -16,6 +15,7 @@ from agentctl.fixerknobs import knob_owners_dir
 from agentctl.procs import Terminated, process_start, safe_cwd
 from agentctl.paths import state_root
 from agentctl.inboxentry import caller_owner
+from agentctl.textfiles import glob_paths
 
 
 def owners_dir():
@@ -108,7 +108,7 @@ class Owned:
 def owner_records() -> list[dict[str, Any]]:
     """Every owner record, each with `alive` (its lock is held) and `path`."""
     out: list[dict[str, Any]] = []
-    for p in sorted(glob.glob(os.path.join(owners_dir(), "*.json"))):
+    for p in sorted(glob_paths(os.path.join(owners_dir(), "*.json"))):
         rec = read_record(p)
         if rec is None:
             continue

@@ -3,10 +3,8 @@
 
 import gzip
 import json
-import os
 import sys
 import threading
-import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -20,6 +18,8 @@ from agentctl.paths import state_root
 from agentctl.store import StoreAuthFailed, StoreLacksCall, StoreRefused, StoreUnavailable, store_errors
 from agentctl.storetoken import token
 from agentctl.laptoproleholder import laptop_role_holder
+from agentctl.clock import wall_sleep
+from agentctl.knobread import env_text
 
 
 def contact_machine() -> str | None:
@@ -172,7 +172,7 @@ class RemoteStore(RemoteCalls):  # type: ignore[misc,valid-type]
         its `retries`. sleep: the pause between attempts (the wall's by default)."""
         self.url, self._tok, self.clock, self.timeout = url.rstrip("/"), tok, clock, timeout
         self.retries, self.machine, self.patience = retries, machine, patience
-        self.sleep = sleep or time.sleep  # wall: waits on a real connection to come back
+        self.sleep = sleep or wall_sleep  # wall: waits on a real connection to come back
         self.path = self.url
         # set once the store's answer said it replays a repeated request id (rpc): from then on a write whose request
         # may have reached it is sent again under the same id, answered from the store's memory if it ran. An older
@@ -181,7 +181,7 @@ class RemoteStore(RemoteCalls):  # type: ignore[misc,valid-type]
         self.boot = ""  # the store process that said so (its answers' `boot`): a repeat names it, so a restarted store refuses it
 
     def _token(self) -> str:
-        return self._tok or os.environ.get("AGENTCTL_STORE_TOKEN") or token(SHORT["movies"])
+        return self._tok or env_text("AGENTCTL_STORE_TOKEN") or token(SHORT["movies"])
 
     def call(self, method: str, path: str, body: object = None, timeout: float | None = None,
              safe: bool = False) -> dict[str, Any] | None:
@@ -318,4 +318,4 @@ def store_url() -> str | None:
 
 def default_store_url() -> str:
     """ci-runner's store through the tunnel; $AGENTCTL_STORE_DEFAULT_URL overrides (the tests: a closed port)."""
-    return os.environ.get("AGENTCTL_STORE_DEFAULT_URL") or DEFAULT_STORE_URL
+    return env_text("AGENTCTL_STORE_DEFAULT_URL") or DEFAULT_STORE_URL

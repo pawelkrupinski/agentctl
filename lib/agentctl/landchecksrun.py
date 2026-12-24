@@ -12,6 +12,7 @@ from agentctl.goverrors import GovTimeout
 from agentctl.checkslot import check_slot
 from agentctl.landnotlanded import stalled
 from agentctl.ports import InboxSink, LeaseSet, TimeSource
+from agentctl.textfiles import append_text
 
 
 def run_checks(repo: str, hook: str, head: str, mode: str, cls: str, log_path: str, *, machine: MachineProbe, inbox: InboxSink,
@@ -38,8 +39,7 @@ def check_hook(repo: str, hook: str, head: str, mode: str, cls: str, log_path: s
         print(f"NOT LANDED: {ex}; nothing of the change was judged -- land again once `agentctl gov status` has room",
               flush=True)
         return 1, None
-    with open(log_path, "a") as f:
-        f.write(f"=== check {attempt} {iso_at(clock.time())} {head}\n{out}\n")
+    append_text(log_path, f"=== check {attempt} {iso_at(clock.time())} {head}\n{out}\n")
     if rc is None:
         return stalled("checks (scripts/hooks/pre-push --range)", out, log_path), None
     if rc != 0:

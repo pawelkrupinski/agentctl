@@ -1,8 +1,7 @@
 # agentctl, part `storeknobs`: the store, machine and forge knobs: the store's contact and token, the roles, the state root, the GitHub apps
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
-import os
-from agentctl.knobread import env_number, env_text
+from agentctl.knobread import env_number, env_text, env_value
 
 
 # A MISSING TOKEN IS SAID ON ITS TRANSITION (2026-10-30: the laptop processor's service.log held ~842,000 lines of
@@ -165,7 +164,7 @@ def knob_bin_repo() -> str:
 
 
 def knob_gh_cli() -> str:
-    return os.environ.get("AGENTCTL_GH_CLI", "gh")  # the GitHub CLI
+    return env_value("AGENTCTL_GH_CLI", "gh")  # the GitHub CLI
 
 
 def knob_runners_page_cache() -> str:
@@ -184,7 +183,7 @@ GITHUB_STATUS_URL = "https://www.githubstatus.com/api/v2/incidents.json"
 
 
 def knob_githubstatus_url() -> str:
-    return os.environ.get("AGENTCTL_GITHUBSTATUS_URL", GITHUB_STATUS_URL)  # the GitHub status incidents feed
+    return env_value("AGENTCTL_GITHUBSTATUS_URL", GITHUB_STATUS_URL)  # the GitHub status incidents feed
 
 
 def knob_stats_url() -> str:

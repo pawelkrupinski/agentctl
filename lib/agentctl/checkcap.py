@@ -9,6 +9,7 @@ from agentctl.govknobs import knob_max_checks
 from agentctl.percentile import pct
 from agentctl.govbudget import CHECKS_DEFAULT_CAP, cap_state, check_runs, checks_dir, gov_max_checks
 from agentctl.ports import InboxSink
+from agentctl.textfiles import append_text
 
 
 SLOT_WAIT_COMMON = 0.3        # share of the day's runs that waited over a minute for a slot
@@ -92,7 +93,6 @@ def maybe_adjust_cap(ram_gb: float, now: float, *, inbox: InboxSink):
     st = {"cap": new, "changed_at": now, "reason": why, "previous": cap}
     write_json(os.path.join(checks_dir(), "cap.json"), st, indent=None)
     line = f"CHECK CAP {cap} -> {new}: {why}"
-    with open(os.path.join(checks_dir(), "adjust.log"), "a") as f:
-        f.write(f"{iso_at(now)} {line}\n")
+    append_text(os.path.join(checks_dir(), "adjust.log"), f"{iso_at(now)} {line}\n")
     inbox.write("checks", line, [line], [], 0)
     return line

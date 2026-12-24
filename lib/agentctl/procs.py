@@ -8,13 +8,14 @@ from agentctl.psparse import PsRow, parse_ps
 from agentctl.core import pid_alive, run_cmd
 from agentctl.allowedpaths import allowed_path
 from agentctl.libproc import PidInfo, pidinfo_of_libproc, read_cwds
+from agentctl.knobread import environment_of
 
 
 def process_start(pid: int) -> str:
     """The process's start time as ps prints it: with the pid, it names one process even after the pid is reused."""
     # LC_ALL=C: one format whoever asks (2026-10-27: launchd's processor wrote "Tue Oct 27 …", a session's en_GB ps read
     # "Tue 27 Oct …", and a live red fixer looked dead)
-    r = run_cmd(["ps", "-o", "lstart=", "-p", str(pid)], env=dict(os.environ, LC_ALL="C"))
+    r = run_cmd(["ps", "-o", "lstart=", "-p", str(pid)], env=dict(environment_of(), LC_ALL="C"))
     return str(r.stdout).strip()
 
 

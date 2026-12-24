@@ -7,6 +7,7 @@ from agentctl.selfcode import TOOL_PATH
 from agentctl.redknobs import knob_brief_src
 from agentctl.core import print_error
 from agentctl.repos import RED_PRIMARY
+from agentctl.textfiles import read_text
 
 
 # THE FIXER BRIEF (the owner, 2026-10-30): the rules every dispatched fixer and family owner gets -- fast reproducer
@@ -41,8 +42,7 @@ def fixer_brief(o_r: str | None = None) -> tuple[str, str]:
     for p in (knob_brief_src(), FIXER_BRIEF):
         if p:
             try:
-                with open(p) as f:
-                    return p, fixer_brief_for(f.read().strip(), o_r or RED_PRIMARY)
+                return p, fixer_brief_for(read_text(p).strip(), o_r or RED_PRIMARY)
             except OSError as e:
                 print_error(f"fixer brief unreadable ({str(e)[:160]})")
     return FIXER_BRIEF, (f"(THE FIXER BRIEF IS MISSING at {FIXER_BRIEF}: file it with `~/bin/agentctl issue`, then go on "

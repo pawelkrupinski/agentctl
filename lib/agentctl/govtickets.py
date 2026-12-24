@@ -2,11 +2,10 @@
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
 from agentctl.filelock import lock_held
-from agentctl.clock import stopwatch, wall_epoch
+from agentctl.clock import stopwatch, wall_epoch, wall_sleep
 import glob
 import json
 import os
-import time
 from typing import Any, Optional, Sequence
 from contextlib import suppress
 from agentctl.govpool import gov_dir_path
@@ -79,7 +78,7 @@ def gov_wait_change(mark: int, secs: float) -> None:
     end = stopwatch(secs)
     step = min(knob_gov_poll(), secs)
     while not end.expired():
-        time.sleep(max(0.01, min(step, end.left())))  # wall: waits on and times real processes and threads
+        wall_sleep(max(0.01, min(step, end.left())))  # wall: waits on and times real processes and threads
         if gov_change_mark() != mark:
             return
 

@@ -8,6 +8,7 @@ from agentctl.storeknobs import knob_scratch, knob_state_root
 from agentctl.redknobs import knob_dispatch_dir, knob_reds_dir
 from agentctl.blameknobs import knob_recovery_dir
 from agentctl.core import HOME
+from agentctl.knobread import env_text
 
 
 def tilde(path: str) -> str:
@@ -24,7 +25,7 @@ def state_root(*parts: str) -> str:
 
 def claude_session_id() -> str | None:
     """The Claude session this process runs in ($CLAUDE_CODE_SESSION_ID), None outside one: the one reader of it."""
-    return os.environ.get("CLAUDE_CODE_SESSION_ID") or None
+    return env_text("CLAUDE_CODE_SESSION_ID") or None
 
 
 def scratch() -> str:

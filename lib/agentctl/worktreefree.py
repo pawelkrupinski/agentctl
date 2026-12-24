@@ -2,11 +2,10 @@
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
 import os
-import time
 from typing import Any
 import re
 import contextlib
-from agentctl.clock import wall_epoch
+from agentctl.clock import wall_epoch, wall_sleep
 from agentctl.queueknobs import knob_free_wait
 from agentctl.core import run_cmd
 from agentctl.procs import PROC_ROOT, process_cwds, ps
@@ -67,6 +66,6 @@ def free_worktree(wt: str, out: Any = print) -> dict[int, str]:
     stop_session_holders(held, out)
     deadline = wall_epoch() + knob_free_wait()
     while held and wall_epoch() < deadline:
-        time.sleep(0.5)  # wall: waits on and times real processes and threads
+        wall_sleep(0.5)  # wall: waits on and times real processes and threads
         held = worktree_holders(wt)
     return held

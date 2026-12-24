@@ -15,6 +15,7 @@ from agentctl.trailers import commit_trailer_values
 from agentctl.repos import red_job_names, red_repo_of
 from agentctl.paths import reds_dir
 from agentctl.ports import QueueEntry, RunsReader
+from agentctl.textfiles import ensure_parent
 
 
 # -- fixes on their way: Fixes-Red changes in the queue, and Fixes-Red commits landed on main
@@ -229,7 +230,7 @@ def _keep_step_record(path: str, rec: dict[str, list[str]] | None) -> None:
     """Keep run steps `rec` at `path` (a record that could not be read is not kept; a write that fails is skipped)."""
     if rec is not None:
         with suppress(OSError):
-            os.makedirs(os.path.dirname(path), exist_ok=True)
+            ensure_parent(path)
             write_json(path, rec)
 
 

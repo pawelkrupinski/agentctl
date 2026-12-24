@@ -2,7 +2,6 @@
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
 import datetime as dt
-import glob
 import json
 import os
 import re
@@ -10,6 +9,7 @@ from zoneinfo import ZoneInfo
 from agentctl.core import HOME
 from agentctl.fixerknobs import knob_claude_jobs, knob_claude_projects
 from agentctl.verdict import last_verdict_line, parse_verdict
+from agentctl.textfiles import glob_paths
 
 
 # -- 1. the lander: who ran `agentctl land`
@@ -46,7 +46,7 @@ def claude_jobs_root() -> str:
 
 
 def bg_transcript(session: str) -> str | None:
-    hits = glob.glob(os.path.join(claude_projects_root(), "*", f"{session}.jsonl"))
+    hits = glob_paths(os.path.join(claude_projects_root(), "*", f"{session}.jsonl"))
     return hits[0] if hits else None
 
 

@@ -6,9 +6,8 @@ from typing import IO, Any, Generator
 import re
 import contextlib
 import fcntl
-import time
 from agentctl.statefile import write_json
-from agentctl.clock import stopwatch
+from agentctl.clock import stopwatch, wall_sleep
 from agentctl.storeknobs import knob_clone_lock_wait, knob_movies_remote
 from agentctl.core import git, git_ok, remote
 from agentctl.repos import server_repo
@@ -129,7 +128,7 @@ def clone_exclusive(repo: str, wait: float | None = None) -> Generator[bool, Non
                     if deadline.expired():
                         yield False
                         return
-                    time.sleep(0.2)  # wall: waits on and times real processes and threads
+                    wall_sleep(0.2)  # wall: waits on and times real processes and threads
             try:
                 yield True
             finally:

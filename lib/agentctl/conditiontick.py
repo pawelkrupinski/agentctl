@@ -1,7 +1,6 @@
 # agentctl, part `conditiontick`: the recovery tick over the open conditions: reprobe each, escalate the overdue, migrate the legacy files
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
-import glob
 from contextlib import suppress
 from typing import Any
 from agentctl.answer import Answer
@@ -15,6 +14,7 @@ from agentctl.agewords import fmt_age
 from agentctl.paths import recovery_dir
 from agentctl.conditions import close_condition, condition_dict, condition_item_of, probed_here, run_probe
 from agentctl.ports import InboxSink
+from agentctl.textfiles import glob_paths
 
 
 # -- conditions are items (design §5.4; phase 1 step 12): the store's "condition" machine, open -> closed
@@ -24,7 +24,7 @@ CONDITION_ESCALATE_EVERY = 2 * 3600  # an open condition escalates 10 min after 
 def migrate_condition_files(store: Any, now: float) -> Any:
     """Step 12's migration: every open condition file under recovery_dir() becomes a condition item; the file goes."""
     out = []
-    for p in sorted(glob.glob(recovery_dir("*.json"))):
+    for p in sorted(glob_paths(recovery_dir("*.json"))):
         c = read_record(p)
         if not c or not c.get("probe"):
             continue

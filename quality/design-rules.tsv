@@ -56,3 +56,4 @@ adapter	py	lib/agentctl/sdnotify.py	env network
 adapter	py	lib/agentctl/tunnel.py	network
 adapter	py	lib/agentctl/fixerdispatchlog.py	files
 adapter	py	lib/agentctl/inboxdir.py	files
+adapter	py	lib/agentctl/textfiles.py	files

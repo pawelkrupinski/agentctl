@@ -16,7 +16,22 @@ def env_text(name: str, default: str = "") -> str:
     return os.environ.get(name) or default
 
 
-
 def environment_of() -> dict[str, str]:
     """The environment as it is now, read once: a copy a decision looks names up in (a knob SET to '' is set)."""
     return dict(os.environ)
+
+
+def env_value(name: str, default: str) -> str:
+    """The variable exactly as the environment has it (a variable SET to '' is '', not the default)."""
+    return os.environ.get(name, default)
+
+
+def env_optional(name: str) -> str | None:
+    """The variable exactly as the environment has it, None when unset."""
+    return os.environ.get(name)
+
+
+def claude_pid_env() -> int | None:
+    """$CLAUDE_PID as a number, or None when unset or not one."""
+    pid = env_text("CLAUDE_PID")
+    return int(pid) if pid.isdigit() else None

@@ -1,8 +1,7 @@
 # agentctl, part `watchknobs`: the watching knobs: the watchdog and invariants, alerts, the inbox, notifications, the watch, stats and status
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
-import os
-from agentctl.knobread import env_number, env_text
+from agentctl.knobread import env_number, env_text, env_value
 
 
 WATCH_TIMEOUT = 3 * 3600          # either run undecided by then: exit 2, could not tell
@@ -346,4 +345,4 @@ WP_RSS_BY_NAME = "idea=8"  # comma list of name=GB: the RSS limit of the process
 
 
 def knob_wp_rss_by_name() -> str:
-    return os.environ.get("AGENTCTL_WP_RSS_BY_NAME", WP_RSS_BY_NAME)
+    return env_value("AGENTCTL_WP_RSS_BY_NAME", WP_RSS_BY_NAME)

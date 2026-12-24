@@ -1,10 +1,9 @@
 # agentctl, part `waitloop`: the wait loop: Waiter (one target, owned or attached to its owner's verdict) and WaitLoop over a list of them
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
-import time
 from typing import Any, Callable
 from agentctl.statefile import load_record, unlink_file, write_json
-from agentctl.clock import wall_epoch
+from agentctl.clock import wall_epoch, wall_sleep
 from agentctl.filelock import lock_held
 from agentctl.timefmt import iso_at
 from agentctl.tickknobs import knob_attach_poll
@@ -120,7 +119,7 @@ class WaitLoop:
         step = self.next_check - wall_epoch()
         if any(not w.owned for w in pending):
             step = min(step, self.attach_poll)
-        time.sleep(max(0.05, min(step, self.deadline - wall_epoch())))  # wall: waits on and times real processes and threads
+        wall_sleep(max(0.05, min(step, self.deadline - wall_epoch())))  # wall: waits on and times real processes and threads
 
     def run(self) -> int:
         """Block until every waiter has a verdict. Exit 0 all ok, 1 any failed, 2 timeout."""

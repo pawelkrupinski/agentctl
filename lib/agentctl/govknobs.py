@@ -1,8 +1,7 @@
 # agentctl, part `govknobs`: the governor and machine knobs: tickets, budgets, load and swap probes, sbt servers, keep-awake
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
-import os
-from agentctl.knobread import env_number, env_text
+from agentctl.knobread import env_number, env_text, env_value, env_optional
 
 
 # STUCK SBT SERVERS (2026-10-27): a worktree's one server ran an orphaned `--serve` (its owner's shell died) for hours,
@@ -135,11 +134,11 @@ def knob_gov_poll() -> float:
 
 
 def knob_sbt_reap() -> str:
-    return os.environ.get("AGENTCTL_SBT_REAP", "")  # 0: never reap this machine's sbt servers (tests)
+    return env_value("AGENTCTL_SBT_REAP", "")  # 0: never reap this machine's sbt servers (tests)
 
 
 def knob_caffeinate() -> str:
-    return os.environ.get("AGENTCTL_CAFFEINATE", "/usr/bin/caffeinate")  # the keep-awake tool; empty: none
+    return env_value("AGENTCTL_CAFFEINATE", "/usr/bin/caffeinate")  # the keep-awake tool; empty: none
 
 
 def knob_awake_pid() -> str:
@@ -155,7 +154,7 @@ def knob_machine() -> str:
 
 
 def knob_laptop_pressure() -> str | None:
-    return os.environ.get("AGENTCTL_LAPTOP_PRESSURE")  # set (tests): the machine's pressure, `-` or empty for none
+    return env_optional("AGENTCTL_LAPTOP_PRESSURE")  # set (tests): the machine's pressure, `-` or empty for none
 
 
 # WAITING IS CHEAP (2026-11-19 15:35Z: ~13 sbt-warm waiters each re-read every waiter's liveness -- two `ps` per waiter
@@ -351,7 +350,7 @@ def knob_mem_guard_grace() -> float:
 
 
 def knob_mem_guard_off() -> bool:
-    return os.environ.get("AGENTCTL_MEM_GUARD", "") == "0"  # 0: the memory guard ends nothing (tests)
+    return env_value("AGENTCTL_MEM_GUARD", "") == "0"  # 0: the memory guard ends nothing (tests)
 
 
 # THE EXCEPTION REVIEW'S COST GUARD (the owner, 2026-12-07; exceptionreview.py): how many landing batches' reviews run

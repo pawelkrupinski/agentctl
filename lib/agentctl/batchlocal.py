@@ -12,6 +12,7 @@ from agentctl.landrun import run_watched, tool_env
 from agentctl.checkslot import check_slot
 from agentctl.ports import InboxSink, LeaseSet, TimeSource
 from agentctl.machine import MachineProbe
+from agentctl.textfiles import append_text
 
 
 def sbt_stop(tree: str) -> None:
@@ -39,8 +40,7 @@ def local_batch_check(repo: str, d: str, tree: str, base: str, tip: str, rng_bas
                                   os.path.join(d, f"check-{tip[:10]}"), f"batch-check-{attempt}", sampler=slot.sample, leases=leases)
             slot.done(rc, out)
         sbt_stop(tree)
-        with open(os.path.join(d, "checks.log"), "a") as f:
-            f.write(f"=== {iso_at(clock.time())} {base[:10]}..{tip[:10]} attempt {attempt} rc {rc}\n{out}\n")
+        append_text(os.path.join(d, "checks.log"), f"=== {iso_at(clock.time())} {base[:10]}..{tip[:10]} attempt {attempt} rc {rc}\n{out}\n")
         if rc is None or rc == 75 or STALL_SIGNAL.search(out or ""):
             wlog(d, f"the check of {tip[:10]} STALLED (attempt {attempt})", clock.time())
             continue

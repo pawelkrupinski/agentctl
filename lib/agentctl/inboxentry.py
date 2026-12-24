@@ -16,6 +16,7 @@ from agentctl.fixerrecords import agent_name
 from agentctl.filelog import note_event
 from agentctl.paths import claude_session_id
 from agentctl.inboxdir import inbox_dir
+from agentctl.knobread import claude_pid_env, env_value
 
 
 # ---------------------------------------------------------------- inbox
@@ -32,7 +33,7 @@ INBOX_COMMANDS = {"land", "watch", "wait", "waiting await"}
 def caller_owner(cwd: str | None = None) -> str:
     """Who is calling, as a record's `owner`: the Claude session, else `<user>@<cwd>` (the one copy: Owned's record and
     every inbox entry)."""
-    return claude_session_id() or f"{os.environ.get('USER', '?')}@{cwd or safe_cwd()}"
+    return claude_session_id() or f"{env_value('USER', '?')}@{cwd or safe_cwd()}"
 
 
 INBOX_KINDS = [("NEVER_GREEN", r"NEVER GREEN: "), ("STAYED_RED", r"STAYED RED: "), ("REVERTED", r"REVERTED: "), ("REVERT_NOTICE", r"REVERT (NOTICE|UNACKED): "), ("EXCEPTION_REVIEWED", r"EXCEPTION REVIEWED: "), ("REWORK_NOTICE", r"REWORK NOTICE: "), ("REWORK", r"REWORK: "), ("POLICY_DECIDED", r"POLICY DECIDED "),  # reverts.py: whole revert messages
@@ -68,12 +69,6 @@ def ack_inbox_entries(ids: Any) -> None:
     os.makedirs(acked, exist_ok=True)
     for eid in ids or []:
         open(os.path.join(acked, eid), "a").close()
-
-
-def claude_pid_env() -> int | None:
-    """$CLAUDE_PID as a number, or None when unset or not one."""
-    pid = os.environ.get("CLAUDE_PID") or ""
-    return int(pid) if pid.isdigit() else None
 
 
 _inbox_seq = itertools.count()  # a clock that stands still (a test's) must not give two entries one id

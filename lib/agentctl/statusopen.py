@@ -7,6 +7,7 @@ from agentctl.statefile import read_json_file, write_json
 from agentctl.core import print_error
 from agentctl.paths import state_root
 from agentctl.statusendpoint import STATUS_PAGE_HOST
+from agentctl.knobread import env_value
 
 
 def status_page_file():
@@ -28,5 +29,5 @@ def status_page_url():
 def status_page_open():
     url = status_page_url()
     print(url)
-    process_runner().run([os.environ.get("AGENTCTL_OPEN", "open"), url], capture_output=True, timeout=30)
+    process_runner().run([env_value("AGENTCTL_OPEN", "open"), url], capture_output=True, timeout=30)
     return 0

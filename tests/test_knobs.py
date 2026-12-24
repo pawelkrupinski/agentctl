@@ -14,7 +14,7 @@ from test_agentctl import A, TOOL  # noqa: E402
 
 LIB = os.path.join(os.path.dirname(TOOL), "lib", "agentctl")
 ALLOWLIST = os.path.join(HERE, "knob-env-allowlist.tsv")
-READERS = {"env_number", "env_text"}
+READERS = {"env_number", "env_text", "env_value", "env_optional"}
 KNOB_MODULES = ("redknobs", "blameknobs", "fixerknobs", "govknobs", "queueknobs", "storeknobs", "watchknobs", "tickknobs")
 ACCESSOR_MODULES = ("knobread",) + KNOB_MODULES  # the readers and the accessors, one module per concept: the only readers
 NEW_ROW = "a new read of the environment: say why it is the process's own, not a knob"

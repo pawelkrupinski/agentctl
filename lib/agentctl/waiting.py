@@ -10,6 +10,7 @@ from agentctl.ports import InboxSink, ItemStore, QueueEntry, RunsReader
 from agentctl.queueslots import queue_verdict
 from agentctl.redland import may_land_on_red
 from agentctl.changekind import facts_for
+from agentctl.textfiles import append_text
 
 
 WAITING_HELP = """The processor (one loop of ticks, launchd net.bitcashier.agentctl-waiting) and its queue: every landed change is
@@ -94,8 +95,7 @@ def note_waiting(st: ItemStore, d: str, log_path: str, head: str, eid: str):
     """The change's `=== waiting` line in its log, and its verdict line `WAITING <head> (entry <id>, n waiting)` (n:
     the waiting entries, it among them, saved yet or not)."""
     n = len({x["id"] for x in ChangeRecords(st, d).waiting()} | {eid})
-    with open(log_path, "a") as f:
-        f.write(f"=== waiting {iso_at(st.clock())} {head} as {eid} ({n} waiting)\n")
+    append_text(log_path, f"=== waiting {iso_at(st.clock())} {head} as {eid} ({n} waiting)\n")
     return f"WAITING {head} (entry {eid}, {n} waiting)"
 
 

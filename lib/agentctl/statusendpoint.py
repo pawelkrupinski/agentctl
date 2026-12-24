@@ -18,6 +18,7 @@ from agentctl.status import status_cached
 from agentctl.statuslogs import STATUS_LOG_MAX, STATUS_LOG_SUFFIXES, status_log_body
 import http.server
 from agentctl.ports import TimeSource
+from agentctl.textfiles import is_file
 
 
 # ---------------------------------------------------------------- the status page (2026-10-29)
@@ -58,7 +59,7 @@ def status_log_path(p: str | None) -> str | None:
     if not p or "\0" in p or not os.path.isabs(os.path.expanduser(p)):
         return None
     real = os.path.realpath(os.path.expanduser(p))
-    if not (real.endswith(STATUS_LOG_SUFFIXES) or re.search(r"\.log\.\d+$", real)) or not os.path.isfile(real):
+    if not (real.endswith(STATUS_LOG_SUFFIXES) or re.search(r"\.log\.\d+$", real)) or not is_file(real):
         return None
     for root in {os.path.realpath(state_root()), os.path.realpath(reds_dir())}:
         if real.startswith(root.rstrip(os.sep) + os.sep):

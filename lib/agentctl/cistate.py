@@ -1,7 +1,6 @@
 # agentctl, part `cistate`: THE SNAPSHOT: state.json at the state root, the processor's one CI-state record every reader reads
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
-import os
 from typing import Any
 from agentctl.statefile import read_json_file, write_json
 from agentctl.filelock import FileLock
@@ -9,6 +8,7 @@ from agentctl.storeknobs import knob_state_file
 from agentctl.forge import RED_CONCLUSIONS
 from agentctl.paths import state_root
 from agentctl.ports import Snapshot
+from agentctl.textfiles import ensure_parent
 
 
 # THE ONE CI-STATE SNAPSHOT (the owner, 2026-10-27: the watch, the gate summary, ci-why's outside list and the red patrol
@@ -51,7 +51,7 @@ def state_update(**parts: Any) -> dict[str, Any]:
     """Merge parts into state.json, atomically (one writer at a time: a lock file, and a lock for this process's
     threads)."""
     path = state_path()
-    os.makedirs(os.path.dirname(path), exist_ok=True)
+    ensure_parent(path)
     with _state_lock, FileLock(path + ".lock"):
         d = state_read()
         d.update(parts)

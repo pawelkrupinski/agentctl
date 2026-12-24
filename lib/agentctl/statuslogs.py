@@ -6,7 +6,7 @@ from typing import Any
 from agentctl.escalationtable import re
 from agentctl.govpool import json
 from agentctl.statefile import mtime, tail_bytes
-from agentctl.claudefiles import glob
+from agentctl.textfiles import glob_paths
 from agentctl.paths import reds_dir
 from agentctl.livestream import live_mask_text
 from agentctl.redrecord import lease_is_live
@@ -85,7 +85,7 @@ def status_agent_logs(run: str | int | None) -> list[dict[str, Any]]:
     """The fixer's logs in its run's reds dir (fixer.log, claude-N.log, ...), newest first, each with its tail."""
     if not re.fullmatch(r"\d+", str(run or "")):  # a lease's meta (any store user's): never a path of its own
         return []
-    files = [p for p in glob.glob(reds_dir(str(run), "*")) if p.endswith(STATUS_LOG_SUFFIXES) and os.path.isfile(p)]
+    files = [p for p in glob_paths(reds_dir(str(run), "*")) if p.endswith(STATUS_LOG_SUFFIXES) and os.path.isfile(p)]
     files.sort(key=mtime, reverse=True)
     return [{"path": p, "name": os.path.basename(p), "size": os.path.getsize(p), "mtime": mtime(p), "tail": status_tail(p)}
             for p in files[:4]]

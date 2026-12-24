@@ -10,6 +10,7 @@ from agentctl.core import print_error
 from agentctl.repos import slug
 from agentctl.redrepos import red_owner_only
 from agentctl.fixerblockers import in_fixer
+from agentctl.knobread import env_text
 
 
 # ONE WAITING LAND, ONE OUTPUT FILE (2026-11-18): two subagents of one session each ran `land --until-done >
@@ -52,7 +53,7 @@ def land_start_refusal(a: Any) -> Any:
             "(2026-11-18). Run it again into a file of its own -- best, no redirect at all: the Bash tool's "
             "run_in_background output is the task's own")
         return LAND_SHARED_OUTPUT
-    if os.environ.get("PREPUSH_SKIP"):
+    if env_text("PREPUSH_SKIP"):
         print("NOT LANDED: PREPUSH_SKIP is set in the environment; agentctl land never skips checks. `unset PREPUSH_SKIP`.")
         return 1
     if a.repo and not os.path.isdir(a.repo):  # `--repo dashboard` (issue 20261104T154024-971c60): a verdict, never a
