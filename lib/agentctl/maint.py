@@ -41,13 +41,16 @@ def loop_targets(body: str):
     ids = set(re.findall(r"run (?:view|watch) (\d+)", body)) | set(re.findall(r"/runs/(\d+)", body))
     ids |= {i for m in re.findall(r"for \w+ in ((?:\d+\s+)*\d+)\s*;", body) for i in m.split()}
     m = re.search(r"(?:-R|--repo)[ =]([\w.-]+/[\w.-]+)", body) or re.search(r"agentctl wait run (\S+)", body)
-    repo = None
-    if m:
-        try:
-            repo = slug(m.group(1))
-        except SystemExit:
-            repo = None
+    repo = _slug_or_none(m.group(1)) if m else None
     return repo, sorted(ids, key=int)
+
+
+def _slug_or_none(name: str) -> str | None:
+    """The repo slug of `name`, None when it names no known repo."""
+    try:
+        return slug(name)
+    except SystemExit:
+        return None
 
 
 def dead_owner_records(records: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -359,11 +362,16 @@ def run_finished(status_cache: Any, repo: Any, rid: Any) -> Any:
     """Whether the run is completed (None: unreadable), asked of GitHub once."""
     k = (repo, rid)
     if k not in status_cache:
-        try:
-            status_cache[k] = gh_json(repo, "run", "view", rid, "--json", "status").get("status") == "completed"
-        except Exception:
-            status_cache[k] = None
+        status_cache[k] = _completed_or_unread(repo, rid)
     return status_cache[k]
+
+
+def _completed_or_unread(repo: Any, rid: Any) -> Any:
+    """Whether GitHub says the run is completed; None when it cannot be read."""
+    try:
+        return bool(gh_json(repo, "run", "view", rid, "--json", "status").get("status") == "completed")
+    except Exception:
+        return None
 
 
 def wait_loop_orphans(procs: Any, cwds: Any, me: Any) -> Any:

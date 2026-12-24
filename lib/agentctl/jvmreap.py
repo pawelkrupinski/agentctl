@@ -76,12 +76,8 @@ def _serving_row(parts: Any) -> Any:
 
 def sbt_serving() -> dict[str, tuple[int, int | None, str]]:
     """{checkout root: (serving sbt-warm pid, owner pid or None, command)} from sbt-warm's .serving marks."""
-    out = {}
-    for path in glob.glob(os.path.join(sbt_warm_state(), "*.serving")):
-        seen = _read_serving(path)
-        if seen:
-            out[seen[0]] = _serving_row(seen[1])
-    return out
+    seen = [_read_serving(path) for path in glob.glob(os.path.join(sbt_warm_state(), "*.serving"))]
+    return {root: _serving_row(mark) for root, mark in filter(None, seen)}
 
 
 def tree_cpu(pid: int, procs_cpu: dict[int, float], children: dict[int, list[int]]) -> float:

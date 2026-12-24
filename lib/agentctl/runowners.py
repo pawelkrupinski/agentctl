@@ -4,7 +4,7 @@
 import os
 import re
 from typing import Any
-from agentctl.core import git
+from agentctl.core import dir_exists, git
 from agentctl.procs import record_alive
 from agentctl.waitingdir import waiting_dir
 from agentctl.onmain import Landed, MainContainment
@@ -98,11 +98,16 @@ def rematch_gone_owner(repo: str | None, branch: str, run: Run, rec: dict[str, A
     return new
 
 
+def is_check_branch(branch: str) -> bool:
+    """A queue check's branch (`check/...`)."""
+    return branch.startswith("check/")
+
+
 def holder_of_branch(repo: str | None, store: ItemStore | None, branch: str, base: str | None) -> tuple[str | None, str | None]:
     """(worktree, how) that holds a branch run nobody recorded: a check/ branch's queue entry, else the worktree holding
     its commit; (None, None) when nobody does."""
     wt, how = None, None
-    if branch.startswith("check/"):
+    if is_check_branch(branch):
         # the lane and mode prefixes off (remote_check: check/red-<...>; remote_mode_prefix: check/fast-<id>,
         # check/verify-<sha>-<id>): the entry's own id
         wt, how = (queue_entry_worktree(store, re.sub(r"^(red-)?(fast-|verify(areas)?-[0-9a-f]{40}-)?", "", branch[len("check/"):])),
@@ -157,8 +162,13 @@ def commit_on_main(repo: str | None, base: str | None, *, looks: MainLooks) -> L
 
 
 def owner_gone_why(rec: dict[str, Any] | None) -> str:
-    return ("its worktree removed" if rec and rec.get("worktree") and not os.path.isdir(rec["worktree"])
-            else "its process ended")
+    return "its worktree removed" if worktree_removed(rec) else "its process ended"
+
+
+def worktree_removed(rec: dict[str, Any] | None) -> bool:
+    """The owner record names a worktree that no longer exists."""
+    worktree = (rec or {}).get("worktree")
+    return bool(worktree) and not dir_exists(worktree)
 
 
 def orphan_why(repo: str | None, rec: dict[str, Any] | None, base: str | None, main_runs_it: bool = True,

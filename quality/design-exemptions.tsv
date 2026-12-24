@@ -327,7 +327,6 @@ mixed	lib/agentctl/pressure.py:laptop_pressure	2026-12-23	read, guard, effect ch
 mixed	lib/agentctl/pressure.py:gov_machine	2026-12-23	read, guard, effect chain: samples the machine's memory, load and cores and answers the governor's view with the pressure text and the laptop flag	3
 mixed	lib/agentctl/pressure.py:_memory_pressure	2026-12-23	leaf: turns a reading's free memory percent and kernel pressure level into reason lines against the laptop knobs	4
 mixed	lib/agentctl/prepushcheck.py:reverts_problem	2026-12-23	read, guard, effect chain: reads the blobs at the base and head and answers the problem line for files reverted to an older main version past the cap	3
-mixed	lib/agentctl/prepushcheck.py:reverted_commits	2026-12-23	IO loop, no pure core: reads the push's commits through git and collects the files reverted by revert-trailer shas, minus declared retirements	3
 mixed	lib/agentctl/prepushcheck.py:foreign_reverts_of	2026-12-23	read, guard, effect chain: answers the path and commit reverts a push makes to older main, minus the renamed, coherent and allowed ones	7
 mixed	lib/agentctl/prepushcheck.py:foreign_reverts	2026-12-23	IO loop, no pure core: walks main's history to find files whose content at head equals an older version, reading blobs through git	7
 mixed	lib/agentctl/prepushcheck.py:empty_commits_problem	2026-12-23	read, guard, effect chain: lists the push's commits and answers the problem line naming empty ones that are not deliberately empty	6
@@ -607,7 +606,6 @@ mixed	lib/agentctl/runresolve.py:run_listed_or_viewed	2026-12-23	lazy reads: loo
 mixed	lib/agentctl/runowners.py:worktree_holding	2026-12-23	IO loop, no pure core: walks the agent worktrees for one whose HEAD is the sha, else one whose HEAD reflog holds it, reading git for each	7
 mixed	lib/agentctl/runowners.py:rematch_gone_owner	2026-12-23	read, guard, effect chain: finds the worktree that took over a branch run whose owner is gone and writes a replacement dispatch record with its stamp	5
 mixed	lib/agentctl/runowners.py:owner_of	2026-12-23	read, guard, effect chain: reads the dispatch record of a branch run and, when it is gone or none was recorded, matches one after the fact and records it	5
-mixed	lib/agentctl/runowners.py:owner_gone_why	2026-12-23	leaf probe: answers the text saying the owner's worktree was removed or its recorded pid is dead, from one directory check	4
 mixed	lib/agentctl/runowners.py:owner_gone	2026-12-23	read, guard, effect chain: answers true when the recorded owner's worktree is removed or its pid dead and None when no owner is known	6
 mixed	lib/agentctl/runowners.py:orphan_why	2026-12-23	read, guard, effect chain: answers why a branch red is an orphan (no live owner, commit on main or since), None when it has a live owner	4
 mixed	lib/agentctl/runowners.py:holder_of_branch	2026-12-23	read, guard, effect chain: finds the worktree holding an unrecorded branch run: a check branch's queue entry worktree, else the holder of the base sha	3
@@ -1131,7 +1129,6 @@ mixed	lib/agentctl/jvmreap.py:_scan_cwds	2026-12-23	leaf: asks the machine for t
 mixed	lib/agentctl/jvmreap.py:_scan_kept	2026-12-23	read with a filter: asks the machine for the roots the --keep sbt servers hold when any exist and keeps the allowed ones; the read feeds the filter	6
 mixed	lib/agentctl/jvmreap.py:end_process	2026-12-23	IO loop, no pure core: sends SIGTERM, polls the pid every half second for the grace and then sends SIGKILL; the kill and the wait are the loop	4
 mixed	lib/agentctl/jvmreap.py:jvm_reap	2026-12-23	IO loop, no pure core: prints each candidate, then for each runs the guard and ends the process, printing the outcome; every kill depends on its guard's read	5
-mixed	lib/agentctl/jvmreap.py:sbt_serving	2026-12-23	IO loop, no pure core: reads each *.serving state file of the warm sbt directory and keeps the parsed rows by root; the per-file read is the loop	3
 mixed	lib/agentctl/jvmreap.py:sbt_stuck_reasons	2026-12-23	read, guard, effect chain: compares the sbt server's cpu with its recorded cpu and idle minutes, updates the state record in place and names why it looks stuck; the record write feeds the next tick	3
 mixed	lib/agentctl/jvmreap.py:serving_roots	2026-12-23	leaf: reads the serving files and keeps the roots whose serving run has not ended; the file read is the whole function	3
 mixed	lib/agentctl/land.py:land_lock	2026-12-23	read, guard, effect chain: takes the landing lease, waiting for it when held, and yields whether it is held; the lease is released when the block exits	3
@@ -1243,8 +1240,7 @@ mixed	lib/agentctl/logrotate.py:rotate_logs	2026-12-23	IO loop, no pure core: ta
 mixed	lib/agentctl/machine.py:FixedMachine.process_rows	2026-12-23	read with a filter: parses the fixed ps text of the machine's fields and keeps the requested pids; the field read feeds the filter	3
 mixed	lib/agentctl/machine.py:HostMachine.listening_pids	2026-12-23	leaf: reads the machine's probed fields once and answers the pids in their listeners list as ints; the ports and pids arguments are not used and there is no libproc or lsof fallback here	3
 mixed	lib/agentctl/machine.py:disk_path	2026-12-23	read with a filter: answers the given path, else the disk knob, else HOME; the knob read is the only effect	3
-mixed	lib/agentctl/maint.py:loop_targets	2026-12-23	read, guard, effect chain: extracts run ids and a repo from a wait loop's body and resolves the repo's slug through git when one is named; the slug read feeds the answer	5
-mixed	lib/agentctl/maint.py:run_finished	2026-12-23	read, guard, effect chain: asks GitHub for the run's status once per repo and id, keeping it in the caller's cache and None on failure; the cache test gates the read	3
+mixed	lib/agentctl/maint.py:loop_targets	2026-12-23	read, guard, effect chain: extracts run ids and a repo from a wait loop's body and resolves the repo's slug through git when one is named; the slug read feeds the answer	4
 mixed	lib/agentctl/maint.py:stale_jvms	2026-12-23	read, guard, effect chain: scans the machine for jvm processes, ports and kept roots and selects the stale candidates not already found, printing and answering [] when the scan fails; the scan feeds the selection	5
 mixed	lib/agentctl/maint.py:wait_loop_orphans	2026-12-23	IO loop, no pure core: for each wait-loop process builds its reasons from the parent pid, missing worktree paths and the target runs read from GitHub; the per-process reads feed its row	6
 mixed	lib/agentctl/maint.py:wait_loop_target_reasons	2026-12-23	read, guard, effect chain: reads the loop's target runs' status once each and notes when all finished or the same targets were seen before, in the caller's dicts; the status reads feed the reasons	7
@@ -1255,7 +1251,6 @@ mixed	lib/agentctl/maintaincache.py:CacheExpiry.red_dirs	2026-12-23	IO loop, no 
 mixed	lib/agentctl/maintaincache.py:CacheExpiry.tree_tags	2026-12-23	IO loop, no pure core: reads each old internal-tree tag's record and drops the tag when its worktree is gone; each record read feeds its removal	7
 mixed	lib/agentctl/maintaincache.py:_fixer_running	2026-12-23	read with a filter: reads the fixer records of a red directory and answers whether any has not ended; the record reads feed one any()	3
 mixed	lib/agentctl/maintaincache.py:_newest_mtime	2026-12-23	IO loop, no pure core: walks the tree taking lstat mtimes and answers the newest, None when the root is gone; the walk is the loop	4
-mixed	lib/agentctl/maintaincache.py:expire_cache	2026-12-23	IO loop, no pure core: refuses a root that is not an allowed path, else builds the expiry for it and runs its four passes (files, red directories, tree tags, entry files), answering what was dropped; each pass reads and removes	4
 mixed	lib/agentctl/maintainmachine.py:logs_section	2026-12-23	read, guard, effect chain: prints the logs heading and rotates the logs unless a dry run, printing each line; the dry-run flag gates the rotation	3
 mixed	lib/agentctl/maintainsimulators.py:ios_simulator_sweep	2026-12-23	read, guard, effect chain: runs the movies checkout's simulator sweep script when it exists and is executable, reports its output and failures to the inbox; the skip reason gates the run	6
 mixed	lib/agentctl/maintainsimulators.py:sweep_skip_reason	2026-12-23	read, guard, effect chain: answers why the sweep is skipped from the platform, the script's executable bit and xcrun on the path, None when it can run; each test reads the machine	3
@@ -1425,7 +1420,7 @@ effect	lib/agentctl/remotestore.py:network	2026-12-23	remote store client: opens
 effect	lib/agentctl/repos.py:files	2026-12-23	repo registry, all IO: tests checkout directories, stats the red repos file's mtime and reads the precheck hook script; six touches across six functions	6
 effect	lib/agentctl/revertnotes.py:files	2026-12-23	revert notes: tests the worktree's allowed path and directory and the notes file before writing the revert note once; two tests in revert_notes	2
 effect	lib/agentctl/runexplain.py:network	2026-12-23	run explain: fetches the incident feed with one urlopen at an 8 s timeout; the one network call in read_incidents	1
-effect	lib/agentctl/runowners.py:files	2026-12-23	run owners: resolves real paths and tests worktree directories to find an owner's tree gone; four touches in four functions	4
+effect	lib/agentctl/runowners.py:files	2026-12-23	run owners: resolves real paths and tests worktree directories to find an owner's tree gone; three touches in three functions	3
 effect	lib/agentctl/runsigs.py:files	2026-12-23	run signatures: globs the runsig files for the known causes and removes the unread marker; two touches in two functions	2
 effect	lib/agentctl/runverdict.py:files	2026-12-23	run verdicts: creates the verdict directory and tests whether a verdict file exists before writing it; six touches in two functions	6
 effect	lib/agentctl/selfcode.py:files	2026-12-23	self code: lists agentctl's library directory and reads each part's bytes to hash the running code version; three touches in two functions	3

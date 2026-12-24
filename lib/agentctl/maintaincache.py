@@ -114,14 +114,24 @@ class CacheExpiry:
                 self.drop(p, "internal-tree tag of a gone worktree")
 
 
+def _real_root(root: str | None) -> str:
+    """The cache root given, else the state root, with links resolved."""
+    return os.path.realpath(root or state_root())
+
+
+def _now_or_wall(now: float | None) -> float:
+    """The time given, else the wall clock's."""
+    return wall_epoch() if now is None else now
+
+
 def expire_cache(root: str | None = None, days: float | None = None, now: float | None = None,
                  dry_run: bool = False, store: Any = None) -> list[tuple[str, str]]:
     """[(path, why)] of what this pass removed (or, dry_run, would remove) under the state root."""
-    root = os.path.realpath(root or state_root())
+    root = _real_root(root)
     days = knob_cache_expire_days() if days is None else days
     if not allowed_path(root):
         return []
-    expiry = CacheExpiry(root, days, (wall_epoch() if now is None else now) - days * 86400, dry_run, store)
+    expiry = CacheExpiry(root, days, _now_or_wall(now) - days * 86400, dry_run, store)
     expiry.files()
     expiry.red_dirs()
     expiry.tree_tags()

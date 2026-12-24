@@ -66,13 +66,14 @@ def revert_trailer_shas(log_bodies: str) -> set[str]:
 
 
 def reverted_commits(repo: str, mb: str, head: str) -> set[str]:
-    files = set()
-    for s in revert_trailer_shas(git(repo, "log", "--format=%B%x00", f"{mb}..{head}")):
-        r = git(repo, "show", "--name-only", "--format=", s, check=False)
-        if r.returncode == 0:
-            files.update(filter(None, r.stdout.splitlines()))
-    files.update(declared_retirements(repo, mb, head))
-    return files
+    shas = revert_trailer_shas(git(repo, "log", "--format=%B%x00", f"{mb}..{head}"))
+    return set().union(*[_files_of_revert(repo, s) for s in shas], declared_retirements(repo, mb, head))
+
+
+def _files_of_revert(repo: str, sha: str) -> set[str]:
+    """The files the reverted commit `sha` touched (none when git cannot show it)."""
+    r = git(repo, "show", "--name-only", "--format=", sha, check=False)
+    return set(filter(None, r.stdout.splitlines())) if r.returncode == 0 else set()
 
 
 def declared_retirements(repo: str, mb: str, head: str) -> set[str]:
