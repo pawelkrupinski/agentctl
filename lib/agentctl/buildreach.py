@@ -6,6 +6,7 @@ from typing import Any
 from agentctl.core import git
 from agentctl.buildview import BUILD_VIEW_PATHS, build_view_change, read_build
 from agentctl.queue import named_reader, selection_at, selection_change
+from agentctl.queue import SELECTION_PATHS
 
 
 # OUT OF THE BUILD'S REACH (the owner, 2026-11-21: "narrow the 27 'build' rechecks (about 24 min each)"; 26 of them in
@@ -119,3 +120,9 @@ def build_file_reason(tree: Any, tip: Any, full_tip: Any, change_paths: Any, bui
     builds = _view_paths(build)
     new = _selection_if(tree, tip, change_paths, builds)
     return _because_they_change(builds or build, _build_moves(tree, tip, full_tip, change_paths, builds, new))
+
+
+def forced_reason(build: list[str]) -> str | None:
+    """`they change <file>` for the first forcing path that is no selection nor build view path, else None."""
+    other = [p for p in build if p not in SELECTION_PATHS and not BUILD_VIEW_PATHS.match(p)]
+    return f"they change {other[0]}" if other else None
