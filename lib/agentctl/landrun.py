@@ -13,6 +13,7 @@ from agentctl.queueknobs import knob_land_stall_min, knob_push_stall_secs, knob_
 from agentctl.fixerknobs import knob_stall_cpu_seconds
 from agentctl.core import HOME, SHORT, print_error, process_cache
 from agentctl.procs import ps_rows
+from agentctl.psparse import PsRow
 from agentctl.paths import reds_dir
 from agentctl.forgeapi import forge_env
 from agentctl.landbeat import watch_lease_loss
@@ -113,7 +114,7 @@ def group_runs_hook(pgid: int) -> bool:
     return _hook_in_group(pgid, ps_rows(("pgid", "command")))
 
 
-def _hook_in_group(pgid: int, rows: Any) -> bool:
+def _hook_in_group(pgid: int, rows: list[PsRow]) -> bool:
     return any(r.pgid == int(pgid) and HOOK_COMMAND.search(r.args) for r in rows)
 
 

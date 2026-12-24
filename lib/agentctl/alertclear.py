@@ -74,7 +74,7 @@ def alert_gate_decided_after(gate: list[dict[str, Any]], at: float) -> bool:
     return True
 
 
-def _network_open(conditions: Any) -> bool:
+def _network_open(conditions: list[dict[str, Any]]) -> bool:
     return any(c.get("kind") == "NETWORK" for c in conditions)
 
 

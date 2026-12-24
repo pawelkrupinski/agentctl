@@ -24,7 +24,7 @@ def family_owned(fam: str):
     return _has_owner(fam, red_families())
 
 
-def _has_owner(fam: str, families: Any) -> bool:
+def _has_owner(fam: str, families: list[dict[str, Any]]) -> bool:
     return any(f["name"] == fam and f.get("owner") for f in families)
 
 

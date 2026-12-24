@@ -209,7 +209,7 @@ def overlap_candidate(o: QueueEntry, e: QueueEntry, stacks: dict[str, QueueEntry
     return o["id"] not in let_go and not dependency_between(o, e, stacks)
 
 
-def _first_hold(first: Any, o: Any, ordered: Any) -> Any:
+def _first_hold(first: tuple[dict[str, Any], list[str], None] | None, o: dict[str, Any], ordered: list[str]) -> tuple[dict[str, Any], list[str], None] | None:
     """The hold found first: kept once found, else entry o's ordered overlap when it has one."""
     return first or ((o, ordered, None) if ordered else None)
 

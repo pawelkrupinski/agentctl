@@ -16,7 +16,7 @@ def in_turn_of(ent: Any, transcript: Any) -> bool:
     return _has_id(ent) and not bg_turn_over(ent, transcript)
 
 
-def _has_id(ent: Any) -> bool:
+def _has_id(ent: dict[str, Any] | None) -> bool:
     return bool(ent and ent.get("id"))
 
 

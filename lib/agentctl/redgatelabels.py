@@ -19,7 +19,7 @@ def gate_red_now_label():
     return _label_of(gate_red_runs())
 
 
-def _label_of(runs: Any) -> str | None:
+def _label_of(runs: list[tuple[str, dict[str, Any]]]) -> str | None:
     return ", ".join(f"{short_flow(n)} #{dd.get('number')}" for n, dd in runs) or None
 
 

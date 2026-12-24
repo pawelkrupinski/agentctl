@@ -131,7 +131,7 @@ def lost_jobs_of(o_r: str, decided: dict[str, Any], name: str, kind: str, now: f
     return _jobs_of_kind(run_sigs(o_r, decided, name, now), kind)
 
 
-def _jobs_of_kind(sigs: Any, kind: str) -> set[str]:
+def _jobs_of_kind(sigs: list[dict[str, Any]], kind: str) -> set[str]:
     return {s["job"] for s in sigs if s.get("kind") == kind}
 
 

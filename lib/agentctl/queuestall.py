@@ -104,6 +104,6 @@ def _jobs_of(reply: dict[str, Any] | None) -> list[dict[str, Any]]:
     return (reply or {}).get("jobs") or []
 
 
-def _runner_wait_verdict(run: Any, waiting: list[str]) -> tuple[bool, str]:
+def _runner_wait_verdict(run: int | str, waiting: list[str]) -> tuple[bool, str]:
     """(nothing waits, the line saying which jobs still wait for a runner)."""
     return not waiting, f"run {run}: " + (f"{', '.join(waiting)} still queued for a runner" if waiting else "no job waits for a runner")

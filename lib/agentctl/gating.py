@@ -159,7 +159,7 @@ def _kept_names(o_r: str, files: Sequence[str], names: dict[str, str]) -> dict[s
         return names
 
 
-def _workflow_files(checks: Any) -> list[str]:
+def _workflow_files(checks: list[dict[str, Any]]) -> list[str]:
     return [r["workflow"] for r in checks if r["kind"] == "workflow" and r["proven"] != "aggregate"]
 
 

@@ -6,7 +6,7 @@ import os
 import re
 import subprocess
 import sys
-from typing import Any
+from typing import Any, Mapping
 from agentctl.procrunner import process_runner
 from agentctl.timefmt import iso_at
 from agentctl.storeknobs import knob_store_token
@@ -163,7 +163,7 @@ def cmd_state(a: argparse.Namespace, now: float) -> int:
     return 0
 
 
-def _java_binary(env: Any) -> str | None:
+def _java_binary(env: Mapping[str, str]) -> str | None:
     """The java of JAVA_HOME, else the one on env's PATH."""
     return os.path.join(env["JAVA_HOME"], "bin", "java") if env.get("JAVA_HOME") else which_in(env, "java")
 

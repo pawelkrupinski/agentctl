@@ -68,7 +68,7 @@ def without_generated(repo: Optional[str], paths: List[str]) -> List[str]:
     return _unregistered(paths, generated_registry(repo), droppable_registry(repo))
 
 
-def _unregistered(paths: List[str], generated: Any, droppable: Any) -> List[str]:
+def _unregistered(paths: List[str], generated: List[Dict[str, Any]], droppable: List[Dict[str, Any]]) -> List[str]:
     return [p for p in paths if not registered_entry(generated, p) and not registered_entry(droppable, p)]
 
 

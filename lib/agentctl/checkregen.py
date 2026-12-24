@@ -16,7 +16,7 @@ def regen_commands(tree: Any, files: Any) -> Any:
     return _regen_lines([generated_entry(tree, f) for f in files])
 
 
-def _regen_lines(entries: Any) -> Any:
+def _regen_lines(entries: list[dict[str, Any] | None]) -> list[str]:
     """The sorted, distinct regen commands of the entries that have one."""
     return sorted({" ".join(g["regen"]) for g in entries if g and g.get("regen")})
 

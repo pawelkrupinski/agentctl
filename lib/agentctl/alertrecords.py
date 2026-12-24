@@ -1,6 +1,7 @@
 # agentctl, part `alertrecords`: THE PURE EDITS of an alert's records and index: what each step of alerts.py decides, with no read and no write
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
+import re
 from typing import Any
 
 
@@ -9,7 +10,7 @@ def unread(entries: list[dict[str, Any]]) -> list[dict[str, Any]]:
     return [e for e in entries if not e["read"]]
 
 
-def verdict_matching(pattern: Any, entries: list[dict[str, Any]]) -> list[dict[str, Any]]:
+def verdict_matching(pattern: re.Pattern[str], entries: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """The entries whose verdict `pattern` (a compiled regular expression) finds."""
     return [e for e in entries if pattern.search(str(e.get("verdict") or ""))]
 
@@ -18,7 +19,7 @@ def names_audience_and_item(rec: dict[str, Any]) -> bool:
     return bool(rec.get("audience") and rec.get("item"))
 
 
-def stamped_unread(e: dict[str, Any], aud: Any, item: Any) -> dict[str, Any]:
+def stamped_unread(e: dict[str, Any], aud: object, item: object) -> dict[str, Any]:
     """The entry without its read flag, with its audience, item and counters set."""
     stamped = {k: v for k, v in e.items() if k != "read"}
     stamped.update(audience=aud, item=item)
