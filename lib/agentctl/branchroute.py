@@ -1,7 +1,6 @@
 # agentctl, part `branchroute`: a failed branch run routed to its owner's inbox: the BRANCH RED line, ci-why's section and the status line
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
-import os
 import datetime as dt
 from agentctl.statefile import read_record, write_json
 from agentctl.classify import NO_RED_KINDS
@@ -13,6 +12,7 @@ from agentctl.runsigs import save_run_sigs
 from agentctl.branchreds import routed_path
 from agentctl.branchreds import entry_predicts
 from agentctl.ports import BranchEntry, InboxSink, Snapshot
+from agentctl.core import path_exists
 
 
 BRANCH_ROUTE_MAX_AGE = 24 * 3600  # a failure first seen older than this is recorded, not routed (no flood on upgrade)
@@ -36,7 +36,7 @@ def branch_red_unrouted(e: BranchEntry, t: float) -> bool:
     owner finished with it); an orphan closed itself (settle_branch_reds), routed if it reopens; a run past the route
     window is recorded unrouted."""
     r = e["run"]
-    if not e.get("red") or not e.get("alive") or os.path.exists(routed_path(r["databaseId"])) or e.get("orphan"):
+    if not e.get("red") or not e.get("alive") or path_exists(routed_path(r["databaseId"])) or e.get("orphan"):
         return False
     try:
         done = dt.datetime.fromisoformat(str(r.get("updatedAt")).replace("Z", "+00:00")).timestamp()

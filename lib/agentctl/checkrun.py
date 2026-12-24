@@ -4,7 +4,7 @@
 import os
 from typing import Any, Callable
 from agentctl.ports import ItemStore, LeaseSet, QueueEntry, TimeSource
-from agentctl.core import print_error
+from agentctl.core import print_error, path_exists
 from agentctl.repos import slug
 from agentctl.waitingdir import waiting_state, wlog
 from agentctl.owned import backoff
@@ -15,7 +15,7 @@ from agentctl.checkbranch import remote_check_decided, remote_check_pushed
 
 
 def remote_checks_supported(tree: str) -> bool:
-    return os.path.exists(os.path.join(tree, ".github", "workflows", REMOTE_WORKFLOW))
+    return path_exists(os.path.join(tree, ".github", "workflows", REMOTE_WORKFLOW))
 
 
 def remote_matches(e: QueueEntry, base: str, head: str | None, mode: str) -> dict[str, Any] | None:

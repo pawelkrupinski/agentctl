@@ -1,11 +1,10 @@
 # agentctl, part `landsync`: land's sync onto origin/main: fetch, rebase, the squash guard
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
-import os
 from argparse import Namespace
 from typing import Any
 from agentctl.queueknobs import knob_max_foreign
-from agentctl.core import NO_SIGN, git, print_error, remote
+from agentctl.core import NO_SIGN, git, print_error, remote, dir_exists
 from agentctl.onmain import landed_state
 from agentctl.worktreelife import WorktreeGuard
 from agentctl.conflicts import conflict_resolve
@@ -20,7 +19,7 @@ def rebase_in_progress(repo: str) -> str | None:
     """The worktree's rebase-merge / rebase-apply directory when a rebase is in progress there, else None."""
     for name in ("rebase-merge", "rebase-apply"):
         p = git(repo, "rev-parse", "--path-format=absolute", "--git-path", name, check=False).stdout.strip()
-        if p and os.path.isdir(p):
+        if p and dir_exists(p):
             return p
     return None
 

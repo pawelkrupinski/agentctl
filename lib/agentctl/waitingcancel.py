@@ -6,7 +6,7 @@ from typing import Any
 from agentctl.statefile import note_failure, read_record
 from agentctl.statemachines import change_event, machine_state
 from agentctl.timefmt import iso_at
-from agentctl.core import SHORT, print_error
+from agentctl.core import SHORT, print_error, dir_exists
 from agentctl.repos import server_repo, slug
 from agentctl.jvmreap import signal
 from agentctl.waitingdir import ChangeRecords, entry_final, waiting_state, wlog
@@ -21,7 +21,7 @@ def cancel_entry_remote(st: ItemStore, e: dict[str, Any], why: str) -> None:
     rem = e.get("remote") or {}
     if rem.get("run") is not None and not rem.get("status"):
         try:
-            cancel_run(slug(e["worktree"]) if os.path.isdir(e.get("worktree") or "") else SHORT["movies"], rem["run"], why)
+            cancel_run(slug(e["worktree"]) if dir_exists(e.get("worktree") or "") else SHORT["movies"], rem["run"], why)
         except (Exception, SystemExit) as ex:
             print_error(f"could not cancel run {rem['run']} of {e['id']}: {str(ex)[:120]}")
 

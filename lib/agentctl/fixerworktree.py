@@ -1,12 +1,12 @@
 # agentctl, part `fixerworktree`: the worktree a dispatched fixer works in: the resumed one, the previous fixer's or a fresh one
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
-import os
 from dataclasses import dataclass
 from typing import Any
 from agentctl.worktreelife import fresh_worktree
 from agentctl.fixerresume import previous_fixer_tree
 from agentctl.fixerdispatchlog import dispatch_log
+from agentctl.core import dir_exists
 
 
 @dataclass(frozen=True)
@@ -23,7 +23,7 @@ def dispatch_worktree(repo: Any, u: Any, resume: Any, num: Any, now: float) -> D
     """The worktree the fixer works in, or None (the refusal says why): a resumed one, else the previous fixer's with its
     unlanded commits (FIXER CONTINUITY, never a fresh start), else a fresh one."""
     cont = None if resume else previous_fixer_tree(u)
-    if resume and resume.get("worktree") and os.path.isdir(resume["worktree"]):
+    if resume and resume.get("worktree") and dir_exists(resume["worktree"]):
         return DispatchTree(resume["worktree"], cont, resume, "")
     if cont:
         return DispatchTree(cont["worktree"], cont, {"note": cont["note"]}, "")

@@ -1,9 +1,8 @@
 # agentctl, part `watchfinish`: a watch item's verdict kept on it: the event to its author, the worktree closed on green, a red attached
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
-import os
 from typing import Sequence
-from agentctl.core import print_error
+from agentctl.core import print_error, dir_exists
 from agentctl.landwatch import watch_event
 from agentctl.redopen import red_attach
 from agentctl.worktreeclose import close_worktree
@@ -25,7 +24,7 @@ def finish_watch(st: RedStore, it: Item, state: str, line: str, red_runs: Sequen
         if told:
             ev["audience"] = {}
         st.transition("watch", it["id"], state, it["version"], data={"verdict": line}, event={**ev, "cause": "ci-verdict"})
-    if state == "ok" and not told and dd.get("close") and os.path.isdir(dd["close"]):
+    if state == "ok" and not told and dd.get("close") and dir_exists(dd["close"]):
         print_error(close_worktree(dd["close"], st.clock()))
     for wf, n in red_runs:
         try:

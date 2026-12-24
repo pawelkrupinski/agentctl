@@ -7,7 +7,7 @@ from typing import Any, Collection
 from agentctl.escalationtable import re
 from agentctl.statefile import note_failure, read_record, write_json
 from agentctl.govknobs import knob_sbt_reap
-from agentctl.core import HOME
+from agentctl.core import HOME, dir_exists, path_exists
 from agentctl.machine import MachineProbe
 from agentctl.paths import state_root
 from agentctl.jvmreap import awake_now, is_sbt, sbt_serving, sbt_stuck_reasons, swap_free_mb, tree_cpu
@@ -28,7 +28,7 @@ def absent_paths(exists: dict[str, bool]) -> list[str]:
 
 def missing_tree_paths(text: str) -> list[str]:
     """The project and worktree directories a command line names that are gone."""
-    return absent_paths({p: os.path.exists(p) for p in tree_paths(text)})
+    return absent_paths({p: path_exists(p) for p in tree_paths(text)})
 
 
 def ps_cpu_tree(machine: MachineProbe) -> Any:
@@ -144,7 +144,7 @@ def _write_sbt_cpu(path: str, cpu: dict[str, Any]) -> None:
 
 
 def sbt_directory_reasons(cwd: Any, cmd: Any) -> Any:
-    return directory_reasons(cwd, os.path.isdir(cwd), os.path.exists(os.path.join(cwd, ".git")), missing_tree_paths(cmd))
+    return directory_reasons(cwd, dir_exists(cwd), path_exists(os.path.join(cwd, ".git")), missing_tree_paths(cmd))
 
 
 def directory_reasons(cwd: str, is_dir: bool, is_checkout: bool, gone: list[str]) -> list[str]:

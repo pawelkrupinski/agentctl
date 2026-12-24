@@ -1,9 +1,8 @@
 # agentctl, part `redrevert`: the revert fallback: a revert of the culprit landed by a detached agentctl land
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
-import os
 from typing import Any
-from agentctl.core import NO_SIGN, git, git_ok, remote
+from agentctl.core import NO_SIGN, git, git_ok, remote, path_exists
 from agentctl.paths import reds_dir
 from agentctl.waitingdir import waiting_state
 from agentctl.treeplace import tree_path
@@ -22,7 +21,7 @@ def red_revert(o_r: str, repo: str, u: dict[str, Any], culprit: str) -> tuple[bo
         return False, f"no revert in {u.get('repo') or o_r}: its pushes are the owner's (red-repos.json owner-only)"
     _d, clone, _w = waiting_state(repo)
     wt, branch = tree_path(clone, f"wt-revert-{num}"), f"revert-{num}"
-    if os.path.exists(wt) or git_ok(repo, "rev-parse", "--verify", "-q", f"refs/heads/{branch}"):
+    if path_exists(wt) or git_ok(repo, "rev-parse", "--verify", "-q", f"refs/heads/{branch}"):
         return False, f"revert worktree {wt} or branch {branch} exists already"
     git(repo, "fetch", "--quiet", remote(), "main", check=False)
     if git(repo, "worktree", "add", "-q", "-b", branch, wt, f"{remote()}/main", check=False).returncode != 0:

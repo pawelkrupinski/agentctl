@@ -1,9 +1,8 @@
 # agentctl, part `batchpushready`: what must hold before a batch's push: main did not move, no member was decided, the tree is there; the tree at the tip and the push's environment by the batch's depth
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
-import os
 from typing import Any, Callable, Optional
-from agentctl.core import git, remote
+from agentctl.core import git, remote, dir_exists
 from agentctl.gitrepo import commit_known
 from agentctl.repos import precheck_hook
 from agentctl.landrun import tool_env
@@ -29,7 +28,7 @@ def batch_stale(repo: str, tree: str, it: dict[str, Any], members: list[dict[str
         say("assembling", f"{', '.join(gone)} left it (decided) during its check: assembled again without")
         return f"batch {bid}: {len(gone)} member(s) gone"
     leases.note(f"push of the batch {tip[:10]}")
-    if not os.path.isdir(tree) or not commit_known(tree, tip):
+    if not dir_exists(tree) or not commit_known(tree, tip):
         say("assembling", "its tree is gone: assembled again")
         return f"batch {bid}: tree gone"
     return None

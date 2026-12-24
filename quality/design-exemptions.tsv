@@ -717,7 +717,7 @@ mixed	quality/tools.py:ensure	2026-12-23	read, guard, effect chain: returns the 
 mixed	lib/agentctl/actors.py:_named_actor	2026-12-23	environment reader: the agent name (its fixer record when env is the process's own) else the session id from env; the first present value wins, a leaf with no decision apart from the two reads	3
 mixed	lib/agentctl/actors.py:process_actor	2026-12-23	classification chain: the argv decides reconciler, then the env names an agent or session, and only then the terminal probe runs lazily; the probe is the last read and runs only when the earlier ones fail	4
 mixed	lib/agentctl/agentgovernor.py:GovernorAdmission.hold	2026-12-23	read, guard, effect chain: asks the governor for an agent ticket without waiting, releases it at once, and words the refusal for an OSError or a starved laptop; the ticket is the effect and the answer	3
-mixed	lib/agentctl/alertclear.py:AlertClearing.orphan_landed	2026-12-23	read, guard, effect chain: the orphan's worktree is checked, the probe time is memoised and stamped, then git compares the commits to main; each guard stops the git call, and the stamp is a write the probe gate needs	4
+mixed	lib/agentctl/alertclear.py:AlertClearing.orphan_landed	2026-12-23	read, guard, effect chain: the orphan's worktree is checked, the probe time is memoised and stamped, then git compares the commits to main; each guard stops the git call, and the stamp is a write the probe gate needs	3
 mixed	lib/agentctl/alertprobe.py:_probe_condition	2026-12-23	lazy reads: finds the open condition for one alert item in the store and, if it is open, asks for its audience; the store read guards the audience decision and a closed condition answers first	5
 mixed	lib/agentctl/alertprobe.py:_probe_red	2026-12-23	read, guard, effect chain: loads the red item, answers closed for a missing or terminal one, asks why it closed, and only then the audience; each read depends on the one before and none of them writes	4
 mixed	lib/agentctl/alertprobe.py:_probe_worktree	2026-12-23	leaf: whether the worktree path named by an alert item is absolute and no longer a directory; the filesystem test is the only input and the decision	4
@@ -890,7 +890,7 @@ mixed	lib/agentctl/cleanupmeasure.py:_decided	2026-12-23	read, guard, effect cha
 mixed	lib/agentctl/cleanupmeasure.py:sweep_measure_branches	2026-12-23	IO loop, no pure core: lists the repo's measure branches on the forge, plans each by its runs and decides it (kept, listed or deleted); the per-branch run read feeds the plan	4
 mixed	lib/agentctl/cleanuppass.py:CleanupPass._fetched_main	2026-12-23	read, guard, effect chain: fetches origin and reads origin/main unless --no-fetch, answering None and telling why when git fails; the fetch comes before the ref read	5
 mixed	lib/agentctl/cleanuppass.py:CleanupPass._remote	2026-12-23	read, guard, effect chain: sweeps the repo's finished measure branches on the forge unless --no-remote; the flag test guards the remote effects	3
-mixed	lib/agentctl/cleanuppass.py:CleanupPass._repo	2026-12-23	read, guard, effect chain: skips a missing repo, fetches main, then sweeps its worktrees, branches and remote measure branches in order; each step reads git state the previous one left	6
+mixed	lib/agentctl/cleanuppass.py:CleanupPass._repo	2026-12-23	read, guard, effect chain: skips a missing repo, fetches main, then sweeps its worktrees, branches and remote measure branches in order; each step reads git state the previous one left	5
 mixed	lib/agentctl/cleanuppass.py:CleanupPass._worktree	2026-12-23	read, guard, effect chain: tells, lists or removes one planned worktree and its branch and logs the deletion; the action picks the git write and the removal needs the plan's reads	5
 mixed	lib/agentctl/cleanuppass.py:CleanupPass.run	2026-12-23	IO loop, no pure core: prints the header and runs the sweep over each repo, summing the failures into the exit code; the per-repo sweep is the effect	3
 mixed	lib/agentctl/cloneheal.py:_relink_worktree	2026-12-23	read, guard, effect chain: reads the broken clone's worktree admin, writes the admin into the new clone with HEAD on its branch when the new clone has the ref (else main's sha) and resets the index; None when not a linked worktree	4
@@ -1165,7 +1165,7 @@ mixed	lib/agentctl/landcancel.py:land_cancel_command	2026-12-23	read, guard, eff
 mixed	lib/agentctl/landchecks.py:land_check_first	2026-12-23	read, guard, effect chain: reads the pre-check hook and main's head, clears a stale prechecked mark when main moved and otherwise runs the dry-run checks on the head; the head read decides each branch	5
 mixed	lib/agentctl/landchecks.py:land_claims	2026-12-23	read, guard, effect chain: reads the waiting commits' fixes from the store and their lander keys from git into the namespace, [] when either read fails; two independent tolerant reads	3
 mixed	lib/agentctl/landchecksrun.py:check_hook	2026-12-23	read, guard, effect chain: runs the landing hook under the lease, appends its output to the log (write only, never read back) and answers its exit code, turning a governor timeout into a verdict	4
-mixed	lib/agentctl/landcleared.py:clear_local_red	2026-12-23	read, guard, effect chain: when a local red file exists, reads main and the recorded checks, rewrites the red with what passed and releases it through the inbox once it is gone; every step reads the file the one before wrote	5
+mixed	lib/agentctl/landcleared.py:clear_local_red	2026-12-23	read, guard, effect chain: when a local red file exists, reads main and the recorded checks, rewrites the red with what passed and releases it through the inbox once it is gone; every step reads the file the one before wrote	4
 mixed	lib/agentctl/landdryprecheck.py:precheck	2026-12-23	read, guard, effect chain: syncs to main, reads the pre-check hook, the gate's reds and the waiting commits, then runs the dry checks; each read gates the next	5
 mixed	lib/agentctl/landdryrun.py:DryRun._failed	2026-12-23	read, guard, effect chain: reads main's head and judges the hook's failures against the baseline run, requeueing a network-shaped one and answering a known red; the baseline verdict picks the branch	6
 mixed	lib/agentctl/landedchange.py:_close_landed_entries	2026-12-23	IO loop, no pure core: for each open change record asks git whether its commits are on main when a look is due and closes the landed ones, noting each; the per-entry git read feeds its close	4
@@ -1331,30 +1331,23 @@ effect	devtools/unused.py:files	2026-12-23	dev tool, all IO: reads each Python p
 effect	devtools/vendor.py	2026-12-23	vendoring tool: reads the MOVIES_ROOT environment variable for the movies checkout it copies the ratchets library from; the one environment read	1
 effect	devtools/vendor.py:files	2026-12-23	vendoring tool, all IO: reads the movies table and files, digests them and copies them into vendor/, checking directories exist; nine file touches	9
 effect	lib/agentctl/actors.py	2026-12-23	actor identity: reads the process environment (or a given mapping) for the agent name and claimant of an action; the environment read is the whole job	1
-effect	lib/agentctl/alertclear.py:files	2026-12-23	leaf test: tests whether a landed orphan's worktree directory still exists before clearing its alert; one directory test in orphan_landed	1
-effect	lib/agentctl/alertprobe.py:files	2026-12-23	leaf test: tests whether an alert's absolute worktree path still exists, answering its worktree is gone; one existence test in _probe_worktree	1
 effect	lib/agentctl/alerts.py:files	2026-12-23	alert store, all IO: tests for an ack file, creates acked/ and the ack file, and creates the inbox directory before an alert is written; four file touches in three functions	4
 effect	lib/agentctl/allowedpaths.py	2026-12-23	path allow-list: builds the allowed roots at call time, reading TMPDIR from the environment and resolving its real path; the TMPDIR read is the one environment read	1
 effect	lib/agentctl/allowedpaths.py:files	2026-12-23	path allow-list: tests whether a path is a directory before checking that it lies under the allowed roots; one directory test in allowed_dir	1
 effect	lib/agentctl/batchlocal.py:files	2026-12-23	batch check log: appends the local batch check's output to the entry directory's checks.log; one append in local_batch_check	1
-effect	lib/agentctl/batchpushready.py:files	2026-12-23	leaf test: tests whether the batch's tree directory exists before asking git whether its tip is known, answering the batch as stale; one directory test in batch_stale	1
 effect	lib/agentctl/batchpushrun.py:files	2026-12-23	batch push, all IO: appends the push output to checks.log and tests whether each member's worktree exists to close it; two file touches in two functions	2
 effect	lib/agentctl/blameprobe.py:files	2026-12-23	blame probe launch: creates the directory of the probe's output file and opens the probe's log for append before starting the probe process; two path touches in blame_probe_start	2
 effect	lib/agentctl/blamerefusal.py	2026-12-23	store token guard: reads the AGENTCTL_STORE_TOKEN environment variable to know whether a store that needs a token can be read quietly; the one environment read	1
 effect	lib/agentctl/blamewithdrawn.py:files	2026-12-23	leaf test: tests whether the repo directory exists before asking git whether the revert landed; one directory test in landed_revert	1
 effect	lib/agentctl/blameworktree.py:files	2026-12-23	worktree match: tests whether the blame revert worktree still exists before dropping it and its branch; one directory test in blame_drop_revert_worktree	1
-effect	lib/agentctl/branchroute.py:files	2026-12-23	leaf test: tests whether the red's worktree path exists to decide the branch red is unrouted; one existence test in branch_red_unrouted	1
 effect	lib/agentctl/changefields.py	2026-12-23	change fields: reads the CLAUDE_PID environment variable to record the claude pid in a submitted change's fields; the one environment read	1
 effect	lib/agentctl/changequeue.py:files	2026-12-23	change queue: opens seq.lock in the queue directory under an flock to number the new change; the lock file is the sequence's authority	1
 effect	lib/agentctl/changesubmit.py:files	2026-12-23	submission checks: tests whether the server's clone of the repo exists before accepting a submitted change; one directory test in check_submission	1
 effect	lib/agentctl/checkcap.py:files	2026-12-23	check cap log: appends each cap adjustment to adjust.log in the checks directory; one append in maybe_adjust_cap	1
-effect	lib/agentctl/checkrun.py:files	2026-12-23	leaf test: tests whether the tree has the remote check's workflow file under .github/workflows to know remote checks are supported; one existence test	1
 effect	lib/agentctl/checkslot.py	2026-12-23	check slot timing: reads the monotonic clock at the start, each sample and the end of a check to record its duration; wall time is the measured quantity	1
 effect	lib/agentctl/checkslot.py:files	2026-12-23	check slot log: appends one JSON line per finished check to runs.jsonl in the checks directory; one append in record_check	1
 effect	lib/agentctl/cistate.py:files	2026-12-23	CI state write: creates the state file's directory before writing the snapshot; one path touch in state_update	1
 effect	lib/agentctl/claudefiles.py:files	2026-12-23	transcript lookup: globs the Claude projects root for a background session's transcript file; one glob in bg_transcript	1
-effect	lib/agentctl/cleanup.py:files	2026-12-23	leaf test: tests whether a worktree path exists and is outside the cache trees to call it idle; one directory test in idle_worktree	1
-effect	lib/agentctl/cleanuppass.py:files	2026-12-23	leaf test: tests whether the repo directory exists before cleaning its worktrees; one directory test in _repo	1
 effect	lib/agentctl/clones.py	2026-12-23	clone lock: sleeps 0.2 s on the wall clock while polling for the exclusive clone lock; the wait is the lock's retry	1
 effect	lib/agentctl/clones.py:files	2026-12-23	clone management, all IO: tests clone directories to find a worktree's main clone and makes the lock directory and opens the gate and lock files for exclusive use; five file touches in three functions	6
 effect	lib/agentctl/coderestart.py	2026-12-23	code restart: runs git rev-parse and a self-test as child processes to learn the running code revision and whether it starts; the process calls are the point of the module	1
@@ -1374,7 +1367,6 @@ effect	lib/agentctl/entrychecks.py	2026-12-23	entry executor spawn: sleeps one s
 effect	lib/agentctl/entryfiles.py:files	2026-12-23	entry file expiry: globs the waiting root for decided entry files and unlinks the expired ones; three file touches in two functions	3
 effect	lib/agentctl/entrylocalchecks.py:files	2026-12-23	entry check log: appends the local entry check's output to the entry directory's checks.log; one append in local_entry_checks	1
 effect	lib/agentctl/envcheck.py:files	2026-12-23	environment check: tests each PATH directory for an executable and resolves the movies clone's real path to find the vault namespace; one test in which_in, one resolution in vault_ns_of	1
-effect	lib/agentctl/eventprojection.py:files	2026-12-23	leaf test: tests whether an inbox record for the event id already exists before projecting a new one; one existence test in _new_inbox_record	1
 effect	lib/agentctl/explorer.py:files	2026-12-23	explorer assets: writes the flips asset file and unlinks the stale asset; two file touches in two functions	2
 effect	lib/agentctl/filelock.py:files	2026-12-23	file lock, all IO: opens the lock file, takes or releases fcntl flock, reads the holder's pid and tests whether it is held; four file touches across the lock's methods	4
 effect	lib/agentctl/filelog.py:files	2026-12-23	file event log, all IO: appends events under a file lock, reads and writes the drain cursor through a temp file and reads the pending rows; seven file touches in six functions	7
@@ -1384,13 +1376,10 @@ effect	lib/agentctl/fixerdispatchblock.py:files	2026-12-23	dispatch switch: test
 effect	lib/agentctl/fixerenv.py	2026-12-23	fixer environment: copies the process environment and drops or overrides the variables a fixer must not inherit; the one environment read	1
 effect	lib/agentctl/fixerland.py:files	2026-12-23	fixer landing: creates the reds directory its landing record is written into and globs its fixer*.json records to number the next; two path touches in run	2
 effect	lib/agentctl/fixerlandlook.py:files	2026-12-23	fixer landing look: unlinks the landed marker and writes RED-NUDGE.md into the fixer's worktree; two file touches in two methods	2
-effect	lib/agentctl/fixerlandwatch.py:files	2026-12-23	leaf test: tests whether the fixer's recorded worktree directory still exists before watching it land; one directory test in fixer_watched	1
 effect	lib/agentctl/fixerlife.py	2026-12-23	fixer lifecycle: passes the process environment and time.sleep into the fixer's lease holder; the wiring is the whole function	1
 effect	lib/agentctl/fixerrecords.py	2026-12-23	fixer identity: reads the AGENTCTL_AGENT_NAME and record path variables from the environment to name this agent and its record; two environment reads	1
 effect	lib/agentctl/fixerrecords.py:files	2026-12-23	fixer records: globs the reds directory for the fixer record files; one glob in fixer_records	1
-effect	lib/agentctl/fixerresume.py:files	2026-12-23	fixer resume: tests whether the recorded worktree exists, to find the unlanded commits of a resumable fixer and whether it is continuable; three directory tests in two functions	3
 effect	lib/agentctl/fixersessionrun.py:files	2026-12-23	fixer session run: starts the session in the background from the recorded cwd and reads the STOPPED file's first line; three file touches in two functions	3
-effect	lib/agentctl/fixerworktree.py:files	2026-12-23	leaf test: tests whether a resumed fixer's recorded worktree directory exists before reusing it; one directory test in dispatch_worktree	1
 effect	lib/agentctl/fixreplay.py:files	2026-12-23	fix replay, all IO: removes a replay directory and, in a replay, makes the logs directory, a temp directory under it and the log file it writes; four file touches in two functions	4
 effect	lib/agentctl/forgeapi.py	2026-12-23	forge API: copies the process environment for the gh calls and runs gh api as a child process; the environment and process calls are the module's job	1
 effect	lib/agentctl/gatepublish.py:files	2026-12-23	gate publish: reads the mtime of the gate-dirty marker to decide whether the gate needs publishing; one stat in maybe_publish_gate	1
@@ -1419,7 +1408,6 @@ effect	lib/agentctl/inboxentry.py	2026-12-23	inbox entry: reads USER in caller_o
 effect	lib/agentctl/inboxentry.py:files	2026-12-23	inbox acknowledgement: creates the acked directory before writing the ack files; two path touches in ack_inbox_entries	2
 effect	lib/agentctl/inboxwait.py	2026-12-23	inbox wait: sleeps the poll interval on the wall clock between looks at the inbox; one sleep in inbox_wait	1
 effect	lib/agentctl/inboxwait.py:files	2026-12-23	inbox wait: makes the inbox directory and stats it and its acked directory for their mtimes each poll; three file touches in two functions	4
-effect	lib/agentctl/invariantduties.py:files	2026-12-23	invariant duties: tests whether the launch agent's plist exists for the w5 and wm invariants; two existence tests in two functions	2
 effect	lib/agentctl/invariantmachine.py:files	2026-12-23	invariant machine: tests whether each edited file exists and reads its mtime to find how long the checkout's edits have sat; two file touches in inv_wb	2
 effect	lib/agentctl/invariantw1.py:files	2026-12-23	leaf test: tests whether the movies checkout directory exists before closing its landed changes; one directory test in inv_w1	1
 effect	lib/agentctl/jvmreap.py	2026-12-23	jvm reaper: reads the sbt warm state and jvm knob variables, runs a thread-dump process and ends processes with SIGTERM then SIGKILL; the environment, process and signal touches are the reaper's scheme	3
@@ -1427,10 +1415,8 @@ effect	lib/agentctl/jvmreap.py:files	2026-12-23	jvm reaper, all IO: reads and gl
 effect	lib/agentctl/landawait.py:files	2026-12-23	land await: changes the process's working directory to the repo before waiting for the landing; one chdir	1
 effect	lib/agentctl/landbaselinecache.py:files	2026-12-23	baseline cache: reads the previous main's baseline output file and copies it under the new main; two file touches in baseline_cached	2
 effect	lib/agentctl/landchecksrun.py:files	2026-12-23	check hook log: appends the hook's output to the landing log; one append in check_hook	1
-effect	lib/agentctl/landcleared.py:files	2026-12-23	local red release: tests whether the local red file exists before and after rewriting it to know it was cleared; two existence tests in clear_local_red	2
 effect	lib/agentctl/landedmigrate.py:files	2026-12-23	leaf test: tests whether the repo directory exists on the sync host before migrating the laptop's queue; one directory test in migrate_local_queue	1
 effect	lib/agentctl/landerbrief.py	2026-12-23	lander brief: runs agentctl ci-why as a child process with the process environment and a detach marker; the process call is the one effect	1
-effect	lib/agentctl/landerplace.py:files	2026-12-23	lander placement: tests whether the transcript, worktree and session cwd exist to decide where a lander resumes; three tests in three functions	3
 effect	lib/agentctl/landertranscript.py	2026-12-23	lander transcript: reads the CLAUDE_PID environment variable for the claude pid; the one environment read	1
 effect	lib/agentctl/landertranscript.py:files	2026-12-23	lander transcript: opens a transcript to read its tail lines and opens one to read its recorded cwd; two reads in two functions	2
 effect	lib/agentctl/landhold.py	2026-12-23	land hold: reads USER and the node name from the environment and os.uname to name who holds a land; the one function	1
@@ -1442,13 +1428,11 @@ effect	lib/agentctl/landrefusals.py	2026-12-23	land start refusal: reads PREPUSH
 effect	lib/agentctl/landrefusals.py:files	2026-12-23	land start refusal: tests whether --repo names an existing directory before the land starts; one directory test in land_start_refusal	1
 effect	lib/agentctl/landrun.py	2026-12-23	land run: reads the monotonic clock for the stall bound and spawns the watched command as its one child process and ends its process group with killpg; the clock and process touches are the run's scheme	2
 effect	lib/agentctl/landrun.py:files	2026-12-23	land run, all IO: writes the command's output file, reads it back and removes it, and tests the SDKMAN directories for the tool environment; five file touches in two functions	5
-effect	lib/agentctl/landsync.py:files	2026-12-23	leaf test: asks whether the rebase-merge or rebase-apply directory git names exists; one directory test in rebase_in_progress	1
 effect	lib/agentctl/landwatch.py:files	2026-12-23	leaf test: tests whether the watch's recorded repo directory exists before asking its slug; one directory test in watch_clone	1
 effect	lib/agentctl/laptoproleholder.py	2026-12-23	laptop role holder: runs ioreg for the machine UUID and reads AGENTCTL_MACHINE_ID from the environment to identify this machine; two touches in two functions	1
 effect	lib/agentctl/livestream.py	2026-12-23	live stream: sleeps the poll interval on the wall clock between steps, peeks the client socket for a close and bounds the streams with a semaphore; one sleep in live_stream	1
 effect	lib/agentctl/livestream.py:files	2026-12-23	live stream: opens the transcript file and stats it each poll to detect rotation by its inode; two file touches in two methods	2
 effect	lib/agentctl/localbaselineout.py:files	2026-12-23	baseline output: creates the baseline-out directory, reads the old output and writes the new through a temp file and rename; four file touches in write_baseline_out	4
-effect	lib/agentctl/localleftovers.py:files	2026-12-23	leaf test: tests whether the dead local fixer's worktree directory exists before closing it; one directory test in tidy_local_fixer	1
 effect	lib/agentctl/localrecord.py:files	2026-12-23	local red record: tests whether local.json exists and unlinks it when the red cleared; three file touches in two functions	3
 effect	lib/agentctl/localrun.py:files	2026-12-23	local recheck: creates the recheck log's directory and reads the hook script for its check names; two file touches in two functions	2
 effect	lib/agentctl/logrotate.py:files	2026-12-23	log rotation, all IO: walks and globs the log roots, renames numbered generations and truncates keeping the late bytes; ten file touches across four functions	10
@@ -1465,7 +1449,7 @@ effect	lib/agentctl/orphanpass.py:files	2026-12-23	leaf test: tests whether the 
 effect	lib/agentctl/orphanreleased.py:files	2026-12-23	orphan release: tests whether the orphan's worktree still exists before judging it released; one directory test in probe_orphan_landed	1
 effect	lib/agentctl/orphanspent.py:files	2026-12-23	orphan spent turns: globs the reds owners' owner.json files to find live background turns; one glob in bg_live_turns	1
 effect	lib/agentctl/orphantree.py:files	2026-12-23	leaf test: tests whether a listed worktree path exists as a directory to make it an orphan candidate; one directory test in candidate_tree	1
-effect	lib/agentctl/orphanwork.py:files	2026-12-23	orphan work: tests the wrapper's log file for its last words and the entry's recorded worktree to find a verdict made elsewhere; two touches in two functions	2
+effect	lib/agentctl/orphanwork.py:files	2026-12-23	orphan work: tests the wrapper's log file for its last words and the entry's recorded worktree to find a verdict made elsewhere; two touches in two functions	1
 effect	lib/agentctl/owned.py:files	2026-12-23	owner records: globs the owners directory for the owner record files and reads each; one glob in owner_records	1
 effect	lib/agentctl/owner.py:files	2026-12-23	owner spawn: unlinks the RED-STOP.md marker from the worktree before the owner starts; one unlink in owner_spawn	1
 effect	lib/agentctl/ownerheartbeat.py	2026-12-23	owner heartbeat: pops the handed heartbeat variable from the process environment so the owner takes it once; the one environment write	1
@@ -1485,8 +1469,6 @@ effect	lib/agentctl/procwatch.py:files	2026-12-23	process watch: globs the VM me
 effect	lib/agentctl/queue.py:files	2026-12-23	queue hook reading: opens the hook script to read which modes it supports and which it selects; two reads in two functions	2
 effect	lib/agentctl/queuechangewaits.py:files	2026-12-23	leaf test: tests whether the held change's worktree directory exists to word its retry hold; one directory test in retry_hold	1
 effect	lib/agentctl/queuefollow.py:files	2026-12-23	queue follow: opens the fast precheck's log for writing before starting it; one write in start_fast_precheck	1
-effect	lib/agentctl/queuepushrun.py:files	2026-12-23	leaf test: tests whether the worktree to close after a landing still exists; one directory test in _landed	1
-effect	lib/agentctl/queuepushtree.py:files	2026-12-23	leaf test: tests whether the push tree exists before asking git whether its tip is known; one directory test in check_tree_for_push	1
 effect	lib/agentctl/queuerecheck.py:files	2026-12-23	queue recheck: opens the hook script to read the modes it names; one read in hook_text_modes	1
 effect	lib/agentctl/queueslots.py:files	2026-12-23	leaf test: tests whether a check tree exists before using or creating it; one directory test in check_tree	1
 effect	lib/agentctl/recoveryprobes.py	2026-12-23	recovery probe: reads GH_TOKEN and the movies variable from the environment to tell whether a token is available; the one environment read	1
@@ -1499,12 +1481,10 @@ effect	lib/agentctl/redearly.py:files	2026-12-23	leaf test: tests whether the re
 effect	lib/agentctl/redfixbetween.py:files	2026-12-23	red fix between: globs the run-signature files under reds for the workflows run between; one glob in run_workflows	1
 effect	lib/agentctl/redfixcheck.py:files	2026-12-23	red fix check: creates the cache directory for a fix result and tests the repo directory used as the git cwd; two touches in two functions	2
 effect	lib/agentctl/redfixread.py:files	2026-12-23	red fix read: creates the directory of the step record before keeping it; one path touch in _keep_step_record	1
-effect	lib/agentctl/redleaseattempt.py:files	2026-12-23	leaf test: tests that the prior worktree exists and is allowed before reading what the earlier attempt left; one test in prior_work	1
 effect	lib/agentctl/redoffer.py:files	2026-12-23	leaf test: tests that the red's worktree exists and is allowed before telling the family; two tests in red_family_tell	2
 effect	lib/agentctl/redprobe.py	2026-12-23	red probe: copies the process environment with a private git index for the drift overlay and runs git as child processes; the environment and process calls are the probe's mechanism	1
 effect	lib/agentctl/redprobe.py:files	2026-12-23	red probe: makes a temp directory for the private git index of the drift overlay and removes it afterwards; two file touches in drift_overlay	2
 effect	lib/agentctl/redrepos.py:files	2026-12-23	leaf test: stats a family record's mtime to know how recent it is; one stat in red_families	1
-effect	lib/agentctl/redrevert.py:files	2026-12-23	leaf test: tests whether the revert worktree path already exists before creating it; one existence test in red_revert	1
 effect	lib/agentctl/redrootcheckout.py:files	2026-12-23	root checkout test: tests whether the worktree is a directory before judging it a repo's own clone; one directory test in unfileable_worktree	1
 effect	lib/agentctl/redunkicked.py:files	2026-12-23	red unkicked: makes a temp directory and writes main's suite path list and matcher into it for the convergence matcher; one temp directory and one open in convergence_relevant	2
 effect	lib/agentctl/relandtree.py	2026-12-23	reland tree: passes the process environment into the detached agentctl land it starts in the tree; the one environment touch in reland_worktree	1
@@ -1518,14 +1498,12 @@ effect	lib/agentctl/runfailurekeys.py:files	2026-12-23	run failure keys: creates
 effect	lib/agentctl/runowners.py:files	2026-12-23	run owners: resolves real paths and tests worktree directories to find an owner's tree gone; four touches in four functions	4
 effect	lib/agentctl/runsigs.py:files	2026-12-23	run signatures: globs the runsig files for the known causes and removes the unread marker; two touches in two functions	2
 effect	lib/agentctl/runverdict.py:files	2026-12-23	run verdicts: creates the verdict directory and tests whether a verdict file exists before writing it; six touches in two functions	6
-effect	lib/agentctl/sbtorphans.py:files	2026-12-23	sbt orphans: tests whether the sbt tree paths and the cwd exist to judge the server orphaned; three existence tests in two functions	3
 effect	lib/agentctl/selfcode.py:files	2026-12-23	self code: lists agentctl's library directory and reads each part's bytes to hash the running code version; three touches in two functions	3
 effect	lib/agentctl/serverclone.py	2026-12-23	server clone: runs git clone as a child process and tests whether the pid in a temp directory's name is alive to clean up; the process calls are the module's job	1
 effect	lib/agentctl/serverclone.py:files	2026-12-23	server clone, all IO: globs the clone temp directories, removes dead ones and creates the parent before cloning into a temp; four touches in three functions	4
 effect	lib/agentctl/sessionpaths.py:files	2026-12-23	session paths, all IO: globs the Claude project transcripts, stats them, reads their tails and makes the cache directory; five touches in three functions	6
 effect	lib/agentctl/sessionroll.py:files	2026-12-23	session roll: opens a transcript to tail its entries and tests a worktree directory before listing its lines; two touches in two functions	2
 effect	lib/agentctl/statefile.py:files	2026-12-23	state files, all IO: reads records and texts, writes JSON atomically through a temp file, unlinks and stats files and reads tails; the module's whole job, nine touches across seven functions	9
-effect	lib/agentctl/stats.py:files	2026-12-23	leaf test: tests whether the repo directory exists before listing its changed paths; one directory test in change_paths	1
 effect	lib/agentctl/stats.py:network	2026-12-23	stats client: posts jsonlines to the stats server and queries it over HTTP; four urllib calls in three functions	4
 effect	lib/agentctl/status.py	2026-12-23	status sources: reads the monotonic clock to time each source's read and the store probe's latency and formats the local time of the answers; clock reads in four functions, a lock guards the sources	1
 effect	lib/agentctl/statusendpoint.py:files	2026-12-23	status endpoint: tests whether the requested log path is a file once it lies inside the allowed log roots; one file test in status_log_path	1
@@ -1553,17 +1531,14 @@ effect	lib/agentctl/timefmt.py	2026-12-23	time formatting: formats epoch seconds
 effect	lib/agentctl/tokensocket.py:network	2026-12-23	token socket: connects a unix-domain socket under the per-user directory to ask the processor for a token and hand one over; the socket calls are the module's job	2
 effect	lib/agentctl/tools.py:files	2026-12-23	tools: tests the SDKMAN directories for the export lines and the state file for cmd_state, which also opens it; five touches in two functions	6
 effect	lib/agentctl/treereview.py:files	2026-12-23	tree review: tests the tree path's existence to flag a worktree; one test in flagged	1
-effect	lib/agentctl/upkeepfixers.py:files	2026-12-23	leaf test: tests whether a finished fixer's recorded worktree exists before closing it; one test in close_finished_fixer_trees	1
 effect	lib/agentctl/upkeeppass.py:files	2026-12-23	upkeep pass: creates the state root before running the upkeep steps; two path touches in run_upkeep	2
 effect	lib/agentctl/waiting.py:files	2026-12-23	waiting log: appends the waiting note to the log file; one append in note_waiting	1
 effect	lib/agentctl/waitingcancel.py	2026-12-23	waiting cancel: reads whether the entry's checker is live and signals its pid to stop it; the process touch in stop_checker	1
-effect	lib/agentctl/waitingcancel.py:files	2026-12-23	leaf test: tests whether the worktree directory exists before asking its slug for a remote cancel; one test in cancel_entry_remote	1
 effect	lib/agentctl/waitingdir.py:files	2026-12-23	waiting directory: makes the waiting directory, globs the entry records, removes a dropped entry and appends to the waiting log; four touches in four functions	4
 effect	lib/agentctl/waitloop.py	2026-12-23	wait loop: sleeps the step on the wall clock bounded by the deadline between polls; the one sleep in pause	1
 effect	lib/agentctl/watchcmd.py:files	2026-12-23	watch command: changes the working directory to the repo before the watch runs; one chdir	1
 effect	lib/agentctl/watchdogkick.py	2026-12-23	watchdog kick: tests for the processor's token socket, reads its heartbeat file and sleeps half a second on the wall clock while the old processor goes; the file and clock touches in kick_processor	1
 effect	lib/agentctl/watchdogkick.py:files	2026-12-23	watchdog kick: tests for the processor's token socket path and opens its heartbeat file for the old pid; two touches in kick_processor	2
-effect	lib/agentctl/watchfinish.py:files	2026-12-23	leaf test: tests whether the watch's closing worktree exists before closing it on a green watch; one test in finish_watch	1
 effect	lib/agentctl/watchknobs.py	2026-12-23	watch knobs: knob_wp_rss_by_name reads its AGENTCTL_* environment variable with a default; the one environment read	1
 effect	lib/agentctl/worktreefree.py	2026-12-23	worktree free: signals the holder processes and sleeps half a second on the wall clock to see them go; two process touches in two functions	2
 effect	lib/agentctl/worktreefree.py:files	2026-12-23	worktree free: tests for /proc/self and opens a process's environ file to read its session id; two touches in process_session	2

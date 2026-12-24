@@ -8,7 +8,7 @@ from agentctl.answer import CannotTell
 from agentctl.statemachines import change_exits_unannounced
 from agentctl.clock import Clock
 from agentctl.watchknobs import knob_w5_max, knob_w6_max, knob_w7_max, knob_w8_window, knob_wm_max
-from agentctl.core import host_role
+from agentctl.core import host_role, path_exists
 from agentctl.launchd import SERVICE_LABEL, launch_agents_dir
 from agentctl.agewords import fmt_age
 from agentctl.beats import beat_age
@@ -28,7 +28,7 @@ def store_readable() -> Generator[None, None, None]:
 
 def inv_w5(clock: Clock, st: Any) -> Any:
     """W5: the processor's duties beat within W5_MAX (only where the processor service is installed)."""
-    if not os.path.exists(os.path.join(launch_agents_dir(), f"{SERVICE_LABEL}.plist")):
+    if not path_exists(os.path.join(launch_agents_dir(), f"{SERVICE_LABEL}.plist")):
         return True, "no processor service here"
     return w5_verdict(beat_age("processor"), knob_w5_max())
 
@@ -118,7 +118,7 @@ def inv_w8(clock: Clock, st: Any) -> Any:
 
 def inv_wm(clock: Clock, st: Any) -> Any:
     """WM: maintain (the reaper; the watchdog's own watcher) ran within WM_MAX."""
-    if not os.path.exists(os.path.join(launch_agents_dir(), "net.bitcashier.agentctl-maintain.plist")):
+    if not path_exists(os.path.join(launch_agents_dir(), "net.bitcashier.agentctl-maintain.plist")):
         return True, "no maintain service here"
     return wm_verdict(beat_age("maintain"), knob_wm_max())
 

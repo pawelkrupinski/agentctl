@@ -6,7 +6,7 @@ import re
 from typing import Any
 from agentctl.ids import stamp
 from agentctl.timefmt import iso_at
-from agentctl.core import attempt, print_error
+from agentctl.core import attempt, print_error, path_exists
 from agentctl.procs import safe_cwd
 from agentctl.inboxentry import inbox_kind
 from agentctl.alerts import alert_write
@@ -62,7 +62,7 @@ def _new_inbox_record(ev: dict[str, Any]) -> tuple[dict[str, Any], str] | None:
         return None
     eid = _event_id(ev)
     d = inbox_dir()
-    if os.path.exists(os.path.join(d, eid + ".json")):
+    if path_exists(os.path.join(d, eid + ".json")):
         return None
     return _inbox_record(ev, eid), d
 

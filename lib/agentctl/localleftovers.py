@@ -1,11 +1,10 @@
 # agentctl, part `localleftovers`: what a local recheck leaves behind: its fixer tidied, its worktrees and records released
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
-import os
 from typing import Any
 from agentctl.statefile import read_record, write_json
 from agentctl.timefmt import iso_at
-from agentctl.core import remote
+from agentctl.core import remote, dir_exists
 from agentctl.workflows import LOCAL_FLOW
 from agentctl.paths import tilde
 from agentctl.fixerrecords import fixer_records
@@ -19,7 +18,7 @@ def tidy_local_fixer(r: Any, now: float, *, inbox: InboxSink) -> list[str]:
     inbox; mark the record tidied. The lines to report."""
     acts = []
     wt = r.get("worktree")
-    if wt and os.path.isdir(wt):
+    if wt and dir_exists(wt):
         msg = close_worktree(wt, now)
         if msg.startswith("closed"):
             acts.append(f"removed the local fixer's worktree: {msg}")

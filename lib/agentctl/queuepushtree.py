@@ -1,9 +1,8 @@
 # agentctl, part `queuepushtree`: the tree a change's push runs in: the one it was checked in, else the push tree, each held under its lease
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
-import os
 from typing import Any, Callable, Optional
-from agentctl.core import git
+from agentctl.core import git, dir_exists
 from agentctl.waitingdir import waiting_state
 from agentctl.queueslots import check_tree, tree_slot
 from agentctl.gitrepo import commit_known
@@ -32,7 +31,7 @@ def check_tree_for_push(repo: str, e: dict[str, Any], i: Any) -> str:
     """Tree i (the one the change was checked in, or the push tree) at the change's tip, made when it is missing."""
     _d, clone, _w = waiting_state(repo)
     tree = f"{clone}-wt-check-{i}"
-    if not os.path.isdir(tree) or not commit_known(tree, e['tip']):
+    if not dir_exists(tree) or not commit_known(tree, e['tip']):
         tree = check_tree(repo, i, e["tip"])
     git(tree, "checkout", "-q", "--force", "--detach", e["tip"], check=False)
     return tree

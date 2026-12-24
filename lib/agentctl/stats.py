@@ -2,7 +2,6 @@
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
 import json
-import os
 import re
 import sys
 from typing import Any, Iterable, TextIO
@@ -10,7 +9,7 @@ from agentctl.ports import Item, StatsStore, TimeSource
 from agentctl.timefmt import iso_at
 from agentctl.statemachines import is_terminal
 from agentctl.statsrecords import stat_number, landing_records, state_spans, watch_record
-from agentctl.core import print_error, git, host_role
+from agentctl.core import print_error, git, host_role, dir_exists
 from agentctl.waitingdir import ChangeRecords, wlog
 from agentctl.gating import gate_flows
 from agentctl.statsepisodes import condition_record, gate_run_record, owner_decision_record, red_record
@@ -98,7 +97,7 @@ def change_paths(repo: Any, entry: Any, d: Any) -> Any:
     span = diffable_range(repo, entry, d)
     if not span:
         return None
-    if not os.path.isdir(repo):
+    if not dir_exists(repo):
         return None
     r = git(repo, "diff", "--name-only", *span, check=False)
     return diff_names(getattr(r, "returncode", 1), r.stdout)

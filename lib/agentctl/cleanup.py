@@ -4,7 +4,7 @@
 from typing import Any
 import os
 from agentctl.clock import wall_epoch
-from agentctl.core import PROTECTED_BRANCHES, git, remote
+from agentctl.core import PROTECTED_BRANCHES, git, remote, dir_exists
 from agentctl.gitrepo import commit_time
 from agentctl.repos import slug
 from agentctl.worktrees import CACHE_TREES, gitdir_activity, merged_reason, worktrees
@@ -43,7 +43,7 @@ class RepoSweep:
         path, sha = w["worktree"], w.get("HEAD", "")
         branch = (w.get("branch") or "").removeprefix("refs/heads/")
         self.checked_out.add(branch)
-        if not os.path.isdir(path) or path.startswith(CACHE_TREES) or merged_reason(self.repo, sha, self.main):
+        if not dir_exists(path) or path.startswith(CACHE_TREES) or merged_reason(self.repo, sha, self.main):
             return None
         tip = int(commit_time(self.repo, sha) or 0)
         days = (self.now_ - max(gitdir_activity(self.repo, path) or 0, tip)) / 86400

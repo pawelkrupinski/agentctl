@@ -4,7 +4,7 @@
 from typing import Any, Callable, TypeVar
 import os
 import re
-from agentctl.core import remote
+from agentctl.core import remote, dir_exists
 from agentctl.onmain import landed_state
 from agentctl.timefmt import iso_epoch
 from agentctl.statefile import read_record
@@ -108,7 +108,7 @@ class AlertClearing:
         wt = self._orphan_worktree()
         if wt is None:
             return None
-        if not os.path.isdir(wt):
+        if not dir_exists(wt):
             return "its worktree is gone"
         probed = self.pass_memo.setdefault("probed", {})
         if self.t - float(probed.get(self.item) or 0) < knob_alert_orphan_probe():

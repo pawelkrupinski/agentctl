@@ -11,6 +11,7 @@ from agentctl.redask import red_ask
 from agentctl.alertroute import (
     ALERT_OWNER_KINDS, ALERT_RED_KINDS, alert_condition_audience, alert_kind_of, alert_red_audience)
 from agentctl.alertclear import alert_probe_cleared
+from agentctl.core import dir_exists
 
 
 # ---------------------------------------------------------------- the probes: each live alert closes itself
@@ -67,7 +68,7 @@ def _probe_trust(st: Any, item: str, e: dict[str, Any], t: float) -> Probed:
 
 def _probe_worktree(st: Any, item: str, e: dict[str, Any], t: float) -> Probed | None:
     wt = item[3:].split(":", 1)[0]
-    return ("its worktree is gone", None) if wt and os.path.isabs(wt) and not os.path.isdir(wt) else None
+    return ("its worktree is gone", None) if wt and os.path.isabs(wt) and not dir_exists(wt) else None
 
 
 def _probe_store_item(st: Any, item: str) -> Probed | None:

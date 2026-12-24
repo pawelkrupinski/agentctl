@@ -3,7 +3,7 @@
 
 import os
 from typing import Any
-from agentctl.core import git, remote
+from agentctl.core import git, remote, dir_exists
 from agentctl.gating import mark_gate_dirty
 from agentctl.onmain import landed_state
 from agentctl.landwatch import start_watch
@@ -63,5 +63,5 @@ class ChangePush:
                       landed_sha=head, pushed_at=pushed_at)
         close = None if e.get("keep_worktree") else e["worktree"]
         start_watch(self.st, self.repo, head, pushed_at, worktree=e["worktree"],
-                    close=close if close and os.path.isdir(close) else None, session=e.get("session"))
+                    close=close if close and dir_exists(close) else None, session=e.get("session"))
         return "landed"

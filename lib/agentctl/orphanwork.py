@@ -6,7 +6,7 @@ from typing import Any
 from agentctl.statefile import mtime, read_record, tail_lines
 from agentctl.clock import wall_epoch
 from agentctl.redknobs import knob_red_orphan_grace, knob_red_stall
-from agentctl.core import on_ci_runner, pid_alive
+from agentctl.core import on_ci_runner, pid_alive, dir_exists
 from agentctl.procs import record_alive, socket_host
 from agentctl.agewords import fmt_age
 from agentctl.fixerdispatchblock import claude_cli
@@ -159,7 +159,7 @@ def _judged_elsewhere(m: Any) -> Any:
     # when its worktree is here.
     if m.get("host") and m["host"] != socket_host():
         return f"held on {m['host']}, judged there"
-    if not m.get("host") and m.get("worktree") and m.get("kind") == "fixer" and not os.path.isdir(m["worktree"]):
+    if not m.get("host") and m.get("worktree") and m.get("kind") == "fixer" and not dir_exists(m["worktree"]):
         return "its worktree is not on this machine"
     return None
 

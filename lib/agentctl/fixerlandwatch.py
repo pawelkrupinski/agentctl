@@ -1,7 +1,6 @@
 # agentctl, part `fixerlandwatch`: land as you go: nudging, then escalating a fixer's unlanded commits
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
-import os
 from collections.abc import Iterator
 from typing import Any
 from agentctl.clock import wall_epoch
@@ -11,6 +10,7 @@ from agentctl.fixerrecords import fixer_records
 from agentctl.redrepos import red_owner_only
 from agentctl.fixerlandlook import FixerLandWatch
 from agentctl.ports import InboxSink
+from agentctl.core import dir_exists
 
 
 class LandWatchPace:
@@ -35,7 +35,7 @@ def fixer_watched(rec: Any) -> Any:
     """Whether a fixer's worktree is under LAND AS YOU GO: it is alive and its worktree is there, and its commits are
     landed by it (not filed with `red owner-push`)."""
     wt = rec.get("worktree")
-    if not rec.get("alive") or not wt or not os.path.isdir(wt):
+    if not rec.get("alive") or not wt or not dir_exists(wt):
         return False
     return not red_owner_only(red_repo_of(rec))
 

@@ -3,7 +3,7 @@
 
 import os
 from typing import Any
-from agentctl.core import git, remote
+from agentctl.core import git, remote, dir_exists, path_exists
 from agentctl.allowedpaths import allowed_path
 from agentctl.fixerrecords import fixer_keys, fixer_records
 from agentctl.redrepos import red_family
@@ -14,7 +14,7 @@ def unlanded_commits(wt: Any) -> Any:
     """[(sha, author time)] of the worktree's commits not on origin/main (landed_state: a rebased copy on main counts as
     landed), oldest first; [] when it is not a worktree or nothing is left; None when git cannot compare (not "all
     landed": a caller leaves what it knows as it is)."""
-    if not wt or not os.path.isdir(wt):
+    if not wt or not dir_exists(wt):
         return []
     state = landed_state(wt, f"refs/remotes/{remote()}/main", "HEAD")
     if state.unknown:
@@ -43,7 +43,7 @@ def _fixer_trees(u: Any) -> Any:
 
 def _continuable(wt: Any, found: Any) -> Any:
     """A worktree not yet found that is there, allowed and not stopped (RED-STOP.md)."""
-    return bool(wt) and wt not in found and os.path.isdir(wt) and allowed_path(wt) and not os.path.exists(os.path.join(wt, "RED-STOP.md"))
+    return bool(wt) and wt not in found and dir_exists(wt) and allowed_path(wt) and not path_exists(os.path.join(wt, "RED-STOP.md"))
 
 
 def _continue_note(num: Any, wt: Any, found: Any) -> Any:

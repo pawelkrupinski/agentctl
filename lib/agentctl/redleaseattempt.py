@@ -1,10 +1,9 @@
 # agentctl, part `redleaseattempt`: a red fixer's ended lease read as an attempt: its outcome, its count, when the red is dispatched next
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
-import os
 import re
 from typing import Any
-from agentctl.core import remote
+from agentctl.core import remote, dir_exists
 from agentctl.claudefiles import claude_limit_reset, launch_limit
 from agentctl.allowedpaths import allowed_path
 from agentctl.ports import RunsReader
@@ -97,7 +96,7 @@ class LeaseAttempt:
 
     def prior_work(self, wt: Any) -> dict[str, Any] | None:
         """Its unlanded commits are never lost: the next fixer starts in the worktree that has them."""
-        if not (wt and os.path.isdir(wt) and allowed_path(wt)):
+        if not (wt and dir_exists(wt) and allowed_path(wt)):
             return None
         state = landed_state(wt, f"refs/remotes/{remote()}/main", "HEAD")
         left = [c[:10] for c in state.left]  # unknown (git cannot compare): no prior work is claimed

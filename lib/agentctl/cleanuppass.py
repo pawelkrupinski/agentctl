@@ -7,7 +7,7 @@ from typing import Any
 from agentctl.clock import stopwatch
 from agentctl.ports import TimeSource
 from agentctl.tickknobs import knob_cleanup_remove_reserve
-from agentctl.core import REPOS, git, print_error, remote
+from agentctl.core import REPOS, git, print_error, remote, dir_exists
 from agentctl.procs import process_cwds
 from agentctl.paths import scratch
 from agentctl.treereview import cleanup_left, plan_worktrees
@@ -49,7 +49,7 @@ class CleanupPass:
 
     def _repo(self, repo: str) -> None:
         name = os.path.basename(repo)
-        if not os.path.isdir(repo):
+        if not dir_exists(repo):
             return
         if cleanup_left(self.watch) <= 0:
             self.stopped.append(f"repo {name}")
