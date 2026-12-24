@@ -99,12 +99,11 @@ def sent_since(records: list[dict[str, Any]], workflow: str, inputs: dict[str, A
 
 
 def dispatch_records() -> list[dict[str, Any]]:
-    out = []
-    for p in sorted(glob.glob(dispatches_dir("*.json"))):
-        r = read_record(p)
-        if r:
-            out.append(r)
-    return out
+    return _present([read_record(p) for p in sorted(glob.glob(dispatches_dir("*.json")))])
+
+
+def _present(records: list[dict[str, Any] | None]) -> list[dict[str, Any]]:
+    return [r for r in records if r]
 
 
 def dispatch_for(branch: str | None, run_id: int | str | None = None) -> dict[str, Any] | None:

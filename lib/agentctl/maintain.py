@@ -19,13 +19,19 @@ from agentctl.maintainstate import cache_section, orphans_section
 from agentctl.caches import MainLooks
 
 
+def _watchdog_down(installed: bool, beat_age_s: float | None) -> bool:
+    """The watchdog's agent is installed and its beat is older than five minutes (or was never written)."""
+    return installed and (beat_age_s is None or beat_age_s > 300)
+
+
 def _watchdog_watch(a: Any) -> None:
     """The watchdog's watcher (design §15): it must have run within 5 min wherever its launchd job is installed."""
     write_beat("maintain")
     wd = beat_age("watchdog")
-    if os.path.exists(os.path.join(launch_agents_dir(), "net.bitcashier.agentctl-watchdog.plist")) and (wd is None or wd > 300):
-        notify("agentctl: the watchdog is not running", f"last ran {fmt_age(wd) + ' ago' if wd else 'never'}")
-        print(f"== the watchdog last ran {fmt_age(wd) + ' ago' if wd else 'never'}: notified")
+    if _watchdog_down(os.path.exists(os.path.join(launch_agents_dir(), "net.bitcashier.agentctl-watchdog.plist")), wd):
+        ran = f"{fmt_age(wd)} ago" if wd else "never"
+        notify("agentctl: the watchdog is not running", f"last ran {ran}")
+        print(f"== the watchdog last ran {ran}: notified")
 
 
 def maintain_sections(inbox: InboxSink, looks: MainLooks, runs: RunsReader) -> tuple[Callable[[Any, Any, MachineProbe], None], ...]:

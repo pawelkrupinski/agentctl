@@ -47,7 +47,11 @@ def member_full_round(tree: str, hook: str | None, e: dict[str, Any], prev: str,
 def batch_round_depth(tree: str, kept: list[dict[str, Any]], base: str, depth: str) -> tuple[str, str]:
     """(the batch's depth, what its full round is) once assembled: a push batch (`verify`) whose member owes a full
     round becomes `full` (ONE ROUND, THE DEEPEST A MEMBER OWES); a backlog batch's full round is its own."""
-    why = push_batch_full_round(tree, kept, base) if depth == "verify" else None
+    return _round_depth(depth, push_batch_full_round(tree, kept, base) if depth == "verify" else None)
+
+
+def _round_depth(depth: str, why: str | None) -> tuple[str, str]:
+    """`full` when a push batch's member owes a full round (`why`), else the batch's own depth."""
     if why:
         return "full", f"a push batch, the full landing check: {why}"
     return depth, "a backlog: the full landing check"

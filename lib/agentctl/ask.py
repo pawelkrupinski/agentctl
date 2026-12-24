@@ -144,8 +144,11 @@ def red_owner_reminders(store: ItemStore, t: float) -> list[str]:
     laptop's projector makes ONE inbox entry and its notifier one notification -- then reminded at ask_interval by a
     notification alone, until it lapses (its probe, the owner's answer, the red verified or cleared). ONE per block: a
     cause holding several reds asks once, naming them all (on its first red; the others carry the same record)."""
-    told = (remind_block(store, members, t) for members in ask_groups(store, silenced_keys(store, t)).values())
-    return [line for line in told if line]
+    return _said([remind_block(store, members, t) for members in ask_groups(store, silenced_keys(store, t)).values()])
+
+
+def _said(lines: list[str | None]) -> list[str]:
+    return [line for line in lines if line]
 
 
 def owner_asks(store: ItemStore, now: float) -> list[dict[str, Any]]:
