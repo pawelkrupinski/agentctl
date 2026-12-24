@@ -3,10 +3,10 @@
 
 import os
 from typing import Any, Optional
-from agentctl.statefile import note_failure, write_json
+from agentctl.statefile import note_failure, read_text_or, write_json
 
 from agentctl.storeknobs import knob_internal_trees_dir
-from agentctl.core import HOME, git, remote
+from agentctl.core import HOME, dir_exists, git, remote
 from agentctl.allowedpaths import allowed_path
 from agentctl.procs import safe_cwd
 from agentctl.paths import claude_session_id, state_root
@@ -24,6 +24,12 @@ def mark_internal(path: str) -> Any:
     a registry entry, so owner and fixer detection exclude it by the tag, not by what the tree is called."""
     if not path:
         return path
+    register_internal(path)
+    return path
+
+
+def register_internal(path: str) -> None:
+    """Write the registry entry of internal worktree `path`; a failure is noted, never raised."""
     try:
         import hashlib
         p = os.path.realpath(path)
@@ -31,23 +37,35 @@ def mark_internal(path: str) -> Any:
         write_json(internal_trees_dir(hashlib.sha1(p.encode()).hexdigest() + ".json"), {"path": p})
     except OSError as e:
         note_failure("worktree registry not written", e)
-    return path
 
 
 def claimant(cwd: str | None = None) -> str:
     """The agent name (agent_name: a dispatched fixer's, by its session's record), else the Claude session, else the
     worktree."""
-    name = agent_name()
+    return named_claimant(agent_name(), claude_session_id()) or worktree_label(cwd)
+
+
+def worktree_label(cwd: str | None) -> str:
+    """The name of the worktree holding cwd (this process's own directory when none is given), else of that directory."""
+    here = cwd or safe_cwd()
+    top = worktree_of(here)
+    return os.path.basename(top or here)
+
+
+def named_claimant(name: str | None, session_id: str | None) -> str | None:
+    """The agent's name, else `session <first 8 of its id>`, else None."""
     if name:
         return name
-    sid = claude_session_id()
-    if sid:
-        return f"session {sid[:8]}"
-    return os.path.basename(worktree_of(cwd or safe_cwd()) or safe_cwd())
+    return f"session {session_id[:8]}" if session_id else None
 
 
 def worktree_of(path: str | None) -> str | None:
-    if not path or not os.path.isdir(path):
+    return toplevel_of_dir(path) if path else None
+
+
+def toplevel_of_dir(path: str) -> str | None:
+    """The top level of the worktree holding directory `path`, None when it is no directory or no worktree."""
+    if not dir_exists(path):
         return None
     r = git(path, "rev-parse", "--show-toplevel", check=False)
     return r.stdout.strip() if r.returncode == 0 else None
@@ -59,7 +77,7 @@ def worktree_exclude(wt: str, names: Any) -> None:
     common = git(wt, "rev-parse", "--git-common-dir", check=False).stdout.strip()
     excl = os.path.join(wt if not os.path.isabs(common) else "", common, "info", "exclude")
     os.makedirs(os.path.dirname(excl), exist_ok=True)
-    have = open(excl).read() if os.path.exists(excl) else ""
+    have = read_text_or(excl, "")
     add = excludes_to_add(have, names)
     if add:
         with open(excl, "a") as f:

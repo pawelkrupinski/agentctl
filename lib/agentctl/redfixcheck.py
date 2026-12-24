@@ -29,12 +29,15 @@ def landed_fix_commits(store: ItemStore, repo: str | None, *, runs: RunsReader, 
         return []
     fmt = f"%H%x09%ct%x09{trailer_format(('Red-Unrelated', 'Fixes-Red'))}%x09%s"
     r = git(repo, "log", f"refs/remotes/{remote()}/main", "--since=3.days", f"--format={fmt}", check=False)
-    out = []
-    for sha, ct, vals, subj in _fixes_named(r.stdout if r.returncode == 0 else ""):
-        counted = fix_check(repo, sha, vals, store, runs=runs, inbox=inbox)[0]  # a trailer touching nothing the red reads: no fix
-        if counted:
-            out.append((sha, float(ct or 0), counted, subj))
-    return out
+    checked = [(sha, ct, fix_check(repo, sha, vals, store, runs=runs, inbox=inbox)[0], subj)
+               for sha, ct, vals, subj in _fixes_named(r.stdout if r.returncode == 0 else "")]
+    return counted_fixes(checked)
+
+
+def counted_fixes(checked: list[tuple[str, str, set[str], str]]) -> list[tuple[str, float, set[str], str]]:
+    """The checked fixes (sha, commit time, values counted, subject) that count: a trailer touching nothing the red
+    reads has no values left, no fix."""
+    return [(sha, float(ct or 0), counted, subj) for sha, ct, counted, subj in checked if counted]
 
 
 def _fixes_named(log: str):

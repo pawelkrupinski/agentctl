@@ -120,6 +120,11 @@ def equivalent_on(repo: str, c: str, upstream: str, limit: int = 400) -> Optiona
     pid = patch_id(repo, c)
     if not pid:
         return None
+    return carrier_or_twin(repo, c, upstream, pid, limit)
+
+
+def carrier_or_twin(repo: str, c: str, upstream: str, pid: str, limit: int) -> Optional[str]:
+    """The commit of `upstream` carrying patch-id `pid` among its last `limit` commits since c's merge-base, else c's content twin."""
     walked = git(repo, "rev-list", "--no-merges", "-n", str(limit), since_merge_base(repo, c, upstream), check=False).stdout.split()
     carrier = first_carrying(walked, patch_ids(repo, walked), pid)
     twin: Optional[str] = carrier or content_twin(repo, c, upstream)
@@ -172,9 +177,14 @@ def landed_without_reading(sha: str, head: str | None) -> Landed | None:
 def last_fetch(repo: str) -> float:
     """When the clone last fetched (its FETCH_HEAD's mtime), 0 when never or unreadable."""
     path = git(repo, "rev-parse", "--git-path", "FETCH_HEAD", check=False).stdout.strip()
+    return mtime_or_never(os.path.join(repo, path)) if path else 0.0
+
+
+def mtime_or_never(path: str) -> float:
+    """The file's mtime, 0 when it cannot be read (never fetched: fetch now)."""
     try:
-        return mtime_of(os.path.join(repo, path)) if path else 0.0
-    except OSError:  # never fetched: fetch now
+        return mtime_of(path)
+    except OSError:
         return 0.0
 
 
