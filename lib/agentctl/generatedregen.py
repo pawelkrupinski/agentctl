@@ -5,7 +5,7 @@ import os
 import shlex
 import subprocess
 import sys
-from typing import Any, Callable, Dict, List, Optional
+from typing import Any, Callable, Dict, List, Optional, Tuple
 from agentctl.procrunner import process_runner
 from agentctl.queueknobs import knob_generated_regen_timeout
 from agentctl.core import git
@@ -48,10 +48,15 @@ def regen_env() -> Dict[str, str]:
     whose PATH has no python3 of its own (ci-runner's reconciler: python3 by its store path; REGENERATED WHERE THE
     COMBINE HAPPENS)."""
     env = tool_env()
-    here = os.path.dirname(sys.executable)
-    if here and here not in env.get("PATH", "").split(":"):
-        env["PATH"] = ":".join(x for x in (env.get("PATH", ""), here) if x)
+    env.update(path_with_interpreter(env.get("PATH", ""), os.path.dirname(sys.executable)))
     return env
+
+
+def path_with_interpreter(path: str, here: str) -> Dict[str, str]:
+    """{"PATH": path with the directory `here` last} when `here` is named and not on path yet, else nothing to set."""
+    if here and here not in path.split(":"):
+        return {"PATH": ":".join(x for x in (path, here) if x)}
+    return {}
 
 
 def run_regen(wt: str, g: Dict[str, Any]) -> Optional[str]:
@@ -92,13 +97,15 @@ class Regeneration:
         git(self.wt, "add", "--", f)
 
     def merge_rows(self) -> None:
-        for f in self.files:
-            stages = self.stages[f]
-            text = None if regen_only(generated_entry(self.wt, f)) else rows_merge(stages[1], stages[2], stages[3])
-            if text is None:
-                self.pending.append(f)
-                continue
+        texts = {f: self.row_merge(f) for f in self.files}
+        self.pending.extend(f for f, text in texts.items() if text is None)
+        for f, text in merged_texts(texts):
             self.take(f, text)
+
+    def row_merge(self, f: str) -> Optional[str]:
+        """f's three stages merged row by row; None for a snapshot (regenerated, never merged) or what is no table."""
+        stages = self.stages[f]
+        return None if regen_only(generated_entry(self.wt, f)) else rows_merge(stages[1], stages[2], stages[3])
 
     def run(self) -> Optional[str]:
         self.merge_rows()
@@ -156,10 +163,20 @@ class Regeneration:
         left = sorted(set(unmerged(wt)) & set(mine))
         if left:
             return f"`{' '.join(g['regen'])}` left {', '.join(left)} unresolved"
-        stray = git(wt, "diff", "--name-only", check=False).stdout.split()  # what else it wrote: never picked along
-        if stray:
-            git(wt, "checkout", "--", *stray, check=False)
+        discard_strays(wt)
         return None
+
+
+def discard_strays(wt: str) -> None:
+    """Check out whatever else the regen command wrote: never picked along."""
+    stray = git(wt, "diff", "--name-only", check=False).stdout.split()
+    if stray:
+        git(wt, "checkout", "--", *stray, check=False)
+
+
+def merged_texts(texts: Dict[str, Optional[str]]) -> List[Tuple[str, str]]:
+    """The (file, text) pairs of `texts` a row merge settled: the files whose text is not None."""
+    return [(f, text) for f, text in texts.items() if text is not None]
 
 
 def regen_failure(g: Dict[str, Any], why: str) -> str:
@@ -177,10 +194,15 @@ def regenerate(wt: str, files: List[str], regenerated: Optional[List[str]] = Non
     output explained by the sides (SNAPSHOTS ARE REGENERATED, NEVER MERGED), or not resolved. `sides`: {file: {1: base,
     2: ours, 3: theirs}} of files both sides changed that git merged cleanly (a snapshot's, regenerated all the same);
     else the conflict's stages. None: resolved (staged, appended to `regenerated`); else why not, in words."""
-    stages = sides if sides is not None else conflict_stages(wt, files)
+    stages = side_stages(wt, files, sides)
     if stages is None:
         return "added or deleted on one side"
     return Regeneration(wt, files, regenerated, provisional, stages, sides).run()
+
+
+def side_stages(wt: str, files: List[str], sides: Optional[Dict[str, Dict[int, str]]]) -> Optional[Dict[str, Dict[int, str]]]:
+    """`sides` when given, else the conflict's stages of files in wt."""
+    return sides if sides is not None else conflict_stages(wt, files)
 
 
 def snapshot_hidden(wt: str, g: Dict[str, Any], mine: List[str], stages: Dict[str, Dict[int, str]],

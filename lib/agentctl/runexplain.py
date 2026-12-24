@@ -172,6 +172,21 @@ def job_report_lines(name: str, kind: str, why: str, jl: list[str], key_line: Op
     return lines + [f"      {l}" for l in jl] + [x for x in notes if x]
 
 
+def cancelled_jobs(jobs: Optional[list[GhJson]]) -> list[GhJson]:
+    """The first MAX_JOB_LOG_FETCHES cancelled jobs of a run's job list."""
+    return [j for j in jobs or [] if j.get("conclusion") == "cancelled"][:MAX_JOB_LOG_FETCHES]
+
+
+def failed_step_list(j: GhJson) -> list[GhJson]:
+    """The steps of job j that failed or timed out."""
+    return [st for st in j.get("steps") or [] if st.get("conclusion") in ("failure", "timed_out")]
+
+
+def is_setup_failure(bad: list[GhJson]) -> bool:
+    """Whether the first failed step of `bad` is a setup step."""
+    return bool(bad) and bool(SETUP_STEP.search(bad[0]["name"]))
+
+
 NO_VERDICT = ("NO VERDICT (an incomplete run: only `verdict complete` failed -- a takes or takes-drift row was "
               "skipped, cancelled or missing; not a test failure, no fixer: the next complete run decides)")
 
@@ -209,7 +224,7 @@ class RunExplanation:
         annotated: dict[str, list[str]] = {}
         if not self._red_with_no_failed_job():
             return annotated
-        for j in [j for j in self.d.get("jobs") or [] if j.get("conclusion") == "cancelled"][:MAX_JOB_LOG_FETCHES]:
+        for j in cancelled_jobs(self.d.get("jobs")):
             notes_ = job_annotations(self.o_r, j)
             if notes_:
                 self.failed.append(j)
@@ -218,14 +233,18 @@ class RunExplanation:
 
     def _failed_log(self) -> str:
         logged = [j for j in self.failed if j["name"] not in self.annotated]
+        if self._no_log_to_read(logged):
+            return ""
         try:
-            log: str = failed_jobs_log(self.o_r, self.rid, logged, self.attempt, self.notes) \
-                if logged and not self.no_verdict else ""
+            log: str = failed_jobs_log(self.o_r, self.rid, logged, self.attempt, self.notes)
         except Exception as e:
             self.unread.append(str(e))
             print_error(f"could not read run {self.rid}'s failed log: {e}")
             return ""
         return log
+
+    def _no_log_to_read(self, logged: list[GhJson]) -> bool:
+        return not logged or self.no_verdict
 
     def header(self, repo: Optional[str]) -> list[str]:
         lines = [f"  run id {self.rid} (#{self.num}) {self.d.get('url') or self.run.get('url')}",
@@ -237,13 +256,19 @@ class RunExplanation:
 
     def job(self, j: GhJson) -> list[str]:
         """One failed job's lines, its kind and red key recorded."""
-        if j["name"] in self.annotated:
+        if self._is_annotated(j):
             return self._annotated_job(j)
-        if self.no_verdict or job_is_verdict_report(j):  # reporting, never a failure of the code (see above)
+        if self._is_incomplete(j):  # reporting, never a failure of the code (see above)
             self.per_job.append((j["name"], "incomplete", ""))
             return [f"  [incomplete] {j['name']}: a takes or takes-drift row was skipped, cancelled or missing"
                     + ("" if self.no_verdict else " -- no verdict of its own: it follows the other failed jobs")]
         return self._logged_job(j)
+
+    def _is_annotated(self, j: GhJson) -> bool:
+        return j["name"] in self.annotated
+
+    def _is_incomplete(self, j: GhJson) -> bool:
+        return self.no_verdict or job_is_verdict_report(j)
 
     def _annotated_job(self, j: GhJson) -> list[str]:
         jl = self.annotated[j["name"]]
@@ -256,8 +281,8 @@ class RunExplanation:
 
     def _logged_job(self, j: GhJson) -> list[str]:
         jl, strong = self._hook_verdict(j, self.per.get(j["name"]) or [], j["name"] in self.strong_jobs)
-        bad = [st for st in j.get("steps") or [] if st.get("conclusion") in ("failure", "timed_out")]
-        setup = bool(bad) and bool(SETUP_STEP.search(bad[0]["name"]))
+        bad = failed_step_list(j)
+        setup = is_setup_failure(bad)
         jl, note = self._whole_log(j, jl, strong, setup)
         jl = self._annotations_when_silent(j, jl, setup)
         kind, why, jl = self._classified(j, jl, setup)
@@ -268,19 +293,26 @@ class RunExplanation:
     def _can_fetch(self) -> bool:
         return self.fetched < MAX_JOB_LOG_FETCHES
 
+    def _reads_hook_log(self) -> bool:
+        return self._can_fetch() and "precommit" in str(self.d.get("workflowName", "")).lower().replace("-", "")
+
     def _hook_verdict(self, j: GhJson, jl: list[str], strong: bool) -> tuple[list[str], bool]:
         """A precommit-check job's hook verdict beats a passing subtest's tail."""
-        if self._can_fetch() and "precommit" in str(self.d.get("workflowName", "")).lower().replace("-", ""):
+        if self._reads_hook_log():
             hl = hook_lines(self.o_r, self.rid, j, self.tail)
             if hl:
                 self.fetched += 1
                 return hl, True
         return jl, strong
 
+    def _skips_log_read(self, enough: bool) -> bool:
+        """No log read when the lines at hand `enough`, or the fetch cap is spent."""
+        return enough or not self._can_fetch()
+
     def _whole_log(self, j: GhJson, jl: list[str], strong: bool, setup: bool) -> tuple[list[str], Optional[str]]:
         """No STRONG line in the step's slice (a shifted slice, or only weak words): the job's own `::error`
         annotations, in its whole log, say what failed. (lines, a note when that log went unread)."""
-        if strong or setup or not self._can_fetch():
+        if self._skips_log_read(strong or setup):
             return jl, None
         self.fetched += 1
         was = len(self.unread)
@@ -296,7 +328,7 @@ class RunExplanation:
         """No log line at all (0 steps, no runner): GitHub's annotations. A log GitHub does not serve (404: a lost runner
         stores none) is read by them too, but only to say the runner was lost -- any other annotation (`Process completed
         with exit code 1`) says nothing of the cause, so the log stays unreadable."""
-        if jl or setup or not self._can_fetch():
+        if self._skips_log_read(bool(jl) or setup):
             return jl
         self.fetched += 1
         notes = job_annotations(self.o_r, j)
