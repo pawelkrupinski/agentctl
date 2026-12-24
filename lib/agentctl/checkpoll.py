@@ -1,6 +1,7 @@
 # agentctl, part `checkpoll`: the remote check's poll of the forge: the run found, its jobs and progress, a ghost run, the verdict by jobs or by conclusion (remote_poll, remote_check_polled)
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
+import functools
 from typing import Any, Collection, Mapping, Sequence
 from agentctl.storeknobs import knob_remote_ghost
 from agentctl.core import print_error
@@ -17,16 +18,30 @@ from agentctl.dispatchrecords import save_dispatch
 REMOTE_LISTED_PAGES = 5  # pages of 100 of each status read before a ghost check says it cannot tell
 
 
+def _page_answer(o_r: Any, status: Any, rid: Any, page: int) -> Any:
+    """What one page of GitHub's listing of runs in this status says of rid: True it names it, False it does not and the
+    listing ends there, None it does not and more pages may."""
+    runs = workflow_runs_of(api(o_r, "GET", "actions/runs", {"status": status, "per_page": 100, "page": page}))
+    return _page_says(runs, rid)
+
+
+def _page_says(runs: Sequence[dict[str, Any]], rid: object) -> Any:
+    """True when the page names run rid, False when it is the last page (under 100 runs), else None: read on."""
+    if names_run(runs, rid):
+        return True
+    return False if len(runs) < 100 else None
+
+
+def _answered(answer: Any) -> bool:
+    """Whether a page's answer settles the listing (True or False)."""
+    return answer is not None
+
+
 def _status_lists(o_r: Any, status: Any, rid: Any) -> Any:
     """True: GitHub's listing of runs in this status names rid; False: it does not (paged to its end); None: more pages
     than REMOTE_LISTED_PAGES, so absent from what was read proves nothing (never a ghost)."""
-    for page in range(1, REMOTE_LISTED_PAGES + 1):
-        runs = workflow_runs_of(api(o_r, "GET", "actions/runs", {"status": status, "per_page": 100, "page": page}))
-        if names_run(runs, rid):
-            return True
-        if len(runs) < 100:
-            return False
-    return None
+    answers = map(functools.partial(_page_answer, o_r, status, rid), range(1, REMOTE_LISTED_PAGES + 1))
+    return next(filter(_answered, answers), None)
 
 
 # the statuses GitHub lists an undecided run under: a run waiting for a runner it has not assigned is `pending`, absent
@@ -52,12 +67,21 @@ def names_open_run(runs: Sequence[dict[str, Any]], rid: object) -> bool:
     return any(str(r.get("id")) == str(rid) and r.get("status") != "completed" for r in runs)
 
 
+def _status_may_list(o_r: str, rid: object, status: str) -> bool:
+    """Whether GitHub's listing of runs in this status may name rid (it does, or it could not be read to its end)."""
+    return _status_lists(o_r, status, rid) is not False
+
+
+def _undecided_listed(o_r: str, rid: object) -> bool:
+    """The newest page, or one of the status listings, may name run rid."""
+    return _newest_page_open(o_r, rid) or any(map(functools.partial(_status_may_list, o_r, rid), LISTED_UNDECIDED))
+
+
 def remote_run_listed(o_r: str, rid: object) -> bool:
     """GitHub's listings of undecided runs name run rid (what the runner scheduler reads: the status listings and the
     unfiltered newest page); True when they cannot be read (unsure: never a ghost)."""
     try:
-        return _newest_page_open(o_r, rid) or any(_status_lists(o_r, status, rid) is not False
-                                                   for status in LISTED_UNDECIDED)
+        return _undecided_listed(o_r, rid)
     except (Exception, SystemExit):
         return True
 
@@ -68,19 +92,47 @@ def _check_job_started(jobs: Any) -> Any:
                for j in jobs or [])
 
 
+def _unjudged_or_started(jobs: Any) -> bool:
+    """Whether there are no jobs to judge a ghost by, or a check job has started."""
+    return _check_job_started(jobs) or not jobs
+
+
+def _stays_listed(o_r: str, rem: dict[str, Any], jobs: Any) -> bool:
+    """Whether the run is no ghost this pass: a check job started, no jobs to judge by, or GitHub lists it."""
+    return _unjudged_or_started(jobs) or remote_run_listed(o_r, rem["run"])
+
+
+def _past_ghost_bound(rem: dict[str, Any], t: float) -> bool:
+    """Whether the run has been unlisted for REMOTE_GHOST."""
+    return t - float(rem["unlisted_at"]) >= knob_remote_ghost()
+
+
+def _ghost_now(o_r: str, rem: dict[str, Any], t: float, created_at: Any) -> bool:
+    """Whether the unlisted run is a ghost: unlisted past the bound, once GitHub's index has caught up past its creation."""
+    return _past_ghost_bound(rem, t) and forge_status_index_caught_up(o_r, created_at)
+
+
+def _abandoned_ghost(rem: dict[str, Any], t: float) -> dict[str, Any]:
+    """rem decided: abandoned as a ghost."""
+    rem.update(status="abandoned", ghost=True, decided_at=t,
+               out=f"{REMOTE_WORKFLOW} run {rem['run']} queued {int((t - float(rem['unlisted_at'])) // 60)} min with "
+                   f"no check job started, and GitHub's undecided-run listing omits it ({GHOST_RUN_MARK}): "
+                   "cancelled, checked again")
+    return rem
+
+
+def _ghost_decided(o_r: str, rem: dict[str, Any], t: float, created_at: Any) -> dict[str, Any]:
+    """rem with its run abandoned as a ghost when it is one, else as it is."""
+    return _abandoned_ghost(rem, t) if _ghost_now(o_r, rem, t, created_at) else rem
+
+
 def remote_ghost(o_r: str, rem: dict[str, Any], jobs: Any, t: float, created_at: Any = None) -> dict[str, Any]:
     """rem with `unlisted_at` kept while its run waits with no check job started and GitHub's listings leave it out (a
     GHOST, above); status `abandoned` (+ `ghost`) past REMOTE_GHOST of that, once GitHub's index has caught up past the
     run's creation `created_at` (forge_status_index_caught_up: a lagging index omits every new run, and a re-check's run too)."""
-    if _check_job_started(jobs) or not jobs or remote_run_listed(o_r, rem["run"]):
+    if _stays_listed(o_r, rem, jobs):
         return {k: v for k, v in rem.items() if k != "unlisted_at"}
-    rem = {**rem, "unlisted_at": rem.get("unlisted_at") or t}
-    if t - float(rem["unlisted_at"]) >= knob_remote_ghost() and forge_status_index_caught_up(o_r, created_at):
-        rem.update(status="abandoned", ghost=True, decided_at=t,
-                   out=f"{REMOTE_WORKFLOW} run {rem['run']} queued {int((t - float(rem['unlisted_at'])) // 60)} min with "
-                       f"no check job started, and GitHub's undecided-run listing omits it ({GHOST_RUN_MARK}): "
-                       "cancelled, checked again")
-    return rem
+    return _ghost_decided(o_r, {**rem, "unlisted_at": rem.get("unlisted_at") or t}, t, created_at)
 
 
 def remote_jobs_summary(jobs: Any) -> list[dict[str, Any]]:
@@ -90,35 +142,67 @@ def remote_jobs_summary(jobs: Any) -> list[dict[str, Any]]:
              "completed_at": j.get("completed_at")} for j in jobs or []]
 
 
+def _run_found_record(rem: dict[str, Any], hit: Any) -> dict[str, Any] | None:
+    """rem with the id of the run found, or None when no run was found."""
+    return {**rem, "run": hit["id"]} if hit else None
+
+
+def _with_run(o_r: str, rem: dict[str, Any]) -> dict[str, Any] | None:
+    """rem with its run's id (found by its check/ branch and tip when not known yet); None when the run is not there yet."""
+    if rem.get("run") is not None:
+        return rem
+    return _run_found_record(rem, remote_run_found(o_r, rem))
+
+
+def _ghosted(o_r: str, rem: dict[str, Any], status: Any, jobs: Any, now: float, run: Any) -> dict[str, Any]:
+    """rem after the ghost check of a queued run: a ghost no runner will ever take."""
+    return remote_ghost(o_r, rem, jobs, now, run.get("created_at")) if status == "waiting" else rem
+
+
+def _finished(o_r: str, rem: dict[str, Any], run: Any, name: str, status: Any, now: float) -> dict[str, Any]:
+    """rem with the verdict of a run that has a conclusion and its jobs' rows; as it is for any other status."""
+    if status in ("success", "failure", "cancelled", "skipped"):
+        jobs = remote_run_jobs(o_r, rem["run"])
+        remote_decided_by_run(o_r, rem, run, name, status, now, jobs)
+        rem["jobs"] = remote_jobs_summary(jobs)  # the rows' ends (checkrows.py)
+    return rem
+
+
+def _after_ghost(o_r: str, rem: dict[str, Any], run: Any, name: str, status: Any, jobs: Any, now: float) -> dict[str, Any]:
+    """The verdict of the run by its verdict jobs while it runs or waits, else by its conclusion."""
+    if status in ("running", "waiting"):
+        return remote_decided_by_jobs(o_r, rem, run, name, jobs, now)
+    return _finished(o_r, rem, run, name, status, now)
+
+
+def _decided_by_status(o_r: str, rem: dict[str, Any], run: Any, name: str, status: Any, jobs: Any, now: float) -> dict[str, Any]:
+    """rem decided by the run's status: a ghost check of a waiting one, then its verdict jobs or its conclusion."""
+    rem = _ghosted(o_r, rem, status, jobs, now, run)
+    if rem.get("status"):
+        return rem
+    return _after_ghost(o_r, rem, run, name, status, jobs, now)
+
+
+def _poll_run(o_r: str, rem: dict[str, Any], now: float) -> dict[str, Any]:
+    """The poll of a run whose id is known: its status, its jobs and progress, and the verdict once it has one."""
+    run = forge_actions_run(o_r, rem["run"])
+    status = run.get("status")
+    rem["run_status"] = status
+    rem, jobs = remote_progressed(o_r, rem, status, run, now)
+    if rem.get("status"):
+        return rem
+    name = f"{REMOTE_WORKFLOW} run {rem['run']} (#{run.get('run_number')})"
+    return _decided_by_status(o_r, rem, run, name, status, jobs, now)
+
+
 def remote_poll(o_r: str, rem: dict[str, Any], now: float) -> dict[str, Any]:
     """STATELESS: the remote check's state from the forge alone -- the run (found by its check/ branch and tip when its id
     is not known yet), its status, and for a decided run the verdict: decided by its verdict jobs while it still runs
     (VERDICT_JOBS above), else by its conclusion. Returns the updated record (a copy), its stamps at `now`; raises when the
     forge cannot be read."""
     rem = dict(rem)
-    if rem.get("run") is None:
-        hit = remote_run_found(o_r, rem)
-        if not hit:
-            return rem
-        rem["run"] = hit["id"]
-    run = forge_actions_run(o_r, rem["run"])
-    status = run.get("status")
-    rem["run_status"] = status
-    rem, jobs = remote_progressed(o_r, rem, status, run, now)
-    name = f"{REMOTE_WORKFLOW} run {rem['run']} (#{run.get('run_number')})"
-    if rem.get("status"):
-        return rem
-    if status == "waiting":  # queued: a ghost no runner will ever take (above)?
-        rem = remote_ghost(o_r, rem, jobs, now, run.get("created_at"))
-        if rem.get("status"):
-            return rem
-    if status in ("running", "waiting"):
-        return remote_decided_by_jobs(o_r, rem, run, name, jobs, now)
-    if status in ("success", "failure", "cancelled", "skipped"):
-        jobs = remote_run_jobs(o_r, rem["run"])
-        remote_decided_by_run(o_r, rem, run, name, status, now, jobs)
-        rem["jobs"] = remote_jobs_summary(jobs)  # the rows' ends (checkrows.py)
-    return rem
+    found = _with_run(o_r, rem)
+    return rem if found is None else _poll_run(o_r, found, now)
 
 
 def remote_run_jobs(o_r: str, run: Any) -> list[dict[str, Any]]:
@@ -135,16 +219,26 @@ def jobs_of(answer: Mapping[str, Any] | None) -> list[dict[str, Any]]:
     return jobs
 
 
+def _bounds_read(o_r: str, rem: Any, now: float) -> None:
+    """Keep on the record the bounds its jobs are read within, read once."""
+    if rem.get("job_bounds") is None:
+        rem["job_bounds"] = remote_read_bounds(o_r, rem["tip"], now)
+
+
+def _progressing(o_r: str, rem: Any, run: Any, now: float) -> tuple[dict[str, Any], list[dict[str, Any]]]:
+    """(the record with the progress of a run still going, its jobs)."""
+    jobs = jobs_of(api(o_r, "GET", f"actions/runs/{rem['run']}/jobs", {"per_page": 100}))
+    _bounds_read(o_r, rem, now)
+    rem = remote_progress(rem, run, jobs, now, rem["job_bounds"])
+    rem["jobs"] = remote_jobs_summary(jobs)
+    return rem, jobs
+
+
 def remote_progressed(o_r: str, rem: Any, status: Any, run: Any, now: float) -> tuple[dict[str, Any], list[dict[str, Any]]]:
     """(the record with the progress of a run still going, its jobs): the jobs are the progress mark and the verdict."""
-    jobs = []
     if status in ("queued", "running", "waiting", "in_progress"):
-        jobs = jobs_of(api(o_r, "GET", f"actions/runs/{rem['run']}/jobs", {"per_page": 100}))
-        if rem.get("job_bounds") is None:
-            rem["job_bounds"] = remote_read_bounds(o_r, rem["tip"], now)
-        rem = remote_progress(rem, run, jobs, now, rem["job_bounds"])
-        rem["jobs"] = remote_jobs_summary(jobs)
-    return rem, jobs
+        return _progressing(o_r, rem, run, now)
+    return rem, []
 
 
 def remote_run_found(o_r: str, rem: Any) -> Any:
