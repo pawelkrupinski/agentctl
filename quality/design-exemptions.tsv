@@ -149,8 +149,6 @@ mixed	lib/agentctl/redfixstall.py:red_fix_stall	2026-12-23	read, guard, effect c
 mixed	lib/agentctl/redfixstall.py:change_progress	2026-12-23	read, guard, effect chain: reads a change's checker liveness and hold bounds and answers None when it progresses as its state's table says	3
 mixed	lib/agentctl/redfixread.py:red_workflow_file	2026-12-23	IO loop, no pure core: finds red's workflow file among the commit tree's paths and reads its text with git show	4
 mixed	lib/agentctl/redfixread.py:red_unrelated	2026-12-23	IO loop, no pure core: walks the commit's trailer values to answer whether a change on a red gate names the red only to pass the gate	3
-mixed	lib/agentctl/redfixread.py:fix_show_many	2026-12-23	leaf read: runs one git cat-file --batch for the paths at a commit and returns the texts, leaving out a missing path	4
-mixed	lib/agentctl/redfixread.py:_run_step_record	2026-12-23	read, guard, effect chain: reads the cached failed steps of a run from reds/runsteps or reads the run and keeps them for later	3
 mixed	lib/agentctl/redfixread.py:JobReads.walk	2026-12-23	IO loop, no pure core: reads the job's steps and every file found within three levels, scanning each text for the next names	6
 mixed	lib/agentctl/redfixread.py:JobReads.read_next	2026-12-23	leaf read: reads each wanted file the commit holds unless it is huge, through fix_show_many	3
 mixed	lib/agentctl/redfixinvariant.py:red_fix_liveness	2026-12-23	read, guard, effect chain: reads the stalled red fixes and the gate snapshot and answers the owner's liveness line when the red has sat past its limit	8
@@ -170,14 +168,11 @@ mixed	lib/agentctl/redfixes.py:_patch_ids	2026-12-23	IO loop, no pure core: read
 mixed	lib/agentctl/redfixes.py:_landed_times	2026-12-23	leaf read: reads the commit time of each landed entry's sha that carries no landed_at stamp	3
 mixed	lib/agentctl/redfixerclaim.py:fixer_claim	2026-12-23	read, guard, effect chain: answers the note a dispatched fixer wrote on its own reds and the reds it claims, reading its record and the lease note	7
 mixed	lib/agentctl/redfixerclaim.py:bind_fixer_session	2026-12-23	read, guard, effect chain: writes the session to fixer record binding file once claude reports its session id, reading the record first and stamping the time	3
-mixed	lib/agentctl/redfixcheck.py:red_commit_link	2026-12-23	read, guard, effect chain: reads a commit's changed files and failing part and answers how it links the red, None when it does not	4
 mixed	lib/agentctl/redfixcheck.py:red_change_link	2026-12-23	read, guard, effect chain: reads the link base and reads and answers how the change's commits link an outside red without a trailer	7
 mixed	lib/agentctl/redfixcheck.py:landed_fix_commits	2026-12-23	IO loop, no pure core: lists the Fixes-Red commits on origin/main of the last three days through git and collects sha, time, values and subject	3
 mixed	lib/agentctl/redfixcheck.py:fix_red_verdict	2026-12-23	leaf: asks red_fix_verdict whether the commit's changed paths touch what the red's failing job reads, unsure counting as yes	3
 mixed	lib/agentctl/redfixcheck.py:fix_reaches_red	2026-12-23	read, guard, effect chain: answers whether a commit is a fix this red can take, reading the per-sha cache, git and the verdict, and caching the answer	4
-mixed	lib/agentctl/redfixcheck.py:fix_not_counted_tell	2026-12-23	read, guard, effect chain: tells the author once per sha and value that the Fixes-Red trailer does not count, writing an inbox line	4
 mixed	lib/agentctl/redfixcheck.py:fix_check	2026-12-23	IO loop, no pure core: walks each Fixes-Red value of a commit through the cached verdicts and the judge, answering those that count and why the others do not	7
-mixed	lib/agentctl/redfixcheck.py:FixValues.red_verdicts	2026-12-23	IO loop, no pure core: walks the reds a value names, taking each one's verdict until one refuses, since a value counts when any red it names reads it	3
 mixed	lib/agentctl/redfixcheck.py:FixValues.judge	2026-12-23	read, guard, effect chain: judges one trailer value, recording it as fresh or bad according to the red verdicts of the reds it names	6
 mixed	lib/agentctl/redfixcandidates.py:waits_on_main	2026-12-23	read, guard, effect chain: asks the main containment whether main carries the sha while the run that opened the red did not, answering the main commit	4
 mixed	lib/agentctl/redfixcandidates.py:red_fix_of	2026-12-23	IO loop, no pure core: walks the candidate fixes for a red, skipping set-aside ones, and answers the first counted fix with its entry, status and sha	5
@@ -403,7 +398,6 @@ mixed	lib/agentctl/orphansweep.py:orphan_branches	2026-12-23	IO loop, no pure co
 mixed	lib/agentctl/worktrees.py:worktrees	2026-12-23	leaf lookup: asks listed_worktrees for the repo's worktrees and filters them by allowed_worktree through a git call; a two-line read-then-filter with nothing to split off	3
 mixed	lib/agentctl/worktrees.py:gitdir_activity	2026-12-23	leaf probe: asks git for the worktree's git dir and stats its index and HEAD files for the newest mtime; reads only	4
 mixed	lib/agentctl/worktreelife.py:retire_worktree	2026-12-23	read, guard, effect chain: reads the stopped fixer's tree for uncommitted or unmerged work, archives it under the state root when it has some, then removes the tree and branch	5
-mixed	lib/agentctl/worktreelife.py:remove_tree	2026-12-23	read, guard, effect chain: runs git worktree remove and branch delete for a tree, logs each deletion through log_deletion and returns git's refusal text or None	4
 mixed	lib/agentctl/worktreelife.py:git_in_progress	2026-12-23	leaf probe: asks git for the git dir and checks which of the rebase, cherry-pick, revert and merge marker paths exist in it	3
 mixed	lib/agentctl/worktreelife.py:fresh_worktree	2026-12-23	read, guard, effect chain: picks a free path for a new fixer worktree, runs git worktree add off the remote main, and loops over numbered suffixes when the path is taken	4
 mixed	lib/agentctl/worktreelife.py:end_fixer_tree	2026-12-23	read, guard, effect chain: marks an ended red fixer's tree internal, archives and removes it when the fixer gave up or was stopped, and leaves it alone otherwise	3
@@ -443,12 +437,10 @@ mixed	lib/agentctl/waitloop.py:Waiter.poll_owned	2026-12-23	read, guard, effect 
 mixed	lib/agentctl/waitloop.py:WaitLoop.run	2026-12-23	IO loop, no pure core: attaches, polls owned and attached waiters, pauses and restarts on changed code until every waiter has a verdict, exiting 0, 1 or 2	6
 mixed	lib/agentctl/waitloop.py:WaitLoop.poll_owned	2026-12-23	IO loop, no pure core: walks the waiters this process owns and runs each one's check when its backoff is due, announcing a change	4
 mixed	lib/agentctl/waitloop.py:WaitLoop.pause	2026-12-23	leaf sleep: sleeps until the next poll but never past the deadline, with the attached-waiter read interval as the cap	3
-mixed	lib/agentctl/waitingmerge.py:record_carry_dropped	2026-12-23	read, guard, effect chain: writes a waiting log line for the step commits left out of this build and stores them on the entry, dropping its stale key	4
-mixed	lib/agentctl/waitingmerge.py:record_autoresolved	2026-12-23	read, guard, effect chain: logs what a batch resolved of a source conflict and keeps it on the entry for the author and bisect	3
+mixed	lib/agentctl/waitingmerge.py:record_carry_dropped	2026-12-23	read, guard, effect chain: writes a waiting log line for the step commits left out of this build and stores them on the entry, dropping its stale key	3
 mixed	lib/agentctl/waitingmerge.py:dropped_on_main	2026-12-23	leaf probe: keeps the dropped commit and via pairs whose via git says is an ancestor of the base, one is_ancestor read each	4
 mixed	lib/agentctl/waitingmerge.py:drop_landed	2026-12-23	read, guard, effect chain: removes from an entry the commits main carries, saves it and logs the drop, or answers landed with the via when nothing is left	3
 mixed	lib/agentctl/waitingmerge.py:apply_entry	2026-12-23	read, guard, effect chain: picks an entry's commits onto a worktree, records dropped, auto-resolved and regenerated results on the entry and returns ok, conflict or the after-drops verdict	3
-mixed	lib/agentctl/waitingmerge.py:_after_drops	2026-12-23	read, guard, effect chain: after a pick dropped commits, reads what main carries and returns landed, duplicate or the remaining verdict from drop_landed	4
 mixed	lib/agentctl/waitingdir.py:waiting_entries	2026-12-23	leaf read: globs the outbox's entry files and reads each record in sequence order, keeping only open ones when asked	5
 mixed	lib/agentctl/waitingdir.py:save_entry	2026-12-23	read, guard, effect chain: writes an outbox entry atomically unless a final decision already sits on disk, noting the status move and cause as an event	4
 mixed	lib/agentctl/waitingcancel.py:supersede_older_waiting	2026-12-23	IO loop, no pure core: walks the waiting entries and supersedes each older one of the same worktree and branch so only the newest lands	3
@@ -885,9 +877,7 @@ mixed	lib/agentctl/cleanuppass.py:CleanupPass._repo	2026-12-23	read, guard, effe
 mixed	lib/agentctl/cleanuppass.py:CleanupPass._worktree	2026-12-23	read, guard, effect chain: tells, lists or removes one planned worktree and its branch and logs the deletion; the action picks the git write and the removal needs the plan's reads	5
 mixed	lib/agentctl/cleanuppass.py:CleanupPass.run	2026-12-23	IO loop, no pure core: prints the header and runs the sweep over each repo, summing the failures into the exit code; the per-repo sweep is the effect	3
 mixed	lib/agentctl/cloneheal.py:_relink_worktree	2026-12-23	read, guard, effect chain: reads the broken clone's worktree admin, writes the admin into the new clone with HEAD on its branch when the new clone has the ref (else main's sha) and resets the index; None when not a linked worktree	4
-mixed	lib/agentctl/cloneheal.py:_verify_server_clone	2026-12-23	read, guard, effect chain: names the server clone's remote and, when healing is enabled, probes it and repairs a clone that does not verify; the probe guards the repair	3
 mixed	lib/agentctl/cloneheal.py:clone_heal_tick	2026-12-23	read, guard, effect chain: probes a suspect clone, opens or closes the clone condition and repairs it when corrupt; the probe answer decides each write	4
-mixed	lib/agentctl/cloneheal.py:ensure_server_clone	2026-12-23	read, guard, effect chain: cleans clone temp files, then verifies and repairs an existing server clone or clones a missing one; the git-dir test picks which	3
 mixed	lib/agentctl/cloneheal.py:probe_clone_health	2026-12-23	read, guard, effect chain: verifies the clone and fetches main, answering cannot-tell for a fetch failure without a corruption signature; the fetch needs the verify	5
 mixed	lib/agentctl/cloneheal.py:prune_broken	2026-12-23	IO loop, no pure core: lists the <repo>.broken-* copies and removes every one but the kept; the directory listing drives the removals	3
 mixed	lib/agentctl/cloneheal.py:relink_worktrees	2026-12-23	IO loop, no pure core: relinks each of the broken clone's worktrees into the new clone and collects the paths; every relink is git and filesystem writes	6
@@ -1424,7 +1414,7 @@ effect	lib/agentctl/redclaim.py:files	2026-12-23	red claim: tests whether the cl
 effect	lib/agentctl/redcli.py:files	2026-12-23	red CLI: creates the reds directory and writes or removes the DISPATCH_OFF file the automatic dispatch switch is; four file touches in red_cmd_auto	4
 effect	lib/agentctl/redcrash.py:files	2026-12-23	red crash: tests whether the crash evidence file exists and names it in the crash command; two touches in two functions	2
 effect	lib/agentctl/redearly.py:files	2026-12-23	leaf test: tests whether the red's worktree exists and is allowed before telling the fixer early; two tests in early_tell	2
-effect	lib/agentctl/redfixcheck.py:files	2026-12-23	red fix check: creates the cache directory for a fix result and tests the repo directory used as the git cwd; two touches in two functions	2
+effect	lib/agentctl/redfixcheck.py:files	2026-12-23	red fix check: creates the cache directory for a fix result; one touch in one function	1
 effect	lib/agentctl/redoffer.py:files	2026-12-23	leaf test: tests that the red's worktree exists and is allowed before telling the family; two tests in red_family_tell	2
 effect	lib/agentctl/redprobe.py:files	2026-12-23	red probe: makes a temp directory for the private git index of the drift overlay and removes it afterwards; two file touches in drift_overlay	2
 effect	lib/agentctl/redrepos.py:files	2026-12-23	leaf test: stats a family record's mtime to know how recent it is; one stat in red_families	1

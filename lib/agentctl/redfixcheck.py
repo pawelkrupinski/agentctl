@@ -7,7 +7,7 @@ import os
 from typing import Any, Iterable
 import re
 from agentctl.statefile import note_failure, read_record, write_json
-from agentctl.core import attempt, print_error, git, remote
+from agentctl.core import attempt, dir_exists, print_error, git, remote
 from agentctl.trailers import trailer_format, trailer_values
 from agentctl.redfixread import (
     FIX_REPO_PATH, FIX_SPEC_FILE, FIX_UNREAD_DOC, FIX_UNREAD_TOP, FIX_WORKFLOW_FILE, fix_job_steps, fix_show,
@@ -167,14 +167,21 @@ class FixValues:
     def red_verdicts(self, its: Any) -> Any:
         """The value's verdict: the first red's, until one refuses (a value counts when any red it names reads the
         commit); each red's own verdict kept too: the red takes the fix only on its own (fix_reaches_red)."""
+        changed = self.changed_paths()
+        verdicts = [self.red_verdict(it, changed) for it in its]
+        return first_counting(verdicts)
+
+    def changed_paths(self) -> Any:
+        """The commit's changed paths, read once."""
         if self.changed is None:
             self.changed = fix_changed(self.repo, self.sha)
-        verdicts = []
-        for it in its:
-            rv = fix_red_verdict(self.repo, self.sha, it["data"], self.changed, runs=self.runs)
-            self.fresh[f"red:{it['data']['key']}"] = rv
-            verdicts.append(rv)
-        return first_counting(verdicts)
+        return self.changed
+
+    def red_verdict(self, it: Any, changed: Any) -> Any:
+        """Red item `it`'s own verdict on the commit, kept in `fresh`."""
+        rv = fix_red_verdict(self.repo, self.sha, it["data"], changed, runs=self.runs)
+        self.fresh[f"red:{it['data']['key']}"] = rv
+        return rv
 
 
 def first_counting(verdicts: list[dict[str, Any]]) -> dict[str, Any]:
@@ -233,6 +240,11 @@ def fix_check(repo: str | None, sha: str, values: Iterable[str], store: ItemStor
     return ok, bad
 
 
+def existing_dir(path: str | None) -> str | None:
+    """path when it names an existing directory, else None."""
+    return path if dir_exists(path) else None
+
+
 def fix_not_counted_tell(repo: str | None, sha: str, v: str, why: str, *, inbox: InboxSink):
     """The author is told, once per (sha, value): the trailer does not count, and what that means for the change."""
     line = (f"FIX NOT COUNTED: {sha[:10]}'s `Fixes-Red: {v}`: {why}. The red stays where it is (its fixer keeps it); "
@@ -240,8 +252,7 @@ def fix_not_counted_tell(repo: str | None, sha: str, v: str, why: str, *, inbox:
             f"changes what its failing job runs or reads")
     print_error(line)
     try:
-        cwd = repo if repo and os.path.isdir(repo) else None
-        inbox.write("land", line, [line], [], 1, cwd=cwd)
+        inbox.write("land", line, [line], [], 1, cwd=existing_dir(repo))
     except Exception as e:  # the line was told on stderr above; the inbox is a second place
         print_error(f"red fix check: the inbox entry was not written ({str(e)[:160]})")
 
@@ -339,11 +350,17 @@ def red_commit_link(repo: str, c: str, d: dict[str, Any], rd: LinkReads, *, runs
     changed = set(fix_changed(repo, c))
     if changed & code:
         return LINK_CODE
+    return step_link(repo, c, d, wf, changed, runs=runs)
+
+
+def step_link(repo: str, c: str, d: dict[str, Any], wf: str, changed: set[str], *, runs: RunsReader) -> str | None:
+    """LINK_STEP when commit c (its paths `changed`) edits red d's failing part of workflow file wf, else None."""
+    if wf not in changed:
+        return None
     failing = red_failed_steps(d, runs=runs)
-    if wf in changed and red_failing_part(fix_show(repo, f"{c}~1", wf), d, failing) != \
-            red_failing_part(fix_show(repo, c, wf), d, failing):
-        return LINK_STEP
-    return None
+    before = red_failing_part(fix_show(repo, f"{c}~1", wf), d, failing)
+    after = red_failing_part(fix_show(repo, c, wf), d, failing)
+    return LINK_STEP if before != after else None
 
 
 def red_link_base(repo: str, d: dict[str, Any]) -> str:

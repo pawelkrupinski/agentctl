@@ -33,13 +33,23 @@ def _clone_server_repo(repo: str, now: float) -> None:
 def _verify_server_clone(repo: str, store: Any, registry: ConditionRegistry, ran_at: dict[str, float], *, inbox: InboxSink) -> None:
     server_clone_remote(repo)
     if heal_enabled(repo):  # at startup: a clone that does not verify is repaired before the first tick
-        ok, detail = clone_verify(repo)
-        if not ok:
-            repair_clone(repo, f"at startup the clone did not verify: {detail}", store, registry, ran_at, inbox=inbox)
+        _repair_unverified(repo, store, registry, ran_at, inbox=inbox)
+
+
+def _repair_unverified(repo: str, store: Any, registry: ConditionRegistry, ran_at: dict[str, float], *, inbox: InboxSink) -> None:
+    """Repair the clone when it does not verify."""
+    ok, detail = clone_verify(repo)
+    if not ok:
+        repair_clone(repo, f"at startup the clone did not verify: {detail}", store, registry, ran_at, inbox=inbox)
+
+
+def _server_clone_path(given: str | None) -> str:
+    """The clone path given, else the server's own."""
+    return given or server_repo()
 
 
 def ensure_server_clone(given: str | None, store: Any, registry: ConditionRegistry, ran_at: dict[str, float], *, inbox: InboxSink) -> str:
-    repo: str = given or server_repo()
+    repo = _server_clone_path(given)
     clean_clone_tmps(repo)
     if has_git_dir(repo):
         _verify_server_clone(repo, store, registry, ran_at, inbox=inbox)

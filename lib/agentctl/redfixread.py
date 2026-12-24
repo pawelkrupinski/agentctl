@@ -101,12 +101,23 @@ def fix_show_many(repo: str, sha: str, paths: list[str]) -> dict[str, str]:
     paths = list(dict.fromkeys(paths))
     if not paths:
         return {}
+    answer = _cat_file_batch(repo, sha, paths)
+    return blobs_of(paths, answer) if answer is not None else {}
+
+
+def _cat_file_batch(repo: str, sha: str, paths: list[str]) -> bytes | None:
+    """`git cat-file --batch`'s answer for `paths` at commit sha; None when git cannot run or times out."""
     try:
-        r = process_runner().run(["git", "-C", repo, "cat-file", "--batch"], input="".join(f"{sha}:{p}\n" for p in paths)
-                           .encode(), capture_output=True, timeout=120)
+        r = process_runner().run(["git", "-C", repo, "cat-file", "--batch"], input=cat_file_requests(sha, paths),
+                                 capture_output=True, timeout=120)
     except (OSError, subprocess.TimeoutExpired):
-        return {}
-    return blobs_of(paths, r.stdout)
+        return None
+    return bytes(r.stdout)
+
+
+def cat_file_requests(sha: str, paths: list[str]) -> bytes:
+    """`git cat-file --batch`'s input: one `<sha>:<path>` line per path."""
+    return "".join(f"{sha}:{p}\n" for p in paths).encode()
 
 
 def blobs_of(paths: list[str], buf: bytes) -> dict[str, str]:
@@ -218,12 +229,16 @@ def _run_step_record(d: dict[str, Any], rid: Any, *, runs: Any) -> dict[str, lis
     read once through gh and kept; None when the red has no run or they cannot be read."""
     if not rid:
         return None
-    path = reds_dir("runsteps", f"{rid}.json")
+    return _kept_or_read_steps(reds_dir("runsteps", f"{rid}.json"), d, rid, runs)  # type: ignore[no-any-return]
+
+
+def _kept_or_read_steps(path: str, d: dict[str, Any], rid: Any, runs: Any) -> Any:
+    """The steps kept at path, else read through gh and kept."""
     rec: Any = read_record(path)
     if rec is None:
         rec = _run_step_failures(d, rid, runs)
         _keep_step_record(path, rec)
-    return rec  # type: ignore[no-any-return]
+    return rec
 
 
 def _keep_step_record(path: str, rec: dict[str, list[str]] | None) -> None:

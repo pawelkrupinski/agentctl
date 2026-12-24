@@ -107,12 +107,12 @@ class KeyedReds:
 
 def _patch_ids(repo: Any, shas: Any) -> Any:
     """{sha: patch-id} of the shas whose patch can be read (a sha whose patch cannot be read is matched by sha alone)."""
-    patches = {}
-    for sha in shas:
-        pid = attempt(lambda: patch_id(repo, sha), None, catch=(Exception, SystemExit))
-        if pid:
-            patches[sha] = pid
-    return patches
+    return {sha: pid for sha, pid in {sha: _patch_id_or_none(repo, sha) for sha in shas}.items() if pid}
+
+
+def _patch_id_or_none(repo: Any, sha: Any) -> Any:
+    """The commit's patch-id, None when its patch cannot be read."""
+    return attempt(lambda: patch_id(repo, sha), None, catch=(Exception, SystemExit))
 
 
 def _landed_times(repo: Any, entries: Any) -> Any:

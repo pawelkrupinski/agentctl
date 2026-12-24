@@ -9,12 +9,23 @@ from agentctl.waitingdir import ChangeRecords, wlog
 from agentctl.conflicts import pick
 
 
+def carry_dropped_line(entry_id: str, skipped: Any) -> str:
+    """The log line of the step's own commits left out of a build: their short shas and why."""
+    return (f"{entry_id}: dropped the step's own commit(s) {', '.join(f'{c[:10]} ({why})' for c, why in skipped)}: "
+            "its stamps bump, the change lands")
+
+
+def autoresolved_line(entry_id: str, resolved: Any) -> str:
+    """The log line of the source conflicts resolved in the batch: each file and its hunks."""
+    return (f"{entry_id}: auto-resolved in the batch, its full check the verification: "
+            + "; ".join(f"{m['file']} ({', '.join(m['hunks'])})" for m in resolved))
+
+
 def record_autoresolved(d: Any, e: dict[str, Any], resolved: Any, conflict: Any, now: float) -> None:
     """A SOURCE CONFLICT IS RESOLVED IN THE BATCH: what it took, kept on the entry for the author and bisect."""
     if resolved and not conflict:
         e["autoresolved"] = resolved
-        wlog(d, f"{e['id']}: auto-resolved in the batch, its full check the verification: "
-                + "; ".join(f"{m['file']} ({', '.join(m['hunks'])})" for m in resolved), now)
+        wlog(d, autoresolved_line(e["id"], resolved), now)
     else:
         e.pop("autoresolved", None)
 
@@ -32,8 +43,7 @@ def record_carry_dropped(d: Any, e: dict[str, Any], skipped: Any, conflict: Any,
     the entry and said in its log -- the change's stamps bump, it is not rejected."""
     if skipped and not conflict:
         e["carry_dropped"] = [c for c, _why in skipped]
-        wlog(d, f"{e['id']}: dropped the step's own commit(s) {', '.join(f'{c[:10]} ({why})' for c, why in skipped)}: "
-                "its stamps bump, the change lands", now)
+        wlog(d, carry_dropped_line(e["id"], skipped), now)
     else:
         e.pop("carry_dropped", None)
 
@@ -110,8 +120,11 @@ def _after_drops(st: ItemStore, d: str, wt: str, e: dict[str, Any], base: str, f
     it on an earlier entry), else 'ok' with the rest."""
     on_main = dropped_on_main(wt, dropped, base, first)
     landed = drop_landed(st, d, e, on_main, now) if on_main else None
-    if landed:
-        return landed
-    if not left_after(e["commits"], dropped):  # all of it is on an earlier entry
+    return landed or _duplicate_or_ok(e, dropped)
+
+
+def _duplicate_or_ok(e: dict[str, Any], dropped: list[tuple[str, str | None]]) -> tuple[str, Any]:
+    """'duplicate' when nothing of entry e is left once `dropped` are (all of it is on an earlier entry), else 'ok'."""
+    if not left_after(e["commits"], dropped):
         return "duplicate", last_via(dropped)
     return "ok", None
