@@ -181,7 +181,7 @@ class World:
     def base_env(self):
         env = dict(os.environ)
         for k in list(env):
-            if k.startswith("AGENTCTL_") and k not in ("AGENTCTL_MACHINE", "AGENTCTL_LAPTOP_PRESSURE"):
+            if k.startswith("AGENTCTL_") and k not in ("AGENTCTL_MACHINE", "AGENTCTL_LAPTOP_PRESSURE", "AGENTCTL_DISK_CLEAN"):
                 del env[k]
         env.update(HOME=self.home, AGENTCTL_GH_CLI=os.path.join(HERE, "gh_shim.py"), E2E_GH_URL=self.gh_url,
                    GH_TOKEN="e2e-not-a-token", AGENTCTL_STORE_SECRET=self.secret, AGENTCTL_NOTIFY="true",

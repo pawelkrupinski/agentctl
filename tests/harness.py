@@ -111,7 +111,7 @@ def _hermetic_environment():
     # AGENTCTL_MACHINE: an idle 12-core 36 GB machine with 500 GB of disk in place of the runner's own (machine.FixedMachine):
     # a 4-core GitHub runner or a loaded laptop must not change what the governor, the check cap or land decide.
     os.environ.update(HOME=home, PATH=f"{hbin}:{SYSTEM_PATH}", GIT_CONFIG_GLOBAL=gitconfig, GIT_CONFIG_NOSYSTEM="1",
-                      AGENTCTL_TEST_HOME=home, AGENTCTL_LAPTOP_PRESSURE="-", AGENTCTL_MACHINE=json.dumps(HARNESS_MACHINE),
+                      AGENTCTL_TEST_HOME=home, AGENTCTL_LAPTOP_PRESSURE="-", AGENTCTL_DISK_CLEAN="off", AGENTCTL_MACHINE=json.dumps(HARNESS_MACHINE),
                       TZ=HARNESS_ZONE)
     time.tzset()
 

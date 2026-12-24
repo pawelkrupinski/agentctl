@@ -22,6 +22,7 @@ adapter	py	lib/agentctl/checkvlhttp.py	network
 adapter	py	lib/agentctl/prepushsweep.py	files process
 adapter	py	lib/agentctl/treeplace.py	files
 adapter	py	lib/agentctl/sbtcachefiles.py	files
+adapter	py	lib/agentctl/diskcleanfiles.py	files process env
 adapter	py	lib/agentctl/dockercli.py	process
 adapter	py	lib/agentctl/librarypingit.py	files
 adapter	py	lib/agentctl/livefiles.py	files

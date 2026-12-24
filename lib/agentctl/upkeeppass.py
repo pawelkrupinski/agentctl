@@ -1,4 +1,4 @@
-# agentctl, part `upkeeppass`: the upkeep pass: the cleanup process, the finished fixers' trees, the test temp dirs, its log
+# agentctl, part `upkeeppass`: the upkeep pass: the cleanup process, the finished fixers' trees, the caches' prunes, the laptop's disk cleanup, the test temp dirs, its log
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
 import os
@@ -14,6 +14,7 @@ from agentctl.testtmp import TEST_TMP_MAX_AGE, sweep_dead_prepush, sweep_test_te
 from agentctl.upkeepfixers import close_finished_fixer_trees
 from agentctl.sbtcacheupkeep import SbtCacheFactory, disk_sbt_cache, sbt_cache_upkeep_line
 from agentctl.dockerupkeep import DockerFactory, cli_docker, docker_upkeep_line
+from agentctl.diskcleanupkeep import DiskFactory, disk_clean_upkeep_lines, host_disk
 
 
 UPKEEP_CLEANUP_BOUND = 1800  # the cleanup process's hard bound (killed past it)
@@ -22,7 +23,8 @@ UPKEEP_CLEANUP_BOUND = 1800  # the cleanup process's hard bound (killed past it)
 UPKEEP_CLEANUP_DEADLINE = 1200  # its own deadline: well before the bound, the removal reserve (300 s) included
 
 
-def run_upkeep(store: ItemStore, sbt_cache: SbtCacheFactory = disk_sbt_cache, docker: DockerFactory = cli_docker) -> list[str]:
+def run_upkeep(store: ItemStore, sbt_cache: SbtCacheFactory = disk_sbt_cache, docker: DockerFactory = cli_docker,
+               disk: DiskFactory = host_disk) -> list[str]:
     """One upkeep pass (see above); its lines, also appended to the state root's upkeep.log."""
     lines: list[str] = []
     try:  # its own process: cleanup prints, and the processor's stdout is never redirected under its other threads
@@ -37,6 +39,7 @@ def run_upkeep(store: ItemStore, sbt_cache: SbtCacheFactory = disk_sbt_cache, do
     lines += close_finished_fixer_trees(store)
     lines.append(sbt_cache_upkeep_line(sbt_cache))
     lines.append(docker_upkeep_line(docker, process_runner()))
+    lines += disk_clean_upkeep_lines(disk, process_runner())  # the laptop's regenerable caches and temp (diskclean.py's tables)
     # the logs are maintain's to rotate, every 15 min (review 2026-11-26: this pass rotated them too)
     dead = sweep_dead_prepush(process_runner())
     if dead:

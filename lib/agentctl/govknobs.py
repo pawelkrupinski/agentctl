@@ -237,6 +237,9 @@ SBT_CACHE_MAX_AGE_DAYS = 14  # days (by mtime) after which the upkeep deletes a 
 DOCKER_IMAGE_PRUNE_DAYS = 7  # days an image may sit unused before the upkeep prunes it; 0: off ($AGENTCTL_DOCKER_IMAGE_PRUNE_DAYS)
 
 
+DISK_CLEAN = "on"  # the upkeep's disk cleanup on the laptop (diskclean.py's tables); "off" turns it off, as the test harness does ($AGENTCTL_DISK_CLEAN)
+
+
 SBT_CACHE_MAX_GB = 60  # GB the sbt cache may hold: past it the upkeep deletes the oldest files first ($AGENTCTL_SBT_CACHE_MAX_GB)
 
 
@@ -373,6 +376,10 @@ def knob_sbt_cache_max_age_days() -> float:
 
 def knob_sbt_cache_max_gb() -> float:
     return env_number("AGENTCTL_SBT_CACHE_MAX_GB", SBT_CACHE_MAX_GB)
+
+
+def knob_disk_clean() -> bool:
+    return env_text("AGENTCTL_DISK_CLEAN", DISK_CLEAN) != "off"
 
 
 def knob_docker_image_prune_days() -> float:
