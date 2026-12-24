@@ -460,11 +460,12 @@ def functions(tree: ast.Module, names: Dict[str, str]) -> Tuple[Function, ...]:
         for child in ast.iter_child_nodes(node):
             if isinstance(child, FUNCTIONS):
                 own = own_nodes(child)
+                calling = [*own, *python_choices.handed_calls(own, names, dotted)]
                 name = prefix + child.name
-                out.append((Function(name, child.lineno, effects_of(own, names), imported_calls(own, names),
+                out.append((Function(name, child.lineno, effects_of(own, names), imported_calls(calling, names),
                                      cyclomatic(own), dispatch_heads(child, names),
-                                     choices=python_choices.Reader(names, candidates, plain_value).choices(own)),
-                            local_call_candidates(own, names, (*scopes, name), owner)))
+                                     choices=python_choices.Reader(names, candidates, plain_value, dotted).choices(own)),
+                            local_call_candidates(calling, names, (*scopes, name), owner)))
                 visit(child, f"{name}.", (*scopes, name), owner)
             elif isinstance(child, ast.ClassDef):
                 visit(child, f"{prefix}{child.name}.", scopes, prefix + child.name)

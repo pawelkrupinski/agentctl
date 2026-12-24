@@ -42,7 +42,11 @@ stateful singletons; a tool's `main()` / a page's `init()` is its composition ro
              the loop variable, over a value reaching no effect, is none (Python and JS; Scala's `for ... do` still counts:
              the owner's 2026-12-17 rule); and `map` / `filter` / `any` / `all` (JS `.map` / `.filter` / `.find` / `.some` /
              `.every` / `.forEach`; Swift and Kotlin closures alike) handed a function reaching an effect count the loop and
-             condition they stand for -- a decision on IO inside a higher-order call is a decision
+             condition they stand for -- a decision on IO inside a higher-order call is a decision. Python reads the lazy
+             spellings too (python_choices.py): `itertools.starmap` as `map`, a function handed through
+             `functools.partial(f, ...)` as `f` (and called, for reach), a `map` handed straight to `any` / `all` / `next`
+             as its loop, and a `filter` over values reaching an effect (`filter(None, map(read, xs))`) as its loop and
+             condition, so each scores as the `for ... if` it replaces
 
 Each is a row per module (its count) or function, frozen in design-baseline.tsv: what is there today
 may only fall."""

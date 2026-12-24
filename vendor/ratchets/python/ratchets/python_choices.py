@@ -4,16 +4,21 @@
   value         `a if c else b`, `a and b`, `a or b`: no decision when no operand reaches an effect
   loop          a `for` whose body is ONE call on the loop variable (an argument or its receiver), no `else`: no decision when
                 the value it runs over reaches no effect
-  higher-order  `map` (a loop), `filter` (a loop and its condition), `any` / `all` (the condition over the loop their argument
-                already counts): counted when the function they are handed reaches an effect; `map` handed a function of ONE
-                call (a name, a member, `lambda x: f(x)`) is the single-call loop, judged by the values it runs over
+  higher-order  `map` and `itertools.starmap` (a loop), `filter` (a loop and its condition), `any` / `all` (the condition
+                over the loop their argument already counts): counted when the function they are handed reaches an effect,
+                a `filter` also when the values it tests do (`filter(None, map(read, xs))` tests what `read` answered);
+                a function handed through `functools.partial(f, ...)` is `f`; `map` / `starmap` handed a function of ONE
+                call (a name, a member, `lambda x: f(x)`, a partial of one) is the single-call loop, judged by the values
+                it runs over -- unless handed straight to `any` / `all` / `next`, which test each value it yields
+                (`any(map(probe, xs))` is `for x in xs: if probe(x): ...`), so it counts as the loop it is; handed to a
+                `filter`, the filter already counts that loop and its condition
   comprehension `[f(x) for x in xs]` (also a set, a dict, a generator expression): the same single-call loop as the `for`
                 and `map` forms, so all three count alike -- ONE generator, no `if`, the element ONE call on the loop
                 variable; a comprehension with an `if`, nested generators, or handed straight to `any` / `all` / `next`
                 (an early stop) is no such loop and counts as before
 
-The extractor's own readings come in through `Reader` (python_facts.py's `candidates` and `plain_value`), so this module reads
-no import and no effect itself."""
+The extractor's own readings come in through `Reader` (python_facts.py's `candidates`, `plain_value` and `qualified`), so this
+module reads no import and no effect itself."""
 from __future__ import annotations
 
 import ast
@@ -23,7 +28,14 @@ from typing import Callable, Dict, List, Optional, Sequence, Set, Tuple
 from ratchets.model import HIGHER_ORDER, LOOP, VALUE, Choice
 
 # the builtins standing for a loop, and what each counts when its function reaches an effect
-HIGHER_ORDER_BRANCHES: Dict[str, int] = {"map": 1, "filter": 2, "any": 1, "all": 1}
+HIGHER_ORDER_BRANCHES: Dict[str, int] = {"map": 1, "starmap": 1, "filter": 2, "any": 1, "all": 1}
+
+# the higher-order calls that run a function over values, and the standard-library ones read through an import
+MAPPING = frozenset({"map", "starmap", "filter"})
+IMPORTED_HIGHER_ORDER = {"itertools.starmap": "starmap"}
+
+# `functools.partial(f, ...)`: the function a higher-order call is handed is `f`
+PARTIAL = "functools.partial"
 
 
 # the builtins that stop a comprehension handed to them at the first hit
@@ -37,27 +49,54 @@ def early_stopped(nodes: Sequence[ast.AST], names: Dict[str, str]) -> Set[int]:
     return {id(a) for c in calls for a in c.args}
 
 
+# the dotted name a reference stands for through a module's imports (python_facts.dotted); None reads the builtins alone
+Qualified = Callable[[ast.expr, Dict[str, str]], Optional[str]]
+
+
+def resolved(reference: ast.expr, names: Dict[str, str], qualified: Optional[Qualified]) -> str:
+    return (qualified(reference, names) or "") if qualified else ""
+
+
 def walked(trees: Sequence[ast.AST]) -> List[ast.AST]:
     return [n for t in trees for n in ast.walk(t)]
 
 
-def higher_order_name(call: ast.Call, names: Dict[str, str]) -> Optional[str]:
-    """`map`, `filter`, `any` or `all` when the call is that builtin (a name no import rebinds), else None."""
+def higher_order_name(call: ast.Call, names: Dict[str, str], qualified: Optional[Qualified] = None) -> Optional[str]:
+    """`map`, `filter`, `any` or `all` when the call is that builtin (a name no import rebinds), `starmap` when it is
+    `itertools.starmap` through an import, else None."""
     func = call.func
-    return func.id if isinstance(func, ast.Name) and func.id in HIGHER_ORDER_BRANCHES and func.id not in names else None
-
-
-def function_argument(call: ast.Call, names: Dict[str, str]) -> Optional[ast.expr]:
-    """The function a `map` / `filter` call runs over its values (`filter(None, ...)` runs none)."""
-    if higher_order_name(call, names) not in ("map", "filter") or len(call.args) < 2:
+    if isinstance(func, ast.Name) and func.id in HIGHER_ORDER_BRANCHES and func.id not in names:
+        return func.id
+    if isinstance(func, ast.Name) and func.id not in names:
         return None
-    first = call.args[0]
+    return IMPORTED_HIGHER_ORDER.get(resolved(func, names, qualified))
+
+
+def unwrapped(function: ast.expr, names: Dict[str, str], qualified: Optional[Qualified] = None) -> ast.expr:
+    """The function a `functools.partial(f, ...)` (through any import form) stands for: `f`; any other function itself."""
+    while isinstance(function, ast.Call) and function.args and resolved(function.func, names, qualified) == PARTIAL:
+        function = function.args[0]
+    return function
+
+
+def function_argument(call: ast.Call, names: Dict[str, str], qualified: Optional[Qualified] = None) -> Optional[ast.expr]:
+    """The function a `map` / `starmap` / `filter` call runs over its values (`filter(None, ...)` runs none)."""
+    if higher_order_name(call, names, qualified) not in MAPPING or len(call.args) < 2:
+        return None
+    first = unwrapped(call.args[0], names, qualified)
     return None if isinstance(first, ast.Constant) and first.value is None else first
 
 
 def called(reference: ast.expr) -> ast.Call:
     """A function passed by its name read as the call the higher-order builtin makes of it."""
     return ast.Call(func=reference, args=[], keywords=[])
+
+
+def handed_calls(nodes: Sequence[ast.AST], names: Dict[str, str], qualified: Qualified) -> List[ast.Call]:
+    """The calls a `map` / `itertools.starmap` / `filter` among `nodes` makes of the function it is handed by name or member
+    (through `functools.partial` too): `any(map(read, xs))` calls `read`, so it reaches what `read` reaches."""
+    handed = (function_argument(n, names, qualified) for n in nodes if isinstance(n, ast.Call))
+    return [called(f) for f in handed if isinstance(f, (ast.Name, ast.Attribute))]
 
 
 def local_callee(call: ast.Call, names: Dict[str, str]) -> Optional[str]:
@@ -79,15 +118,17 @@ def rooted_at(node: ast.expr, targets: Set[str]) -> bool:
 @dataclasses.dataclass(frozen=True)
 class Reader:
     """The choices of one module's functions: `names` its imports (python_facts.aliases), `candidates` the extractor's effect
-    candidates of a stretch of nodes, `plain_value` whether a node is a value or a call over values."""
+    candidates of a stretch of nodes, `plain_value` whether a node is a value or a call over values, `qualified` the dotted
+    name a reference stands for through the imports (python_facts.dotted)."""
     names: Dict[str, str]
     candidates: Callable[[List[ast.AST], Dict[str, str]], Tuple[str, ...]]
     plain_value: Callable[[ast.AST], bool]
+    qualified: Qualified
 
     def operands(self, nodes: List[ast.AST]) -> Tuple[str, ...]:
         """The effect candidates of a choice's operands: the extractor's, each call of the module's own functions
         (`local:<name>`), and a function a `map` / `filter` among them is handed, read as called."""
-        passed = (function_argument(n, self.names) for n in nodes if isinstance(n, ast.Call))
+        passed = (function_argument(n, self.names, self.qualified) for n in nodes if isinstance(n, ast.Call))
         references = [called(r) for r in passed if isinstance(r, (ast.Name, ast.Attribute))]
         local = (local_callee(c, self.names) for c in [n for n in nodes if isinstance(n, ast.Call)] + references)
         return (*self.candidates([*nodes, *references], self.names), *sorted(f"local:{n}" for n in local if n))
@@ -133,20 +174,28 @@ class Reader:
             return True
         return isinstance(function, ast.Lambda) and self.call_on(function.body, {a.arg for a in function.args.args})
 
-    def higher_order(self, call: ast.Call) -> Optional[Choice]:
-        """The choice a `map`, `filter`, `any` or `all` call is (module docstring), or None."""
-        name = higher_order_name(call, self.names)
-        function = function_argument(call, self.names)
-        if name == "map" and function is not None and self.single_call_function(function):
+    def higher_order(self, call: ast.Call, stopped: bool = False) -> Optional[Choice]:
+        """The choice a `map`, `starmap`, `filter`, `any` or `all` call is (module docstring), or None; `stopped` when it
+        is handed straight to `any` / `all` / `next`."""
+        name = higher_order_name(call, self.names, self.qualified)
+        function = function_argument(call, self.names, self.qualified)
+        if name in ("map", "starmap") and function is not None and self.single_call_function(function) and not stopped:
             return Choice(HIGHER_ORDER, 1, self.operands(walked(call.args[1:])))
+        if name == "filter" and len(call.args) == 2:
+            return self.filtering(call, function)
         if function is not None:
             return Choice(HIGHER_ORDER, HIGHER_ORDER_BRANCHES[str(name)], self.function(function))
         if name in ("any", "all") and len(call.args) == 1:
             return Choice(HIGHER_ORDER, HIGHER_ORDER_BRANCHES[name], self.operands(walked([call.args[0]])))
         return None
 
-    def choice_of(self, node: ast.AST) -> Optional[Choice]:
-        """The choice one node is, or None."""
+    def filtering(self, call: ast.Call, function: Optional[ast.expr]) -> Choice:
+        """A `filter`: its loop and condition, over what its function reaches and what the values it tests reach."""
+        tests = self.function(function) if function is not None else ()
+        return Choice(HIGHER_ORDER, HIGHER_ORDER_BRANCHES["filter"], (*tests, *self.operands(walked(call.args[1:]))))
+
+    def choice_of(self, node: ast.AST, stopped: bool = False) -> Optional[Choice]:
+        """The choice one node is, or None; `stopped` when it is handed straight to `any` / `all` / `next`."""
         if isinstance(node, ast.IfExp):
             return Choice(VALUE, 1, self.operands(walked([node])))
         if isinstance(node, ast.BoolOp):
@@ -155,11 +204,11 @@ class Reader:
             return Choice(LOOP, 1, self.operands(walked([getattr(node, "iter")])))
         if self.single_call_comprehension(node):
             return Choice(LOOP, 1, self.operands(walked([getattr(node, "generators")[0].iter])))
-        return self.higher_order(node) if isinstance(node, ast.Call) else None
+        return self.higher_order(node, stopped) if isinstance(node, ast.Call) else None
 
     def choices(self, nodes: List[ast.AST]) -> Tuple[Choice, ...]:
         """A function's choices (its own nodes, python_facts.own_nodes), in source order."""
         ordered = sorted(nodes, key=lambda n: (getattr(n, "lineno", 0), getattr(n, "col_offset", 0)))
         stopped = early_stopped(ordered, self.names)
-        found = (None if id(n) in stopped and self.single_call_comprehension(n) else self.choice_of(n) for n in ordered)
+        found = (None if id(n) in stopped and self.single_call_comprehension(n) else self.choice_of(n, id(n) in stopped) for n in ordered)
         return tuple(c for c in found if c is not None)
