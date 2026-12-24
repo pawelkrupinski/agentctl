@@ -23,6 +23,21 @@ class PlanReads(Protocol):
     def guarded(self, step: Callable[[str], Optional[str]], moved: str) -> Optional[str]: ...
 
 
+def _verify_gap(tree_hook: Optional[str]) -> Optional[str]:
+    """Why a hook that cannot verify the combined tree forces a full round, else None."""
+    return f"no file overlap, but the hook has no {VERIFY_MODE} for the combined tree" if _cannot_verify(tree_hook) else None
+
+
+def _cannot_verify(tree_hook: Optional[str]) -> bool:
+    """Whether there is a hook and it has no verify mode for the combined tree."""
+    return bool(tree_hook) and not verify_supported(tree_hook)
+
+
+def _plan_unread_why(verify_why: Optional[str], kept: Optional[list[str]]) -> Optional[str]:
+    """verify_why, or that the hook's plan could not be read when nothing is owed and nothing was kept."""
+    return "the hook's plan could not be read" if not verify_why and kept is None else verify_why
+
+
 class ChangeRebase:
     """One checked change's way onto main as it is now (under the landing lock): what it is pushed as (base, head, where it
     was checked, the checks its hook may skip), after `onto` rebased it, kept its verdict or asked for a new round."""
@@ -40,11 +55,11 @@ class ChangeRebase:
         return self.plan.guarded(self._onto, moved)
 
     def _onto(self, moved: str) -> Optional[str]:
-        if moved != self.base:
-            return self._rebased(moved)
-        if self.e.get("checked_mode") == VERIFY_MODE:
-            return self._combined_tree_verified()
-        return None
+        return self._rebased(moved) if moved != self.base else self._verified_if_asked()
+
+    def _verified_if_asked(self) -> Optional[str]:
+        """The combined tree's verification when the change was checked in verify mode, else None (push it)."""
+        return self._combined_tree_verified() if self.e.get("checked_mode") == VERIFY_MODE else None
 
     def _rebased(self, moved: str) -> Optional[str]:
         conflicts: list[str] = []  # no regen command under the landing lock: a generated file's conflict is a new round's
@@ -52,9 +67,17 @@ class ChangeRebase:
         if via:
             already_landed(self.st, self.d, self.e, via if via != "an equivalent commit" else None)
             return "landed"
+        return self._after_rebase(moved, new_head, conflicts)
+
+    def _after_rebase(self, moved: str, new_head: Optional[str], conflicts: list[str]) -> Optional[str]:
+        """What the rebased change asks: a regenerating round, rejection (it no longer applies), or its recheck."""
         owed = generated_round(self.tree, conflicts, self.base, moved, new_head)
         if owed:
             return self._regenerating_round(owed)
+        return self._applied_or_rejected(moved, new_head, conflicts)
+
+    def _applied_or_rejected(self, moved: str, new_head: Optional[str], conflicts: list[str]) -> Optional[str]:
+        """The recheck of the rebased change, or its rejection when the rebase left no head (it no longer applies)."""
         if not new_head:
             # policy: no-longer-applies
             queue_verdict(self.st, self.d, self.e, "rejected", f"NOT LANDED: the change no longer applies on "
@@ -75,12 +98,25 @@ class ChangeRebase:
 
     def _recheck(self, moved: str, new_head: str) -> Optional[str]:
         """What main's move asks of the rebased change: its verdict kept, a new round, or (no hook) nothing."""
-        tree_hook = precheck_hook(self.tree) if self.hook else None
+        tree_hook = self._tree_hook()
         moved_by, why = self._recheck_reason(tree_hook, moved, new_head)
-        kept, verify_why = self._minimal_recheck(tree_hook, moved, new_head) if why is None and tree_hook else (None, None)
+        kept, verify_why = self._minimal_if_open(tree_hook, why, moved, new_head)
         if kept is not None:
             self._verdict_kept(moved, new_head, moved_by, kept)
             return None
+        return self._round_or_push(tree_hook, moved, new_head, moved_by, why, verify_why)
+
+    def _tree_hook(self) -> Optional[str]:
+        """The precheck hook of the change's tree, when its repo has one."""
+        return precheck_hook(self.tree) if self.hook else None
+
+    def _minimal_if_open(self, tree_hook: Optional[str], why: Optional[str], moved: str, new_head: str) -> tuple[Any, Optional[str]]:
+        """MINIMAL RECHECKS when nothing forces a full round and there is a hook: (the plan kept, why a round); else (None, None)."""
+        return self._minimal_recheck(tree_hook, moved, new_head) if why is None and tree_hook else (None, None)
+
+    def _round_or_push(self, tree_hook: Optional[str], moved: str, new_head: str, moved_by: str, why: Optional[str],
+                       verify_why: Optional[str]) -> Optional[str]:
+        """A new round when something forces it or the hook can verify the combined tree; else pushed with no re-check."""
         if why is not None or tree_hook:  # a new round, not an attempt: the full checks, or the combined tree's
             return self._new_round(moved, new_head, moved_by, why, verify_why)
         note = f"{moved_by}, no file overlap: pushed without re-check"  # no hook: nothing to check it with
@@ -93,21 +129,25 @@ class ChangeRebase:
         """(how far main moved, why the change needs its full checks again or None)."""
         n, why = recheck_reason(self.tree, self.full_base, moved, new_head, range_paths(self.tree, moved, new_head),
                                 full_tip=self.e.get("full_tip"))
-        if why is None and tree_hook and not verify_supported(tree_hook):
-            why = f"no file overlap, but the hook has no {VERIFY_MODE} for the combined tree"
-        return f"main moved by {n} commit{'' if n == 1 else 's'}", why
+        return f"main moved by {n} commit{'' if n == 1 else 's'}", why or _verify_gap(tree_hook)
 
     def _minimal_recheck(self, tree_hook: Any, moved: str, new_head: str) -> tuple[Any, Optional[str]]:
         """MINIMAL RECHECKS: a round only when its checks read what main changed. (the hook's plan, kept; or why a
         round)."""
+        verify_why = self._overlap_or_diff_change(moved, new_head)
+        kept = None if verify_why else self.plan.read(tree_hook, self.tree, "--plan", range_paths(self.tree, moved, new_head))
+        return kept, _plan_unread_why(verify_why, kept)
+
+    def _overlap_or_diff_change(self, moved: str, new_head: str) -> Optional[str]:
+        """Why the verify round is owed: the checks read what main changed, or the rebase changed the change's own diff; else None."""
         tree = self.tree
-        verify_why = read_overlap(tree, range_paths(tree, self.base, moved), range_paths(tree, moved, new_head)) \
-            or ("the rebase changed its own diff" if own_diff_changed(tree, self.base, self.head, moved, new_head)
-                else None)
-        kept = None if verify_why else self.plan.read(tree_hook, self.tree, "--plan", range_paths(tree, moved, new_head))
-        if not verify_why and kept is None:
-            verify_why = "the hook's plan could not be read"
-        return kept, verify_why
+        return read_overlap(tree, range_paths(tree, self.base, moved), range_paths(tree, moved, new_head)) \
+            or self._own_diff_why(moved, new_head)
+
+    def _own_diff_why(self, moved: str, new_head: str) -> Optional[str]:
+        """That the rebase changed the change's own diff, when it did."""
+        changed = own_diff_changed(self.tree, self.base, self.head, moved, new_head)
+        return "the rebase changed its own diff" if changed else None
 
     def _verdict_kept(self, moved: str, new_head: str, moved_by: str, kept: Any) -> None:
         note = f"{moved_by} since its checks on {self.base[:10]}, no check of it reading what changed: its verdict kept"
