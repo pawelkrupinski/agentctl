@@ -6,7 +6,7 @@ from typing import Any, Optional
 from agentctl.statefile import note_failure, read_text_or, write_json
 
 from agentctl.storeknobs import knob_internal_trees_dir
-from agentctl.core import HOME, dir_exists, git, remote
+from agentctl.core import HOME, PROTECTED_BRANCHES, dir_exists, git, remote
 from agentctl.allowedpaths import allowed_path
 from agentctl.procs import safe_cwd
 from agentctl.paths import claude_session_id, state_root
@@ -91,6 +91,12 @@ def excludes_to_add(have: str, names: list[str]) -> list[str]:
 
 def worktrees(repo: str) -> list[dict[str, Any]]:
     return [w for w in listed_worktrees(git(repo, "worktree", "list", "--porcelain")) if allowed_worktree(w)]
+
+
+def deletable_branch(branch: str | None, checked_out: set[Any]) -> bool:
+    """Whether the closed worktree's `branch` may be deleted: it is named, no protected one, and no other worktree has
+    it out (`checked_out`: the full refs the worktrees hold)."""
+    return bool(branch) and branch not in PROTECTED_BRANCHES and f"refs/heads/{branch}" not in checked_out
 
 
 def listed_worktrees(porcelain: str) -> list[dict[str, Any]]:

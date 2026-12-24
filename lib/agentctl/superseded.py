@@ -7,10 +7,10 @@ from agentctl.statefile import read_record, write_json
 from agentctl.statemachines import machine_state
 from agentctl.changeitems import worktree_change_items
 from agentctl.timefmt import iso_at
-from agentctl.core import PROTECTED_BRANCHES, attempt, git
+from agentctl.core import attempt, git
 from agentctl.procs import process_cwds
 from agentctl.deletions import log_deletion
-from agentctl.worktrees import worktrees
+from agentctl.worktrees import deletable_branch, worktrees
 from agentctl.landedchange import change_state
 from agentctl.paths import recovery_dir, tilde
 from agentctl.ports import InboxSink, Item, ItemStore
@@ -190,12 +190,6 @@ def dirty_reason(returncode: int, status: str) -> str | None:
     if returncode or status.strip():
         return f"kept: the tree is not clean ({len(status.splitlines())} changed/untracked)"
     return None
-
-
-def deletable_branch(branch: str | None, checked_out: set[Any]) -> bool:
-    """Whether the closed worktree's `branch` may be deleted: it is named, no protected one, and no other worktree has
-    it out (`checked_out`: the full refs the worktrees hold)."""
-    return bool(branch) and branch not in PROTECTED_BRANCHES and f"refs/heads/{branch}" not in checked_out
 
 
 def _drop_branch(repo: Any, branch: Any, head: Any, why: Any, now: float) -> Any:

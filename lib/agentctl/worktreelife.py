@@ -5,12 +5,12 @@ import os
 import shutil
 from typing import Any, Literal, NamedTuple, Optional
 from agentctl.timefmt import iso_at
-from agentctl.core import PROTECTED_BRANCHES, print_error, git, git_ok, remote
+from agentctl.core import print_error, git, git_ok, remote
 from agentctl.paths import state_root
 from agentctl.deletions import log_deletion
 from agentctl.waitingdir import waiting_state
 from agentctl.treeplace import tree_path
-from agentctl.worktrees import mark_internal
+from agentctl.worktrees import deletable_branch, mark_internal, worktrees
 
 
 class TreeState(NamedTuple):
@@ -68,27 +68,28 @@ def copy_untracked(wt: str, dest: str, names: list[str]) -> None:
         shutil.copy2(os.path.join(wt, name), os.path.join(dest, "untracked", name))
 
 
-def remove_tree(wt: str, state: TreeState, why: str, now: float) -> Optional[str]:
-    """Remove wt and delete its branch (the deletions logged); git's refusal, else None."""
+def remove_tree(wt: str, state: TreeState, checked_out: set[Any], why: str, now: float) -> Optional[str]:
+    """Remove wt and delete its branch unless `checked_out` holds it (the deletions logged); git's refusal, else None."""
     r = git(state.root, "worktree", "remove", "--force", wt, check=False)
     if r.returncode:
         return str(r.stderr).strip()[:160]
     log_deletion("worktree", os.path.basename(state.root), wt, state.head, f"retired: {why}", now)
-    delete_branch(state, why, now)
+    delete_branch(state, checked_out, why, now)
     return None
 
 
-def delete_branch(state: TreeState, why: str, now: float) -> None:
-    """Delete the retired tree's branch (never a protected one) when it still points at the tree's head; logged."""
-    if is_protected(state.branch):
+def delete_branch(state: TreeState, checked_out: set[Any], why: str, now: float) -> None:
+    """Delete the retired tree's branch (never a protected one, nor one another worktree has out: `checked_out`, the full
+    refs the remaining worktrees hold) when it still points at the tree's head; logged."""
+    if not deletable_branch(state.branch, checked_out):
         return
     if git(state.root, "update-ref", "-d", f"refs/heads/{state.branch}", state.head, check=False).returncode == 0:
         log_deletion("branch", os.path.basename(state.root), state.branch, state.head, f"retired: {why}", now)
 
 
-def is_protected(branch: str) -> bool:
-    """Whether `branch` is one agentctl never deletes."""
-    return branch in PROTECTED_BRANCHES
+def branches_out_elsewhere(trees: list[dict[str, Any]], wt: str) -> set[Any]:
+    """The full refs the listed worktrees other than `wt` (a real path) have out."""
+    return {t.get("branch") for t in trees if t.get("worktree") != wt}
 
 
 def retire_worktree(wt: str, why: str, now: float) -> str:
@@ -105,7 +106,7 @@ def retire_worktree(wt: str, why: str, now: float) -> str:
         except OSError as e:
             return f"worktree {wt} kept: archive failed ({e})"
         archived = f"; archived to {dest}"
-    refused = remove_tree(wt, state, why, now)
+    refused = remove_tree(wt, state, branches_out_elsewhere(worktrees(state.root), os.path.realpath(wt)), why, now)
     return f"worktree {wt} kept: git worktree remove refused: {refused}{archived}" if refused else f"worktree {wt} removed{archived}"
 
 

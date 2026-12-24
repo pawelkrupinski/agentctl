@@ -69,6 +69,21 @@ class RetireWorktreeTest(unittest.TestCase):
         self.assertIn("esc-1", sh(self.repo, "git", "branch", "--list"))
         self.assertIn("kept", line)
 
+    def test_a_branch_another_worktree_has_out_is_kept_when_the_tree_is_retired(self):
+        other = os.path.join(self.tmp.name, "clone-wt-other")
+        sh(self.repo, "git", "worktree", "add", "-q", "-f", other, "esc-1")
+        line = A.retire_worktree(self.wt, "CLEARED", now=A.epoch_now())
+        self.assertFalse(os.path.exists(self.wt), line)
+        self.assertIn("esc-1", sh(self.repo, "git", "branch", "--list"))
+        self.assertEqual(sh(other, "git", "rev-parse", "--abbrev-ref", "HEAD").strip(), "esc-1")
+
+    def test_a_protected_branch_is_kept_when_its_tree_is_retired(self):
+        protected_wt = os.path.join(self.tmp.name, "clone-wt-protected")
+        sh(self.repo, "git", "worktree", "add", "-q", "-b", "master", protected_wt, "origin/main")
+        line = A.retire_worktree(protected_wt, "CLEARED", now=A.epoch_now())
+        self.assertFalse(os.path.exists(protected_wt), line)
+        self.assertIn("master", sh(self.repo, "git", "branch", "--list"))
+
 
 if __name__ == "__main__":
     unittest.main()
