@@ -38,7 +38,9 @@ def disk_invariant(store: Any, pr: Any, min_gb: Any, low: Any, threads: dict[str
     if not low or (t_up and t_up.is_alive()):
         return []
     open_condition("INVARIANT", f"INVARIANT WD: the disk is low -- {pr.detail} (under {min_gb:.0f} GB) after the "
-                                "upkeep's cleanup: free space by hand (`du -sh ~/* ~/Library/* | sort -h | tail`)",
+                                "upkeep's worktree cleanup and diskpruner's hourly pass of the caches and temp (its log "
+                                "~/Library/Logs/diskpruner/diskpruner.log; `~/projects/diskpruner/bin/diskpruner run` "
+                                "runs one now): free the rest by hand (`du -sh ~/* ~/Library/* | sort -h | tail`)",
                    pr, [], key="disk-free", store=store, inbox=inbox)
     return [f"WD: {pr.detail}"]
 

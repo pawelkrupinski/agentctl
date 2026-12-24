@@ -228,21 +228,6 @@ QUEUE_POOL = 4          # check trees, so at most this many queued changes are c
 DISK_MIN_GB = 50  # the Data volume's free space below which the upkeep runs at once, then WD opens ($AGENTCTL_DISK_MIN_GB)
 
 
-SBT_CACHE_PATHS = "~/Library/Caches/sbt/v2:/Volumes/kinowo-cache/bitcashier/cache/sbt"  # sbt 2's local build caches the upkeep prunes (their cas and ac trees), colon-separated, each to the same bounds: the default one and bitcashier's (its gov-sbt's SBT_JOB_CACHE_DIRECTORY on the no-log volume, 184 GB unpruned on 2026-12-24) ($AGENTCTL_SBT_CACHE_PATHS)
-
-
-SBT_CACHE_MAX_AGE_DAYS = 14  # days (by mtime) after which the upkeep deletes a file of the sbt cache ($AGENTCTL_SBT_CACHE_MAX_AGE_DAYS)
-
-
-DOCKER_IMAGE_PRUNE_DAYS = 7  # days an image may sit unused before the upkeep prunes it; 0: off ($AGENTCTL_DOCKER_IMAGE_PRUNE_DAYS)
-
-
-DISK_CLEAN = "on"  # the upkeep's disk cleanup on the laptop (diskclean.py's tables); "off" turns it off, as the test harness does ($AGENTCTL_DISK_CLEAN)
-
-
-SBT_CACHE_MAX_GB = 60  # GB the sbt cache may hold: past it the upkeep deletes the oldest files first ($AGENTCTL_SBT_CACHE_MAX_GB)
-
-
 GOV_EVICT_SETTLE = 3  # s to wait after evicting a ticket for its memory to free ($AGENTCTL_GOV_EVICT_SETTLE)
 
 
@@ -366,26 +351,3 @@ def knob_exception_reviews() -> int:
     return max(0, int(env_number("AGENTCTL_EXCEPTION_REVIEWS", EXCEPTION_REVIEWS)))
 
 
-def path_list(text: str) -> tuple[str, ...]:
-    """A colon-separated list of paths, empty parts dropped."""
-    return tuple(p for p in text.split(":") if p)
-
-
-def knob_sbt_cache_paths() -> tuple[str, ...]:
-    return path_list(env_text("AGENTCTL_SBT_CACHE_PATHS", SBT_CACHE_PATHS))
-
-
-def knob_sbt_cache_max_age_days() -> float:
-    return env_number("AGENTCTL_SBT_CACHE_MAX_AGE_DAYS", SBT_CACHE_MAX_AGE_DAYS)
-
-
-def knob_sbt_cache_max_gb() -> float:
-    return env_number("AGENTCTL_SBT_CACHE_MAX_GB", SBT_CACHE_MAX_GB)
-
-
-def knob_disk_clean() -> bool:
-    return env_text("AGENTCTL_DISK_CLEAN", DISK_CLEAN) != "off"
-
-
-def knob_docker_image_prune_days() -> float:
-    return env_number("AGENTCTL_DOCKER_IMAGE_PRUNE_DAYS", DOCKER_IMAGE_PRUNE_DAYS)
