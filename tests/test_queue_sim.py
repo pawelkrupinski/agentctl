@@ -575,7 +575,7 @@ MUTATIONS = {
         "        if why is not None:  # MUTATION", "random"),
     # (11) MINIMAL RECHECKS undone: a verdict kept though a check of the change reads what main changed
     "a kept verdict needs its checks to read nothing main changed": (
-        "        verify_why = read_overlap(", "        verify_why = None and read_overlap(", "random"),
+        "        return read_overlap(", "        return None and read_overlap(", "random"),
     "overlapping changes are checked as one": (
         '    if e.get("backlog_batch"):\n        return None\n    return OverlapScan(',
         '    return None  # MUTATION\n    return OverlapScan(', "collisions"),
