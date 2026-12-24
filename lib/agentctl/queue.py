@@ -88,10 +88,15 @@ VERIFY_AREAS_MODE = "verifyareas"
 VERIFY_RUNS_ADDED = frozenset({"--compile-plan", "--unit-plan", "--lint-plan"})  # the verify round runs what these add
 
 
+def non_empty_lines(text: str) -> list[str]:
+    """The lines of `text` that are not empty."""
+    return [p for p in text.splitlines() if p]
+
+
 def range_paths(cwd: str, a: str, b: str, deleted: bool = False) -> list[str]:
     """The paths a..b changes (both sides of a rename); deleted: only those it deletes (a rename's old path too)."""
     flt = ["--diff-filter=D"] if deleted else []
-    return [p for p in git(cwd, "diff", "--name-only", "--no-renames", *flt, a, b).splitlines() if p]
+    return non_empty_lines(git(cwd, "diff", "--name-only", "--no-renames", *flt, a, b))
 
 
 class HookRead(NamedTuple):

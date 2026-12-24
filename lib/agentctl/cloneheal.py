@@ -36,7 +36,7 @@ def _verify_server_clone(repo: str, store: Any, registry: ConditionRegistry, ran
         _repair_unverified(repo, store, registry, ran_at, inbox=inbox)
 
 
-def _repair_unverified(repo: str, store: Any, registry: ConditionRegistry, ran_at: dict[str, float], *, inbox: InboxSink) -> None:
+def _repair_unverified(repo: str, store: ItemStore, registry: ConditionRegistry, ran_at: dict[str, float], *, inbox: InboxSink) -> None:
     """Repair the clone when it does not verify."""
     ok, detail = clone_verify(repo)
     if not ok:

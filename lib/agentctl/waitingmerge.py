@@ -9,13 +9,13 @@ from agentctl.waitingdir import ChangeRecords, wlog
 from agentctl.conflicts import pick
 
 
-def carry_dropped_line(entry_id: str, skipped: Any) -> str:
+def carry_dropped_line(entry_id: str, skipped: list[tuple[str, str]]) -> str:
     """The log line of the step's own commits left out of a build: their short shas and why."""
     return (f"{entry_id}: dropped the step's own commit(s) {', '.join(f'{c[:10]} ({why})' for c, why in skipped)}: "
             "its stamps bump, the change lands")
 
 
-def autoresolved_line(entry_id: str, resolved: Any) -> str:
+def autoresolved_line(entry_id: str, resolved: list[dict[str, Any]]) -> str:
     """The log line of the source conflicts resolved in the batch: each file and its hunks."""
     return (f"{entry_id}: auto-resolved in the batch, its full check the verification: "
             + "; ".join(f"{m['file']} ({', '.join(m['hunks'])})" for m in resolved))

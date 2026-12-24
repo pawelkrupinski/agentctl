@@ -110,7 +110,7 @@ def _patch_ids(repo: Any, shas: Any) -> Any:
     return {sha: pid for sha, pid in {sha: _patch_id_or_none(repo, sha) for sha in shas}.items() if pid}
 
 
-def _patch_id_or_none(repo: Any, sha: Any) -> Any:
+def _patch_id_or_none(repo: str, sha: str) -> str | None:
     """The commit's patch-id, None when its patch cannot be read."""
     return attempt(lambda: patch_id(repo, sha), None, catch=(Exception, SystemExit))
 

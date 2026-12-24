@@ -229,16 +229,16 @@ def _run_step_record(d: dict[str, Any], rid: Any, *, runs: Any) -> dict[str, lis
     read once through gh and kept; None when the red has no run or they cannot be read."""
     if not rid:
         return None
-    return _kept_or_read_steps(reds_dir("runsteps", f"{rid}.json"), d, rid, runs)  # type: ignore[no-any-return]
+    return _kept_or_read_steps(reds_dir("runsteps", f"{rid}.json"), d, rid, runs)
 
 
-def _kept_or_read_steps(path: str, d: dict[str, Any], rid: Any, runs: Any) -> Any:
+def _kept_or_read_steps(path: str, d: dict[str, Any], rid: str | int, runs: RunsReader) -> dict[str, list[str]] | None:
     """The steps kept at path, else read through gh and kept."""
     rec: Any = read_record(path)
     if rec is None:
         rec = _run_step_failures(d, rid, runs)
         _keep_step_record(path, rec)
-    return rec
+    return rec  # type: ignore[no-any-return]
 
 
 def _keep_step_record(path: str, rec: dict[str, list[str]] | None) -> None:

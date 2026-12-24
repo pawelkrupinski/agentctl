@@ -145,8 +145,13 @@ def keep_reason(entry: dict[str, Any] | None, path: str, cwds: dict[int, str]) -
 def plan_measure(o_r: str, runs_for: Callable[[str], list[dict[str, Any]]],
                  now_: datetime.datetime | None = None) -> list[tuple[str, str, str, str]]:
     """Remote measure/* branches: [(action, name, sha, reason)]. runs_for(name) -> list of run dicts."""
-    now_ = now_ or now()
-    return [measure_decision(name, sha, when, runs_for(name), now_) for name, sha, when in forge_branches(o_r, "measure/")]
+    judged_at = _now_or(now_)
+    return [measure_decision(name, sha, when, runs_for(name), judged_at) for name, sha, when in forge_branches(o_r, "measure/")]
+
+
+def _now_or(now_: datetime.datetime | None) -> datetime.datetime:
+    """The time given, else the clock's."""
+    return now_ or now()
 
 
 def measure_decision(name: str, sha: str, commit_time: datetime.datetime, runs: list[dict[str, Any]],
@@ -172,15 +177,20 @@ def cleanup_left(until: Stopwatch | None) -> float:
 def delete_measured_branch(o_r: str, bname: str, sha: str, why: str, now: float) -> int:
     """A finished measure branch deleted on the remote, unless it moved since planning: 0, or 1 when the delete failed."""
     try:
-        if forge_branch_sha(o_r, bname) != sha:
-            print("    moved since planning; kept")
-            return 0
-        forge_delete_branch(o_r, bname)
-        log_deletion("remote-branch", o_r, bname, sha, why, now)
+        _delete_unmoved(o_r, bname, sha, why, now)
     except Exception as e:
         print(f"    delete failed: {e}")
         return 1
     return 0
+
+
+def _delete_unmoved(o_r: str, bname: str, sha: str, why: str, now: float) -> None:
+    """Delete the remote branch bname unless it moved off `sha` since planning (said, kept); the deletion logged."""
+    if forge_branch_sha(o_r, bname) != sha:
+        print("    moved since planning; kept")
+        return
+    forge_delete_branch(o_r, bname)
+    log_deletion("remote-branch", o_r, bname, sha, why, now)
 
 
 def remove_planned_worktree(repo: str, name: str, main: str, path: str, sha: str, why: str, now: float) -> tuple[bool, bool]:

@@ -171,13 +171,13 @@ class FixValues:
         verdicts = [self.red_verdict(it, changed) for it in its]
         return first_counting(verdicts)
 
-    def changed_paths(self) -> Any:
+    def changed_paths(self) -> list[str]:
         """The commit's changed paths, read once."""
         if self.changed is None:
             self.changed = fix_changed(self.repo, self.sha)
         return self.changed
 
-    def red_verdict(self, it: Any, changed: Any) -> Any:
+    def red_verdict(self, it: dict[str, Any], changed: list[str]) -> dict[str, Any]:
         """Red item `it`'s own verdict on the commit, kept in `fresh`."""
         rv = fix_red_verdict(self.repo, self.sha, it["data"], changed, runs=self.runs)
         self.fresh[f"red:{it['data']['key']}"] = rv

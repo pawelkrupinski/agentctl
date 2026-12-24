@@ -362,14 +362,16 @@ def run_finished(status_cache: Any, repo: Any, rid: Any) -> Any:
     """Whether the run is completed (None: unreadable), asked of GitHub once."""
     k = (repo, rid)
     if k not in status_cache:
-        status_cache[k] = _completed_or_unread(repo, rid)
+        status = _run_status(repo, rid)
+        status_cache[k] = None if status is None else status == "completed"
     return status_cache[k]
 
 
-def _completed_or_unread(repo: Any, rid: Any) -> Any:
-    """Whether GitHub says the run is completed; None when it cannot be read."""
+def _run_status(repo: str, rid: str) -> str | None:
+    """The run's status as GitHub says it; None when it cannot be read."""
     try:
-        return bool(gh_json(repo, "run", "view", rid, "--json", "status").get("status") == "completed")
+        status: str | None = gh_json(repo, "run", "view", rid, "--json", "status").get("status")
+        return status
     except Exception:
         return None
 

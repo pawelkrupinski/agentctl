@@ -311,8 +311,11 @@ def store_url() -> str | None:
     the tunnel. None on the server: its database is in-process."""
     if host_role() == "server":
         return None
-    if knob_store_url():
-        return knob_store_url()
+    return knob_store_url() or stored_or_default_url()
+
+
+def stored_or_default_url() -> str:
+    """The store `agentctl store use URL` wrote, else ci-runner's through the tunnel."""
     return read_text_or(state_root("store.url"), "").strip() or default_store_url()
 
 

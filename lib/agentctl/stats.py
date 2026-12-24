@@ -142,10 +142,15 @@ def stats_sent(st: StatsStore, name: str, iid: str):
 
 def stats_pass(clock: TimeSource, store: StatsStore, repo: str | None = None, d: str | None = None, url: str | None = None, out: TextIO | None = None):
     """One pass: the records due (an exit older than STATS_SETTLE, not sent yet), sent; returns how many."""
-    url = url or stats_url()
-    if not url:
+    target = _stats_target(url)
+    if not target:
         return 0
-    return StatsPass(clock, store, repo, d, url, out).run()
+    return StatsPass(clock, store, repo, d, target, out).run()
+
+
+def _stats_target(url: str | None) -> str | None:
+    """The url given, else where the records go (None: nowhere)."""
+    return url or stats_url()
 
 
 class StatsPass:

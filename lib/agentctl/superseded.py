@@ -244,13 +244,17 @@ def _supersede_one(repo: Any, store: Any, wt: Any, m: Any, dry_run: Any, did: An
     return changed
 
 
+def unsettled_marks(marks: dict[str, SupersededMark]) -> list[tuple[str, SupersededMark]]:
+    """The (worktree, mark) pairs still open or landed, in worktree order."""
+    return [(wt, m) for wt, m in sorted(marks.items()) if m.get("state") in ("open", "landed")]
+
+
 def superseded_duty(repo: str, store: ItemStore, dry_run: bool = False, *, inbox: InboxSink) -> list[str]:
     """One maintain pass over the marks: each successor read again; a landed one's worktree closed, a lapsed mark said
     (the orphan rules take it back). Returns what it did."""
     marks = superseded_marks()
     did: list[str] = []
-    changes = [_supersede_one(repo, store, wt, m, dry_run, did, inbox=inbox) for wt, m in sorted(marks.items())
-               if m.get("state") in ("open", "landed")]
+    changes = [_supersede_one(repo, store, wt, m, dry_run, did, inbox=inbox) for wt, m in unsettled_marks(marks)]
     if any(changes):
         write_json(superseded_path(), marks)
     return did

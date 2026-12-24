@@ -173,9 +173,14 @@ def _job_green_in_history(store: Any, o_r: Any, workflow: Any, job: Any, read: l
                                    fresh_for=knob_ever_green_recheck())
     except (Exception, SystemExit):
         return Answer.UNKNOWN
-    done = {r.get("databaseId") for r in read}
-    older = [r for r in listed if r.get("conclusion") == "success" and r.get("databaseId") not in done]
+    older = unread_green_runs(listed, read)
     return _job_green_in_runs(store, o_r, workflow, job, older[:EVER_GREEN_LOOKBACK_READS], ci_runs=ci_runs)
+
+
+def unread_green_runs(listed: list[Any], read: list[Any]) -> list[Any]:
+    """The successful runs of `listed` that are not among the runs already `read`."""
+    done = {r.get("databaseId") for r in read}
+    return [r for r in listed if r.get("conclusion") == "success" and r.get("databaseId") not in done]
 
 
 def _job_green_in_window_or_history(store: Any, o_r: Any, workflow: Any, job: Any, cands: list[Any], *, ci_runs: RunsReader) -> Answer:
@@ -227,18 +232,26 @@ def red_never_green(store: MetaOffers, o_r: str, ob: Observation, now_: float, *
 
 def red_split_untracked(store: MetaOffers, o_r: str, obs: dict[str, Observation], now_: float, *, ci_runs: RunsReader, clock: TimeSource, never_green_at: dict[tuple[str, ...], float]) -> tuple[dict[str, Observation], dict[str, tuple[Observation, str]]]:
     """(tracked obs, {key: (ob, why)} untracked): the observations of checks never green on main set apart."""
-    tracked, untracked = {}, {}
-    for key, ob in (obs or {}).items():
-        try:
-            why = red_never_green(store, o_r, ob, now_, ci_runs=ci_runs, clock=clock, never_green_at=never_green_at)
-        except (Exception, SystemExit) as e:
-            print_error(f"red: could not tell whether {key} was ever green ({str(e)[:120]}): tracked")
-            why = None
-        if why:
-            untracked[key] = (ob, why)
-        else:
-            tracked[key] = ob
+    whys = {key: _never_green_or_tracked(store, o_r, key, ob, now_, ci_runs=ci_runs, clock=clock, never_green_at=never_green_at)
+            for key, ob in (obs or {}).items()}
+    return split_by_why(obs or {}, whys)
+
+
+def split_by_why(obs: dict[str, Observation], whys: dict[str, str | None]) -> tuple[dict[str, Observation], dict[str, tuple[Observation, str]]]:
+    """(tracked obs, {key: (ob, why)} untracked): the observations with no `why` are tracked, the others untracked."""
+    tracked = {key: ob for key, ob in obs.items() if not whys[key]}
+    untracked = {key: (ob, why) for key, ob in obs.items() if (why := whys[key])}
     return tracked, untracked
+
+
+def _never_green_or_tracked(store: MetaOffers, o_r: str, key: str, ob: Observation, now_: float, *, ci_runs: RunsReader, clock: TimeSource, never_green_at: dict[tuple[str, ...], float]) -> str | None:
+    """Why observation ob (named key) is untracked; None when tracked, a check that cannot be told counting as tracked (said)."""
+    try:
+        why: str | None = red_never_green(store, o_r, ob, now_, ci_runs=ci_runs, clock=clock, never_green_at=never_green_at)
+    except (Exception, SystemExit) as e:
+        print_error(f"red: could not tell whether {key} was ever green ({str(e)[:120]}): tracked")
+        return None
+    return why
 
 
 def red_note_untracked(store: MetaOffers, o_r: str, untracked: dict[str, tuple[Observation, str]]):
