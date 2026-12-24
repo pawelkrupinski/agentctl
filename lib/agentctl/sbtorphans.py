@@ -143,8 +143,30 @@ def _write_sbt_cpu(path: str, cpu: dict[str, Any]) -> None:
         note_failure("sbt cpu state not written", e)
 
 
+def checkout_markers(cwd: str) -> list[str]:
+    """The `.git` paths (a directory in a clone, a file in a worktree) that make `cwd` part of a live checkout: one in
+    `cwd` and in each ancestor up to the checkout's root (an sbt server runs in a subdirectory, e.g. `<repo>/jvm`).
+    The climb stops at a worktree root (a child of `.worktrees`) and at ~/projects/<name>, so a leftover directory
+    of a removed worktree is never vouched for by the main clone above it."""
+    projects = HOME + "/projects"
+    markers = []
+    here = cwd.rstrip("/")
+    while here.startswith(projects + "/"):
+        markers.append(os.path.join(here, ".git"))
+        parent = os.path.dirname(here)
+        if parent == projects or os.path.basename(parent) == ".worktrees":
+            break
+        here = parent
+    return markers or [os.path.join(cwd, ".git")]
+
+
+def checkout_marks(cwd: str) -> list[bool]:
+    """Reads the disk: for each `.git` of `checkout_markers(cwd)`, whether it is there."""
+    return list(map(path_exists, checkout_markers(cwd)))
+
+
 def sbt_directory_reasons(cwd: Any, cmd: Any) -> Any:
-    return directory_reasons(cwd, dir_exists(cwd), path_exists(os.path.join(cwd, ".git")), missing_tree_paths(cmd))
+    return directory_reasons(cwd, dir_exists(cwd), any(checkout_marks(cwd)), missing_tree_paths(cmd))
 
 
 def directory_reasons(cwd: str, is_dir: bool, is_checkout: bool, gone: list[str]) -> list[str]:

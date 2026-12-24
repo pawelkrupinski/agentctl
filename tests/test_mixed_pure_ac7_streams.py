@@ -1,5 +1,6 @@
 """The pure decisions split out of mixed functions in livestream, sbtorphans and redrepos (ac-mixed-7, 2026-12-23)."""
 import os, sys, unittest
+from unittest import mock
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -51,6 +52,32 @@ class SbtOrphansPureTest(unittest.TestCase):
         self.assertEqual(A.directory_reasons(f"{home}/projects/x", True, False, []), [f"cwd {home}/projects/x is no longer a git checkout"])
         self.assertEqual(A.directory_reasons("/tmp/x", True, False, []), [])  # not under ~/projects: no checkout needed
         self.assertEqual(A.directory_reasons("", False, False, ["/w1", "/w2"]), ["worktree missing: /w1, /w2"])
+
+    def test_checkout_markers_climb_from_a_subdirectory_to_the_checkout_root(self):
+        home = A.HOME
+        self.assertEqual(A.checkout_markers(f"{home}/projects/r/jvm"), [f"{home}/projects/r/jvm/.git", f"{home}/projects/r/.git"])
+        self.assertEqual(A.checkout_markers(f"{home}/projects/r"), [f"{home}/projects/r/.git"])
+        self.assertEqual(A.checkout_markers(f"{home}/projects/r/.worktrees/w/jvm"),
+                         [f"{home}/projects/r/.worktrees/w/jvm/.git", f"{home}/projects/r/.worktrees/w/.git"])
+
+    def test_sbt_directory_reasons_in_a_subdirectory_of_a_live_checkout(self):
+        home = A.HOME
+        live = {f"{home}/projects/r/.worktrees/w/.git"}
+        sub = f"{home}/projects/r/.worktrees/w/jvm"
+        with mock.patch.object(A, "dir_exists", return_value=True), \
+                mock.patch.object(A, "path_exists", side_effect=lambda p: p in live):
+            self.assertEqual(A.sbt_directory_reasons(sub, "sbt"), [])  # live worktree: its .git is a FILE two levels up
+            self.assertEqual(A.sbt_directory_reasons(f"{home}/projects/r/.worktrees/w", "sbt"), [])
+            # a leftover dir of a removed worktree: the main clone above must not vouch for it
+            gone = f"{home}/projects/r/.worktrees/old/jvm"
+            live.add(f"{home}/projects/r/.git")
+            self.assertEqual(A.sbt_directory_reasons(gone, "sbt"), [f"cwd {gone} is no longer a git checkout"])
+            # the top-level checkout is unchanged
+            self.assertEqual(A.sbt_directory_reasons(f"{home}/projects/r", "sbt"), [])
+            self.assertEqual(A.sbt_directory_reasons(f"{home}/projects/nogit", "sbt"),
+                             [f"cwd {home}/projects/nogit is no longer a git checkout"])
+        with mock.patch.object(A, "dir_exists", return_value=False):
+            self.assertEqual(A.sbt_directory_reasons(sub, "sbt"), [f"cwd gone: {sub}"])
 
     def test_live_cpu_keeps_the_live_servers_and_leaves_a_no_reap_run_alone(self):
         self.assertEqual(A.live_cpu({"1": 5, "2": 6}, {"2"}, "1"), {"2": 6})
