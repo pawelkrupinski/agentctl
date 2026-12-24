@@ -39,7 +39,9 @@ def output_file_shared(stream: TextIO) -> str | None:
     except OSError:  # a filesystem without flock: nothing to tell
         return None
     try:
-        return (fcntl.fcntl(fd, fcntl.F_GETPATH, b"\0" * 1024).rstrip(b"\0").decode() if hasattr(fcntl, "F_GETPATH")
+        # F_GETPATH is macOS's alone (typeshed declares it under sys.platform == "darwin": a hasattr test left the Linux CI run's
+        # pyright flagging it, 2026-12-24); elsewhere the path is the /proc link
+        return (fcntl.fcntl(fd, fcntl.F_GETPATH, b"\0" * 1024).rstrip(b"\0").decode() if sys.platform == "darwin"
                 else os.readlink(f"/proc/self/fd/{fd}"))
     except OSError:
         return "its output file"
