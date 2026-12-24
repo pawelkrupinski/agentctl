@@ -16,8 +16,12 @@ on in one commit: the setting, a `floor <baseline>:concept-files N` row (`concep
 Each language's total only holds or falls (update records a fall); a commit raising it is refused whatever it says (no trailer admits a
 rise: extract the concept), and `check` names the files whose rows rose, to say where the duplicate went. The file rows are
 re-recorded by every `update` the total allows: moving a member to a new or another file, splitting a file or extracting a
-helper that still matches the copy left is no rise. ACCEPTED WEAKNESS: one commit removing a duplicate and adding another
-nets zero and passes. A LANGUAGE JOINING (named in `concept-languages`, its total new to the baseline) is frozen at what it
+helper that still matches the copy left is no rise. A group whose members ALL sit in files the
+baseline (the `--range` start's, or before this `update`) holds no row for -- new duplication in new places -- is refused even
+when the total holds, so a commit fixing one duplicate cannot add another in new files; a split or an extraction leaves a member
+in a baselined file and passes. ACCEPTED WEAKNESS: a pair moved wholly into new files in one commit (both members, or a
+renamed file holding both) is refused too: move one member at a time; a new duplicate placed beside a baselined file's member
+still nets zero. A LANGUAGE JOINING (named in `concept-languages`, its total new to the baseline) is frozen at what it
 measures, as opting in is: `check` refuses its new row until `update` records it, and no trailer is needed (ACCEPTED WEAKNESS:
 a language taken out and named again is frozen again; both edits show in the registry). A v0.39.0 baseline's one
 `concepts-total all` row gives way to the languages' rows in the `update` of the bump commit, admitted only while the languages
@@ -267,6 +271,33 @@ FOLLOW_UPS: Dict[str, Callable[[baseline_ratchet.Spec, Dict[str, float], str, Fi
     "rose": say_risen, "record": record_files, "": lambda spec, rows, before, files: None}
 
 
+def baseline_file_rows(text: str) -> Dict[str, float]:
+    return {key: value for (kind, key), value in baseline_ratchet.parse(text).items() if kind == FILES}
+
+
+def baselines_before(command: str, ranges: Sequence[str], before: str, checkout: Checkout, baseline: str) -> List[str]:
+    """The baseline texts a commit is judged against: each `--range`'s start (a check), else the baseline as it stands before
+    this `update` writes it. A check with no range sees the baseline the commit's own update recorded, so it judges nothing."""
+    if command == "check" and ranges:
+        return [trailers.text_at(rng.split("..")[0], baseline, checkout.repo) for rng in ranges]
+    return [before] if command == "update" else []
+
+
+def new_places(found: Sequence[Group], free: Dict[str, float], old: str) -> List[str]:
+    """Each group whose members ALL sit in files the old baseline holds no row for, in a language it held a total for: new
+    duplication in new places. A fall elsewhere nets the repo-wide total to zero and would hide it; a split or an extraction
+    leaves a member in a baselined file, so it is no such group. An empty old baseline (the gate opting in) judges nothing."""
+    rows = baseline_ratchet.parse(old)
+    base = baseline_file_rows(old)
+    return [f"{language} {' ; '.join(unit.where for unit in group.members)}" for language, group in found
+            if (TOTAL, language) in rows and all(m.file in free and m.file not in base for m in group.members)]
+
+
+def say_new_places(spec: baseline_ratchet.Spec, lines: List[str]) -> bool:
+    return baseline_ratchet.say_lines(f"{spec.title}: groups whose members all sit in files the baseline holds no row for (new duplication "
+                                      "in new places, which a fall elsewhere would net to zero):", lines, HINT)
+
+
 def say_migration(before: str, totals: List[gate_run.Row], covered: Callable[[], Tuple[str, ...]]) -> None:
     """Why a v0.39.0 baseline did not migrate, and the way out (said only when the baseline still holds its `all` total)."""
     was = baseline_ratchet.parse(before).get((TOTAL, V0390_TOTAL))
@@ -279,6 +310,22 @@ def say_migration(before: str, totals: List[gate_run.Row], covered: Callable[[],
               "baseline committed), then extract the new copies; a language v0.39.0 did not read joins frozen.")
 
 
+def fresh_places(spec: baseline_ratchet.Spec, found: Sequence[Group], rows: Dict[str, float], args: argparse.Namespace,
+                 checkout: Checkout, before: str) -> bool:
+    """Whether a group sits wholly in new places (said when it does), against each baseline the commit is judged from."""
+    olds = baselines_before(args.command, args.range, before, checkout, spec.baseline)
+    return say_new_places(spec, sorted({line for old in olds for line in new_places(found, rows, old)}))
+
+
+def verdict(spec: baseline_ratchet.Spec, found: Sequence[Group], rows: Dict[str, float], refused: List[str], totals: List[gate_run.Row],
+            read: Dict[str, int], args: argparse.Namespace, checkout: Checkout, before: str) -> int:
+    """The worst of: a group in new places, the engine's verdict on the totals, a kept file past its limit. A group in new places
+    turns an `update` into a `check` (it writes nothing: the engine writes the baseline only for an update it allows)."""
+    blocked = fresh_places(spec, found, rows, args, checkout, before)
+    command = {False: args.command, True: "check"}[blocked]
+    return max(int(blocked), gate_run.judge(spec, totals, scanned(read), command, args.range, checkout), say_kept(spec, refused))
+
+
 def judged(spec: baseline_ratchet.Spec, found: Sequence[Group], read: Dict[str, int], args: argparse.Namespace,
            checkout: Checkout, covered: Callable[[], Tuple[str, ...]]) -> int:
     """The engine's verdict on each language's total, the kept files' limits, then its follow-up (follow_up)."""
@@ -286,7 +333,7 @@ def judged(spec: baseline_ratchet.Spec, found: Sequence[Group], read: Dict[str, 
     rows, refused = kept_apart(file_rows(found), baseline_ratchet.exception_text(spec, files))
     before = baseline_ratchet.file_text(spec.baseline, files) or ""
     totals = total_rows(rows, language_of(found), languages_of(checkout.registry))
-    code = max(gate_run.judge(spec, totals, scanned(read), args.command, args.range, checkout), say_kept(spec, refused))
+    code = verdict(spec, found, rows, refused, totals, read, args, checkout, before)
     if code == 1:
         say_migration(before, totals, covered)
     FOLLOW_UPS[follow_up(code, args.command)](spec, rows, before, files)
