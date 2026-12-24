@@ -14,10 +14,13 @@ from partlist import module_list, part_path
 def statements(lib):
     out = collections.Counter()
     for p in module_list(lib):
-        for n in ast.parse(open(part_path(lib, p)).read()).body:
-            if not isinstance(n, (ast.Import, ast.ImportFrom)):
-                out[ast.dump(n)] += 1
+        out.update(_statement_dumps(ast.parse(open(part_path(lib, p)).read())))
     return out
+
+
+def _statement_dumps(tree):
+    """The dump of each top-level statement of the tree that is no import."""
+    return [ast.dump(n) for n in tree.body if not isinstance(n, (ast.Import, ast.ImportFrom))]
 
 
 def main(argv):

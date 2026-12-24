@@ -63,7 +63,12 @@ def holders(gov: str, env: Mapping[str, str]) -> str:
         out = subprocess.run([gov, "gov", "status"], capture_output=True, text=True, timeout=30, env=dict(env)).stdout
     except (OSError, subprocess.TimeoutExpired):
         return "unknown"
-    return "; ".join(" ".join(line.split()) for line in out.splitlines()[1:6] if line.startswith("  ")) or "none listed"
+    return _holders_text(out)
+
+
+def _holders_text(status: str) -> str:
+    """The first holders' lines of `gov status`, one line each, joined; "none listed" when it names none."""
+    return "; ".join(" ".join(line.split()) for line in status.splitlines()[1:6] if line.startswith("  ")) or "none listed"
 
 
 def held_width(env: Mapping[str, str]) -> Optional[int]:

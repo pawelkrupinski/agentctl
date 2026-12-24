@@ -63,7 +63,11 @@ def uncontended_run(r: dict[str, Any], job: str, machine_cores: int) -> bool:
 def gov_measured_cores(job: str, usage: list[dict[str, Any]] | None = None, *, machine_cores: int) -> float | None:
     """The job's p75 cores over its uncontended metered runs (uncontended_run: a starved run uses fewer cores than it
     wants), to the half core; None under GOV_USAGE_MIN such runs."""
-    runs = [float(r["cores"]) for r in (gov_usage() if usage is None else usage) if uncontended_run(r, job, machine_cores)]
+    return _p75_cores(gov_usage() if usage is None else usage, job, machine_cores)
+
+
+def _p75_cores(usage: list[dict[str, Any]], job: str, machine_cores: int) -> float | None:
+    runs = [float(r["cores"]) for r in usage if uncontended_run(r, job, machine_cores)]
     if len(runs) < GOV_USAGE_MIN:
         return None
     return min(float(machine_cores), max(0.5, round(2 * pct(runs, .75)) / 2))

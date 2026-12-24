@@ -46,11 +46,15 @@ def dispatch_key(branch: str | None = None, run_id: Any = None) -> str:
     return f"branch-{re.sub(r'[^A-Za-z0-9._-]', '_', branch)}" if branch else f"run-{run_id}"
 
 
+def _merged(old: dict[str, Any] | None, rec: dict[str, Any]) -> dict[str, Any]:
+    """The stored record with rec's set fields laid over it."""
+    return {**(old or {}), **{k: v for k, v in rec.items() if v is not None}}
+
+
 def save_dispatch(rec: dict[str, Any], key: str | None = None) -> dict[str, Any]:
     """Write an owner record (merged over an existing one: a later field wins, a None never erases). Returns it."""
     p = dispatches_dir(f"{key or dispatch_key(rec.get('branch'), rec.get('run_id'))}.json")
-    old = read_record(p) or {}
-    rec = {**old, **{k: v for k, v in rec.items() if v is not None}}
+    rec = _merged(read_record(p), rec)
     write_json(p, rec)
     return rec
 

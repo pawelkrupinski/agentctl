@@ -16,7 +16,11 @@ def allowed_roots() -> list[str]:
              "/var/folders", "/private/var/folders", os.path.realpath(os.environ.get("TMPDIR") or "/tmp"),
              # git lists the lane trees by their REAL paths: the no-log volume behind ~/projects/wt and ~/bin-wt
              f"{knob_wt_volume()}/worktrees", f"{knob_wt_volume()}/bin-wt"]
-    return roots + [x for x in knob_allowed_roots().split(":") if x]
+    return roots + _colon_list(knob_allowed_roots())
+
+
+def _colon_list(text: str) -> list[str]:
+    return [x for x in text.split(":") if x]
 
 
 _skipped_paths: set[str] = process_cache(set())

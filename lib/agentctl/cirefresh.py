@@ -41,10 +41,14 @@ def outside_snap(o_r: str, *, runs: CiRuns) -> dict[str, Any]:
         return {"outside_error": str(e)[:200]}
 
 
+def _branches_of(state: dict[str, Any]) -> list[Any]:
+    return (state.get("ci") or {}).get("branches") or []
+
+
 def branches_snap(o_r: str, store: Any, *, runs: CiRuns, looks: MainLooks) -> dict[str, Any]:
     """The branch runs: measure/*, check/*, red fixers' and every recorded dispatch's (after the main lists)."""
     try:
-        prev = (state_read().get("ci") or {}).get("branches") or []
+        prev = _branches_of(state_read())
         return {"branches": branch_state(o_r, scan_repo_for(o_r), store, prev, runs=runs, looks=looks)}
     except (Exception, SystemExit) as e:
         return {"branches_error": str(e)[:200]}
