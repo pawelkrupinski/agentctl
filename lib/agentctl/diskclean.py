@@ -6,6 +6,7 @@
 # 7.5 GiB, npm 0.9 GB, yarn 2.2 GB, Xcode DerivedData 0.4 GB. Never listed here, never touched: user data (Documents,
 # Restore, Steam), ~/.claude, any repository or worktree, Rancher Desktop's VM disk, the dependency caches the builds use
 # daily (Coursier, ivy, ms-playwright), the system's /var/folders X and C, and anything a user would miss.
+# 2026-12-24 (later): the no-log volume's lane scratch and movies' identity caches joined (identity_cache_rules).
 
 import fnmatch
 import posixpath
@@ -77,6 +78,28 @@ def age_rules(host: Host) -> tuple[AgeRule, ...]:
         AgeRule("xcode-derived-data", f"{h}/Library/Developer/Xcode/DerivedData", "*", 7, "Xcode build output: the next build makes it again"),
         AgeRule("yarn-cache", f"{h}/Library/Caches/Yarn/v6", "npm-*", 30, "yarn's package cache: refetched on install"),
         AgeRule("script-test-failures", f"{h}/.cache/kinowo-script-tests/failed", "*", 14, "run-script-tests' failure archives"),
+        AgeRule("bitcashier-lane-scratch", f"{NOLOG_VOLUME}/bitcashier/scratch", "*", 3,
+                "lanes' throwaway clones, venvs and logs (bitcashier's rule: scratch goes to scratch/<lane>); a lane lasts hours"),
+        *identity_cache_rules(f"{h}/.cache/kinowo-identity"),
+    )
+
+
+NOLOG_VOLUME = "/Volumes/kinowo-cache"  # the laptop's APFS volume with FSEvents logging off: worktrees, build caches, scratch
+WHAT_IF_COUNTRIES = ("de", "es", "pl", "uk", "us")  # movies' countries: identity-what-if keeps a side per country
+
+
+def identity_cache_rules(cache: str) -> tuple[AgeRule, ...]:
+    """Movies' identity tools' regenerable caches ($KINOWO_IDENTITY_CACHE's default; 232 GB on 2026-12-24). Kept, never
+    listed here: recordings/ (CI artifacts, most expired upstream: no download makes them again), what-if-verdicts/,
+    what-if-answers/, measure/reuse/, pinned-corpus/, slice/; refs/ keeps itself to 24 trees (identity_tree_eviction.py)."""
+    return (
+        *(AgeRule(f"identity-what-if-sides-{cc}", f"{cache}/what-if/{cc}", "*", 3,
+                  "identity-what-if's resolved sides: reused only within --max-age (6 h), resolved again when absent")
+          for cc in WHAT_IF_COUNTRIES),
+        AgeRule("identity-measure-runs", f"{cache}/measure", "[0-9]*", 14,
+                "identity-measure's downloaded CI artifacts per run: the verdict is kept on the convergence-fixtures release"),
+        AgeRule("identity-ref-halves", f"{cache}/refs", "*.part", 2,
+                "half-laid ref trees a killed layout left (the tree eviction never removes a .part)"),
     )
 
 

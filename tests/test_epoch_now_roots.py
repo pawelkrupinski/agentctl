@@ -81,7 +81,7 @@ WALL_ROOTS = {
     ("lib/agentctl/procwatch.py", "inv_wt"): "against directory mtimes",
     ("lib/agentctl/redauthors.py", "red_authors"): "against git times and mtimes",
     ("lib/agentctl/redunkicked.py", "unkicked_unit"): "against a commit time",
-    ("lib/agentctl/sbtcacheupkeep.py", "sbt_cache_upkeep_line"): "the cache's files age by their mtimes",
+    ("lib/agentctl/sbtcacheupkeep.py", "sbt_cache_upkeep_lines"): "the caches' files age by their mtimes",
     ("lib/agentctl/diskcleanupkeep.py", "disk_clean_upkeep_lines"): "the cleaned entries age by their mtimes; the cleaners' daily stamps are wall times",
     ("lib/agentctl/sessionpaths.py", "session_transcripts"): "against transcript mtimes",
     ("lib/agentctl/testtmp.py", "sweep_test_temp"): "against directory mtimes",

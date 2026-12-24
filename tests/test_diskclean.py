@@ -81,6 +81,45 @@ class PlanTest(unittest.TestCase):
         self.assertEqual(plan_age_rule(rule, wrong, NOW, LAPTOP), [])
         self.assertFalse(is_child(SESSIONS, f"{SESSIONS}/../s/x"))
 
+    def test_a_lane_scratch_idle_4_days_goes_and_one_of_2_days_stays(self):
+        rule = rule_named(LAPTOP, "bitcashier-lane-scratch")
+        self.assertEqual(rule.root, "/Volumes/kinowo-cache/bitcashier/scratch")
+        entries = [entry(f"{rule.root}/shr-langs", 4, 13 * 10 ** 9), entry(f"{rule.root}/bump-0300", 2)]
+        self.assertEqual([e.path for e in plan_age_rule(rule, entries, NOW, LAPTOP)], [f"{rule.root}/shr-langs"])
+
+
+class IdentityCacheRulesTest(unittest.TestCase):
+    CACHE = f"{LAPTOP.home}/.cache/kinowo-identity"
+
+    def test_every_countrys_what_if_side_idle_4_days_goes_and_todays_stays(self):
+        for cc in ("de", "es", "pl", "uk", "us"):
+            rule = rule_named(LAPTOP, f"identity-what-if-sides-{cc}")
+            root = f"{self.CACHE}/what-if/{cc}"
+            entries = [entry(f"{root}/abc-123-live-mirror1.2-tailx", 4), entry(f"{root}/def-456-live", 0.1)]
+            self.assertEqual([e.path for e in plan_age_rule(rule, entries, NOW, LAPTOP)], [f"{root}/abc-123-live-mirror1.2-tailx"])
+
+    def test_a_measure_runs_download_of_15_days_goes_and_the_reuse_index_stays_at_any_age(self):
+        rule = rule_named(LAPTOP, "identity-measure-runs")
+        root = f"{self.CACHE}/measure"
+        entries = [entry(f"{root}/49077985787", 15), entry(f"{root}/49616154291", 9), entry(f"{root}/reuse", 90)]
+        self.assertEqual([e.path for e in plan_age_rule(rule, entries, NOW, LAPTOP)], [f"{root}/49077985787"])
+
+    def test_a_half_laid_ref_tree_of_3_days_goes_and_a_whole_tree_is_left_to_the_tree_eviction(self):
+        rule = rule_named(LAPTOP, "identity-ref-halves")
+        root = f"{self.CACHE}/refs"
+        entries = [entry(f"{root}/2cfa.part", 3), entry(f"{root}/504d.part", 1), entry(f"{root}/9bb5", 60)]
+        self.assertEqual([e.path for e in plan_age_rule(rule, entries, NOW, LAPTOP)], [f"{root}/2cfa.part"])
+
+    def test_no_rule_reaches_a_recording_a_verdict_an_answer_or_a_pinned_corpus(self):
+        kept = [f"{self.CACHE}/{name}" for name in ("recordings", "what-if-verdicts", "what-if-answers", "pinned-corpus", "slice")]
+        for rule in age_rules(LAPTOP):
+            for path in kept:
+                self.assertFalse(rule.root == path or rule.root.startswith(path + "/") or path == rule.root.rstrip("/"),
+                                 (rule.name, path))
+            self.assertNotEqual(rule.root, self.CACHE, rule.name)
+
+
+class CleanerTablesTest(unittest.TestCase):
     def test_a_cleaner_is_due_never_run_or_a_day_after_its_last_run(self):
         rules = command_rules(LAPTOP)
         self.assertEqual(due_commands(rules, {}, NOW), list(rules))
@@ -197,7 +236,7 @@ class StepTest(unittest.TestCase):
         saved_runner = A.process_runner()
         try:
             A.wire_runner(FakeRunner(run=lambda argv, **k: A.subprocess.CompletedProcess(argv, 0, "", "")))
-            lines = A.run_upkeep(A.CurrentStore(A.process_store, A.epoch_now), sbt_cache=lambda: A.InMemorySbtCacheFiles("/c/v2", {}),
+            lines = A.run_upkeep(A.CurrentStore(A.process_store, A.epoch_now), sbt_cache=lambda: [A.InMemorySbtCacheFiles("/c/v2", {})],
                                  docker=lambda _runner: A.FakeDockerRunner(A.DockerReply(0, "", "")), disk=lambda _runner: disk)
         finally:
             A.wire_runner(saved_runner)

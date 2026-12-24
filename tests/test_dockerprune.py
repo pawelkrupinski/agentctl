@@ -102,7 +102,7 @@ class UpkeepWiringTest(unittest.TestCase):
         saved = A.fixer_records, A.red_active
         A.fixer_records, A.red_active = (lambda: []), (lambda st: {})
         try:
-            lines = A.run_upkeep(A.CurrentStore(A.process_store, A.epoch_now), sbt_cache=lambda: A.InMemorySbtCacheFiles("/c/v2", {}), docker=lambda _runner: docker)
+            lines = A.run_upkeep(A.CurrentStore(A.process_store, A.epoch_now), sbt_cache=lambda: [A.InMemorySbtCacheFiles("/c/v2", {})], docker=lambda _runner: docker)
         finally:
             A.fixer_records, A.red_active = saved
             A.wire_runner(A.ProcessRunner())

@@ -10,7 +10,7 @@ sys.path.insert(0, HERE)
 from test_agentctl import A  # noqa: E402,F401 (the harness: HOME, PATH, git config; puts lib on the path)
 from agentctl.sbtcacheprune import CacheEntry, InMemorySbtCacheFiles, is_in_cache, plan_prune, prune_sbt_cache  # noqa: E402
 from agentctl.sbtcachefiles import DiskSbtCacheFiles  # noqa: E402
-from agentctl.sbtcacheupkeep import prune_sbt_cache_line  # noqa: E402
+from agentctl.sbtcacheupkeep import disk_sbt_caches, prune_sbt_cache_lines  # noqa: E402
 
 DAY = 86400
 NOW = 100 * DAY
@@ -112,22 +112,46 @@ class DiskAdapterTest(unittest.TestCase):
 class UpkeepWiringTest(unittest.TestCase):
     def test_the_upkeep_line_says_what_the_prune_freed(self):
         files = InMemorySbtCacheFiles("/c/v2", {"/c/v2/cas/a/old": (2 * GB, NOW - 20 * DAY), "/c/v2/cas/a/new": (GB, NOW - DAY)})
-        line = prune_sbt_cache_line(files, NOW)
-        self.assertEqual(line, "sbt cache: pruned 1 file(s), 2.00 GB freed (bounds 14 days, 60 GB)")
+        self.assertEqual(prune_sbt_cache_lines([files], NOW), ["sbt cache /c/v2: pruned 1 file(s), 2.00 GB freed (bounds 14 days, 60 GB)"])
         self.assertEqual(list(files.files), ["/c/v2/cas/a/new"])
-        self.assertEqual(prune_sbt_cache_line(files, NOW), "sbt cache: within its bounds (14 days, 60 GB)")
+        self.assertEqual(prune_sbt_cache_lines([files], NOW), ["sbt cache /c/v2: within its bounds (14 days, 60 GB)"])
 
-    def test_run_upkeep_prunes_the_cache_it_is_given(self):
+    def test_every_cache_is_pruned_to_the_same_bounds_on_its_own(self):
+        mine = InMemorySbtCacheFiles("/c/v2", {"/c/v2/cas/a/old": (1, NOW - 20 * DAY), "/c/v2/cas/a/new": (1, NOW - DAY)})
+        theirs = InMemorySbtCacheFiles("/b/sbt", {"/b/sbt/ac/old": (GB, NOW - 15 * DAY), "/b/sbt/cas/x/new": (GB, NOW - DAY)})
+        lines = prune_sbt_cache_lines([mine, theirs], NOW)
+        self.assertEqual([list(mine.files), list(theirs.files)], [["/c/v2/cas/a/new"], ["/b/sbt/cas/x/new"]])
+        self.assertEqual(lines, ["sbt cache /c/v2: pruned 1 file(s), 0.00 GB freed (bounds 14 days, 60 GB)",
+                                 "sbt cache /b/sbt: pruned 1 file(s), 1.00 GB freed (bounds 14 days, 60 GB)"])
+
+    def test_the_default_caches_are_the_users_and_bitcashiers_on_the_no_log_volume(self):
+        saved = os.environ.pop("AGENTCTL_SBT_CACHE_PATHS", None)
+        try:
+            roots = [c.root for c in disk_sbt_caches()]
+        finally:
+            if saved is not None:
+                os.environ["AGENTCTL_SBT_CACHE_PATHS"] = saved
+        self.assertEqual(roots, [os.path.realpath(os.path.expanduser("~/Library/Caches/sbt/v2")),
+                                 os.path.realpath("/Volumes/kinowo-cache/bitcashier/cache/sbt")])
+
+    def test_the_knob_names_the_caches_colon_separated(self):
+        os.environ["AGENTCTL_SBT_CACHE_PATHS"] = "/one:/two"
+        try:
+            self.assertEqual([c.root for c in disk_sbt_caches()], ["/one", "/two"])
+        finally:
+            del os.environ["AGENTCTL_SBT_CACHE_PATHS"]
+
+    def test_run_upkeep_prunes_the_caches_it_is_given(self):
         from fake_runner import FakeRunner
         A.wire_runner(FakeRunner(run=lambda argv, **k: A.subprocess.CompletedProcess(argv, 0, "", "")))
         files = InMemorySbtCacheFiles("/c/v2", {"/c/v2/ac/old": (1, 0.0)})
         saved = A.fixer_records, A.red_active
         A.fixer_records, A.red_active = (lambda: []), (lambda st: {})
         try:
-            lines = A.run_upkeep(A.CurrentStore(A.process_store, A.epoch_now), sbt_cache=lambda: files)
+            lines = A.run_upkeep(A.CurrentStore(A.process_store, A.epoch_now), sbt_cache=lambda: [files])
         finally:
             A.fixer_records, A.red_active = saved
-        self.assertIn("sbt cache: pruned 1 file(s), 0.00 GB freed (bounds 14 days, 60 GB)", lines)
+        self.assertIn("sbt cache /c/v2: pruned 1 file(s), 0.00 GB freed (bounds 14 days, 60 GB)", lines)
         self.assertEqual(files.files, {})
 
 

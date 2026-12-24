@@ -77,11 +77,11 @@ def prune_sbt_cache(files: SbtCacheFiles, now: float, max_age_days: float, max_b
     return PruneResult(deleted, freed, tuple(refused))
 
 
-def prune_line(result: PruneResult, max_age_days: float, max_gb: float) -> str:
-    """The upkeep's line for a prune: what it freed (or that it found nothing past the bounds)."""
+def prune_line(root: str, result: PruneResult, max_age_days: float, max_gb: float) -> str:
+    """The upkeep's line for one cache's prune: what it freed (or that it found nothing past the bounds)."""
     if not result.deleted and not result.refused:
-        return f"sbt cache: within its bounds ({max_age_days:g} days, {max_gb:g} GB)"
-    said = f"sbt cache: pruned {result.deleted} file(s), {result.freed_bytes / 1e9:.2f} GB freed (bounds {max_age_days:g} days, {max_gb:g} GB)"
+        return f"sbt cache {root}: within its bounds ({max_age_days:g} days, {max_gb:g} GB)"
+    said = f"sbt cache {root}: pruned {result.deleted} file(s), {result.freed_bytes / 1e9:.2f} GB freed (bounds {max_age_days:g} days, {max_gb:g} GB)"
     return said + (f"; {len(result.refused)} refused" if result.refused else "")
 
 
