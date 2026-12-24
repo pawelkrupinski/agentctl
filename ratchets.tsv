@@ -38,6 +38,8 @@ floor	quality/types-baseline.tsv:python-files	500
 # The concept duplication gate (ratchets.concept_gate): one concept written twice with other names or literals, in the Python of
 # python-roots. Frozen at today's groups in quality/concept-baseline.tsv; the total only falls, no trailer admits a rise.
 setting	concept-baseline	quality/concept-baseline.tsv
+setting	concept-exceptions	quality/concept-exceptions.tsv
+table	quality/concept-exceptions.tsv	trailers=Duplication:concepts;limited=yes
 floor	quality/concept-baseline.tsv:concept-files	500
 # What each registered table holds (ratchets.tables languages refuses a table with none): the web page's language of its rows.
 table-language	quality/design-exemptions.tsv	Python
@@ -46,6 +48,7 @@ table-language	quality/py-design-baseline.tsv	Python
 table-language	quality/py-quality-baseline.tsv	Python
 table-language	quality/types-baseline.tsv	Python
 table-language	quality/concept-baseline.tsv	Python
+table-language	quality/concept-exceptions.tsv	Python
 setting	design-introductions	quality/design-introductions.tsv
 table	quality/design-introductions.tsv	trailers=Design:scope;limited=yes
 table-language	quality/design-introductions.tsv	Python
