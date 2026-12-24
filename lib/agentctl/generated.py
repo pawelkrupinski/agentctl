@@ -3,6 +3,7 @@
 
 import fnmatch
 import functools
+import itertools
 import os
 import re
 import subprocess
@@ -16,9 +17,14 @@ from agentctl.repos import red_repo_conf, slug
 def _slug_of(real: str, repo: Optional[str]) -> Optional[str]:
     """The GitHub slug of `repo` (real: its realpath, the memo's key beside it as given; None: unknown -- no remote, a path that is gone). A repo's remote does not change
     under a process, so the answer, an unknown one included, is kept for its life."""
+    return _slug_or_none(repo) if repo else None
+
+
+def _slug_or_none(repo: str) -> Optional[str]:
+    """The GitHub slug of `repo`; None when it has no remote or its path is gone: nothing registered."""
     try:
-        return slug(repo) if repo else None
-    except (SystemExit, Exception):  # no remote, a path that is gone: nothing registered
+        return slug(repo)
+    except (SystemExit, Exception):
         return None
 
 
@@ -120,11 +126,21 @@ CODE_FILES = (".scala", ".sbt")
 def droppable_stale(repo: str, rule: Dict[str, Any], commit: str, onto: str) -> bool:
     """Whether a file the rule's `stale_paths` name (exactly what the movies stamps digest: red-repos.json) changed in code
     between commit's fork from onto and onto: the commit's digests are for a base that is gone."""
-    fork = git(repo, "merge-base", commit, onto, check=False).stdout.strip()
-    if not fork or fork == onto:
+    fork = _own_fork(git(repo, "merge-base", commit, onto, check=False).stdout.strip(), onto)
+    if fork is None:
         return False
+    return _digest_moved_since(repo, rule, fork, onto)
+
+
+def _own_fork(fork: str, onto: str) -> Optional[str]:
+    """The fork point when the commit forked from before onto, else None (no fork found, or onto is the fork)."""
+    return fork if fork and fork != onto else None
+
+
+def _digest_moved_since(repo: str, rule: Dict[str, Any], fork: str, onto: str) -> bool:
+    """Whether a file the rule's `stale_paths` name changed fork..onto in a way that moves a digest."""
     changes = git(repo, "diff", "--name-status", "--no-renames", fork, onto, check=False).stdout
-    return any(digest_moved(repo, fork, onto, status, file) for status, file in stale_changes(changes, rule["stale_paths"]))
+    return any(itertools.starmap(functools.partial(digest_moved, repo, fork, onto), stale_changes(changes, rule["stale_paths"])))
 
 
 def stale_changes(name_status: str, stale_paths: List[str]) -> List[Tuple[str, str]]:
@@ -325,17 +341,52 @@ def block_cut(text: str, block: List[str]) -> Optional[Tuple[List[str], List[str
     return lines[:begin], lines[begin:end + 1], lines[end + 1:]
 
 
-def block_merge(base: str, ours: str, theirs: str, block: List[str]) -> Optional[str]:
-    """The file merged three-way outside its generated block, ours' block in place (for the regen command to
-    rewrite), or None when a side has no whole block or the hand-written lines conflict."""
+BlockCut = Tuple[List[str], List[str], List[str]]  # (the lines before a block, the block's lines, the lines after)
+
+
+def _block_cuts(base: str, ours: str, theirs: str, block: List[str]) -> Optional[Tuple[BlockCut, BlockCut, BlockCut]]:
+    """The base's, ours' and theirs' cuts around the block; None when a side has no whole block."""
     base_cut, ours_cut, theirs_cut = (block_cut(x, block) for x in (base, ours, theirs))
     if base_cut is None or ours_cut is None or theirs_cut is None:
         return None
+    return base_cut, ours_cut, theirs_cut
+
+
+def _block_kept(r: "subprocess.CompletedProcess[str]") -> bool:
+    """Whether the three-way merge of the hand-written lines was clean and kept the stand-in for the block once."""
+    return r.returncode == 0 and r.stdout.count(BLOCK_HELD) == 1
+
+
+def _merged_outside(cuts: Tuple[BlockCut, BlockCut, BlockCut]) -> Optional[str]:
+    """The three cuts merged three-way with the block left out, ours' block put back; None when the lines conflict."""
+    base_cut, ours_cut, theirs_cut = cuts
     b, o, t = ("".join(c[0]) + BLOCK_HELD + "".join(c[2]) for c in (base_cut, ours_cut, theirs_cut))
     r = merge_file(o, b, t)
-    if r.returncode != 0 or r.stdout.count(BLOCK_HELD) != 1:
+    if not _block_kept(r):
         return None
     return r.stdout.replace(BLOCK_HELD, "".join(ours_cut[1]))
+
+
+def block_merge(base: str, ours: str, theirs: str, block: List[str]) -> Optional[str]:
+    """The file merged three-way outside its generated block, ours' block in place (for the regen command to
+    rewrite), or None when a side has no whole block or the hand-written lines conflict."""
+    cuts = _block_cuts(base, ours, theirs, block)
+    return None if cuts is None else _merged_outside(cuts)
+
+
+def _moved_names(wt: str, a: str, b: str) -> set[str]:
+    """The files that differ between commits a and b."""
+    return set(git(wt, "diff", "--name-only", "--no-renames", a, b, check=False).stdout.split())
+
+
+def _owed_here(wt: str, files: set[str]) -> list[str]:
+    """The files among `files` that are regenerated-only and whose command runs on this host, sorted."""
+    return sorted(filter(functools.partial(_owed_here_one, wt), files))
+
+
+def _owed_here_one(wt: str, f: str) -> bool:
+    """Whether file f is regenerated-only and its command runs on this host."""
+    return regenerated_here(generated_entry(wt, f))
 
 
 def regen_owed(wt: str, base: str, moved: str, head: Optional[str]) -> List[str]:
@@ -345,9 +396,7 @@ def regen_owed(wt: str, base: str, moved: str, head: Optional[str]) -> List[str]
     whose command runs here (regen_runs: a derived file's on every role)."""
     if not head:
         return []
-    names = [set(git(wt, "diff", "--name-only", "--no-renames", a, b, check=False).stdout.split())
-             for a, b in ((base, moved), (moved, head))]
-    return sorted(f for f in names[0] & names[1] if regenerated_here(generated_entry(wt, f)))
+    return _owed_here(wt, _moved_names(wt, base, moved) & _moved_names(wt, moved, head))
 
 
 def tracked(wt: str, globs: Sequence[str]) -> list[str]:
@@ -359,29 +408,54 @@ def _matching_globs(paths: list[str], globs: Sequence[str]) -> list[str]:
     return [p for p in paths if any(fnmatch.fnmatch(p, g) for g in globs)]
 
 
+def _regen_registry(wt: str) -> list[dict[str, Any]]:
+    """The registry entries regenerated here (a snapshot, a derived file)."""
+    return _regenerated(generated_registry(wt))
+
+
+def _regenerated(entries: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """The entries among `entries` that are regenerated-only and run on this host."""
+    return list(filter(regenerated_here, entries))
+
+
+def _is_snapshot(wt: str, f: str, reg: list[dict[str, Any]]) -> bool:
+    """Whether file f is generated by one of the registry entries `reg`."""
+    return _entry_in(reg, generated_entry(wt, f))
+
+
+def _entry_in(reg: list[dict[str, Any]], entry: Optional[dict[str, Any]]) -> bool:
+    """Whether `entry` is one of the registry entries `reg` (the very one, not an equal)."""
+    return any(entry is g for g in reg)
+
+
+def _staged_only(stages: dict[str, dict[int, str] | None]) -> dict[str, dict[int, str]]:
+    """The files that have stages (both sides changed them), with theirs."""
+    return {f: got for f, got in stages.items() if got}
+
+
 def snapshots_both_changed(wt: str, commit: str, before: str) -> dict[str, dict[int, str]]:
     """{file: {1: base, 2: ours, 3: theirs}} of the SNAPSHOTS (`merge: regen`) commit changes which the tree had changed
     too since commit's parent (before: the tree's HEAD before the pick) -- git merged them cleanly, and a snapshot is
     regenerated all the same (SNAPSHOTS ARE REGENERATED, NEVER MERGED)."""
-    reg = [g for g in generated_registry(wt) if regenerated_here(g)]
+    reg = _regen_registry(wt)
     if not reg:
         return {}
     mine = git(wt, "diff-tree", "--no-commit-id", "--name-only", "-r", commit, check=False).stdout.split()
-    out = {}
-    for f in mine:
-        if not any(generated_entry(wt, f) is g for g in reg):
-            continue
-        stages = both_sides_stages(wt, commit, before, f)
-        if stages:
-            out[f] = stages
-    return out
+    return _staged_only({f: both_sides_stages(wt, commit, before, f) for f in mine if _is_snapshot(wt, f, reg)})
+
+
+def _stage_reads(wt: Any, commit: str, before: str, f: str) -> dict[int, Any]:
+    """`git show` of file f at the commit's parent (1), the tree before the pick (2) and the commit (3)."""
+    return {n: git(wt, "show", f"{ref}:{f}", check=False) for n, ref in ((1, f"{commit}^"), (2, before), (3, commit))}
+
+
+def _whole_stages(got: dict[int, Any]) -> dict[int, str] | None:
+    """The stages' texts; None when one was added or deleted on a side: git's pick decided it."""
+    return None if any(r.returncode != 0 for r in got.values()) else {n: r.stdout for n, r in got.items()}
 
 
 def both_sides_stages(wt: Any, commit: str, before: str, f: str) -> dict[int, str] | None:
     """{1: base, 2: ours, 3: theirs} of file f when both sides changed it, else None."""
     if git(wt, "diff", "--quiet", f"{commit}^", before, "--", f, check=False).returncode == 0:
         return None  # only this side changed it: its own regenerated snapshot stands
-    got = {n: git(wt, "show", f"{ref}:{f}", check=False) for n, ref in ((1, f"{commit}^"), (2, before), (3, commit))}
-    if any(r.returncode != 0 for r in got.values()):
-        return None  # added or deleted on a side: git's pick decided it
-    return {n: r.stdout for n, r in got.items()}
+    return _whole_stages(_stage_reads(wt, commit, before, f))

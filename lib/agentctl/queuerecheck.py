@@ -9,12 +9,11 @@ from agentctl.procrunner import process_runner
 from agentctl.ports import QueueEntry
 from agentctl.core import print_error, git
 from agentctl.repos import batching, precheck_hook
-from agentctl.buildview import BUILD_VIEW_PATHS
-from agentctl.queue import SELECTION_PATHS, forces_full_recheck, hook_query, named_reader, range_paths
+from agentctl.queue import forces_full_recheck, hook_query, named_reader, range_paths
 from agentctl.generated import without_generated
 from agentctl.queueknobs import knob_queue
 from agentctl.textfiles import read_text
-from agentctl.buildreach import build_file_reason
+from agentctl.buildreach import build_file_reason, forced_reason
 
 
 def _both_touch(tree: Any, landed_paths: Any, change_paths: Any) -> str | None:
@@ -43,12 +42,6 @@ def _forcing_paths(landed_paths: list[str]) -> list[str]:
     return sorted(p for p in landed_paths if forces_full_recheck(p))
 
 
-def _forced_reason(build: list[str]) -> str | None:
-    """`they change <file>` for the first forcing path that is no selection nor build view path, else None."""
-    other = [p for p in build if p not in SELECTION_PATHS and not BUILD_VIEW_PATHS.match(p)]
-    return f"they change {other[0]}" if other else None
-
-
 def _build_reason_if(tree: str, tip: str, full_tip: str | None, change_paths: list[str], build: list[str]) -> str | None:
     """Why the forcing build files force a full recheck, when there are any; else None."""
     return build_file_reason(tree, tip, full_tip, change_paths, build) if build else None
@@ -73,7 +66,7 @@ def recheck_reason(tree: str, base: str, moved: str, tip: str, change_paths: lis
     n = len(git(tree, "rev-list", f"{base}..{moved}", check=False).stdout.split())
     landed_paths = range_paths(tree, base, moved)
     build = _forcing_paths(landed_paths)
-    return n, _forced_reason(build) or _after_forced(tree, base, moved, tip, landed_paths, change_paths, full_tip, build)
+    return n, forced_reason(build) or _after_forced(tree, base, moved, tip, landed_paths, change_paths, full_tip, build)
 
 
 # MINIMAL RECHECKS (the owner, 2026-11-20: "batch those as well ... so that rechecks are kept to a minimum"; that
