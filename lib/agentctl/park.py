@@ -60,7 +60,17 @@ def landed_commit_why(repo: str, commit: str) -> str | None:
 
 def landed_release_why(u: dict[str, Any], repo: str, store: ItemStore) -> str | None:
     """Why an `until landed` condition u is met now (its change landed, or its commit is on main), else None."""
-    return (u.get("change") and landed_change_why(store, u["change"])) or (u.get("commit") and landed_commit_why(repo, u["commit"])) or None
+    return _via_change(u, store) or _via_commit(u, repo)
+
+
+def _via_change(u: dict[str, Any], store: ItemStore) -> str | None:
+    """Why the change an `until landed` condition names has landed, else None (none named: None)."""
+    return landed_change_why(store, u["change"]) if u.get("change") else None
+
+
+def _via_commit(u: dict[str, Any], repo: str) -> str | None:
+    """Why the commit an `until landed` condition names is on main, else None (none named: None)."""
+    return landed_commit_why(repo, u["commit"]) if u.get("commit") else None
 
 
 def park_release_why(m: dict[str, Any], repo: str, store: ItemStore, t: float) -> str | None:
@@ -93,24 +103,37 @@ def orphans_without(records: dict[str, Any] | None, realpath: str) -> tuple[dict
     return keep, len(keep) != len(st)
 
 
-def release_parked(wt: str, m: dict[str, Any], repo: str, store: ItemStore, t: float, dry_run: bool, *,
-                   inbox: InboxSink) -> str | None:
-    """The line saying parked mark m is released -- its worktree gone, or its condition met -- else None. Unless dry_run
-    the mark is released, its orphan records dropped and the inbox told."""
-    name = os.path.basename(wt)
-    if not os.path.isdir(wt):
-        if not dry_run:
-            m.update(state="released", why="its worktree is gone", decided=iso_at(t))
-        return f"parked {name}: released (its worktree is gone)"
-    why = park_release_why(m, m.get("repo") or repo, store, t)
-    if not why:
-        return None
+def _release_gone(wt: str, m: dict[str, Any], t: float, dry_run: bool) -> str:
+    """The line saying the mark of a worktree that is gone is released (unless dry_run the mark is released too)."""
+    if not dry_run:
+        m.update(state="released", why="its worktree is gone", decided=iso_at(t))
+    return f"parked {os.path.basename(wt)}: released (its worktree is gone)"
+
+
+def _release_met(wt: str, m: dict[str, Any], why: str, t: float, dry_run: bool, inbox: InboxSink) -> str:
+    """The line saying mark m is released as its condition is met (unless dry_run the mark is released, its orphan records
+    dropped and the inbox told)."""
     if not dry_run:
         m.update(state="released", why=why, decided=iso_at(t))
         drop_orphan_records(wt)
         inbox.write("maintain", f"UNPARKED {tilde(wt)}: {why}; the orphan rules apply again "
                                 f"(parked: {m['reason']})", [], [], 0, cwd=wt)
-    return f"parked {name}: released ({why}); the orphan rules apply again"
+    return f"parked {os.path.basename(wt)}: released ({why}); the orphan rules apply again"
+
+
+def _release_if_met(wt: str, m: dict[str, Any], repo: str, store: ItemStore, t: float, dry_run: bool, inbox: InboxSink) -> str | None:
+    """The line saying mark m is released as its condition is met, else None."""
+    why = park_release_why(m, m.get("repo") or repo, store, t)
+    return _release_met(wt, m, why, t, dry_run, inbox) if why else None
+
+
+def release_parked(wt: str, m: dict[str, Any], repo: str, store: ItemStore, t: float, dry_run: bool, *,
+                   inbox: InboxSink) -> str | None:
+    """The line saying parked mark m is released -- its worktree gone, or its condition met -- else None. Unless dry_run
+    the mark is released, its orphan records dropped and the inbox told."""
+    if not os.path.isdir(wt):
+        return _release_gone(wt, m, t, dry_run)
+    return _release_if_met(wt, m, repo, store, t, dry_run, inbox)
 
 
 def park_digest(old: list[tuple[str, dict[str, Any]]], t: float, dry_run: bool, *, inbox: InboxSink) -> str | None:
@@ -140,28 +163,39 @@ def stamp_digested(old: list[tuple[str, dict[str, Any]]], t: float) -> None:
 
 def parked_long(m: dict[str, Any], t: float) -> bool:
     """Whether mark m has stood PARK_DIGEST_DAYS (the weekly digest names it)."""
-    return bool(t - float(m.get("at") or t) >= knob_park_digest_days() * 86400)
+    return aged(m, t, knob_park_digest_days())
+
+
+def aged(m: dict[str, Any], t: float, days: float) -> bool:
+    """Whether mark m has stood `days` days at t."""
+    return bool(t - float(m.get("at") or t) >= days * 86400)
+
+
+def _parked_sorted(marks: dict[str, dict[str, Any]]) -> list[tuple[str, dict[str, Any]]]:
+    """The parked marks (state parked), by worktree."""
+    return [(wt, m) for wt, m in sorted(marks.items()) if m.get("state") == "parked"]
+
+
+def _owes_write(did: list[str], dry_run: bool) -> bool:
+    """Whether a pass wrote marks: some line says a mark was released or a digest stamped, and it is no dry run."""
+    return bool(did) and not dry_run
 
 
 def park_duty(repo: str, store: ItemStore, dry_run: bool, t: float, *, inbox: InboxSink) -> list[str]:
     """One maintain pass over the parks: a met condition releases its mark; the weekly digest of the old ones."""
     marks = parked_marks()
-    did: list[str] = []
-    old: list[tuple[str, dict[str, Any]]] = []
-    for wt, m in sorted(marks.items()):
-        if m.get("state") != "parked":
-            continue
-        line = release_parked(wt, m, repo, store, t, dry_run, inbox=inbox)
-        if line:
-            did.append(line)
-        elif parked_long(m, t):
-            old.append((wt, m))
+    marks_lines = [(wt, m, release_parked(wt, m, repo, store, t, dry_run, inbox=inbox)) for wt, m in _parked_sorted(marks)]
+    old = _old_parks(marks_lines, t, knob_park_digest_days())
     digest = park_digest(old, t, dry_run, inbox=inbox)
-    if digest:
-        did.append(digest)
-    if did and not dry_run:  # every line is a mark released or a digest stamped
+    did = [line for _wt, _m, line in marks_lines if line] + ([digest] if digest else [])
+    if _owes_write(did, dry_run):  # every line is a mark released or a digest stamped
         write_json(parked_path(), marks)
     return did
+
+
+def _old_parks(marks_lines: list[tuple[str, dict[str, Any], str | None]], t: float, days: float) -> list[tuple[str, dict[str, Any]]]:
+    """The marks no line released that have stood `days` days."""
+    return [(wt, m) for wt, m, line in marks_lines if not line and aged(m, t, days)]
 
 
 def parked_lines() -> list[str]:
@@ -189,20 +223,32 @@ def commit_named(repo: str | None, x: str) -> str | None:
     return r.stdout.strip() if r.returncode == 0 else None
 
 
-def resolve_blocker(x: str, repo: str | None, store: ItemStore) -> dict[str, str | None]:
-    """{change, commit} of `--until-landed x`: a change id (whole or a unique part; its head the commit), else a commit
-    of repo. Raises ValueError."""
-    its = matching_changes(x, store)
-    if len(its) == 1:
-        return {"change": its[0]["id"], "commit": (its[0].get("data") or {}).get("head")}
+def _named_change(its: list[Item], x: str) -> dict[str, str | None] | None:
+    """The blocker of the one change item that matches `x`, None when no item matches. Raises ValueError for several."""
     if len(its) > 1:
         raise ValueError(f"--until-landed {x}: {len(its)} change ids match it")
-    commit = commit_named(repo, x)
+    return {"change": its[0]["id"], "commit": (its[0].get("data") or {}).get("head")} if its else None
+
+
+def _blocker_of(commit: str | None, x: str) -> dict[str, str | None]:
+    """The blocker `x` names once no change item matched: the commit, else a change id the store does not hold (yet).
+    Raises ValueError."""
     if commit:
         return {"change": None, "commit": commit}
     if re.fullmatch(r"\d{8}-\d{6}-[\w.-]+", x):  # a change id the store does not hold (yet): named, read each pass
         return {"change": x, "commit": None}
     raise ValueError(f"--until-landed {x}: no change id and no commit of that name")
+
+
+def _commit_blocker(repo: str | None, x: str) -> dict[str, str | None]:
+    """The blocker `x` names when it is no change item: a commit of repo, or a change id not in the store. Raises ValueError."""
+    return _blocker_of(commit_named(repo, x), x)
+
+
+def resolve_blocker(x: str, repo: str | None, store: ItemStore) -> dict[str, str | None]:
+    """{change, commit} of `--until-landed x`: a change id (whole or a unique part; its head the commit), else a commit
+    of repo. Raises ValueError."""
+    return _named_change(matching_changes(x, store), x) or _commit_blocker(repo, x)
 
 
 def park_target(path: str) -> tuple[str | None, str | None]:
@@ -223,47 +269,79 @@ def repo_of_common_dir(common: str) -> str:
     return os.path.dirname(common) if common.endswith("/.git") else common
 
 
+def _landed_until(a: argparse.Namespace, repo: str | None, store: ItemStore) -> dict[str, Any] | None:
+    """The `until landed` condition of the park command; None (said) when it does not resolve."""
+    try:
+        return {"kind": "landed", **resolve_blocker(a.until_landed, repo, store)}
+    except ValueError as e:
+        print(f"park: {e}")
+        return None
+
+
+def _date_until(a: argparse.Namespace) -> dict[str, Any] | None:
+    """The `until date` condition of the park command; None (said) when it does not parse."""
+    try:
+        when = dt.datetime.fromisoformat(a.until.replace("Z", "+00:00"))
+    except ValueError:
+        print(f"park: --until {a.until}: not a date (YYYY-MM-DD or an ISO-8601 time)")
+        return None
+    return {"kind": "date", "at": a.until, "epoch": when.timestamp()}
+
+
+def _date_or_owner(a: argparse.Namespace) -> dict[str, Any] | None:
+    """The `until` of a park command with no blocker: a date, else the owner's decision."""
+    return _date_until(a) if a.until else {"kind": "owner"}
+
+
 def _park_until(a: argparse.Namespace, repo: str | None, store: ItemStore) -> dict[str, Any] | None:
     """The mark's `until` for the park command's one condition; None (said) when it does not resolve or parse."""
-    if a.until_landed:
-        try:
-            return {"kind": "landed", **resolve_blocker(a.until_landed, repo, store)}
-        except ValueError as e:
-            print(f"park: {e}")
-            return None
-    if a.until:
-        try:
-            when = dt.datetime.fromisoformat(a.until.replace("Z", "+00:00"))
-        except ValueError:
-            print(f"park: --until {a.until}: not a date (YYYY-MM-DD or an ISO-8601 time)")
-            return None
-        return {"kind": "date", "at": a.until, "epoch": when.timestamp()}
-    return {"kind": "owner"}
+    return _landed_until(a, repo, store) if a.until_landed else _date_or_owner(a)
 
 
-def cmd_park(a: argparse.Namespace, store: ItemStore) -> int:
-    marks = parked_marks()
-    if not a.worktree:
-        for line in parked_lines():
-            print(line)
-        return 0
-    wt, repo = park_target(a.worktree)
-    if not wt:
-        print(f"park: {a.worktree} is no git worktree")
-        return 2
+USAGE = ('usage: agentctl park <worktree> --reason "<why>" (--until-landed <change id|commit> | --until <date> | '
+         "--owner-decision)")
+
+
+def _usage_wrong(a: argparse.Namespace) -> bool:
+    """Whether the park command lacks a reason or names not exactly one condition."""
     conds = [c for c in (a.until_landed, a.until, a.owner_decision or None) if c]
-    if not a.reason or len(conds) != 1:
-        print('usage: agentctl park <worktree> --reason "<why>" (--until-landed <change id|commit> | --until <date> | '
-              "--owner-decision)")
-        return 2
-    until = _park_until(a, repo, store)
-    if until is None:
-        return 2
+    return not a.reason or len(conds) != 1
+
+
+def _write_park(a: argparse.Namespace, store: ItemStore, wt: str, repo: str | None, until: dict[str, Any]) -> int:
+    """Writes the park mark of worktree wt and says so."""
+    marks = parked_marks()
     now = store.clock()
     marks[wt] = {"reason": a.reason, "until": until, "at": now, "parked": iso_at(now), "state": "parked", "repo": repo}
     write_json(parked_path(), marks)
     print(f"PARKED {tilde(wt)} {park_until_text(marks[wt])}: {a.reason} -- no orphan escalation")
     return 0
+
+
+def _park_conditioned(a: argparse.Namespace, store: ItemStore, wt: str, repo: str | None) -> int:
+    """Parks worktree wt once its one condition resolves; 2 (said) when it does not."""
+    until = _park_until(a, repo, store)
+    return 2 if until is None else _write_park(a, store, wt, repo, until)
+
+
+def _park_worktree(a: argparse.Namespace, store: ItemStore) -> int:
+    """Parks the target worktree; 2 (said) when it is no worktree, the usage is wrong or the condition does not resolve."""
+    wt, repo = park_target(a.worktree)
+    if not wt:
+        print(f"park: {a.worktree} is no git worktree")
+        return 2
+    if _usage_wrong(a):
+        print(USAGE)
+        return 2
+    return _park_conditioned(a, store, wt, repo)
+
+
+def cmd_park(a: argparse.Namespace, store: ItemStore) -> int:
+    if not a.worktree:
+        for line in parked_lines():
+            print(line)
+        return 0
+    return _park_worktree(a, store)
 
 
 def cmd_unpark(a: argparse.Namespace, store: ItemStore) -> int:

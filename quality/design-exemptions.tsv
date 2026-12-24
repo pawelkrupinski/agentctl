@@ -321,12 +321,8 @@ mixed	lib/agentctl/prepushcheck.py:cmd_prepush	2026-12-23	IO loop, no pure core:
 mixed	lib/agentctl/prepushcheck.py:check_range	2026-12-23	read, guard, effect chain: reads a pushed range's changed files and prints its outside, empty-commit and revert problems from git	3
 mixed	lib/agentctl/paths.py:scratch	2026-12-23	read, guard, effect chain: makes the session's scratch directory from the knob or the state root, reusing a session's existing one by glob and uid	4
 mixed	lib/agentctl/paths.py:recovery_dir	2026-12-23	leaf: answers the recovery registry's directory from the knob, the reds-dir knob or the state root, or a path in it	3
-mixed	lib/agentctl/park.py:resolve_blocker	2026-12-23	read, guard, effect chain: resolves --until-landed as a change id, whole or unique part, else a commit named, answering the change and commit	5
-mixed	lib/agentctl/park.py:release_parked	2026-12-23	read, guard, effect chain: releases a parked mark whose worktree is gone or condition met, dropping orphan records and writing an inbox line unless dry run	5
-mixed	lib/agentctl/park.py:park_duty	2026-12-23	IO loop, no pure core: walks the parked marks releasing each whose condition is met and writes the weekly digest of the old ones	6
-mixed	lib/agentctl/park.py:landed_release_why	2026-12-23	leaf: answers why an until-landed condition is met, from the change having landed or its commit being on main, else None	4
-mixed	lib/agentctl/park.py:cmd_park	2026-12-23	command entry: lists or sets the park mark for the target worktree, resolving its until condition and writing the marks file	8
-mixed	lib/agentctl/park.py:_park_until	2026-12-23	read, guard, effect chain: resolves the park command's one condition, a time or a blocker, and prints and answers None when it does not parse	5
+mixed	lib/agentctl/park.py:park_duty	2026-12-23	IO loop, no pure core: walks the parked marks releasing each whose condition is met and writes the weekly digest of the old ones	4
+mixed	lib/agentctl/park.py:cmd_park	2026-12-23	command entry: lists or sets the park mark for the target worktree, resolving its until condition and writing the marks file	3
 mixed	lib/agentctl/ownerwrapper.py:OwnerWrapper._step	2026-12-23	read, guard, effect chain: one wrapper pass: leases due, wind-down stop reason, between-turns start, the watch and the beat, answering the stop reason or None	6
 mixed	lib/agentctl/ownerwrapper.py:OwnerWrapper._loop	2026-12-23	IO loop, no pure core: repeats the wrapper pass with the injected sleep until one stops the owner and returns its reason	5
 mixed	lib/agentctl/ownerwrapper.py:OwnerWrapper._beat	2026-12-23	read, guard, effect chain: judges the turn's progress and renews the owner's lease and its reds' leases, answering go on or the stop reason	5
