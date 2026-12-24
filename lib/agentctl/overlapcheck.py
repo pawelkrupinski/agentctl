@@ -63,20 +63,42 @@ def merge_tree_conflicts(returncode: int, stdout: str) -> Optional[list[str]]:
 # verification); else (4) the younger waits and its author is told, the hunks and the fix named (conflict_hunks).
 # AGENTCTL.md THE BATCH TIERS; waiting.py SNAPSHOTS ARE REGENERATED, NEVER MERGED and A SOURCE CONFLICT IS RESOLVED IN
 # THE BATCH.
+def _show_all(repo: str, refs: list[str], f: str) -> list[Any]:
+    """`git show` of file f at each of refs."""
+    return [git(repo, "show", f"{x}:{f}", check=False) for x in refs]
+
+
+def _head_blobs(repo: str, older: QueueEntry, younger: QueueEntry, merge_base: str, f: str) -> list[Any]:
+    """File f at the heads' merge base, the older head and the younger head; none when there is no merge base."""
+    return _show_all(repo, [merge_base, older["head"], younger["head"]], f) if merge_base else []
+
+
+def _all_read(blobs: list[Any]) -> bool:
+    """Whether some blobs were asked for and every one was read."""
+    return bool(blobs) and all(r.returncode == 0 for r in blobs)
+
+
+def _blobs_resolve(blobs: list[Any]) -> bool:
+    """Whether every blob was read and the conflicting hunks are additions on both sides (waiting.py hunks_resolve)."""
+    return _all_read(blobs) and _additions_only(blobs)
+
+
+def _additions_only(blobs: list[Any]) -> bool:
+    """Whether the blobs' conflicting hunks are additions on both sides (waiting.py hunks_resolve)."""
+    return hunks_resolve(*(r.stdout for r in blobs)) is not None
+
+
+def _assembly_resolves(repo: str, older: QueueEntry, younger: QueueEntry, merge_base: str, f: str) -> bool:
+    """Whether the batch's assembly resolves file f: UNION_SAFE prose, or source whose conflicting hunks are additions on both sides."""
+    return union_safe(f) or _blobs_resolve(_head_blobs(repo, older, younger, merge_base, f))
+
+
 def pair_resolvable(repo: str, older: QueueEntry, younger: QueueEntry, files: list[str]) -> list[str]:
     """The files of `files` (where the two changes' heads conflict) that the backlog batch's assembly resolves
     (THE BATCH TIERS): UNION_SAFE prose, and source whose conflicting hunks are additions on both sides
     (waiting.py hunks_resolve, over the heads' merge base)."""
     mb = git(repo, "merge-base", older["head"], younger["head"], check=False).stdout.strip()
-    out = []
-    for f in files:
-        if union_safe(f):
-            out.append(f)
-            continue
-        got = [git(repo, "show", f"{x}:{f}", check=False) for x in (mb, older["head"], younger["head"])] if mb else []
-        if got and all(r.returncode == 0 for r in got) and hunks_resolve(*(r.stdout for r in got)) is not None:
-            out.append(f)
-    return out
+    return [f for f in files if _assembly_resolves(repo, older, younger, mb, f)]
 
 
 def overlap_key(e: QueueEntry):
@@ -128,6 +150,16 @@ def conflicting_among(generated: list[dict[str, Any]], droppable: list[dict[str,
     return kept or None
 
 
+def _no_conflict_to_read(shared: list[str], both: list[str], strict: bool) -> bool:
+    """Whether nothing holds the younger and no generated file of a strict change is shared: no textual conflict to read."""
+    return not shared and not (strict and both)
+
+
+def _holding(both: list[str], shared: list[str], conflict: list[str] | None, strict: bool) -> list[str]:
+    """The files that hold the younger: `shared`, and for a strict change every shared file in a conflict too."""
+    return [p for p in both if p in shared or p in (conflict or [])] if strict else shared
+
+
 def held_and_conflicting(repo: str, older: dict[str, Any], younger: dict[str, Any],
                          strict: bool) -> tuple[list[str], Optional[list[str]]]:
     """(the files that hold the younger, the files of a textual conflict or None): held_files, and for a strict change
@@ -135,10 +167,32 @@ def held_and_conflicting(repo: str, older: dict[str, Any], younger: dict[str, An
     that cannot merge or regenerate for it are a voided check, declared order-sensitive or not."""
     both = shared_paths(repo, older, younger)
     shared = held_files(repo, both, strict)
-    if not shared and not (strict and both):
+    if _no_conflict_to_read(shared, both, strict):
         return shared, None
     conflict = conflicting(repo, pair_conflict(repo, older, younger), strict)
-    return ([p for p in both if p in shared or p in (conflict or [])] if strict else shared), conflict
+    return _holding(both, shared, conflict, strict), conflict
+
+
+def _resolvable_of(repo: str, older: QueueEntry, younger: QueueEntry, conflict: list[str] | None, strict: bool) -> list[str]:
+    """The conflicting files the batch resolves; none for a strict change or without a conflict."""
+    return pair_resolvable(repo, older, younger, conflict or []) if _may_resolve(conflict, strict) else []
+
+
+def _may_resolve(conflict: list[str] | None, strict: bool) -> bool:
+    """Whether the batch could resolve a conflict: some file conflicts and the change is not strict."""
+    return bool(conflict) and not strict
+
+
+def _unresolved(conflict: list[str] | None, resolvable: list[str]) -> list[str] | None:
+    """The conflicting files the batch does not resolve, or None."""
+    return [f for f in conflict or [] if f not in resolvable] or None
+
+
+def _overlap_entry(repo: str, older: QueueEntry, younger: QueueEntry, strict: bool) -> tuple[list[str], list[str] | None, list[str]]:
+    """(shared files, the conflicts the batch does not resolve or None, the ones it resolves) of one pair of heads."""
+    shared, conflict = held_and_conflicting(repo, older, younger, strict)
+    resolvable = _resolvable_of(repo, older, younger, conflict, strict)
+    return shared, _unresolved(conflict, resolvable), resolvable
 
 
 def overlap_of(repo: str, older: QueueEntry, younger: QueueEntry, known: dict[Any, Any], strict: bool = False):
@@ -148,10 +202,7 @@ def overlap_of(repo: str, older: QueueEntry, younger: QueueEntry, known: dict[An
     then its order-sensitive generated files are shared ones, and every textual conflict but a derived file's is one."""
     key = (*overlap_key(older), *overlap_key(younger), strict)
     if key not in known:
-        shared, conflict = held_and_conflicting(repo, older, younger, strict)
-        resolvable = [] if strict or not conflict else pair_resolvable(repo, older, younger, conflict)
-        conflict = [f for f in conflict or [] if f not in resolvable] or None
-        known[key] = (shared, conflict, resolvable)
+        known[key] = _overlap_entry(repo, older, younger, strict)
     return known[key]
 
 
@@ -176,21 +227,48 @@ def ordered_among(generated: list[dict[str, Any]], paths: list[str]) -> list[str
     return [f for f in paths if order_sensitive(registered_entry(generated, f))]
 
 
+def _generated_free(repo: str, files: list[str] | None) -> list[str] | None:
+    """The conflicting files without the generated ones (regenerated in its rebase), when there are any."""
+    return without_generated(repo, files) if files else files
+
+
+def _own_conflict(repo: str, main: str, e: QueueEntry, files: list[str] | None) -> list[str] | None:
+    """The files its own commits conflict in on main, judged again as its rebase picks them, when the heads conflict.
+    The heads' merge sees commits main carries under other shas (a stacked change's landed parent): conflicts.py A CHANGE
+    RE-APPLIED ONTO MAIN IS JUDGED BY ITS OWN COMMITS."""
+    return own_commits_conflict(repo, main, e.get("commits") or []) if files else files
+
+
+def _main_files(repo: str, main: str, e: QueueEntry) -> list[str] | None:
+    """The files change e conflicts in with main, none when it applies."""
+    return _own_conflict(repo, main, e, _generated_free(repo, pair_conflict(repo, {"id": "main", "head": main}, e)))
+
+
+def _main_files_known(repo: str, main: str, e: QueueEntry, known: dict[Any, Any]) -> list[str] | None:
+    """_main_files, asked once per main and head."""
+    key = ("main", main, e["id"], e.get("head"))
+    if key not in known:
+        known[key] = _main_files(repo, main, e)
+    return known[key]
+
+
+def _applies_on(main: str, e: QueueEntry) -> bool:
+    """Whether main is unknown, is the change's base, or the change has no head: nothing to judge."""
+    return not main or main == e.get("base") or not e.get("head")
+
+
+def _main_and(main: str, files: list[str] | None) -> tuple[str, list[str]] | None:
+    """(main, files) when files conflict, else None."""
+    return (main, files) if files else None
+
+
 def main_conflict(repo: str, e: QueueEntry, known: dict[Any, Any]):
     """(main, the files) when queued change e no longer applies on the current main (main moved since its base and
     they conflict: git merge-tree), else None; asked once per main and head (known: Caches.overlap_known)."""
     main = git(repo, "rev-parse", f"{remote()}/main", check=False).stdout.strip()
-    if not main or main == e.get("base") or not e.get("head"):
+    if _applies_on(main, e):
         return None
-    key = ("main", main, e["id"], e.get("head"))
-    if key not in known:
-        files = pair_conflict(repo, {"id": "main", "head": main}, e)
-        files = without_generated(repo, files) if files else files  # regenerated in its rebase
-        # the heads' merge sees commits main carries under other shas (a stacked change's landed parent): judged again
-        # as its rebase picks it (conflicts.py A CHANGE RE-APPLIED ONTO MAIN IS JUDGED BY ITS OWN COMMITS)
-        known[key] = own_commits_conflict(repo, main, e.get("commits") or []) if files else files
-    files = known[key]
-    return (main, files) if files else None
+    return _main_and(main, _main_files_known(repo, main, e, known))
 
 
 def overlap_candidate(o: QueueEntry, e: QueueEntry, stacks: dict[str, QueueEntry]):
@@ -228,15 +306,16 @@ class OverlapScan:
 
     def run(self, entries: Any) -> Any:
         """The (older entry, shared files, conflicting files or None) the change waits for, or None."""
+        return next(filter(None, map(self.meet, self._candidates(entries))), None) or self.first
+
+    def _candidates(self, entries: Any) -> list[Any]:
+        """The older entries (and those waiting for green) that may hold the change, oldest first."""
+        return [o for o in sorted(self._with_waiting(entries), key=lambda x: x["seq"]) if overlap_candidate(o, self.e, self.stacks)]
+
+    def _with_waiting(self, entries: Any) -> list[Any]:
+        """The entries and those waiting for green."""
         ids = {x["id"] for x in entries}
-        entries = list(entries) + [w for w in ChangeRecords(self.st, self.d).waiting() if w["id"] not in ids]  # and those waiting for green
-        for o in sorted(entries, key=lambda x: x["seq"]):
-            if not overlap_candidate(o, self.e, self.stacks):
-                continue
-            found = self.meet(o)
-            if found:
-                return found
-        return self.first
+        return list(entries) + [w for w in ChangeRecords(self.st, self.d).waiting() if w["id"] not in ids]
 
     def meet(self, o: Any) -> Any:
         """The hold to return at once when entry o overlaps the change and cannot be assembled with it, else None (`first`
@@ -245,16 +324,31 @@ class OverlapScan:
         shared, conflict, resolvable = overlap_of(self.repo, theirs, self.mine, self.overlap_known,
                                                   strict=self.e.get("batch_alone") in ("regen", "resolve"))
         if not shared:
-            self.note_ordered(o, theirs)
-            return None
-        if conflict is None and (o["id"] in self.members or self.batched_together(o)):
+            return self._ordered_only(o, theirs)
+        return self._meet_shared(o, shared, conflict, resolvable)
+
+    def _ordered_only(self, o: Any, theirs: Any) -> None:
+        """Entry o shares no file with the change: only the order of its generated files may hold it."""
+        self.note_ordered(o, theirs)
+
+    def _meet_shared(self, o: Any, shared: list[str], conflict: Any, resolvable: list[str]) -> Any:
+        """The hold when entry o shares files and cannot be assembled with the change, else None."""
+        if conflict is None and self._together_with(o):
             return None  # the next batch checks them as one (its assembly resolves the `resolvable`)
-        conflict = conflict or resolvable or None  # resolved only in a batch of the two: else it cannot be assembled
-        if conflict:  # the one it cannot be assembled with is the one its author hears of
-            return o, shared, conflict
-        if o.get("status") != "waiting":  # A WAITING CHANGE HOLDS NOTHING it assembles with: they meet in the batch
-            self.first = self.first or (o, shared, conflict)
+        held = conflict or resolvable or None  # resolved only in a batch of the two: else it cannot be assembled
+        if held:  # the one it cannot be assembled with is the one its author hears of
+            return o, shared, held
+        self._note_holding(o, shared)
         return None
+
+    def _together_with(self, o: Any) -> bool:
+        """Whether entry o is a member of the batch being selected or is batched with the change."""
+        return o["id"] in self.members or self.batched_together(o)
+
+    def _note_holding(self, o: Any, shared: list[str]) -> None:
+        """Entry o merely holds the change (A WAITING CHANGE HOLDS NOTHING it assembles with: they meet in the batch)."""
+        if o.get("status") != "waiting":
+            self.first = self.first or (o, shared, None)
 
     def note_ordered(self, o: Any, theirs: Any) -> None:
         """ONLY A VOIDED CHECK HOLDS: entry o, in flight, shares only files whose order matters: they meet in the next batch."""
@@ -308,37 +402,65 @@ def conflict_text(e: Any, o: Any, conflict: Any, waits: bool, hunks: Any) -> str
                "`~/bin/agentctl land`" if o.get("branch") and e.get("worktree") else ""))
 
 
+def _item_open(it: Any) -> bool:
+    """Whether the change's item exists and is not in a terminal state."""
+    return bool(it) and not machine_state("change", it["state"]).terminal
+
+
+def _transition_told(st: Any, e: Any, it: Any, text: str) -> bool:
+    """Records the telling as an event on the item; False when the item moved meanwhile."""
+    try:
+        st.transition("change", e["id"], it["state"], it["version"],
+                      event={"text": text, "audience": {"worktree": e.get("worktree")}, "severity": "info"})
+    except StaleVersion:
+        return False
+    return True
+
+
+def _told_on_item(st: Any, e: Any, text: str) -> bool:
+    """Tells the change's item the conflict (a terminal or missing item needs no telling); False when the item moved meanwhile."""
+    it = st.item("change", e["id"])
+    return _transition_told(st, e, it, text) if _item_open(it) else True
+
+
+def _hunks_of(repo: Any, o: Any, e: Any, conflict: Any) -> list[str]:
+    """The conflicting hunks of the pair, when there is a repo to read them in."""
+    return conflict_hunks(repo, o, e, conflict) if repo else []
+
+
 def tell_conflict(st: Any, d: Any, e: Any, o: Any, conflict: Any, waits: bool, repo: Any) -> Optional[str]:
     """The change's author told of its conflict with o, once (on its item, in the entry and the log): the text, or None
     when the item moved meanwhile (the next tick tells it)."""
-    it = st.item("change", e["id"])
-    hunks = conflict_hunks(repo, o, e, conflict) if repo else []
-    text = conflict_text(e, o, conflict, waits, hunks)
-    if it and not machine_state("change", it["state"]).terminal:
-        try:
-            st.transition("change", e["id"], it["state"], it["version"],
-                          event={"text": text, "audience": {"worktree": e.get("worktree")}, "severity": "info"})
-        except StaleVersion:
-            return None
+    text = conflict_text(e, o, conflict, waits, _hunks_of(repo, o, e, conflict))
+    if not _told_on_item(st, e, text):
+        return None
     e["conflict_told"] = o["id"]
     ChangeRecords(st, d).save(e)
     wlog(d, text, st.clock())
     return text
 
 
+def _conflict_lines(st: ItemStore, d: str, e: QueueEntry, o: QueueEntry, conflict: list[str] | None, waits: bool, repo: str | None) -> list[str] | None:
+    """The line telling the conflict once (none when already told); None when the item moved meanwhile."""
+    if not conflict or e.get("conflict_told") == o["id"]:
+        return []
+    text = tell_conflict(st, d, e, o, conflict, waits, repo)
+    return None if text is None else [text]
+
+
+def _waits_lines(e: QueueEntry, o: QueueEntry, shared: list[str], said: dict[tuple[str, str], str], waits: bool) -> list[str]:
+    """The line saying the change's check waits for o, once."""
+    if not waits or said.get((e["id"], "overlap")) == o["id"]:
+        return []
+    said[(e["id"], "overlap")] = o["id"]
+    return [f"{e['id']}: its check waits for {o['id']} ({o.get('status')}): both change {shared[0]}"
+            + (f" (+{len(shared) - 1} more)" if len(shared) > 1 else "")]
+
+
 def hold_for_overlap(st: ItemStore, d: str, e: QueueEntry, o: QueueEntry, shared: list[str], conflict: list[str] | None, said: dict[tuple[str, str], str], waits: bool = True, repo: str | None = None) -> list[str]:
     """The change tick's lines for a change held behind an older one it overlaps (waits; a red fix's: not held); its
     author told once of a conflict."""
-    did = []
-    if conflict and e.get("conflict_told") != o["id"]:
-        text = tell_conflict(st, d, e, o, conflict, waits, repo)
-        if text is None:
-            return did
-        did.append(text)
-    if waits and said.get((e["id"], "overlap")) != o["id"]:
-        said[(e["id"], "overlap")] = o["id"]
-        did.append(f"{e['id']}: its check waits for {o['id']} ({o.get('status')}): both change {shared[0]}"
-                   + (f" (+{len(shared) - 1} more)" if len(shared) > 1 else ""))
-    return did
-
-
+    told = _conflict_lines(st, d, e, o, conflict, waits, repo)
+    if told is None:
+        return []
+    return told + _waits_lines(e, o, shared, said, waits)

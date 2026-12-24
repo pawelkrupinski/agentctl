@@ -355,14 +355,7 @@ mixed	lib/agentctl/owner.py:owner_spawn	2026-12-23	read, guard, effect chain: st
 mixed	lib/agentctl/owned.py:owner_records	2026-12-23	IO loop, no pure core: globs the owner record files and adds alive from whether each lock is held and its path	3
 mixed	lib/agentctl/owned.py:Owned.release	2026-12-23	read, guard, effect chain: releases the lock, restores the old signal handlers and unlinks the record unless it is kept	3
 mixed	lib/agentctl/owned.py:Owned.acquire	2026-12-23	read, guard, effect chain: tries the file lock, reads the previous record, installs signal handlers and writes its own record with pid and time	4
-mixed	lib/agentctl/overlapcheck.py:tell_conflict	2026-12-23	read, guard, effect chain: tells the change's author once of its conflict with an older change on its item, the entry and the log	4
-mixed	lib/agentctl/overlapcheck.py:pair_resolvable	2026-12-23	IO loop, no pure core: checks each conflicting file of two changes' heads in git and keeps those the backlog batch's assembly resolves	10
-mixed	lib/agentctl/overlapcheck.py:overlap_of	2026-12-23	read, guard, effect chain: answers per pair the files both change, those they conflict in and those the batch resolves, via held_and_conflicting	5
-mixed	lib/agentctl/overlapcheck.py:main_conflict	2026-12-23	read, guard, effect chain: answers the main and files when a queued change no longer applies on the current main, trying the pair and its own commits through git	5
-mixed	lib/agentctl/overlapcheck.py:hold_for_overlap	2026-12-23	read, guard, effect chain: answers the tick's lines for a change held behind an older one it overlaps, telling the conflict once and saying the wait	4
-mixed	lib/agentctl/overlapcheck.py:held_and_conflicting	2026-12-23	read, guard, effect chain: reads the shared paths and the held files and answers the files that hold the younger change and its textual conflict	4
-mixed	lib/agentctl/overlapcheck.py:OverlapScan.run	2026-12-23	IO loop, no pure core: scans the queue entries and answers the first older one the change waits for, with its shared and conflicting files	7
-mixed	lib/agentctl/overlapcheck.py:OverlapScan.meet	2026-12-23	read, guard, effect chain: answers the hold when an entry overlaps the change and cannot be assembled with it, else None, noting ordered overlaps	5
+mixed	lib/agentctl/overlapcheck.py:pair_resolvable	2026-12-23	IO loop, no pure core: checks each conflicting file of two changes' heads in git and keeps those the backlog batch's assembly resolves	3
 mixed	lib/agentctl/outsidereport.py:outside_runs	2026-12-23	read, guard, effect chain: answers the reds outside the gate from the snapshot when given, else reads them, with why they could not be listed	3
 mixed	lib/agentctl/outsideflows.py:stuck_timeout	2026-12-23	read, guard, effect chain: reads the workflow file on origin/main and its timeout bound, memoised per main sha and path in the process	4
 mixed	lib/agentctl/outsideflows.py:stuck_history	2026-12-23	read, guard, effect chain: reads the workflow's own last 30 finished main runs for the stuck limit, printing an unreadable listing	3
