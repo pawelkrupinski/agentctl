@@ -3,6 +3,7 @@
   "exclude": ["**/node_modules", "**/__pycache__", "**/.*"],
   "typeCheckingMode": "strict",
   "pythonVersion": "3.15",
+  "pythonPlatform": "Linux",
   "extraPaths": ["../lib"],
   "reportMissingModuleSource": "none",
   "reportUnknownVariableType": "warning",
