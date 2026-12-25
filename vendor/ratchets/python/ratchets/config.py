@@ -88,6 +88,19 @@ SETTINGS: Dict[str, str] = {
     "pyright-debt-kind": "pyright",              # the kind name of annotation debt rows (the other kind is always `pyright-other`)
     "pyright-python-env": "",                    # a command whose last stdout line is a directory whose python3 pyright resolves imports through (put first on PATH): none by default
     "pyright-trailer": "",                       # the trailer that admits a rise of annotation debt: none by default (no trailer admits one)
+    "scala-warnings-files": "target/ratchets/*.warnings.tsv",  # space-separated globs (from the root) of the files `ratchetsWarnings` wrote (scala_warnings)
+    "scala-warnings-baseline": "quality/baselines/scala-warnings.tsv",  # the Scala warnings gate's frozen rows
+    "scala-warnings-trailer": "",                # the trailer that admits a Scala warnings row added or raised: none by default (no trailer admits one)
+    "uncovered-reports": "",                     # space-separated paths or globs (relative to the checkout) of the coverage reports (scoverage.xml, Cobertura XML, lcov) the uncovered gate reads: none = exit 2
+    "uncovered-baseline": "quality/uncovered-baseline.tsv",  # the uncovered gate's frozen rows (uncovered_gate)
+    "uncovered-exceptions": "",                  # the uncovered gate's exception table (dated rows keep a file on purpose): none by default
+    "uncovered-trailer": "Coverage",             # the trailer that admits a new or raised uncovered row (register it with a `trailer` row)
+    "uncovered-skip": "",                        # a regex over a file's path: a match (generated sources) is neither measured nor held
+    "mutants-reports": "",                       # space-separated paths or globs of the mutation-testing-elements JSON reports (stryker4s report.json) the surviving-mutants gate reads: none = exit 2
+    "mutants-baseline": "quality/mutants-baseline.tsv",  # the surviving-mutants gate's frozen rows (mutants_gate)
+    "mutants-exceptions": "",                    # the surviving-mutants gate's exception table: none by default
+    "mutants-trailer": "Mutation",               # the trailer that admits a new or raised surviving-mutants row (register it with a `trailer` row)
+    "mutants-skip": "",                          # a regex over a file's path: a match is neither measured nor held
     "shell-baseline": "quality/shell-baseline.tsv",  # the shell gate's frozen rows (shell_gate)
     "shell-exceptions": "",                      # the shell gate's exception table (dated rows keep a script past a limit on purpose): none by default
     "shell-roots": ".",                          # space-separated path prefixes of the tracked shell the shell gate measures (`.`: every one)
