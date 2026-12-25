@@ -195,9 +195,18 @@ def carried(key: str, value: float, before: Rows1, after: Rows1, renames: Follow
     return key not in before and moved_from(key, value, before, after, renames) is not None
 
 
+def opted_in(kind: str, old: Rows, new: Rows) -> bool:
+    """Whether this change opts `kind` in: the old baseline held no `limit` row of it and the new one does (a bump that adds a kind records
+    its limit row and today's sites in one `update`). Its first sites are no growth; they only fall from here."""
+    return ("limit", kind) not in old and ("limit", kind) in new
+
+
 def grown_rows(spec: Spec, kind: str, old: Rows, new: Rows, renames: Follows) -> List[Grown]:
-    """The rows of `kind` added past the old limit or raised from `old` to `new` (a renamed source's carried row aside)."""
+    """The rows of `kind` added past the old limit or raised from `old` to `new` (a renamed source's carried row aside).
+    A kind opted in by this change has no growth (see `opted_in`)."""
     old_limit = old.get(("limit", kind))
+    if opted_in(kind, old, new):
+        return []
     allowed = old_limit if old_limit is not None else limit_of(new, kind)
     before, after = of_kind(spec, old, kind), of_kind(spec, new, kind)
     admitted = {key for key in after if key not in before and spec.fresh(kind, key, old, new, renames)}  # a new family within its score
