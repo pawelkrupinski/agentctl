@@ -76,7 +76,7 @@ class Spec:
     # (kind, key, old rows, new rows, follows) -> whether a row new in `new` is admitted past its kind's limit
     fresh: Callable[[str, str, "Rows", "Rows", "Follows"], bool] = lambda kind, key, old, new, follows: False
     records_every_row: Tuple[str, ...] = ()   # the kinds whose every measured row is recorded, not only those past a limit
-    exceptions: str = ""                      # the exception table whose dated rows hold a key instead of the baseline
+    exceptions: str = ""                      # the exception table whose dated rows hold a key instead of the baseline (several: their paths joined by ":")
     exception_owns: Callable[[str], bool] = lambda key: True  # whether a table row's key is this spec's language's
     trailer_prefix: Tuple[Tuple[str, str], ...] = ()  # (trailer, prefix): only a value starting so counts (`Coupling`, `split of`)
     held_everywhere: Tuple[str, ...] = ()     # kinds held wherever their key lies, `held` aside (a family's rows, tests included)
@@ -340,9 +340,14 @@ def baseline_rows(spec: Spec, files: Files) -> Optional[Rows]:
     return None if text is None else spec.read(text)
 
 
+def exception_tables(spec: Spec) -> List[str]:
+    """The paths of the spec's exception tables (one, or several joined by ":", as the results artifact names them); none without."""
+    return [path for path in spec.exceptions.split(measured_rows.TABLE_SEPARATOR) if path]
+
+
 def exception_text(spec: Spec, files: Files) -> str:
-    """The spec's exception table's text ("" with none)."""
-    return file_text(spec.exceptions, files) or ""
+    """The spec's exception tables' text, each table's rows one after the other ("" with none)."""
+    return "".join(file_text(path, files) or "" for path in exception_tables(spec))
 
 
 def read_baseline(spec: Spec, files: Files) -> Optional[Rows]:
@@ -355,9 +360,8 @@ def read_baseline(spec: Spec, files: Files) -> Optional[Rows]:
 
 def both_held(spec: Spec, files: Files) -> List[str]:
     """THE OVERLAP RULE (overlap.py): each key the baseline and the spec's exception table both hold, said; none without a table."""
-    if not spec.exceptions:
-        return []
-    return overlap.refusals(spec.baseline, file_text(spec.baseline, files) or "", spec.exceptions, exception_text(spec, files))
+    baseline_text = file_text(spec.baseline, files) or ""
+    return [line for path in exception_tables(spec) for line in overlap.refusals(spec.baseline, baseline_text, path, file_text(path, files) or "")]
 
 
 def say_lines(title: str, lines: List[str], hint: str) -> bool:

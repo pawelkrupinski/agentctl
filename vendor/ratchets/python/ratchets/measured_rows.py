@@ -29,6 +29,9 @@ class Recorded:
     path: str        # the recorded file
 
 
+TABLE_SEPARATOR = ":"   # between exception tables in `exceptions=`; shell-friendly, not a comma or `=` of the --gate spec, and no path of ours holds one
+
+
 def header(gate: str, baseline: str, exceptions: str) -> str:
     return f"{MAGIC}\t{FORMAT}\tgate={gate}\tbaseline={baseline}\texceptions={exceptions}\n"
 

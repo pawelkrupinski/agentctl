@@ -7,6 +7,8 @@ one rising, a limit raised is refused, whatever a commit says (no trailer admits
   jvm-quality-rows / jvm-coupling-rows         the rows files the sbt task wrote (defaults target/self/quality-rows.tsv, coupling-rows.tsv)
   jvm-quality-exceptions                       the quality rows' exception table (a `table` row; dated rows `kind key added why limit`,
                                                each key kept on purpose at its limit, never in the baseline; none by default)
+  suppress-warnings-exceptions                 a second exception table of the quality rows, for `suppress-warnings` rows alone (a `table` row whose
+                                               trailers name only that kind; the annotations a fatal-warnings compile needs; none by default)
   jvm-coupling-exceptions                      the coupling exemptions table (none by default): a key both it and the coupling baseline hold is
                                                refused (overlap.py: frozen or exempted, not both)
   jvm-quality-baseline / jvm-coupling-baseline  the frozen rows (defaults quality/baselines/jvm-quality.tsv, jvm-coupling.tsv)
@@ -24,6 +26,7 @@ from typing import Callable, List, Tuple
 from ratchets import baseline_ratchet
 from ratchets import config
 from ratchets import gate_run
+from ratchets import measured_rows
 from ratchets import overlap
 from ratchets import tool_git
 from ratchets.checkout import Checkout
@@ -70,7 +73,9 @@ def with_limits(text: str) -> str:
 
 
 def spec_for(registry: config.Config, name: str, title: str, kinds: Tuple[str, ...]) -> baseline_ratchet.Spec:
-    exceptions = registry.setting("jvm-quality-exceptions") if name == "quality" else ""  # the coupling rows keep their own exemptions table
+    # the quality rows' tables: the general one, and the one only `suppress-warnings` rows go to (the coupling rows keep their own exemptions table)
+    tables = (registry.setting("jvm-quality-exceptions"), registry.setting("suppress-warnings-exceptions")) if name == "quality" else ()
+    exceptions = measured_rows.TABLE_SEPARATOR.join(path for path in tables if path)
     return baseline_ratchet.Spec(
         title=title, tool=f"jvm {name}", baseline=registry.setting(f"jvm-{name}-baseline"), header=header(title, registry.setting(f"jvm-{name}-rows")),
         hint=HINT, update_command="python3 -m ratchets.jvm_gate update", held_rows="keys past a limit", trailers={}, held=lambda _: True,

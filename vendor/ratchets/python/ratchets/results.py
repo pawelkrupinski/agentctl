@@ -65,7 +65,6 @@ MEASURED = "measured"
 READ = "read"
 COULD_NOT = "could-not-measure"
 ANY_NEW = baseline_ratchet.ANY_NEW
-TABLE_SEPARATOR = ":"   # between exception tables in `exceptions=`; shell-friendly, not a comma or `=` of the --gate spec, and no path of ours holds one
 SET_ASIDE = ("limit", "scanned")    # row kinds that are no measure of their own
 
 Rows = Dict[Tuple[str, str], float]
@@ -233,11 +232,11 @@ def merged(tables: Sequence[Dict[str, List[Json]]]) -> Dict[str, List[Json]]:
 
 
 def exceptions_of(files: Files, path: Optional[str]) -> Tuple[Json, Dict[str, List[Json]], str]:
-    """`path` is one table or several joined by TABLE_SEPARATOR; any table missing is could-not-measure (no rows from the rest).
+    """`path` is one table or several joined by measured_rows.TABLE_SEPARATOR; any table missing is could-not-measure (no rows from the rest).
     The third value is the tables' text, whole (what the family rule reads)."""
     if not path:
         return source(None, READ, None), {}, ""
-    paths = path.split(TABLE_SEPARATOR)
+    paths = path.split(measured_rows.TABLE_SEPARATOR)
     absent = [each for each in paths if not files.is_file(each)]
     if absent:
         return source(path, COULD_NOT, "no file " + ", ".join(absent)), {}, ""

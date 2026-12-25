@@ -36,6 +36,7 @@ REGISTRY_PAIRS = (  # (baseline setting, exception-table setting): every pair of
     ("quality-baseline", "quality-exceptions"),
     ("shell-baseline", "shell-exceptions"),
     ("jvm-quality-baseline", "jvm-quality-exceptions"),
+    ("jvm-quality-baseline", "suppress-warnings-exceptions"),
     ("jvm-coupling-baseline", "jvm-coupling-exceptions"),
 )
 

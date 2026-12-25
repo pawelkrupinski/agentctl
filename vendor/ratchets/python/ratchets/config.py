@@ -110,6 +110,7 @@ SETTINGS: Dict[str, str] = {
     "jvm-quality-rows": "target/self/quality-rows.tsv",  # the quality rows `sbt measureSelf` wrote (jvm_gate)
     "jvm-quality-baseline": "quality/baselines/jvm-quality.tsv",  # the JVM quality gate's frozen rows
     "jvm-quality-exceptions": "",                # the JVM quality gate's exception table (dated rows keep a key past a limit on purpose): none by default
+    "suppress-warnings-exceptions": "",          # the second exception table of the JVM quality gate, for `suppress-warnings` rows alone (`<kind> <file> <added> <why> <limit>`: an annotation a fatal-warnings compile needs): none by default
     "jvm-coupling-rows": "target/self/coupling-rows.tsv",  # the coupling rows `sbt measureSelf` wrote (jvm_gate)
     "jvm-coupling-baseline": "quality/baselines/jvm-coupling.tsv",  # the JVM coupling gate's frozen rows
     "jvm-coupling-exceptions": "",               # the JVM coupling gate's exemptions table (overlap.py: a key both it and the baseline hold is refused, the baseline never takes one): none by default
