@@ -91,6 +91,7 @@ SETTINGS: Dict[str, str] = {
     "scala-warnings-files": "target/ratchets/*.warnings.tsv",  # space-separated globs (from the root) of the files `ratchetsWarnings` wrote (scala_warnings)
     "scala-warnings-baseline": "quality/baselines/scala-warnings.tsv",  # the Scala warnings gate's frozen rows
     "scala-warnings-trailer": "",                # the trailer that admits a Scala warnings row added or raised: none by default (no trailer admits one)
+    "scala-warnings-exceptions": "",             # the Scala warnings gate's exception table (`<kind> <file> <added> <why> <limit>`: a reviewed site kept on purpose, held to its limit): none by default
     "uncovered-reports": "",                     # space-separated paths or globs (relative to the checkout) of the coverage reports (scoverage.xml, Cobertura XML, lcov) the uncovered gate reads: none = exit 2
     "uncovered-baseline": "quality/uncovered-baseline.tsv",  # the uncovered gate's frozen rows (uncovered_gate)
     "uncovered-exceptions": "",                  # the uncovered gate's exception table (dated rows keep a file on purpose): none by default

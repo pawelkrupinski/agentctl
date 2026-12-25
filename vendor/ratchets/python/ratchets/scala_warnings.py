@@ -10,6 +10,11 @@ that compile reported, as Zinc recorded it, to `target/ratchets/<module>[.<confi
     warning<TAB><path><TAB><line><TAB><message>   each warning: its message's first line
 
 Every kind's limit is 0 and its rows are frozen at today's count: a file's row may only fall, a file with none may gain none.
+A warning that is right but whose alternative is worse (a reflection cast, a null a Java API requires, an enum name as a wire form, a
+guard-clause return) is kept on purpose instead: a dated row `<kind> <file> <added> <why> <limit>` of the registry's
+`scala-warnings-exceptions` table (the library's one exception model, exemptions.py) keeps up to `limit` warnings of that kind in that
+file out of the baseline. More is GREW, fewer is refused until the limit is lowered, none left is stale (strike the row); the why is
+held by the one reason lint every table shares.
 
   wart-<name>         a WartRemover wart, by its name in kebab case (`[wartremover:OptionPartial]` is `wart-option-partial`),
                       every wart WartRemover 3.6.3 has for Scala 3 (WARTS); a wart it does not name (a custom one) is `wart-other`
@@ -196,7 +201,7 @@ def spec_for(registry: config.Config) -> baseline_ratchet.Spec:
         title="SCALA WARNINGS", tool="scala warnings", baseline=registry.setting("scala-warnings-baseline"),
         header=HEADER.replace("@ADMISSION@", admission), hint=HINT, update_command="python3 -m ratchets.scala_warnings update",
         held_rows="files with warnings", trailers={trailer: KINDS} if trailer else {}, held=lambda _: True,
-        unadmitted=() if trailer else KINDS, order=KINDS)
+        unadmitted=() if trailer else KINDS, order=KINDS, exceptions=registry.setting("scala-warnings-exceptions"))
 
 
 def warning_lines(exports: List[Export]) -> List[str]:
