@@ -4,15 +4,16 @@ already wrote (measured_rows.py: a gate run with `RATCHETS_RESULTS_DIR` records 
 already exported (a JVM project's sbt rows), and every count is the engine's own (baseline_ratchet.parse_rows / past_rows,
 exemptions.parse, reasons.table_limits), so the artifact and the gate cannot disagree.
 
-  python3 -m ratchets.results --out FILE [--root DIR] [--from-dir DIR, default $RATCHETS_RESULTS_DIR] [--gate name=N,baseline=PATH[,rows=FILE][,exceptions=PATH]]...
+  python3 -m ratchets.results --out FILE [--root DIR] [--from-dir DIR, default $RATCHETS_RESULTS_DIR] [--gate name=N,baseline=PATH[,rows=FILE][,exceptions=PATH[:PATH...]]]...
       [--commit SHA]                        exit 0 written (a gate that could not be measured is written as such), 2 nothing to write
 
 The schema (`schema` "ratchets-results", `version` 2; version 1 documents are still read, they lack a gate's `languages`):
 
   {"schema": "ratchets-results", "version": 1, "library": "0.24.1", "commit": "<40 hex or null>",
    "gates": [{"name": ..., "baseline": {"path": ..., "state": "read" | "could-not-measure", "reason": ...},
-              "exceptions": {"path": ... or null, "state": ..., "reason": ..., "rows": {"<kind>": [exception rows]}},   (rows: the
-                            whole table, every kind, present when it was read; a table several gates share is whole in each)
+              "exceptions": {"path": ... or null (several tables: their paths joined by ":"), "state": ..., "reason": ..., "rows": {"<kind>": [exception rows]}},   (rows: the
+                            whole table, every kind, present when it was read; a table several gates share is whole in each; several tables are
+                            one list, a key two of them keep is the first table's row, once)
               "measured": {"path": ... or null, "state": "measured" | "could-not-measure", "reason": ...},
               "scanned": {"<name>": N},
               "languages": ["<Language>", ...],     (the registry's `table-language` row for the gate's baseline: what its rows
@@ -54,6 +55,7 @@ MEASURED = "measured"
 READ = "read"
 COULD_NOT = "could-not-measure"
 ANY_NEW = baseline_ratchet.ANY_NEW
+TABLE_SEPARATOR = ":"   # between exception tables in `exceptions=`; shell-friendly, not a comma or `=` of the --gate spec, and no path of ours holds one
 SET_ASIDE = ("limit", "scanned")    # row kinds that are no measure of their own
 
 Rows = Dict[Tuple[str, str], float]
@@ -172,12 +174,25 @@ def kind_result(kind: str, measured: Optional[Rows], baseline: Optional[Rows], k
     }
 
 
+def merged(tables: Sequence[Dict[str, List[Json]]]) -> Dict[str, List[Json]]:
+    """The tables' rows as one: a key kept by several tables is ONE row (the first table's), so no key is counted twice."""
+    out: Dict[str, List[Json]] = {}
+    for table in tables:
+        for kind, rows in table.items():
+            held = {row["key"] for row in out.get(kind, [])}
+            out.setdefault(kind, []).extend(row for row in rows if row["key"] not in held)
+    return out
+
+
 def exceptions_of(files: Files, path: Optional[str]) -> Tuple[Json, Dict[str, List[Json]]]:
+    """`path` is one table or several joined by TABLE_SEPARATOR; any table missing is could-not-measure (no rows from the rest)."""
     if not path:
         return source(None, READ, None), {}
-    if not files.is_file(path):
-        return source(path, COULD_NOT, f"no file {path}"), {}
-    kept = exception_rows(files.read_text(path))
+    paths = path.split(TABLE_SEPARATOR)
+    absent = [each for each in paths if not files.is_file(each)]
+    if absent:
+        return source(path, COULD_NOT, "no file " + ", ".join(absent)), {}
+    kept = merged([exception_rows(files.read_text(each)) for each in paths])
     return {**source(path, READ, None), "rows": kept}, kept
 
 
@@ -219,11 +234,11 @@ def load(text: str) -> Json:
 
 
 def parse_gate(text: str) -> Gate:
-    """`name=N,baseline=PATH[,rows=FILE][,exceptions=PATH]`: ValueError naming what is missing or unknown."""
+    """`name=N,baseline=PATH[,rows=FILE][,exceptions=PATH[:PATH...]]`: ValueError naming what is missing or unknown."""
     fields = dict(part.split("=", 1) for part in text.split(",") if "=" in part)
     unknown = set(fields) - {"name", "baseline", "rows", "exceptions"}
     if unknown or "name" not in fields or "baseline" not in fields:
-        raise ValueError(f"--gate {text!r}: want name=N,baseline=PATH[,rows=FILE][,exceptions=PATH]")
+        raise ValueError(f"--gate {text!r}: want name=N,baseline=PATH[,rows=FILE][,exceptions=PATH[:PATH...]]")
     return Gate(fields["name"], fields["baseline"], fields.get("rows") or None, fields.get("exceptions") or None)
 
 
