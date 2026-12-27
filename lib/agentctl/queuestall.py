@@ -82,16 +82,26 @@ def queue_stall_step(store: Any, now: Callable[[], float], *, inbox: InboxSink) 
 
 # THE RUNNER WAIT (2026-12-03: movies' landing-check run 47102041003, its `check (rest)` job queued 1.5 h, GitHub listing the run
 # but ci-runner's runner scheduler running a pin from before its listing fixes: nothing said so, and the batch it held waited
-# with four more behind it). A check job normally gets its runner in minutes (the busiest 2026-11 waits ~20 min); past this
-# nothing in the queue explains it, whatever the scheduler thinks it sees.
-REMOTE_RUNNER_WAIT = 30 * 60  # s a check job (not the plan) may be queued before a STALLED condition says so
+# with four more behind it). A check job normally gets its runner in minutes (the busiest 2026-11 waits ~20 min). THE WAIT COUNTS
+# FROM THE RUN'S LAST SERVED CHECK JOB (2026-12-27, run 52065280040: 7 checks queued for ci-runner's cores, two of its three jobs
+# taken after 32 min, and the third's condition sent a fixer): a runner taking one shows the scheduler sees the run and its
+# queue moves; none for the whole bound is a stall, or a queue so slow it is worth the same look.
+REMOTE_RUNNER_WAIT = 30 * 60  # s a run's queued check job (not the plan) may go with no runner taking any of them before a STALLED condition says so
+
+
+def _last_served(checks: list[dict[str, Any]]) -> float:
+    """When a runner last took one of the check jobs, 0 for none yet (GitHub gives a queued job a started_at too: its creation)."""
+    return max((iso_epoch(j.get("started_at")) or 0 for j in checks if j.get("status") != "queued"), default=0)
 
 
 def runner_waiting_jobs(jobs: Any, now: float) -> list[str]:
-    """Names of the jobs (a jobs summary or the API's: name, status, created_at) but the plan's queued REMOTE_RUNNER_WAIT or more."""
-    return [j.get("name") or "?" for j in jobs or []
-            if j.get("name") != "plan" and j.get("status") == "queued"
-            and now - (iso_epoch(j.get("created_at")) or now) >= REMOTE_RUNNER_WAIT]
+    """Names of the jobs (a jobs summary or the API's: name, status, created_at, started_at) but the plan's queued
+    REMOTE_RUNNER_WAIT or more, with no runner taking a job of the run in that time."""
+    checks = [j for j in jobs or [] if j.get("name") != "plan"]
+    served = _last_served(checks)
+    return [j.get("name") or "?" for j in checks
+            if j.get("status") == "queued"
+            and now - max(iso_epoch(j.get("created_at")) or now, served) >= REMOTE_RUNNER_WAIT]
 
 
 def probe_check_runner_wait(a: dict[str, Any], now: Callable[[], float]) -> tuple[bool, str]:

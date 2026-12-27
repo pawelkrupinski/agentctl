@@ -29,7 +29,8 @@ def runner_wait_alert(o_r: str, rem: dict[str, Any], now: float, *, store: Any, 
     if not waiting or rem.get("run") is None:
         return
     text = (f"STALLED: remote check run {rem['run']} ({rem.get('branch')}): {', '.join(waiting)} queued for a runner over "
-            f"{fmt_age(REMOTE_RUNNER_WAIT)}. A queue does not explain it: ci-runner's movies-runner-scheduler may not see the "
-            f"job (a stale pin of scripts/ci/runner_scheduling, its journal never naming the run) or has no room")
+            f"{fmt_age(REMOTE_RUNNER_WAIT)}, no runner taking any of the run's checks in that time: ci-runner's "
+            f"movies-runner-scheduler may not see the job (a stale pin of scripts/ci/runner_scheduling, its journal never "
+            f"naming the run) or has no room (its journal's `STARVED check` line says what holds it)")
     probe = run_probe(partial(probe_check_runner_wait, now=lambda: now), {"o_r": o_r, "run": rem["run"]})
     open_condition("STALLED", text, probe, [], key=f"check-runner-wait-{rem['run']}", command="land", grace=0, store=store, inbox=inbox)

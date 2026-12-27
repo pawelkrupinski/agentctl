@@ -373,6 +373,21 @@ class GithubForgeTest(unittest.TestCase):
         self.serve_runner_wait(60)
         self.assertIs(A.run_probe(partial(A.probe_check_runner_wait, now=A.epoch_now), {"o_r": O_R, "run": 101}).ok, A.Answer.YES)
 
+    # 2026-12-27: run 52065280040's three jobs queued 32 min behind 6-11 other checks (ci-runner's scheduler: "STARVED check: 7
+    # queued, held by cpu"); two got their runners at 06:24:51 and 06:25:29 while the condition on the third stayed open and
+    # sent a fixer: a run the scheduler is serving waits in a moving queue
+    def test_a_runner_taking_another_job_of_the_run_restarts_the_runner_wait(self):
+        created = "2026-12-27T05:52:36Z"
+        plan = {"name": "plan", "status": "completed", "created_at": created, "started_at": "2026-12-27T06:30:00Z"}
+        sbt = {"name": "check (sbt)", "status": "in_progress", "created_at": created, "started_at": "2026-12-27T06:24:51Z"}
+        rest = {"name": "check (rest)", "status": "queued", "created_at": created, "started_at": created}
+        served, at = A.iso_epoch(sbt["started_at"]), A.iso_epoch("2026-12-27T06:32:38Z")
+        self.assertEqual(A.runner_waiting_jobs([plan, sbt, rest], at), [], "the run got a runner 8 min ago")
+        self.assertEqual(A.runner_waiting_jobs([plan, sbt, rest], served + A.REMOTE_RUNNER_WAIT), ["check (rest)"],
+                         "no runner for any of its jobs for the whole bound")
+        self.assertEqual(A.runner_waiting_jobs([plan, {**sbt, "status": "queued"}, rest], at), ["check (sbt)", "check (rest)"],
+                         "a queued job's started_at is no runner, and the plan runs in the light lane: neither says checks are served")
+
     def test_a_polled_check_whose_job_waits_past_the_bound_opens_one_stalled_condition(self):
         opened = []
         saved = A.open_condition
