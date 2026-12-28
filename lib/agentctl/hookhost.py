@@ -4,7 +4,7 @@
 
 """SystemHost: the real machine the guards ask -- rootcheckout.Host and unboundedpoll.ScriptFiles. Its working and
 temporary directories and its environment are read once, when it is made (the guard's composition root,
-claudehooks.main); a git call never takes another agent's index lock and never inherits a repository from the hook's
+claudehooks.run_guard); a git call never takes another agent's index lock and never inherits a repository from the hook's
 own environment (GIT_DIR and friends)."""
 from __future__ import annotations
 

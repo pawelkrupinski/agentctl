@@ -41,7 +41,7 @@ def seconds(value: Optional[str], bare_unit: str) -> Optional[float]:
     return number * {"s": 1, "m": 60, "h": 3600, "d": 86400}[unit]
 
 
-Wait = Tuple[str, List[str], Optional[float]]  # (tool, its arguments, the seconds a `timeout` prefix bounds it to)
+ForegroundWait = Tuple[str, List[str], Optional[float]]  # (tool, its arguments, the seconds a `timeout` prefix bounds it to)
 
 
 REDIRECTS = ("<", ">", ">>", ">&", "<&", "&>", "&>>", "<<", "<<<", "<>", ">|")
@@ -56,7 +56,7 @@ def timeout_word(words: List[str], index: int, prefix_timeout: bool, bound: Opti
     if prefix_timeout and bound is None and words[index - 1] in TIMEOUT_OPTIONS:
         return prefix_timeout, bound  # an option's value (-s KILL, -k 5), never timeout's duration nor the command
     if re.fullmatch(r"[0-9.]+[smhd]?", word):
-        # timeout's DURATION (its options come before it); 0 disables the timeout: no bound
+        # timeout's DURATION_WORD (its options come before it); 0 disables the timeout: no bound
         return prefix_timeout, (seconds(word, "s") or None) if prefix_timeout and bound is None else bound
     return None
 
@@ -84,10 +84,10 @@ def after_punctuation(word: str, prefix_timeout: bool, bound: Optional[float]) -
     return True, False, None
 
 
-def waits(words: List[str]) -> List[Wait]:
+def waits(words: List[str]) -> List[ForegroundWait]:
     """Each (tool, its arguments, the seconds a `timeout` prefix bounds it to or None) a waiting tool runs with, in
     command position. `timeout 30 wait-for ...` is a bounded check as much as `--timeout 30` is."""
-    found: List[Wait] = []
+    found: List[ForegroundWait] = []
     position, prefix_timeout, bound = True, False, None
     for index, word in enumerate(words):
         if shell.is_punctuation(word):
@@ -102,7 +102,7 @@ def waits(words: List[str]) -> List[Wait]:
     return found
 
 
-def waiting_tool(name: str, arguments: List[str], bound: Optional[float]) -> List[Wait]:
+def waiting_tool(name: str, arguments: List[str], bound: Optional[float]) -> List[ForegroundWait]:
     """The wait a command in command position is, if it is one: a waiting tool itself, or a shell whose -c script runs one."""
     if name in ("wait-for", "ci-wait"):
         return [(name, arguments, bound)]
@@ -123,7 +123,7 @@ def script_of(arguments: List[str]) -> Optional[str]:
     return None
 
 
-def waits_in_script(arguments: List[str], bound: Optional[float]) -> List[Wait]:
+def waits_in_script(arguments: List[str], bound: Optional[float]) -> List[ForegroundWait]:
     """The waits a `bash -c` script runs, read as a command of its own and still held to the `timeout` prefix of the
     shell that runs it."""
     script = script_of(arguments)

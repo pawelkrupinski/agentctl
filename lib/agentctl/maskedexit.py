@@ -65,7 +65,7 @@ def words_of(command: str) -> Optional[List[str]]:
 
 PIPES = ("|", "|&")
 REDIRECTIONS = ("<", ">", ">>", ">&", "<&", "&>", "&>>", "<<", "<<<", "<>", ">|")
-DURATION = re.compile(r"[0-9.]+[smhd]?")
+DURATION_WORD = re.compile(r"[0-9.]+[smhd]?")
 OPTION_CLUSTER = re.compile(r"-[A-Za-z]+")
 
 
@@ -180,7 +180,7 @@ class RunnerScan:
         if word.startswith("-"):
             self.skip_value = word in PREFIXES[self.prefix]
             return True
-        if self.prefix in TIMEOUTS and DURATION.fullmatch(word):
+        if self.prefix in TIMEOUTS and DURATION_WORD.fullmatch(word):
             return True
         self.prefix = None
         return False

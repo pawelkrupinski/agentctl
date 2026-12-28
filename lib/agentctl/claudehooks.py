@@ -29,7 +29,7 @@ from agentctl.hookhost import SystemHost
 
 GUARDS = ("masked-exit", "foreground-wait", "unbounded-poll", "root-checkout")
 OPTIONS = ("--table", "--repo")
-USAGE = ("usage: <guard>-guard [<mode>] [--table .claude/guards.tsv] [--repo DIR] < hook-event.json  "
+GUARD_USAGE = ("usage: <guard>-guard [<mode>] [--table .claude/guards.tsv] [--repo DIR] < hook-event.json  "
          "(guards: %s; root-checkout's modes: %s)" % (", ".join(GUARDS), ", ".join(rootcheckout.MODES)))
 
 
@@ -75,7 +75,7 @@ def bash_refusal(guard: str, event: Dict[str, Any], table: GuardTable, host: Sys
     return unboundedpoll.refusal(command, background, reader, table.wait_for, table.ci_wait)
 
 
-def outcome(guard: str, argv: List[str], host: SystemHost) -> Tuple[rootcheckout.Outcome, List[str]]:
+def outcome(guard: str, argv: List[str], host: SystemHost) -> Tuple[rootcheckout.GuardOutcome, List[str]]:
     """What the guard answers for the event on stdin, and the table's errors."""
     table, errors = load_table(option(argv, "--table"), host)
     event = read_event()
@@ -83,13 +83,13 @@ def outcome(guard: str, argv: List[str], host: SystemHost) -> Tuple[rootcheckout
         repo = option(argv, "--repo") or host.env.get("CLAUDE_PROJECT_DIR") or host.cwd
         return rootcheckout.run(positional(argv)[0], event, repo, table, host), errors
     refusal = bash_refusal(guard, event, table, host)
-    return (rootcheckout.Outcome(2, refusal + "\n") if refusal else rootcheckout.Outcome()), errors
+    return (rootcheckout.GuardOutcome(2, refusal + "\n") if refusal else rootcheckout.GuardOutcome()), errors
 
 
-def main(guard: str, argv: List[str]) -> int:
+def run_guard(guard: str, argv: List[str]) -> int:
     """Run `guard` (one of GUARDS) with its arguments `argv`; the hook's exit code."""
     if guard not in GUARDS or (guard == "root-checkout" and positional(argv)[:1] not in [[m] for m in rootcheckout.MODES]):
-        sys.stderr.write(USAGE + "\n")
+        sys.stderr.write(GUARD_USAGE + "\n")
         return 64
     try:
         result, errors = outcome(guard, argv, SystemHost())

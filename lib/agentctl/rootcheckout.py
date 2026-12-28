@@ -53,7 +53,7 @@ class Host(Protocol):
 
 
 @dataclass(frozen=True)
-class Outcome:
+class GuardOutcome:
     """What a mode answers: its exit code, its stderr text and its stdout text."""
     code: int = 0
     stderr: str = ""
@@ -69,7 +69,7 @@ def advice(table: GuardTable) -> str:
             "(\"don't work in the root checkout\").")
 
 
-def root_checkout(host: Host, repo: str) -> Optional[str]:
+def main_worktree_of(host: Host, repo: str) -> Optional[str]:
     """The main worktree of `repo`'s repository, or None when it has none we can find."""
     code, out = host.git(repo, "rev-parse", "--path-format=absolute", "--git-common-dir")
     if code != 0:
@@ -101,17 +101,17 @@ def tool_input(event: Dict[str, Any]) -> Dict[str, Any]:
     return event.get("tool_input") or {}
 
 
-def guard_edit(event: Dict[str, Any], root: Optional[str], table: GuardTable, host: Host) -> Outcome:
+def guard_edit(event: Dict[str, Any], root: Optional[str], table: GuardTable, host: Host) -> GuardOutcome:
     path = tool_input(event).get("file_path") or tool_input(event).get("notebook_path")
     if not path or not root:
-        return Outcome()
+        return GuardOutcome()
     existing = nearest_dir(host, path)  # a new file (or directory) resolves through the part of its path that exists
     path = os.path.join(real(existing), os.path.relpath(path, existing))
     if not in_root(host, root, existing):
-        return Outcome()  # outside any checkout, or in another worktree (its own top level)
+        return GuardOutcome()  # outside any checkout, or in another worktree (its own top level)
     if host.git(root, "check-ignore", "-q", "--", os.path.relpath(path, root))[0] == 0:
-        return Outcome()  # ignored: never shows in `git status`, so never strands work
-    return Outcome(2, "BLOCKED: %s is in the shared ROOT checkout (%s), which must stay clean for every agent. %s\n"
+        return GuardOutcome()  # ignored: never shows in `git status`, so never strands work
+    return GuardOutcome(2, "BLOCKED: %s is in the shared ROOT checkout (%s), which must stay clean for every agent. %s\n"
                    % (path, root, advice(table)))
 
 
@@ -131,10 +131,10 @@ def state_file(event: Dict[str, Any], root: str, host: Host) -> str:
     return os.path.join(host.tmp, "root-checkout-guard", key + ".json")
 
 
-def guard_session_start(event: Dict[str, Any], root: Optional[str], table: GuardTable, host: Host) -> Outcome:
+def guard_session_start(event: Dict[str, Any], root: Optional[str], table: GuardTable, host: Host) -> GuardOutcome:
     if not root or not in_root(host, root, event.get("cwd") or host.cwd):
-        return Outcome()
-    return Outcome(0, "", json.dumps({"hookSpecificOutput": {"hookEventName": "SessionStart", "additionalContext": (
+        return GuardOutcome()
+    return GuardOutcome(0, "", json.dumps({"hookSpecificOutput": {"hookEventName": "SessionStart", "additionalContext": (
         "This session started in the shared ROOT checkout (%s). Edits to its files are denied and commits "
         "refused. Before changing anything, make a worktree of your own -- `%s` -- and `cd` into it in every command."
         % (root, table.worktree))}}) + "\n")
@@ -157,7 +157,7 @@ def simple_commands(command: str) -> List[List[str]]:
     return [c for c in commands if c]
 
 
-def matches(words: Sequence[str], rule: RootCommand) -> bool:
+def matches_root_command(words: Sequence[str], rule: RootCommand) -> bool:
     """`sbt ... web/run` for the row (sbt, web/run); `grep "sbt web/run" docs/x` merely names it."""
     return os.path.basename(words[0]) == rule.program and (rule.argument is None or rule.argument in words[1:])
 
@@ -171,30 +171,30 @@ def denied_command(command: str, rules: Sequence[RootCommand]) -> Optional[RootC
         return None
     if any(os.path.basename(c[0]) in ("cd", "pushd") for c in commands):
         return None
-    return next((rule for c in commands for rule in rules if matches(c, rule)), None)
+    return next((rule for c in commands for rule in rules if matches_root_command(c, rule)), None)
 
 
-def guard_bash_pre(event: Dict[str, Any], root: Optional[str], table: GuardTable, host: Host) -> Outcome:
+def guard_bash_pre(event: Dict[str, Any], root: Optional[str], table: GuardTable, host: Host) -> GuardOutcome:
     if not root:
-        return Outcome()
+        return GuardOutcome()
     rule = denied_command(tool_input(event).get("command") or "", table.root_commands)
     if rule and in_root(host, root, event.get("cwd") or host.cwd):
-        return Outcome(2, "BLOCKED: that runs `%s` in the shared ROOT checkout (%s). %s\n" % (rule.program, root, rule.why))
+        return GuardOutcome(2, "BLOCKED: that runs `%s` in the shared ROOT checkout (%s). %s\n" % (rule.program, root, rule.why))
     branch, status = root_state(host, root)
     path = state_file(event, root, host)
     host.make_directories(os.path.dirname(path))
     host.write_text(path, json.dumps({"branch": branch, "status": sorted(status)}))
-    return Outcome()
+    return GuardOutcome()
 
 
-def guard_bash_post(event: Dict[str, Any], root: Optional[str], table: GuardTable, host: Host) -> Outcome:
+def guard_bash_post(event: Dict[str, Any], root: Optional[str], table: GuardTable, host: Host) -> GuardOutcome:
     if not root:
-        return Outcome()
+        return GuardOutcome()
     path = state_file(event, root, host)
     try:
         before = json.loads(host.read_text(path))
     except (OSError, ValueError):
-        return Outcome()
+        return GuardOutcome()
     if event.get("tool_use_id"):
         try:
             host.remove(path)  # one call's state, read once: none left behind a call apiece
@@ -202,7 +202,7 @@ def guard_bash_post(event: Dict[str, Any], root: Optional[str], table: GuardTabl
             pass
     branch, status = root_state(host, root)
     lines = what_changed(before, branch, status, root)
-    return Outcome(2, "That command " + "\n".join(lines) + "\n" + advice(table) + "\n") if lines else Outcome()
+    return GuardOutcome(2, "That command " + "\n".join(lines) + "\n" + advice(table) + "\n") if lines else GuardOutcome()
 
 
 def what_changed(before: Dict[str, Any], branch: str, status: Set[str], root: str) -> List[str]:
@@ -224,6 +224,6 @@ MODES = {"edit": guard_edit, "bash-pre": guard_bash_pre, "bash-post": guard_bash
          "session-start": guard_session_start}
 
 
-def run(mode: str, event: Dict[str, Any], repo: str, table: GuardTable, host: Host) -> Outcome:
+def run(mode: str, event: Dict[str, Any], repo: str, table: GuardTable, host: Host) -> GuardOutcome:
     """The outcome of one mode (a key of MODES) for the hook event, the root checkout found from `repo`."""
-    return MODES[mode](event, root_checkout(host, repo), table, host)
+    return MODES[mode](event, main_worktree_of(host, repo), table, host)

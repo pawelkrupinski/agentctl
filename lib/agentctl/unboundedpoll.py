@@ -58,7 +58,7 @@ def advice(wait_for: str, ci_wait: str) -> str:
             "a `timeout`.")
 
 
-class Finding(Exception):
+class PollFinding(Exception):
     def __init__(self, what: str, fix: Optional[str] = None) -> None:
         super().__init__(what)
         self.what, self.fix = what, fix
@@ -211,30 +211,30 @@ def timeout_end(words: "List[str]", index: int) -> "Tuple[int, Optional[bool]]":
 
 
 def check_while(words: "List[str]", where: "List[bool]", index: int) -> None:
-    """Raises Finding for the `while` / `until` loop at index when it sleeps and has no bound."""
+    """Raises PollFinding for the `while` / `until` loop at index when it sleeps and has no bound."""
     end = loop_end(words, where, index)
     region, region_where = words[index:end + 1], where[index:end + 1]
     if not sleeps(region, region_where) or has_bound(region):
         return
     body_start = next((i for i in range(len(region)) if region_where[i] and region[i] == "do"), len(region))
     condition = [w for w in region[1:body_start] if w not in (";", "\n")]
-    raise Finding(f"`{words[index]} {' '.join(condition)[:80]}; do ... sleep ...; done` has no bound",
+    raise PollFinding(f"`{words[index]} {' '.join(condition)[:80]}; do ... sleep ...; done` has no bound",
                   fix_for(condition, region, words[index]))
 
 
 def check_for(words: "List[str]", where: "List[bool]", index: int) -> None:
-    """Raises Finding for the `for ((;;))` loop at index when it sleeps."""
+    """Raises PollFinding for the `for ((;;))` loop at index when it sleeps."""
     end = loop_end(words, where, index)
     region, region_where = words[index:end + 1], where[index:end + 1]
     endless = region[1:3] == ["(", "("] and re.match(r"\( \( ;\s*; \) \)", " ".join(region[1:7]))
     if endless and sleeps(region, region_where):
-        raise Finding("`for ((;;)); do ... sleep ...; done` has no bound")
+        raise PollFinding("`for ((;;)); do ... sleep ...; done` has no bound")
 
 
 def check_tail(arguments: "List[str]") -> None:
     follows = any(re.fullmatch(r"-[a-zA-Z0-9]*[fF][a-zA-Z0-9]*", a) or a.startswith("--follow") for a in arguments)
     if follows and not any(a.startswith("--pid") for a in arguments):
-        raise Finding("`tail -f` never ends by itself")
+        raise PollFinding("`tail -f` never ends by itself")
 
 
 def arguments_after(words: "List[str]", index: int) -> "List[str]":
@@ -337,7 +337,7 @@ class Reader:
         return index + 1 + len(arguments)
 
     def check(self, command: str, depth: int = 0) -> None:
-        """Raises Finding for the first unbounded poll in `command`."""
+        """Raises PollFinding for the first unbounded poll in `command`."""
         if depth > MAX_DEPTH:
             return
         written = written_files(command, depth, self.check)
@@ -388,7 +388,7 @@ def refusal(command: str, background: bool, reader: Reader, wait_for: str, ci_wa
         return None
     try:
         reader.check(command)
-    except Finding as finding:
+    except PollFinding as finding:
         fix = f" Here: `{wait_for} {finding.fix}`." if finding.fix else ""
         return f"unbounded-poll-guard: a background {finding.what}.{fix} {advice(wait_for, ci_wait)}"
     return None

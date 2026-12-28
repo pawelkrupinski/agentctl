@@ -4,7 +4,7 @@ import os
 import sys
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "lib"))
-from agentctl.claudehooks import main  # noqa: E402
+from agentctl.claudehooks import run_guard  # noqa: E402
 
 if __name__ == "__main__":
-    sys.exit(main("masked-exit", sys.argv[1:]))
+    sys.exit(run_guard("masked-exit", sys.argv[1:]))
