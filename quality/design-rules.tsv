@@ -55,3 +55,5 @@ adapter	py	lib/agentctl/tunnel.py	network
 adapter	py	lib/agentctl/fixerdispatchlog.py	files
 adapter	py	lib/agentctl/inboxdir.py	files
 adapter	py	lib/agentctl/textfiles.py	files
+adapter	py	lib/agentctl/hookevent.py	files clock
+adapter	py	lib/agentctl/hookhost.py	files process env

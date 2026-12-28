@@ -1,0 +1,7 @@
+# bitcashier core's guard table (what its .claude/hooks copies hardwired, 2026-12-29): the core cases of tests/test_claude_hooks.py run against it.
+test-runner	sbt sbtn gov-sbt unit-changed mutation-check coverage-touched fail-before scalafix-move scalafix-organize
+test-runner	repository-guards ratchets quality-report coupling-report ci-wait wait-for stress-races
+log-example	python3 bin/gov-sbt "<cmd>" > "$log" 2>&1; echo "exit=$?"; grep -E 'FAILED|Tests:|error\]' "$log"
+wait-for	bin/wait-for
+ci-wait	bin/ci-wait
+worktree	git worktree add -b <branch> ../core-<name> origin/main

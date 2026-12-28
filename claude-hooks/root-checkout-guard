@@ -1,0 +1,10 @@
+#!/usr/bin/env python3
+"""The root-checkout guard, a Claude Code hook any repository wires: lib/agentctl/claudehooks.py (usage, the table) runs it."""
+import os
+import sys
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "lib"))
+from agentctl.claudehooks import main  # noqa: E402
+
+if __name__ == "__main__":
+    sys.exit(main("root-checkout", sys.argv[1:]))

@@ -1799,6 +1799,25 @@ reminders.
   each silence, replacement and unsilence is an `info` event (the store's event feed). There is no weekly exceptions
   report in agentctl to list them in.
 
+### claude-hooks: the Claude Code guards every repository shares (2026-12-29)
+
+The owner, 2026-12-28: "share these". `~/bin/claude-hooks/` holds ONE copy of the generic guards that movies
+(scripts/claude-hooks) and bitcashier core (.claude/hooks) had each carried: `masked-exit-guard` (a test run piped into a
+filter), `foreground-wait-guard` (a long wait outside run_in_background), `unbounded-poll-guard` (a background poll loop
+with no bound) and `root-checkout-guard <edit|bash-pre|bash-post|session-start>` (the clone's main worktree kept clean).
+The code is lib/agentctl/claudehooks.py and the modules it names; the specs, tests/test_claude_hooks.py (movies' and core's
+cases, each against its repository's table). A repository wires each in its .claude/settings.json with ITS table:
+
+```
+"command": "\"$HOME/bin/claude-hooks/masked-exit-guard\" --table \"$CLAUDE_PROJECT_DIR/.claude/guards.tsv\""
+```
+
+`.claude/guards.tsv` (lib/agentctl/guardtable.py; tab-separated, `#` comments): `test-runner <names>` (the runners whose
+exit is their verdict), `log-example <command>`, `wait-for <path>`, `ci-wait <path>`, `worktree <command>`, `root-command
+<program> <argument|-> <why>` (a command never run in the root checkout). Exit 2 denies; a broken guard, a missing table or
+a bad row allows and says so on stderr (a bad row never turns the rest off). Repository-only guards stay in their
+repository (movies: gh-run, governed-kill, handback, owner-decisions).
+
 ### issue: agentctl defects, filed (one agentctl editor)
 
 ```

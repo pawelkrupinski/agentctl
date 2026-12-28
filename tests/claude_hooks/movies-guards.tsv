@@ -1,0 +1,8 @@
+# The movies repository's guard table (its .claude/guards.tsv as of 2026-12-29): the black-box specs below run against it.
+test-runner	sbt-warm sbt sbtn it-local.sh run-script-tests fail-before convergence-local.sh page-tests-local
+log-example	scripts/sbt-warm "<cmd>" > "$log" 2>&1; echo "exit=$?"; grep -E 'FAILED|Tests:|error\]' "$log"
+wait-for	scripts/wait-for
+ci-wait	scripts/ci-wait
+worktree	git worktree add -b <branch> ../wt/movies-<name> origin/main
+root-command	sbt	web/run	The dev server's /debug review pages write the user's hand labels into identity-judgements.tsv of the checkout they run in, which must never be the root. Run `scripts/review-server` instead: it keeps a worktree of its own (~/projects/movies-review-labels, branch review/labels) and serves from there; commit the answers with `scripts/review-commit` and land them with `~/bin/agentctl land`. Any other dev server: run it from your own worktree.
+root-command	dev-server.sh	-	The dev server's /debug review pages write the user's hand labels into identity-judgements.tsv of the checkout they run in, which must never be the root. Run `scripts/review-server` instead: it keeps a worktree of its own (~/projects/movies-review-labels, branch review/labels) and serves from there; commit the answers with `scripts/review-commit` and land them with `~/bin/agentctl land`. Any other dev server: run it from your own worktree.
