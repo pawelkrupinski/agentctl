@@ -85,19 +85,6 @@ class MonotonicSitesTest(unittest.TestCase):
         self.assertIs(got, False)
         self.assertGreaterEqual(sum(slept), 1.0)
 
-    def test_a_slow_tree_decision_is_said_after_thirty_seconds(self):
-        clock = Ticking()
-        said = []
-        review = A.TreeReview("/r", "main", 0, {}, False, A.stopwatch())
-
-        def merged(repo, sha, main):
-            clock.t += 31
-            return "merged"
-        with mock.patch("time.monotonic", clock), mock.patch.object(A, "merged_reason", merged), \
-                mock.patch.object(A, "print_error", said.append), mock.patch.object(review, "unclean", lambda p: None):
-            self.assertEqual(review.by_git("/p", "sha"), ("delete", "merged"))
-        self.assertEqual(said, ["cleanup: /p took 31 s to decide"])
-
 
 if __name__ == "__main__":
     unittest.main()

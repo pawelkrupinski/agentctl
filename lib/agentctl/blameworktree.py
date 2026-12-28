@@ -4,8 +4,7 @@
 import os
 from agentctl.statemachines import machine_state, open_items
 from agentctl.core import HOME, PROTECTED_BRANCHES, git, print_error, remote
-from agentctl.procs import process_cwds
-from agentctl.treereview import busy_pids
+from agentctl.procs import busy_pids, process_cwds
 from agentctl.deletions import log_deletion
 from agentctl.worktrees import worktrees
 from agentctl.worktreeclose import own_ancestry

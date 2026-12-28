@@ -1,4 +1,4 @@
-# agentctl, part `upkeep`: the processor tick's hygiene on every host: the cleanup process, the finished fixers' trees, the test temp dirs, and the disk invariant WD (the laptop's 15-minute pass is maintain.py; log rotation is logrotate.py)
+# agentctl, part `upkeep`: the processor tick's hygiene on every host: the finished fixers' trees, the test temp dirs, and the disk invariant WD (the laptop's 15-minute pass is maintain.py; log rotation is logrotate.py)
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
 from functools import partial

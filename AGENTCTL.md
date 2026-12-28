@@ -302,10 +302,9 @@ moves it forward; nothing is a detached process that can die with its state in i
   dark wake it kicked a processor whose beat was 16 min old because the laptop had slept since 16:42). The kick keeps
   the processor's store token: the old processor is asked for it on its socket first, and it goes to the one launchd
   starts (within `$AGENTCTL_KICK_HANDOFF_WAIT`, 30 s), in the watchdog's memory only.
-- **Upkeep** (the laptop's processor, at most hourly, in its own thread; log `~/.cache/agentctl/upkeep.log`): the
-  standing-OK `cleanup --execute --no-remote` (clean, idle, proven-merged worktrees and their branches), each ended
+- **Upkeep** (the laptop's processor, at most hourly, in its own thread; log `~/.cache/agentctl/upkeep.log`): each ended
   fixer's worktree whose red is closed (when proven merged and clean), and the test suite's `agentctl-*` temp dirs
-  older than an hour. **The laptop's disk hygiene is not agentctl's** (2026-12-24, the owner: "extract the pruning code into a separate process and codebase"): the caches, temp, the sbt caches, the tools' own cleaners (brew, nix, npm, pip, simulators), Docker images and movies' identity caches and recordings are diskpruner's -- a local repository, `~/projects/diskpruner`, its own LaunchAgent `local.pawel.diskpruner`, hourly; its rule table is `diskpruner rules`, its log `~/Library/Logs/diskpruner/diskpruner.log`, its switch `~/.config/diskpruner/off` -- and the upkeep frees only what agentctl's own lifecycle leaves (worktrees, fixers' trees, its test and pre-push temp dirs). **WD, the disk** (agentctl watches it; diskpruner frees the caches, hourly on its own): under 50 GB free (`$AGENTCTL_DISK_MIN_GB`) the upkeep runs at once; still under
+  older than an hour. **The laptop's disk hygiene is not agentctl's** (2026-12-24, the owner: "extract the pruning code into a separate process and codebase"): the caches, temp, the sbt caches, the tools' own cleaners (brew, nix, npm, pip, simulators), Docker images, movies' identity caches and recordings and (2026-12-28) every repository's merged worktrees and local branches are diskpruner's -- a local repository, `~/projects/diskpruner`, its own LaunchAgent `local.pawel.diskpruner`, hourly; its rule table is `diskpruner rules`, its log `~/Library/Logs/diskpruner/diskpruner.log`, its switch `~/.config/diskpruner/off` -- and the upkeep frees only what agentctl's own lifecycle leaves (fixers' trees, its test and pre-push temp dirs). **WD, the disk** (agentctl watches it; diskpruner frees the caches, hourly on its own): under 50 GB free (`$AGENTCTL_DISK_MIN_GB`) the upkeep runs at once; still under
   after it, an INVARIANT condition whose probe is the same free-space check (it closes itself; it escalates only while
   it stays open). The owner, 2026-10-29: the Data volume had filled up with 109 merged fixer worktrees.
 
@@ -317,9 +316,8 @@ moves it forward; nothing is a detached process that can die with its state in i
   `!` command to hand to the user. Background code never calls `secrets` (it would prompt).
 - **Never prints a secret.** Tokens are read inside the call that uses them and go only into a request header, a
   child's environment, or to the processor over a 0600 unix socket (see "tick"): never on a command line or on disk.
-- **Never deletes unmerged work.** `cleanup` deletes only what is proven merged: the worktree's HEAD is an ancestor of
-  <remote>/main, or every one of its commits is patch-equivalent there per `git cherry`. The tree must also be clean and
-  idle. Every deletion is re-verified just before it happens and logged.
+- **Never deletes unmerged work.** A worktree is closed only when it is clean and proven merged: its HEAD is an ancestor of
+  <remote>/main, or every one of its commits is patch-equivalent there per `git cherry`. Every deletion is re-verified just before it happens and logged.
 - **Throwaway work never lands (2026-11-01).** `land` (and so every re-land: recovery, orphan duty, blame, fixer) and a
   laptop submission refuse with `NOT LANDED` when the branch is `measure/*` or `experiment/*`, a commit's subject starts
   PROTOTYPE / WIP / DO NOT LAND (any case), or a commit carries a `Do-Not-Land:` trailer (`do_not_land`, tools.py).
@@ -341,9 +339,6 @@ moves it forward; nothing is a detached process that can die with its state in i
 
 The user has standing-OKed `agentctl cleanup --execute` for exactly what it deletes:
 
-- clean, idle (at least 2 h) worktrees of the six repos whose HEAD is merged into <remote>/main (ancestor, or all
-  commits patch-equivalent);
-- their local branches, but never `main` or `master`, and never a branch checked out elsewhere;
 - remote `measure/*` branches whose runs have all finished, or that are more than 24 h old with no run;
 - after `WATCH OK`, the worktree `land` ran from and its branch, when proven merged and clean (see "The lifecycle closes
   itself");
@@ -353,8 +348,8 @@ The user has standing-OKed `agentctl cleanup --execute` for exactly what it dele
 - the reconciler's own `land/<entry>` refs once their change is decided (landed, rejected, superseded, cancelled) or
   unknown (the tick, every 10 min).
 
-It skips locked trees, dirty trees, trees in use by a process, and trees under `~/.cache` (unless you pass
-`--include-caches`). Every deletion is appended to `scratchpad/agentctl-deleted.log`
+Merged worktrees and local branches are swept by diskpruner (its `worktrees-*` rules, hourly; `git worktree lock` keeps
+one), not by agentctl, since 2026-12-28. Every deletion is appended to `scratchpad/agentctl-deleted.log`
 (`<ts> <kind> <repo> <name> <sha> <why>`). The sha makes each deletion restorable. Anything outside this scope still
 follows "list before deleting".
 
@@ -3200,25 +3195,16 @@ agentctl sweep [--repo PATH ...] [--idle-days 3] [--dry-run] [--no-report]
   the standing OK, through the API and only if the branch still points where it was read. Never `main`, `master`,
   `waiting`, or `measure/*` (those are `cleanup`'s, by their runs).
 
-### cleanup: remove proven-merged items only
+### cleanup: finished measure/* branches
 
 ```
-agentctl cleanup [--dry-run|--execute] [--repo PATH ...] [--no-fetch] [--no-remote] [--min-age-hours H] [--include-caches] [--deadline S] [-v]
+agentctl cleanup [--dry-run|--execute] [--repo PATH ...] [-v]
 ```
 
-For the scope and the log, see "Standing-OK cleanup scope" above. It is a dry run by default on a TTY. Exit 0, or 1
-if something could not be removed. Bounded (2026-11-22: the upkeep's pass hit its 1800 s bound on a lossy uplink, every
-https fetch waiting out git's 600 s): a tree's git status gets 120 s (`$AGENTCTL_CLEANUP_ITEM_TIMEOUT`, else kept as
-undecided), the fetch is the unattended 180 s one with an https low-speed cut-off, and one fetch timing out skips the
-other repos. `--deadline S` (the upkeep passes 1200) stops it by itself: no tree looked at past S, no removal begun
-within 300 s of it (`$AGENTCTL_CLEANUP_REMOVE_RESERVE`); its last line says how long each repo took (into upkeep.log).
-
-```
-agentctl cleanup (DRY RUN); log: /…/scratchpad/agentctl-deleted.log
-
-== movies (<remote>/main cac5af8ce0)
-  would delete worktree /Users/pawel/projects/movies-wt-hookguard [hookguard] 6a2a075956: ancestor of <remote>/main
-```
+Deletes the remote `measure/*` branches whose runs have all finished (or that are over 24 h old with none). For the scope
+and the log, see "Standing-OK cleanup scope" above. It is a dry run by default on a TTY. Exit 0, or 1 if a branch could not
+be read or deleted. Merged worktrees and local branches are diskpruner's: `~/projects/diskpruner/bin/diskpruner run
+--dry-run --only worktrees-movies` lists what goes next.
 
 ### orphan worktrees: submitted once
 
@@ -3706,8 +3692,6 @@ store token, the role (`ROLE`, `HOST`), and the tests' hooks.
 | `claude_projects` | `AGENTCTL_CLAUDE_PROJECTS` | - | the Claude projects directory (default ~/.claude/projects) |
 | `claude_settings` | `AGENTCTL_CLAUDE_SETTINGS` | - | the interactive sessions' settings.json (default ~/.claude/settings.json) |
 | `claude_tmp` | `AGENTCTL_CLAUDE_TMP` | - | the Claude session's scratch directory |
-| `cleanup_item_timeout` | `AGENTCTL_CLEANUP_ITEM_TIMEOUT` | `120` | $AGENTCTL_CLEANUP_ITEM_TIMEOUT |
-| `cleanup_remove_reserve` | `AGENTCTL_CLEANUP_REMOVE_RESERVE` | `300` | $AGENTCTL_CLEANUP_REMOVE_RESERVE |
 | `clone_keepalive` | `AGENTCTL_CLONE_KEEPALIVE` | `20` | - |
 | `clone_lock_wait` | `AGENTCTL_CLONE_LOCK_WAIT` | `300` | the swap waits this long for the clone's users to finish, then tries again next tick |
 | `clone_repair_retry` | `AGENTCTL_CLONE_REPAIR_RETRY` | `900` | a repair that failed is tried again after this |

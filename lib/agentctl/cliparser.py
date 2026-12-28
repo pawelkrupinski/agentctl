@@ -66,20 +66,14 @@ def add_prepush_check(sub: Subparsers) -> None:
 
 
 def add_cleanup(sub: Subparsers) -> None:
-    c = sub.add_parser("cleanup", help="remove ONLY proven-merged worktrees/branches and finished measure/* branches",
-                       description="Removes only clean, idle worktrees whose HEAD is on origin/main (ancestor or all commits "
-                       "patch-equivalent), their branches, and remote measure/* branches whose runs finished. Every deletion "
-                       "is logged to scratchpad/agentctl-deleted.log. Dry run by default on a TTY; --execute acts.")
+    c = sub.add_parser("cleanup", help="delete finished measure/* branches (merged worktrees are diskpruner's)",
+                       description="Deletes remote measure/* branches whose runs finished (or over 24 h old with none). Every "
+                       "deletion is logged to scratchpad/agentctl-deleted.log. Dry run by default on a TTY; --execute acts. "
+                       "Merged worktrees and local branches: ~/projects/diskpruner, its worktrees-* rules, hourly.")
     g = c.add_mutually_exclusive_group()
     g.add_argument("--dry-run", action="store_true")
     g.add_argument("--execute", action="store_true", help="act even when stdin is a TTY")
     c.add_argument("--repo", action="append")
-    c.add_argument("--no-fetch", action="store_true")
-    c.add_argument("--no-remote", action="store_true", help="skip remote measure/* branches")
-    c.add_argument("--min-age-hours", type=float, default=2.0)
-    c.add_argument("--deadline", type=float, metavar="S", help="stop by itself S seconds in: no tree looked at past it, "
-                   "no removal begun within the removal reserve of it (the upkeep's, under its own bound)")
-    c.add_argument("--include-caches", action="store_true", help="also consider worktrees under ~/.cache")
     c.add_argument("-v", "--verbose", action="store_true", help="also list what is kept and why")
 
 
@@ -259,12 +253,9 @@ USAGE = """agentctl: cheaper, safer Claude subagent orchestration for the bitcas
         an older version of main -- the `reset --soft` squash onto a moved main (not when the push also rewrites the
         definition those lines referred to: a coherent edit). `git revert` commits are exempt
         for the files of the commit they revert.
-  agentctl cleanup [--dry-run|--execute] [--repo PATH ...] [--no-fetch] [--no-remote] [--min-age-hours H] [--deadline S]
-        Removes ONLY proven-merged items: clean, idle worktrees whose HEAD is an ancestor of <remote>/main or whose
-        commits are all patch-equivalent on it (`git cherry`), their local branches, and remote measure/* branches
-        whose runs all finished (or >24 h old with no run in progress). Every deletion -> agentctl-deleted.log.
-        Bounded: each tree's git status 120 s (else kept, undecided), a fetch the unattended 180 s (one timing out
-        skips the other repos); --deadline S stops it by itself (no removal begun within 300 s of it).
+  agentctl cleanup [--dry-run|--execute] [--repo PATH ...] [-v]
+        Deletes remote measure/* branches whose runs all finished (or >24 h old with no run in progress). Every
+        deletion -> agentctl-deleted.log. Merged worktrees and local branches are diskpruner's (hourly).
         Dry run by default when stdin is a TTY.
   agentctl orphans [--kill]
         Wait loops / sbt servers whose worktree is gone, whose owning shell died, whose target runs finished,

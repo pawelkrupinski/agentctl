@@ -35,7 +35,7 @@ MODULES = ("textfiles", "answer", "exceptionescapes", "procrunner", "conditionre
            "redcli", "govchecks", "goveviction", "govticket", "suitecmd", "redvaultask", "orphanrefusal",
            "orphankey", "orphancovered", "orphaninfra", "queueverifying", "redclaimprogress", "redrootcheckout",
            "locallock", "localbaselineout", "landbaselinecache", "localtree", "maintaincache", "maintainguard",
-           "treereview", "worktreeclose", "sweepremote", "gitenv", "worktreefree", "boundedfetch", "cleanupmeasure",
+           "worktreeclose", "sweepremote", "gitenv", "worktreefree", "boundedfetch", "cleanupmeasure",
            "cleanuppass", "checksummary", "prepushcheck", "blameverdict", "landpatterns", "landspawn", "landbeat",
            "landrun", "generatedregen", "conflicts", "queue", "buildreach", "queuerecheck", "syncsteps",
            "regenholds", "checkmode", "batchrounds", "syncworktrees", "binfollow", "binfollowstep", "fixreplay",

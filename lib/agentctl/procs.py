@@ -140,3 +140,8 @@ def candidate_pids(table: list[tuple[int, int, str, str]], own_pid: int) -> list
 
 def process_cwds() -> dict[int, str]:
     return pid_cwds(cwd_candidates())
+
+
+def busy_pids(cwds: dict[int, str], path: str) -> list[int]:
+    """The pids whose cwd is path or inside it."""
+    return [p for p, c in cwds.items() if c == path or c.startswith(path + "/")]

@@ -37,47 +37,6 @@ def proc(rng, code=0, out="", err=""):
 
 
 class CleanupTest(unittest.TestCase):
-    def test_plan_worktrees(self):
-        def build(case):
-            r = case.rng
-            clock(case)
-            case.put("CACHE_TREES", "/h/.cache/")
-            paths = [f"/w/t{i}" for i in range(5)] + ["/h/.cache/c1", "/w/gone"]
-            wts = [{"worktree": "/root", "HEAD": "r"}]
-            for i in range(r.randint(0, 5)):
-                w = {"worktree": r.choice(paths), "HEAD": f"s{i}"}
-                if r.random() < 0.8:
-                    w["branch"] = "refs/heads/" + r.choice(["feat", "main", "master", "x"])
-                for key, p in (("locked", 0.1), ("prunable", 0.1)):
-                    if r.random() < p:
-                        w[key] = True
-                wts.append(w)
-            case.fake("worktrees", lambda rng, repo: wts)
-            case.fake("env_number", lambda rng, name, default: rng.choice([3, 120]))
-            case.fake("remote", lambda rng: "origin")
-            case.fake("print_error", lambda rng, m: None)
-            case.fake("gitdir_activity", lambda rng, repo, path: maybe(rng, 1_795_000_000 - rng.choice([60, 7200, 400000]), 0.6))
-            case.fake("merged_reason", lambda rng, repo, sha, main: maybe(rng, "ancestor", 0.5))
-            case.fake("git", lambda rng, *a, **k: proc(rng, rng.choice([0, 0, 0, 1, 124]), rng.choice(["", "", " M a\n?? b\n"])) if "status" in a
-                      else proc(rng, 0, rng.choice(["2\n", "\n"])))
-            cwds = {1: "/w/t1", 2: "/w/t2/sub", 3: "/elsewhere", 4: "/w/t10"}
-            until = r.choice([None, 100.0 + r.randint(0, 120), 1.0])
-            return ("repo", "refs/remotes/origin/main", r.choice([1, 24]), cwds, r.random() < 0.5, until)
-
-        def call(A):
-            real = os.path.isdir
-            os.path.isdir = lambda p: p != "/w/gone"
-
-            def run(*args):
-                until = args[-1]  # a Stopwatch now: one whose left() is the old `until - time.monotonic()`, same reads
-                left = None if until is None else types.SimpleNamespace(left=lambda: until - A.time.monotonic())
-                try:
-                    return A.plan_worktrees(*args[:-1], left)
-                finally:
-                    os.path.isdir = real
-            return run
-        check(self, "plan_worktrees", build, call)
-
     def test_close_worktree(self):
         def build(case):
             r = case.rng

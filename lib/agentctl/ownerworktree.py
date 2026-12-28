@@ -18,7 +18,7 @@ def owner_worktree(repo: str, fam: str, rec: dict[str, Any]) -> str | None:
     """The owner's ONE worktree: the recorded one while it exists, else <clone>-wt-owner-<family>, on the no-log volume when it is there (treeplace; created off
     origin/main, or its branch taken up again). The notebook and RED-INBOX.md are excluded from commits. It is LOCKED
     (`git worktree lock`), which `cleanup` keeps: an owner's tree is clean and its HEAD an ancestor of main between
-    commits, so upkeep's hourly cleanup removed it -- once mid-turn (outside-gate turn 67, 2026-11-22T04:01Z: "my
+    commits, so the hourly sweep of merged trees (diskpruner's now) removed it -- once mid-turn (outside-gate turn 67, 2026-11-22T04:01Z: "my
     worktree was deleted mid-turn"), and at 11-21 12:39Z, 19:46Z, 11-22 00:12Z and 04:27Z between turns."""
     if rec.get("worktree") and os.path.isdir(rec["worktree"]):
         lock_owner_worktree(repo, fam, rec["worktree"])

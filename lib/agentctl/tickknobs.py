@@ -1,4 +1,4 @@
-# agentctl, part `tickknobs`: the tick and upkeep knobs: the tick and its steps, upkeep, maintenance, cleanup, polls
+# agentctl, part `tickknobs`: the tick and upkeep knobs: the tick and its steps, upkeep, maintenance, polls
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
 from agentctl.knobread import env_number
@@ -19,17 +19,6 @@ def knob_tick() -> float:
 
 def knob_step_bound() -> float:
     return env_number("AGENTCTL_STEP_BOUND", STEP_BOUND)
-
-
-# A CLEANUP IS BOUNDED PER TREE AND AS A WHOLE (2026-11-22: the upkeep's `cleanup --execute --no-remote` ran past its
-# 1800 s bound at 03:58Z and was killed in the middle of a `git worktree remove`). Each tree's own git reads get
-# CLEANUP_ITEM_TIMEOUT -- a tree that cannot be decided in that time is kept, said, and looked at next pass -- the
-# fetch is the unattended bounded_fetch (180 s, not git()'s 600 s), and the whole pass stops by itself at its
-# --deadline: no tree is looked at past it, and no removal starts with less than CLEANUP_REMOVE_RESERVE left.
-CLEANUP_ITEM_TIMEOUT = 120  # $AGENTCTL_CLEANUP_ITEM_TIMEOUT
-
-
-CLEANUP_REMOVE_RESERVE = 300  # $AGENTCTL_CLEANUP_REMOVE_RESERVE
 
 
 FETCH_TIMEOUT = 180  # an unattended fetch's bound ($AGENTCTL_FETCH_TIMEOUT)
@@ -95,8 +84,7 @@ STEP_JOIN = 20
 # (mostly finished fixers' movies-wt-red-*) piled up because nothing ran `cleanup` on its own, and the test suite had
 # leaked 3,009 `agentctl-*` temp dirs. Now, at most every UPKEEP_EVERY s (and at once when the disk runs low), the
 # laptop's processor runs:
-#   - `cleanup --execute --no-remote`, the STANDING-OK scope only (clean, idle, proven-merged worktrees and their
-#     branches; every deletion re-verified and logged in agentctl-deleted.log);
+#   (the merged worktrees themselves are diskpruner's since 2026-12-28: its `worktrees-*` rules, hourly)
 #   - each ended fixer's worktree whose red is closed (no open red item with its key) closed by close_worktree (only
 #     when proven merged, clean and unused);
 #   - the test suite's own leftovers: `agentctl-*` dirs in the user's temp dir and `agentctl-sock-*` in /tmp older than
@@ -146,14 +134,6 @@ def knob_attach_poll() -> float:
 
 def knob_cache_expire_days() -> float:
     return env_number("AGENTCTL_CACHE_EXPIRE_DAYS", CACHE_EXPIRE_DAYS)
-
-
-def knob_cleanup_item_timeout() -> float:
-    return env_number("AGENTCTL_CLEANUP_ITEM_TIMEOUT", CLEANUP_ITEM_TIMEOUT)
-
-
-def knob_cleanup_remove_reserve() -> float:
-    return env_number("AGENTCTL_CLEANUP_REMOVE_RESERVE", CLEANUP_REMOVE_RESERVE)
 
 
 def knob_dispatch_find() -> float:

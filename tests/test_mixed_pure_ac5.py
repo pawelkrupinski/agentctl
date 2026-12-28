@@ -51,27 +51,6 @@ class GovfitsPureTest(unittest.TestCase):
         self.assertIsNone(A.cpu_refusal(self.cap(), 0, 1.0, 0.5, 1.2))  # asks no cores
 
 
-class TreeReviewPureTest(unittest.TestCase):
-    def test_flag_reason_orders_locked_protected_cache_missing(self):
-        self.assertEqual(A.flag_reason({"locked": ""}, "/w/a", "main", False, True), "locked")
-        self.assertEqual(A.flag_reason({}, "/w/a", "main", False, True), "on main")
-        self.assertIsNone(A.flag_reason({}, "/w/a", "topic", False, True))
-        self.assertEqual(A.flag_reason({"prunable": ""}, "/w/a", None, False, True),
-                         "directory missing (prunable; not touched)")
-        self.assertEqual(A.flag_reason({}, "/w/a", None, False, False), "directory missing (prunable; not touched)")
-
-    def test_flag_reason_skips_a_cache_tree_unless_asked(self):
-        cache = A.CACHE_TREES + "measure"
-        self.assertIn("tool cache tree", A.flag_reason({}, cache, None, False, True))
-        self.assertIsNone(A.flag_reason({}, cache, None, True, True))
-
-    def test_use_reason_names_a_busy_process_before_recent_activity(self):
-        self.assertEqual(A.use_reason([4, 5, 6, 7], 99.0, 100.0, 1.0), "in use by pid [4, 5, 6]")
-        self.assertEqual(A.use_reason([], 100.0 - 600, 100.0, 1.0), "active 10 min ago")
-        self.assertIsNone(A.use_reason([], 100.0 - 7200, 100.0, 1.0))
-        self.assertIsNone(A.use_reason([], None, 100.0, 1.0))
-
-
 class OrphanworkPureTest(unittest.TestCase):
     def test_between_turns_reads_in_turn_or_falls_back_to_a_recorded_session(self):
         self.assertTrue(A.between_turns({"in_turn": False}))

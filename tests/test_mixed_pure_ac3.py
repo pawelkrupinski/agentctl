@@ -220,28 +220,11 @@ class StoreTokenPureTest(unittest.TestCase):
         self.assertIsNone(A.vault_vl_answer(1, "t"))
 
 
-class TreeReviewPureTest(unittest.TestCase):
+class BusyPidsPureTest(unittest.TestCase):
     def test_busy_pids_are_the_cwds_at_or_inside_the_path(self):
         cwds = {1: "/w/a", 2: "/w/a/sub", 3: "/w/ab", 4: "/x"}
         self.assertEqual(A.busy_pids(cwds, "/w/a"), [1, 2])
         self.assertEqual(A.busy_pids({}, "/w/a"), [])
-
-    def test_unclean_reason_reads_the_status_answer(self):
-        self.assertIn("took over 30 s", A.unclean_reason(124, "", 30.0))
-        self.assertEqual(A.unclean_reason(128, "", 30.0), "git status failed")
-        self.assertEqual(A.unclean_reason(0, " M a\n?? b\n", 30.0), "dirty (2 changed/untracked)")
-        self.assertIsNone(A.unclean_reason(0, " \n", 30.0))
-
-    def test_keep_reason_gone_locked_busy_else_none(self):
-        self.assertEqual(A.keep_reason(None, "/w", {}), "gone")
-        self.assertEqual(A.keep_reason({"locked": ""}, "/w", {1: "/w"}), "locked")
-        self.assertEqual(A.keep_reason({}, "/w", {9: "/w/z"}), "in use by pid [9]")
-        self.assertIsNone(A.keep_reason({}, "/w", {9: "/elsewhere"}))
-
-    def test_worktree_entry_is_the_one_naming_the_path(self):
-        entries = [{"worktree": "/a"}, {"worktree": "/b", "x": 1}]
-        self.assertEqual(A.worktree_entry(entries, "/b"), {"worktree": "/b", "x": 1})
-        self.assertIsNone(A.worktree_entry(entries, "/c"))
 
 
 class ParkPureTest(unittest.TestCase):

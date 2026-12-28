@@ -1,5 +1,5 @@
-"""The tick's upkeep (2026-10-29: a full disk -- 109 proven-merged idle worktrees and 3,009 leaked test dirs): the
-standing-OK cleanup, ended fixers' trees of closed reds, the test suite's old temp dirs."""
+"""The tick's upkeep (2026-10-29: a full disk -- 109 proven-merged idle worktrees and 3,009 leaked test dirs): ended
+fixers' trees of closed reds, the test suite's old temp dirs."""
 from functools import partial
 import json, os, sys, tempfile, time, unittest
 
@@ -21,14 +21,11 @@ class UpkeepTest(unittest.TestCase):
     def tearDown(self):
         A.fixer_records, A.close_worktree, A.red_active, A.user_temp_dir = self.saved
 
-    def test_an_upkeep_runs_the_standing_ok_cleanup_closes_closed_reds_fixer_trees_and_old_test_dirs(self):
+    def test_an_upkeep_closes_closed_reds_fixer_trees_and_old_test_dirs(self):
         real_run = A.ProcessRunner().run
 
         def run(argv, **k):
-            if "cleanup" in argv:
-                self.calls.append(argv[2:])
-                return A.subprocess.CompletedProcess(argv, 0, "== movies\n  delete worktree /x/movies-wt-old [old] abc: merged\n"
-                                                              "cleanup: 12 s (movies 12 s)\n", "")
+            self.calls.append(argv)
             return real_run(argv, **k)
         A.wire_runner(FakeRunner(run=run))
         live, done, open_, other = (os.path.join(self.tmp, n) for n in ("wt-live", "wt-done", "wt-open", "wt-other"))
@@ -55,11 +52,9 @@ class UpkeepTest(unittest.TestCase):
         finally:
             A.rotate_logs = saved_rotate
         self.assertEqual(rotations, [], "maintain rotates the logs (review 2026-11-26: both did)")
-        self.assertEqual(self.calls, [["cleanup", "--execute", "--no-remote", "--deadline", "1200"]])  # its own stop first
-        self.assertLess(A.UPKEEP_CLEANUP_DEADLINE + A.CLEANUP_REMOVE_RESERVE, A.UPKEEP_CLEANUP_BOUND)
-        self.assertIn("cleanup: 12 s (movies 12 s)", lines)  # how long it took: in upkeep.log
+        self.assertEqual([c for c in self.calls if "cleanup" in c], [])  # merged worktrees are diskpruner's (2026-12-28)
         self.assertEqual(self.closed, [done])
-        self.assertIn("delete worktree /x/movies-wt-old [old] abc: merged", lines)
+        self.assertIn(f"closed worktree {done}", " ".join(lines))
         self.assertEqual((os.path.exists(old), os.path.exists(new), os.path.exists(foreign)), (False, True, True))
         self.assertIn("upkeep", [n for n, _ in A.sync_steps("/r", utmp, "o/r", *on_clock(A.Clock()), registry(A), governor=None, bounded=case_context().caches.bounded, detached=case_context().runner.detached,
                 identity_known=case_context().caches.identity_known, landed_looked=case_context().caches.landed_looked,

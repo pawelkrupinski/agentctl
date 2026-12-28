@@ -430,160 +430,23 @@ class LibprocCwdsTest(Base):
 
 
 class CleanupTest(Base):
-    def cleanup(self, *extra):
-        return self.run_tool("cleanup", "--execute", "--repo", self.r.path, "--no-remote", *extra)
-
-    def test_removes_merged_worktree_and_branch(self):
-        wt = self.r.worktree("wt-merged", branch="feat")
-        self.r.write("f1.txt", "feat\n", at=wt)
-        sha = self.r.commit("feat", at=wt)
-        self.r.push(at=wt)
-        make_old(wt)
-        rc, out = self.cleanup()
-        self.assertEqual(rc, 0, out)
-        self.assertFalse(os.path.exists(wt))
-        self.assertNotIn("feat", sh(self.r.path, "git", "branch", "--list", "feat"))
-        log = self.deleted_log()
-        self.assertIn(f"worktree\trepo\t{wt}\t{sha}", log)
-        self.assertIn(f"branch\trepo\tfeat\t{sha}", log)
-
-    def test_removes_patch_equivalent_worktree(self):
-        wt = self.r.worktree("wt-cherry", branch="cherry")
-        self.r.write("f2.txt", "cherry\n", at=wt)
-        sha = self.r.commit("cherry", at=wt)
-        # main moves, then the same patch lands there with a different sha
-        self.r.write("f4.txt", "other\n")
-        self.r.commit("other")
-        sh(self.r.path, "git", "cherry-pick", sha)
-        self.r.push()
-        make_old(wt)
-        rc, out = self.cleanup()
-        self.assertIn("patch-equivalent", out)
-        self.assertFalse(os.path.exists(wt))
-
-    def test_refuses_unmerged_worktree(self):
-        """Mutation-style: the same merged setup is deleted; one extra unpushed commit flips it to kept."""
-        wt = self.r.worktree("wt-unmerged", branch="work")
-        self.r.write("f1.txt", "pushed\n", at=wt)
-        self.r.commit("pushed", at=wt)
-        self.r.push(at=wt)
-        self.r.write("f3.txt", "NOT pushed\n", at=wt)  # the mutation
-        sha = self.r.commit("local only", at=wt)
-        make_old(wt)
-        rc, out = self.cleanup("-v")
-        self.assertIn("unmerged (1 commit(s)", out)
-        self.assertTrue(os.path.isdir(wt))
-        self.assertEqual(sh(self.r.path, "git", "rev-parse", "work"), sha)
-        self.assertEqual(self.deleted_log(), "")
-        # control: drop the mutation and the same worktree goes
-        sh(wt, "git", "reset", "-q", "--hard", "HEAD~1")
-        make_old(wt)
-        rc, out = self.cleanup()
-        self.assertFalse(os.path.exists(wt), out)
-
-    def test_refuses_dirty_and_untracked(self):
-        dirty = self.r.worktree("wt-dirty")
-        self.r.write("f0.txt", "edited\n", at=dirty)
-        untracked = self.r.worktree("wt-untracked")
-        self.r.write("new.txt", "x\n", at=untracked)
-        make_old(dirty); make_old(untracked)
-        rc, out = self.cleanup("-v")
-        self.assertTrue(os.path.isdir(dirty) and os.path.isdir(untracked))
-        self.assertEqual(out.count("dirty ("), 2, out)
-        self.assertEqual(self.deleted_log(), "")
-
-    def test_keeps_recently_active_and_main(self):
-        fresh = self.r.worktree("wt-fresh")
-        mainwt = self.r.worktree("wt-main-branch", base="origin/main", branch="master")
-        make_old(mainwt)
-        rc, out = self.cleanup("-v")
-        self.assertTrue(os.path.isdir(fresh))
-        self.assertTrue(os.path.isdir(mainwt))
-        self.assertIn("active", out)
-        self.assertIn("on master", out)
-
-    def test_an_owner_worktree_is_locked_and_kept(self):
-        """2026-11-22T04:01Z: outside-gate's owner GAVE UP mid-turn, "my worktree was deleted": upkeep's cleanup removed
-        it, clean and an ancestor of main between commits. An owner's worktree is locked when made, and a recorded one
-        (made before the lock) when taken up again; cleanup keeps a locked tree."""
+    def test_an_owner_worktree_is_locked(self):
+        """2026-11-22T04:01Z: outside-gate's owner GAVE UP mid-turn, "my worktree was deleted": the hourly sweep of merged
+        trees removed it, clean and an ancestor of main between commits. An owner's worktree is locked when made, and a
+        recorded one (made before the lock) when taken up again; the sweep (diskpruner's) keeps a locked tree."""
         made = A.owner_worktree(self.r.path, "fam-new", {})
         old = self.r.worktree("wt-owner-old")  # recorded by an owner from before the lock: unlocked
         self.assertEqual(A.owner_worktree(self.r.path, "fam-old", {"worktree": old}), old)
-        make_old(made); make_old(old)
-        rc, out = self.cleanup("-v")
-        self.assertTrue(os.path.isdir(made), out)
-        self.assertTrue(os.path.isdir(old), out)
-        self.assertEqual(out.count(": locked"), 2, out)
-        self.assertEqual(self.deleted_log(), "")
+        locked = {os.path.realpath(w["worktree"]) for w in A.worktrees(self.r.path) if "locked" in w}
+        self.assertEqual(locked, {os.path.realpath(made), os.path.realpath(old)})
 
-    def test_a_tree_locked_or_entered_after_planning_is_kept(self):
-        """A cleanup run took 30 min on 2026-11-22 (upkeep killed it): its plan's lock / cwd / activity reads went stale
-        before the removals. They are read again just before each `git worktree remove`."""
-        wt = self.r.worktree("wt-late")
+    def test_a_merged_worktree_is_not_cleanups_to_remove(self):
+        wt = self.r.worktree("wt-merged", branch="feat")
         make_old(wt)
-        plan = A.plan_worktrees
-        def plan_then_lock(*a, **k):
-            out = plan(*a, **k)
-            subprocess.run(["git", "-C", self.r.path, "worktree", "lock", wt], check=True)
-            return out
-        with mock.patch.object(A, "plan_worktrees", plan_then_lock):
-            rc, out = self.cleanup()
-        self.assertTrue(os.path.isdir(wt), out)
-        self.assertIn("locked since planning; kept", out)
-        self.assertEqual(self.deleted_log(), "")
-        subprocess.run(["git", "-C", self.r.path, "worktree", "unlock", wt], check=True)
-        with mock.patch.object(A, "process_cwds", lambda: {4242: wt}), \
-                mock.patch.object(A, "plan_worktrees",
-                                  lambda *a, **k: [("delete", wt, None, sh(wt, "git", "rev-parse", "HEAD"), "ancestor")]):
-            rc, out = self.cleanup()
-        self.assertTrue(os.path.isdir(wt), out)
-        self.assertIn("in use by pid [4242] since planning; kept", out)
-
-    def test_a_cleanup_near_its_deadline_begins_no_removal_and_says_what_it_left(self):
-        # 2026-11-22: the upkeep's cleanup ran past its 1800 s bound at 03:58Z and was killed mid `git worktree remove`.
-        wt = self.r.worktree("wt-late", branch="late")
-        self.r.write("f1.txt", "late\n", at=wt)
-        self.r.commit("late", at=wt)
-        self.r.push(at=wt)
-        make_old(wt)
-        rc, out = self.cleanup("--deadline", "100")  # inside the 300 s removal reserve
-        self.assertTrue(os.path.isdir(wt), out)
-        self.assertEqual(self.deleted_log(), "")
-        self.assertIn("cleanup: stopped at its 100 s deadline: 1 left for the next pass", out)
-        rc, out = self.cleanup("--deadline", "0")  # past it: no tree is even looked at
-        self.assertTrue(os.path.isdir(wt), out)
-        self.assertNotIn("delete worktree", out)
-        make_old(wt)  # the reads above refreshed its index
-        rc, out = self.cleanup("--deadline", "1200")  # control: time enough, it goes
-        self.assertFalse(os.path.exists(wt), out)
-        self.assertRegex(out, r"cleanup: \d+ s \(repo \d+ s\)")
-
-    def test_a_tree_whose_git_status_overruns_its_bound_is_kept_undecided(self):
-        wt = self.r.worktree("wt-slow", branch="slow")
-        self.r.write("f1.txt", "slow\n", at=wt)
-        self.r.commit("slow", at=wt)
-        self.r.push(at=wt)
-        make_old(wt)
-        os.environ["AGENTCTL_CLEANUP_ITEM_TIMEOUT"] = "0.000001"
-        try:
-            rc, out = self.cleanup("-v")
-        finally:
-            os.environ.pop("AGENTCTL_CLEANUP_ITEM_TIMEOUT", None)
-        self.assertTrue(os.path.isdir(wt), out)
-        self.assertIn("undecided: git status took over", out)
-        self.assertEqual(self.deleted_log(), "")
-
-    def test_a_fetch_that_timed_out_skips_the_other_repos_fetches(self):
-        # 2026-11-22 03:28Z: a lossy uplink, https remotes, one fetch after another each waiting out its bound
-        other = self.r.worktree("wt-other-repo", branch="other")
-        calls, saved = [], A.bounded_fetch
-        A.bounded_fetch = lambda repo, *extra, refs=(): calls.append(repo) or "timed out after 180 s"
-        try:
-            rc, out = self.run_tool("cleanup", "--execute", "--repo", self.r.path, "--repo", other, "--no-remote")
-        finally:
-            A.bounded_fetch = saved
-        self.assertEqual((rc, calls), (1, [self.r.path]), out)
-        self.assertIn("not fetched -- repo's fetch timed out after 180 s", out)
+        with mock.patch.object(A, "forge_branches", lambda o_r, prefix="": []), mock.patch.object(A, "slug", lambda repo: "org/x"):
+            rc, out = self.run_tool("cleanup", "--execute", "--repo", self.r.path)
+        self.assertEqual(rc, 0, out)
+        self.assertTrue(os.path.isdir(wt))
 
     def test_the_remote_step_runs_for_every_repo_and_deletes_only_finished_measure_branches(self):
         """2026-11-29..12-01: `cleanup` died after the first repo (AttributeError: no `_measure_branches`, removed by the
@@ -607,12 +470,14 @@ class CleanupTest(Base):
         self.assertIn("remote-branch", self.deleted_log())
 
     def test_dry_run_deletes_nothing(self):
-        wt = self.r.worktree("wt-dry")
-        make_old(wt)
-        rc, out = self.run_tool("cleanup", "--dry-run", "--repo", self.r.path, "--no-remote")
-        self.assertIn("would delete", out)
-        self.assertTrue(os.path.isdir(wt))
-        self.assertEqual(self.deleted_log(), "")
+        when, deleted = dt.datetime(2026, 12, 1, 9, tzinfo=dt.timezone.utc), []
+        with mock.patch.object(A, "forge_branches", lambda o_r, prefix="": [("measure/done", "a" * 40, when)]), \
+                mock.patch.object(A, "gh_json", lambda *a, **k: [{"databaseId": 1, "status": "completed"}]), \
+                mock.patch.object(A, "forge_delete_branch", lambda o_r, name: deleted.append(name)), \
+                mock.patch.object(A, "slug", lambda repo: "org/x"):
+            rc, out = self.run_tool("cleanup", "--dry-run", "--repo", self.r.path)
+        self.assertIn("would delete remote org/x:measure/done", out)
+        self.assertEqual((rc, deleted, self.deleted_log()), (0, [], ""))
 
     def test_measure_decisions(self):
         n = dt.datetime(2026, 10, 23, 12, tzinfo=dt.timezone.utc)
@@ -912,18 +777,6 @@ class WaitAndStateTest(Base):
         self.assertEqual(A.loop_targets(A.loop_body(loop)), ("bitcashier/infra", ["1289", "1292"]))
         self.assertFalse(A.is_wait_loop("/bin/zsh -c source x && eval 'sleep 1800; status.sh' < /dev/null"))
         self.assertEqual(A.missing_tree_paths(f"cd {A.HOME}/projects/movies-wt-gone-xyz && sleep 5"), [f"{A.HOME}/projects/movies-wt-gone-xyz"])
-
-
-class MutationTest(unittest.TestCase):
-    def test_unmerged_test_kills_a_mutant_merge_check(self):
-        """If merged_reason() wrongly called everything merged, test_refuses_unmerged_worktree must fail."""
-        real = A.merged_reason
-        A.merged_reason = lambda repo, head, main: "MUTANT"
-        try:
-            res = unittest.TextTestRunner(stream=io.StringIO(), verbosity=0).run(CleanupTest("test_refuses_unmerged_worktree"))
-        finally:
-            A.merged_reason = real
-        self.assertTrue(res.failures or res.errors, "mutant survived")
 
 
 if __name__ == "__main__":

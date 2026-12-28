@@ -21,7 +21,7 @@ SCANNED = [os.path.join(ROOT_DIR, "lib", "agentctl"), os.path.join(ROOT_DIR, "de
 # that fakes the time by wiring the clock, or an owned-state object, pins each one today).
 ROOTS = {
     ("lib/agentctl/clock.py", "epoch_now"): "the definition: the process's clock read",
-    ("lib/agentctl/timefmt.py", "now"): "the process clock as a datetime: the one default of treereview.measure_decisions (ts() is gone: every stamp takes its unit's `now`)",
+    ("lib/agentctl/timefmt.py", "now"): "the process clock as a datetime: the one default of cleanupmeasure.plan_measure (ts() is gone: every stamp takes its unit's `now`)",
     ("lib/agentctl/gating.py", "read_registry_api"): "the module-level registry cache's TTL (_gating_rows): an owned-state lane moves the cache, then the clock goes in",
     ("lib/agentctl/gating.py", "api_workflow_names"): "same cache (_gating_rows)",
 }
@@ -83,7 +83,6 @@ WALL_ROOTS = {
     ("lib/agentctl/redunkicked.py", "unkicked_unit"): "against a commit time",
     ("lib/agentctl/sessionpaths.py", "session_transcripts"): "against transcript mtimes",
     ("lib/agentctl/testtmp.py", "sweep_test_temp"): "against directory mtimes",
-    ("lib/agentctl/treereview.py", "in_use"): "against a git dir's activity time",
     ("lib/agentctl/waitloop.py", "__init__"): "a bounded real wait on real processes",
     ("lib/agentctl/waitloop.py", "pause"): "same",
     ("lib/agentctl/waitloop.py", "poll_owned"): "same",
