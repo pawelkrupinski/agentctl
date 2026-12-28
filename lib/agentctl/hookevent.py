@@ -23,9 +23,9 @@ DEFAULT_SECONDS = 3.0
 
 def read_bytes(fd: int, seconds: float) -> Optional[bytes]:
     """Everything the writer sends until it closes, or None when it has not finished within `seconds`."""
-    data, end = b"", time.monotonic() + seconds
+    data, end = b"", time.monotonic() + seconds  # wall: the stdin read's own stopwatch bound, no time of day
     while True:
-        left = end - time.monotonic()
+        left = end - time.monotonic()  # wall: the same stopwatch
         if left <= 0 or not select.select([fd], [], [], left)[0]:
             return None
         chunk = os.read(fd, 65536)

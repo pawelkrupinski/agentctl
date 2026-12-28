@@ -37,3 +37,4 @@ lib/agentctl/exceptionreview.py	close_reworked	MOVES	a rework another writer clo
 lib/agentctl/exceptionreview.py	open_reviews	MOVES	a pending review another tick started meanwhile (a lost compare-and-set) is left to it; the next slot goes on
 lib/agentctl/exceptionreview.py	deadline_moves	MOVES	an item another writer moved past its deadline meanwhile (a lost compare-and-set) is left to it
 lib/agentctl/worktreeread.py	read_first_text	OSError	a loose ref that cannot be read falls through to the next git dir, then to packed-refs (the status page reads what it can)
+lib/agentctl/rootcheckout.py	guard_bash_post	OSError	the call's state file another post (a resumed or duplicated event) already removed: nothing is left behind, the judgement stands
