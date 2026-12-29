@@ -75,29 +75,53 @@ def bash_refusal(guard: str, event: Dict[str, Any], table: GuardTable, host: Sys
     return unboundedpoll.refusal(command, background, reader, table.wait_for, table.ci_wait)
 
 
-def outcome(guard: str, argv: List[str], host: SystemHost) -> Tuple[rootcheckout.GuardOutcome, List[str]]:
-    """What the guard answers for the event on stdin, and the table's errors."""
+def project_repository(argv: List[str], env: Dict[str, str], cwd: str) -> str:
+    """The repository whose root checkout is guarded: --repo, else the project directory, else the working directory."""
+    return option(argv, "--repo") or env.get("CLAUDE_PROJECT_DIR") or cwd
+
+
+def bash_outcome(guard: str, event: Dict[str, Any], table: GuardTable, host: SystemHost) -> rootcheckout.GuardOutcome:
+    refusal = bash_refusal(guard, event, table, host)
+    return rootcheckout.GuardOutcome(2, refusal + "\n") if refusal else rootcheckout.GuardOutcome()
+
+
+def said(guard: str, errors: List[str]) -> str:
+    return "".join(f"{guard}-guard: {line}\n" for line in errors)
+
+
+def outcome(guard: str, argv: List[str], host: SystemHost) -> rootcheckout.GuardOutcome:
+    """What the guard answers for the event on stdin, the table's errors said first on its stderr."""
     table, errors = load_table(option(argv, "--table"), host)
     event = read_event()
-    if guard == "root-checkout":
-        repo = option(argv, "--repo") or host.env.get("CLAUDE_PROJECT_DIR") or host.cwd
-        return rootcheckout.run(positional(argv)[0], event, repo, table, host), errors
-    refusal = bash_refusal(guard, event, table, host)
-    return (rootcheckout.GuardOutcome(2, refusal + "\n") if refusal else rootcheckout.GuardOutcome()), errors
+    repository = project_repository(argv, host.env, host.cwd)
+    result = (rootcheckout.run(positional(argv)[0], event, repository, table, host) if guard == "root-checkout"
+              else bash_outcome(guard, event, table, host))
+    return rootcheckout.GuardOutcome(result.code, said(guard, errors) + result.stderr, result.stdout)
+
+
+def usage_error(guard: str, argv: List[str]) -> bool:
+    """Whether the guard or root-checkout's mode is not one this knows."""
+    return guard not in GUARDS or (guard == "root-checkout" and positional(argv)[:1] not in [[m] for m in rootcheckout.MODES])
+
+
+def answer(guard: str, argv: List[str]) -> rootcheckout.GuardOutcome:
+    """The guard's outcome; a broken guard never blocks: it allows the command, and says so."""
+    try:
+        return outcome(guard, argv, SystemHost())
+    except Exception as error:  # a broken guard must not wedge every session: allow, and say so
+        return rootcheckout.GuardOutcome(0, f"{guard}-guard: the guard itself broke ({type(error).__name__}: {error}); "
+                                            "allowed unchecked\n")
+
+
+def emit(result: rootcheckout.GuardOutcome) -> int:
+    """The outcome said on the hook's stdout and stderr: its exit code."""
+    sys.stdout.write(result.stdout)
+    sys.stderr.write(result.stderr)
+    return result.code
 
 
 def run_guard(guard: str, argv: List[str]) -> int:
     """Run `guard` (one of GUARDS) with its arguments `argv`; the hook's exit code."""
-    if guard not in GUARDS or (guard == "root-checkout" and positional(argv)[:1] not in [[m] for m in rootcheckout.MODES]):
-        sys.stderr.write(GUARD_USAGE + "\n")
-        return 64
-    try:
-        result, errors = outcome(guard, argv, SystemHost())
-    except Exception as error:  # a broken guard must not wedge every session: allow, and say so
-        sys.stderr.write(f"{guard}-guard: the guard itself broke ({type(error).__name__}: {error}); allowed unchecked\n")
-        return 0
-    for line in errors:
-        sys.stderr.write(f"{guard}-guard: {line}\n")
-    sys.stdout.write(result.stdout)
-    sys.stderr.write(result.stderr)
-    return result.code
+    if usage_error(guard, argv):
+        return emit(rootcheckout.GuardOutcome(64, GUARD_USAGE + "\n"))
+    return emit(answer(guard, argv))
