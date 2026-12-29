@@ -84,7 +84,7 @@ STEP_JOIN = 20
 # (mostly finished fixers' movies-wt-red-*) piled up because nothing ran `cleanup` on its own, and the test suite had
 # leaked 3,009 `agentctl-*` temp dirs. Now, at most every UPKEEP_EVERY s (and at once when the disk runs low), the
 # laptop's processor runs:
-#   (the merged worktrees themselves are diskpruner's since 2026-12-28: its `worktrees-*` rules, hourly)
+#   (the merged worktrees themselves are pruner's since 2026-12-28: its `worktrees-*` rules, hourly)
 #   - each ended fixer's worktree whose red is closed (no open red item with its key) closed by close_worktree (only
 #     when proven merged, clean and unused);
 #   - the test suite's own leftovers: `agentctl-*` dirs in the user's temp dir and `agentctl-sock-*` in /tmp older than

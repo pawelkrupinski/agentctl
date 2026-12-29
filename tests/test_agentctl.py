@@ -433,7 +433,7 @@ class CleanupTest(Base):
     def test_an_owner_worktree_is_locked(self):
         """2026-11-22T04:01Z: outside-gate's owner GAVE UP mid-turn, "my worktree was deleted": the hourly sweep of merged
         trees removed it, clean and an ancestor of main between commits. An owner's worktree is locked when made, and a
-        recorded one (made before the lock) when taken up again; the sweep (diskpruner's) keeps a locked tree."""
+        recorded one (made before the lock) when taken up again; the sweep (pruner's) keeps a locked tree."""
         made = A.owner_worktree(self.r.path, "fam-new", {})
         old = self.r.worktree("wt-owner-old")  # recorded by an owner from before the lock: unlocked
         self.assertEqual(A.owner_worktree(self.r.path, "fam-old", {"worktree": old}), old)

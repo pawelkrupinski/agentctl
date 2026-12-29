@@ -304,7 +304,7 @@ moves it forward; nothing is a detached process that can die with its state in i
   starts (within `$AGENTCTL_KICK_HANDOFF_WAIT`, 30 s), in the watchdog's memory only.
 - **Upkeep** (the laptop's processor, at most hourly, in its own thread; log `~/.cache/agentctl/upkeep.log`): each ended
   fixer's worktree whose red is closed (when proven merged and clean), and the test suite's `agentctl-*` temp dirs
-  older than an hour. **The laptop's disk hygiene is not agentctl's** (2026-12-24, the owner: "extract the pruning code into a separate process and codebase"): the caches, temp, the sbt caches, the tools' own cleaners (brew, nix, npm, pip, simulators), Docker images, movies' identity caches and recordings and (2026-12-28) every repository's merged worktrees and local branches are diskpruner's -- a local repository, `~/projects/diskpruner`, its own LaunchAgent `local.pawel.diskpruner`, hourly; its rule table is `diskpruner rules`, its log `~/Library/Logs/diskpruner/diskpruner.log`, its switch `~/.config/diskpruner/off` -- and the upkeep frees only what agentctl's own lifecycle leaves (fixers' trees, its test and pre-push temp dirs). **WD, the disk** (agentctl watches it; diskpruner frees the caches, hourly on its own): under 50 GB free (`$AGENTCTL_DISK_MIN_GB`) the upkeep runs at once; still under
+  older than an hour. **The laptop's disk hygiene is not agentctl's** (2026-12-24, the owner: "extract the pruning code into a separate process and codebase"): the caches, temp, the sbt caches, the tools' own cleaners (brew, nix, npm, pip, simulators), Docker images, movies' identity caches and recordings and (2026-12-28) every repository's merged worktrees and local branches are pruner's -- a local repository, `~/projects/pruner`, its own LaunchAgent `local.pawel.pruner`, hourly; its rule table is `pruner rules`, its log `~/Library/Logs/pruner/pruner.log`, its switch `~/.config/pruner/off` -- and the upkeep frees only what agentctl's own lifecycle leaves (fixers' trees, its test and pre-push temp dirs). **WD, the disk** (agentctl watches it; pruner frees the caches, hourly on its own): under 50 GB free (`$AGENTCTL_DISK_MIN_GB`) the upkeep runs at once; still under
   after it, an INVARIANT condition whose probe is the same free-space check (it closes itself; it escalates only while
   it stays open). The owner, 2026-10-29: the Data volume had filled up with 109 merged fixer worktrees.
 
@@ -348,7 +348,7 @@ The user has standing-OKed `agentctl cleanup --execute` for exactly what it dele
 - the reconciler's own `land/<entry>` refs once their change is decided (landed, rejected, superseded, cancelled) or
   unknown (the tick, every 10 min).
 
-Merged worktrees and local branches are swept by diskpruner (its `worktrees-*` rules, hourly; `git worktree lock` keeps
+Merged worktrees and local branches are swept by pruner (its `worktrees-*` rules, hourly; `git worktree lock` keeps
 one), not by agentctl, since 2026-12-28. Every deletion is appended to `scratchpad/agentctl-deleted.log`
 (`<ts> <kind> <repo> <name> <sha> <why>`). The sha makes each deletion restorable. Anything outside this scope still
 follows "list before deleting".
@@ -3222,7 +3222,7 @@ agentctl cleanup [--dry-run|--execute] [--repo PATH ...] [-v]
 
 Deletes the remote `measure/*` branches whose runs have all finished (or that are over 24 h old with none). For the scope
 and the log, see "Standing-OK cleanup scope" above. It is a dry run by default on a TTY. Exit 0, or 1 if a branch could not
-be read or deleted. Merged worktrees and local branches are diskpruner's: `~/projects/diskpruner/bin/diskpruner run
+be read or deleted. Merged worktrees and local branches are pruner's: `~/projects/pruner/bin/pruner run
 --dry-run --only worktrees-movies` lists what goes next.
 
 ### orphan worktrees: submitted once
@@ -3344,6 +3344,13 @@ retired; movies' `scripts/reap-stale-jvms.sh` is now a shim calling `agentctl re
 
 They are listed first (`jvm pid=… rule=…`); with `--kill`, an sbt server gets a thread dump first, then TERM and KILL
 after 10 s. Every kill and skip is a line of `~/.cache/agentctl/reap.log`.
+
+**Moving to pruner** (the owner, 2026-12-29: "move process pruning and jvmreap to [it], call it just pruner"):
+`~/projects/pruner`'s `process` rules (`idle-sbt-servers`, `homeless-sbt-servers`, `orphan-test-jvms`,
+`duplicate-sbt-servers`, `jvm-hogs`; `pruner rules`) judge the same processes on its hourly pass, in SHADOW: each says
+what it would end in `~/Library/Logs/pruner/pruner.log`, ending nothing, while the two are compared against this
+reap's `reap.log`. Once they agree, this reap's sbt and JVM passes (sbtorphans.py, jvmreap.py's reaping half, the
+sweep's sbt-only pass) and their tests are deleted, and pruner's rules go LIVE; until then this reap is the one acting.
 
 ### maintain: THE reaper, every 15 min
 

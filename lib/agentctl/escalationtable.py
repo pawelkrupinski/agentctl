@@ -135,7 +135,7 @@ DISPATCH_TABLE: dict[str, EscalationRoute] = {
     "INVARIANT:WN": owner_route("tty-trust", "macOS notifications fail on both channels: their permission is the "
                                              "owner's to grant in his GUI session"),
     "INVARIANT:WF": owner_route("irreversible", "the file table is near its limit: its release runs sudo in the VM"),
-    "INVARIANT:WD": owner_route("irreversible", "the disk is low after diskpruner's hourly pass and the upkeep's "
+    "INVARIANT:WD": owner_route("irreversible", "the disk is low after pruner's hourly pass and the upkeep's "
                                                 "worktree cleanup: what is left to free is the owner's files"),
     # the other conditions
     "STALLED": agent_route("the queue or a push is stalled: find the head blocker and fix the code that stalls on "

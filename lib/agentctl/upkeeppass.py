@@ -2,7 +2,7 @@
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 #
 # 2026-12-24: the laptop's disk hygiene (caches, temp, the tools' cleaners, Docker images, the sbt caches) moved out to
-# diskpruner (~/projects/diskpruner, its own LaunchAgent): this pass frees only what agentctl's own lifecycle leaves.
+# pruner (~/projects/pruner, its own LaunchAgent): this pass frees only what agentctl's own lifecycle leaves.
 # 2026-12-28: so did the merged worktrees and branches (its `worktrees-*` rules).
 
 import os

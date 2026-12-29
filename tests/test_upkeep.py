@@ -52,7 +52,7 @@ class UpkeepTest(unittest.TestCase):
         finally:
             A.rotate_logs = saved_rotate
         self.assertEqual(rotations, [], "maintain rotates the logs (review 2026-11-26: both did)")
-        self.assertEqual([c for c in self.calls if "cleanup" in c], [])  # merged worktrees are diskpruner's (2026-12-28)
+        self.assertEqual([c for c in self.calls if "cleanup" in c], [])  # merged worktrees are pruner's (2026-12-28)
         self.assertEqual(self.closed, [done])
         self.assertIn(f"closed worktree {done}", " ".join(lines))
         self.assertEqual((os.path.exists(old), os.path.exists(new), os.path.exists(foreign)), (False, True, True))

@@ -1,7 +1,7 @@
 # agentctl, part `cleanuppass`: one `agentctl cleanup` pass: each repo's finished measure/* branches deleted on the forge
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 #
-# 2026-12-28: the merged worktrees and local branches this pass also removed are diskpruner's (~/projects/diskpruner, its
+# 2026-12-28: the merged worktrees and local branches this pass also removed are pruner's (~/projects/pruner, its
 # `worktrees-*` rules, hourly). What needs the CI's runs to decide stays here.
 
 import os

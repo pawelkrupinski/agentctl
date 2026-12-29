@@ -66,10 +66,10 @@ def add_prepush_check(sub: Subparsers) -> None:
 
 
 def add_cleanup(sub: Subparsers) -> None:
-    c = sub.add_parser("cleanup", help="delete finished measure/* branches (merged worktrees are diskpruner's)",
+    c = sub.add_parser("cleanup", help="delete finished measure/* branches (merged worktrees are pruner's)",
                        description="Deletes remote measure/* branches whose runs finished (or over 24 h old with none). Every "
                        "deletion is logged to scratchpad/agentctl-deleted.log. Dry run by default on a TTY; --execute acts. "
-                       "Merged worktrees and local branches: ~/projects/diskpruner, its worktrees-* rules, hourly.")
+                       "Merged worktrees and local branches: ~/projects/pruner, its worktrees-* rules, hourly.")
     g = c.add_mutually_exclusive_group()
     g.add_argument("--dry-run", action="store_true")
     g.add_argument("--execute", action="store_true", help="act even when stdin is a TTY")
@@ -255,7 +255,7 @@ USAGE = """agentctl: cheaper, safer Claude subagent orchestration for the bitcas
         for the files of the commit they revert.
   agentctl cleanup [--dry-run|--execute] [--repo PATH ...] [-v]
         Deletes remote measure/* branches whose runs all finished (or >24 h old with no run in progress). Every
-        deletion -> agentctl-deleted.log. Merged worktrees and local branches are diskpruner's (hourly).
+        deletion -> agentctl-deleted.log. Merged worktrees and local branches are pruner's (hourly).
         Dry run by default when stdin is a TTY.
   agentctl orphans [--kill]
         Wait loops / sbt servers whose worktree is gone, whose owning shell died, whose target runs finished,
