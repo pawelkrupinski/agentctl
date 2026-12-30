@@ -21,13 +21,14 @@ import re
 import xml.etree.ElementTree as xml
 from collections import Counter
 from dataclasses import dataclass
-from typing import Callable, Dict, List, Tuple
+from typing import Callable, Dict, List, Optional, Tuple
 
 
 @dataclass(frozen=True)
 class Entry:
     candidates: Tuple[str, ...]   # where the file may be: absolute paths, or paths relative to the report's place
     uncovered: int
+    spans: Tuple[Optional[Tuple[int, int]], ...] = ()   # scoverage: the (start, end) of each uncovered statement, None for one with no offsets
 
 
 def is_absolute(path: str) -> bool:
@@ -38,6 +39,7 @@ def scoverage_entries(root: xml.Element) -> List[Entry]:
     """The files of a scoverage.xml with their uncovered statements; ValueError when its statement count disagrees with the
     statements present."""
     uncovered: Counter[str] = Counter()
+    spans: Dict[str, List[Optional[Tuple[int, int]]]] = {}
     seen = 0
     for statement in root.iter("statement"):
         source = statement.get("source")
@@ -47,10 +49,17 @@ def scoverage_entries(root: xml.Element) -> List[Entry]:
         uncovered[source] += 0
         if statement.get("ignored") != "true" and statement.get("invocation-count", "") == "0":
             uncovered[source] += 1
+            spans.setdefault(source, []).append(offsets(statement))
     declared = root.get("statement-count")
     if declared is not None and declared.isdigit() and int(declared) != seen:
         raise ValueError(f"the report declares statement-count {declared} but holds {seen} statements: cut short")
-    return [Entry((source,), count) for source, count in sorted(uncovered.items())]
+    return [Entry((source,), count, tuple(spans.get(source, ()))) for source, count in sorted(uncovered.items())]
+
+
+def offsets(statement: xml.Element) -> Optional[Tuple[int, int]]:
+    """A statement's `start` and `end` (UTF-16 offsets into its source, end exclusive), None when it names no integers."""
+    start, end = statement.get("start", ""), statement.get("end", "")
+    return (int(start), int(end)) if start.isdigit() and end.isdigit() else None
 
 
 def cobertura_sources(root: xml.Element) -> List[str]:

@@ -22,6 +22,8 @@ held by the one reason lint every table shares.
   value-discard       -Wvalue-discard ("discarded non-Unit value of type ...")
   nonunit-statement   -Wnonunit-statement ("unused value of type ...")
   safe-init           -Wsafe-init (the initialization checker's "Access non-initialized ...", "... Calling trace:", ...)
+  infer-union         -Winfer-union (E225: "A type argument was inferred to be union type Int | String")
+  unreasonable-catch  -Wunreasonable-catch (E235: "Catching Throwable can lead to unexpected behavior")
   scalac-other        every other warning (a deprecation, a pure expression in statement position, ...)
 
 A warning is classified by its message (the 3.10.1 compiler's texts, scala/scala3 reporting/messages.scala and
@@ -45,6 +47,7 @@ from typing import Callable, Dict, List, Mapping, Optional, Tuple, Union
 
 from ratchets import baseline_ratchet
 from ratchets import config
+from ratchets import design_scopes
 from ratchets import gate_run
 from ratchets import tool_git
 from ratchets.checkout import Checkout
@@ -52,6 +55,9 @@ from ratchets.checkout import Checkout
 FORMAT = "ratchets-warnings\t1"
 SOURCES = "scala-sources"
 FILES = "scala-warnings-files"
+INTRODUCTIONS = "scala-warnings-introductions"
+INTRODUCED_KIND = "kind"
+INTRODUCTION_TRAILER = "Warnings"
 # every wart of WartRemover 3.6.3 for Scala 3 (core/src/main/scala-3/org/wartremover/warts/, its DummyEmptyWart left out)
 WARTS = (
     "Any", "AnyVal", "ArrayEquals", "ArrayToString", "AsInstanceOf", "AutoUnboxing", "CaseClassPrivateApply", "CollectHeadOption",
@@ -79,11 +85,16 @@ PREFIXES = (
 # the initialization checker's messages (transform/init/Errors.scala): each starts so, or carries its trace on the first line
 SAFE_INIT_STARTS = ("Access non-initialized ", "Calling the external method ", "Accessing the external field", "Problematic object instantiation")
 SAFE_INIT_MARKS = (" Calling trace:", " Promotion trace:", " on an uninitialized (Cold) object.")
-SCALAC_KINDS = tuple(dict.fromkeys(kind for _, kind in PREFIXES)) + ("safe-init", "scalac-other")
+# -Winfer-union (InferUnionWarning, E225) and -Wunreasonable-catch (UnreasonableCatch, E235), by the first line of their 3.10.1 texts
+# (the error code is on the report's header line, which Zinc's recorded message does not carry): "Catching <type> can lead to ...",
+# "Catching everything can lead to ..."
+INFER_UNION_START = "A type argument was inferred to be union type "
+UNREASONABLE_CATCH = re.compile(r"Catching .+ can lead to unexpected behavior")
+SCALAC_KINDS = tuple(dict.fromkeys(kind for _, kind in PREFIXES)) + ("infer-union", "unreasonable-catch", "safe-init", "scalac-other")
 HEADER = """# THE SCALA WARNINGS BASELINE (python3 -m ratchets.scala_warnings update writes it from the files `ratchetsWarnings` wrote; the
 # `ratchets` CI job holds every push to it). Every source file with warnings, per kind, frozen at today's count:
 #   limit <kind> 0          a file without a row holds none of the kind (a limit is never raised)
-#   <kind> <file> <count>   wart-<name> (WartRemover), unused-<choice>, value-discard, nonunit-statement, safe-init, scalac-other
+#   <kind> <file> <count>   wart-<name> (WartRemover), unused-<choice>, value-discard, nonunit-statement, infer-union, unreasonable-catch, safe-init, scalac-other
 # A row may only fall (update records it, no trailer); @ADMISSION@."""
 HINT = "fix the warning (`python3 -m ratchets.scala_warnings warnings` lists each with its kind); a row only falls"
 
@@ -104,6 +115,10 @@ def kind_of(message: str) -> str:
     for start, kind in PREFIXES:
         if message.startswith(start):
             return kind
+    if message.startswith(INFER_UNION_START):
+        return "infer-union"
+    if UNREASONABLE_CATCH.fullmatch(message):
+        return "unreasonable-catch"
     if message.startswith(SAFE_INIT_STARTS) or any(mark in message for mark in SAFE_INIT_MARKS):
         return "safe-init"
     return "scalac-other"
@@ -194,14 +209,29 @@ def scanned_of(exports: List[Export]) -> Mapping[str, int]:
     return {SOURCES: sum(len(export.sources) for export in exports)}
 
 
-def spec_for(registry: config.Config) -> baseline_ratchet.Spec:
+def covers_kind(kind: str, _key: str, introduced: str) -> bool:
+    """An introduction of a kind covers every file row of that kind."""
+    return kind == introduced
+
+
+def spec_for(registry: config.Config, introduced: Optional[Dict[str, design_scopes.Introduction]] = None) -> baseline_ratchet.Spec:
     trailer = registry.setting("scala-warnings-trailer")
     admission = f"`{trailer}:` admits a row added or raised" if trailer else "a row added or raised is refused whatever a commit says"
     return baseline_ratchet.Spec(
         title="SCALA WARNINGS", tool="scala warnings", baseline=registry.setting("scala-warnings-baseline"),
         header=HEADER.replace("@ADMISSION@", admission), hint=HINT, update_command="python3 -m ratchets.scala_warnings update",
         held_rows="files with warnings", trailers={trailer: KINDS} if trailer else {}, held=lambda _: True,
-        unadmitted=() if trailer else KINDS, order=KINDS, exceptions=registry.setting("scala-warnings-exceptions"))
+        unadmitted=() if trailer else KINDS, order=KINDS, exceptions=registry.setting("scala-warnings-exceptions"),
+        fresh=design_scopes.fresh_introduced(introduced or {}, covers_kind))
+
+
+def introductions_of(checkout: Checkout, ranges: List[str]) -> Tuple[Dict[str, design_scopes.Introduction], List[str]]:
+    """The kinds this push introduces (the measure judged is each one's) and the introductions table's refusals; none without a table."""
+    table = design_scopes.table_for(checkout.registry, INTRODUCTIONS)
+    if table is None:
+        return {}, []
+    return (design_scopes.introductions(checkout, table, ranges, None, INTRODUCED_KIND),
+            design_scopes.table_problems(checkout, table, ranges, checkout.repo, INTRODUCED_KIND, INTRODUCTION_TRAILER))
 
 
 def warning_lines(exports: List[Export]) -> List[str]:
@@ -211,7 +241,11 @@ def warning_lines(exports: List[Export]) -> List[str]:
 
 def ratchet_of_gate(git: tool_git.Git, checkout: Checkout, args: argparse.Namespace) -> int:
     exports = exports_of(checkout)
-    return gate_run.judge(spec_for(checkout.registry), rows_of(exports), scanned_of(exports), args.command, args.range, checkout)
+    introduced, problems = introductions_of(checkout, args.range)
+    status = gate_run.judge(spec_for(checkout.registry, introduced), rows_of(exports), scanned_of(exports), args.command, args.range, checkout)
+    for problem in problems:
+        print(f"SCALA WARNINGS INTRODUCTION REFUSED: {problem}")
+    return 1 if problems and status == 0 else status
 
 
 def list_warnings(git: tool_git.Git, checkout: Checkout, args: argparse.Namespace) -> int:

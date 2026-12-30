@@ -207,14 +207,24 @@ def kinds_of(measured: Optional[Rows], baseline: Optional[Rows], kept: Dict[str,
     return sorted(names.difference(SET_ASIDE))
 
 
+def not_measured_in_run(kind: str, measured: Optional[Rows], baseline: Optional[Rows], limit: Optional[float]) -> bool:
+    """A kind whose baseline freezes rows past its limit but whose measure emitted none of the kind (a mutation or coverage measure that
+    only runs on a schedule): this run did not measure it, which is not 0 remaining. A kind with nothing frozen and nothing measured is a
+    real 0. web/src/results.ts `notMeasuredInRun` is the same rule."""
+    if measured is None or of_kind(measured, kind):
+        return False
+    return any(limit is None or value > limit for value in of_kind(baseline or {}, kind).values())
+
+
 def kind_result(kind: str, measured: Optional[Rows], baseline: Optional[Rows], kept: Dict[str, List[Json]], held: Held, table_text: str) -> Json:
     limit = limit_for(kind, measured, baseline)
     frozen = sorted(of_kind(baseline or {}, kind).items())
+    unmeasured = not_measured_in_run(kind, measured, baseline, limit)   # past_limit / reported_not_held are null, as for a gate that could not measure
     return {
         "limit": None if limit is None else number(limit),
         "measured": measured_total(kind, measured),
-        "past_limit": past_limit(kind, measured, limit, held),
-        "reported_not_held": reported_not_held(kind, measured, limit, held),
+        "past_limit": None if unmeasured else past_limit(kind, measured, limit, held),
+        "reported_not_held": None if unmeasured else reported_not_held(kind, measured, limit, held),
         "kept_by_family": kept_by_family(kind, measured, table_text),
         "frozen": [{"key": key, "value": number(value)} for key, value in frozen],
         "exceptions": kept.get(kind, []),

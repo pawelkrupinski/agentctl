@@ -91,17 +91,24 @@ SETTINGS: Dict[str, str] = {
     "scala-warnings-files": "target/ratchets/*.warnings.tsv",  # space-separated globs (from the root) of the files `ratchetsWarnings` wrote (scala_warnings)
     "scala-warnings-baseline": "quality/baselines/scala-warnings.tsv",  # the Scala warnings gate's frozen rows
     "scala-warnings-trailer": "",                # the trailer that admits a Scala warnings row added or raised: none by default (no trailer admits one)
+    "scala-warnings-introductions": "",          # the Scala warnings gate's introductions table (a `table` row, trailer Warnings:kind; `kind <kind> <added> <why> <limit>`): none by default
     "scala-warnings-exceptions": "",             # the Scala warnings gate's exception table (`<kind> <file> <added> <why> <limit>`: a reviewed site kept on purpose, held to its limit): none by default
     "uncovered-reports": "",                     # space-separated paths or globs (relative to the checkout) of the coverage reports (scoverage.xml, Cobertura XML, lcov) the uncovered gate reads: none = exit 2
     "uncovered-baseline": "quality/uncovered-baseline.tsv",  # the uncovered gate's frozen rows (uncovered_gate)
     "uncovered-exceptions": "",                  # the uncovered gate's exception table (dated rows keep a file on purpose): none by default
     "uncovered-trailer": "Coverage",             # the trailer that admits a new or raised uncovered row (register it with a `trailer` row)
+    "uncovered-ignored-calls": "",               # method names (comma or space separated): an uncovered scoverage statement inside a call `<receiver>.<name>(...)` of one is not counted (`trace,debug,info,warn,error`): none by default
     "uncovered-skip": "",                        # a regex over a file's path: a match (generated sources) is neither measured nor held
     "mutants-reports": "",                       # space-separated paths or globs of the mutation-testing-elements JSON reports (stryker4s report.json) the surviving-mutants gate reads: none = exit 2
     "mutants-baseline": "quality/mutants-baseline.tsv",  # the surviving-mutants gate's frozen rows (mutants_gate)
     "mutants-exceptions": "",                    # the surviving-mutants gate's exception table: none by default
     "mutants-trailer": "Mutation",               # the trailer that admits a new or raised surviving-mutants row (register it with a `trailer` row)
     "mutants-skip": "",                          # a regex over a file's path: a match is neither measured nor held
+    "redundant-tests-reports": "",               # space-separated paths or globs of the mutation-testing-elements JSON reports the opt-in redundant-tests gate reads (every killing test listed per mutant): none = exit 2
+    "redundant-tests-baseline": "quality/redundant-tests-baseline.tsv",  # the redundant-tests gate's frozen rows (redundant_tests_gate)
+    "redundant-tests-exceptions": "",            # the redundant-tests gate's exception table: none by default
+    "redundant-tests-trailer": "Redundant",      # the trailer that admits a new or raised redundant-tests row (register it with a `trailer` row)
+    "redundant-tests-skip": "",                  # a regex over a test file's path: a match is neither measured nor held
     "shell-baseline": "quality/shell-baseline.tsv",  # the shell gate's frozen rows (shell_gate)
     "shell-exceptions": "",                      # the shell gate's exception table (dated rows keep a script past a limit on purpose): none by default
     "shell-roots": ".",                          # space-separated path prefixes of the tracked shell the shell gate measures (`.`: every one)

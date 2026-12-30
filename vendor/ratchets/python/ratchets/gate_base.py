@@ -14,7 +14,10 @@ not the previous push but the last commit THE GATE PASSED:
   1. --since SHA (workflow_dispatch input `since`, the recovery after a force push dropped every passed commit): it,
      when it is an ancestor of AFTER;
   2. the newest SUCCESSFUL run of the gating workflow on this branch (the GitHub API, newest first) whose head commit is an
-     ancestor of AFTER and not AFTER itself; a run's success means everything up to its head passed;
+     ancestor of AFTER and not AFTER itself; a run's success means everything up to its head passed. On a branch other
+     than main, merge-base(origin/main, AFTER) instead when that passed head does not contain it: the branch took main in
+     after its last pass, and from the passed head the range would judge main's own commits a second time (a weekly
+     update branch refused two of main's commits that way, 2026-12-29);
   3. on a branch other than main with no such run: merge-base(origin/main, AFTER), the branch's own commits;
   4. otherwise (main, and no passed ancestor: a force push past every passed commit, or the first run) no base: exit 2,
      loudly. An empty range on main would judge nothing.
@@ -63,17 +66,31 @@ def gate_base(after: str, branch: str, repo: tool_git.GitRepo, passed_heads: Cal
         return since
     for head in passed_heads():
         if head != after and repo.is_ancestor(head, after):
-            return head
+            return _later_fork_point(head, after, branch, repo, main, main_ref)
     if branch != main:
-        merge_base = repo.merge_base(main_ref, after)
-        if merge_base is None:
-            raise NoBase(f"no merge-base of {main_ref} and {after}")
-        return merge_base
+        return _fork_point(after, repo, main_ref)
     raise NoBase(
         f"no passed run of {workflow} on {main} is an ancestor of {after} (a force push past every passed commit, or"
         f" the first run): judging nothing would pass anything. Dispatch the workflow with `since` set to the last"
         f" commit you know passed."
     )
+
+
+def _fork_point(after: str, repo: tool_git.GitRepo, main_ref: str) -> str:
+    merge_base = repo.merge_base(main_ref, after)
+    if merge_base is None:
+        raise NoBase(f"no merge-base of {main_ref} and {after}")
+    return merge_base
+
+
+def _later_fork_point(passed: str, after: str, branch: str, repo: tool_git.GitRepo, main: str, main_ref: str) -> str:
+    """On a branch, the fork point when the passed head does not contain it: the branch took main in after its last
+    pass, and from the passed head the range would hold main's own commits, which main's gate judged (rule 2's
+    exception). The branch's own commits since the fork point are judged again, so the range only widens on them."""
+    if branch == main:
+        return passed
+    merge_base = repo.merge_base(main_ref, after)
+    return merge_base if merge_base is not None and not repo.is_ancestor(merge_base, passed) else passed
 
 
 def runs_url(api: str, repository: str, workflow: str, branch: str) -> str:

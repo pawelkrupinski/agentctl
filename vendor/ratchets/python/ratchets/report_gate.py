@@ -21,6 +21,7 @@ from dataclasses import dataclass
 from typing import Callable, Dict, List, Optional, Sequence, Tuple
 
 from ratchets import baseline_ratchet
+from ratchets import call_spans
 from ratchets import config
 from ratchets import gate_run
 from ratchets import tool_git
@@ -39,12 +40,14 @@ class Measure:
     hint: str
     explain: str                # the header's line saying what a row is
     reader: Callable[[str], Sequence["Counted"]]
+    ignores_calls: bool = False  # the gate has `<prefix>-ignored-calls`: its Counted carry the spans of what they count
 
 
 @dataclass(frozen=True)
 class Counted:
     candidates: Tuple[str, ...]
     count: int
+    spans: Tuple[Optional[Tuple[int, int]], ...] = ()   # the counted statements' source offsets (None: the report gave none), when read
 
 
 def setting(registry: config.Config, measure: Measure, name: str) -> str:
@@ -129,19 +132,52 @@ def read_report(checkout: Checkout, measure: Measure, path: str) -> Sequence[Cou
         raise ValueError(f"{os.path.relpath(path, checkout.files.path('.'))}: {e}") from None
 
 
-def counts(checkout: Checkout, measure: Measure) -> Dict[str, int]:
-    """File -> its count over every report, the newest report's value where several name a file; ValueError when no file is read."""
+def ignored_names(checkout: Checkout, measure: Measure) -> frozenset[str]:
+    """The method names of `<prefix>-ignored-calls` (comma or space separated); none when the gate has no such setting or it is unset."""
+    return frozenset(setting(checkout.registry, measure, "ignored-calls").replace(",", " ").split()) if measure.ignores_calls else frozenset()
+
+
+def inside_calls(checkout: Checkout, key: str, counted: Counted, names: frozenset[str]) -> int:
+    """How many of `counted`'s statements lie inside a call of `names` in the source `key`; ValueError (could not measure) when the
+    source cannot be read or a counted statement has no offsets."""
+    if not counted.count:
+        return 0
+    if len(counted.spans) != counted.count or None in counted.spans:
+        raise ValueError(f"{key}: the report gives no start/end offsets for its uncovered statements: cannot tell which sit in a call of {', '.join(sorted(names))}")
+    try:
+        source = call_spans.utf16_units(checkout.files.read_text(key))
+    except (OSError, UnicodeDecodeError) as e:
+        raise ValueError(f"{key}: the source cannot be read to find the calls of {', '.join(sorted(names))} (uncovered-ignored-calls): {e}") from None
+    calls = call_spans.call_spans(source, names)
+    return sum(1 for span in counted.spans if span is not None and call_spans.inside(span, calls))
+
+
+def ignored_in(checkout: Checkout, measure: Measure, held: Dict[str, Counted]) -> Dict[str, int]:
+    """File -> its statements inside calls of the `-ignored-calls` names (0 for each when the setting is unset)."""
+    names = ignored_names(checkout, measure)
+    return {key: inside_calls(checkout, key, counted, names) if names else 0 for key, counted in held.items()}
+
+
+def measured(checkout: Checkout, measure: Measure) -> Tuple[Dict[str, int], int]:
+    """File -> its count over every report, the newest report's value where several name a file, and how many statements the
+    `-ignored-calls` setting left out (already taken off the counts); ValueError when no file is read."""
     roots = roots_of(checkout)
     newest = sorted(report_paths(checkout, measure), key=lambda path: (checkout.files.mtime(path), path))
-    merged: Dict[str, int] = {}
+    merged: Dict[str, Counted] = {}
     for report in newest:
         for counted in read_report(checkout, measure, report):
-            merged[key_of(counted.candidates, report, checkout, roots)] = counted.count
+            merged[key_of(counted.candidates, report, checkout, roots)] = counted
     skip = setting(checkout.registry, measure, "skip")
     held = {key: value for key, value in merged.items() if not (skip and re.search(skip, key))}
     if not held:
         raise ValueError(f"the {len(newest)} report(s) name no file{' outside the skip pattern' if merged else ''}: nothing was measured")
-    return held
+    ignored = ignored_in(checkout, measure, held)
+    return {key: counted.count - ignored[key] for key, counted in held.items()}, sum(ignored.values())
+
+
+def counts(checkout: Checkout, measure: Measure) -> Dict[str, int]:
+    """File -> its count over every report, the newest report's value where several name a file; ValueError when no file is read."""
+    return measured(checkout, measure)[0]
 
 
 def rows_of(measure: Measure, found: Dict[str, int]) -> List[gate_run.Row]:
@@ -157,6 +193,9 @@ def main(measure: Measure, doc: Optional[str], argv: List[str]) -> int:
 
 
 def ratchet_of_gate(measure: Measure, checkout: Checkout, command: str, ranges: List[str]) -> int:
-    found = counts(checkout, measure)
+    found, ignored = measured(checkout, measure)
+    if ignored:
+        print(f"{measure.tool}: ignored {ignored} statements inside logger calls ({', '.join(sorted(ignored_names(checkout, measure)))}; "
+              f"{measure.prefix}-ignored-calls): not counted, not held")
     spec = spec_for(checkout.registry, measure)
     return gate_run.judge(spec, rows_of(measure, found), {measure.scanned: len(found)}, command, ranges, checkout)
