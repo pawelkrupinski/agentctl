@@ -136,10 +136,7 @@ class JvmReapTest(unittest.TestCase):
                                                     ("since", now - r.choice([0, 60, 900, 1800, 7200]))) if k == "since" or r.random() < 0.9}
             serving = {"/wt": r.choice([(5, 6, "sbt compile"), (5, None, "cmd"), (5, 6, "x" * 90)])} if r.random() < 0.4 else {}
             clients = {"/wt": [42, 43]} if r.random() < 0.5 else {}
-            kwargs = {"ppid": r.choice([None, 1, 1, 9]), "kept": r.choice([(), ("/wt",), {"/z"}]), "swap_free_mb": r.choice([None, 100, 9000])}
-            args = (r.choice([7, 8, 9]), r.choice(["/wt", "/other"]), r.choice([0.0, 100.0, 100.3, 401.0, 50.0]), clients, serving, state, now)
-
-            return args + (kwargs["ppid"], kwargs["kept"], kwargs["swap_free_mb"])
+            return (r.choice([7, 8, 9]), r.choice(["/wt", "/other"]), r.choice([0.0, 100.0, 100.3, 401.0, 50.0]), clients, serving, state, now)
 
         def call(A):
             def run(*args):
@@ -149,90 +146,6 @@ class JvmReapTest(unittest.TestCase):
                 return out, state, before
             return run
         check(self, "sbt_stuck_reasons", build, call, 5000)
-
-    def test_jvm_candidates(self):
-        def build(case):
-            r = case.rng
-            case.fake("jvm_knob", lambda rng, name, default: rng.choice([default, default, "1", "30", "0"]) if name in ("HOG_MIN_AGE_SECONDS", "HOG_MIN_CPU_PERCENT", "ORPHAN_MIN_AGE_SECONDS", "HOG_REQUIRE_NO_TTY", "PROTECTED_PORT_MAX_CPU_PERCENT") else default)
-            argss = ["java -jar sbt-launch.jar --detach-stdio", "java sbt.ForkMain 1", "java -cp x sbt.internal.worker.WorkerMain", "java Foo", "/usr/bin/java IntelliJ x",
-                     "sbt-launch.jar --detach-stdio -Dx", "bash java", "java org.scala.sbt.ForkMain", "python x"]
-            rows = [(r.choice([1, 2, 3, 4, 5, 6, 7, 8, 9]), r.choice([1, 1, 50]), r.choice(["??", "ttys001", "-"]), r.choice(["02:00", "11:00", "01:30:00", "2-03:00:00", "x"]),
-                     r.choice(["00:10", "01:00:00", "00:00", "00:01:30", "1-00:00:00"]), r.choice(argss)) for _ in range(r.randint(0, 7))]
-            cwd = {p: r.choice(["/a", "/b", "/a.part", "/g"]) for p in range(1, 10) if r.random() < 0.7}
-            kept = {d for d in ("/a", "/b") if r.random() < 0.3}
-            ports = {p for p in range(1, 10) if r.random() < 0.15}
-            isdir = case.recorded("isdir", lambda rng, d: d in rng.choice([("/a", "/b"), ("/a",), ("/b", "/a.part"), ()]))
-            return (rows, cwd, kept, ports, r.choice([0, 5]), isdir)
-        check(self, "jvm_candidates", build, lambda A: A.jvm_candidates, 6000)
-
-    def test_jvm_scan(self):
-        def build(case):
-            r = case.rng
-            fields = {"ps_cols": list(A_JVM_COLS)}
-            if r.random() < 0.5:
-                fields["ps"] = "\n".join(r.choice(["10 1 ?? 01:00 00:10 java -jar sbt-launch.jar --detach-stdio", "11 10 ttys0 00:20 00:01 sbt-warm --keep x", "x y z", "12 1 ?? 1 2 bash",
-                                                  "13 1 ?? 02:00 00:30 /usr/bin/java Foo"]) for _ in range(r.randint(0, 5)))
-            if r.random() < 0.4:
-                fields["cwds"] = {str(r.choice([10, 13, 11, 12])): r.choice(["/a", "/b", "/not-allowed"]) for _ in range(r.randint(0, 3))}
-            if r.random() < 0.4:
-                fields["kept_roots"] = [r.choice(["/a", "/b", "/not-allowed"]) for _ in range(r.randint(0, 3))]
-            if r.random() < 0.3:
-                fields["listeners"] = [r.choice([10, 13, 5]) for _ in range(r.randint(0, 2))]
-            case.fake("allowed_path", lambda rng, p: p != "/not-allowed")
-            case.fake("sbt_serving", lambda rng: {rng.choice(["/a", "/b"]): (1, None, "x")} if rng.random() < 0.5 else {})
-            case.fake("pid_alive", lambda rng, pid: rng.random() < 0.7)
-            case.fake("jvm_knob", lambda rng, name, default: rng.choice([default, "9000 9001", ""]))
-            return (fields,)
-
-        def call(A):
-            def run(fields):
-                rows, cwd, kept, ports = A.jvm_scan(A.FixedMachine(fields))
-                return rows, cwd, kept, ports
-            return run
-        A_JVM_COLS = ("pid", "ppid", "tty", "etime", "cputime", "args")
-        check(self, "jvm_scan", build, call, 4000)
-
-    def test_jvm_reap(self):
-        def build(case):
-            r = case.rng
-            alive = {}
-            sig = []
-            case.fake("jvm_knob", lambda rng, name, default: rng.choice([default, "0.6", "5"]))
-            case.fake("pid_alive", lambda rng, pid: alive.setdefault((pid, len(sig)), rng.random() < 0.6) if rng.random() < 0.3 else rng.random() < 0.6)
-            case.fake("agent_work", lambda rng, pid, procs: maybe(rng, f"pid 3 ({'c' * 70})", 0.3))
-            case.fake("thread_dump", lambda rng, pid, cwd, now: f"/dump/{pid}")
-            case.fake("reap_log", lambda rng, line, now: None)
-
-            def getpgid(rng, pid):
-                v = rng.choice([0, 1, 2, "gone"])
-                if v == "gone":
-                    raise OSError("no")
-                return v
-
-            def kill(rng, pid, s):
-                sig.append((pid, s))
-                if rng.random() < 0.15:
-                    raise ProcessLookupError()
-            getpgid, kill = case.recorded("os.getpgid", getpgid), case.recorded("os.kill", kill)
-            case.put("os", types.SimpleNamespace(getpgid=lambda pid: 0 if pid == 0 else getpgid(pid), kill=kill, path=os.path))
-            case.put("time", types.SimpleNamespace(sleep=lambda s: None, time=lambda: 1.0))
-            cands = [(r.choice([5, 6, 7, 8]), 1, r.choice([4000, 90000]), 10.0, r.choice([1.0, 55.5]), r.choice(["orphan", "hog", "dup-sbt-server", "dup-sbt-gone-dir"]),
-                      r.choice(["java sbt-launch.jar", "java -Duser.country=PL -Duser.language=pl x " + "y" * 200, "java xsbt.boot", "java Foo"])) for _ in range(r.randint(0, 4))]
-            val = r.choice(["1.0", "50", "x", ""])
-            busy = {"ps": "".join(f"{p} {val}\n" for p in (5, 6, 7, 8)) if val else "", "ps_cols": ["pid", "pcpu"]}
-            return (cands, r.choice([True, True, False]), [(1, 0, "e", "c")], busy)
-
-        def call(A):
-            import contextlib, io
-
-            def run(cands, kill, procs, busy):
-                buf = io.StringIO()
-                with contextlib.redirect_stdout(buf):
-                    out = A.jvm_reap(cands, kill, procs, A.FixedMachine(busy), 1_000_000.0)
-                return out, buf.getvalue()
-            return run
-        check(self, "jvm_reap", build, call, 5000)
-
 
 FRAGMENTS = ["rm -rf /run/github-runner/b-1/core/docker", "rm /a/b/c/d", "rm -rf /tmp", "rm -rf /a/*", "rm -rf $X/y", "rm -rf ~", "rm -rf ~/a/b/c", "rm -f .",
              "sudo rm -rf /var/lib/x/y/z", "nice -n 5 rm /q/r/s", "docker system prune -af", "docker rm c1", "podman rmi x", "kubectl delete pod x", "kubectl delete pods -A",

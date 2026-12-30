@@ -1,4 +1,4 @@
-# agentctl, part `sweepcmd`: `agentctl sweep`: each repo swept, the sbt servers reaped, the report written under the state root
+# agentctl, part `sweepcmd`: `agentctl sweep`: each repo swept, the stuck sbt commands reaped, the report written under the state root
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
 import os
@@ -50,7 +50,7 @@ def cmd_sweep(a: argparse.Namespace, store: ItemStore, machine: MachineProbe, *,
     if knob_sbt_reap() != "0":  # the tests never reap this machine's servers
         with contextlib.redirect_stdout(reaped):
             cmd_orphans(argparse.Namespace(kill=not a.dry_run, sbt_only=True), machine, now)
-    out.append("== sbt servers (a gone worktree, an orphaned serving command, a running command with no CPU for "
+    out.append("== sbt servers (an orphaned serving command, a running command with no CPU for "
                f"{SBT_STALL_MIN} min){'' if not a.dry_run else ': not reaped (DRY RUN)'}")
     out += ["  " + l for l in reaped.getvalue().splitlines()]
     text = "\n".join(out)

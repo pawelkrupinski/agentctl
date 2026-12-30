@@ -1,4 +1,4 @@
-# agentctl, part `maint`: orphans and stale JVMs.
+# agentctl, part `maint`: orphans (wait loops, owners, stuck sbt commands, fixture servers).
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
 import argparse
@@ -12,7 +12,7 @@ from agentctl.selfcode import code_version
 from agentctl.core import REPOS, dir_exists, git, pid_alive, run_cmd
 from agentctl.repos import slug
 from agentctl.machine import MachineProbe
-from agentctl.jvmreap import end_process, jvm_candidates, jvm_reap, jvm_scan, reap_log, term_grace, thread_dump
+from agentctl.sbtprocess import end_process, reap_log, term_grace, thread_dump
 from agentctl.forge import gh_json
 from agentctl.owned import owner_records
 from agentctl.sbtorphans import missing_tree_paths, sbt_orphans
@@ -272,10 +272,6 @@ def _found_orphans(sbt_only: bool, procs: list[ProcRow], cwds: dict[int, str], m
     return found
 
 
-def _stale_jvm_rows(sbt_only: bool, found: list[FoundRow], machine: MachineProbe) -> list[Any]:
-    return [] if sbt_only else stale_jvms(found, machine)
-
-
 def _say_owners(owners: list[tuple[Any, ...]]) -> None:
     for kind, pid, why, what in owners:
         print(f"{kind:9} pid {pid!s:<6}  {why}\n          {what}")
@@ -290,15 +286,6 @@ def _say_none_found(found: list[FoundRow], owners: list[tuple[Any, ...]]) -> Non
         print("no orphans")
 
 
-def _reap_jvms_or_say(jvms: list[Any], found: list[FoundRow], owners: list[tuple[Any, ...]], a: argparse.Namespace,
-                      procs: list[ProcRow], machine: MachineProbe, now: float) -> None:
-    """The stale JVMs reaped (listed, and terminated with --kill); else `no orphans` when nothing at all was found."""
-    if jvms:
-        jvm_reap(jvms, a.kill, procs, machine, now)
-    else:
-        _say_none_found(found, owners)
-
-
 def cmd_orphans(a: argparse.Namespace, machine: MachineProbe, now: float) -> int:
     sbt_only = getattr(a, "sbt_only", False)  # the daily sweep: stuck sbt servers only
     owners = _owner_rows(a, sbt_only, now)
@@ -306,10 +293,9 @@ def cmd_orphans(a: argparse.Namespace, machine: MachineProbe, now: float) -> int
     cwds = machine.process_cwds()
     me = {os.getpid(), os.getppid()}
     found = _found_orphans(sbt_only, procs, cwds, me, machine)
-    jvms = _stale_jvm_rows(sbt_only, found, machine)
     _say_owners(owners)
     reap_found(a.kill, found, procs, cwds, now)
-    _reap_jvms_or_say(jvms, found, owners, a, procs, machine, now)
+    _say_none_found(found, owners)
     return 0
 
 
@@ -415,17 +401,6 @@ def fixture_orphans(procs: Any, me: Any) -> Any:
         if why:
             out.append(("fixture", pid, etime, why, cmd[:160]))
     return out
-
-
-def stale_jvms(found: Any, machine: MachineProbe) -> Any:
-    """The stale JVMs the scan finds, the ones already found as sbt orphans left out."""
-    try:
-        rows, jcwd, kept, ports = jvm_scan(machine)
-        taken = {f[1] for f in found}
-        return [c for c in jvm_candidates(rows, jcwd, kept, ports, os.getpid()) if c[0] not in taken]
-    except (OSError, ValueError) as e:
-        print(f"jvm scan failed: {e}")
-        return []
 
 
 def is_java_sbt(kind: str, pid: int, procs: list[ProcRow]) -> bool:

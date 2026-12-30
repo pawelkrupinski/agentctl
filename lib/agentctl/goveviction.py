@@ -14,7 +14,7 @@ from agentctl.clock import wall_epoch
 from agentctl.filelock import lock_held
 from agentctl.filelog import note_event
 from agentctl.govtickets import gov_log
-from agentctl.jvmreap import sbt_warm_state
+from agentctl.sbtprocess import sbt_warm_state
 
 
 GOV_EVICT_IDLE = 60     # a kept server unused this long (seconds) may be evicted

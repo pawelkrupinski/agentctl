@@ -3,9 +3,9 @@
 #
 # THE THREE CPU DEFINITIONS (distinct on purpose; every reader says which it means):
 #   cpu_seconds (ps `time`)  cumulative CPU a process has USED, in seconds: a land step's progress (land.group_cpu_seconds),
-#                            a JVM's work over time (jvmreap, maint.ps_cpu_tree). Parsed by tosec.
+#                            a JVM's work over time (sbtprocess, maint.ps_cpu_tree). Parsed by tosec.
 #   pcpu (ps `pcpu`, `%cpu`) the share of one core a process uses NOW (decayed over its life): the governor's busy cores
-#                            (pressure.ps_busy_cores), procwatch's samples, jvmreap's "busy now" look.
+#                            (pressure.ps_busy_cores), procwatch's samples, sbtprocess's "busy now" look.
 #   cpu ticks (cpu.cpu_ticks) the whole machine's busy and total scheduler ticks, from the kernel, not ps: the load
 #                            judged without a process list (cpu.py).
 

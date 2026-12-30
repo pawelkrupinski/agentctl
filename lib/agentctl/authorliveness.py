@@ -9,7 +9,7 @@ from agentctl.blameknobs import knob_author_active_min
 from agentctl.core import attempt
 from agentctl.procs import pid_cwds, process_alive, ps
 from agentctl.gitrepo import commit_time
-from agentctl.jvmreap import AGENT_WORK
+from agentctl.sbtprocess import AGENT_WORK
 from agentctl.worktrees import gitdir_activity
 from agentctl.inboxdir import inbox_entries
 

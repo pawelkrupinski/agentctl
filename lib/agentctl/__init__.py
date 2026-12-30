@@ -21,7 +21,7 @@ MODULES = ("textfiles", "answer", "exceptionescapes", "procrunner", "conditionre
            "librarytable", "classify", "causes", "eventrows", "leasetable", "offers", "backfill", "workflowcron",
            "fixchange", "entryfiles", "agewords", "runqueue", "gitrepo", "trailers", "exceptionhistory", "repos",
            "buildview", "generated", "paths", "ghapp", "knobsource", "config", "fixerrecords", "actors", "livefiles",
-           "jvmreap", "beats", "filelog", "waitingdir", "govtickets", "govbudget", "pressure", "govfits", "store",
+           "sbtprocess", "beats", "filelog", "waitingdir", "govtickets", "govbudget", "pressure", "govfits", "store",
            "eventreader", "landhold", "logrotate", "clihandler", "landstash", "fixerdispatchblock", "forgeapi",
            "ports", "policy", "queuehold", "govusage", "forge", "gating", "joblog", "hookoutput", "deletions",
            "redrepos", "runverdict", "stats", "cistate", "gatesummary", "checkrunjobs", "clones", "clonefiles",

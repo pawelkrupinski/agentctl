@@ -5,13 +5,13 @@ from typing import Any, Callable, Optional, Sequence
 from agentctl.core import HOME
 from agentctl.govknobs import (knob_mem_guard_cap_gb, knob_mem_guard_grace, knob_mem_guard_off, knob_mem_guard_swap_floor_gb,
                                knob_mem_guard_swap_pct, knob_wt_volume)
-from agentctl.jvmreap import end_process
+from agentctl.sbtprocess import end_process
 from agentctl.machine import MachineProbe
 from agentctl.memguard import GUARD_KB_PER_GB, GUARD_WARN_SHARE, GuardProcess, GuardJudgement, GuardLevel, guard_decide, guard_gigabytes
 from agentctl.paths import tilde
 from agentctl.ports import InboxSink
 
-GuardEnder = Callable[[int, float], Optional[str]]  # (pid, grace s) -> how it ended, None if it was gone: jvmreap.end_process, or a test's recorder
+GuardEnder = Callable[[int, float], Optional[str]]  # (pid, grace s) -> how it ended, None if it was gone: sbtprocess.end_process, or a test's recorder
 GUARD_CWD_FLOOR_SHARE = GUARD_WARN_SHARE  # a process under this share of the cap is never judged, so its cwd is never read
 
 

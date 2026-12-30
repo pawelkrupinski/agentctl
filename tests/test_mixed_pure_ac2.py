@@ -277,7 +277,7 @@ class OnMainPureTest(unittest.TestCase):
 
 
 class JvmReapPureTest(unittest.TestCase):
-    LIMITS = A.SbtLimits(stall_min=20, idle_min=120, idle_pressure_min=30, swap_floor_mb=1000, progress_cpu_per_min=1.0)
+    LIMITS = A.SbtLimits(stall_min=20, progress_cpu_per_min=1.0)
 
     def test_serving_ended_names_the_end_that_is_dead(self):
         serve = (11, 22, "sbt test")
@@ -292,23 +292,11 @@ class JvmReapPureTest(unittest.TestCase):
         self.assertIsNone(A.idle_minutes(rec, 160.0, 600, 1.0))  # it worked: 6 CPU s a minute
         self.assertEqual(A.idle_minutes(rec, 100.1, 600, 1.0), 10.0)
 
-    def test_a_stalled_command_and_a_detached_idle_server_by_the_limits(self):
+    def test_a_command_with_no_cpu_is_stalled_at_the_limit(self):
         clients = {"/wt": [42]}
-        self.assertEqual(A._no_cpu_reasons(19, "/wt", clients, None, (), None, self.LIMITS), [])
-        self.assertEqual(A._no_cpu_reasons(20, "/wt", clients, None, (), None, self.LIMITS),
-                         ["a command running (sbtn pid 42) and no CPU for 20 min"])
-        self.assertEqual(A._no_cpu_reasons(119, "/wt", {}, 1, set(), 5000, self.LIMITS), [])
-        self.assertEqual(A._no_cpu_reasons(120, "/wt", {}, 1, set(), 5000, self.LIMITS), ["detached, no client and idle for 120 min"])
-        self.assertEqual(A._no_cpu_reasons(30, "/wt", {}, 1, set(), 500, self.LIMITS),
-                         ["detached, no client and idle for 30 min (swap free 500 MB)"])  # low swap: the shorter limit
-        self.assertEqual(A._no_cpu_reasons(500, "/wt", {}, 1, {"/wt"}, 5000, self.LIMITS), [])  # sbt-warm keeps it
-        self.assertEqual(A._no_cpu_reasons(500, "/wt", {}, 4242, set(), 5000, self.LIMITS), [])  # not detached
-
-    def test_busy_now_names_the_first_row_above_the_limit(self):
-        row = lambda pcpu: types.SimpleNamespace(pcpu=pcpu)
-        self.assertEqual(A.busy_now([row(1.0), row(9.5)], 5.0), "busy now (9.5% CPU), not idle")
-        self.assertIsNone(A.busy_now([row(5.0)], 5.0))
-        self.assertIsNone(A.busy_now([], 5.0))
+        self.assertEqual(A._stalled_command(19, "/wt", clients, self.LIMITS), [])
+        self.assertEqual(A._stalled_command(20, "/wt", clients, self.LIMITS), ["a command running (sbtn pid 42) and no CPU for 20 min"])
+        self.assertEqual(A._stalled_command(500, "/wt", {}, self.LIMITS), [])  # no client: an idle server is pruner's
 
 
 class AlertsPureTest(unittest.TestCase):

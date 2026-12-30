@@ -7,7 +7,7 @@ from types import FrameType
 from typing import Sequence
 from agentctl.govpool import contextlib
 from agentctl.core import git, print_error
-from agentctl.jvmreap import signal
+from agentctl.sbtprocess import signal
 
 
 class Interrupted(BaseException):

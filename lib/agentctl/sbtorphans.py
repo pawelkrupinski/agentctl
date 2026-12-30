@@ -1,16 +1,15 @@
 # agentctl, part `sbtorphans`: the sbt orphans view
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
-import os
 from dataclasses import dataclass
 from typing import Any, Collection
 from agentctl.escalationtable import re
 from agentctl.statefile import note_failure, read_record, write_json
 from agentctl.govknobs import knob_sbt_reap
-from agentctl.core import HOME, dir_exists, path_exists
+from agentctl.core import HOME, path_exists
 from agentctl.machine import MachineProbe
 from agentctl.paths import state_root
-from agentctl.jvmreap import awake_now, is_sbt, sbt_serving, sbt_stuck_reasons, swap_free_mb, tree_cpu
+from agentctl.sbtprocess import awake_now, is_sbt, sbt_serving, sbt_stuck_reasons, tree_cpu
 
 
 SbtProcess = tuple[int, int, str, str]  # (pid, ppid, etime, command line), as maint lists the processes
@@ -43,15 +42,13 @@ def ps_cpu_tree(machine: MachineProbe) -> Any:
 @dataclass(frozen=True)
 class SbtView:
     """What the sbt servers' stuck reasons read: every process's cpu and children, the sbtn clients per directory, the
-    servers serving, the last cpu state, the time awake, the servers kept (sbt-warm --keep), the free swap."""
+    servers serving, the last cpu state, the time awake."""
     procs_cpu: dict[int, float]
     children: dict[int, list[int]]
     clients: dict[str, list[int]]
     serving: Any
     cpu_state: dict[str, Any]
     now: float
-    kept: set[str]
-    swap_free: Any
 
 
 def sbtn_clients(procs: list[SbtProcess], cwds: dict[int, str]) -> dict[str, list[int]]:
@@ -63,15 +60,9 @@ def sbtn_clients(procs: list[SbtProcess], cwds: dict[int, str]) -> dict[str, lis
     return clients
 
 
-def kept_servers(procs: list[SbtProcess], cwds: dict[int, str]) -> set[str]:
-    """The directories of the sbt servers kept on purpose (`sbt-warm --keep`)."""
-    return {cwds[p] for p, _pp, _e, c in procs if "sbt-warm --keep" in c and cwds.get(p)}
-
-
 def sbt_view(procs: Any, cwds: Any, cpu_state: Any, machine: MachineProbe) -> Any:
     procs_cpu, children = ps_cpu_tree(machine)
-    return SbtView(procs_cpu, children, sbtn_clients(procs, cwds), sbt_serving(), cpu_state, awake_now(),
-                   kept_servers(procs, cwds), swap_free_mb() if sbt_reaping() else None)
+    return SbtView(procs_cpu, children, sbtn_clients(procs, cwds), sbt_serving(), cpu_state, awake_now())
 
 
 def sbt_reaping() -> Any:
@@ -79,11 +70,11 @@ def sbt_reaping() -> Any:
 
 
 def sbt_orphans(procs: Any, cwds: Any, me: Any, machine: MachineProbe) -> Any:
-    """Stuck sbt servers, and sbt processes whose directory is gone, no longer a checkout or whose worktree is missing."""
+    """Stuck sbt servers: a serving command whose owner died, or a running command with no CPU for SBT_STALL_MIN."""
     cpu_path = state_root("sbt-cpu.json")
     view = sbt_view(procs, cwds, read_record(cpu_path, {}), machine)
     sbt_procs = sbt_candidates(procs, me)
-    judged = [(row, sbt_reasons(row[0], row[1], row[3], cwds.get(row[0], ""), view)) for row in sbt_procs]
+    judged = [(row, sbt_reasons(row[0], row[3], cwds.get(row[0], ""), view)) for row in sbt_procs]
     save_sbt_cpu(cpu_path, view.cpu_state, live_servers(sbt_procs, sbt_reaping()))
     return orphan_rows(judged, cwds)
 
@@ -114,11 +105,9 @@ def sbt_server(cmd: Any) -> Any:
     return is_sbt_jvm(cmd) and sbt_reaping()
 
 
-def sbt_reasons(pid: Any, ppid: Any, cmd: Any, cwd: Any, view: Any) -> Any:
-    stuck = sbt_stuck_reasons(pid, cwd, tree_cpu(pid, view.procs_cpu, view.children), view.clients, view.serving,
-                              view.cpu_state, view.now, ppid=ppid, kept=view.kept,
-                              swap_free_mb=view.swap_free) if sbt_server(cmd) else []
-    return stuck + sbt_directory_reasons(cwd, cmd)
+def sbt_reasons(pid: Any, cmd: Any, cwd: Any, view: Any) -> Any:
+    return sbt_stuck_reasons(pid, cwd, tree_cpu(pid, view.procs_cpu, view.children), view.clients, view.serving,
+                             view.cpu_state, view.now) if sbt_server(cmd) else []
 
 
 def save_sbt_cpu(path: Any, cpu_state: Any, live: Any) -> Any:
@@ -141,42 +130,3 @@ def _write_sbt_cpu(path: str, cpu: dict[str, Any]) -> None:
         write_json(path, cpu, indent=None)
     except OSError as e:
         note_failure("sbt cpu state not written", e)
-
-
-def checkout_markers(cwd: str) -> list[str]:
-    """The `.git` paths (a directory in a clone, a file in a worktree) that make `cwd` part of a live checkout: one in
-    `cwd` and in each ancestor up to the checkout's root (an sbt server runs in a subdirectory, e.g. `<repo>/jvm`).
-    The climb stops at a worktree root (a child of `.worktrees`) and at ~/projects/<name>, so a leftover directory
-    of a removed worktree is never vouched for by the main clone above it."""
-    projects = HOME + "/projects"
-    markers = []
-    here = cwd.rstrip("/")
-    while here.startswith(projects + "/"):
-        markers.append(os.path.join(here, ".git"))
-        parent = os.path.dirname(here)
-        if parent == projects or os.path.basename(parent) == ".worktrees":
-            break
-        here = parent
-    return markers or [os.path.join(cwd, ".git")]
-
-
-def checkout_marks(cwd: str) -> list[bool]:
-    """Reads the disk: for each `.git` of `checkout_markers(cwd)`, whether it is there."""
-    return list(map(path_exists, checkout_markers(cwd)))
-
-
-def sbt_directory_reasons(cwd: Any, cmd: Any) -> Any:
-    return directory_reasons(cwd, dir_exists(cwd), any(checkout_marks(cwd)), missing_tree_paths(cmd))
-
-
-def directory_reasons(cwd: str, is_dir: bool, is_checkout: bool, gone: list[str]) -> list[str]:
-    """Why an sbt process's directory is no place for it: the cwd is gone, or no longer a git checkout (under
-    ~/projects), or its command line names worktrees that are missing (`gone`)."""
-    reasons = []
-    if cwd and not is_dir:
-        reasons.append(f"cwd gone: {cwd}")
-    elif cwd and not is_checkout and cwd.startswith(HOME + "/projects"):
-        reasons.append(f"cwd {cwd} is no longer a git checkout")
-    if gone:
-        reasons.append(f"worktree missing: {', '.join(gone)}")
-    return reasons

@@ -7,7 +7,7 @@ from agentctl.statefile import note_failure, read_record
 from agentctl.blameknobs import knob_blame_probe_wall
 from agentctl.core import git
 from agentctl.procs import record_alive
-from agentctl.jvmreap import signal
+from agentctl.sbtprocess import signal
 
 
 def blame_probe_result(p: dict[str, Any], t: float) -> dict[str, Any] | None:

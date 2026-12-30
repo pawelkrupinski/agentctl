@@ -280,7 +280,7 @@ moves it forward; nothing is a detached process that can die with its state in i
   -- the memory of the governor ticket it runs under when that is more --, or the machine's top consumer, when it is agent-descended
   and holds `$AGENTCTL_MEM_GUARD_SWAP_FLOOR_GB` (8 GB) or more, while swap holds `$AGENTCTL_MEM_GUARD_SWAP_PCT` (85) % of its total and the
   process is past its ticket's memory. Agent-descended: it has a Claude Code session or one of our tools as an ancestor
-  (`jvmreap.AGENT_WORK`: claude, `agentctl land` / `waiting run` / `red fixer`, the pre-push hook, sbt-warm), or its working directory
+  (`sbtprocess.AGENT_WORK`: claude, `agentctl land` / `waiting run` / `red fixer`, the pre-push hook, sbt-warm), or its working directory
   starts with an agent tree (`~/projects/wt/`, `~/projects/movies-`, `~/bin-wt/`, `~/bin-wt-`, the no-log volume's `worktrees/` and `bin-wt/`).
   NEVER stopped, whoever started them: a Claude session itself, a browser, Terminal, WindowServer, mongod, a Linux VM, Docker, an app of
   /Applications, IntelliJ, anything outside the scope, the owner's own shells. Each stop writes an owner inbox entry (`MEMORY GUARD:
@@ -3315,42 +3315,25 @@ Output is `no orphans`, or one line per stray with the reason.
 
 `--kill --safe` (= `agentctl reap`) is the scheduled reaper's mode (run by `agentctl maintain` every 15 min): it ends
 only strays -- a dead owner's record and its runs, wait loops whose agent or runs are
-gone or that duplicate an older one, sbt servers whose worktree is gone, whose serving command's sbt-warm or owner died
-(sbt-warm's `.serving`), that hold a running command (an sbtn client) with no CPU for 20 min across reaps, or that
-are detached (PPID 1), have no client and used no CPU for 120 min -- 30 min once swap free is under 2048 MB
-(`sysctl vm.swapusage`; unreadable = the 120) -- and are not kept by an `sbt-warm --keep` in their checkout
-(2026-11-07: two lone idle 6 GB servers sat 3 h while swap was full). "No CPU" means under 1 CPU s/min since the
-previous reap (`AGENTCTL_SBT_PROGRESS_CPU_PER_MIN`): an idle JVM's background threads burn 0.04-0.12 s/min, which
-defeated the earlier fixed 0.5 s tolerance so neither rule ever fired. Readings are dated by the AWAKE clock
+gone or that duplicate an older one, sbt servers whose serving command's sbt-warm or owner died
+(sbt-warm's `.serving`), or that hold a running command (an sbtn client) with no CPU for 20 min across reaps. "No CPU"
+means under 1 CPU s/min since the previous reap (`AGENTCTL_SBT_PROGRESS_CPU_PER_MIN`): an idle JVM's background
+threads burn 0.04-0.12 s/min, which defeated the earlier fixed 0.5 s tolerance. Readings are dated by the AWAKE clock
 (`CLOCK_UPTIME_RAW`, stopped while the laptop sleeps and the JVM is frozen), so the minutes of a rate or an idle time
-are awake ones (on the wall clock a 25-min sleep read a busy command as 26 min without CPU); a previous reading more
-than 30 awake min old or from the future (another boot, an older agentctl's wall-clock record) starts the server over
-(`~/.cache/agentctl/sbt-cpu.json`; a
-`jcmd Thread.print` dump first, in `~/.cache/agentctl/sbt-dumps/`) -- never an
-owner merely on old code, which re-execs itself. Every kill is a line of `~/.cache/agentctl/reap.log`. The daily
-`sweep` reaps the sbt servers too.
+are awake ones; a previous reading more than 30 awake min old or from the future (another boot, an older agentctl's
+wall-clock record) starts the server over (`~/.cache/agentctl/sbt-cpu.json`; a `jcmd Thread.print` dump first, in
+`~/.cache/agentctl/sbt-dumps/`) -- never an owner merely on old code, which re-execs itself. Every kill is a line of
+`~/.cache/agentctl/reap.log`. The daily `sweep` reaps the stuck sbt commands too.
 
-**Stale JVMs** (folded in 2026-10-27 from `~/.local/bin/reap-stale-jvms.sh`, launchd `dev.kinowo.jvm-reaper`, now
-retired; movies' `scripts/reap-stale-jvms.sh` is now a shim calling `agentctl reap`): the same rules, by the same tunables
-(`HOG_MIN_AGE_SECONDS`, `HOG_MIN_CPU_PERCENT`, `ORPHAN_MIN_AGE_SECONDS`, `PROTECT_REGEX`, `PROTECTED_PORTS`, ...):
-
-- `orphan`: an sbt worker / forked-test JVM with PPID 1, 10 min or older, whatever its CPU;
-- `hog`: any sbt/java process 1.5 h or older at >= 5% of a core over its LIFETIME, with no tty, never a server a live
-  `sbt-warm --keep` keeps in its directory;
-- `dup-sbt-server` / `dup-sbt-gone-dir`: detached `sbt-launch --detach-stdio` servers grouped by cwd, all but the newest
-  once 10 min old and idle now (recent %CPU <= 5), and one whose cwd is gone (a renamed `.part` is not gone);
-- spared: IDEs and the protected names, a listener on port 9000 under 50% of a core, the reaper's own group, and any
-  process under a live Claude Code session or a running land / check / waiting processor / red fixer.
-
-They are listed first (`jvm pid=… rule=…`); with `--kill`, an sbt server gets a thread dump first, then TERM and KILL
-after 10 s. Every kill and skip is a line of `~/.cache/agentctl/reap.log`.
-
-**Moving to pruner** (the owner, 2026-12-29: "move process pruning and jvmreap to [it], call it just pruner"):
+**Idle servers, homeless servers and stale JVMs are pruner's** (the owner, 2026-12-29: "move process pruning ... to
+[pruner]", LIVE 2026-12-30; deleted here 2026-12-30: sbtorphans.py's idle and gone-worktree rules, the whole JVM scan
+of the old `reap-stale-jvms.sh`, their tests, `SBT_IDLE_MIN`, `SBT_IDLE_PRESSURE_MIN` and `SWAP_FREE_FLOOR_MB`):
 `~/projects/pruner`'s `process` rules (`idle-sbt-servers`, `homeless-sbt-servers`, `orphan-test-jvms`,
-`duplicate-sbt-servers`, `jvm-hogs`; `pruner rules`) judge the same processes on its hourly pass, in SHADOW: each says
-what it would end in `~/Library/Logs/pruner/pruner.log`, ending nothing, while the two are compared against this
-reap's `reap.log`. Once they agree, this reap's sbt and JVM passes (sbtorphans.py, jvmreap.py's reaping half, the
-sweep's sbt-only pass) and their tests are deleted, and pruner's rules go LIVE; until then this reap is the one acting.
+`duplicate-sbt-servers`, `jvm-hogs`; `pruner rules`) run every 15 minutes on their own LaunchAgent
+(`local.pawel.pruner-processes`) and end what they match (TERM, 10 s, KILL), each line in
+`~/Library/Logs/pruner/pruner.log`. Stays here: the stalled-command and orphaned-serving rules above (they end a server
+a command runs in, which pruner never does), the governor's eviction and the memory guard (they act on tickets), and
+`sbtprocess.py`, the sbt-server facts (`AGENT_WORK`, sbt-warm's marks, CPU samples) and the process ending they use.
 
 ### maintain: THE reaper, every 15 min
 
@@ -3359,7 +3342,7 @@ agentctl maintain [--dry-run] [--sweep]     # launchd net.bitcashier.agentctl-ma
 agentctl reap [--dry-run]                   # the reap alone
 ```
 
-The owner (2026-10-27): one reaper, not three. Each pass runs the reap (`orphans --kill --safe`, stale JVMs included)
+The owner (2026-10-27): one reaper, not three. Each pass runs the reap (`orphans --kill --safe`)
 and, once a day at the first pass from 09:00 local (`$AGENTCTL_SWEEP_HOUR`), the sweep. State in
 `~/.cache/agentctl/maintain.json`, output in `~/Library/Logs/agentctl-maintain.log`, kills in
 `~/.cache/agentctl/reap.log`. Source `~/bin/launchd/net.bitcashier.agentctl-maintain.plist` (installed as a copy). It
@@ -3860,8 +3843,6 @@ store token, the role (`ROLE`, `HOST`), and the tests' hooks.
 | `remote_ghost` | `AGENTCTL_REMOTE_GHOST` | `600` | s |
 | `restart_check` | `AGENTCTL_RESTART_CHECK` | `30` | seconds between code-version checks |
 | `runners_page_cache` | `AGENTCTL_RUNNERS_PAGE_CACHE` | - | the runners page's last good copy (default ~/.cache/ci-runners-page/last-good.json) |
-| `sbt_idle_min` | `AGENTCTL_SBT_IDLE_MIN` | `120` | min a detached sbt server with no client may sit idle before the reaper ends it |
-| `sbt_idle_pressure_min` | `AGENTCTL_SBT_IDLE_PRESSURE_MIN` | `30` | that limit while swap free is under the floor |
 | `sbt_progress_cpu_per_min` | `AGENTCTL_SBT_PROGRESS_CPU_PER_MIN` | `1.0` | CPU s/min since the previous pass above which an sbt server counts as working |
 | `sbt_reap` | `AGENTCTL_SBT_REAP` | - | 0: never reap this machine's sbt servers (tests) |
 | `sbt_stall_min` | `AGENTCTL_SBT_STALL_MIN` | `20` | - |
@@ -3889,7 +3870,6 @@ store token, the role (`ROLE`, `HOST`), and the tests' hooks.
 | `store_url` | `AGENTCTL_STORE_URL` | - | the remote store's URL (set: every process uses it) |
 | `streak_rereads` | `AGENTCTL_STREAK_REREADS` | `3` | stale or missing streak run signatures read again per tick |
 | `suite_cap` | `AGENTCTL_SUITE_CAP` | `2` | agentctl's own test-suite runs at once : more agents queue, never pile up |
-| `swap_free_floor_mb` | `AGENTCTL_SWAP_FREE_FLOOR_MB` | `2048` | swap free (MB) below which the shorter idle limit applies |
 | `sweep_hour` | `AGENTCTL_SWEEP_HOUR` | `9` | local time: the daily sweep runs at the first maintain pass from 09:00 |
 | `sync_mirror` | `AGENTCTL_SYNC_MIRROR` | `10` | s between the laptop's copies of /v1/state into state.json |
 | `tick` | `AGENTCTL_TICK` | `5` | seconds between ticks ; every step is bounded or rate-limited inside |

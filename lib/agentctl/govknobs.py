@@ -19,20 +19,6 @@ SBT_STALL_MIN = 20
 SBT_PROGRESS_CPU_PER_MIN = 1.0  # CPU s/min since the previous pass above which an sbt server counts as working
 
 
-# IDLE DETACHED SERVERS (2026-11-07): two lone servers (core-wt-red-822/824, -Xmx6000M each) sat idle for 3 h while
-# swap stood at 40.1/40.96 GB and every other build crawled; no rule matched them (one server per checkout, under the
-# hog CPU floor, no command running). A detached server (PPID 1) with no client and no CPU for SBT_IDLE_MIN is reaped,
-# after SBT_IDLE_PRESSURE_MIN once swap free falls under SWAP_FREE_FLOOR_MB -- never one sbt-warm --keep keeps.
-# Ending an idle server costs only the next command's warm-up.
-SBT_IDLE_MIN = 120  # min a detached sbt server with no client may sit idle before the reaper ends it
-
-
-SBT_IDLE_PRESSURE_MIN = 30  # that limit while swap free is under the floor
-
-
-SWAP_FREE_FLOOR_MB = 2048  # swap free (MB) below which the shorter idle limit applies
-
-
 # A CLONE NEVER TRIPS SYSTEMD (2026-10-29: the reconciler is Type=notify, TimeoutStartSec=300, WatchdogSec=120; movies
 # is a ~650 MB pack). While a clone runs, every CLONE_KEEPALIVE s: before READY, EXTEND_TIMEOUT_USEC (the start
 # timeout pushed out past the next keepalive); after it, WATCHDOG=1; both with a STATUS= line. The clone itself is
@@ -99,18 +85,6 @@ def knob_check_lease_ttl() -> float:
 
 def knob_sbt_progress_cpu_per_min() -> float:
     return env_number("AGENTCTL_SBT_PROGRESS_CPU_PER_MIN", SBT_PROGRESS_CPU_PER_MIN)
-
-
-def knob_swap_free_floor_mb() -> float:
-    return env_number("AGENTCTL_SWAP_FREE_FLOOR_MB", SWAP_FREE_FLOOR_MB)
-
-
-def knob_sbt_idle_pressure_min() -> float:
-    return env_number("AGENTCTL_SBT_IDLE_PRESSURE_MIN", SBT_IDLE_PRESSURE_MIN)
-
-
-def knob_sbt_idle_min() -> float:
-    return env_number("AGENTCTL_SBT_IDLE_MIN", SBT_IDLE_MIN)
 
 
 def knob_sbt_stall_min() -> float:

@@ -1,5 +1,5 @@
 """THE PROCESS TABLE, PARSED ONCE (procs.ps_rows): land's group tree, maint's cpu tree, procwatch's rows, the governor's
-busy cores, the orphan sweep's rows, jvmreap's busy-duplicate look, core's zombie children and lander's ancestry each
+busy cores, the orphan sweep's rows, sbtprocess's busy-duplicate look, core's zombie children and lander's ancestry each
 read `ps` output with their own columns and their own tolerance for a short or garbled row. Each reading is pinned on a
 fixed `ps` text; they all ride one parser now."""
 import os, subprocess, sys, unittest
@@ -55,13 +55,6 @@ class PsReadingsTest(unittest.TestCase):
         self.assertEqual(len(got), 2)  # a garbled pid is one skipped row, never a crash of the sweep (as every other reader)
         self.assertEqual(got[0], (10, 1, "01:02", "/usr/bin/java -Xmx1g"))
         self.assertEqual(got[-1], (12, 10, "5-01:02:03", "sbt a b"))
-
-    def test_a_busy_duplicate_reads_one_pids_cpu_percent(self):
-        def machine(text):
-            return A.FixedMachine({"ps": text, "ps_cols": ["pid", "pcpu"]})
-        self.assertIn("busy now", A._busy_duplicate(5, "dup-sbt-server", machine("5 12.5\n")))
-        self.assertIsNone(A._busy_duplicate(5, "dup-sbt-server", machine("5 1.0\n")))
-        self.assertIsNone(A._busy_duplicate(5, "dup-sbt-server", machine("garbage\n")))
 
     def test_zombie_children_are_this_processes_children_in_state_z(self):
         text = "  20 7 Z\n  21 7 S\n  22 8 Z+\n  23 7 Z+\n  24 7\n"

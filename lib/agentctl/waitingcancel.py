@@ -8,7 +8,7 @@ from agentctl.statemachines import change_event, machine_state
 from agentctl.timefmt import iso_at
 from agentctl.core import SHORT, print_error, dir_exists
 from agentctl.repos import server_repo, slug
-from agentctl.jvmreap import signal
+from agentctl.sbtprocess import signal
 from agentctl.waitingdir import ChangeRecords, entry_final, waiting_state, wlog
 from agentctl.queueslots import clear_holds_on, entry_owned, set_change
 from agentctl.queuerecheck import same_change_source

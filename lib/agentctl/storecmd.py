@@ -9,7 +9,7 @@ from agentctl.storeauth import (
     store_secret, store_secret_path, store_token_issue, store_token_revoke, store_tokens_load)
 from agentctl.core import print_error
 from agentctl.paths import state_root
-from agentctl.jvmreap import signal
+from agentctl.sbtprocess import signal
 from agentctl.store import Store
 from agentctl.ciruns import CiRuns
 from agentctl.remotestore import RemoteStore, STORE_PORT

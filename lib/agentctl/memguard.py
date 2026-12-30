@@ -8,7 +8,7 @@
 # process descended from an agent that passes its cap, or that is the top consumer while swap is nearly full.
 #
 # THE SCOPE (never anything else): a process is the agent's when it descends from a Claude session or one of our tools
-# (jvmreap.AGENT_WORK: claude, agentctl land / waiting run / red fixer, the pre-push hook, sbt-warm), or when its working
+# (sbtprocess.AGENT_WORK: claude, agentctl land / waiting run / red fixer, the pre-push hook, sbt-warm), or when its working
 # directory starts with one of the agent trees' prefixes (`trees`: ~/projects/wt/, ~/projects/movies-, ~/bin-wt/, ...). Never the session itself, never a user's app or a service of
 # the machine (GUARD_PROTECTED: Chrome, Terminal, WindowServer, mongod, a Linux VM, Docker, ...).
 
@@ -17,7 +17,7 @@ from dataclasses import dataclass
 from enum import Enum
 from typing import Any, Optional, Sequence
 from agentctl.govtickets import ticket_holding
-from agentctl.jvmreap import AGENT_WORK
+from agentctl.sbtprocess import AGENT_WORK
 
 GUARD_WARN_SHARE = 0.75  # of its allowance a process holds before the guard says so (a warning, nothing stopped)
 GUARD_KB_PER_GB = 1024 * 1024
