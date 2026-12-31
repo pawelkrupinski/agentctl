@@ -62,12 +62,12 @@ INFRA_SIGNATURES = NETWORK_SIGNATURES + [
 INFRA_LOG = pattern_union(INFRA_SIGNATURES)
 # A job no runner ever took (iOS #526 43903912001: no hosted macOS runner; Tool self-tests #750, #771, #775: macOS arm64
 # capacity): GitHub's own annotation says so and no step ran, so nothing was tested -- a kind of its own, never a red:
-# the job is rerun once (runnercapacity.py), never a fixer's.
+# the job is rerun (runnercapacity.py, up to RERUNS_PER_RUN times a run), never a fixer's.
 NO_RUNNER_LOG = re.compile(r"not acquired by Runner of type")
 CAPACITY_KIND = "capacity"
 # A job whose runner went away mid-run (movies precommit-check #46893380023, `check (rest)`, 2026-12-02: "The self-hosted
 # runner lost communication with the server", no log stored at all, read as the change's own failure and REJECTED): GitHub's
-# annotation says the machine, not the code, ended it -- a kind of its own, never a red: rerun once (runnercapacity.py), no
+# annotation says the machine, not the code, ended it -- a kind of its own, never a red: rerun (runnercapacity.py, up to RERUNS_PER_RUN times a run), no
 # fixer, and a landing check that fails only this way is checked again, never a rejection.
 RUNNER_LOST_LOG = re.compile(r"lost communication with the server|The runner has received a shutdown signal|"
                              r"The hosted runner encountered an error")

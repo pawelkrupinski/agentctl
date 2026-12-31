@@ -1,4 +1,4 @@
-# agentctl, part `runnercapacity`: a job GitHub never gave a runner, or whose runner was lost mid-run, is infra with nothing judged: its job rerun once, one notice when it keeps happening
+# agentctl, part `runnercapacity`: a job GitHub never gave a runner, or whose runner was lost mid-run, is infra with nothing judged: its job rerun (up to RERUNS_PER_RUN times a run), one notice when it keeps happening
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
 from dataclasses import dataclass, field
@@ -14,6 +14,11 @@ from agentctl.statefile import read_record, write_json
 # THE NOTICE: this many capacity-lost runs of one workflow in a row (a rerun that is lost again counts) say the pool
 # itself is short, not one unlucky run (Tool self-tests #750, #771, #775: GitHub's macOS arm64 capacity).
 NOTICE_AFTER = 3
+# THE RERUNS: a run whose lost job is lost again is rerun again, this many times in all (iOS #607, 2026-12-29: its
+# macOS ui-tests got no runner twice, agentctl had rerun it once, and with nothing touching ios/ no new run came -- the
+# workflow sat red with nothing tested for two days, under the streak's three-run notice). GitHub gives up on an
+# unacquired job after ~15 min, so the reruns spread over about an hour; a run that is still lost after them is told.
+RERUNS_PER_RUN = 4
 
 
 class JobRerunner(Protocol):
@@ -58,21 +63,23 @@ class CapacityHistory:
 
 @dataclass(frozen=True)
 class CapacityDecision:
-    """What one observation of a capacity-lost run calls for: its jobs rerun (once per run), the notice (once per
-    streak), and the history after."""
+    """What one observation of a capacity-lost run calls for: its jobs rerun (up to RERUNS_PER_RUN times per run), the
+    notice (once per streak), and the history after."""
     rerun: bool
     notice: bool
     history: CapacityHistory = field(default_factory=CapacityHistory)
 
 
-def decide_capacity(history: CapacityHistory, run_id: Any, observation: str, limit: int = NOTICE_AFTER) -> CapacityDecision:
-    """PURE. A run ended with a job no runner took: nothing was tested, so it is rerun once (a second loss of the same run
-    is no new rerun), and `limit` observations in a row, never a green between, say it to the owner once."""
+def decide_capacity(history: CapacityHistory, run_id: Any, observation: str, limit: int = NOTICE_AFTER,
+                    reruns: int = RERUNS_PER_RUN) -> CapacityDecision:
+    """PURE. A run ended with a job no runner took: nothing was tested, so it is rerun, again each time the rerun is lost
+    too, `reruns` times in all; `limit` observations in a row, never a green between, or one run still lost after its
+    reruns, say it to the owner once."""
     if observation in history.seen:
         return CapacityDecision(False, False, history)
     seen = history.seen + (observation,)
-    rerun = run_id not in history.reran
-    notice = len(seen) >= limit and not history.noticed
+    rerun = history.reran.count(run_id) < reruns
+    notice = (len(seen) >= limit or not rerun) and not history.noticed
     return CapacityDecision(rerun, notice, CapacityHistory(seen, history.reran + ((run_id,) if rerun else ()), history.noticed or notice))
 
 
@@ -82,15 +89,16 @@ def capacity_jobs(jobs: list[dict[str, Any]], lost: set[str]) -> list[dict[str, 
 
 
 def capacity_notice(workflow: str, count: int, jobs: list[str], runners: list[str]) -> str:
-    return (f"RUNNER CAPACITY: {workflow}'s {', '.join(jobs)} got no runner {count} runs in a row (GitHub's hosted pool is "
-            "short; nothing was tested, each was rerun once, no red opened) -- a capacity problem of GitHub's, move the job to "
-            "a runner of ours or another label if it keeps happening")
+    return (f"RUNNER CAPACITY: {workflow}'s {', '.join(jobs)} got no runner {count} times in a row, runs and their reruns "
+            f"(GitHub's hosted pool is short; nothing was tested, each run was rerun up to {RERUNS_PER_RUN} times, no red "
+            "opened) -- a capacity problem of GitHub's, move the job to a runner of ours or another label if it keeps happening")
 
 
 def runner_lost_notice(workflow: str, count: int, jobs: list[str], runners: list[str]) -> str:
     named = ", ".join(runners) or "a runner GitHub did not name"
-    return (f"RUNNER LOST: {workflow}'s {', '.join(jobs)} lost the runner mid-job {count} runs in a row ({named}; GitHub's "
-            "annotation: the runner stopped answering, nothing says the change failed, each was rerun once, no red opened) -- "
+    return (f"RUNNER LOST: {workflow}'s {', '.join(jobs)} lost the runner mid-job {count} times in a row, runs and "
+            f"their reruns ({named}; GitHub's annotation: the runner stopped answering, nothing says the change failed, each run "
+            f"was rerun up to {RERUNS_PER_RUN} times, no red opened) -- "
             "check that machine (its service, its network, its disk) if it keeps happening")
 
 
@@ -118,7 +126,7 @@ def rerun_lost(name: str, jobs: list[dict[str, Any]], o_r: str, rerunner: JobRer
     for j in jobs:
         try:
             rerunner.rerun(o_r, int(j["databaseId"]))
-            said.append(f"{name}: {j['name']} {cause}: rerun once (nothing was tested)")
+            said.append(f"{name}: {j['name']} {cause}: rerun (nothing was tested)")
         except (Exception, SystemExit) as e:
             said.append(f"{name}: {j['name']} {cause}: rerun refused ({str(e)[:160]})")
     return said
@@ -136,7 +144,7 @@ def _jobs_of_kind(sigs: list[dict[str, Any]], kind: str) -> set[str]:
 
 
 def capacity_pass(o_r: str, snap: dict[str, Any], now: float, *, runs: RunsReader, rerunner: JobRerunner, inbox: InboxSink) -> list[str]:
-    """Each gate or outside workflow's newest decided run: lost (no runner, or the runner lost) -> its lost jobs rerun once and, at the
+    """Each gate or outside workflow's newest decided run: lost (no runner, or the runner lost) -> its lost jobs rerun (up to RERUNS_PER_RUN times a run) and, at the
     limit, the notice; any other end of the run closes the streak. Read the run, decide (decide_capacity), then rerun and
     write."""
     said: list[str] = []

@@ -1,5 +1,5 @@
 """A job GitHub never gave a runner (Tool self-tests #750, #771, #775: macOS arm64 capacity; 2026-12-02, issue
-20261202T010121-9265dc) is INFRA with nothing tested: no red and no fixer, its job rerun once, and ONE owner-visible
+20261202T010121-9265dc) is INFRA with nothing tested: no red and no fixer, its job rerun (again when the rerun is lost too, RERUNS_PER_RUN times a run), and ONE owner-visible
 notice when it keeps happening. Detected from the job (no step ran) and GitHub's own annotation, never a log grep."""
 import os, sys, tempfile, unittest
 
@@ -98,14 +98,28 @@ class DecisionTest(unittest.TestCase):
         d2 = A.decide_capacity(h, 1, "1@t1")
         self.assertEqual((d2.rerun, d2.notice, d2.history), (False, False, h))
 
-    def test_the_rerun_lost_again_is_counted_but_not_rerun_again_and_the_third_in_a_row_notices_once(self):
+    def test_a_rerun_lost_again_is_rerun_again_and_the_third_observation_in_a_row_notices_once(self):
         _, h = self.step(A.CapacityHistory(), 1, "t1")
-        d, h = self.step(h, 1, "t2")  # the same run's rerun, lost again
-        self.assertEqual((d.rerun, d.notice), (False, False))
+        d, h = self.step(h, 1, "t2")  # the same run's rerun, lost again: rerun again, nothing was tested
+        self.assertEqual((d.rerun, d.notice), (True, False))
         d, h = self.step(h, 2, "t3")  # the next run, lost
         self.assertEqual((d.rerun, d.notice), (True, True))
         d, h = self.step(h, 3, "t4")
         self.assertEqual((d.rerun, d.notice), (True, False), "told once per streak")
+
+    def test_one_run_lost_on_every_rerun_stops_after_its_reruns_and_is_told_iOS_607(self):
+        """iOS #607 (2026-12-29): one run, its ui-tests lost on the first try and on the one rerun, and no new run came
+        for two days -- the workflow sat red with nothing tested and no one told. Now: rerun until its reruns are spent,
+        then the notice (streak limit set high, so only the spent reruns can raise it)."""
+        h, reruns = A.CapacityHistory(), []
+        for i in range(1, 7):
+            d = A.decide_capacity(h, 607, f"607@t{i}", limit=99, reruns=4)
+            reruns.append(d.rerun)
+            h = d.history
+            if d.notice:
+                break
+        self.assertEqual(reruns, [True, True, True, True, False])
+        self.assertTrue(h.noticed)
 
 
 class PassTest(unittest.TestCase):
@@ -128,7 +142,7 @@ class PassTest(unittest.TestCase):
         self.lost(50)
         said = self.run_pass(self.snap(50))
         self.assertEqual(self.rerunner.started, [(O_R, 950)])
-        self.assertIn("rerun once", said[0])
+        self.assertIn("rerun (nothing was tested)", said[0])
         self.run_pass(self.snap(50))
         self.assertEqual(len(self.rerunner.started), 1)
 
@@ -144,6 +158,14 @@ class PassTest(unittest.TestCase):
             self.lost(rid)
             self.run_pass(self.snap(rid))
         self.assertEqual(len(self.inbox.lines), 1, "two after a green are no streak")
+
+    def test_the_same_run_lost_again_after_its_rerun_is_rerun_again_then_told_when_its_reruns_are_spent(self):
+        self.lost(607)
+        for at in ("t1", "t2", "t3", "t4", "t5"):
+            self.run_pass(self.snap(607, at=at))
+        self.assertEqual(len(self.rerunner.started), A.RERUNS_PER_RUN)
+        self.assertEqual(len(self.inbox.lines), 1)
+        self.assertIn(f"rerun up to {A.RERUNS_PER_RUN} times", self.inbox.lines[0])
 
     def test_a_refused_rerun_is_said_and_a_real_failure_is_left_to_the_red_path(self):
         self.rerunner.refuse = "HTTP 403"
@@ -165,13 +187,13 @@ class OutsidePassTest(PassTest):
         self.lost(967)
         said = self.run_pass(self.snap(967))
         self.assertEqual(len(self.rerunner.started), 1)
-        self.assertIn("rerun once", said[0])
+        self.assertIn("rerun (nothing was tested)", said[0])
         self.assertEqual(self.run_pass(self.snap(967)), [])
         self.assertEqual(len(self.rerunner.started), 1)
 
 
 class RunnerLostPassTest(PassTest):
-    """The same pass for a job whose runner was lost: rerun once, one RUNNER LOST notice naming the runner at the third."""
+    """The same pass for a job whose runner was lost: rerun, one RUNNER LOST notice naming the runner at the third."""
 
     def lost(self, rid):
         A.save_run_sigs(O_R, {"databaseId": rid, "number": rid, "headSha": "a" * 40}, WF, [(JOB, "runner-lost", LOST)])
@@ -182,7 +204,7 @@ class RunnerLostPassTest(PassTest):
             self.lost(rid)
             said += self.run_pass(self.snap(rid))
         self.assertEqual(len(self.rerunner.started), 3)
-        self.assertIn("lost its runner: rerun once", said[0])
+        self.assertIn("lost its runner: rerun (nothing was tested)", said[0])
         self.assertEqual(len(self.inbox.lines), 1)
         self.assertIn("RUNNER LOST", self.inbox.lines[0])
         self.assertIn("ci-runner-check-2", self.inbox.lines[0])
