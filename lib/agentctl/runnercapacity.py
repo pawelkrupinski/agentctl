@@ -10,6 +10,7 @@ from agentctl.paths import reds_dir
 from agentctl.ports import InboxSink, RunsReader
 from agentctl.runsigs import run_sigs
 from agentctl.statefile import read_record, write_json
+from agentctl.timefmt import iso_epoch
 
 # THE NOTICE: this many capacity-lost runs of one workflow in a row (a rerun that is lost again counts) say the pool
 # itself is short, not one unlucky run (Tool self-tests #750, #771, #775: GitHub's macOS arm64 capacity).
@@ -19,6 +20,12 @@ NOTICE_AFTER = 3
 # workflow sat red with nothing tested for two days, under the streak's three-run notice). GitHub gives up on an
 # unacquired job after ~15 min, so the reruns spread over about an hour; a run that is still lost after them is told.
 RERUNS_PER_RUN = 4
+# THE OLDER RUNS: a red run on main updated this recently is read for lost jobs whatever its workflow ran after it (Code
+# reports 52637982434, 2026-12-31: a full run's rows take two days, and one-row dispatches created after it end first, so
+# the full run, ending with `mutation (http)`'s runner lost, was never its workflow's newest decided run). The listing reads
+# main's newest LOST_LISTING failed runs, once a tick.
+LOST_RECENT_SECONDS = 6 * 3600
+LOST_LISTING = 100
 
 
 class JobRerunner(Protocol):
@@ -145,22 +152,44 @@ def _jobs_of_kind(sigs: list[dict[str, Any]], kind: str) -> set[str]:
 
 def capacity_pass(o_r: str, snap: dict[str, Any], now: float, *, runs: RunsReader, rerunner: JobRerunner, inbox: InboxSink) -> list[str]:
     """Each gate or outside workflow's newest decided run: lost (no runner, or the runner lost) -> its lost jobs rerun (up to RERUNS_PER_RUN times a run) and, at the
-    limit, the notice; any other end of the run closes the streak. Read the run, decide (decide_capacity), then rerun and
-    write."""
+    limit, the notice; any other end of the run closes the streak. Then THE OLDER RUNS (older_lost_pass). Read the run,
+    decide (decide_capacity), then rerun and write."""
     said: list[str] = []
+    newest = []
     for g in (snap.get("gate") or []) + (snap.get("outside") or []):
         decided = g.get("decided")
         if decided:
+            newest.append(decided.get("databaseId"))
             for lost_kind in LOST_KINDS:
-                said += workflow_pass(o_r, g["name"], decided, lost_kind, now, runs=runs, rerunner=rerunner, inbox=inbox)
+                lost = lost_jobs_of(o_r, decided, g["name"], lost_kind.kind, now)
+                said += workflow_pass(o_r, g["name"], decided, lost, lost_kind, runs=runs, rerunner=rerunner, inbox=inbox)
+    return said + older_lost_pass(o_r, newest, now, runs=runs, rerunner=rerunner, inbox=inbox)
+
+
+def older_lost_pass(o_r: str, newest: list[Any], now: float, *, runs: RunsReader, rerunner: JobRerunner, inbox: InboxSink) -> list[str]:
+    """THE OLDER RUNS: each of main's failed runs that older_lost_runs keeps, its lost jobs passed to workflow_pass as a
+    newest one's are; a run with none closes no streak."""
+    said: list[str] = []
+    for run in older_lost_runs(runs.listed(o_r, "--branch", "main", "--status", "failure", limit=LOST_LISTING) or [], newest, now):
+        for lost_kind in LOST_KINDS:
+            lost = lost_jobs_of(o_r, run, run["workflowName"], lost_kind.kind, now)
+            if lost:
+                said += workflow_pass(o_r, run["workflowName"], run, lost, lost_kind, runs=runs, rerunner=rerunner, inbox=inbox)
     return said
 
 
-def workflow_pass(o_r: str, name: str, decided: dict[str, Any], lost_kind: LostKind, now: float, *, runs: RunsReader, rerunner: JobRerunner,
-                  inbox: InboxSink) -> list[str]:
+def older_lost_runs(failed: list[dict[str, Any]], newest: list[Any], now: float) -> list[dict[str, Any]]:
+    """PURE. The completed red runs of `failed` (main's listing) updated within LOST_RECENT_SECONDS of `now` that are no
+    workflow's newest decided run (`newest`, which the snapshot's pass reads)."""
+    return [r for r in failed if r.get("status") == "completed" and r.get("conclusion") in RED_CONCLUSIONS
+            and r.get("workflowName") and r.get("databaseId") not in newest
+            and now - (iso_epoch(r.get("updatedAt")) or 0) <= LOST_RECENT_SECONDS]
+
+
+def workflow_pass(o_r: str, name: str, decided: dict[str, Any], lost: set[str], lost_kind: LostKind, *, runs: RunsReader,
+                  rerunner: JobRerunner, inbox: InboxSink) -> list[str]:
     path = history_path(o_r, name, lost_kind.history_dir)
     history = CapacityHistory.of(read_record(path))
-    lost = lost_jobs_of(o_r, decided, name, lost_kind.kind, now)
     rid = decided.get("databaseId")
     d = decide_capacity(history, rid, f"{rid}@{decided.get('updatedAt')}") if lost else CapacityDecision(False, False, CapacityHistory())
     if d.history == history:

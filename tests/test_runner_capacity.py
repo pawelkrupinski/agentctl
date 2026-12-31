@@ -35,6 +35,14 @@ class FakeRerunner:
 
 
 class FakeRuns:
+    """Each run's jobs: the lost one and a plan; main's failed-run listing: `failed` (none by default)."""
+
+    def __init__(self, failed=()):
+        self.failed = list(failed)
+
+    def listed(self, o_r, *filters, limit, fields=None):
+        return list(self.failed)
+
     def run_jobs(self, o_r, rid):
         return [{"name": JOB, "databaseId": 900 + rid % 100, "conclusion": "cancelled", "steps": []},
                 {"name": "plan", "databaseId": 1, "conclusion": "success", "steps": []}]
@@ -220,6 +228,39 @@ class RunnerLostPassTest(PassTest):
             A.save_run_sigs(O_R, {"databaseId": rid, "number": rid, "headSha": "a" * 40}, WF, [(JOB, sig, NO_RUNNER)])
             self.run_pass(self.snap(rid))
         self.assertEqual(self.inbox.lines, [], "a run of the other kind ends a streak")
+
+
+class OlderRunPassTest(PassTest):
+    """Code reports 52637982434 (2026-12-31): a full run's rows take two days, and one-row dispatches created after it end
+    first, so the full run ending with `mutation (http)`'s runner lost was never its workflow's newest decided run. A red run
+    on main updated within LOST_RECENT_SECONDS is read for lost jobs too, whatever came after it."""
+
+    def older(self, rid, at):
+        return {"databaseId": rid, "number": rid, "status": "completed", "conclusion": "failure", "updatedAt": at,
+                "headSha": "a" * 40, "workflowName": WF}
+
+    def run_pass(self, snap, failed=()):
+        return A.capacity_pass(O_R, snap, runs=FakeRuns(failed), rerunner=self.rerunner, inbox=self.inbox,
+                               now=A.iso_epoch("2026-12-31T12:00:00Z"))
+
+    def test_a_lost_run_older_than_its_workflows_newest_decided_one_is_rerun_once(self):
+        A.save_run_sigs(O_R, {"databaseId": 637, "number": 637, "headSha": "a" * 40}, WF, [(JOB, "runner-lost", LOST)])
+        green_newer = {"gate": [], "outside": []}  # the workflow's newest decided run passed: no outside row
+        said = self.run_pass(green_newer, [self.older(637, "2026-12-31T11:00:00Z")])
+        self.assertEqual(self.rerunner.started, [(O_R, 937)])
+        self.assertIn("lost its runner: rerun (nothing was tested)", said[0])
+        self.run_pass(green_newer, [self.older(637, "2026-12-31T11:00:00Z")])
+        self.assertEqual(len(self.rerunner.started), 1)
+
+    def test_a_lost_run_past_the_recent_window_is_left_alone(self):
+        A.save_run_sigs(O_R, {"databaseId": 638, "number": 638, "headSha": "a" * 40}, WF, [(JOB, "runner-lost", LOST)])
+        self.run_pass({"gate": [], "outside": []}, [self.older(638, "2026-12-30T12:00:00Z")])
+        self.assertEqual(self.rerunner.started, [])
+
+    test_a_capacity_lost_run_has_only_its_lost_job_rerun_once_however_often_it_is_read = None
+    test_three_lost_runs_in_a_row_say_it_to_the_owner_once_and_a_run_that_ran_ends_the_streak = None
+    test_the_same_run_lost_again_after_its_rerun_is_rerun_again_then_told_when_its_reruns_are_spent = None
+    test_a_refused_rerun_is_said_and_a_real_failure_is_left_to_the_red_path = None
 
 
 class TickScenarioTest(RedsBase):

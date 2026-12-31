@@ -569,6 +569,7 @@ mixed	lib/agentctl/runowners.py:holder_of_branch	2026-12-23	read, guard, effect 
 mixed	lib/agentctl/runowners.py:agent_worktrees	2026-12-23	leaf read: lists the repo's worktrees without agentctl's internal ones, None when git cannot list them	6
 mixed	lib/agentctl/runnercapacity.py:workflow_pass	2026-12-23	read, guard, effect chain: reads a workflow's capacity history, decides on its newest decided run and writes the history back, rerunning its lost jobs	6
 mixed	lib/agentctl/runnercapacity.py:capacity_pass	2026-12-23	IO loop, no pure core: walks each gate or outside workflow's newest decided run and passes it to workflow_pass, collecting the lost-job reruns	4
+mixed	lib/agentctl/runnercapacity.py:older_lost_pass	2026-12-31	IO loop, no pure core: lists main's failed runs, keeps the recent older ones (older_lost_runs, pure) and passes each one's lost jobs to workflow_pass	4
 mixed	lib/agentctl/runnercapacity.py:GhJobRerunner.runner_name	2026-12-23	leaf probe: asks the GitHub API for a job and returns its runner name, None when the call fails	4
 mixed	lib/agentctl/runexplain.py:run_failed_attempt	2026-12-23	read, guard, effect chain: finds the failed attempt of a run rather than the latest one, viewing it with gh and printing a failed read	5
 mixed	lib/agentctl/runexplain.py:RunExplanation._whole_log	2026-12-23	read, guard, effect chain: when the step slice has no strong line, reads the job's whole log through job_log_lines and picks lines, if fetching is allowed	3
