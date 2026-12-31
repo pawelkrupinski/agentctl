@@ -6,7 +6,7 @@ from contextlib import suppress
 from typing import Any, Mapping, Sequence
 from agentctl.statefile import read_record, write_json
 from agentctl.timefmt import iso_at
-from agentctl.procs import process_start
+from agentctl.procs import process_cwds, process_start
 from agentctl.owners import owner_dir, owner_lease, owner_record_path
 from agentctl.ownerleases import owner_hand
 from agentctl.ownerworktree import OWNER_NOTEBOOK, ensure_notebook, owner_worktree
@@ -21,7 +21,7 @@ def owner_spawn(store: LeaseRows, o_r: str, repo: str, fam: str, off: Mapping[st
     """Start (or restart, after it died) the family's owner: its worktree and notebook kept, the taken leases handed
     to it, its heartbeat taken for it (ONE START PER FAMILY), its wrapper detached. (ok, message)."""
     rec: dict[str, Any] = read_record(owner_record_path(fam)) or {"family": fam, "restarts": -1}
-    wt = owner_worktree(repo, fam, rec)
+    wt = owner_worktree(repo, fam, rec, process_cwds().values())
     if not wt:
         return False, f"RED OWNER {fam}: NOT STARTED: no worktree"
     now = store.clock()

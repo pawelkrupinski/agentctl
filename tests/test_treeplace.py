@@ -120,5 +120,42 @@ class SessionFormsTest(VolumeCase):
         self.assertIn(os.path.join(self.projects, "wt", "movies-wt-owner-x"), forms[wt])
 
 
+class OwnerRelocationTest(VolumeCase):
+    """An owner tree recorded before the volume existed moves onto it when it is safe (2026-12-31: two such trees under
+    ~/projects fed fseventsd with their sbt target/ churn, the recorded path winning forever)."""
+
+    def old_tree(self):
+        old = os.path.join(self.projects, "movies-wt-owner-x")
+        git(self.clone, "worktree", "add", "-q", "-b", "owner-x", old, "origin/main")
+        git(self.clone, "worktree", "lock", old)
+        return old
+
+    def test_the_decision_is_pure_over_the_four_facts(self):
+        for args, want in ((("/p/a", "/v/a", [], True, False, True), True), (("/p/a", "/v/a", ["/p/a/target"], True, False, True), False),
+                           (("/p/a", "/v/a", ["/p/b"], True, False, True), True), (("/p/a", "/v/a", [], False, False, True), False),
+                           (("/p/a", "/v/a", [], True, True, True), False), (("/p/a", "/p/a", [], True, False, True), False), (("/p/a", "/v/a", [], True, False, False), False)):
+            self.assertEqual(A.should_relocate(*args), want, args)
+
+    def test_a_clean_idle_recorded_tree_moves_onto_the_volume_and_stays_locked(self):
+        old = self.old_tree()
+        self.mount()
+        got = A.owner_worktree(self.clone, "x", {"worktree": old}, [])
+        self.assertEqual(got, os.path.join(self.volume, "worktrees", "movies-wt-owner-x"))
+        self.assertFalse(os.path.exists(old))
+        listed = {w["worktree"]: w for w in A.worktrees(self.clone)}
+        self.assertIn("locked", listed[got])
+
+    def test_a_process_in_the_tree_or_a_dirty_tree_or_no_volume_leaves_it_to_a_later_pass(self):
+        old = self.old_tree()
+        self.assertEqual(A.owner_worktree(self.clone, "x", {"worktree": old}, []), old, "no volume")
+        self.mount()
+        self.assertEqual(A.owner_worktree(self.clone, "x", {"worktree": old}, [os.path.join(old, "target")]), old)
+        with open(os.path.join(old, "dirty.txt"), "w") as f:
+            f.write("wip")
+        self.assertEqual(A.owner_worktree(self.clone, "x", {"worktree": old}, []), old)
+        os.unlink(os.path.join(old, "dirty.txt"))
+        self.assertNotEqual(A.owner_worktree(self.clone, "x", {"worktree": old}, []), old, "the later pass moves it")
+
+
 if __name__ == "__main__":
     unittest.main()
