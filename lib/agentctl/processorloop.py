@@ -9,7 +9,8 @@ from agentctl.tickknobs import knob_step_join, knob_tick
 from agentctl.core import print_error, run_bounded
 from agentctl.tokenerrors import NoToken
 from agentctl.sdnotify import sd_notify
-from agentctl.beats import write_beat
+from agentctl.beats import beat_bound, beat_due, write_beat
+from agentctl.watchknobs import knob_w5_max
 from agentctl.waitingdir import ChangeRecords
 from agentctl.conditions import open_condition, probe_waiting_ok, run_probe
 from agentctl.coderestart import restart_if_changed
@@ -30,16 +31,24 @@ class ProcessorLoop:
         self.threads, self.step_errors = threads, errors  # the process's bounded threads and steps' errors (Caches)
         self.restarts = restarts  # its restart memo (Caches.code_restart)
         self.errors, self.stalled_noted = 0, False
+        self.beat_bound, self.beat_at = beat_bound(knob_w5_max()), None  # the beat's throttle: W5's limit, the last write's instant
+
+    def beat(self) -> None:
+        """The processor's beat, written at most once per bound (its content is the epoch second readers age it by)."""
+        now = self.clock.time()
+        if beat_due(self.beat_at, now, self.beat_bound):
+            write_beat("processor")
+            self.beat_at = now
 
     def run_steps(self) -> bool:
         """Every step of the round, bounded; whether any failed."""
-        write_beat("processor")
+        self.beat()
         if not any(t.is_alive() for k, t in self.threads.items() if k.startswith("step:")):
             restart_if_changed(self.restarts, [self.own], self.argv, inbox=self.inbox)  # never under a step still at work in its thread (a push, say)
         failed = False
         for name, step in self.steps:
             failed = run_step(name, step, self.threads, self.step_errors) is StepOutcome.FAILED or failed
-            write_beat("processor")
+            self.beat()
             sd_notify("WATCHDOG=1")  # each bounded step is progress: systemd's WatchdogSec never cuts a long tick
         return failed
 

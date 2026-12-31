@@ -26,3 +26,18 @@ def beat_age(name: str) -> float | None:
             return wall_epoch() - float(f.read().split()[0])
     except (OSError, ValueError, IndexError):
         return None
+
+
+BEAT_BOUND_MIN = 5.0
+BEAT_BOUND_DIVISOR = 6.0  # a beat is renewed six times inside its reader's staleness limit
+
+
+def beat_bound(stale_after: float) -> float:
+    """How long a written beat may stand before the next write: a sixth of the limit its reader judges silence by
+    (W5: 300 s -> 50 s; a write per loop step was ~150 file events a minute that fseventsd logged), at least 5 s."""
+    return max(BEAT_BOUND_MIN, stale_after / BEAT_BOUND_DIVISOR)
+
+
+def beat_due(last_written: float | None, now: float, bound: float) -> bool:
+    """Whether the beat is written now: never written, older than `bound`, or the clock went backwards."""
+    return last_written is None or now < last_written or now - last_written >= bound
