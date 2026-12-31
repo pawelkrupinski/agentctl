@@ -5,6 +5,7 @@ import os
 from agentctl.statefile import note_failure
 from agentctl.clock import wall_epoch
 from agentctl.paths import state_root
+from agentctl.watchknobs import knob_w5_max
 
 
 def beat_path(name: str):
@@ -41,3 +42,8 @@ def beat_bound(stale_after: float) -> float:
 def beat_due(last_written: float | None, now: float, bound: float) -> bool:
     """Whether the beat is written now: never written, older than `bound`, or the clock went backwards."""
     return last_written is None or now < last_written or now - last_written >= bound
+
+
+def processor_beat_bound() -> float:
+    """The processor beat's write bound: a sixth of W5's limit."""
+    return beat_bound(knob_w5_max())
