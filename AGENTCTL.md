@@ -2935,9 +2935,17 @@ sbt-warm's kept servers each holding a slot, idle or not).
   end record or `--hold` minutes, its cores its record's or its label's job; admitted oldest first under the cap.
   2026-11-18T05:45Z (18 cores, 30 min holds): as admitted 7 live, 25 cores (gov status said 8, load 51.8), peak 88;
   under the rule 4 live, 15 cores, 4 waiting, peak 18.
-- **Eviction first:** when the head waiter does not fit on memory, the idle kept sbt server unused longest (no call in
-  it, unused 1 min, not serving, never the root checkout's) is stopped (`sbt-warm --stop`, its busy lock held), then it
-  looks again. Logged in `gov/gov.log`; every admission in `gov/admits.jsonl`.
+- **Eviction first:** when the head waiter does not fit on memory, the idle kept server unused longest (no call in
+  it, unused 1 min, not serving, never the root checkout's) is stopped, then it looks again. Logged in `gov/gov.log`;
+  every admission in `gov/admits.jsonl`.
+- **Kept servers, any project.** A server to be evicted is registered in the keeper directory (`keeper_dir`, default
+  `~/.cache/agentctl/keepers`; movies' sbt-warm directory is read besides) as files sharing a prefix `P`:
+  `P.root` (its checkout's absolute path), `P.pid` (its process), `P.used` (touched at each use: its mtime is the idle
+  clock), `P.busy` (each call holds an flock on it), `P.serving` (exists while it serves) and `P.stop` (the stop
+  command: one argument a line). The stop runs in `P.root`, with no shell and stdin closed, while agentctl holds an
+  exclusive flock on `P.busy` (so it must not take that lock). Exit 0 means the server is stopped and its memory freed;
+  any other exit, a command that cannot run, or more than 180 s (the command is killed) is no eviction and is logged.
+  Without a `P.stop` the checkout's `scripts/sbt-warm --stop --root` is run.
 - **Checks** keep their cap (below), now one of the governor's limits.
 
 **Waiting is cheap (2026-11-19 15:35Z).** ~13 sbt-warm waiters each re-read
@@ -3770,6 +3778,7 @@ store token, the role (`ROLE`, `HOST`), and the tests' hooks.
 | `infra_same_max` | `AGENTCTL_INFRA_SAME_MAX` | `1800` | - |
 | `internal_trees_dir` | `AGENTCTL_INTERNAL_TREES_DIR` | - | the internal checkouts' directory (default internal-trees under the state root) |
 | `issue_escalate_gap` | `AGENTCTL_ISSUE_ESCALATE_GAP` | `120` | s between two issues' escalations |
+| `keeper_dir` | `AGENTCTL_KEEPER_DIR` | - | the directory projects register kept servers in (beside sbt-warm's own) |
 | `kick_handoff_wait` | `AGENTCTL_KICK_HANDOFF_WAIT` | `30` | s a kick waits for launchd's new processor to listen before handing it the token |
 | `landed_look` | `AGENTCTL_LANDED_LOOK` | `600` | - |
 | `lander_landed_every` | `AGENTCTL_LANDER_LANDED_EVERY` | `300` | s between the tick's notes of landed changes' commits on main |

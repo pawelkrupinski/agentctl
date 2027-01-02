@@ -1,6 +1,8 @@
 # agentctl, part `govknobs`: the governor and machine knobs: tickets, budgets, load and swap probes, sbt servers, keep-awake
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
+import os
+
 from agentctl.knobread import env_number, env_text, env_value, env_optional
 
 
@@ -215,6 +217,15 @@ def knob_disk_min_gb() -> float:
 
 def knob_gov_admit_max() -> float:
     return env_number("AGENTCTL_GOV_ADMIT_MAX", GOV_ADMIT_MAX)
+
+
+# KEPT SERVERS (2027-01-02): any project registers one in the keeper directory as P.root (its checkout), P.pid, P.used
+# (mtime: last use), P.busy (flocked by each call), P.serving (while serving) and P.stop (its stop argv, one a line).
+GOV_STOP_MAX = 180  # s a stop command may take
+
+
+def knob_keeper_dir() -> str:
+    return os.path.expanduser(env_text("AGENTCTL_KEEPER_DIR") or "~/.cache/agentctl/keepers")  # the directory projects register kept servers in (beside sbt-warm's own)
 
 
 def knob_gov_evict_settle() -> float:
