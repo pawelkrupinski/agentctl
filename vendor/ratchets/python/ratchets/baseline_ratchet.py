@@ -24,6 +24,7 @@ its kinds under their trailers, which files it holds -- and gets the one check a
 A row is `kind<TAB>key<TAB>value`, `limit<TAB>kind<TAB>value` a kind's limit; `#` lines are comments."""
 from __future__ import annotations
 
+import dataclasses
 import subprocess
 import sys
 from dataclasses import dataclass
@@ -81,6 +82,7 @@ class Spec:
     trailer_prefix: Tuple[Tuple[str, str], ...] = ()  # (trailer, prefix): only a value starting so counts (`Coupling`, `split of`)
     held_everywhere: Tuple[str, ...] = ()     # kinds held wherever their key lies, `held` aside (a family's rows, tests included)
     order: Tuple[str, ...] = ()               # the kinds in the order `update` writes them, whatever the trailers admit (default: `kinds`)
+    late_kinds: Tuple[str, ...] = ()          # kinds added after consumers' baselines: `check` holds one once the baseline has its `limit` row
 
     def read(self, text: str) -> "Rows":
         """The rows of a baseline's (or a measure's) text, each value read by the spec's `number`."""
@@ -95,6 +97,25 @@ class Spec:
     def admitted(self) -> Dict[str, Tuple[str, ...]]:
         """The trailers' kinds a trailer may admit a rise of: never an unadmitted kind, whatever a trailer says."""
         return {trailer: tuple(k for k in kinds if k not in self.unadmitted) for trailer, kinds in self.trailers.items()}
+
+
+def without(spec: Spec, kinds: Tuple[str, ...]) -> Spec:
+    """`spec` holding none of `kinds`."""
+    def kept(all_of: Tuple[str, ...]) -> Tuple[str, ...]:
+        return tuple(kind for kind in all_of if kind not in kinds)
+    return dataclasses.replace(spec, trailers={trailer: kept(of) for trailer, of in spec.trailers.items()},
+                               unadmitted=kept(spec.unadmitted), order=kept(spec.order))
+
+
+def pending_kinds(spec: Spec, baseline: Rows) -> Tuple[str, ...]:
+    """The late kinds the baseline does not opt in yet: no `limit` row of them."""
+    return tuple(kind for kind in spec.late_kinds if kind in spec.kinds and ("limit", kind) not in baseline)
+
+
+def opted_out(spec: Spec, pending: Tuple[str, ...], ranges: List[str], repo: tool_git.GitRepo) -> List[str]:
+    """`<range>: <kind>` for each pending kind a range's start did hold: opting a kind out again is no opt-in left to make."""
+    starts = [(rng, trailers.text_at(rng.split("..")[0], spec.baseline, repo)) for rng in ranges] if pending else []
+    return [f"{rng}: {kind}" for rng, text in starts if text for kind in pending if ("limit", kind) in spec.read(text)]
 
 
 def parse_rows(text: str, number: Callable[[str], N]) -> Dict[Tuple[str, str], N]:
@@ -382,9 +403,16 @@ def check(spec: Spec, measured: Rows, ranges: List[str], checkout: Checkout) -> 
     baseline = read_baseline(spec, checkout.files)
     if baseline is None:
         return False
+    pending = pending_kinds(spec, baseline)
+    removed = opted_out(spec, pending, ranges, checkout.repo)
+    if pending:
+        print(f"{spec.tool}: not held yet ({spec.baseline} has no limit row): {', '.join(pending)} -- `{spec.update_command}` opts them in")
+        spec = without(spec, pending)
     renames = spec.follows()
     current, refused = excepted_split(spec, measured, exception_text(spec, checkout.files))
     ok = not any([
+        say_lines(f"THE {spec.title} BASELINE DROPPED A KIND ({spec.baseline} held its limit row):", removed,
+                  f"`{spec.update_command}` writes the limit row and the rows again."),
         say_lines(f"THE {spec.title} BASELINE AND ITS EXCEPTION TABLE OVERLAP:", both_held(spec, checkout.files),
                   f"`{spec.update_command}` leaves the key to the exception table (it never writes an excepted key to the baseline)."),
         say_lines(frame_text.GREW_PAST.format(title=spec.title, baseline=spec.baseline), violations(spec, current, baseline, renames), spec.hint),

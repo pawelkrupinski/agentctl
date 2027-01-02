@@ -123,7 +123,7 @@ SETTINGS: Dict[str, str] = {
     "jvm-coupling-exceptions": "",               # the JVM coupling gate's exemptions table (overlap.py: a key both it and the baseline hold is refused, the baseline never takes one): none by default
     "concept-baseline": "",                      # the concept duplication gate's frozen rows (concept_gate): none = the gate is off (opt-in)
     "concept-exceptions": "",                    # the concept gate's exception table (dated rows keep a set of files on purpose): none by default
-    "concept-languages": "py",                   # space-separated languages the concept gate reads: py js scala
+    "concept-languages": "py",                   # space-separated languages the concept gate reads: py js scala swift kotlin
     "concept-js-roots": "",                      # space-separated path prefixes of the tracked JS/TS/Svelte the concept gate reads (js)
     "concept-scala-units": "target/self/concept-units.json",  # the units ratchets.quality.ConceptUnits wrote over the production Scala (scala)
     "concept-skip": r"(^|/)(tests?|__tests__|fixtures?|node_modules|dist|build|vendor|\.yarn)/|(^|/)test[-_][^/]*$|_test\.py$|\.(test|spec)\.[cm]?[jt]sx?$|\.d\.ts$|\.min\.js$",  # a regex over a path: a match is not read

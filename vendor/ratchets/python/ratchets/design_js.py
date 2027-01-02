@@ -1,25 +1,33 @@
-"""THE JS/TS MODULES, read from a consumer's own extractor: this library has no JS/TS parser, so the registry's
-`design-modules js <command>` row names a command (run from the checkout's root) whose stdout is a JSON array with one
-object per held file, the facts the general rule core reads (model.Module):
+"""THE JS/TS MODULES, from one of two readers. With a `design-modules js <command>` row, a consumer's own extractor: the command
+(run from the checkout's root) prints a JSON array. Without one, the library's: report.js over the checkout being measured, the
+areas those of the `quality-language js` row's `areas=` file, its modules.json, self-tests left out and narrowed by any
+`design-source js:` rows. Either way one object per held file, the facts the general rule core reads (model.Module):
 
   path, names [{kind, name, publicDefs, line}], effects {kind: count}, importIo, state [..], statefulTypes [..],
   abstractTypes, optionalBooleans, imports [path..], references [[module, name]..], globals [..], globalCallsAtLoad {name: count},
   functions [{name, line, effects, calls, cyclomatic, dispatch [{call, branches, arms, before}], localCalls, globalCalls,
   importCalls, choices [{kind, branches, candidates}]}]
 
-A command that exits non-zero, or prints no array, is an error (exit 2): never an empty measurement."""
+A command or report that exits non-zero, or a command that prints no array, is an error (exit 2): never an empty measurement."""
 from __future__ import annotations
 
 import json
 import os
+import re
 import shlex
 from typing import Any, Dict, FrozenSet, List, Set, Tuple
 
+from ratchets import js_quality
+from ratchets import rules_table
 from ratchets import tool_git
 from ratchets import tool_process
+from ratchets.js_tools import Toolchain
 from ratchets.model import CHOICE_KINDS, Choice, DispatchHead, Function, Module, Name
+from ratchets.quality_languages import LanguageRow
+from ratchets.seams.tool_files import Files
 
 Modules = Dict[str, Module]
+SELF_TEST = re.compile(r"[./](test|spec)\.[cm]?[jt]sx?$")
 
 
 def strings(row: Dict[str, Any], key: str) -> Tuple[str, ...]:
@@ -92,3 +100,13 @@ def parsed(command: str, text: str, added: Set[str]) -> Modules:
 def read(git: tool_git.Git, command: str, added: Set[str]) -> Modules:
     """The modules the extractor `command` prints, run from the checkout `git` reads."""
     return parsed(command, output_of(git, command), added)
+
+
+def reported(git: tool_git.Git, files: Files, rules: rules_table.Rules, row: LanguageRow, added: Set[str]) -> Modules:
+    """The modules the library's report reads in the checkout `git` reads (a detached worktree of a commit included), its areas
+    file and rules those of `files`' checkout; self-tests left out."""
+    toolchain = Toolchain.here()
+    with files.scratch("design-js-") as scratch:
+        out = js_quality.report(toolchain, files, rules, row, git.root, scratch)
+        modules = parsed("report.js", files.read_text(os.path.join(out, "modules.json")), added)
+    return {path: module for path, module in modules.items() if not SELF_TEST.search(path)}

@@ -40,7 +40,7 @@ from ratchets import mobile_choices
 from ratchets.model import INJECTED, DispatchHead, Function, Module, Name
 
 NOT_CODE = re.compile(r'"""[\s\S]*?"""|"(?:\\.|[^"\\\n])*"|//[^\n]*|/\*[\s\S]*?\*/')
-IMPORT = re.compile(r"^\s*import\s+[^\n]*", re.M)
+IMPORT = re.compile(r"^[ \t]*import\s+[^\n]*", re.M)
 # a declared type use (`x: T`, `-> T`, `<T>`, `as T`, `is T`): an injected dependency named, no effect performed
 TYPE_USE = re.compile(r"(?:[:<,]|->|\bas[?!]?|\bis)\s*$")
 EFFECTS: Dict[str, Tuple[Tuple[str, str], ...]] = {

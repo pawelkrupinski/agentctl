@@ -3,8 +3,9 @@ same run of statements inside two functions that differ around it -- which the t
 as written) cannot see. The measure is concept_groups.py's over the units of each language the registry's `concept-languages`
 names (`py`: the held Python of `python-roots`, concept_python.py; `js`: the tracked JS/TS/Svelte under `concept-js-roots`,
 node/js-quality/concept_units.js; `scala`: the production Scala, the units file `concept-scala-units` that the JVM reader
-ratchets.quality.ConceptUnits wrote, concept_scala.py), a path matching `concept-skip` (self-tests, fixtures, generated and
-vendored code) left out.
+ratchets.quality.ConceptUnits wrote, concept_scala.py; `swift` / `kotlin`: the tracked `.swift` / `.kt` the language's
+`design-source` rows hold and that ship (mobile_source_rules.is_production_source), concept_swift.py / concept_kotlin.py), a path matching `concept-skip` (self-tests, fixtures,
+generated and vendored code) left out.
 
 OPT-IN: a registry with no `concept-baseline` setting has no such gate (`check` is exit 2 naming the setting). A consumer turns it
 on in one commit: the setting, a `floor <baseline>:concept-files N` row (`concept-files-<language>` floors one language's), the
@@ -46,12 +47,16 @@ from typing import Callable, Dict, Iterable, List, Sequence, Tuple
 from ratchets import baseline_ratchet
 from ratchets import concept_groups
 from ratchets import concept_js
+from ratchets import concept_kotlin
 from ratchets import concept_python
 from ratchets import concept_scala
+from ratchets import concept_swift
 from ratchets import config
+from ratchets import design_languages
 from ratchets import frame_text
 from ratchets import gate_run
 from ratchets import js_tools
+from ratchets import mobile_source_rules
 from ratchets import py_sources
 from ratchets import reasons as coupling_reasons
 from ratchets import tool_git
@@ -67,7 +72,7 @@ V0390_TOTAL = "all"             # v0.39.0's one total key, over its two language
 V0390_LANGUAGES = ("py", "js")
 FILES = "concepts"             # the per-file rows' kind (and the exception table's)
 KINDS = (TOTAL,)
-LANGUAGES = ("py", "js", "scala")
+LANGUAGES = ("py", "js", "scala", "swift", "kotlin")
 HEADER = """# THE CONCEPT DUPLICATION BASELINE (python3 -m ratchets.concept_gate update writes it; the gate holds every push to it).
 # Every concept group's member (concept_groups.py: one concept written twice, renamed), frozen as one total a language:
 #   limit            the limit: 0
@@ -168,11 +173,25 @@ def js_read(git: tool_git.Git, checkout: Checkout, skip: "re.Pattern[str]") -> R
     return concept_js.units(js_tools.Toolchain.here(), checkout.files, checkout.files.base, paths), len(paths)
 
 
+def mobile_read(language: str, front: Callable[[str, str], List[Unit]], git: tool_git.Git, checkout: Checkout,
+                skip: "re.Pattern[str]") -> Read:
+    """The tracked Swift or Kotlin files the language's `design-source` rows hold that ship (mobile_source_rules'
+    `is_production_source`, the one definition of a mobile test or debug source)."""
+    paths = kept(git.lines("ls-files"), skip, functools.partial(design_languages.source_held, checkout.registry, language))
+    read = {path: design_languages.read_source(checkout.files, git.root, path) for path in paths
+            if checkout.files.is_file(os.path.join(git.root, path))}
+    sources = {path: text for path, text in read.items() if mobile_source_rules.is_production_source(path, text)}
+    return [unit for path, text in sources.items() for unit in front(path, text)], len(sources)
+
+
 def scala_read(git: tool_git.Git, checkout: Checkout, skip: "re.Pattern[str]") -> Read:
     return concept_scala.units(git, checkout.files, checkout.registry.setting("concept-scala-units"), skip)
 
 
-READERS: Dict[str, Callable[[tool_git.Git, Checkout, "re.Pattern[str]"], Read]] = {"py": python_read, "js": js_read, "scala": scala_read}
+READERS: Dict[str, Callable[[tool_git.Git, Checkout, "re.Pattern[str]"], Read]] = {
+    "py": python_read, "js": js_read, "scala": scala_read,
+    "swift": functools.partial(mobile_read, "swift", concept_swift.units),
+    "kotlin": functools.partial(mobile_read, "kotlin", concept_kotlin.units)}
 
 
 def grouped(reads: Sequence[Tuple[str, Read]]) -> Tuple[List[Group], Dict[str, int]]:

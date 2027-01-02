@@ -25,7 +25,7 @@ limit	shell-decisions	10	sh
 limit	shell-function-lines	50	sh
 limit	shell-nesting	4	sh
 limit	run-lines	15	sh
-limit	parameters	6	scala
+limit	parameters	6	scala js swift kotlin
 limit	repo-decisions	5	scala
 suffix	Impl
 suffix	Manager

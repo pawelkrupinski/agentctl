@@ -178,7 +178,8 @@ def scanned_of(found: Mapping[str, Mapping[str, object]]) -> Dict[str, int]:
 
 
 def ratchet_of_gate(git: tool_git.Git, checkout: Checkout, command: str, ranges: List[str], asked: Optional[str] = None) -> int:
-    registry = checkout.registry
+    registry = design_languages.with_js_sources(checkout.registry, checkout.files)
+    checkout = dataclasses.replace(checkout, registry=registry)
     rules = rules_table.load(checkout.files, registry.setting("design-rules"))
     run = Run(git, checkout, languages_asked(registry, command, asked), rules, ranges)
     found = design_languages.read(git, checkout.files, registry, run.asked, ranges)

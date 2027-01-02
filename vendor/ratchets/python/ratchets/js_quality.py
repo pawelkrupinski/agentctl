@@ -1,7 +1,7 @@
 """THE JS/TS QUALITY RATCHET: the production JS/TS (the areas file the `quality-language js` row names with `areas=`: `name<TAB>kind<TAB>
 path path ...`, kind `globals` for classic browser scripts or `imports` for ES modules, CommonJS and TypeScript) may not grow past
 its baseline. A SCOPED areas file (kinds `production` and `report`, `!glob` path exclusions, `alias` rows: the dashboard's) also
-measures `.svelte` files and holds `parameters`, `fanout` and `distance` here (the other dialect leaves the last two to the design
+measures `.svelte` files and holds `fanout` and `distance` here (the other dialect leaves them to the design
 gate). The measure is the library's node package (`node/js-quality/report.js`, tools pinned and installed once outside the
 checkout: js_tools.py), the engine baseline_ratchet.py's. Each kind is held under its trailer, none admitted (the
 `quality-language-unadmitted` setting, default `all`); a key kept on purpose is a dated row of the quality exceptions table:
@@ -10,7 +10,11 @@ checkout: js_tools.py), the engine baseline_ratchet.py's. Each kind is held unde
   Length:       method-lines <file>:<function>[#n], file-lines <file>
   Duplication:  copies <file>|<file>... (the copies of every clone group spanning exactly those files), clone-tokens
   Coupling:     cycle <member>|<member>...  (fan-out and distance are design_check.py's; a scoped areas file holds them here:
-                fanout <file>, distance <directory>, and `parameters <file>:<function>` under Complexity)
+                fanout <file>, distance <directory>)
+  Design:       boolean-parameter <file>:<function>; swallowed-error, partial-call, string-id, default-boolean, magic-duration,
+                suppress-warnings, loop-query, hand-json <file>   (node/js-quality/source_rules.js)
+  Complexity:   parameters <file>:<function>[#n]
+                the source-rule kinds are held once the baseline has their `limit` row, which `update` writes
   (no trailer)  family <file>:<Root> and its smells: this library does not measure them; a consumer's `extra-rows` command may
 
   python3 -m ratchets.js_quality check|update [--range A..B]...    exit 0 holds, 1 violation, 2 could not measure"""
@@ -27,14 +31,17 @@ from ratchets import config
 from ratchets import gate_run
 from ratchets import quality_languages
 from ratchets import rules_table
+from ratchets import source_kinds
 from ratchets import tool_git
 from ratchets.checkout import Checkout
 from ratchets.js_tools import Toolchain
 from ratchets.quality_languages import LanguageRow
+from ratchets.seams.tool_files import Files
 from ratchets import table_text
 
 TRAILERS: Dict[str, Tuple[str, ...]] = {
-    "Complexity": ("cognitive", "cyclomatic", "inner-defs"),
+    "Complexity": ("cognitive", "cyclomatic", "inner-defs") + source_kinds.TRAILERS["Complexity"],
+    "Design": source_kinds.TRAILERS["Design"],
     "Length": ("method-lines", "file-lines"),
     "Duplication": ("copies", "clone-tokens"),
     "Coupling": ("cycle",),
@@ -45,6 +52,7 @@ SCOPED_TRAILERS: Dict[str, Tuple[str, ...]] = {
     "Complexity": ("cognitive", "cyclomatic", "inner-defs", "parameters"),
     "Length": TRAILERS["Length"],
     "Duplication": TRAILERS["Duplication"],
+    "Design": TRAILERS["Design"],
     "Coupling": ("fanout", "distance", "cycle"),
 }
 SCOPED_AREA_KINDS = ("production", "report")
@@ -54,6 +62,8 @@ HEADER = """# THE JS/TS QUALITY BASELINE (python3 -m ratchets.js_quality update 
 #   limit         each kind's limit: a key without a row stays at or below it
 #   @COMPLEXITY@   <file>:<function>[#n]                 Complexity:
 #   method-lines <file>:<function>[#n], file-lines <file>                       Length:
+#   boolean-parameter <file>:<function>; swallowed-error / partial-call / string-id / default-boolean /
+#   magic-duration / suppress-warnings / loop-query / hand-json <file>          Design:
 #   copies <file>|<file>... (clone groups spanning exactly them), clone-tokens  Duplication:
 #   @COUPLING@                                                  Coupling:
 #   family <file>:<Root> and its family-clones / -concepts / -bypass / -over-limit / -drift smells (a consumer's extra rows):
@@ -100,6 +110,13 @@ def is_directory_key(key: str) -> bool:
     return ":" not in key and "." not in key.rsplit("/", 1)[-1]
 
 
+def held_entries(areas_text: str) -> Tuple[str, ...]:
+    """The path entries an areas file holds: a scoped file's `production` areas', else every area's (`!` globs left out)."""
+    if is_scoped(areas_text):
+        return scoped_production(areas_text).paths
+    return tuple(entry for cells in area_rows(areas_text) for entry in cells[2].split() if not entry.startswith("!"))
+
+
 def production_paths(areas_text: str) -> Tuple[str, ...]:
     """The path prefixes of an areas file's rows (`name<TAB>kind<TAB>path path ...`, `#` lines skipped), each as a directory."""
     return tuple(p.rstrip("/") + "/" for parts in table_text.data_cells(areas_text) for p in parts[2].split())
@@ -128,12 +145,12 @@ def spec_of(registry: config.Config, row: LanguageRow, trailers: Dict[str, Tuple
         held_rows="production rows past a limit; tests and scripts reported, not held", trailers=trailers,
         held=held, unadmitted=unadmitted, exceptions=registry.setting("quality-exceptions"), exception_owns=owns,
         fresh=baseline_ratchet.new_family_within_limit, records_every_row=baseline_ratchet.FAMILY_KINDS,
-        held_everywhere=held_everywhere)
+        held_everywhere=held_everywhere, late_kinds=source_kinds.LATE)
 
 
 def spec_for(registry: config.Config, row: LanguageRow, production: Tuple[str, ...]) -> baseline_ratchet.Spec:
     return spec_of(registry, row, TRAILERS, lambda p: p.startswith(production) or p + "/" in production, row.owns,
-                   "cognitive / cyclomatic / inner-defs", "cycle <member>|<member>...", ())
+                   "cognitive / cyclomatic / inner-defs / parameters", "cycle <member>|<member>...", ())
 
 
 def scoped_spec_for(registry: config.Config, row: LanguageRow, production: Production) -> baseline_ratchet.Spec:
@@ -150,15 +167,15 @@ def limits_json(rules: rules_table.Rules) -> str:
 
 
 def scoped_limits_json(rules: rules_table.Rules) -> str:
-    """The limits of a scoped areas file: those of limits_json, and the design rules' `parameters`."""
-    return json.dumps({**limits_of(rules), "parameters": rules.limit("parameters")})
+    """The limits of a scoped areas file: limits_json's."""
+    return limits_json(rules)
 
 
 def limits_of(rules: rules_table.Rules) -> Dict[str, float]:
     return {"cognitive": rules.limit("cognitive"), "cyclomatic": rules.limit("cyclomatic"),
             "innerDefs": rules.limit("inner-defs"), "lines": rules.limit("method-lines"),
             "fileLines": rules.limit("file-lines"), "fanOut": rules.limit("fanout"), "distance": rules.limit("distance"),
-            "distanceMinModules": rules.limit("distance-min-modules")}
+            "distanceMinModules": rules.limit("distance-min-modules"), "parameters": rules.limit("parameters")}
 
 
 def family_limits(rules: rules_table.Rules) -> List[Tuple[str, str, float]]:
@@ -171,18 +188,26 @@ def rows_of(text: str) -> List[Tuple[str, str, float]]:
     return [(kind, key, value) for (kind, key), value in baseline_ratchet.parse(text).items()]
 
 
+def report(toolchain: Toolchain, checkout_files: Files, rules: rules_table.Rules, row: LanguageRow, root: str, scratch: str) -> str:
+    """report.js over the checkout at `root`, the row's areas and the design rules' limits those of `checkout_files`' checkout (the
+    production areas alone for a scoped areas file); the directory it wrote. ValueError when it failed (could not measure)."""
+    scoped = is_scoped(checkout_files.read_text(row.areas))
+    checkout_files.write_text(os.path.join(scratch, LIMIT_FILE), limits_json(rules))
+    out = os.path.join(scratch, "report")
+    areas = os.path.join(checkout_files.base, row.areas)
+    arguments = ["--root", root, "--out", out, "--areas", areas, "--limits", os.path.join(scratch, LIMIT_FILE)]
+    status = toolchain.run_node(toolchain.ensure(), arguments + ["--production-only"] * scoped, root)
+    if status != 0:
+        raise ValueError(f"the JS/TS report failed (node status {status}): not measured")
+    return out
+
+
 def measured(toolchain: Toolchain, checkout: Checkout, row: LanguageRow, scratch: str) -> List[Tuple[str, str, float]]:
     """The report's over-limit rows of the production areas, then the consumer's `extra-rows` command's; ValueError when the
     report or the command failed (could not measure)."""
     root = checkout.files.base
     rules = rules_table.load(checkout.files, checkout.registry.setting("design-rules"))
-    scoped = is_scoped(checkout.files.read_text(row.areas))
-    checkout.files.write_text(os.path.join(scratch, LIMIT_FILE), scoped_limits_json(rules) if scoped else limits_json(rules))
-    out = os.path.join(scratch, "report")
-    arguments = ["--root", root, "--out", out, "--areas", os.path.join(root, row.areas), "--limits", os.path.join(scratch, LIMIT_FILE)]
-    status = toolchain.run_node(toolchain.ensure(), arguments + ["--production-only"] * scoped, root)
-    if status != 0:
-        raise ValueError(f"the JS/TS report failed (node status {status}): not measured")
+    out = report(toolchain, checkout.files, rules, row, root, scratch)
     rows = family_limits(rules) + rows_of(checkout.files.read_text(os.path.join(out, "over-limit.tsv")))
     if not row.extra_rows:
         return rows
