@@ -48,6 +48,7 @@ class Counted:
     candidates: Tuple[str, ...]
     count: int
     spans: Tuple[Optional[Tuple[int, int]], ...] = ()   # the counted statements' source offsets (None: the report gave none), when read
+    errored: int = 0   # what the tool could not judge: in no count and no row, its total said so that it is seen
 
 
 def setting(registry: config.Config, measure: Measure, name: str) -> str:
@@ -158,9 +159,8 @@ def ignored_in(checkout: Checkout, measure: Measure, held: Dict[str, Counted]) -
     return {key: inside_calls(checkout, key, counted, names) if names else 0 for key, counted in held.items()}
 
 
-def measured(checkout: Checkout, measure: Measure) -> Tuple[Dict[str, int], int]:
-    """File -> its count over every report, the newest report's value where several name a file, and how many statements the
-    `-ignored-calls` setting left out (already taken off the counts); ValueError when no file is read."""
+def held_by(checkout: Checkout, measure: Measure) -> Dict[str, Counted]:
+    """File -> what its newest report counted, the skipped files left out; ValueError when no file is read."""
     roots = roots_of(checkout)
     newest = sorted(report_paths(checkout, measure), key=lambda path: (checkout.files.mtime(path), path))
     merged: Dict[str, Counted] = {}
@@ -171,8 +171,18 @@ def measured(checkout: Checkout, measure: Measure) -> Tuple[Dict[str, int], int]
     held = {key: value for key, value in merged.items() if not (skip and re.search(skip, key))}
     if not held:
         raise ValueError(f"the {len(newest)} report(s) name no file{' outside the skip pattern' if merged else ''}: nothing was measured")
+    return held
+
+
+def less_ignored(checkout: Checkout, measure: Measure, held: Dict[str, Counted]) -> Tuple[Dict[str, int], int]:
     ignored = ignored_in(checkout, measure, held)
     return {key: counted.count - ignored[key] for key, counted in held.items()}, sum(ignored.values())
+
+
+def measured(checkout: Checkout, measure: Measure) -> Tuple[Dict[str, int], int]:
+    """File -> its count over every report, the newest report's value where several name a file, and how many statements the
+    `-ignored-calls` setting left out (already taken off the counts); ValueError when no file is read."""
+    return less_ignored(checkout, measure, held_by(checkout, measure))
 
 
 def counts(checkout: Checkout, measure: Measure) -> Dict[str, int]:
@@ -192,8 +202,16 @@ def main(measure: Measure, doc: Optional[str], argv: List[str]) -> int:
     return gate_run.run_in(measure.tool, gate_run.arguments(doc, argv, ("check", "update"), False), run)
 
 
+def say_errored(measure: Measure, held: Dict[str, Counted]) -> None:
+    errored = sum(counted.errored for counted in held.values())
+    if errored:
+        print(f"{measure.tool}: {errored} ended in an error (RuntimeError: out of memory, the run failed): not counted, not held")
+
+
 def ratchet_of_gate(measure: Measure, checkout: Checkout, command: str, ranges: List[str]) -> int:
-    found, ignored = measured(checkout, measure)
+    held = held_by(checkout, measure)
+    say_errored(measure, held)
+    found, ignored = less_ignored(checkout, measure, held)
     if ignored:
         print(f"{measure.tool}: ignored {ignored} statements inside logger calls ({', '.join(sorted(ignored_names(checkout, measure)))}; "
               f"{measure.prefix}-ignored-calls): not counted, not held")

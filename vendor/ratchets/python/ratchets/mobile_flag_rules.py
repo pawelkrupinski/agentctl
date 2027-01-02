@@ -5,6 +5,8 @@
                      function inside another, a `@Composable` function, or a `data` / `enum` class's property its own body never
                      reads (data, not a switch). A SwiftUI View's stored property is no parameter.
   default-boolean    a `Boolean` / `Bool` parameter with a default, in any function or constructor but a `@Composable`.
+                     Neither kind counts a defaulted `val` / `var` of a `@Serializable` class's constructor: the default
+                     tolerates a missing JSON field.
   magic-duration     a duration written with a number: `30.seconds`, `.seconds(5)`, `Duration.ofMillis(5)`, `delay(500)`,
                      `Task.sleep(nanoseconds: 1)`, `.now() + 0.5`, `10, TimeUnit.SECONDS`, and a number given to an argument or
                      property named for a time (`durationMillis = 300`, `timeoutInterval: 30`) -- but as the whole right-hand side
@@ -30,6 +32,10 @@ MODIFIERS = re.compile(r"(?:(?:@[\w.:]+(?:\([^()]*\))?|private|fileprivate|inter
                        r"final|abstract|sealed|data|enum|annotation|value|static|class|mutating|nonisolated|required|convenience|"
                        r"operator|infix|tailrec|actual|expect)(?:\(set\))?\s+)*$")
 CONSTRUCTOR = re.compile(r"\bclass\s+([A-Z]\w*)\s*(?:<[^>{()]*>)?\s*((?:(?:private|internal|public|protected)\s+|@\w+\s*)*(?:constructor\s*)?)\(")
+
+
+SERIALIZABLE = re.compile(r"@(?:kotlinx\.serialization\.)?Serializable\b")
+DEFAULTED_PROPERTY = re.compile(r"\b(?:val|var)\s+\w+\s*:\s*Boolean\??\s*=")
 
 
 def modifiers_before(code: str, at: int) -> str:
@@ -66,12 +72,20 @@ def function_flags(language: str, code: str, functions: Sequence[mobile_facts.Fu
         yield from flags(language, f.whole[0], key, f.parameters, switches)
 
 
+def flag_parameters(parameters: Sequence[str], before: str) -> Sequence[str]:
+    """A constructor's parameters that can be flags: a `@Serializable` class's defaulted properties are data."""
+    if not SERIALIZABLE.search(before):
+        return parameters
+    return [p for p in parameters if not DEFAULTED_PROPERTY.search(p)]
+
+
 def constructor_flags(code: str, types: Sequence[mobile_facts.TypeDecl]) -> Iterator[Tuple[str, Hit]]:
     """Kotlin's primary constructors (Swift writes an `init`, a function, or none)."""
     for m in CONSTRUCTOR.finditer(code):
-        parameters = mobile_overloads.parameters_of(code, m.end())
+        before = modifiers_before(code, m.start())
+        parameters = flag_parameters(mobile_overloads.parameters_of(code, m.end()), before)
         switches = {name for name, _ in booleans("kotlin", parameters)}
-        if re.search(r"\b(?:data|enum)\s+$", modifiers_before(code, m.start())):
+        if re.search(r"\b(?:data|enum)\s+$", before):
             body = next((code[t.body[0]:t.body[1]] for t in types if t.whole[0] == m.start()), "")
             switches = {name for name in switches if re.search(rf"\b{name}\b", body)}
         if "private" in m.group(2):

@@ -1,6 +1,7 @@
 """THE SURVIVING-MUTANTS GATE: the mutants no test noticed, per source file, from the mutation report a CI job wrote
 (mutation_report.py reads the mutation-testing-elements JSON of stryker4s and StrykerJS), so the tests only get sharper. A row is one
-FILE: a mutant lives at a file, and a file row names the code whose tests do not pin it.
+FILE: a mutant lives at a file, and a file row names the code whose tests do not pin it. A mutant that ended in an error
+(RuntimeError) is in no count; their total is printed.
 
   surviving-mutants  <file>   its Survived and NoCoverage mutants; limit 0: a file without a row holds none
 
@@ -29,7 +30,7 @@ HINT = "add the test that kills the mutants the file's row counts (the report li
 
 
 def read(text: str) -> Sequence[report_gate.Counted]:
-    return [report_gate.Counted(entry.candidates, entry.surviving) for entry in mutation_report.entries_of(text)]
+    return [report_gate.Counted(entry.candidates, entry.surviving, errored=entry.errored) for entry in mutation_report.entries_of(text)]
 
 
 MEASURE = report_gate.Measure(

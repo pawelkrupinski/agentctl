@@ -23,17 +23,23 @@ NOT_SURVIVING = ("Killed", "Timeout", "CompileError", "RuntimeError", "Ignored")
 class Entry:
     candidates: Tuple[str, ...]   # where the file may be: absolute paths, or paths relative to the report's place
     surviving: int
+    errored: int = 0   # RuntimeError mutants: no verdict of any test
 
 
 def count_of(path: str, mutants: Any) -> int:
-    """The surviving mutants of one file (ValueError for a mutant list that is none, or a status the schema lacks)."""
+    """The surviving mutants of one file (the errors of `statuses_of`)."""
+    return sum(1 for s in statuses_of(path, mutants) if s in SURVIVING)
+
+
+def statuses_of(path: str, mutants: Any) -> List[str]:
+    """The statuses of one file's mutants (ValueError for a mutant list that is none, or a status the schema lacks)."""
     if not isinstance(mutants, list):
         raise ValueError(f"{path}: `mutants` is not a list")
     statuses = [m.get("status") if isinstance(m, dict) else None for m in mutants]
     unknown = sorted({str(s) for s in statuses if s not in SURVIVING + NOT_SURVIVING})
     if unknown:
         raise ValueError(f"{path}: mutant status {', '.join(unknown)} (unfinished or not of the schema)")
-    return sum(1 for s in statuses if s in SURVIVING)
+    return [str(s) for s in statuses]
 
 
 def document_of(text: str) -> Dict[str, Any]:
@@ -57,5 +63,9 @@ def entries_of(text: str) -> List[Entry]:
     document = document_of(text)
     root = document.get("projectRoot")
     base = root if isinstance(root, str) and os.path.isabs(root) else ""
-    return [Entry(((os.path.join(base, path),) if base else ()) + (path,), count_of(path, body.get("mutants")))
-            for path, body in sorted(document["files"].items())]
+    return [entry_of(base, path, statuses_of(path, body.get("mutants"))) for path, body in sorted(document["files"].items())]
+
+
+def entry_of(base: str, path: str, statuses: List[str]) -> Entry:
+    candidates = ((os.path.join(base, path),) if base else ()) + (path,)
+    return Entry(candidates, sum(1 for s in statuses if s in SURVIVING), statuses.count("RuntimeError"))

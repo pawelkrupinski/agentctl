@@ -37,12 +37,11 @@ from typing import Callable, Dict, FrozenSet, List, Optional, Sequence, Tuple
 from ratchets import optional_booleans
 from ratchets import mobile_overloads
 from ratchets import mobile_choices
+from ratchets.mobile_type_use import type_use
 from ratchets.model import INJECTED, DispatchHead, Function, Module, Name
 
 NOT_CODE = re.compile(r'"""[\s\S]*?"""|"(?:\\.|[^"\\\n])*"|//[^\n]*|/\*[\s\S]*?\*/')
 IMPORT = re.compile(r"^[ \t]*import\s+[^\n]*", re.M)
-# a declared type use (`x: T`, `-> T`, `<T>`, `as T`, `is T`): an injected dependency named, no effect performed
-TYPE_USE = re.compile(r"(?:[:<,]|->|\bas[?!]?|\bis)\s*$")
 EFFECTS: Dict[str, Tuple[Tuple[str, str], ...]] = {
     "swift": (
         ("clock", r"\bDate\s*\(\s*\)|\bDate\.now\b|\bCFAbsoluteTimeGetCurrent\b|\bDispatchTime\.now\b"),
@@ -222,14 +221,14 @@ def named_types(code: str, declared_uses: bool) -> List[str]:
     """The type names `code` names: every one, or (`declared_uses` False) those it constructs or calls, not a declared
     type use (`x: T`, `-> T`: an injected dependency, whose calls go through the instance)."""
     return [m.group(1) for m in TYPE_NAME.finditer(code)
-            if declared_uses or not TYPE_USE.search(code[max(0, m.start() - 12):m.start()])]
+            if declared_uses or not type_use(code, m.start(1))]
 
 
 def effects_in(language: str, code: str) -> Dict[str, int]:
     """Each effect kind's uses in `code`: its matches, a declared type use left out."""
     out: Dict[str, int] = {}
     for kind, rx in COMPILED[language]:
-        n = sum(1 for m in rx.finditer(code) if not TYPE_USE.search(code[max(0, m.start() - 12):m.start()]))
+        n = sum(1 for m in rx.finditer(code) if not type_use(code, m.start()))
         if n:
             out[kind] = n
     return out

@@ -167,11 +167,18 @@ PARTIAL = {
 DECLARED_TYPE = re.compile(r":\s*\[?[A-Z][\w.]*(?:<[^<>]*>)?\]?$|->\s*[A-Z][\w.]*$")
 
 
+# a file importing Flow's `first` reads a Flow with it: it suspends until a value, where a collection's throws on none
+FLOW_FIRST_IMPORT = re.compile(r"^[ \t]*import[ \t]+kotlinx\.coroutines\.flow\.first\b", re.MULTILINE)
+
+
 def partial_calls(language: str, text: Text) -> Iterator[Tuple[int, str]]:
+    flow_first = language == "kotlin" and FLOW_FIRST_IMPORT.search(text.said) is not None
     for what, rx in PARTIAL[language]:
         for m in rx.finditer(text.code):
             start = text.code.rfind("\n", 0, m.start()) + 1
-            if not (what == "x!" and DECLARED_TYPE.search(text.code[start:m.start()])):
+            # `code` blanks strings, so `query.first("id")` reads there as `first()`: it must match with its strings in place too
+            if (rx.match(text.said, m.start()) and not (flow_first and text.code.startswith(".first", m.start()))
+                    and not (what == "x!" and DECLARED_TYPE.search(text.code[start:m.start()]))):
                 yield m.start(), what
 
 
