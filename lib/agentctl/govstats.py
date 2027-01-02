@@ -15,6 +15,8 @@ from agentctl.govroute import gov_replay
 from agentctl.govchecks import cmd_checks
 from agentctl.percentile import pct
 from agentctl.ports import TimeSource
+from agentctl.cpusamplefiles import sample_lines, samples_path
+from agentctl.cpuspikes import parse_samples, repeated_lines, spikes_report
 
 
 def _live_cores(jobs: Any) -> str:
@@ -65,3 +67,12 @@ def gov_stats_cmd(a: Any, machine: MachineProbe, clock: TimeSource) -> int:
     ev = attempt(lambda: sum(1 for l in open(os.path.join(gov_dir(), "gov.log")) if " evicted " in l), 0, catch=(OSError,))
     print(f"evictions (all time): {ev}")
     return rc
+
+
+def gov_spikes_cmd(a: Any, machine: MachineProbe, *, clock: TimeSource) -> int:
+    """`agentctl gov spikes`: the sustained CPU episodes of the last --hours (cpuspikes.py); exit 2 with no samples."""
+    live = samples_path()
+    since = clock.time() - a.hours * 3600
+    samples = parse_samples(sample_lines((live + ".1", live)), since)
+    print("\n".join(spikes_report(samples, a.min_cores, a.min_minutes) + repeated_lines(admit_rows(), since)))
+    return 0 if samples else 2

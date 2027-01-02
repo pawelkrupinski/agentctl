@@ -6,12 +6,11 @@ from typing import Any
 from agentctl.machine import MachineProbe
 from agentctl.ports import TimeSource
 from agentctl.clihandler import Handler
-from agentctl.cpuspikes import gov_spikes_cmd
 from agentctl.gov import LeaseBeat, gov_admit
 from agentctl.govchecks import cmd_checks
 from agentctl.goveviction import gov_evict_cmd
 from agentctl.govroute import gov_route
-from agentctl.govstats import gov_replay_cmd, gov_stats_cmd
+from agentctl.govstats import gov_replay_cmd, gov_spikes_cmd, gov_stats_cmd
 from agentctl.govstatus import gov_capacity_cmd, gov_status_cmd
 from agentctl.govusage import GOV_USAGE_MIN_WALL, gov_job_cores, gov_record_usage
 

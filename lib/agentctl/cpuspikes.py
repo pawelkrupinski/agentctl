@@ -4,10 +4,9 @@
 import json
 from collections import defaultdict
 from contextlib import suppress
-from typing import Any, Iterable, Optional
+from typing import Any, Iterable
 
-from agentctl.cpusample import SAMPLE_EVERY, samples_path
-from agentctl.ports import TimeSource
+from agentctl.cpusample import SAMPLE_EVERY
 from agentctl.timefmt import iso_at
 
 # THE SPIKES REPORT (the owner, 2027-01-02: "more interested in sustained spikes than total usage"). An EPISODE is a run
@@ -24,19 +23,20 @@ SPAN_MAX = 60.0
 LONG_CORES = 1.0
 LONG_MINUTES = 15.0
 TOP_CONTRIBUTORS = 5
+IDLE_CORES = 0.05  # THE IDLE MEMORY HOLDERS: a process of IDLE_GB or more averaging under IDLE_CORES for IDLE_MINUTES
+IDLE_GB = 1.0
+IDLE_MINUTES = 15.0
+REPEAT_MIN = 3  # THE REPEATED RUNS: a ticket label admitted REPEAT_MIN times or more in the window (admits.jsonl)
 
 
-def read_samples(since: float, paths: Optional[Iterable[str]] = None) -> list[dict[str, Any]]:
-    """The sampler's records at or after `since`, oldest first, from the rotated file and the live one; a torn line is skipped."""
-    live = samples_path()
+def parse_samples(lines: Iterable[str], since: float) -> list[dict[str, Any]]:
+    """The sampler's records at or after `since`, oldest first; a torn line is skipped."""
     out: list[dict[str, Any]] = []
-    for path in paths or (live + ".1", live):
-        with suppress(OSError), open(path) as f:
-            for line in f:
-                with suppress(ValueError):
-                    rec = json.loads(line)
-                    if float(rec.get("at") or 0) >= since:
-                        out.append(rec)
+    for line in lines:
+        with suppress(ValueError, TypeError, AttributeError):
+            rec = json.loads(line)
+            if float(rec.get("at") or 0) >= since:
+                out.append(rec)
     return sorted(out, key=lambda r: r["at"])
 
 
@@ -96,6 +96,38 @@ def long_runners(samples: list[dict[str, Any]], weights: list[float]) -> list[tu
     return sorted(found, key=lambda x: -x[4])
 
 
+def idle_holders(samples: list[dict[str, Any]], weights: list[float]) -> list[tuple[int, str, str, float, float]]:
+    """(pid, project, command head, minutes seen, GB) of each process of IDLE_GB or more that averaged under IDLE_CORES
+    over at least IDLE_MINUTES of samples: memory held with nothing running."""
+    seen: dict[int, list[Any]] = {}
+    for i, s in enumerate(samples):
+        for p in s.get("procs") or []:
+            rec = seen.setdefault(int(p["pid"]), [str(p.get("project")), str(p.get("cmd") or "")[:100], 0.0, 0.0, 0.0])
+            rec[2] += weights[i] / 60
+            rec[3] += float(p.get("cores") or 0) * weights[i] / 60
+            rec[4] = max(rec[4], float(p.get("rss_mb") or 0) / 1024)
+    found = [(pid, r[0], r[1], r[2], r[4]) for pid, r in seen.items()
+             if r[2] >= IDLE_MINUTES and r[4] >= IDLE_GB and r[3] / r[2] < IDLE_CORES]
+    return sorted(found, key=lambda x: -x[4])
+
+
+def repeated_runs(admits: list[dict[str, Any]], since: float) -> list[tuple[str, int, float, int]]:
+    """(label, runs, charged core-minutes, runs with no end) of each label admitted REPEAT_MIN times or more since
+    `since`: the same work run again, the first place to look for CPU that can be removed."""
+    ends = {r["id"]: float(r["end"]) for r in admits if "end" in r and r.get("id")}
+    by: dict[str, list[float]] = defaultdict(lambda: [0, 0.0, 0])
+    for r in admits:
+        if "end" in r or float(r.get("at") or 0) < since:
+            continue
+        rec = by[str(r.get("label") or r.get("job") or "?")]
+        rec[0] += 1
+        end = ends.get(str(r.get("id")))
+        rec[1] += (end - float(r["at"])) / 60 * float(r.get("cores") or 0) if end else 0.0
+        rec[2] += 0 if end else 1
+    found = [(label, int(r[0]), r[1], int(r[2])) for label, r in by.items() if r[0] >= REPEAT_MIN]
+    return sorted(found, key=lambda x: -x[2])
+
+
 def spikes_report(samples: list[dict[str, Any]], min_cores: float, min_minutes: float) -> list[str]:
     """The report's lines: the episodes, the totals per project, the untracked long runners."""
     if not samples:
@@ -115,10 +147,14 @@ def spikes_report(samples: list[dict[str, Any]], min_cores: float, min_minutes: 
     longs = long_runners(samples, weights)
     out.append(f"untracked long runners (> {LONG_CORES:g} core for >= {LONG_MINUTES:g} min, no ticket): {len(longs) or 'none'}")
     out += [f"    pid {pid}  {minutes:.0f} min  {cm:.1f} core-min  {proj:20} {cmd}" for pid, proj, cmd, minutes, cm in longs]
+    idle = idle_holders(samples, weights)
+    out.append(f"idle memory holders (>= {IDLE_GB:g} GB, under {IDLE_CORES:g} cores for >= {IDLE_MINUTES:g} min): "
+               f"{len(idle) or 'none'}")
+    out += [f"    pid {pid}  {gb:.1f} GB  {minutes:.0f} min  {proj:20} {cmd}" for pid, proj, cmd, minutes, gb in idle]
     return out
 
 
-def gov_spikes_cmd(a: Any, machine: Any, *, clock: TimeSource) -> int:
-    samples = read_samples(clock.time() - a.hours * 3600)
-    print("\n".join(spikes_report(samples, a.min_cores, a.min_minutes)))
-    return 0 if samples else 2
+def repeated_lines(admits: list[dict[str, Any]], since: float) -> list[str]:
+    runs = repeated_runs(admits, since)
+    return [f"repeated runs (a ticket label admitted >= {REPEAT_MIN} times, charged core-min): {len(runs) or 'none'}"] + [
+        f"    {cm:7.1f} core-min  {n:4} runs{f' ({open_} no end)' if open_ else ''}  {label[:100]}" for label, n, cm, open_ in runs[:15]]

@@ -48,6 +48,7 @@ layer	py	devtools	1	the restructuring and push tools
 # it an adapter raises no `mixed` row of its callers (a call into an adapter is an effect to the caller): statefile.py, filelock.py,
 # tokensocket.py and selfcode.py stay effect rows for that reason.
 adapter	py	lib/agentctl/beats.py	files
+adapter	py	lib/agentctl/cpusamplefiles.py	files
 adapter	py	lib/agentctl/gitenv.py	env
 adapter	py	lib/agentctl/launchd.py	env
 adapter	py	lib/agentctl/sdnotify.py	env network

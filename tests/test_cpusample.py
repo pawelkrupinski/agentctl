@@ -15,6 +15,7 @@ from harness import fixed_machine  # noqa: E402
 
 from agentctl import cpusample as S  # noqa: E402
 from agentctl import cpuspikes as R  # noqa: E402
+from agentctl import cpusamplefiles as F  # noqa: E402
 from agentctl.psparse import PsRow  # noqa: E402
 
 COLS = ("pid", "ppid", "rss", "time", "etime", "command")
@@ -87,15 +88,15 @@ class PassTest(unittest.TestCase):
         self.assertIsNone(S.cpu_sample_pass(self.machine("10:00"), now_=1010.0), "within SAMPLE_EVERY: no pass")
         rec = S.cpu_sample_pass(self.machine("10:40"), now_=1020.0)
         self.assertEqual([(p["pid"], p["cores"], p["project"]) for p in rec["procs"]], [(42, 2.0, "bitcashier-core")])
-        lines = open(S.samples_path()).read().splitlines()
+        lines = open(F.samples_path()).read().splitlines()
         self.assertEqual([json.loads(line)["at"] for line in lines], [1000.0, 1020.0])
 
     def test_the_file_rotates_at_its_bound(self):
-        path = S.samples_path()
+        path = F.samples_path()
         with open(path, "w") as f:
-            f.write("x" * S.ROTATE_BYTES)
-        S.append_sample(path, {"at": 1})
-        self.assertEqual(os.path.getsize(path + ".1"), S.ROTATE_BYTES)
+            f.write("x" * F.ROTATE_BYTES)
+        F.append_sample(path, {"at": 1})
+        self.assertEqual(os.path.getsize(path + ".1"), F.ROTATE_BYTES)
         self.assertEqual(open(path).read(), '{"at":1}\n')
 
 
@@ -130,6 +131,27 @@ class SpikesTest(unittest.TestCase):
         s = [sample(i * 20.0, 5, [proc(7, 2, "bitcashier-mobile", cmd="xctest"), proc(8, 2, ticket="t")]) for i in range(50)]
         longs = R.long_runners(s, R.spans(s))
         self.assertEqual([(pid, round(minutes)) for pid, _, _, minutes, _ in longs], [(7, 17)])
+
+    def test_records_are_read_back_in_order_a_torn_line_skipped(self):
+        lines = ['{"at": 30, "busy": 1}\n', '{"at": 10, "bu', '{"at": 20, "busy": 2}\n', '{"at": 5}\n', '[1]\n']
+        self.assertEqual([r["at"] for r in R.parse_samples(lines, 10)], [20, 30])
+
+    def test_idle_memory_holders_are_named(self):
+        big = dict(proc(5, 0.01, "movies", cmd="java sbt"), rss_mb=6144)
+        busy = dict(proc(6, 2.0, "movies", cmd="java busy"), rss_mb=6144)
+        s = [sample(i * 20.0, 3, [big, busy]) for i in range(50)]
+        self.assertEqual([(pid, gb) for pid, _, _, _, gb in R.idle_holders(s, R.spans(s))], [(5, 6.0)])
+
+    def test_the_memory_holders_are_listed_beside_the_busiest(self):
+        rows = [row(1, 40.0, rss=100), row(2, 0.0, rss=8 * 1024 * 1024), row(3, 0.0, rss=100 * 1024)]
+        got = S.top_processes(S.process_cores({"1": 0.0, "2": 0.0, "3": 0.0}, rows, 20.0))
+        self.assertEqual([r.pid for r, _ in got], [1, 2])
+
+    def test_repeated_runs_sum_their_charged_core_minutes(self):
+        admits = [{"id": f"t{i}", "label": "suite /w", "cores": 8, "at": 100.0 + i} for i in range(3)]
+        admits += [{"end": 100.0 + i + 60, "id": f"t{i}"} for i in range(2)]
+        admits += [{"id": "u", "label": "once", "cores": 1, "at": 100.0}]
+        self.assertEqual(R.repeated_runs(admits, 0), [("suite /w", 3, 16.0, 1)])
 
     def test_no_samples_says_so(self):
         self.assertIn("no CPU samples", R.spikes_report([], 14, 5)[0])

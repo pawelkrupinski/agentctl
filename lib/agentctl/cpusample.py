@@ -1,17 +1,14 @@
 # agentctl, part `cpusample`: THE CPU SAMPLER: who used the laptop's cores, every ~20 s, into <gov>/cpu-samples.jsonl
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
-import json
-import os
-from contextlib import suppress
 from typing import Any, Callable, Optional, Sequence
 
 from agentctl.clock import wall_epoch
-from agentctl.govpool import gov_dir_path
+from agentctl.cpusamplefiles import append_sample, read_sample_state, samples_path, write_sample_state
 from agentctl.govtickets import gov_tickets, ticket_holding
 from agentctl.machine import MachineProbe
 from agentctl.psparse import PsRow, tosec
-from agentctl.statefile import note_failure, read_record, write_json
+from agentctl.statefile import note_failure
 
 # THE CPU SAMPLER (the owner, 2027-01-02: "add better / more cpu usage stats and fix bigger culprits (more interested
 # in sustained spikes than total usage)"). gov.log logs only capacity transitions and `gov status` only the moment, so
@@ -20,12 +17,13 @@ from agentctl.statefile import note_failure, read_record, write_json
 # (its "cpu sample" step): one `ps` of every process, each one's cores over the gap since the last pass (the delta of
 # its CPU seconds, exact; ps's %cpu is a decaying average), and the busiest TOP_N -- pid, ppid, cores, RSS, age,
 # command head, working directory, the governor ticket above it, its project -- beside the machine's busy cores and
-# load. `agentctl gov spikes` (cpuspikes.py) reads them back. Bounded: one record a pass, the file rotated at ROTATE_BYTES
-# (one older file kept: about five days).
+# load, then the TOP_MEMORY largest of the rest by RSS. `agentctl gov spikes` (cpuspikes.py) reads them back. Bounded: one record a pass, the file rotated
+# (cpusamplefiles.ROTATE_BYTES).
 SAMPLE_EVERY = 20.0
 TOP_N = 12
 MIN_CORES = 0.25  # a process under a quarter of a core over the gap is not listed
-ROTATE_BYTES = 16 * 1024 * 1024
+TOP_MEMORY = 8  # and the largest by RSS not listed for its CPU (the owner, 2027-01-02: "and mem optimizing")
+MIN_MEMORY_MB = 500
 COMMAND_HEAD = 160
 GAP_MAX = 120.0  # a gap longer than this (the laptop slept) measures no process's cores
 
@@ -79,7 +77,12 @@ def process_entry(row: PsRow, cores: float, cwd: str, ticket: Optional[dict[str,
 
 
 def top_processes(measured: list[tuple[PsRow, float]]) -> list[tuple[PsRow, float]]:
-    return sorted((m for m in measured if m[1] >= MIN_CORES), key=lambda m: -m[1])[:TOP_N]
+    """The TOP_N busiest (MIN_CORES at least), then the TOP_MEMORY largest of the rest (MIN_MEMORY_MB at least): the
+    idle holders of memory -- a kept JVM, a simulator, a VM -- are listed though they use no CPU."""
+    busy = sorted((m for m in measured if m[1] >= MIN_CORES), key=lambda m: -m[1])[:TOP_N]
+    listed = {r.pid for r, _ in busy}
+    rest = (m for m in measured if m[0].pid not in listed and m[0].rss >= MIN_MEMORY_MB * 1024)
+    return busy + sorted(rest, key=lambda m: -m[0].rss)[:TOP_MEMORY]
 
 
 class SampleFacts:
@@ -101,40 +104,28 @@ def sample_record(facts: SampleFacts, prev: dict[str, float], cwds: Callable[[li
             "charged": round(sum(float(t.get("cores") or 0) for t in tickets), 1), "procs": procs}
 
 
-def samples_path() -> str:
-    return os.path.join(gov_dir_path(), "cpu-samples.jsonl")
-
-
-def state_path() -> str:
-    return os.path.join(gov_dir_path(), "cpu-sample-state.json")
-
-
-def append_sample(path: str, rec: dict[str, Any]) -> None:
-    """Append one record; past ROTATE_BYTES the file becomes <path>.1 (the older one dropped) first."""
-    with suppress(FileNotFoundError):
-        if os.path.getsize(path) >= ROTATE_BYTES:
-            os.replace(path, path + ".1")
-    with open(path, "a") as f:
-        f.write(json.dumps(rec, separators=(",", ":")) + "\n")
+def machine_facts(machine: MachineProbe, at: float, last: float) -> SampleFacts:
+    """One pass's reads of the machine: the process table, the busy cores, the load (None where unreadable)."""
+    rows = machine.process_rows(("pid", "ppid", "rss", "time", "etime", "command"))
+    try:
+        load1: Optional[float] = machine.load1()
+    except OSError:
+        load1 = None
+    return SampleFacts(at, at - last if last else 1e9, machine.tick_busy_cores(), load1, rows)
 
 
 def cpu_sample_pass(machine: MachineProbe, now_: Optional[float] = None) -> Optional[dict[str, Any]]:
     """One sampler pass (the processor's "cpu sample" step, at most every SAMPLE_EVERY s): the record it appended, or
     None when the last pass is too recent."""
     at = wall_epoch() if now_ is None else now_
-    state = read_record(state_path()) or {}
+    state = read_sample_state()
     last = float(state.get("at") or 0)
     if at - last < SAMPLE_EVERY:
         return None
-    rows = machine.process_rows(("pid", "ppid", "rss", "time", "etime", "command"))
-    try:
-        load1: Optional[float] = machine.load1()
-    except OSError:
-        load1 = None
-    facts = SampleFacts(at, at - last if last else 1e9, machine.tick_busy_cores(), load1, rows)
+    facts = machine_facts(machine, at, last)
     rec = sample_record(facts, dict(state.get("cpu") or {}), machine.working_directories_of, gov_tickets())
     try:
-        write_json(state_path(), {"at": at, "cpu": {str(r.pid): r.cpu_seconds for r in rows if r.cpu_seconds}}, indent=None)
+        write_sample_state({"at": at, "cpu": {str(r.pid): r.cpu_seconds for r in facts.rows if r.cpu_seconds}})
         append_sample(samples_path(), rec)
     except OSError as e:
         note_failure("cpu sample not written", e)
