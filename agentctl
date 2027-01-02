@@ -9,6 +9,9 @@ import os
 import sys
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.realpath(__file__)), "lib"))
+from agentctl.lazyshort import lazy_for_short_commands  # noqa: E402
+
+lazy_for_short_commands(sys.argv[1:])  # before the package's other imports: they are what it makes lazy
 from agentctl.configfile import config_load  # noqa: E402
 
 config_load()  # the config files' knobs into the environment, before any module reads one at import
