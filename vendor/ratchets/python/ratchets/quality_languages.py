@@ -25,6 +25,7 @@ from typing import Callable, Dict, FrozenSet, Iterable, List, Mapping, Protocol,
 
 from ratchets import clone_groups
 from ratchets import config
+from ratchets import lizard_text
 from ratchets import mobile_source_rules
 from ratchets import py_measure
 from ratchets import source_kinds
@@ -198,15 +199,15 @@ def mobile_rows(row: LanguageRow, lizard: Lizard, sources: Dict[str, str]) -> Li
     out: List[Row] = []
     generated = {path: generated_lines(row, text) for path, text in sources.items()}
     families = mobile_source_rules.exception_families(sources.values()) if row.name == "kotlin" else frozenset()
+    tokens = {path: list(lizard.tokens(path, text)) for path, text in sources.items()}
     for path, text in sorted(sources.items()):
-        out += function_rows(path, lizard.analyze(path, text))
+        out += function_rows(path, lizard.analyze(path, lizard_text.readable(row.name, tokens[path])))
         out.append(("file-lines", path, len(text.splitlines()) - len(generated[path])))
         found = source_rule_rows(row.name, path, text, generated[path], families)
         # a test or debug source holds its suppressions alone, as Scala's test sources do
         shipped = mobile_source_rules.is_production_source(path, text)
         out += found if shipped else [r for r in found if r[0] == "suppress-warnings"]
-    return out + clone_groups.copies_rows({path: mobile_tokens(lizard.tokens(path, text), generated[path])
-                                           for path, text in sources.items()})
+    return out + clone_groups.copies_rows({path: mobile_tokens(read, generated[path]) for path, read in tokens.items()})
 
 
 def blanked(comments: "re.Pattern[str]", text: str) -> str:
