@@ -192,11 +192,16 @@ def ticket_usage(admits: list[dict[str, Any]], label: str, start: float, end: fl
     return len(mine), sum(minutes), sum(charged)
 
 
-def sampled_usage(samples: list[dict[str, Any]], label: str, start: float, end: float) -> tuple[float, float]:
-    """(used core-minutes, peak GB) of the sampled processes under `label`'s tickets in [start, end)."""
+def labelled_processes(samples: list[dict[str, Any]], label: str, start: float, end: float) -> list[tuple[dict[str, Any], float]]:
+    """(process, seconds its sample stands for) of the sampled processes under `label`'s tickets in [start, end)."""
     inside = [s for s in samples if start <= float(s["at"]) < end]
     weights = spans(inside)
-    procs = [(p, weights[i]) for i, s in enumerate(inside) for p in s.get("procs") or [] if label in str(p.get("label") or "")]
+    return [(p, weights[i]) for i, s in enumerate(inside) for p in s.get("procs") or [] if label in str(p.get("label") or "")]
+
+
+def sampled_usage(samples: list[dict[str, Any]], label: str, start: float, end: float) -> tuple[float, float]:
+    """(used core-minutes, peak GB) of the sampled processes under `label`'s tickets in [start, end)."""
+    procs = labelled_processes(samples, label, start, end)
     used = sum(float(p.get("cores") or 0) * w / 60 for p, w in procs)
     return used, max((float(p.get("rss_mb") or 0) / 1024 for p, _ in procs), default=0.0)
 
