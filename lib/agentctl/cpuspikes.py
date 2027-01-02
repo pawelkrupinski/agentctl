@@ -117,16 +117,24 @@ def charged_minutes(admit: dict[str, Any], ends: dict[str, float]) -> Optional[f
     return None if end is None else (end - float(admit.get("at") or 0)) / 60 * float(admit.get("cores") or 0)
 
 
-def repeated_runs(admits: list[dict[str, Any]], since: float) -> list[tuple[str, int, float, int]]:
-    """(label, runs, charged core-minutes, runs with no end) of each label admitted REPEAT_MIN times or more since
-    `since`: the same work run again, the first place to look for CPU that can be removed."""
+def minutes_by_label(admits: list[dict[str, Any]], since: float) -> dict[str, list[Optional[float]]]:
+    """{label: each admission's charged core-minutes (None: no end record)} of the admissions since `since`."""
     ends = {str(r["id"]): float(r["end"]) for r in admits if "end" in r}
     by: dict[str, list[Optional[float]]] = defaultdict(list)
     for r in admits:
         if "end" not in r and float(r.get("at") or 0) >= since:
             by[str(r.get("label") or r.get("job") or "?")].append(charged_minutes(r, ends))
-    found = [(label, len(m), sum(x for x in m if x is not None), sum(1 for x in m if x is None))
-             for label, m in by.items() if len(m) >= REPEAT_MIN]
+    return by
+
+
+def repeated_runs(admits: list[dict[str, Any]], since: float) -> list[tuple[str, int, float, int]]:
+    """(label, runs, charged core-minutes, runs with no end) of each label admitted REPEAT_MIN times or more since
+    `since`: the same work run again, the first place to look for CPU that can be removed."""
+    found = []
+    for label, minutes in minutes_by_label(admits, since).items():
+        ended = [m for m in minutes if m is not None]
+        if len(minutes) >= REPEAT_MIN:
+            found.append((label, len(minutes), sum(ended), len(minutes) - len(ended)))
     return sorted(found, key=lambda x: -x[2])
 
 
