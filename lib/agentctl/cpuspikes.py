@@ -168,3 +168,32 @@ def repeated_lines(admits: list[dict[str, Any]], since: float) -> list[str]:
     runs = repeated_runs(admits, since)
     return [f"repeated runs (a ticket label admitted >= {REPEAT_MIN} times, charged core-min): {len(runs) or 'none'}"] + [
         f"    {cm:7.1f} core-min  {n:4} runs{f' ({open_} no end)' if open_ else ''}  {label[:100]}" for label, n, cm, open_ in runs[:15]]
+
+
+# THE WINDOWS COMPARED (2027-01-02, the apps session: "compare whole Android bitcashier-android testUnit runs per day:
+# today against tomorrow"): `gov spikes --label L --windows N` puts N back-to-back windows of --hours side by side, newest
+# first, for the tickets whose label contains L: runs, ticket-minutes, charged core-minutes (admits.jsonl), and from the
+# sampler the core-minutes its processes used and their peak RSS.
+def window_row(admits: list[dict[str, Any]], samples: list[dict[str, Any]], label: str, start: float, end: float) -> tuple[int, float, float, float, float]:
+    """(runs, ticket-minutes, charged core-minutes, used core-minutes, peak GB) of `label`'s tickets admitted in [start, end)."""
+    ends = {str(r["id"]): float(r["end"]) for r in admits if "end" in r}
+    mine = [r for r in admits if "end" not in r and label in str(r.get("label") or "") and start <= float(r.get("at") or 0) < end]
+    spans_ = [(ends[str(r["id"])] - float(r["at"])) / 60 for r in mine if str(r.get("id")) in ends]
+    charged = sum(m for m in (charged_minutes(r, ends) for r in mine) if m is not None)
+    inside = [s for s in samples if start <= float(s["at"]) < end]
+    weights = spans(inside)
+    procs = [(p, weights[i]) for i, s in enumerate(inside) for p in s.get("procs") or [] if label in str(p.get("label") or "")]
+    used = sum(float(p.get("cores") or 0) * w / 60 for p, w in procs)
+    peak = max((float(p.get("rss_mb") or 0) / 1024 for p, _ in procs), default=0.0)
+    return len(mine), sum(spans_), charged, used, peak
+
+
+def window_lines(admits: list[dict[str, Any]], samples: list[dict[str, Any]], label: str, now: float, hours: float,
+                 windows: int) -> list[str]:
+    out = [f"tickets labelled *{label}*, {windows} windows of {hours:g} h, newest first:",
+           "    window ending          runs  ticket-min  charged core-min  used core-min  peak GB"]
+    for k in range(windows):
+        end = now - k * hours * 3600
+        runs, minutes, charged, used, peak = window_row(admits, samples, label, end - hours * 3600, end)
+        out.append(f"    {iso_at(end)}  {runs:5}  {minutes:10.1f}  {charged:16.1f}  {used:13.1f}  {peak:7.1f}")
+    return out

@@ -22,6 +22,9 @@ def add_gov_spikes(gvs: Any) -> None:
     gsp.add_argument("--hours", type=float, default=12.0)
     gsp.add_argument("--min-cores", dest="min_cores", type=float, default=14.0, help="busy cores an episode holds")
     gsp.add_argument("--min-minutes", dest="min_minutes", type=float, default=5.0, help="how long it holds them")
+    gsp.add_argument("--label", default=None, help="compare back-to-back windows of --hours for the tickets whose label "
+                                                  "contains this instead: runs, ticket-minutes, charged and used core-minutes, peak RSS")
+    gsp.add_argument("--windows", type=int, default=2, help="how many windows --label compares")
 
 
 def add_gov(sub: Subparsers) -> None:

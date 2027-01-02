@@ -153,6 +153,18 @@ class SpikesTest(unittest.TestCase):
         admits += [{"id": "u", "label": "once", "cores": 1, "at": 100.0}]
         self.assertEqual(R.repeated_runs(admits, 0), [("suite /w", 3, 16.0, 1)])
 
+    def test_windows_compare_a_labels_runs_charge_use_and_memory(self):
+        day = 24 * 3600.0
+        admits = [{"id": "a", "label": "bitcashier-android", "cores": 4, "at": 2 * day - 600},
+                  {"end": 2 * day - 300, "id": "a"},
+                  {"id": "b", "label": "bitcashier-android", "cores": 4, "at": day - 600}, {"end": day - 540, "id": "b"},
+                  {"id": "c", "label": "other", "cores": 8, "at": day - 600}]
+        s = [sample(2 * day - 400, 5, [dict(proc(1, 3, label="bitcashier-android", ticket="a"), rss_mb=2048)])]
+        self.assertEqual(R.window_row(admits, s, "android", day, 2 * day), (1, 5.0, 20.0, 1.0, 2.0))
+        self.assertEqual(R.window_row(admits, s, "android", 0, day), (1, 1.0, 4.0, 0, 0.0))
+        lines = R.window_lines(admits, s, "android", 2 * day, 24, 2)
+        self.assertEqual(len(lines), 4)
+
     def test_no_samples_says_so(self):
         self.assertIn("no CPU samples", R.spikes_report([], 14, 5)[0])
 

@@ -16,7 +16,7 @@ from agentctl.govchecks import cmd_checks
 from agentctl.percentile import pct
 from agentctl.ports import TimeSource
 from agentctl.cpusamplefiles import sample_lines, samples_path
-from agentctl.cpuspikes import parse_samples, repeated_lines, spikes_report
+from agentctl.cpuspikes import parse_samples, repeated_lines, spikes_report, window_lines
 
 
 def _live_cores(jobs: Any) -> str:
@@ -72,7 +72,13 @@ def gov_stats_cmd(a: Any, machine: MachineProbe, clock: TimeSource) -> int:
 def gov_spikes_cmd(a: Any, machine: MachineProbe, *, clock: TimeSource) -> int:
     """`agentctl gov spikes`: the sustained CPU episodes of the last --hours (cpuspikes.py); exit 2 with no samples."""
     live = samples_path()
-    since = clock.time() - a.hours * 3600
+    now = clock.time()
+    if a.label:
+        since = now - a.hours * 3600 * a.windows
+        samples = parse_samples(sample_lines((live + ".1", live)), since)
+        print("\n".join(window_lines(admit_rows(), samples, a.label, now, a.hours, a.windows)))
+        return 0
+    since = now - a.hours * 3600
     samples = parse_samples(sample_lines((live + ".1", live)), since)
     print("\n".join(spikes_report(samples, a.min_cores, a.min_minutes) + repeated_lines(admit_rows(), since)))
     return 0 if samples else 2
