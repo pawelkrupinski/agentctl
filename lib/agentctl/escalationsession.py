@@ -13,7 +13,7 @@ from agentctl.ports import AgentGovernor, InboxSink
 from agentctl.worktreelife import fresh_worktree, retire_worktree
 from agentctl.escalations import LaunchOutcome, escalation_pass
 from agentctl.fixerturn import bg_ended
-from agentctl.fixersession import SESSION_DENIED_TOOLS, bg_session, bg_start, bg_stop, claude_trust_gap
+from agentctl.fixersession import SESSION_DENIED_TOOLS, bg_session_polled, bg_start, bg_stop, claude_trust_gap
 from agentctl.fixerenv import fixer_env
 from agentctl.fixeridentity import FIXER_IDENTITY_ENV
 
@@ -69,7 +69,7 @@ class SessionLauncher:
         """YES when the session's turn is over (ended, or no longer listed), NO while it works, UNKNOWN when
         `claude agents` cannot be read."""
         cli = claude_cli()
-        row = bg_session(cli, session) if cli else {}
+        row = bg_session_polled(cli, session) if cli else {}
         if row == {}:
             return Answer.UNKNOWN
         return Answer.of(row is None or bg_ended(row))

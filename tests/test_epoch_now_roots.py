@@ -35,6 +35,7 @@ ROOTS = {
 WALL_ROOTS = {
     ("lib/agentctl/beats.py", "write_beat"): "the heartbeat's stamp is read by another process (beat_age) against its own wall",
     ("lib/agentctl/beats.py", "beat_age"): "same file: another process's stamp against the wall",
+    ("lib/agentctl/agentslisting.py", "kept_listing"): "the kept `claude agents` listing's file mtime against the wall: shared across processes",
     ("lib/agentctl/cleanup.py", "__init__"): "ages git times and file mtimes",
     ("lib/agentctl/coderestart.py", "restart_if_changed"): "the re-exec check is paced by the real clock: the code on disk changes in real time",
     ("lib/agentctl/cpu.py", "machine_busy_cores"): "the CPU tick sample's interval is real seconds between two readings of the OS's counters",

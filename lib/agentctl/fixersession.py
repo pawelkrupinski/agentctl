@@ -2,6 +2,7 @@
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
 from agentctl.statefile import note_failure, read_record
+from agentctl.agentslisting import keep_listing, kept_listing
 from agentctl.core import HOME, SHORT, dir_exists, token_cache, git
 from agentctl.claudefiles import bg_transcript, claude_jobs_root
 from agentctl.storetoken import no_vault, token, token_ns
@@ -162,13 +163,20 @@ def parse_agent_rows(returncode: int, stdout: str) -> list[dict[str, Any]] | Non
     return rows if isinstance(rows, list) else None
 
 
+def _listing_of(cli: str) -> dict[str, Any]:
+    """What a kept listing answers for: the CLI and the account's config dir it was read with."""
+    return {"cli": cli, "config": claude_config_dir()}
+
+
 def bg_rows(cli: str) -> list[dict[str, Any]] | None:
-    """The rows of `claude agents --json --all`, or None when they cannot be read."""
+    """The rows of `claude agents --json --all` read now (and kept for the polls), or None when they cannot be read."""
     try:
         r = run_process([cli, "agents", "--json", "--all"], text=True, timeout=60, cwd=claude_cwd())
     except PROCESS_ERRORS:
         return None
-    return parse_agent_rows(r.returncode, r.stdout)
+    rows = parse_agent_rows(r.returncode, r.stdout)
+    keep_listing(_listing_of(cli), rows)
+    return rows
 
 
 def session_row(rows: list[dict[str, Any]] | None, bid: str) -> dict[str, Any] | None:
@@ -182,6 +190,17 @@ def bg_session(cli: str, bid: str) -> dict[str, Any] | None:
     """The session's row in `claude agents --json --all` ({id, sessionId, name, state, ...}); None when it is not
     listed; {} when the list cannot be read (no verdict either way)."""
     return session_row(bg_rows(cli), bid)
+
+
+def _working(row: dict[str, Any] | None) -> bool:
+    return bool(row) and (row or {}).get("state") == "working"
+
+
+def bg_session_polled(cli: str, bid: str) -> dict[str, Any] | None:
+    """bg_session for a loop that asks again and again: a session the kept listing shows WORKING is that; an end, a wait
+    or an absence is never taken from a kept listing (resumed or launched since), so it is read fresh."""
+    row = session_row(kept_listing(_listing_of(cli)), bid)
+    return row if _working(row) else bg_session(cli, bid)
 
 
 STORE_TOKEN_ENV = "AGENTCTL_STORE_TOKEN"

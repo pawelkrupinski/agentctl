@@ -3678,6 +3678,7 @@ store token, the role (`ROLE`, `HOST`), and the tests' hooks.
 
 | key (`agentctl.toml`) | environment | default | what |
 |---|---|---|---|
+| `agents_cache_ttl` | `AGENTCTL_AGENTS_CACHE_TTL` | `15` | - |
 | `alert_network_grace` | `AGENTCTL_ALERT_NETWORK_GRACE` | `600` | s a NETWORK alert stays before "no NETWORK condition open" closes it |
 | `alert_orphan_probe` | `AGENTCTL_ALERT_ORPHAN_PROBE` | `600` | s between git probes of one orphan's worktree |
 | `alert_quiet_max` | `AGENTCTL_ALERT_QUIET_MAX` | `86400` | s a READ alert stays its item's live one after its last event |

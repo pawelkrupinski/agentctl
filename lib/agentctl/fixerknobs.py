@@ -33,6 +33,15 @@ def knob_bg_poll() -> float:
     return env_number("AGENTCTL_BG_POLL", BG_POLL)
 
 
+# THE SHARED `claude agents` LISTING (2027-01-02): ~0.8 CPU-s a read, every wrapper polling every BG_POLL. A listing this
+# young (s) answers a poll of a working session ($AGENTCTL_AGENTS_CACHE_TTL; 0 = every poll reads).
+AGENTS_CACHE_TTL = 15
+
+
+def knob_agents_cache_ttl() -> float:
+    return env_number("AGENTCTL_AGENTS_CACHE_TTL", AGENTS_CACHE_TTL)
+
+
 def knob_stall_cpu_seconds() -> float:
     return env_number("AGENTCTL_STALL_CPU_SECONDS", STALL_CPU_SECONDS)
 

@@ -8,7 +8,7 @@ from agentctl.agewords import fmt_age
 from agentctl.ports import InboxSink
 from agentctl.inbox import INBOX_TAIL
 from agentctl.fixerturn import bg_turn, bg_turn_over
-from agentctl.fixersession import bg_failure, bg_session, bg_stop
+from agentctl.fixersession import bg_failure, bg_session_polled, bg_stop
 from agentctl.sessionroll import owner_turn_line
 from agentctl.ownerturn import GO_ON, OwnerTurn
 from agentctl.ownerkeep import OwnerLeases
@@ -49,7 +49,7 @@ class OwnerTurnEnd:
     def watch(self, now: Any) -> Any:
         """The turn's session read: its id and rollovers noted; GO_ON, or the turn's end (done, gone, timed out)."""
         turn, rec = self.turn, self.turn.rec
-        ent = bg_session(self.cli, turn.bid)
+        ent = bg_session_polled(self.cli, turn.bid)
         turn.note_session(ent, now)
         turn.missing = turn.missing + 1 if ent is None else 0
         turn.ent = ent

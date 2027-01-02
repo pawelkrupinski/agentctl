@@ -47,6 +47,7 @@ layer	py	devtools	1	the restructuring and push tools
 # world and holds no business decision; a module that mixes deciding with IO stays an effect row. A module is added only when naming
 # it an adapter raises no `mixed` row of its callers (a call into an adapter is an effect to the caller): statefile.py, filelock.py,
 # tokensocket.py and selfcode.py stay effect rows for that reason.
+adapter	py	lib/agentctl/agentslisting.py	files
 adapter	py	lib/agentctl/beats.py	files
 adapter	py	lib/agentctl/cpusamplefiles.py	files
 adapter	py	lib/agentctl/gitenv.py	env

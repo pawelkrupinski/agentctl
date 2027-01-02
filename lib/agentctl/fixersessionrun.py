@@ -8,7 +8,7 @@ from agentctl.claudefiles import bg_transcript
 from agentctl.agewords import fmt_age
 from agentctl.ports import InboxSink
 from agentctl.fixerturn import bg_turn_over
-from agentctl.fixersession import bg_final_text, bg_row_brief, bg_session, bg_start, bg_stop
+from agentctl.fixersession import bg_final_text, bg_row_brief, bg_session_polled, bg_start, bg_stop
 from agentctl.redfixerclaim import bind_fixer_session
 import os
 import signal
@@ -85,7 +85,7 @@ class FixerSessionRun:
         """One poll: False when the session's turn is over (or it is gone from the list) or the wrapper must stop it
         (self.verdict set), else True."""
         self.sleep(self.poll)  # wall: waits on and times real processes and threads
-        ent = bg_session(self.cli, self.bid)
+        ent = bg_session_polled(self.cli, self.bid)
         self.adopt_transcript(ent)
         self.missing = self.missing + 1 if ent is None else 0
         if session_over(bg_turn_over(ent, self.rec.get("transcript")), self.missing):  # finished its turn (done, stopped,
