@@ -26,9 +26,11 @@ class InboxCache:
     a core per waiter, around the clock). The silences and the audiences' tiers are applied to them at each look."""
 
     def __init__(self, read: Callable[[], list[dict[str, Any]]]):
-        self.read, self.stamp, self.entries = read, None, None
+        self.read: Callable[[], list[dict[str, Any]]] = read
+        self.stamp: tuple[int, int] | None = None
+        self.entries: list[dict[str, Any]] | None = None
 
-    def at(self, stamp: Any) -> list[dict[str, Any]]:
+    def at(self, stamp: tuple[int, int] | None) -> list[dict[str, Any]]:
         if self.entries is None or stamp != self.stamp:
             self.stamp, self.entries = stamp, self.read()
         return self.entries

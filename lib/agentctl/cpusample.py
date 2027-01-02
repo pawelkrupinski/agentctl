@@ -3,7 +3,6 @@
 
 from typing import Any, Callable, Optional, Sequence
 
-from agentctl.clock import wall_epoch
 from agentctl.cpusamplefiles import append_sample, read_sample_state, samples_path, write_sample_state
 from agentctl.govtickets import gov_tickets, ticket_holding
 from agentctl.machine import MachineProbe
@@ -114,10 +113,10 @@ def machine_facts(machine: MachineProbe, at: float, last: float) -> SampleFacts:
     return SampleFacts(at, at - last if last else 1e9, machine.tick_busy_cores(), load1, rows)
 
 
-def cpu_sample_pass(machine: MachineProbe, now_: Optional[float] = None) -> Optional[dict[str, Any]]:
+def cpu_sample_pass(machine: MachineProbe, now_: float) -> Optional[dict[str, Any]]:
     """One sampler pass (the processor's "cpu sample" step, at most every SAMPLE_EVERY s): the record it appended, or
-    None when the last pass is too recent."""
-    at = wall_epoch() if now_ is None else now_
+    None when the last pass is too recent. `now_`: the processor's clock, read once for the tick."""
+    at = now_
     state = read_sample_state()
     last = float(state.get("at") or 0)
     if at - last < SAMPLE_EVERY:

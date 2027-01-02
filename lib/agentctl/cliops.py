@@ -16,7 +16,7 @@ class Subparsers(Protocol):
     def add_parser(self, name: str, **kwargs: Any) -> argparse.ArgumentParser: ...
 
 
-def add_gov_spikes(gvs: Any) -> None:
+def add_gov_spikes(gvs: Subparsers) -> None:
     gsp = gvs.add_parser("spikes", help="the sustained CPU spikes in the sampler's records (cpu-samples.jsonl): each "
                                         "episode's top contributors, the totals per project, the untracked long runners")
     gsp.add_argument("--hours", type=float, default=12.0)

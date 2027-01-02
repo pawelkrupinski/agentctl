@@ -24,4 +24,4 @@ def maintenance_steps(repo: str, store: Any, registry: Any, now: Callable[[], fl
             ("root checkout", lambda: print_errors(root_checkout_ff(repo))),
             ("bin follow", lambda: print_errors(bin_follow(live, runs, store, now(), ran_at, inbox=inbox))),
             ("recovery", lambda: maybe_recovery_tick(store, registry, now(), ran_at, inbox=inbox)),
-            ("cpu sample", lambda: run_bounded("cpu sample", lambda: cpu_sample_pass(machine), 1, threads))]
+            ("cpu sample", lambda: run_bounded("cpu sample", lambda: cpu_sample_pass(machine, now()), 1, threads))]

@@ -69,7 +69,7 @@ def gov_stats_cmd(a: Any, machine: MachineProbe, clock: TimeSource) -> int:
     return rc
 
 
-def gov_spikes_cmd(a: Any, machine: MachineProbe, *, clock: TimeSource) -> int:
+def gov_spikes_cmd(a: argparse.Namespace, machine: MachineProbe, *, clock: TimeSource) -> int:
     """`agentctl gov spikes`: the sustained CPU episodes of the last --hours (cpuspikes.py); exit 2 with no samples."""
     live = samples_path()
     now = clock.time()
