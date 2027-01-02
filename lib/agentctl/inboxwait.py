@@ -106,11 +106,11 @@ def inbox_stamp(d: str) -> tuple[int, int] | None:
         return None
 
 
-def unread_hits(want: Any, owner_any: Any, auds: Any, now: float, silenced: frozenset[str] = frozenset(),
-                entries: list[dict[str, Any]] | None = None) -> list[dict[str, Any]]:
-    """The unread entries (of `entries`, else the inbox read now) of the audiences `auds` (None: all) that are of a
+def unread_hits(want: Any, owner_any: Any, auds: Any, now: float, silenced: frozenset[str],
+                entries: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """The unread `entries` (the inbox's, as last read) of the audiences `auds` (None: all) that are of a
     wanted kind -- or, when any kind is wanted (`owner_any`), addressed to the owner -- but for those of a silenced item."""
-    return [e for e in (inbox_entries() if entries is None else entries) if not e["read"] and e.get("item") not in silenced
+    return [e for e in entries if not e["read"] and e.get("item") not in silenced
             and (auds is None or alert_audience(e, now) in auds)
             and ((e.get("kind") or inbox_kind(e.get("verdict"), e.get("final", True))) in want
                  or (owner_any and alert_audience(e, now) == "owner"))]
