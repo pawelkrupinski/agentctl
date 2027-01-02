@@ -36,7 +36,10 @@ def gov_tickets() -> list[dict[str, Any]]:
             with suppress(OSError):
                 if wall_epoch() - os.path.getmtime(p) > 30:  # never one being written
                     os.unlink(p)
-                    os.unlink(lock)
+                    # a holder that released in process (govpool.give_back) already removed its lock: the end is
+                    # still this sweep's to record (2027-01-02: ~90 suite and pre-push tickets a day had none)
+                    with suppress(FileNotFoundError):
+                        os.unlink(lock)
                     gov_log_end(os.path.basename(lock))
                     gov_bump()
             continue

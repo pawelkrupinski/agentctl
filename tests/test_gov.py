@@ -550,6 +550,18 @@ class GovernorTest(unittest.TestCase):
             self.assertIn("cores", mine["waited_on"], "the hold it waited on, not the None of the pass that fit")
         self.assertIn({"end", "id"}, [set(r) for r in rows], "a released ticket's end is recorded")
 
+    def test_a_ticket_whose_holder_removed_its_lock_still_records_its_end(self):
+        # 2027-01-02: govpool.give_back unlinks its .lock on release, so the sweep found the record without its lock, the
+        # lock's unlink failed and the end was never written: ~90 pre-push and suite tickets a day had no duration
+        rec = os.path.join(A.gov_dir(), "t-gone.json")
+        A.write_json(rec, {"id": "t-gone.lock", "label": "suite", "at": 1.0, "cores": 8})
+        old = os.path.getmtime(rec) - 120
+        os.utime(rec, (old, old))
+        self.assertEqual(A.gov_tickets(), [])
+        rows = [json.loads(l) for l in open(os.path.join(A.gov_dir(), "admits.jsonl"))]
+        self.assertEqual([r["id"] for r in rows if "end" in r], ["t-gone.lock"])
+        self.assertFalse(os.path.exists(rec))
+
     def test_waited_on_names_the_hold_after_a_long_wait(self):
         for _ in range(3):
             self.admit("agent", 1, job="testUnit")
