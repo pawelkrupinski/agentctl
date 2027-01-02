@@ -4,7 +4,7 @@
 import json
 from collections import defaultdict
 from contextlib import suppress
-from typing import Any, Iterable
+from typing import Any, Callable, Iterable, Optional
 
 from agentctl.cpusample import SAMPLE_EVERY
 from agentctl.timefmt import iso_at
@@ -82,16 +82,22 @@ def episode_lines(samples: list[dict[str, Any]], run: list[int], weights: list[f
         f"    {cm:6.1f} core-min  {proj:20} {tracked:9} {what}" for (proj, tracked, what), cm in top]
 
 
-def long_runners(samples: list[dict[str, Any]], weights: list[float]) -> list[tuple[int, str, str, float, float]]:
-    """(pid, project, command head, minutes, core-minutes) of each untracked process over LONG_CORES for LONG_MINUTES."""
+def per_process(samples: list[dict[str, Any]], weights: list[float],
+                keep: Callable[[dict[str, Any]], bool]) -> dict[int, list[Any]]:
+    """{pid: [project, command head, minutes seen, core-minutes, largest GB]} over the listed processes `keep` accepts."""
     seen: dict[int, list[Any]] = {}
     for i, s in enumerate(samples):
-        for p in s.get("procs") or []:
-            if p.get("ticket") or float(p.get("cores") or 0) < LONG_CORES:
-                continue
-            rec = seen.setdefault(int(p["pid"]), [str(p.get("project")), str(p.get("cmd") or "")[:100], 0.0, 0.0])
+        for p in filter(keep, s.get("procs") or []):
+            rec = seen.setdefault(int(p["pid"]), [str(p.get("project")), str(p.get("cmd") or "")[:100], 0.0, 0.0, 0.0])
             rec[2] += weights[i] / 60
-            rec[3] += float(p["cores"]) * weights[i] / 60
+            rec[3] += float(p.get("cores") or 0) * weights[i] / 60
+            rec[4] = max(rec[4], float(p.get("rss_mb") or 0) / 1024)
+    return seen
+
+
+def long_runners(samples: list[dict[str, Any]], weights: list[float]) -> list[tuple[int, str, str, float, float]]:
+    """(pid, project, command head, minutes, core-minutes) of each untracked process over LONG_CORES for LONG_MINUTES."""
+    seen = per_process(samples, weights, lambda p: not p.get("ticket") and float(p.get("cores") or 0) >= LONG_CORES)
     found = [(pid, r[0], r[1], r[2], r[3]) for pid, r in seen.items() if r[2] >= LONG_MINUTES]
     return sorted(found, key=lambda x: -x[4])
 
@@ -99,32 +105,28 @@ def long_runners(samples: list[dict[str, Any]], weights: list[float]) -> list[tu
 def idle_holders(samples: list[dict[str, Any]], weights: list[float]) -> list[tuple[int, str, str, float, float]]:
     """(pid, project, command head, minutes seen, GB) of each process of IDLE_GB or more that averaged under IDLE_CORES
     over at least IDLE_MINUTES of samples: memory held with nothing running."""
-    seen: dict[int, list[Any]] = {}
-    for i, s in enumerate(samples):
-        for p in s.get("procs") or []:
-            rec = seen.setdefault(int(p["pid"]), [str(p.get("project")), str(p.get("cmd") or "")[:100], 0.0, 0.0, 0.0])
-            rec[2] += weights[i] / 60
-            rec[3] += float(p.get("cores") or 0) * weights[i] / 60
-            rec[4] = max(rec[4], float(p.get("rss_mb") or 0) / 1024)
+    seen = per_process(samples, weights, lambda p: True)
     found = [(pid, r[0], r[1], r[2], r[4]) for pid, r in seen.items()
              if r[2] >= IDLE_MINUTES and r[4] >= IDLE_GB and r[3] / r[2] < IDLE_CORES]
     return sorted(found, key=lambda x: -x[4])
 
 
+def charged_minutes(admit: dict[str, Any], ends: dict[str, float]) -> Optional[float]:
+    """An admission's charged core-minutes, None while it has no end record."""
+    end = ends.get(str(admit.get("id")))
+    return None if end is None else (end - float(admit.get("at") or 0)) / 60 * float(admit.get("cores") or 0)
+
+
 def repeated_runs(admits: list[dict[str, Any]], since: float) -> list[tuple[str, int, float, int]]:
     """(label, runs, charged core-minutes, runs with no end) of each label admitted REPEAT_MIN times or more since
     `since`: the same work run again, the first place to look for CPU that can be removed."""
-    ends = {r["id"]: float(r["end"]) for r in admits if "end" in r and r.get("id")}
-    by: dict[str, list[float]] = defaultdict(lambda: [0, 0.0, 0])
+    ends = {str(r["id"]): float(r["end"]) for r in admits if "end" in r}
+    by: dict[str, list[Optional[float]]] = defaultdict(list)
     for r in admits:
-        if "end" in r or float(r.get("at") or 0) < since:
-            continue
-        rec = by[str(r.get("label") or r.get("job") or "?")]
-        rec[0] += 1
-        end = ends.get(str(r.get("id")))
-        rec[1] += (end - float(r["at"])) / 60 * float(r.get("cores") or 0) if end else 0.0
-        rec[2] += 0 if end else 1
-    found = [(label, int(r[0]), r[1], int(r[2])) for label, r in by.items() if r[0] >= REPEAT_MIN]
+        if "end" not in r and float(r.get("at") or 0) >= since:
+            by[str(r.get("label") or r.get("job") or "?")].append(charged_minutes(r, ends))
+    found = [(label, len(m), sum(x for x in m if x is not None), sum(1 for x in m if x is None))
+             for label, m in by.items() if len(m) >= REPEAT_MIN]
     return sorted(found, key=lambda x: -x[2])
 
 
