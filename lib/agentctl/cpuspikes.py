@@ -1,0 +1,124 @@
+# agentctl, part `cpuspikes`: `agentctl gov spikes`: the sustained CPU spikes in the sampler's records, and who held them
+# A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
+
+import json
+from collections import defaultdict
+from contextlib import suppress
+from typing import Any, Iterable, Optional
+
+from agentctl.cpusample import SAMPLE_EVERY, samples_path
+from agentctl.ports import TimeSource
+from agentctl.timefmt import iso_at
+
+# THE SPIKES REPORT (the owner, 2027-01-02: "more interested in sustained spikes than total usage"). An EPISODE is a run
+# of samples whose machine-busy cores are at least --min-cores, no two more than MERGE_GAP s apart, lasting at least
+# --min-minutes; each is listed with its peak and its top contributors in core-minutes (a process's cores times the
+# span its sample stands for, SPAN_MAX at most), tracked (a governor ticket above it) or not. Then the window's totals
+# per project, and THE UNTRACKED LONG RUNNERS: a process over LONG_CORES cores with no ticket for LONG_MINUTES or more,
+# the work the governor cannot see. Defaults from the first day's data (2027-01-02: 17 episodes of >= 14 busy cores for
+# >= 5 min in 24 h, 125 min in all).
+MIN_CORES = 14.0
+MIN_MINUTES = 5.0
+MERGE_GAP = 90.0
+SPAN_MAX = 60.0
+LONG_CORES = 1.0
+LONG_MINUTES = 15.0
+TOP_CONTRIBUTORS = 5
+
+
+def read_samples(since: float, paths: Optional[Iterable[str]] = None) -> list[dict[str, Any]]:
+    """The sampler's records at or after `since`, oldest first, from the rotated file and the live one; a torn line is skipped."""
+    live = samples_path()
+    out: list[dict[str, Any]] = []
+    for path in paths or (live + ".1", live):
+        with suppress(OSError), open(path) as f:
+            for line in f:
+                with suppress(ValueError):
+                    rec = json.loads(line)
+                    if float(rec.get("at") or 0) >= since:
+                        out.append(rec)
+    return sorted(out, key=lambda r: r["at"])
+
+
+def spans(samples: list[dict[str, Any]]) -> list[float]:
+    """The seconds each sample stands for: its gap (the time since the pass before it), SPAN_MAX at most."""
+    return [min(float(s.get("gap") or SAMPLE_EVERY), SPAN_MAX) for s in samples]
+
+
+def episodes(samples: list[dict[str, Any]], min_cores: float, min_minutes: float) -> list[list[int]]:
+    """The sustained episodes: each a list of sample indices, busy >= min_cores, lasting >= min_minutes."""
+    runs: list[list[int]] = []
+    for i, s in enumerate(samples):
+        if float(s.get("busy") or 0) < min_cores:
+            continue
+        if runs and s["at"] - samples[runs[-1][-1]]["at"] <= MERGE_GAP:
+            runs[-1].append(i)
+        else:
+            runs.append([i])
+    return [r for r in runs if samples[r[-1]]["at"] - samples[r[0]]["at"] + SAMPLE_EVERY >= min_minutes * 60]
+
+
+def contributor_key(p: dict[str, Any]) -> tuple[str, str, str]:
+    """(project, tracked or untracked, what): a ticket's label when one covers it, else the command's head."""
+    tracked = "tracked" if p.get("ticket") else "untracked"
+    what = str(p.get("label") or "") or " ".join(str(p.get("cmd") or "").split()[:2])[:90]
+    return str(p.get("project") or "other"), tracked, what
+
+
+def core_minutes(samples: list[dict[str, Any]], indices: Iterable[int], weights: list[float]) -> dict[tuple[str, str, str], float]:
+    out: dict[tuple[str, str, str], float] = defaultdict(float)
+    for i in indices:
+        for p in samples[i].get("procs") or []:
+            out[contributor_key(p)] += float(p.get("cores") or 0) * weights[i] / 60
+    return out
+
+
+def episode_lines(samples: list[dict[str, Any]], run: list[int], weights: list[float]) -> list[str]:
+    first, last = samples[run[0]], samples[run[-1]]
+    peak = max(float(samples[i].get("busy") or 0) for i in run)
+    minutes = (last["at"] - first["at"] + SAMPLE_EVERY) / 60
+    top = sorted(core_minutes(samples, run, weights).items(), key=lambda kv: -kv[1])[:TOP_CONTRIBUTORS]
+    return [f"{iso_at(first['at'])} .. {iso_at(last['at'])}  {minutes:.0f} min, peak {peak:.1f} cores"] + [
+        f"    {cm:6.1f} core-min  {proj:20} {tracked:9} {what}" for (proj, tracked, what), cm in top]
+
+
+def long_runners(samples: list[dict[str, Any]], weights: list[float]) -> list[tuple[int, str, str, float, float]]:
+    """(pid, project, command head, minutes, core-minutes) of each untracked process over LONG_CORES for LONG_MINUTES."""
+    seen: dict[int, list[Any]] = {}
+    for i, s in enumerate(samples):
+        for p in s.get("procs") or []:
+            if p.get("ticket") or float(p.get("cores") or 0) < LONG_CORES:
+                continue
+            rec = seen.setdefault(int(p["pid"]), [str(p.get("project")), str(p.get("cmd") or "")[:100], 0.0, 0.0])
+            rec[2] += weights[i] / 60
+            rec[3] += float(p["cores"]) * weights[i] / 60
+    found = [(pid, r[0], r[1], r[2], r[3]) for pid, r in seen.items() if r[2] >= LONG_MINUTES]
+    return sorted(found, key=lambda x: -x[4])
+
+
+def spikes_report(samples: list[dict[str, Any]], min_cores: float, min_minutes: float) -> list[str]:
+    """The report's lines: the episodes, the totals per project, the untracked long runners."""
+    if not samples:
+        return ["no CPU samples in the window (the processor's \"cpu sample\" step writes them)"]
+    weights = spans(samples)
+    runs = episodes(samples, min_cores, min_minutes)
+    window = (samples[-1]["at"] - samples[0]["at"]) / 60
+    out = [f"{len(samples)} samples over {window:.0f} min; {len(runs)} episode(s) of >= {min_cores:g} busy cores "
+           f"for >= {min_minutes:g} min"]
+    for run in sorted(runs, key=lambda r: -sum(weights[i] for i in r)):
+        out += episode_lines(samples, run, weights)
+    totals: dict[tuple[str, str], float] = defaultdict(float)
+    for (proj, tracked, _), cm in core_minutes(samples, range(len(samples)), weights).items():
+        totals[(proj, tracked)] += cm
+    out.append("totals (core-min, listed processes):")
+    out += [f"    {cm:7.1f}  {proj:20} {tracked}" for (proj, tracked), cm in sorted(totals.items(), key=lambda kv: -kv[1])]
+    longs = long_runners(samples, weights)
+    out.append(f"untracked long runners (> {LONG_CORES:g} core for >= {LONG_MINUTES:g} min, no ticket): {len(longs) or 'none'}")
+    out += [f"    pid {pid}  {minutes:.0f} min  {cm:.1f} core-min  {proj:20} {cmd}" for pid, proj, cmd, minutes, cm in longs]
+    return out
+
+
+def gov_spikes_cmd(a: Any, machine: Any, *, clock: TimeSource) -> int:
+    samples = read_samples(clock.time() - a.hours * 3600)
+    print("\n".join(spikes_report(samples, a.min_cores, a.min_minutes)))
+    return 0 if samples else 2

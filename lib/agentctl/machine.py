@@ -19,7 +19,7 @@ from agentctl.psparse import PsRow, parse_ps
 from agentctl.cpu import machine_busy_cores
 from agentctl.core import HOME, run_cmd
 from agentctl.govknobs import knob_disk_path, knob_machine
-from agentctl.procs import pid_cwds, process_cwds, ps_rows
+from agentctl.procs import all_cwds, pid_cwds, process_cwds, ps_rows
 from agentctl.libproc import pids_listening_on, sockets_of_libproc
 
 MEMORY_FIELDS = ("ram_gb", "free_gb", "pressure", "swap_used_mb", "swap_total_mb")
@@ -70,6 +70,10 @@ class MachineProbe(ABC):
     @abstractmethod
     def cwds_of(self, pids: Sequence[int]) -> dict[int, str]:
         """{pid: cwd} of the `pids` asked for, allowed paths only (pid-scoped: never a machine-wide lsof)."""
+
+    @abstractmethod
+    def working_directories_of(self, pids: Sequence[int]) -> dict[int, str]:
+        """{pid: cwd} of the `pids` asked for, EVERY path (read, never acted on: the CPU sampler's attribution)."""
 
     @abstractmethod
     def kept_roots(self, pids: Sequence[int]) -> set[str]:
@@ -303,6 +307,9 @@ class HostMachine(MachineProbe):
     def cwds_of(self, pids: Sequence[int]) -> dict[int, str]:
         return pid_cwds(pids) if pids else {}
 
+    def working_directories_of(self, pids: Sequence[int]) -> dict[int, str]:
+        return all_cwds(pids) if pids else {}
+
     def kept_roots(self, pids: Sequence[int]) -> set[str]:
         return set(pid_cwds(pids).values()) if pids else set()
 
@@ -412,6 +419,9 @@ class FixedMachine(MachineProbe):
 
     def cwds_of(self, pids: Sequence[int]) -> dict[int, str]:
         return self.process_cwds() if pids else {}  # the fixture's table, whichever pids are asked
+
+    def working_directories_of(self, pids: Sequence[int]) -> dict[int, str]:
+        return self.cwds_of(pids)
 
     def kept_roots(self, pids: Sequence[int]) -> set[str]:
         fields = self.fields()

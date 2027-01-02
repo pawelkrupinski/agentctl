@@ -60,6 +60,11 @@ def add_gov(sub: Subparsers) -> None:
     grp.add_argument("--at", required=True, help="ISO time, e.g. 2026-11-18T05:45Z")
     grp.add_argument("--hold", type=float, default=30, help="minutes a ticket with no end record is taken to hold")
     grp.add_argument("--cores", type=int, default=None, help="the machine's cores (default: this one's)")
+    gsp = gvs.add_parser("spikes", help="the sustained CPU spikes in the sampler's records (cpu-samples.jsonl): each "
+                                        "episode's top contributors, the totals per project, the untracked long runners")
+    gsp.add_argument("--hours", type=float, default=12.0)
+    gsp.add_argument("--min-cores", dest="min_cores", type=float, default=14.0, help="busy cores an episode holds")
+    gsp.add_argument("--min-minutes", dest="min_minutes", type=float, default=5.0, help="how long it holds them")
     gev = gvs.add_parser("evict", help="stop the idle kept sbt server unused longest")
     sui = sub.add_parser("suite", help="agentctl's own tests under the governor's `suite` ticket (one run at once): "
                                        "`agentctl suite` = python3 tests/run.py (parallel, a timeout per test)")

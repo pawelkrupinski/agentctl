@@ -2,6 +2,7 @@
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
 from typing import Any, Callable
+from agentctl.cpusample import cpu_sample_pass
 from agentctl.core import print_errors, run_bounded
 from agentctl.upkeep import maybe_upkeep
 from agentctl.recovery import maybe_recovery_tick
@@ -22,4 +23,5 @@ def maintenance_steps(repo: str, store: Any, registry: Any, now: Callable[[], fl
             ("upkeep", lambda: print_errors(maybe_upkeep(store, now(), machine=machine, ran_at=ran_at, threads=threads, inbox=inbox), "upkeep: ")),
             ("root checkout", lambda: print_errors(root_checkout_ff(repo))),
             ("bin follow", lambda: print_errors(bin_follow(live, runs, store, now(), ran_at, inbox=inbox))),
-            ("recovery", lambda: maybe_recovery_tick(store, registry, now(), ran_at, inbox=inbox))]
+            ("recovery", lambda: maybe_recovery_tick(store, registry, now(), ran_at, inbox=inbox)),
+            ("cpu sample", lambda: run_bounded("cpu sample", lambda: cpu_sample_pass(machine), 1, threads))]

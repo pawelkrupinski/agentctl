@@ -2831,8 +2831,22 @@ agentctl gov usage --job J --wall S --cpu S   # one run's cores, for J's measure
 agentctl gov cores --job J          # the cores J is charged (measured p75, else its default)
 agentctl gov probe                  # one line: the governor's features (admit cores route width), for other repos' callers
 agentctl gov replay --at 2026-11-18T05:45Z [--hold 30] [--cores 18]   # the admissions again under the cores rule
+agentctl gov spikes [--hours 12] [--min-cores 14] [--min-minutes 5]   # sustained CPU episodes and who held them (exit 2: no samples)
 agentctl suite [run.py args]       # agentctl's own tests (tests/run.py) under a `suite` ticket: two at once when the cores allow (SUITE_CAP)
 ```
+
+**The CPU sampler** (the owner, 2027-01-02: "add better / more cpu usage stats ... more interested in sustained spikes
+than total usage"; lib/agentctl/cpusample.py): the laptop processor's "cpu sample" step, at most every 20 s, in a
+bounded thread, appends one record to `<gov>/cpu-samples.jsonl` (rotated at 16 MB to `.1`, about five days kept): the
+machine's busy cores (its CPU ticks), the 1-min load, the cores charged, and the 12 busiest processes by their cores
+over the gap (the delta of their CPU seconds, kept in `cpu-sample-state.json`; ps's %cpu is a decaying average) with
+pid, ppid, RSS, age, command head, working directory, the governor ticket above them (none: untracked) and their
+project (bitcashier-core / -mobile / -dashboard, movies, agentctl, ci-runner, claude, other: from the working
+directory, then the command, then the ticket's label). Measured cost 2027-01-02: ~16 ms CPU and ~120 ms wall a pass.
+`agentctl gov spikes` (cpuspikes.py) reads them: each episode of at least --min-cores busy for at least --min-minutes
+(samples at most 90 s apart), longest first, with its peak and top five contributors in core-minutes, tracked or
+untracked; the window's totals per project; and the UNTRACKED LONG RUNNERS, a process over one core with no ticket for
+15 min or more in the window: the work the governor cannot see.
 
 - **The busy cores are the whole machine's CPU** (2026-11-22): `machine_busy_cores` reads the CPU tick delta of the
   machine itself (user + sys + nice; host_statistics on macOS, /proc/stat on Linux), never ps's %CPU, which is a

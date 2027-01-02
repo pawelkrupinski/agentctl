@@ -6,6 +6,7 @@ from typing import Any
 from agentctl.machine import MachineProbe
 from agentctl.ports import TimeSource
 from agentctl.clihandler import Handler
+from agentctl.cpuspikes import gov_spikes_cmd
 from agentctl.gov import LeaseBeat, gov_admit
 from agentctl.govchecks import cmd_checks
 from agentctl.goveviction import gov_evict_cmd
@@ -50,7 +51,8 @@ def gov_route_cmd(a: Any, machine: MachineProbe, *, clock: TimeSource) -> int:
 
 
 GOV_COMMANDS = {"probe": gov_probe, "usage": gov_usage_cmd, "cores": gov_cores_cmd, "replay": gov_replay_cmd}
-CLOCKED_COMMANDS = {"route": gov_route_cmd, "evict": gov_evict_cmd, "capacity": gov_capacity_cmd, "status": gov_status_cmd}
+CLOCKED_COMMANDS = {"route": gov_route_cmd, "evict": gov_evict_cmd, "capacity": gov_capacity_cmd, "status": gov_status_cmd,
+                    "spikes": gov_spikes_cmd}
 
 
 def gov_commands(clock: TimeSource) -> dict[str, Any]:
