@@ -238,7 +238,7 @@ mixed	lib/agentctl/recoveryprobes.py:probe_token	2026-12-23	lazy reads: finds a 
 mixed	lib/agentctl/recoveryprobes.py:probe_red_read	2026-12-23	IO loop, no pure core: checks each repo in the arguments has a reader token and that its runs read through gh	3
 mixed	lib/agentctl/recovery.py:cmd_recover	2026-12-23	command entry: reads the open conditions, runs the recovery tick and prints the condition report	3
 mixed	lib/agentctl/recordingpins.py:_reread_pins	2026-12-23	read, guard, effect chain: rereads the pins from the release tag, writes them and stores them, keeping the record as it was when there is no release or pin	3
-mixed	lib/agentctl/queueuntil.py:until_done_finish	2026-12-23	read, guard, effect chain: after land --until-done proves the landing cleans up the worktree unless it is another session's, freeing and closing it and returning the exit code	5
+mixed	lib/agentctl/queueuntil.py:until_done_finish	2026-12-23	read, guard, effect chain: after land --until-done proves the landing cleans up the worktree unless it is another session's, freeing and closing it and returning the exit code	4
 mixed	lib/agentctl/queueuntil.py:own_change_item	2026-12-23	read, guard, effect chain: finds the change item land submitted from the worktree at its head, the open one else a queue entry without an item	6
 mixed	lib/agentctl/queueuntil.py:_unitemed_entries	2026-12-23	IO loop, no pure core: walks this host's queue entries that ours claims and no change item holds yet and turns them into items	3
 mixed	lib/agentctl/queueuntil.py:_left_alone_reason	2026-12-23	read, guard, effect chain: answers why land --until-done must not clean up a worktree: another session's or the root checkout, or None	3
@@ -370,7 +370,6 @@ mixed	lib/agentctl/worktreefree.py:worktree_holders	2026-12-23	leaf probe: reads
 mixed	lib/agentctl/worktreefree.py:stop_session_holders	2026-12-23	IO loop, no pure core: walks the holder processes and signals SIGTERM to each one that belongs to this Claude session and is not a never-signal command	5
 mixed	lib/agentctl/worktreefree.py:process_session	2026-12-23	leaf probe: reads one process's environment file under proc or via ps and extracts its CLAUDE_CODE_SESSION_ID, None when unreadable	5
 mixed	lib/agentctl/worktreefree.py:free_worktree	2026-12-23	IO loop, no pure core: stops the worktree's sbt-warm server and this session's holder processes, then polls the worktree every half second until nothing holds it or the wait runs out	4
-mixed	lib/agentctl/worktreeclose.py:own_ancestry	2026-12-23	IO loop, no pure core: climbs from this pid through the process table's parents and collects each ancestor pid	3
 mixed	lib/agentctl/worktreeclose.py:WorktreeClosing.unused	2026-12-23	read, guard, effect chain: reads other processes in the tree and git status, answering whether no other process is inside and the tree is clean	5
 mixed	lib/agentctl/worktreeclose.py:WorktreeClosing.removed	2026-12-23	read, guard, effect chain: removes the worktree and branch unless git refuses, logging the deletion with the reason the branch counted as merged	6
 mixed	lib/agentctl/worktreeclose.py:WorktreeClosing.placed	2026-12-23	read, guard, effect chain: reads the worktree list and checks the path is a linked, unlocked worktree whose branch is not protected	7

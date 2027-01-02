@@ -2,22 +2,42 @@
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
 import os
+import re
 from agentctl.core import PROTECTED_BRANCHES, git, remote
-from agentctl.procs import process_cwds, ps
+from agentctl.procs import busy_pids, process_cwds, ps
 from agentctl.deletions import log_deletion
 from agentctl.onmain import landed_state
 from agentctl.generated import without_step_commits
 from agentctl.worktrees import merged_reason, worktrees
 
 
+CLAUDE_SESSION = re.compile(r"(\S*/)?claude(\s|$)")  # matched at the command's start: a shell naming claude is no session
+
+
+def ancestry_to_session(table: list[tuple[int, int, str, str]], pid: int) -> tuple[set[int], int | None]:
+    """(`pid` and its parents below the Claude session it runs under, that session's pid or None) of the ps `table`."""
+    rows = {p: (pp, command) for p, pp, _e, command in table}
+    chain: set[int] = set()
+    at: int | None = pid
+    while at and at not in chain:
+        parent, command = rows.get(at, (None, ""))
+        if CLAUDE_SESSION.match(command):
+            return chain, at
+        chain.add(at)
+        at = parent
+    return chain, None
+
+
 def own_ancestry() -> set[int]:
-    """This process and its parents (the agent's shell is in the worktree it lands from)."""
-    parents = {p: pp for p, pp, _e, _c in ps()}
-    chain, pid = set(), os.getpid()
-    while pid and pid not in chain:
-        chain.add(pid)
-        pid = parents.get(pid)
-    return chain
+    """This process and its parents (the agent's shell is in the worktree it lands from), up to its Claude session: a
+    session outlives its land, and one living in the worktree loses its hooks and its cwd with it (2027-01-02)."""
+    return ancestry_to_session(ps(), os.getpid())[0]
+
+
+def session_living_in(wt: str) -> int | None:
+    """The pid of the Claude session this process runs under when its own cwd is in wt, else None."""
+    session = ancestry_to_session(ps(), os.getpid())[1]
+    return session if session in busy_pids(process_cwds(), os.path.realpath(wt)) else None
 
 
 class WorktreeClosing:

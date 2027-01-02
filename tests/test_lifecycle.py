@@ -114,6 +114,21 @@ class CloseAfterWatchTest(Base):
         self.assertIn("in use by pid", out)
         self.assertTrue(os.path.isdir(wt))
 
+    def test_a_tree_the_landers_own_claude_session_lives_in_is_kept(self):
+        """2027-01-02: the white-cinema session, started in its worktree, waited for its own landing; the close counted
+        the session as "the lander's shell", removed its directory, and every later prompt failed on a missing hook."""
+        saved = A.ps
+        self.addCleanup(lambda: setattr(A, "ps", saved))
+        wt, sha = self.landed_worktree("wt-session")
+        A.ps = lambda: [(os.getpid(), 601, "01:00", "/bin/zsh -c agentctl land"), (601, 600, "05:00", "claude --resume"),
+                        (600, 1, "05:00", "-zsh")]
+        A.process_cwds = lambda: {601: wt}
+        self.main, self.conv = [run(13, sha)], [run(23, sha)]
+        rc, out = self.watch(wt, sha)
+        self.assertEqual(rc, 0, out)
+        self.assertIn("in use by pid [601]", out)
+        self.assertTrue(os.path.isdir(wt))
+
 
 class SweepTest(Base):
     def setUp(self):

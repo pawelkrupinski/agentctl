@@ -133,6 +133,19 @@ class BlameWorktreePureTest(unittest.TestCase):
     def test_pids_outside_skips_the_own_ancestry(self):
         self.assertEqual(A.pids_outside([1, 2, 3], {2}), [1, 3])
 
+    def test_unproven_reason_says_what_is_not_shown_to_be_on_main(self):
+        self.assertEqual(A.unproven_reason(True, [], "origin/main"), "git cherry could not compare it with origin/main")
+        self.assertIn("2 local commit(s) whose patch is not on origin/main (aaaaaaaaaa, b)",
+                      A.unproven_reason(False, ["a" * 40, "b"], "origin/main") or "")
+        self.assertIsNone(A.unproven_reason(False, [], "origin/main"))
+
+    def test_the_ancestry_ends_at_the_claude_session(self):
+        table = [(9, 8, "", "python3 agentctl land"), (8, 7, "", "/bin/zsh -c /x/.claude/shell claude"),
+                 (7, 6, "", "/opt/homebrew/bin/claude --resume"), (6, 1, "", "-zsh")]
+        self.assertEqual(A.ancestry_to_session(table, 9), ({9, 8}, 7))
+        self.assertEqual(A.ancestry_to_session(table, 6), ({6, 1}, None))
+        self.assertEqual(A.ancestry_to_session([(5, 4, "", "a"), (4, 5, "", "b")], 5), ({5, 4}, None))  # a loop ends
+
     def test_submitted_from_the_worktree_among_open_changes(self):
         items = [{"id": "c1", "state": "queued", "data": {"worktree": "/wt/a"}},
                  {"id": "c2", "state": "landed", "data": {"worktree": "/wt/a"}},

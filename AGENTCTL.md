@@ -2610,7 +2610,8 @@ ancestry). `land --until-done` (movies, the queue) owns the tail, bounded by `--
    no other process working in it, clean (untracked files included). Then the worktree is removed and its branch
    deleted -- a force delete, but only after that patch check (worktreeclose.py `close_worktree`) -- and the last line is
    `DONE <sha> (queued <id>): every local commit's patch is on origin/main; worktree removed (...)`, exit 0.
-   `--keep-worktree`: `DONE ... worktree kept`. Anything unproven: `LANDED <sha> ...; NOT DONE: the worktree <wt> is
+   `--keep-worktree`, or the caller's Claude session was started in the worktree (2027-01-02: removing it broke every
+   later prompt of that session): `DONE ... worktree kept (<why>)`, exit 0. Anything unproven: `LANDED <sha> ...; NOT DONE: the worktree <wt> is
    kept: <why>`, exit 3 -- a dirty or foreign worktree is never removed. Before the removal, processes still working
    in the worktree are freed (2026-11-18: LANDED but no DONE, the agent's own kept sbt server held it): the
    checkout's `scripts/sbt-warm --stop`, then a SIGTERM, by pid, to each process in it whose environment carries the
@@ -3197,7 +3198,7 @@ prepush-check: ok
 **After `WATCH OK`, the tick closes the worktree the change was landed from**: it removes the worktree and its local branch, only when
 proven merged -- `git cherry <remote>/main HEAD` shows no commit of its own and the tree is clean, untracked files
 included (a STATE.md keeps it) -- and never the root checkout, a locked tree, or a tree another process is in (the
-lander's own shell aside). It logs `closed worktree <path> and branch <b> (...)` or `worktree <path> kept: <why>`,
+lander's own shell aside, never its Claude session: a session started in the worktree keeps it, 2027-01-02). It logs `closed worktree <path> and branch <b> (...)` or `worktree <path> kept: <why>`,
 and logs to `agentctl-deleted.log`. `--keep-worktree` skips it. WATCH RED or UNKNOWN closes nothing.
 
 **`agentctl sweep` is the daily report** (run by `agentctl maintain` at its first pass from 09:00, see "maintain";

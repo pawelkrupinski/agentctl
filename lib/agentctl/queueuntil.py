@@ -1,6 +1,7 @@
 # agentctl, part `queueuntil`: land --until-done and durable verdicts.
 # A real module (lib/agentctl/__init__.py MODULES): its own imports, the standard library's and MODULES' only.
 
+import argparse
 import os
 import re
 from typing import Any
@@ -13,7 +14,7 @@ from agentctl.waitingdir import ChangeRecords, waiting_state
 from agentctl.onmain import landed_state
 from agentctl.generated import without_step_commits
 from agentctl.worktrees import worktrees
-from agentctl.worktreeclose import close_worktree
+from agentctl.worktreeclose import close_worktree, session_living_in
 from agentctl.worktreefree import free_worktree
 from agentctl.ports import Item, ItemStore
 
@@ -83,6 +84,25 @@ def _left_alone_reason(repo: Any, item: Any) -> Any:
     return "the root checkout is never removed" if os.path.realpath(repo) == root else None
 
 
+def unproven_reason(unknown: bool, left: list[str], main: str) -> str | None:
+    """Why the worktree's commits are not proven to be on `main`, else None: git cherry could not compare them, or the
+    patches of `left` are not there (a carry the pick dropped is moot, generated.py)."""
+    if unknown:
+        return f"git cherry could not compare it with {main}"
+    if left:
+        return (f"{len(left)} local commit(s) whose patch is not on {main} ({', '.join(c[:10] for c in left[:3])})"
+                f": land them with {UNTIL_DONE_AGAIN}")
+    return None
+
+
+def _keep_reason(repo: str, a: argparse.Namespace) -> str | None:
+    """Why a landed worktree stays although nothing is left to do: asked for, or the caller's Claude session lives in it."""
+    if getattr(a, "keep_worktree", False):
+        return "--keep-worktree"
+    session = session_living_in(repo)
+    return f"Claude session pid {session} lives in it" if session else None
+
+
 def until_done_finish(repo: Any, eid: Any, sha: Any, a: Any, now: float, item: Any = None) -> Any:
     """LANDED: the proof, then the cleanup (LAND --UNTIL-DONE above). Returns the exit code."""
     def kept(why: str) -> int:
@@ -93,15 +113,12 @@ def until_done_finish(repo: Any, eid: Any, sha: Any, a: Any, now: float, item: A
         return kept(why)
     git(repo, "fetch", "--quiet", remote(), "main", check=False)
     state = landed_state(repo, f"refs/remotes/{remote()}/main", "HEAD")
-    if state.unknown:  # kept: nothing proves its commits landed
-        return kept(f"git cherry could not compare it with {remote()}/main")
-    left = without_step_commits(repo, state.left)  # a carry the pick dropped is moot (generated.py)
-    if left:
-        return kept(f"{len(left)} local commit(s) whose patch is not on {remote()}/main ({', '.join(c[:10] for c in left[:3])})"
-                    f": land them with {UNTIL_DONE_AGAIN}")
-    if getattr(a, "keep_worktree", False):
-        print(f"DONE {sha} (queued {eid}): every local commit is on {remote()}/main; worktree kept (--keep-worktree)",
-              flush=True)
+    unproven = unproven_reason(state.unknown, without_step_commits(repo, state.left), f"{remote()}/main")
+    if unproven:
+        return kept(unproven)
+    keep = _keep_reason(repo, a)
+    if keep:
+        print(f"DONE {sha} (queued {eid}): every local commit is on {remote()}/main; worktree kept ({keep})", flush=True)
         return 0
     held = free_worktree(repo)
     if held:

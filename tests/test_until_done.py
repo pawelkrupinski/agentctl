@@ -176,6 +176,31 @@ class UntilDoneTest(test_queue.QueueTest):
         rc, out = self.land(self.r.path, "status", "no-such-entry")
         self.assertEqual(rc, 1, out)
 
+    def landed_by_a_session_in(self, wt, session_cwd):
+        """`land --until-done` from wt, run by a shell in wt under Claude session 601, whose own cwd is session_cwd."""
+        saved = A.ps
+        self.addCleanup(lambda: setattr(A, "ps", saved))
+        A.ps = lambda: [(os.getpid(), 602, "01:00", "python3 agentctl land --until-done"),
+                        (602, 601, "01:00", "/bin/zsh -c agentctl land --until-done"),
+                        (601, 1, "05:00", "claude --dangerously-skip-permissions")]
+        A.process_cwds = lambda: {602: wt, 601: session_cwd}
+        return self.until_done(wt)
+
+    def test_a_worktree_its_claude_session_lives_in_is_done_and_kept(self):
+        wt, _ = self.agent("v", "web/src/main/V.scala", "v\n", msg="v: live session")
+        rc, out = self.landed_by_a_session_in(wt, wt)
+        self.assertEqual(rc, 0, out)
+        self.assertRegex(out.strip().splitlines()[-1], r"^DONE .*worktree kept \(Claude session pid 601 lives in it\)")
+        self.assertNotIn("kill", out)
+        self.assertTrue(os.path.isdir(wt))
+
+    def test_a_worktree_only_the_landers_shell_is_in_is_still_removed(self):
+        wt, _ = self.agent("w", "web/src/main/W.scala", "w\n", msg="w: session elsewhere")
+        rc, out = self.landed_by_a_session_in(wt, self.r.path)
+        self.assertEqual(rc, 0, out)
+        self.assertRegex(out.strip().splitlines()[-1], r"^DONE .*worktree removed")
+        self.assertFalse(os.path.isdir(wt))
+
     def test_already_landed_it_only_cleans_up(self):
         wt, _ = self.agent("l", "web/src/main/L.scala", "l\n", msg="l: landed")
         rc, out = self.until_done(wt, "--keep-worktree")
