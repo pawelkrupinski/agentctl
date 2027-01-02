@@ -119,7 +119,7 @@ def charged_minutes(admit: dict[str, Any], ends: dict[str, float]) -> Optional[f
 
 def minutes_by_label(admits: list[dict[str, Any]], since: float) -> dict[str, list[Optional[float]]]:
     """{label: each admission's charged core-minutes (None: no end record)} of the admissions since `since`."""
-    ends = {str(r["id"]): float(r["end"]) for r in admits if "end" in r}
+    ends = end_times(admits)
     by: dict[str, list[Optional[float]]] = defaultdict(list)
     for r in admits:
         if "end" not in r and float(r.get("at") or 0) >= since:
@@ -174,18 +174,36 @@ def repeated_lines(admits: list[dict[str, Any]], since: float) -> list[str]:
 # today against tomorrow"): `gov spikes --label L --windows N` puts N back-to-back windows of --hours side by side, newest
 # first, for the tickets whose label contains L: runs, ticket-minutes, charged core-minutes (admits.jsonl), and from the
 # sampler the core-minutes its processes used and their peak RSS.
-def window_row(admits: list[dict[str, Any]], samples: list[dict[str, Any]], label: str, start: float, end: float) -> tuple[int, float, float, float, float]:
-    """(runs, ticket-minutes, charged core-minutes, used core-minutes, peak GB) of `label`'s tickets admitted in [start, end)."""
-    ends = {str(r["id"]): float(r["end"]) for r in admits if "end" in r}
-    mine = [r for r in admits if "end" not in r and label in str(r.get("label") or "") and start <= float(r.get("at") or 0) < end]
-    spans_ = [(ends[str(r["id"])] - float(r["at"])) / 60 for r in mine if str(r.get("id")) in ends]
-    charged = sum(m for m in (charged_minutes(r, ends) for r in mine) if m is not None)
+def end_times(admits: list[dict[str, Any]]) -> dict[str, float]:
+    return {str(r["id"]): float(r["end"]) for r in admits if "end" in r}
+
+
+def labelled(admit: dict[str, Any], label: str, start: float, end: float) -> bool:
+    """An admission (not an end record) of a label containing `label`, admitted in [start, end)."""
+    return "end" not in admit and label in str(admit.get("label") or "") and start <= float(admit.get("at") or 0) < end
+
+
+def ticket_usage(admits: list[dict[str, Any]], label: str, start: float, end: float) -> tuple[int, float, float]:
+    """(runs, ticket-minutes, charged core-minutes) of `label`'s tickets admitted in [start, end)."""
+    ends = end_times(admits)
+    mine = [r for r in admits if labelled(r, label, start, end)]
+    charged = [m for m in (charged_minutes(r, ends) for r in mine) if m is not None]
+    minutes = [(ends[str(r["id"])] - float(r["at"])) / 60 for r in mine if str(r.get("id")) in ends]
+    return len(mine), sum(minutes), sum(charged)
+
+
+def sampled_usage(samples: list[dict[str, Any]], label: str, start: float, end: float) -> tuple[float, float]:
+    """(used core-minutes, peak GB) of the sampled processes under `label`'s tickets in [start, end)."""
     inside = [s for s in samples if start <= float(s["at"]) < end]
     weights = spans(inside)
     procs = [(p, weights[i]) for i, s in enumerate(inside) for p in s.get("procs") or [] if label in str(p.get("label") or "")]
     used = sum(float(p.get("cores") or 0) * w / 60 for p, w in procs)
-    peak = max((float(p.get("rss_mb") or 0) / 1024 for p, _ in procs), default=0.0)
-    return len(mine), sum(spans_), charged, used, peak
+    return used, max((float(p.get("rss_mb") or 0) / 1024 for p, _ in procs), default=0.0)
+
+
+def window_row(admits: list[dict[str, Any]], samples: list[dict[str, Any]], label: str, start: float, end: float) -> tuple[int, float, float, float, float]:
+    """(runs, ticket-minutes, charged core-minutes, used core-minutes, peak GB) of `label`'s tickets admitted in [start, end)."""
+    return ticket_usage(admits, label, start, end) + sampled_usage(samples, label, start, end)
 
 
 def window_lines(admits: list[dict[str, Any]], samples: list[dict[str, Any]], label: str, now: float, hours: float,
